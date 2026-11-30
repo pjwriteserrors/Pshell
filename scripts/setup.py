@@ -1,10 +1,25 @@
 #!/usr/bin/env python3
 """Sets the shell up on a machine and checks that everything it needs is there.
 
-  setup.py install [--host PROFILE] [--dry-run] [--migrate-from DIR]
+  setup.py install [--host PROFILE [--base PROFILE]] [--dry-run] [--migrate-from DIR]
       links the dotfiles (dotfiles/manifest), maps this machine to a host
-      profile, moves runtime state of the old ~/.config/quickshell/main over
-      and enables the user services, then runs `doctor`.
+      profile (a new one is copied from --base), moves runtime state of the
+      old ~/.config/quickshell/main over and enables the user services, then
+      runs `doctor`.
+  setup.py deps [--optional] [--all] [--dry-run] [--yes]
+      installs the Arch packages of system/packages that this machine's
+      plugins and theme hooks need (pacman, the AUR through yay or paru).
+  setup.py rules [--dry-run]
+      writes /etc/udev/rules.d/70-pshell-devices.rules (sudo): /dev/uinput,
+      keyboards and mice, and the devices of the plugins that are on.
+  setup.py export [FILE]
+      packs this user's shell state (state, theme, qtrack, keyring, PDF
+      certificate) into a tarball for another machine.
+  setup.py import FILE [--force] [--dry-run]
+      unpacks such a tarball into this home and rewrites the old home's
+      paths in it (see rehome).
+  setup.py rehome --from /home/OLD [--dry-run]
+      rewrites paths of another home in the shell's state files.
   setup.py doctor
       programs, python modules, fonts, dotfiles and config the enabled
       plugins and theme hooks rely on. Exit 1 when something required is
@@ -108,6 +123,9 @@ PYTHON_MODULES = {
                     ("pikepdf", "PDF tools (python-pikepdf)"), ("vdf", "adding games to Steam (python-vdf)")],
     "files-default": [("dbus", "\"Show in folder\" of other apps")],
     "printer": [("cryptography", "the printer's LAN handshake (python-cryptography)"), ("PIL", "the layer pictures"), ("numpy", "laying an STL on a face")],
+    "torrents": [("libtorrent", "the torrent daemon (libtorrent-rasterbar's python bindings)")],
+    "keyboard": [("yaml", "the key rules (python-yaml)")],
+    "streams": [("websockets", "Twitch chat (python-websockets)")],
 }
 # the phone daemon runs with the system's python, whatever `python3` is in the shell
 PHONE_PYTHON = "/usr/bin/python3"
@@ -181,8 +199,10 @@ def doctor():
     profile = host.profile()
 
     report.section("Host")
+    if not Path("/etc/hostname").exists():
+        report.fail(f"/etc/hostname is missing; the shell finds no profile without it (hostnamectl hostname {host.hostname()})")
     if not name:
-        hostname = Path("/etc/hostname").read_text().strip()
+        hostname = host.hostname()
         report.fail(f"{hostname} is not in hosts/machines.json (setup.py install --host <profile>)")
     elif not profile:
         report.fail(f"hosts/{name}.json is missing or not valid JSON")
@@ -227,7 +247,7 @@ def doctor():
                 report.fail(f"{module} for {PHONE_PYTHON} – {why}")
         if "phone-touchpad" in plugins:
             if not os.access("/dev/uinput", os.W_OK):
-                report.fail("/dev/uinput is not writable – the touchpad (a udev rule or the input group)")
+                report.fail("/dev/uinput is not writable – the touchpad (setup.py rules)")
             config = Path(os.path.expanduser("~/.config/niri/config.kdl"))
             block = re.search(r"^\s*touchpad\s*\{(.*?)^\s*\}", config.read_text() if config.exists() else "", re.S | re.M)
             if block and re.search(r"^\s*off\b", block.group(1), re.M):
@@ -250,9 +270,9 @@ def doctor():
                 report.fail(f"no hunspell dictionary for {language} ({package})")
         keyboards = glob.glob("/dev/input/by-path/*-event-kbd") + glob.glob("/dev/input/by-id/*-event-kbd")
         if not any(os.access(path, os.R_OK) for path in keyboards):
-            report.fail("the keyboard is not readable (scripts/setup-input-access.sh)")
+            report.fail("the keyboard is not readable (setup.py rules)")
         if not os.access("/dev/uinput", os.W_OK):
-            report.fail("/dev/uinput is not writable – typing the corrections (a udev rule or the input group)")
+            report.fail("/dev/uinput is not writable – typing the corrections (setup.py rules)")
         if not any(autocorrect.usage_file(language).exists() for language in autocorrect.LANGUAGES):
             report.warn("no word usage lists yet (fetched when it first runs); the likely word is a guess without them")
         if report.failures == before:
@@ -265,9 +285,9 @@ def doctor():
             report.fail("evdev – taking the keyboard (python-evdev)")
         keyboards = glob.glob("/dev/input/by-path/*-event-kbd") + glob.glob("/dev/input/by-id/*-event-kbd")
         if not any(os.access(path, os.R_OK) for path in keyboards):
-            report.fail("the keyboard is not readable (scripts/setup-input-access.sh)")
+            report.fail("the keyboard is not readable (setup.py rules)")
         if not os.access("/dev/uinput", os.W_OK):
-            report.fail("/dev/uinput is not writable – handing the keys on (a udev rule or the input group)")
+            report.fail("/dev/uinput is not writable – handing the keys on (setup.py rules)")
         if report.failures == before:
             report.ok("keyboard and uinput are there")
 
@@ -277,7 +297,7 @@ def doctor():
         if any(os.access(path, os.R_OK) for path in mice):
             report.ok("the mouse is readable")
         else:
-            report.fail("the mouse is not readable (scripts/setup-input-access.sh)")
+            report.fail("the mouse is not readable (setup.py rules)")
 
     report.section("Fonts")
     for family, why in FONTS:
@@ -341,6 +361,31 @@ def doctor():
     if report.failures == before:
         report.ok("linked")
 
+    report.section("Machine")
+    before = report.failures
+    if not os.access("/dev/uinput", os.W_OK):
+        report.fail("/dev/uinput is not writable – ydotool, autocorrect, multicursor, the phone's touchpad (setup.py rules)")
+    wanted_rules = udev_rules()
+    current = UDEV_RULES.read_text() if UDEV_RULES.exists() else ""
+    if wanted_rules.strip() != current.strip():
+        report.warn(f"{UDEV_RULES} is {'missing' if not current else 'not up to date'} for the plugins that are on (setup.py rules)")
+    cred = STATE_DIR / "keyring.cred"
+    if cred.exists() and shutil.which("systemd-creds"):
+        readable = subprocess.run(["systemd-creds", "--user", "--name=keyring-unlock", "decrypt", str(cred), "-"],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        if not readable:
+            report.warn("the stored keyring password belongs to another machine's TPM (scripts/keyring_unlock.py enroll)")
+    units = HOME / ".config" / "systemd" / "user"
+    dangling = [path for path in units.glob("**/*.service") if path.is_symlink() and not path.exists()]
+    for path in dangling:
+        report.warn(f"{path} points to {os.readlink(path)}, which is gone")
+    foreign = foreign_homes()
+    if foreign:
+        olds = ", ".join(sorted(foreign))
+        report.warn(f"state files name another home ({olds}): setup.py rehome --from {sorted(foreign)[0]}")
+    if report.failures == before and not dangling and not foreign:
+        report.ok("system access and state fit this machine")
+
     report.section("niri")
     niri_config = HOME / ".config" / "niri" / "config.kdl"
     text = niri_config.read_text() if niri_config.exists() else ""
@@ -375,15 +420,32 @@ def link(source, target, dry_run):
         target.symlink_to(source)
 
 
-def install(profile_arg, dry_run, old_shell=OLD_SHELL):
-    hostname = Path("/etc/hostname").read_text().strip()
+def install(profile_arg, dry_run, old_shell=OLD_SHELL, base=""):
+    hostname = host.hostname()
+    if not Path("/etc/hostname").exists():
+        print(f"/etc/hostname is missing; the shell reads the machine's name from there (hostnamectl hostname {hostname})",
+              file=sys.stderr)
+        return 1
     machines_path = ROOT / "hosts" / "machines.json"
     machines = json.loads(machines_path.read_text())
 
     if profile_arg:
-        if not (ROOT / "hosts" / f"{profile_arg}.json").exists():
-            print(f"no hosts/{profile_arg}.json", file=sys.stderr)
-            return 1
+        profile_path = ROOT / "hosts" / f"{profile_arg}.json"
+        if not profile_path.exists():
+            if not base:
+                print(f"no hosts/{profile_arg}.json: --base laptop|pc makes it from another profile", file=sys.stderr)
+                return 1
+            source = ROOT / "hosts" / f"{base}.json"
+            if not source.exists():
+                print(f"no hosts/{base}.json", file=sys.stderr)
+                return 1
+            data = json.loads(source.read_text())
+            # outputs and RGB devices belong to the other machine's hardware
+            for key in ("primaryOutput", "lighting"):
+                data.pop(key, None)
+            print(f"new profile hosts/{profile_arg}.json from {base} (without primaryOutput and lighting)")
+            if not dry_run:
+                profile_path.write_text(json.dumps(data, indent="\t") + "\n")
         if machines.get(hostname) != profile_arg:
             print(f"map {hostname} → {profile_arg} in hosts/machines.json")
             machines[hostname] = profile_arg
@@ -394,7 +456,8 @@ def install(profile_arg, dry_run, old_shell=OLD_SHELL):
         return 1
 
     name = profile_arg or machines[hostname]
-    profile = json.loads((ROOT / "hosts" / f"{name}.json").read_text())
+    profile_path = ROOT / "hosts" / f"{name}.json"
+    profile = json.loads(profile_path.read_text()) if profile_path.exists() else {}
 
     if ROOT != CONFIG_DIR.resolve() and not CONFIG_DIR.exists():
         print(f"link   {CONFIG_DIR} → {ROOT}")
@@ -423,7 +486,8 @@ def install(profile_arg, dry_run, old_shell=OLD_SHELL):
                 shutil.copy2(old_shell / file, STATE_DIR / file)
 
     units = [target.name for mode, _, target, when in manifest_entries()
-             if target.suffix == ".service" and applies(when, name, profile)]
+             if target.suffix == ".service" and target.parent.name == "user" and target.parent.parent.name == "systemd"
+             and applies(when, name, profile)]
     if units and not dry_run:
         subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
         subprocess.run(["systemctl", "--user", "enable", "--now", *units], check=False)
@@ -434,18 +498,311 @@ def install(profile_arg, dry_run, old_shell=OLD_SHELL):
     return doctor()
 
 
+# --- packages -------------------------------------------------------------
+
+PACKAGES = ROOT / "system" / "packages"
+
+
+def package_entries():
+    for line in PACKAGES.read_text().splitlines():
+        line = line.split("#", 1)[0].split()
+        if line:
+            yield tuple(line)
+
+
+def wanted_packages(optional=False, everything=False):
+    plugins = host.plugins()
+    hooks = set(host.hooks())
+    wanted = {}
+    for package, source, when in package_entries():
+        kind, _, value = when.partition(":")
+        take = (everything or when == "all" or (kind == "optional" and optional)
+                or (kind == "plugin" and plugins.get(value) is True) or (kind == "hook" and value in hooks))
+        if take:
+            wanted.setdefault(package, source)
+    return wanted
+
+
+def aur_helper():
+    return next((helper for helper in ("yay", "paru") if shutil.which(helper)), "")
+
+
+def deps(optional, everything, dry_run, yes):
+    if not shutil.which("pacman"):
+        print("not an Arch system: install these by hand", file=sys.stderr)
+        for package, source in wanted_packages(optional, everything).items():
+            print(f"  {package} ({source})")
+        return 1
+    wanted = wanted_packages(optional, everything)
+    # pacman -T names what nothing installed provides (quickshell-git counts as quickshell)
+    missing = subprocess.run(["pacman", "-T", *wanted], capture_output=True, text=True).stdout.split()
+    repo = [package for package in missing if wanted[package] == "repo"]
+    aur = [package for package in missing if wanted[package] == "aur"]
+    if not missing:
+        print("every package is there")
+        return 0
+    print(f"repo ({len(repo)}): {' '.join(repo) or '–'}")
+    print(f"AUR  ({len(aur)}): {' '.join(aur) or '–'}")
+    if dry_run:
+        return 0
+    confirm = ["--noconfirm"] if yes else []
+    if repo:
+        if subprocess.run(["sudo", "pacman", "-S", "--needed", *confirm, *repo]).returncode:
+            return 1
+    if aur:
+        helper = aur_helper()
+        if not helper:
+            print("no AUR helper: building yay-bin")
+            if subprocess.run(["sudo", "pacman", "-S", "--needed", *confirm, "base-devel", "git"]).returncode:
+                return 1
+            build = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "pshell-yay-bin"
+            shutil.rmtree(build, ignore_errors=True)
+            if subprocess.run(["git", "clone", "--depth=1", "https://aur.archlinux.org/yay-bin.git", str(build)]).returncode:
+                return 1
+            if subprocess.run(["makepkg", "-si", *confirm], cwd=build).returncode:
+                return 1
+            helper = "yay"
+        if subprocess.run([helper, "-S", "--needed", *confirm, *aur]).returncode:
+            return 1
+    return 0
+
+
+# --- udev -----------------------------------------------------------------
+
+UDEV_RULES = Path("/etc/udev/rules.d/70-pshell-devices.rules")
+# (plugins, rules): a section goes in when one of its plugins is on; None is always
+UDEV_SECTIONS = [
+    (None, "# ydotool, autocorrect, multicursor and the phone's touchpad type through uinput",
+     ['KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"']),
+    (("autocorrect", "multicursor", "find-mouse", "mouse-capture", "rpg", "apex", "keyboard", "mouse"),
+     "# keyboards, mice and touchpads read by the session (scripts/setup-input-access.sh did this before)",
+     ['SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"',
+      'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"',
+      'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"']),
+    (("mouse", "keyboard", "mouse-battery", "haptics"),
+     "# Logitech receivers and devices over HID++ (Solaar's rule did this before)",
+     ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"',
+      'SUBSYSTEM=="hidraw", KERNELS=="0005:046D:*", TAG+="uaccess"']),
+    (("apex",), "# SteelSeries Apex Pro TKL Gen 3",
+     ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1642", TAG+="uaccess"',
+      'SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1642", TAG+="uaccess"']),
+    (("ultimate",), "# 8BitDo controllers",
+     ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", TAG+="uaccess"']),
+    (("headset",), "# Sennheiser headset (also scripts/headset/setup-access.sh)",
+     ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1395", TAG+="uaccess"',
+      'SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1395", TAG+="uaccess"']),
+    (("evo4",), "# Audient EVO4: its USB control requests",
+     ['SUBSYSTEM=="usb", ATTR{idVendor}=="2708", ATTR{idProduct}=="000[67]", TAG+="uaccess"']),
+]
+
+
+def udev_rules():
+    plugins = host.plugins()
+    lines = ["# Written by scripts/setup.py rules – device access for Pshell. Changes are overwritten."]
+    for wanted, comment, rules in UDEV_SECTIONS:
+        if wanted is None or any(plugins.get(plugin) is True for plugin in wanted):
+            lines += ["", comment, *rules]
+    return "\n".join(lines) + "\n"
+
+
+def rules(dry_run):
+    text = udev_rules()
+    current = UDEV_RULES.read_text() if UDEV_RULES.exists() else ""
+    print(text)
+    if text == current:
+        print(f"{UDEV_RULES} is up to date")
+        return 0
+    if dry_run:
+        print(f"would write {UDEV_RULES}")
+        return 0
+    write = subprocess.run(["sudo", "tee", str(UDEV_RULES)], input=text, text=True, stdout=subprocess.DEVNULL)
+    if write.returncode:
+        return 1
+    subprocess.run(["sudo", "udevadm", "control", "--reload-rules"], check=False)
+    for subsystem in ("misc", "input", "hidraw", "usb"):
+        subprocess.run(["sudo", "udevadm", "trigger", f"--subsystem-match={subsystem}"], check=False)
+    print(f"wrote {UDEV_RULES}")
+    return 0
+
+
+# --- moving to another machine --------------------------------------------
+
+XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state")
+XDG_DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share")
+XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+# what export packs, relative to $HOME; caches, venvs and models are made again
+EXPORT_PATHS = [
+    STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager",
+    XDG_CONFIG / "pshell", XDG_DATA / "pshell" / "pdf-cert.p12", XDG_DATA / "keyrings",
+]
+# the TPM's copy of the keyring password only opens on the machine that made it
+EXPORT_SKIP = ("keyring.cred", "*.lock", "apply-*.log", "*.log", "__pycache__")
+# text files rehome rewrites
+REHOME_ROOTS = [STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager", XDG_CONFIG / "pshell"]
+REHOME_SUFFIXES = {".json", ".txt", ".conf", ".ini", ".toml", ".md", ""}
+
+
+def export(target):
+    import fnmatch
+    import tarfile
+
+    target = Path(target or f"pshell-state-{host.hostname()}-{datetime.date.today():%Y%m%d}.tar.gz").expanduser().resolve()
+
+    def skip(info):
+        name = Path(info.name).name
+        return None if any(fnmatch.fnmatch(name, pattern) for pattern in EXPORT_SKIP) else info
+
+    old_umask = os.umask(0o077)
+    try:
+        with tarfile.open(target, "w:gz") as tar:
+            for path in EXPORT_PATHS:
+                if path.exists():
+                    print(f"  pack   {path}")
+                    tar.add(path, arcname=str(path.relative_to(HOME)), filter=skip)
+            meta = json.dumps({"home": str(HOME), "host": host.hostname(), "profile": host.profile_name()}).encode()
+            import io
+            info = tarfile.TarInfo("pshell-export.json")
+            info.size = len(meta)
+            tar.addfile(info, io.BytesIO(meta))
+    finally:
+        os.umask(old_umask)
+    print(f"\n{target} ({target.stat().st_size // 1024 // 1024} MB)")
+    print("It holds the keyring with every password the shell keeps: copy it over directly, then delete it.")
+    return 0
+
+
+def import_state(source, force, dry_run):
+    import tarfile
+
+    source = Path(source).expanduser()
+    with tarfile.open(source) as tar:
+        try:
+            meta = json.load(tar.extractfile("pshell-export.json"))
+        except KeyError:
+            print(f"{source} was not made by setup.py export", file=sys.stderr)
+            return 1
+        members = [m for m in tar.getmembers() if m.name != "pshell-export.json"]
+        known = [path.relative_to(HOME) for path in EXPORT_PATHS]
+        tops = sorted({next((top for top in known if Path(m.name) == top or top in Path(m.name).parents), Path(m.name))
+                       for m in members})
+        for member in members:
+            if member.name.startswith("/") or ".." in Path(member.name).parts or not (member.isfile() or member.isdir() or member.issym()):
+                print(f"refusing {member.name}", file=sys.stderr)
+                return 1
+        stamp = f"{datetime.date.today():%Y%m%d}"
+        for top in tops:
+            path = HOME / top
+            if path.exists() and (path.is_file() or any(path.iterdir())):
+                if not force:
+                    print(f"{path} exists already: --force keeps it as {path.name}.pre-pshell-{stamp} and takes the imported one",
+                          file=sys.stderr)
+                    return 1
+                print(f"  backup {path} → {path.name}.pre-pshell-{stamp}")
+                if not dry_run:
+                    path.rename(path.with_name(f"{path.name}.pre-pshell-{stamp}"))
+        print(f"from {meta.get('host')} ({meta.get('home')}, profile {meta.get('profile') or '–'})")
+        for top in tops:
+            print(f"  unpack ~/{top}")
+        if not dry_run:
+            tar.extractall(HOME, members=members, filter="data")
+    old_home = meta.get("home", "")
+    if old_home and old_home != str(HOME):
+        if dry_run:
+            print(f"then: rehome --from {old_home}")
+            return 0
+        return rehome(old_home, dry_run)
+    return 0
+
+
+def text_files(roots):
+    for root in roots:
+        if root.is_file():
+            yield root
+            continue
+        for path in root.rglob("*") if root.is_dir() else ():
+            if path.is_file() and not path.is_symlink() and path.suffix in REHOME_SUFFIXES and path.stat().st_size < 8 * 1024 * 1024:
+                yield path
+
+
+def foreign_homes():
+    # a desktop home's folders, not paths on servers (/home/www/… over SSH)
+    pattern = re.compile(r"/home/([A-Za-z0-9._-]+)/(?:\.config|\.local|\.cache|Pictures|Documents|Downloads|Music|Videos|Desktop|todo|Obsidian|NAS)\b")
+    found = set()
+    for path in text_files([STATE_DIR]):
+        if path.suffix != ".json":
+            continue
+        try:
+            text = path.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        found.update(f"/home/{user}" for user in pattern.findall(text))
+    found.discard(str(HOME))
+    return found
+
+
+def rehome(old_home, dry_run):
+    old = str(old_home).rstrip("/")
+    new = str(HOME)
+    if old == new:
+        print("nothing to do: that is this home")
+        return 0
+    # whole path components only: /home/lu must not touch /home/lucas
+    pattern = re.compile(re.escape(old) + r"(?=[/\"'\s,;:)\]}]|$)", re.M)
+    changed = 0
+    for path in text_files(REHOME_ROOTS):
+        try:
+            text = path.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        updated, count = pattern.subn(new, text)
+        if count:
+            changed += 1
+            print(f"  {count:4}× {path}")
+            if not dry_run:
+                path.write_text(updated)
+    print(f"{old} → {new} in {changed} file(s)" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     install_parser = sub.add_parser("install")
     install_parser.add_argument("--host", default="")
+    install_parser.add_argument("--base", default="", help="profile a new --host profile is copied from")
     install_parser.add_argument("--dry-run", action="store_true")
     install_parser.add_argument("--migrate-from", type=Path, default=OLD_SHELL,
                                 help="old shell directory whose state files move over")
+    deps_parser = sub.add_parser("deps")
+    deps_parser.add_argument("--optional", action="store_true", help="also what only some features use")
+    deps_parser.add_argument("--all", action="store_true", help="every package, whatever is switched on")
+    deps_parser.add_argument("--dry-run", action="store_true")
+    deps_parser.add_argument("--yes", action="store_true")
+    rules_parser = sub.add_parser("rules")
+    rules_parser.add_argument("--dry-run", action="store_true")
+    export_parser = sub.add_parser("export")
+    export_parser.add_argument("file", nargs="?", default="")
+    import_parser = sub.add_parser("import")
+    import_parser.add_argument("file")
+    import_parser.add_argument("--force", action="store_true")
+    import_parser.add_argument("--dry-run", action="store_true")
+    rehome_parser = sub.add_parser("rehome")
+    rehome_parser.add_argument("--from", dest="old", required=True)
+    rehome_parser.add_argument("--dry-run", action="store_true")
     sub.add_parser("doctor")
     args = parser.parse_args()
     if args.command == "install":
-        return install(args.host, args.dry_run, args.migrate_from.expanduser())
+        return install(args.host, args.dry_run, args.migrate_from.expanduser(), args.base)
+    if args.command == "deps":
+        return deps(args.optional, args.all, args.dry_run, args.yes)
+    if args.command == "rules":
+        return rules(args.dry_run)
+    if args.command == "export":
+        return export(args.file)
+    if args.command == "import":
+        return import_state(args.file, args.force, args.dry_run)
+    if args.command == "rehome":
+        return rehome(args.old, args.dry_run)
     return doctor()
 
 

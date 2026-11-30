@@ -1,0 +1,103 @@
+# Moving Pshell to another machine
+
+Cloning and starting is not enough: the shell needs ~100 Arch packages,
+udev rules for its devices, a host profile and the state of the old
+machine. `install.sh` does all of that; this page is what it cannot do.
+
+## On the old machine
+
+```
+python3 ~/.config/quickshell/shell/scripts/setup.py export ~/pshell-state.tar.gz
+```
+
+It packs (relative to `$HOME`):
+
+| What | Where |
+| --- | --- |
+| everything the shell keeps: plugin switches, launcher, notes, mail, WhatsApp session, phone and watch pairings, NAS/core tokens, Files, PDF, … | `~/.local/state/pshell` |
+| theme, wallpaper, combinations | `~/.local/state/quickshell-theme` |
+| time tracking | `~/.local/state/qtrack` |
+| SSH manager | `~/.local/state/quickshell-ssh-manager` |
+| launcher commands | `~/.config/pshell` |
+| PDF signing certificate | `~/.local/share/pshell/pdf-cert.p12` |
+| GNOME keyring: every password the shell stores (NAS, mail, Baikal, Twitch/YouTube, VirusTotal, wallhaven, SteamGridDB, vaults) | `~/.local/share/keyrings` |
+
+Not packed, made again on the new machine: caches, the venvs and models in
+`~/.local/share/pshell` (whisper, upscaling, `*-venv`), `keyring.cred`
+(sealed by this machine's TPM), logs.
+
+The tarball holds the keyring: copy it over directly and delete it afterwards.
+
+**Your own files** are not in it. Move them yourself if the home is not
+moved as a whole:
+
+- the wallpaper library (`wallpapers` in the host profile: laptop
+  `~/Pictures/Wallpapers`, PC `~/Scripts/themes/color_themes`)
+- `~/todo` (Tasks.md and notes), `~/Obsidian`, `~/Music`, `~/Prints`
+- `~/.config/niri/config.kdl` (outputs, input, own binds)
+- the Floorp profile (`~/.config/floorp`, plus the `~/.floorp` link)
+- `~/.android/debug.keystore`: without it a phone app built on the new
+  machine does not install over the one on the phone
+
+## On the new machine
+
+```
+sudo hostnamectl hostname <name>        # if /etc/hostname is missing
+git clone https://github.com/pjwriteserrors/Pshell ~/.config/quickshell/shell
+cd ~/.config/quickshell/shell
+./install.sh --host <profile> --import ~/pshell-state.tar.gz
+```
+
+- `--host laptop|pc` takes the existing profile. A new machine gets its own:
+  `--host <name> --base laptop` copies the laptop's profile without
+  `primaryOutput` and `lighting` (those belong to the other hardware).
+  Commit `hosts/<name>.json` and `hosts/machines.json` afterwards.
+- `--import` unpacks the export and rewrites the old home's paths in it
+  (`/home/philippjung` → `/home/lu`, whole path components only). A folder
+  that already exists is kept as `<name>.pre-pshell-<date>` (only with
+  `--force`; without it the import stops). The imported keyring opens
+  with the **old machine's login password**.
+- `--optional` also installs what only some features use (chromium, wine,
+  libreoffice, ollama, sunshine, …); `--dry-run` shows everything first.
+
+What it does, in this order:
+
+1. `setup.py import` – the old state (see above)
+2. `setup.py deps` – the packages of `system/packages` for the plugins that
+   are on (`pacman -T` skips what is there in any form, e.g. `quickshell-git`);
+   AUR through yay or paru, yay-bin is built when neither exists
+3. `setup.py rules` – `/etc/udev/rules.d/70-pshell-devices.rules`:
+   `/dev/uinput`, keyboards and mice, Logitech HID++, SteelSeries, 8BitDo,
+   Sennheiser, EVO4, each only when its plugin is on
+4. `setup.py install` – maps the hostname, links `dotfiles/manifest`,
+   enables `keyring-unlock`, `ydotoold`, `pshell-phone`
+5. `setup.py doctor`
+
+## By hand afterwards
+
+- `~/.config/niri/config.kdl`: `include "pshell.kdl"`, the outputs of this
+  machine's screens. `primaryOutput` in the host profile names the screen
+  popups open on (the first screen when it is unset).
+- Log out and in once: udev rules, `ydotoold`, `environment.d`.
+- Fingerprint login without a keyring prompt:
+  `python3 scripts/keyring_unlock.py enroll`. The old `keyring.cred` only
+  opens with the old machine's TPM; `doctor` says so.
+- Root parts the pages set up themselves when they are opened: fingerprint
+  (PAM), Bluetooth adapter (polkit rule), HP camera / webcam
+  (`/etc/modprobe.d`), headset. Also `system/install-sddm-theme.sh`,
+  `install-remote-login.sh`, `install-phone-sudo.sh` if wanted.
+- `setup.py doctor` until it says `all good`.
+
+## What is tied to a machine
+
+| What | Why | Fix |
+| --- | --- | --- |
+| `hosts/machines.json` | maps `/etc/hostname` to a profile | `--host` |
+| `primaryOutput`, `lighting` | connector names and RGB devices of that hardware | new profile via `--base` drops them |
+| `keyring.cred` | TPM-sealed (systemd-creds) | `keyring_unlock.py enroll` |
+| device access | the Logitech rule came from Solaar, EVO4's was made by hand | `setup.py rules` |
+| `ydotoold.service` | was only in `~/.config/systemd/user` | now in `dotfiles/manifest` |
+| absolute paths in state | Files, PDF, shelf, places, … keep full paths | `setup.py rehome --from /home/<old>` |
+| phone/watch/WhatsApp pairings | keys live in the state | come along with `export`; the phone sees the same certificate |
+| pshell-core / NAS device | the token names the old device (`cogi`, `iseeu`) | same token keeps working; a new machine can be minted its own (docs/nas.md) |
+| home network | NAS, core and Baikal default to `192.168.178.22` | addresses in the NAS settings when the server moves |

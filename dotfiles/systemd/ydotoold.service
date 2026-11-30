@@ -1,0 +1,14 @@
+[Unit]
+Description=ydotool daemon
+# /dev/uinput is only accessible once a graphical session is active on the seat;
+# starting earlier (linger) just loops on "Permission denied"
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/ydotoold --socket-path=%t/.ydotool_socket --socket-own=%U:%U
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

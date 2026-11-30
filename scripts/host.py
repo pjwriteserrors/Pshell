@@ -23,14 +23,19 @@ def load(path):
         return {}
 
 
+def hostname():
+    # core/services/Host.qml reads /etc/hostname; the kernel's name only
+    # stands in for scripts when that file is missing
+    try:
+        return Path("/etc/hostname").read_text().strip()
+    except OSError:
+        return os.uname().nodename
+
+
 def profile_name():
     if os.environ.get("PSHELL_HOST"):
         return os.environ["PSHELL_HOST"]
-    try:
-        hostname = Path("/etc/hostname").read_text().strip()
-    except OSError:
-        hostname = os.uname().nodename
-    return str(load(ROOT / "hosts" / "machines.json").get(hostname, ""))
+    return str(load(ROOT / "hosts" / "machines.json").get(hostname(), ""))
 
 
 def profile():

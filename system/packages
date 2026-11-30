@@ -1,0 +1,153 @@
+# Arch packages the shell needs, read by `scripts/setup.py deps` (install.sh).
+#
+#   source  repo – pacman, aur – the AUR helper (yay or paru)
+#   when    all | plugin:<id> | hook:<theme hook> | optional
+#           (like dotfiles/manifest; a plugin counts when it is on for this
+#           machine: the host profile plus the switches in >plugins)
+#
+# A package is skipped when anything installed already provides it
+# (`pacman -T`), so quickshell-git, wallust-git and the like stay.
+#
+# package                    source  when
+# --- the shell itself
+quickshell                   repo    all
+niri                         repo    all
+xdg-desktop-portal-gnome     repo    all
+xdg-desktop-portal-gtk       repo    all
+gnome-keyring                repo    all
+libsecret                    repo    all
+polkit                       repo    all
+qt6-multimedia               repo    all
+qt6-multimedia-ffmpeg        repo    all
+qt6-webengine                repo    all
+qt6-imageformats             repo    all
+qt6-svg                      repo    all
+qt6-shadertools              repo    optional
+python                       repo    all
+python-numpy                 repo    all
+python-dbus                  repo    all
+python-gobject               repo    all
+python-pillow                repo    all
+python-cairo                 repo    all
+python-yaml                  repo    all
+python-evdev                 repo    all
+python-cryptography          repo    all
+python-aiohttp               repo    all
+gtk4                         repo    all
+webkitgtk-6.0                repo    plugin:editor
+gnome-desktop-4              repo    plugin:filemanager
+librsvg                      repo    all
+gstreamer                    repo    all
+gst-plugins-base             repo    all
+gst-plugins-good             repo    all
+gst-plugin-pipewire          repo    plugin:live-pins
+pipewire                     repo    all
+pipewire-pulse               repo    all
+wireplumber                  repo    all
+networkmanager               repo    all
+bluez                        repo    plugin:bluetooth
+bluez-utils                  repo    plugin:bluetooth
+upower                       repo    all
+# --- tools the core calls
+wl-clipboard                 repo    all
+grim                         repo    all
+slurp                        repo    all
+wf-recorder                  repo    all
+imagemagick                  repo    all
+tesseract                    repo    all
+tesseract-data-eng           repo    all
+tesseract-data-deu           repo    all
+zbar                         repo    all
+qrencode                     repo    all
+ffmpeg                       repo    all
+wallust                      aur     all
+mpvpaper                     aur     all
+app2unit                     aur     all
+awww                         repo    optional
+swaybg                       repo    optional
+curl                         repo    all
+cava                         repo    all
+pacman-contrib               repo    plugin:updates
+fakeroot                     repo    plugin:updates
+kitty                        repo    all
+glib2                        repo    all
+libnotify                    repo    all
+util-linux                   repo    all
+psmisc                       repo    all
+git                          repo    all
+ydotool                      repo    all
+wtype                        repo    all
+xdg-utils                    repo    all
+xdg-user-dirs                repo    all
+desktop-file-utils           repo    all
+shared-mime-info             repo    all
+iproute2                     repo    all
+openssh                      repo    all
+espeak-ng                    repo    optional
+speech-dispatcher            repo    optional
+# --- fonts
+ttf-nerd-fonts-symbols       repo    all
+adwaita-fonts                repo    all
+noto-fonts-emoji             repo    all
+# --- plugins
+brightnessctl                repo    plugin:backlight
+ddcutil                      repo    plugin:ddc
+power-profiles-daemon        repo    plugin:power-profiles
+fprintd                      repo    plugin:fingerprint
+pamtester                    aur     plugin:fingerprint
+python-zeroconf              repo    plugin:phone
+wireguard-tools              repo    plugin:phone
+android-tools                repo    optional
+mpv                          repo    plugin:streams
+yt-dlp                       repo    plugin:streams
+chromaprint                  repo    plugin:streams
+python-websockets            repo    plugin:streams
+libtorrent-rasterbar         repo    plugin:torrents
+fd                           repo    plugin:filemanager
+ripgrep                      repo    plugin:filemanager
+poppler                      repo    plugin:filemanager
+ghostscript                  repo    plugin:filemanager
+libarchive                   repo    plugin:filemanager
+7zip                         repo    plugin:filemanager
+rsync                        repo    plugin:filemanager
+python-pikepdf               repo    plugin:filemanager
+python-vdf                   repo    plugin:filemanager
+squashfs-tools               repo    plugin:appimage
+gvfs                         repo    plugin:filemanager
+gvfs-mtp                     repo    plugin:filemanager
+gvfs-smb                     repo    plugin:filemanager
+gocryptfs                    repo    optional
+clamav                       repo    optional
+yara                         repo    optional
+wine                         repo    optional
+libreoffice-fresh            repo    optional
+libheif                      repo    plugin:viewer
+libraw                       repo    plugin:viewer
+libvips                      repo    plugin:viewer
+exiv2                        repo    plugin:viewer
+python-opencv                repo    optional
+python-xlib                  repo    plugin:mouse
+python-pyudev                repo    plugin:games
+gamemode                     repo    plugin:games
+gamescope                    repo    plugin:games
+vulkan-tools                 repo    plugin:games
+v4l-utils                    repo    plugin:webcam
+v4l-utils                    repo    plugin:hp-camera
+hunspell-de                  repo    plugin:autocorrect
+hunspell-en_us               repo    plugin:autocorrect
+go                           repo    plugin:whatsapp
+moonlight-qt                 repo    plugin:remote-pcs
+sunshine                     aur     optional
+rclone                       repo    plugin:nas
+orca-slicer                  aur     plugin:printer
+floorp-bin                   aur     plugin:browser-link
+chromium                     repo    optional
+ollama                       repo    optional
+pandoc-cli                   repo    optional
+# --- theme hooks
+openrgb                      repo    hook:openrgb
+openrgb                      repo    hook:openrgb-leds
+spicetify-cli                aur     hook:spicetify
+python-pywalfox              aur     hook:pywalfox
+betterdiscordctl             aur     hook:betterdiscord
+sddm                         repo    hook:sddm
