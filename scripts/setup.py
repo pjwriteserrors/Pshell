@@ -550,7 +550,7 @@ def deps(optional, everything, dry_run, yes, system=True):
         return 0
     confirm = ["--noconfirm"] if yes else []
     if repo:
-        if subprocess.run(["sudo", "pacman", "-S", "--needed", *confirm, *repo]).returncode:
+        if subprocess.run(["sudo", "pacman", "-Syu", "--needed", *confirm, *repo]).returncode:
             return 1
     if aur:
         helper = aur_helper()
