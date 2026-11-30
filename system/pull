@@ -1,0 +1,30 @@
+# What `setup.py pull` (install.sh --from) copies from the old machine
+# besides the shell's state, relative to the home there and here. Missing
+# ones are skipped; a file that is here already is kept as
+# <name>.pre-pshell-<date>. The wallpaper library of the host profile is
+# added on its own.
+#
+# the shell's own folders
+todo
+Obsidian
+Music
+Prints
+Documents
+Pictures/Screenshots
+# niri: config.kdl and what the shell writes into it (pshell.kdl is linked)
+.config/niri/config.kdl
+.config/niri/settings.kdl
+.config/niri/keybinds.kdl
+.config/niri/display-profile.kdl
+.config/niri/display-profiles
+.config/niri/animations
+.config/niri/scripts
+# Floorp (skipped while Floorp runs there)
+.floorp
+.config/floorp
+# keys, git, fonts
+.ssh
+.gitconfig
+.config/git
+.android/debug.keystore
+.local/share/fonts

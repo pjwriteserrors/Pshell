@@ -18,6 +18,9 @@
   setup.py import FILE [--force] [--dry-run]
       unpacks such a tarball into this home and rewrites the old home's
       paths in it (see rehome).
+  setup.py pull USER@HOST [--state-only|--files-only] [--force] [--dry-run]
+      the same as export there and import here, over ssh, plus the files of
+      system/pull (wallpapers, todo, niri config, Floorp, ~/.ssh, …) by rsync.
   setup.py rehome --from /home/OLD [--dry-run]
       rewrites paths of another home in the shell's state files.
   setup.py doctor
@@ -642,8 +645,9 @@ EXPORT_PATHS = [
 # the TPM's copy of the keyring password only opens on the machine that made it
 EXPORT_SKIP = ("keyring.cred", "*.lock", "apply-*.log", "*.log", "__pycache__")
 # text files rehome rewrites
-REHOME_ROOTS = [STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager", XDG_CONFIG / "pshell"]
-REHOME_SUFFIXES = {".json", ".txt", ".conf", ".ini", ".toml", ".md", ""}
+REHOME_ROOTS = [STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager", XDG_CONFIG / "pshell",
+                XDG_CONFIG / "niri"]
+REHOME_SUFFIXES = {".json", ".txt", ".conf", ".ini", ".toml", ".md", ".kdl", ""}
 
 
 def export(target):
@@ -675,16 +679,17 @@ def export(target):
     return 0
 
 
-def import_state(source, force, dry_run):
+def import_state(source, force, dry_run, meta=None):
     import tarfile
 
     source = Path(source).expanduser()
     with tarfile.open(source) as tar:
-        try:
-            meta = json.load(tar.extractfile("pshell-export.json"))
-        except KeyError:
-            print(f"{source} was not made by setup.py export", file=sys.stderr)
-            return 1
+        if meta is None:
+            try:
+                meta = json.load(tar.extractfile("pshell-export.json"))
+            except KeyError:
+                print(f"{source} was not made by setup.py export", file=sys.stderr)
+                return 1
         members = [m for m in tar.getmembers() if m.name != "pshell-export.json"]
         known = [path.relative_to(HOME) for path in EXPORT_PATHS]
         tops = sorted({next((top for top in known if Path(m.name) == top or top in Path(m.name).parents), Path(m.name))
@@ -716,6 +721,107 @@ def import_state(source, force, dry_run):
             return 0
         return rehome(old_home, dry_run)
     return 0
+
+
+
+PULL_LIST = ROOT / "system" / "pull"
+
+
+def pull_paths():
+    paths = [line.strip() for line in PULL_LIST.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    library = Path(os.path.expanduser(host.profile().get("wallpapers", "~/Pictures/Wallpapers")))
+    try:
+        paths.insert(0, str(library.relative_to(HOME)))
+    except ValueError:
+        print(f"  the wallpaper library {library} is outside the home: copy it by hand")
+    return paths
+
+
+def pull(remote, force, dry_run, state=True, files=True):
+    """Copies the shell's state and the files of system/pull from REMOTE over ssh."""
+    import shlex
+    import tempfile
+
+    sys.stdout.reconfigure(line_buffering=True)
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    # one password prompt for every ssh, tar and rsync of this run
+    options = ["-o", "ControlMaster=auto", "-o", f"ControlPath={runtime}/pshell-pull-%C", "-o", "ControlPersist=300"]
+    ssh = ["ssh", *options, remote]
+
+    def remote_run(command, **kwargs):
+        return subprocess.run([*ssh, command], **kwargs)
+
+    found = remote_run('printf %s "$HOME"', capture_output=True, text=True)
+    if found.returncode or not found.stdout.startswith("/"):
+        print(f"no ssh to {remote}: {found.stderr.strip()}", file=sys.stderr)
+        print("on the old machine: sudo systemctl start sshd", file=sys.stderr)
+        return 1
+    remote_home = found.stdout
+    print(f"{remote}: {remote_home}")
+
+    def existing(paths):
+        listing = remote_run("cd ~ && for p in " + " ".join(shlex.quote(path) for path in paths) +
+                             '; do [ -e "$p" ] || [ -L "$p" ] && printf "%s\\n" "$p"; done',
+                             capture_output=True, text=True).stdout
+        return [line for line in listing.splitlines() if line]
+
+    def sizes(paths):
+        if paths:
+            remote_run("cd ~ && du -shc -- " + " ".join(shlex.quote(path) for path in paths) + " 2>/dev/null")
+
+    status = 0
+    if files:
+        paths = pull_paths()
+        # by process name: -f would find the shell that runs this very pgrep
+        if remote_run("pgrep -x floorp >/dev/null || pgrep -x floorp-bin >/dev/null").returncode == 0:
+            print("  Floorp runs there: its profile is skipped (close it and run pull again with --files-only)")
+            paths = [path for path in paths if "floorp" not in path]
+        there = existing(paths)
+        print(f"files ({len(there)} of {len(paths)} there)")
+        sizes(there)
+        if there and not dry_run:
+            stamp = f"{datetime.date.today():%Y%m%d}"
+            rsync = ["rsync", "-aHR", "--info=progress2", "--backup", f"--suffix=.pre-pshell-{stamp}",
+                     "--exclude=*.sock", "--exclude=.parentlock", "--exclude=lock", "--exclude=agent.*",
+                     "-e", shlex.join(["ssh", *options])]
+            # ./ marks where the path that is kept starts (relative to the home there)
+            sources = [f"{remote}:./{path}" if index == 0 else f":./{path}" for index, path in enumerate(there)]
+            if subprocess.run([*rsync, *sources, f"{HOME}/"]).returncode:
+                print("rsync failed", file=sys.stderr)
+                status = 1
+            for secret in (HOME / ".ssh", HOME / ".android" / "debug.keystore"):
+                if secret.exists():
+                    secret.chmod(0o700 if secret.is_dir() else 0o600)
+
+    if state:
+        relative = [str(path.relative_to(HOME)) for path in EXPORT_PATHS]
+        there = existing(relative)
+        print(f"state ({len(there)} of {len(relative)} there)")
+        sizes(there)
+        if there:
+            excludes = " ".join(f"--exclude={shlex.quote(pattern)}" for pattern in EXPORT_SKIP)
+            command = ("cd ~ && tar -czf - --ignore-failed-read " + excludes + " -- " +
+                       " ".join(shlex.quote(path) for path in there))
+            old_umask = os.umask(0o077)
+            try:
+                with tempfile.NamedTemporaryFile(prefix="pshell-pull-", suffix=".tar.gz", dir=runtime, delete=False) as out:
+                    archive = Path(out.name)
+                    done = remote_run(command, stdout=out)
+            finally:
+                os.umask(old_umask)
+            try:
+                if done.returncode:
+                    print("tar failed there", file=sys.stderr)
+                    return 1
+                meta = {"home": remote_home, "host": remote, "profile": host.profile_name()}
+                status = import_state(archive, force, dry_run, meta) or status
+            finally:
+                archive.unlink(missing_ok=True)
+    elif files and remote_home != str(HOME) and not dry_run:
+        rehome(remote_home, dry_run)
+
+    subprocess.run(["ssh", *options, "-O", "exit", remote], capture_output=True)
+    return status
 
 
 def text_files(roots):
@@ -791,6 +897,13 @@ def main():
     import_parser.add_argument("file")
     import_parser.add_argument("--force", action="store_true")
     import_parser.add_argument("--dry-run", action="store_true")
+    pull_parser = sub.add_parser("pull")
+    pull_parser.add_argument("remote", help="user@host of the old machine")
+    pull_parser.add_argument("--force", action="store_true")
+    pull_parser.add_argument("--dry-run", action="store_true")
+    only = pull_parser.add_mutually_exclusive_group()
+    only.add_argument("--state-only", action="store_true")
+    only.add_argument("--files-only", action="store_true")
     rehome_parser = sub.add_parser("rehome")
     rehome_parser.add_argument("--from", dest="old", required=True)
     rehome_parser.add_argument("--dry-run", action="store_true")
@@ -806,6 +919,8 @@ def main():
         return export(args.file)
     if args.command == "import":
         return import_state(args.file, args.force, args.dry_run)
+    if args.command == "pull":
+        return pull(args.remote, args.force, args.dry_run, not args.files_only, not args.state_only)
     if args.command == "rehome":
         return rehome(args.old, args.dry_run)
     return doctor()

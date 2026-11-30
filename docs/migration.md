@@ -4,6 +4,30 @@ Cloning and starting is not enough: the shell needs ~100 Arch packages,
 udev rules for its devices, a host profile and the state of the old
 machine. `install.sh` does all of that; this page is what it cannot do.
 
+## The short way: over ssh
+
+On the old machine: `sudo systemctl start sshd` (and close Floorp). On the
+new one:
+
+```
+git clone -b <branch> <user>@<old-machine>:.config/quickshell/shell ~/.config/quickshell/shell
+git -C ~/.config/quickshell/shell remote set-url origin https://github.com/pjwriteserrors/Pshell
+~/.config/quickshell/shell/install.sh --host <profile> --from <user>@<old-machine>
+```
+
+`--from` (`setup.py pull`) packs the state there like `export` does, unpacks
+it here like `import` and copies the files of `system/pull` by rsync: the
+wallpaper library of the profile, `~/todo`, `~/Obsidian`, `~/Music`,
+`~/Prints`, `~/Documents`, `~/Pictures/Screenshots`, niri's `config.kdl` with
+`settings.kdl`, `keybinds.kdl`, `display-profile.kdl`, Floorp (`~/.floorp`,
+skipped while it runs there), `~/.ssh`, git, fonts, the Android debug key.
+A file that is here already is kept as `<name>.pre-pshell-<date>` (niri's
+default `config.kdl` for one). One password prompt for all of it. Then
+`sudo systemctl stop sshd` on the old machine again.
+
+Use `--from` only on the first run; afterwards `install.sh --host <profile>`
+alone (or `setup.py pull … --files-only` for what was skipped).
+
 ## On the old machine
 
 ```
