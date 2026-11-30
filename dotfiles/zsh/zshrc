@@ -1,0 +1,63 @@
+# zsh as on the laptop, written once by install.sh (dotfiles/manifest: seed).
+# Keys and tokens go into ~/.config/zsh/secrets.zsh, never in here: this
+# file lives in a public repository.
+
+# oh-my-zsh from the AUR (oh-my-zsh-git) or a clone in the home
+for dir in /usr/share/oh-my-zsh "$HOME/.oh-my-zsh"; do
+	[[ -r "$dir/oh-my-zsh.sh" ]] && { export ZSH="$dir"; break; }
+done
+ZSH_THEME="robbyrussell"
+ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/oh-my-zsh"
+mkdir -p "$ZSH_CACHE_DIR"
+plugins=(git)
+# a system-wide oh-my-zsh is updated by pacman, not by itself
+[[ "$ZSH" == /usr/share/* ]] && zstyle ':omz:update' mode disabled
+[[ -n "$ZSH" ]] && source "$ZSH/oh-my-zsh.sh"
+
+# the plugins from pacman/the AUR (or oh-my-zsh's custom folder)
+for plugin in \
+	zsh-autosuggestions/zsh-autosuggestions.zsh \
+	zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+	fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh; do
+	for base in /usr/share/zsh/plugins "${ZSH:-$HOME/.oh-my-zsh}/custom/plugins"; do
+		[[ -r "$base/$plugin" ]] && { source "$base/$plugin"; break; }
+	done
+done
+
+(( $+commands[starship] )) && eval "$(starship init zsh)"
+
+(( $+commands[eza] )) && alias ls="eza"
+alias copy="wl-copy"
+
+export EDITOR=nano
+[[ -r "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/go/bin:$PATH"
+
+# cat shows Markdown and pictures in the terminal
+typeset -gA CAT_HANDLERS
+CAT_HANDLERS=(
+	md       mdcat
+	markdown mdcat
+	png      imgcat
+	jpg      imgcat
+	jpeg     imgcat
+	gif      imgcat
+	webp     imgcat
+	bmp      imgcat
+)
+cat() {
+	if (( $# != 1 )) || [[ "$1" == -* ]] || [[ ! -f "$1" ]]; then
+		command cat "$@"
+		return
+	fi
+	local file="$1"
+	local ext="${file:e:l}"
+	local handler="${CAT_HANDLERS[$ext]}"
+	if [[ -n "$handler" ]] && (( $+commands[$handler] )); then
+		command "$handler" "$file"
+	else
+		command cat "$file"
+	fi
+}
+
+[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/secrets.zsh" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/secrets.zsh"

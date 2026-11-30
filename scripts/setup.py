@@ -6,7 +6,7 @@
       profile (a new one is copied from --base), moves runtime state of the
       old ~/.config/quickshell/main over and enables the user services, then
       runs `doctor`.
-  setup.py deps [--optional] [--all] [--dry-run] [--yes]
+  setup.py deps [--optional] [--all] [--no-system] [--dry-run] [--yes]
       installs the Arch packages of system/packages that this machine's
       plugins and theme hooks need (pacman, the AUR through yay or paru).
   setup.py rules [--dry-run]
@@ -164,6 +164,9 @@ def manifest_entries():
 def applies(when, profile_name, profile):
     if when == "all":
         return True
+    if when == "system":
+        # install.sh --no-system: zsh, nano and kitty stay as they are
+        return os.environ.get("PSHELL_NO_SYSTEM") != "1"
     kind, _, value = when.partition(":")
     if kind == "host":
         return value == profile_name
@@ -510,13 +513,13 @@ def package_entries():
             yield tuple(line)
 
 
-def wanted_packages(optional=False, everything=False):
+def wanted_packages(optional=False, everything=False, system=True):
     plugins = host.plugins()
     hooks = set(host.hooks())
     wanted = {}
     for package, source, when in package_entries():
         kind, _, value = when.partition(":")
-        take = (everything or when == "all" or (kind == "optional" and optional)
+        take = (everything or when == "all" or (kind == "optional" and optional) or (kind == "system" and system)
                 or (kind == "plugin" and plugins.get(value) is True) or (kind == "hook" and value in hooks))
         if take:
             wanted.setdefault(package, source)
@@ -527,13 +530,13 @@ def aur_helper():
     return next((helper for helper in ("yay", "paru") if shutil.which(helper)), "")
 
 
-def deps(optional, everything, dry_run, yes):
+def deps(optional, everything, dry_run, yes, system=True):
     if not shutil.which("pacman"):
         print("not an Arch system: install these by hand", file=sys.stderr)
         for package, source in wanted_packages(optional, everything).items():
             print(f"  {package} ({source})")
         return 1
-    wanted = wanted_packages(optional, everything)
+    wanted = wanted_packages(optional, everything, system)
     # pacman -T names what nothing installed provides (quickshell-git counts as quickshell)
     missing = subprocess.run(["pacman", "-T", *wanted], capture_output=True, text=True).stdout.split()
     repo = [package for package in missing if wanted[package] == "repo"]
@@ -634,6 +637,7 @@ XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 EXPORT_PATHS = [
     STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager",
     XDG_CONFIG / "pshell", XDG_DATA / "pshell" / "pdf-cert.p12", XDG_DATA / "keyrings",
+    XDG_CONFIG / "zsh" / "secrets.zsh",
 ]
 # the TPM's copy of the keyring password only opens on the machine that made it
 EXPORT_SKIP = ("keyring.cred", "*.lock", "apply-*.log", "*.log", "__pycache__")
@@ -778,6 +782,7 @@ def main():
     deps_parser.add_argument("--all", action="store_true", help="every package, whatever is switched on")
     deps_parser.add_argument("--dry-run", action="store_true")
     deps_parser.add_argument("--yes", action="store_true")
+    deps_parser.add_argument("--no-system", action="store_true", help="without terminal, zsh, nano and system tools")
     rules_parser = sub.add_parser("rules")
     rules_parser.add_argument("--dry-run", action="store_true")
     export_parser = sub.add_parser("export")
@@ -794,7 +799,7 @@ def main():
     if args.command == "install":
         return install(args.host, args.dry_run, args.migrate_from.expanduser(), args.base)
     if args.command == "deps":
-        return deps(args.optional, args.all, args.dry_run, args.yes)
+        return deps(args.optional, args.all, args.dry_run, args.yes, not args.no_system)
     if args.command == "rules":
         return rules(args.dry_run)
     if args.command == "export":

@@ -1,0 +1,11 @@
+# nano as on the laptop (was `alias nano="nano -H -P -T 2 -i -% -_ -1"`)
+set historylog
+set positionlog
+set tabsize 2
+set autoindent
+set stateflags
+set minibar
+set solosidescroll
+
+# syntax colours (nano-syntax-highlighting)
+include "/usr/share/nano-syntax-highlighting/*.nanorc"

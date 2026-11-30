@@ -2,35 +2,39 @@
 # Sets Pshell up on this machine, packages included.
 #
 #   ./install.sh --host <profile> [--base laptop|pc] [--import <export.tar.gz>]
-#                [--optional] [--no-deps] [--no-rules] [--yes] [--dry-run]
+#                [--optional] [--no-system] [--no-deps] [--no-rules] [--yes] [--dry-run]
 #
 #   --host       the host profile (hosts/<profile>.json); a new name is copied
 #                from --base, without the other machine's outputs and RGB
 #   --import     state of the old machine (scripts/setup.py export there);
 #                paths of the old home are rewritten to this one
 #   --optional   also the packages only some features use (chromium, wine, …)
+#   --no-system  leave the system alone: pacman.conf, multilib, makepkg, zram,
+#                services, zsh and its plugins, nano, kitty (system/base.sh)
 #   --no-deps    skip pacman and the AUR
 #   --no-rules   skip /etc/udev/rules.d/70-pshell-devices.rules
 #
-# Order: import (so the plugins switched on there count), packages, udev
-# rules, dotfiles and services, doctor.
+# Order: import (so the plugins switched on there count), pacman.conf,
+# packages, system services and login shell, udev rules, dotfiles and
+# services, doctor.
 set -euo pipefail
 
 root="$(dirname -- "$(readlink -f -- "$0")")"
 setup=(python3 "$root/scripts/setup.py")
 
-host="" base="" import="" optional=() deps=1 rules=1 yes=() dry=()
+host="" base="" import="" optional=() system=1 deps=1 rules=1 yes=() dry=()
 while (($#)); do
 	case "$1" in
 		--host) host="$2"; shift ;;
 		--base) base="$2"; shift ;;
 		--import) import="$2"; shift ;;
 		--optional) optional=(--optional) ;;
+		--no-system) system=0 ;;
 		--no-deps) deps=0 ;;
 		--no-rules) rules=0 ;;
 		--yes) yes=(--yes) ;;
 		--dry-run) dry=(--dry-run) ;;
-		-h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,20p' "$0"; exit 0 ;;
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 	shift
@@ -69,10 +73,23 @@ fi
 if [[ -n "$host" ]]; then
 	export PSHELL_HOST="$host"
 fi
+((system)) || export PSHELL_NO_SYSTEM=1
+
+if ((system)); then
+	step "pacman"
+	bash "$root/system/base.sh" pacman "${dry[@]}"
+fi
 
 if ((deps)); then
 	step "packages"
-	"${setup[@]}" deps "${optional[@]}" "${yes[@]}" "${dry[@]}"
+	nosystem=()
+	((system)) || nosystem=(--no-system)
+	"${setup[@]}" deps "${optional[@]}" "${nosystem[@]}" "${yes[@]}" "${dry[@]}"
+fi
+
+if ((system)); then
+	step "system"
+	bash "$root/system/base.sh" finish "${dry[@]}"
 fi
 
 if ((rules)); then
@@ -91,5 +108,6 @@ cat <<EOF
 By hand (docs/migration.md):
   - ~/.config/niri/config.kdl: include "pshell.kdl", outputs of this machine's screens
   - fingerprint logins: python3 $root/scripts/keyring_unlock.py enroll
-  - log out and in once (udev rules, ydotoold, environment.d)
+  - keys and tokens for the shell: ~/.config/zsh/secrets.zsh (never into ~/.zshrc)
+  - log out and in once (udev rules, ydotoold, environment.d, zsh)
 EOF

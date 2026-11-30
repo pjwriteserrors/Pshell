@@ -4,12 +4,15 @@
 #   seed  – copy once, only when the target does not exist yet (files the
 #           system keeps rewriting, like wallust.toml)
 #
-# when: all | host:<profile> | plugin:<plugin> | hook:<theme hook>
+# when: all | system | host:<profile> | plugin:<plugin> | hook:<theme hook>
 #
 # mode  source                        target                                          when
 link    niri/pshell.kdl               ~/.config/niri/pshell.kdl                       all
 link    bin/record                    ~/.local/bin/record                             all
 link    bin/pe                        ~/.local/bin/pe                                 all
+seed    zsh/zshrc                     ~/.zshrc                                        system
+link    nano/nanorc                   ~/.config/nano/nanorc                           system
+seed    kitty/kitty.conf              ~/.config/kitty/kitty.conf                      system
 link    wallust/templates             ~/.config/wallust/templates                     all
 seed    wallust/wallust.toml          ~/.config/wallust/wallust.toml                  all
 seed    codex/hooks.json              ~/.codex/hooks.json                             all

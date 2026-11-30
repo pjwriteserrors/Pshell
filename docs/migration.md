@@ -63,15 +63,32 @@ cd ~/.config/quickshell/shell
 What it does, in this order:
 
 1. `setup.py import` – the old state (see above)
-2. `setup.py deps` – the packages of `system/packages` for the plugins that
+2. `system/base.sh pacman` – `/etc/pacman.conf`: Color, ParallelDownloads,
+   ILoveCandy, `[multilib]` (the old file stays as `pacman.conf.pre-pshell`),
+   then `pacman -Syu`; makepkg builds with every core
+3. `setup.py deps` – the packages of `system/packages` for the plugins that
    are on (`pacman -T` skips what is there in any form, e.g. `quickshell-git`);
    AUR through yay or paru, yay-bin is built when neither exists
-3. `setup.py rules` – `/etc/udev/rules.d/70-pshell-devices.rules`:
+4. `system/base.sh finish` – zram as big as the RAM, NetworkManager (not
+   when systemd-networkd or iwd runs the network), bluetooth, fstrim,
+   timesyncd, power-profiles-daemon, SDDM when no login manager is set,
+   zsh as login shell, the XDG user folders
+5. `setup.py rules` – `/etc/udev/rules.d/70-pshell-devices.rules`:
    `/dev/uinput`, keyboards and mice, Logitech HID++, SteelSeries, 8BitDo,
    Sennheiser, EVO4, each only when its plugin is on
-4. `setup.py install` – maps the hostname, links `dotfiles/manifest`,
-   enables `keyring-unlock`, `ydotoold`, `pshell-phone`
-5. `setup.py doctor`
+6. `setup.py install` – maps the hostname, links `dotfiles/manifest`
+   (also `~/.zshrc`, `~/.config/nano/nanorc`, `~/.config/kitty/kitty.conf`;
+   zshrc and kitty only when they do not exist yet), enables
+   `keyring-unlock`, `ydotoold`, `pshell-phone`
+7. `setup.py doctor`
+
+`--no-system` skips 2 and 4, the system packages (zsh, oh-my-zsh, starship,
+eza, nano-syntax-highlighting, FiraCode, btop, zram-generator …) and those
+three dotfiles.
+
+Keys and tokens of the shell (`QTRACK_TEAMWORK_API_KEY` …) go into
+`~/.config/zsh/secrets.zsh`, which the zshrc reads and `export` packs; the
+zshrc itself is in the public repository.
 
 ## By hand afterwards
 

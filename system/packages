@@ -1,7 +1,9 @@
 # Arch packages the shell needs, read by `scripts/setup.py deps` (install.sh).
 #
 #   source  repo – pacman, aur – the AUR helper (yay or paru)
-#   when    all | plugin:<id> | hook:<theme hook> | optional
+#   when    all | system | plugin:<id> | hook:<theme hook> | optional
+#           (system: terminal, shell, editor, system tools; install.sh
+#           --no-system leaves them out)
 #           (like dotfiles/manifest; a plugin counts when it is on for this
 #           machine: the host profile plus the switches in >plugins)
 #
@@ -9,6 +11,23 @@
 # (`pacman -T`), so quickshell-git, wallust-git and the like stay.
 #
 # package                    source  when
+# --- the system around it (system/base.sh, dotfiles zsh, nano, kitty)
+zsh                          repo    system
+oh-my-zsh-git                aur     system
+zsh-autosuggestions          repo    system
+zsh-syntax-highlighting      repo    system
+zsh-fast-syntax-highlighting aur     system
+starship                     repo    system
+eza                          repo    system
+mdcat                        aur     system
+imgcat                       aur     system
+nano                         repo    system
+nano-syntax-highlighting     repo    system
+ttf-fira-code                repo    system
+btop                         repo    system
+man-db                       repo    system
+uv                           repo    system
+zram-generator               repo    system
 # --- the shell itself
 quickshell                   repo    all
 niri                         repo    all
