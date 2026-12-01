@@ -662,6 +662,30 @@ Devices (all, scopes editor, new device shows the token once with a QR code), Se
 Security (password, TOTP setup with QR, the log), Health (charts 24 h/7 d, guard), Settings.
 Critical actions open a confirm sheet; when the session is not confirmed it asks for the password first.
 
+Phones (≤ 760 px, `web/css/mobile.css` after the other sheets): the sidebar is a drawer (☰, a swipe from
+the left edge, a swipe back closes it), the bottom bar holds Home, Reminders, Calendar, Smart home and
+More; menus and dialogs come up as sheets. On touch screens (`pointer: coarse`) buttons, segmented
+controls, fields and menu rows grow to finger size and fields use 16 px text. Check a change with a
+headless Chromium at 360 and 412 px: no element wider than the page, no grid pushed out by ellipsised text
+(grids without their own columns get `minmax(0, 1fr)`).
+
+## App (`mobile/core`, netcore)
+The portal as an app of its own (`dev.pshell.core`, launcher name netcore): one WebView, full screen,
+no browser around it, a module of the phone app's Gradle project with no dependencies.
+- Build: `mobile/build.sh :core:assembleDebug` → `mobile/core/build/outputs/apk/debug/core-debug.apk`.
+- Where: `http://192.168.178.22:8097` (home), then `http://10.8.0.1:8097` (VPN); the one that answered
+  last goes first. `GET /api/health` decides (1.5 s); a network change or a failed page load looks again
+  and keeps the page. When none answers: an address field (`host[:port]`, 8097 by default; it is kept
+  until "Search again"). Plain HTTP only for those two and `10.0.2.2` (emulator → the PC's dev server).
+- Sign-in: core's own login and session cookie, kept by the WebView. Cookies are per host, so home and
+  VPN each want one sign-in.
+- Links on core's host (core, and services on other ports) stay in the app; others go to the browser.
+- Back: `window.coreBack()` (`web/js/app.js`) closes a menu, the top dialog or the drawer first, then
+  the WebView's history, then the app goes to the background.
+- The page knows the app by `pshell-core-app/<version>` in the user agent (`html.in-app`) and tells it
+  its background colour on every theme change (`PshellApp.setTheme(bg, dark)`), which colours the system
+  bars; the page itself sits between them.
+
 ## Additions made while building
 
 ### nas

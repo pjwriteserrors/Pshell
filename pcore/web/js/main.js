@@ -4,6 +4,8 @@ import * as api from "./api.js";
 import { installRipples } from "./motion.js";
 import { refreshMe, state } from "./store.js";
 
+// the app (mobile/core) names itself in the user agent
+if (/pshell-core-app/.test(navigator.userAgent)) document.documentElement.classList.add("in-app");
 theme.applyCached();
 installRipples();
 theme.load();

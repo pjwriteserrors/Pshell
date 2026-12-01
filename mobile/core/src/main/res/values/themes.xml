@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<color name="background">#0f1218</color>
+	<color name="tile">#12161d</color>
+	<style name="Theme.Netcore" parent="android:Theme.Material.NoActionBar">
+		<item name="android:windowBackground">@color/background</item>
+		<item name="android:colorBackground">@color/background</item>
+		<item name="android:colorAccent">#4fb4ff</item>
+		<item name="android:windowLightStatusBar">false</item>
+		<item name="android:windowLightNavigationBar">false</item>
+	</style>
+</resources>

@@ -522,6 +522,9 @@ mobile/tools/smoke.sh -e             # opens every screen once, fails on a crash
 mobile/tools/fakephone.py pair …     # a phone without Android
 ```
 
+`mobile/core` is a second app in the same project, the pshell-core portal in a WebView
+(docs/core.md › App): `mobile/build.sh :core:assembleDebug`.
+
 The build needs JDK 17 or 21 and the Android SDK (`~/Android/Sdk`, platform
 37). The emulator reaches the PC as `10.0.2.2`; mDNS and leaving the Wi-Fi
 can only be tested on a real phone.

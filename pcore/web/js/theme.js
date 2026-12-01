@@ -194,6 +194,8 @@ export function apply(wal) {
 	root.style.colorScheme = theme.dark ? "dark" : "light";
 	const meta = document.querySelector('meta[name="theme-color"]');
 	if (meta) meta.content = theme.vars["--bg"];
+	// the app (mobile/core) paints the system bars to match
+	window.PshellApp?.setTheme?.(theme.vars["--bg"], theme.dark);
 	current = theme;
 	return theme;
 }

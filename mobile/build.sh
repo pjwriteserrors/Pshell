@@ -4,7 +4,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 if [ -z "${JAVA_HOME:-}" ] || ! "$JAVA_HOME/bin/java" -version 2>&1 | grep -qE '"(17|21)\.'; then
-	for candidate in /usr/lib/jvm/java-21-openjdk /usr/lib/jvm/java-17-openjdk; do
+	for candidate in /usr/lib/jvm/java-21-openjdk /usr/lib/jvm/java-17-openjdk "$HOME/.local/jdk-21"; do
 		[ -x "$candidate/bin/java" ] && export JAVA_HOME="$candidate" && break
 	done
 fi

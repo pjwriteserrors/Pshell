@@ -5,7 +5,7 @@ import { h, icon, clear, isMobile, mem } from "./util.js";
 import * as api from "./api.js";
 import { state, set, on as onStore, isAdmin, myName, refreshServices, refreshGuard, refreshHealth, refreshSettings, refreshMe, normServices, normSample, patchService, setting } from "./store.js";
 import { viewTransition, animate, stagger, EASE, DUR } from "./motion.js";
-import { showMenu, toast, closeAll, openDialog } from "./ui.js";
+import { showMenu, toast, closeAll, closeMenu, topDialog, openDialog } from "./ui.js";
 import * as theme from "./theme.js";
 
 const VIEWS = {
@@ -430,6 +430,25 @@ export function closeDrawer() {
 	app.el.root?.classList.remove("drawer-open");
 }
 
+// the app's back key (mobile/core): an open menu, dialog or drawer goes first;
+// false lets the app go back in the history
+window.coreBack = () => {
+	if (document.querySelector(".menu-layer")) {
+		closeMenu();
+		return true;
+	}
+	const dialog = topDialog();
+	if (dialog) {
+		dialog.close();
+		return true;
+	}
+	if (app.el.root?.classList.contains("drawer-open")) {
+		closeDrawer();
+		return true;
+	}
+	return false;
+};
+
 // ── top bar (TopBar.qml): the page as a tab, the live state, the account;
 // below it the way back, the crumbs and the view's own tools
 function buildTopBar() {
@@ -533,13 +552,33 @@ function buildBottomNav() {
 	more.addEventListener("click", openDrawer);
 	const nav = h("nav.bottom-nav.panel-glass", { "aria-label": "Pages" },
 		item("Home", "home_outline", "home", "/"),
-		item("Services", "server_network", "services", "/services"),
-		item("Devices", "devices", "devices", "/devices"),
-		item("Health", "heart_pulse", "health", "/health"),
+		item("Reminders", "bell_outline", "reminders", "/reminders"),
+		item("Calendar", "calendar_month", "calendar", "/calendar"),
+		item("Smart home", "power_plug", "smarthome", "/smarthome"),
 		more);
 	const scrim = h("div.drawer-scrim");
 	scrim.addEventListener("click", closeDrawer);
+	installDrawerSwipe();
 	return h("div.mobile-chrome", nav, scrim);
+}
+
+// phones: a swipe from the left edge pulls the drawer out, one to the left puts it away
+function installDrawerSwipe() {
+	let start = null;
+	document.addEventListener("touchstart", event => {
+		const t = event.touches[0];
+		const open = app.el.root?.classList.contains("drawer-open");
+		start = isMobile() && event.touches.length === 1 && (open || t.clientX < 24) ? { x: t.clientX, y: t.clientY, open } : null;
+	}, { passive: true });
+	document.addEventListener("touchend", event => {
+		if (!start) return;
+		const t = event.changedTouches[0];
+		const dx = t.clientX - start.x;
+		const dy = Math.abs(t.clientY - start.y);
+		if (!start.open && dx > 60 && dy < dx) openDrawer();
+		else if (start.open && dx < -60 && dy < -dx) closeDrawer();
+		start = null;
+	}, { passive: true });
 }
 
 // ── keys ───────────────────────────────────────────────────────────────────

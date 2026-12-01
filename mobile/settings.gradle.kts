@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "pshell"
 include(":app")
+include(":core")

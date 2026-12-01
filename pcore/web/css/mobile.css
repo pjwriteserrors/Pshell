@@ -1,0 +1,65 @@
+/* Phones and touch screens, loaded after the other sheets: lists that must
+   shrink with the screen, fingers instead of a mouse, and the app (the
+   portal in a WebView, docs/core.md › App) where the page is the whole
+   screen. */
+
+/* grids without their own columns size to their widest line; these hold
+   ellipsised text and have to shrink instead */
+.activity-mini, .settings-body, .set-group, .set-card, .form, .form-row { grid-template-columns: minmax(0, 1fr); }
+.mini-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 4px; border-radius: var(--r-medium); }
+
+/* ── fingers ───────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+	html { -webkit-tap-highlight-color: transparent; }
+	.btn { min-height: 40px; }
+	.btn.small { height: 36px; min-height: 36px; padding: 0 12px; }
+	.icon-btn { width: 40px; height: 40px; }
+	.icon-btn.small { width: 36px; height: 36px; }
+	.segmented button { height: 34px; padding: 0 14px; }
+	.segmented .thumb { height: 34px; }
+	.show-all { height: 36px; }
+	.chip { min-height: 30px; }
+	.field { min-height: 44px; }
+	.filter-box { height: 40px; }
+	/* 16px keeps mobile browsers from zooming into a field on focus */
+	.field input, .field select, .field textarea, .filter-box input { font-size: 16px; }
+	.menu-row { height: 44px; }
+	.toggle { position: relative; }
+	.toggle::before { content: ""; position: absolute; inset: -10px -6px; }
+	.side-item { height: 44px; }
+	.crumb { height: 36px; }
+}
+
+/* ── phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+	html, body { overscroll-behavior-y: none; }
+	.main { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+	.bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+	.nav-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+	.topbar { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+	.page-tools { flex-wrap: wrap; }
+	.filter-box { width: 100%; }
+	.dialog-wrap { padding: 10px; }
+	.dialog { max-height: calc(100dvh - 20px); }
+	.dialog-head { padding: 16px 16px 2px; }
+	.dialog-body { padding: 12px 16px 14px; }
+	.dialog-actions { padding: 0 16px 16px; }
+	.form .segmented { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+	.form .segmented button { flex: 1 0 auto; justify-content: center; padding: 0 8px; }
+	.popover { min-width: 0; max-width: calc(100vw - 16px); }
+	.menu { max-width: calc(100vw - 16px); }
+	.stat-body { min-width: 0; }
+	.stat-body > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.set-control { max-width: 100%; flex-wrap: wrap; }
+	.set-control .field { flex: 1 1 140px; }
+	.user-row .set-control { flex-wrap: nowrap; }
+	.user-row .set-control .segmented { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+	pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+	table { display: block; max-width: 100%; overflow-x: auto; }
+}
+
+/* the app: tapping the frame does not select its text */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+	.bottom-nav, .sidebar, .topbar, .nav-item, .side-item, .btn, .icon-btn, .tab { user-select: none; -webkit-user-select: none; }
+}
+html.in-app .bottom-nav, html.in-app .sidebar, html.in-app .topbar, html.in-app .btn, html.in-app .icon-btn { user-select: none; -webkit-user-select: none; }
