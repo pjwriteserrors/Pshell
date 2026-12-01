@@ -34,6 +34,12 @@ default `config.kdl` for one). One password prompt for all of it. Then
 Use `--from` only on the first run; afterwards `install.sh --host <profile>`
 alone (or `setup.py pull … --files-only` for what was skipped).
 
+Tracked time on the old machine after that: stop the timer there, then here
+`scripts/qtrack/merge.py <user>@<old-machine> [--dry-run]`. It adds the
+sessions, checks and Teamwork bookings that are missing here, keeps the
+newer version of a session changed on both sides and can run again any time.
+An entry deleted here but still there comes back.
+
 ## On the old machine
 
 ```
