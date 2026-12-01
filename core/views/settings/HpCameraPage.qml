@@ -7,10 +7,12 @@ import qs.style.widgets
 import qs.core.services
 import qs.core.views.settings.hpcamera
 
-// The HP HD Camera built into the ProBook (core/services/HpCamera.qml): the
-// colour picture with every control – the standard ones, the spot the
-// exposure aims at, the Sunplus unit's three values –, Enhance, the virtual
-// camera, the IR camera with its emitter, and unlocking with the face.
+// The HP camera built into the ProBook (core/services/HpCamera.qml) – the HP
+// HD Camera or the HP 5MP Camera: the colour picture with every control –
+// the standard ones, the spot the exposure aims at, the Sunplus unit's
+// values (only the safe ones where a model has unsafe ones) –, photos in
+// the model's sizes, Enhance, the virtual camera, the IR camera with its
+// emitter and its own exposure spot, the shutter, unlocking with the face.
 SettingsPage {
 	id: root
 
@@ -24,6 +26,7 @@ SettingsPage {
 	readonly property bool autoExposure: HpCamera.shown("v4l2", "auto_exposure", 3) !== 1
 	readonly property bool autoWb: HpCamera.shown("v4l2", "white_balance_automatic", 1) === 1
 	property bool aiming: false
+	property bool irAiming: false
 	property string faceName: ""
 
 	onActiveChanged: HpCamera.watching = root.active
@@ -50,7 +53,7 @@ SettingsPage {
 		required property string name
 		readonly property var xu: HpCamera.xu[vendor.name] ?? null
 
-		visible: !!vendor.xu
+		visible: !!vendor.xu && !vendor.xu.allowed
 		from: vendor.xu?.min ?? 0
 		to: vendor.xu?.max ?? 1
 		step: vendor.xu?.step ?? 1
@@ -58,6 +61,37 @@ SettingsPage {
 		format: v => `${Math.round(v)}`
 		value: HpCamera.shown("xu", vendor.name, vendor.xu?.default ?? 0)
 		onMoved: v => HpCamera.setXu(vendor.name, v)
+	}
+
+	// a Sunplus value of which only some are safe: those as a choice
+	component VendorChoice: RowLayout {
+		id: choice
+
+		required property string name
+		required property string label
+		readonly property var xu: HpCamera.xu[choice.name] ?? null
+
+		visible: !!choice.xu?.allowed
+		Layout.fillWidth: true
+		Layout.leftMargin: 12
+		spacing: 12
+
+		Glyph {
+			icon: "chip"
+			color: Theme.textMuted
+		}
+
+		StyledText {
+			Layout.fillWidth: true
+			text: choice.label
+		}
+
+		Segmented {
+			Layout.preferredWidth: 60 * (choice.xu?.allowed?.length ?? 1)
+			options: (choice.xu?.allowed ?? []).map(v => ({ value: String(v), label: String(v) }))
+			current: String(HpCamera.shown("xu", choice.name, choice.xu?.default ?? 0))
+			onSelected: value => HpCamera.setXu(choice.name, Number(value))
+		}
 	}
 
 	component Info: RowLayout {
@@ -84,6 +118,15 @@ SettingsPage {
 		}
 	}
 
+	// 2560×1920 → "5 MP 4:3", 1920×1080 → "1080p"
+	function sizeLabel(sz) {
+		const mp = sz[0] * sz[1] / 1e6;
+		const r = sz[0] / sz[1];
+		const aspect = Math.abs(r - 4 / 3) < 0.02 ? "4:3" : (Math.abs(r - 16 / 9) < 0.02 ? "16:9" : `${sz[0]}×${sz[1]}`);
+		if (sz[1] <= 1080) return `${sz[1]}p`;
+		return `${mp >= 4.5 ? Math.round(mp) : mp.toFixed(1)} MP ${aspect}`;
+	}
+
 	function faceText(f) {
 		switch (f.result) {
 		case "progress": return f.hint ? `${f.samples}/${f.needed} · ${f.hint}` : `${f.samples}/${f.needed}`;
@@ -94,6 +137,7 @@ SettingsPage {
 		case "nomatch": return `Not recognised · ${Math.max(0, f.score * 100).toFixed(0)} %`;
 		case "notlive": return "Not lit by the IR light";
 		case "noface": return "No face";
+		case "shutter": return "The shutter is closed";
 		case "nofaces": return "No face added";
 		case "busy": return `In use by ${(f.busyBy ?? []).join(", ") || "another program"}`;
 		case "cancelled": return "";
@@ -105,8 +149,8 @@ SettingsPage {
 	// ── the picture ────────────────────────────────────────────────────────
 	SettingCard {
 		anchor: "hpcamera-device"
-		title: !HpCamera.scanned ? "Looking for the camera …" : (root.has ? "HP HD Camera" : "Not connected")
-		subtitle: root.has ? [HpCamera.info.chip ? `${HpCamera.info.chip}` : "", `Firmware ${HpCamera.device.bcd}`, HpCamera.streamState.readers?.length ? `Virtual camera: ${HpCamera.streamState.readers.join(", ")}` : ""].filter(s => s).join(" · ") : ""
+		title: !HpCamera.scanned ? "Looking for the camera …" : (root.has ? HpCamera.name : "Not connected")
+		subtitle: root.has ? [HpCamera.info.chip ? `${HpCamera.info.chip}` : "", `Firmware ${HpCamera.device.bcd}`, HpCamera.shutter === true ? "Shutter closed" : "", HpCamera.streamState.readers?.length ? `Virtual camera: ${HpCamera.streamState.readers.join(", ")}` : ""].filter(s => s).join(" · ") : ""
 		icon: root.has ? "video" : "video_off"
 
 		trailing: Toggle {
@@ -140,6 +184,14 @@ SettingsPage {
 				icon: "magnify_plus_outline"
 				text: "Photo of the view"
 				onActivated: HpCamera.photo(true)
+			}
+
+			Segmented {
+				visible: (HpCamera.device.photoSizes ?? []).length > 1
+				Layout.preferredWidth: 300
+				options: (HpCamera.device.photoSizes ?? []).map(sz => ({ value: `${sz[0]}x${sz[1]}`, label: root.sizeLabel(sz) }))
+				current: HpCamera.photoSize ? `${HpCamera.photoSize[0]}x${HpCamera.photoSize[1]}` : ""
+				onSelected: value => HpCamera.setPhotoSize(value.split("x").map(Number))
 			}
 
 			Item {
@@ -381,10 +433,9 @@ SettingsPage {
 			StyledText {
 				Layout.fillWidth: true
 				text: {
-					const r = HpCamera.shown("roi", "rect", null);
-					const m = HpCamera.roi?.max;
-					if (!r || !m || (r[2] >= m[2] && r[3] >= m[3])) return "The whole picture";
-					return `${r[2]}×${r[3]} at ${r[0]}, ${r[1]}`;
+					const s = HpCamera.spot;
+					if (!s) return "The whole picture";
+					return `${Math.round(s[2] * 100)} × ${Math.round(s[3] * 100)} % at ${Math.round(s[0] * 100)}, ${Math.round(s[1] * 100)} %`;
 				}
 				tone: Theme.textMuted
 			}
@@ -416,8 +467,18 @@ SettingsPage {
 		icon: "chip"
 
 		Vendor { name: "sunplus2"; label: "Selector 2" }
+		VendorChoice { name: "sunplus2"; label: "Selector 2" }
 		Vendor { name: "sunplus3"; label: "Selector 3" }
 		Vendor { name: "sunplus4"; label: "Selector 4" }
+
+		StyledText {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: !!HpCamera.xu.sunplus2?.allowed
+			text: `Selector 2 offers ${HpCamera.xu.sunplus2?.min ?? 0}–${HpCamera.xu.sunplus2?.max ?? 0}, but this camera stops sending pictures with anything other than ${(HpCamera.xu.sunplus2?.allowed ?? []).join(" or ")}.`
+			tone: Theme.textMuted
+			wrapMode: Text.WordWrap
+		}
 	}
 
 	// ── the IR camera ──────────────────────────────────────────────────────
@@ -446,6 +507,7 @@ SettingsPage {
 			Layout.maximumWidth: 720
 			Layout.alignment: Qt.AlignHCenter
 			visible: HpCamera.irPreviewOn
+			aiming: root.irAiming
 		}
 
 		RowLayout {
@@ -461,6 +523,52 @@ SettingsPage {
 
 			Item {
 				Layout.fillWidth: true
+			}
+		}
+
+		FlagRow {
+			visible: !!HpCamera.irControls?.roi
+			icon: "crosshairs"
+			title: "Exposure aims at the spot"
+			subtitle: "Where the IR camera sets its exposure: the face rather than a bright window behind it"
+			checked: (HpCamera.shown("irroi", "auto", 1) & 1) === 1
+			onToggled: on => HpCamera.setIrSpotAuto(on)
+		}
+
+		RowLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: !!HpCamera.irControls?.roi && (HpCamera.shown("irroi", "auto", 1) & 1) === 1
+			spacing: 8
+
+			StyledText {
+				Layout.fillWidth: true
+				text: {
+					const s = HpCamera.irSpot;
+					if (!s) return "The whole picture";
+					return `${Math.round(s[2] * 100)} × ${Math.round(s[3] * 100)} % at ${Math.round(s[0] * 100)}, ${Math.round(s[1] * 100)} %`;
+				}
+				tone: Theme.textMuted
+			}
+
+			TextButton {
+				variant: root.irAiming ? "filled" : "ghost"
+				icon: "cursor_default_click_outline"
+				text: "Place"
+				onActivated: {
+					if (!HpCamera.irPreviewOn) HpCamera.setOption("irPreview", true);
+					root.irAiming = !root.irAiming;
+				}
+			}
+
+			TextButton {
+				variant: "ghost"
+				icon: "fullscreen"
+				text: "Whole picture"
+				onActivated: {
+					HpCamera.setIrSpot(null);
+					root.irAiming = false;
+				}
 			}
 		}
 
@@ -504,7 +612,8 @@ SettingsPage {
 				}
 
 				StyledText {
-					text: faceRow.modelData.added
+					// a face added on the other model's IR camera may match less well: add it again here
+					text: [faceRow.modelData.camera && faceRow.modelData.camera !== HpCamera.name ? `on the ${faceRow.modelData.camera}` : "", faceRow.modelData.added].filter(s => s).join(" · ")
 					tone: Theme.textMuted
 				}
 
@@ -538,7 +647,7 @@ SettingsPage {
 				Layout.leftMargin: 12
 				visible: HpCamera.enrolling || HpCamera.irState.task === "test" || (HpCamera.face.kind ?? "") !== ""
 				text: root.faceText(HpCamera.face)
-				tone: ["timeout", "nomatch", "notlive", "noface", "error", "busy"].includes(HpCamera.face.result) ? Theme.danger : Theme.textMuted
+				tone: ["timeout", "nomatch", "notlive", "noface", "shutter", "error", "busy"].includes(HpCamera.face.result) ? Theme.danger : Theme.textMuted
 				elide: Text.ElideRight
 			}
 
@@ -754,9 +863,14 @@ SettingsPage {
 			text: (HpCamera.device.formats?.ir ?? []).map(f => f.sizes.map(s => `${f.fourcc} ${s.w}×${s.h} at ${Math.max(...(s.fps.length ? s.fps : [0]))} fps`).join(", ")).join(" · ")
 		}
 		Info { label: "Nodes"; text: [HpCamera.device.rgb, HpCamera.device.ir].filter(s => s).join(" · ") }
+		Info {
+			label: "Shutter"
+			text: !root.c.privacy ? "" : (HpCamera.shutter === true ? "Closed" : HpCamera.shutter === false ? "Open" : "Known while a picture runs")
+				+ " · the camera's privacy control says nothing, a closed shutter shows by its stand-in picture"
+		}
 		Info { label: "USB"; text: `${HpCamera.device.model ?? ""} · port ${HpCamera.device.port ?? ""} · ${HpCamera.device.speed ?? ""} Mb/s · built in` }
 		Info { label: "Power"; text: HpCamera.device.autosuspend ? `Sleeps after ${(HpCamera.device.suspendDelay ?? 0) / 1000} s${HpCamera.device.sleeping ? " · asleep" : ""}` : "Always on" }
-		Info { label: "Photos"; text: HpCamera.photoDir }
+		Info { label: "Photos"; text: [HpCamera.photoSize ? `${HpCamera.photoSize[0]}×${HpCamera.photoSize[1]}` : "", HpCamera.photoDir].filter(s => s).join(" · ") }
 
 		RowLayout {
 			Layout.fillWidth: true
@@ -774,6 +888,7 @@ SettingsPage {
 				onActivated: {
 					HpCamera.resetAll();
 					root.aiming = false;
+					root.irAiming = false;
 				}
 			}
 		}

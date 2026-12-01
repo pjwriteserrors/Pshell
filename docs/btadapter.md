@@ -2,8 +2,12 @@
 
 `btadapter` is a page of the Pshell settings for the Bluetooth controller
 itself (`scripts/ipc.sh settings open btadapter`, also
-`btadapter#<section>`), made on the Intel AX201 built into this PC (USB
-8087:0026, `btusb`, firmware `intel/ibt-19-0-4.sfi`). Pairing and
+`btadapter#<section>`), made on the Intel AX201 of the old PC (USB
+8087:0026, `btusb`, firmware `intel/ibt-19-0-4.sfi`) and completed on the
+Realtek RTL8852CE of the HP ProBook 445 G10 (USB 0bda:c85c, see
+rtl8852ce-bluetooth.md: LE Audio and Auracast, quality reports, LE power
+control, firmware crash dumps). The page shows what the adapter in front
+of it has (vendor reads only for the chip they belong to). Pairing and
 connecting stay in the Bluetooth panel; the page is everything the radio,
 the kernel and bluetoothd can be set to. The plugin (*Bluetooth adapter*) is
 off by default; the adapter need not be there.
@@ -36,7 +40,10 @@ off by default; the adapter need not be there.
 
 ## Coming back
 
-The adapter is looked for every 3 s (`/sys/class/bluetooth/hci0`). What the
+The adapter is looked for every 3 s: the lowest `/sys/class/bluetooth/hciN`
+(`core.find_dev`) – after a firmware hang the kernel resets the USB device
+and it comes back under the next number; every request to the root helper
+names the index. What the
 page keeps (`btadapter.json` → `kept`) is put back when it comes, when it
 powers on (a power cycle resets the controller), when bluetoothd starts
 again and after the PC wakes: mgmt settings without a bluetoothd key (link
@@ -53,6 +60,39 @@ parameters into `/etc/modprobe.d/pshell-bluetooth.conf` (the `bluetooth`
 ones also at once). The first change of a day keeps
 `<file>.bak-pshell-<date>`.
 
+## LE Audio and Auracast
+
+Shown when the controller can do CIS or BIS (mgmt settings). The switch puts
+the ISO socket's UUID into `main.conf` `KernelExperimental` (kept with what
+else is listed there) and switches the socket on in the kernel at once;
+bluetoothd's LE Audio services (BAP, BASS, CSIP, VCP, MICP, TMAP, GMAP)
+come with its next start (*Restart*). Running shows as the LE Audio UUIDs
+in `org.bluez.Media1` (PACS, ASCS, BASS …) and the LE Audio transports
+with their QoS. Auracast lives in WirePlumber: the page writes
+`~/.config/wireplumber/wireplumber.conf.d/60-pshell-le-audio.conf` (only
+when broadcast or receiving is on; the file is removed otherwise) and
+offers *Restart audio*, which restarts `wireplumber.service` – a broadcast
+then is an audio output like any other. The coordinated-set keys
+(`[CSIS]`) are on the same card.
+
+## Quality reports and power control
+
+With the experimental *Quality reports* on, the controller's AOSP link
+quality reports (mgmt event 0x0031) are decoded per connection handle and
+shown under the link. LE links whose controller has LE power control get
+their TX power (now/max for the PHY) with every snapshot and, on *Power
+reports*, path loss zones and the remote's TX power through the root
+helper's HCI monitor socket – see rtl8852ce-bluetooth.md for the LE event
+mask this needs.
+
+## Firmware crash dumps
+
+The root helper lists the devcoredumps whose failing device is an hci node;
+*Save* copies one (base64 over the helper's pipe) to
+`$XDG_STATE_HOME/pshell/btadapter/coredumps/<time>-<hciN>-<devcdN>.bin`,
+*Discard* drops it. The kernel log gives the hangs, resets and dumps of
+this boot.
+
 ## What the AX201 has (and how)
 
 HCI 5.2, LMP subversion 0x2253, Intel platform 55 / variant 19, firmware
@@ -67,7 +107,7 @@ HCI 5.2, LMP subversion 0x2253, Intel platform 55 / variant 19, firmware
 | Traffic and errors | `HCIGETDEVINFO` stats | no |
 | PHYs: BR 3/5-slot, EDR 2M/3M 1/3/5-slot, LE 2M, LE Coded (BR 1-slot and LE 1M are fixed) | mgmt Get/Set PHY | yes |
 | Channels to avoid (classic and LE), channel assessment | HCI 0x0C3F, 0x2014, 0x0C49 – at least 20 classic channels stay free | yes |
-| Wi-Fi coexistence | `iwlwifi bt_coex_active` (next start) | yes |
+| Wi-Fi coexistence | `iwlwifi bt_coex_active` (next start; only shown with iwlwifi) | yes |
 | Default link policy (role switch, hold, sniff, park), central role on incoming | `HCISETLINKPOL` + HCI 0x080F, `HCISETLINKMODE` | yes |
 | Classic / LE / both, fast connectable, Secure Connections off/on/only, SSP, link security (mode 3), wide band speech, debug keys | mgmt settings; some need the radio off for a moment, the helper does that | yes |
 | Privacy | `main.conf` `Privacy` (bluetoothd keeps the IRK), restart | yes |

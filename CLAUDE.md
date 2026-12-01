@@ -33,6 +33,15 @@ Quality comes from testing the real thing, just not in the user's session:
    e.g. `~/.cache/pshell-worktrees/streams-test/rnest.sh` (template for other
    features: fake `mpv`/`xdg-open`, plugins that touch hardware switched off,
    `STREAMS_TEST_MUTE`, orphan helpers killed at the end).
+   **The test shell needs its own `HOME`** (and `XDG_CONFIG_HOME`,
+   `XDG_STATE_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `THEME_STATE_DIR`,
+   `NIRI_CONFIG_FILE` below it) with *copies* (`cp -rL`) of `~/.config/niri`
+   and whatever state it needs. Its own state dir alone is not enough:
+   niri-settings, keybinds, Studio and the cursor theme write to
+   `$HOME/.config/niri`, and a test shell with fresh state "adopts" the real
+   config again – on 2026-12-01 that emptied the user's real `config.kdl`
+   and `settings.kdl`. Template: `~/.cache/pshell-worktrees/hp5mp-test/rnest.sh`.
+   Check `~/.config/niri` is unchanged afterwards.
 3. Copy the finished files back here. That alone changes nothing the user
    sees until they reload.
 4. Never `quickshell kill`, `pkill quickshell` or restart the user's

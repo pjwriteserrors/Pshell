@@ -144,6 +144,9 @@ var frameUrl = "";
 
 function sendPage(browser, what, data) {
 	try {
+		// a restored tab not shown yet: touching its browser would load it
+		const tab = browser.ownerGlobal?.gBrowser?.getTabForBrowser(browser);
+		if (tab && !tab.linkedPanel) return;
 		browser.messageManager?.sendAsyncMessage("pshell:to", Object.assign({ what }, data || {}));
 	} catch (error) {}
 }
@@ -255,7 +258,7 @@ function configureWindow(W) {
 			console.error("[pshell]", part.name, "configure:", error);
 		}
 	}
-	for (const browser of W.gBrowser.browsers) updatePage(W, browser);
+	for (const tab of W.gBrowser.tabs) if (tab.linkedPanel) updatePage(W, tab.linkedBrowser);
 }
 
 // every browser window once it has finished starting (also the first one,

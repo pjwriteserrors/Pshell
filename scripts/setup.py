@@ -132,6 +132,7 @@ PYTHON_MODULES = {
     "printer": [("cryptography", "the printer's LAN handshake (python-cryptography)"), ("PIL", "the layer pictures"), ("numpy", "laying an STL on a face")],
     "torrents": [("libtorrent", "the torrent daemon (libtorrent-rasterbar's python bindings)")],
     "keyboard": [("yaml", "the key rules (python-yaml)")],
+    "touchpad": [("evdev", "keys and buttons of the gestures (python-evdev)")],
     "streams": [("websockets", "Twitch chat (python-websockets)")],
     "webcam": [("cv2", "the camera picture (python-opencv)")],
     "hp-camera": [("cv2", "the camera picture (python-opencv)")],
@@ -310,6 +311,22 @@ def doctor():
             report.ok("the mouse is readable")
         else:
             report.fail("the mouse is not readable (setup.py rules)")
+
+    if "touchpad" in plugins:
+        report.section("Touchpad")
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "touchpad"))
+        import ptp
+        pads = ptp.find()
+        if not pads:
+            report.ok("no Precision Touchpad here (the plugin waits for one)")
+        for pad in pads:
+            if os.access(pad["hidraw"], os.R_OK | os.W_OK):
+                report.ok(f"{pad['name']} – its settings ({pad['hidraw']})")
+            else:
+                report.fail(f"{pad['name']} – {pad['hidraw']} is not readable (setup.py rules)")
+            wakeup = Path(pad["i2c"]) / "power" / "wakeup" if pad["i2c"] else None
+            if wakeup and wakeup.exists() and not os.access(wakeup, os.W_OK):
+                report.warn("waking the PC from the touchpad cannot be switched (setup.py rules)")
 
     report.section("Fonts")
     for family, why in FONTS:
@@ -605,6 +622,9 @@ UDEV_SECTIONS = [
     (("headset",), "# Sennheiser headset (also scripts/headset/setup-access.sh)",
      ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1395", TAG+="uaccess"',
       'SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1395", TAG+="uaccess"']),
+    (("touchpad",), "# Precision Touchpads on I²C (ELAN): their settings over hidraw, waking the PC from them",
+     ['SUBSYSTEM=="hidraw", KERNELS=="0018:04F3:*", TAG+="uaccess"',
+      'ACTION=="add|change", SUBSYSTEM=="i2c", KERNEL=="i2c-ELAN*", ATTR{name}=="ELAN*", RUN+="/bin/sh -c \'chgrp %G /sys%p/power/wakeup; chmod g+w /sys%p/power/wakeup\'"']),
     (("evo4",), "# Audient EVO4: its USB control requests",
      ['SUBSYSTEM=="usb", ATTR{idVendor}=="2708", ATTR{idProduct}=="000[67]", TAG+="uaccess"']),
 ]
@@ -613,9 +633,11 @@ UDEV_SECTIONS = [
 def udev_rules():
     plugins = host.plugins()
     lines = ["# Written by scripts/setup.py rules – device access for Pshell. Changes are overwritten."]
+    import grp
+    group = grp.getgrgid(os.getgid()).gr_name  # %G: the user's own group (sysfs files have no uaccess)
     for wanted, comment, rules in UDEV_SECTIONS:
         if wanted is None or any(plugins.get(plugin) is True for plugin in wanted):
-            lines += ["", comment, *rules]
+            lines += ["", comment, *(rule.replace("%G", group) for rule in rules)]
     return "\n".join(lines) + "\n"
 
 
@@ -633,7 +655,7 @@ def rules(dry_run):
     if write.returncode:
         return 1
     subprocess.run(["sudo", "udevadm", "control", "--reload-rules"], check=False)
-    for subsystem in ("misc", "input", "hidraw", "usb"):
+    for subsystem in ("misc", "input", "hidraw", "usb", "i2c"):
         subprocess.run(["sudo", "udevadm", "trigger", f"--subsystem-match={subsystem}"], check=False)
     print(f"wrote {UDEV_RULES}")
     return 0
@@ -663,6 +685,7 @@ REHOME_SUFFIXES = {".json", ".txt", ".conf", ".ini", ".toml", ".md", ".kdl", ""}
 BROWSER_BASES = [HOME / ".floorp", XDG_CONFIG / "floorp", HOME / ".mozilla" / "firefox"]
 BROWSER_PROFILE_FILES = ("prefs.js", "user.js", "downloads.json")
 NATIVE_HOST_DIRS = [HOME / ".floorp" / "native-messaging-hosts", XDG_CONFIG / "floorp" / "native-messaging-hosts",
+                    XDG_CONFIG / "mozilla" / "native-messaging-hosts",
                     HOME / ".mozilla" / "native-messaging-hosts"]
 
 

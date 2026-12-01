@@ -48,8 +48,11 @@ HOSTS = {
     "pshell_downloads": (Path(__file__).resolve().parent / "downloads_host.py", "Pshell: downloads in the shell"),
     "pshell_browser": (Path(__file__).resolve(), "Pshell: the browser as part of the shell"),
 }
-FOLDERS = [Path.home() / ".mozilla" / "native-messaging-hosts", Path.home() / ".floorp" / "native-messaging-hosts",
-           Path.home() / ".config" / "floorp" / "native-messaging-hosts"]
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+# Floorp reads the manifests where Firefox does (~/.mozilla, or the XDG one
+# when that is missing), not from its own ~/.floorp
+MOZILLA_FOLDERS = [Path.home() / ".mozilla" / "native-messaging-hosts", CONFIG / "mozilla" / "native-messaging-hosts"]
+FOLDERS = MOZILLA_FOLDERS + [Path.home() / ".floorp" / "native-messaging-hosts", CONFIG / "floorp" / "native-messaging-hosts"]
 STATE = host.state_dir()
 PACKAGE = STATE / "pshell.xpi"
 OLD_PACKAGE = STATE / "pshell-downloads.xpi"
@@ -166,7 +169,7 @@ def install():
         manifest = {"name": name, "description": description, "path": str(program), "type": "stdio", "allowed_extensions": [ID]}
         # only beside a browser that is there: a ~/.floorp made here makes
         # Floorp leave ~/.config/floorp for an empty profile in it
-        folders = [folder for folder in FOLDERS if folder.parent.is_dir()] or FOLDERS[:1]
+        folders = MOZILLA_FOLDERS + [folder for folder in FOLDERS[len(MOZILLA_FOLDERS):] if folder.parent.is_dir()]
         for folder in folders:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{name}.json").write_text(json.dumps(manifest, indent=2) + "\n")

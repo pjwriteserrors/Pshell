@@ -29,6 +29,7 @@ Scope {
 		if (root.passwordActive) return "Checking…";
 		if (root.fingerprintActive) return "Touch the fingerprint sensor";
 		if (root.faceActive) return "Look at the camera";
+		if (root.faceShutter) return "Open the camera's shutter";
 		if (root.authState === "fingerprint-failed") return root.authMessage || "Fingerprint not recognized";
 		if (root.authState === "fingerprint-error") return root.authMessage || "Fingerprint error";
 		if (root.authState === "fingerprint-max") return root.authMessage || "Use password";
@@ -56,6 +57,8 @@ Scope {
 	readonly property bool enableFace: HpCamera.faceReady
 	property bool faceActive: false
 	property int faceTries: 0
+	// the last check saw only the closed shutter (HP 5MP Camera): said until the next check
+	property bool faceShutter: false
 	// what brought the lock screen up last (lock, sleep, wake) and whether that starts the check
 	// by itself, on a modifier tapped alone (Control, Shift, Alt, Meta) or not at all
 	property string faceOccasion: "lock"
@@ -122,6 +125,7 @@ Scope {
 		target: HpCamera
 		function onFaceResult(result) {
 			root.faceActive = false;
+			root.faceShutter = result === "shutter";
 			if (!root.locked) return;
 			if (result === "match") {
 				root.unlock();
@@ -129,7 +133,7 @@ Scope {
 				return;
 			}
 			// the camera gone or taken: no more tries until the screens wake again
-			if (["nomatch", "notlive", "noface"].includes(result)) faceRetry.restart();
+			if (["nomatch", "notlive", "noface", "shutter"].includes(result)) faceRetry.restart();
 		}
 	}
 
@@ -177,6 +181,7 @@ Scope {
 		faceRetry.stop();
 		if (root.faceActive) HpCamera.stopFace();
 		root.faceActive = false;
+		root.faceShutter = false;
 	}
 
 	Timer {

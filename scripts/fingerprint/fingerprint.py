@@ -2,9 +2,12 @@
 """The fingerprint reader for the Pshell (core/services/Fingerprint.qml).
 
 JSON lines on stdin and stdout. Speaks to fprintd over D-Bus – the reader
-(an ELAN match-on-chip, 04f3:0c5e) belongs to fprintd, which runs as root;
-nothing here opens the USB device. Reads /etc/pam.d to tell where the finger
-is taken; changes there go through `system.py` under pkexec.
+(made on an ELAN match-on-chip, 04f3:0c5e; a Synaptics Prometheus, 06cb:00f0,
+works the same way) belongs to fprintd, which runs as root; nothing here opens
+the USB device. Reads /etc/pam.d to tell where the finger is taken; changes
+there go through `system.py` under pkexec. A Synaptics chip's own data
+(firmware, config) and wiping it go through `chip.py` under pkexec; what it
+read is kept in the state dir (fingerprint-chip.json) for that reader.
 
 in:  {"op": "refresh"}
      {"op": "enroll", "finger": "right-thumb"}      polkit asks for the password
@@ -13,7 +16,9 @@ in:  {"op": "refresh"}
      {"op": "delete", "finger": <finger>}
      {"op": "delete-all"}
      {"op": "system", "args": [...]}                 system.py as root
+     {"op": "chip-read"} | {"op": "chip-wipe"}       chip.py as root (Synaptics)
 out: {"event": "device", ...}, {"event": "pam", "services": [...]},
+     {"event": "chip", "data": {...} | null, "busy": ""|"read"|"wipe"}
      {"event": "unlocked"}                           another program's check matched
      {"event": "enroll", "status", "done", "stage", "stages"},
      {"event": "verify", "status", "done", "finger"},
@@ -27,6 +32,7 @@ import json
 import os
 import pwd
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -44,6 +50,9 @@ DEVICE = "net.reactivated.Fprint.Device"
 HWDB = [Path("/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb"), Path("/etc/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb")]
 WAKE_RULE = Path("/etc/udev/rules.d/70-pshell-fingerprint.rules")
 LONG = 600  # seconds a call may wait (polkit asks for a password)
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "pshell"
+CHIP_CACHE = STATE / "fingerprint-chip.json"
+SYNAPTICS = "06cb"
 
 FINGERS = [
     "left-little-finger", "left-ring-finger", "left-middle-finger", "left-index-finger", "left-thumb",
@@ -122,8 +131,28 @@ def usb_readers(ids):
             "suspendDelay": int(read(f"{entry.path}/power/autosuspend_delay_ms", "0") or 0),
             "sleeping": read(f"{entry.path}/power/runtime_status") == "suspended",
             "speed": read(f"{entry.path}/speed"),
+            "serial": read(f"{entry.path}/serial"),
+            "remoteWakeup": bool(int(read(f"{entry.path}/bmAttributes", "0") or "0", 16) & 0x20),
         })
     return sorted(found, key=lambda d: d["port"])
+
+
+def load_chip():
+    try:
+        data = json.loads(CHIP_CACHE.read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_chip(data):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        tmp = CHIP_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1) + "\n")
+        tmp.replace(CHIP_CACHE)
+    except OSError as e:
+        emit("error", message=f"Could not keep the chip's data: {e}")
 
 
 # ── PAM: where the finger is asked for ────────────────────────────────────
@@ -143,6 +172,10 @@ def pam_state(name):
     hits = [ln for ln in lines if re.search(r"pam_fprintd\.so", ln) and not ln.lstrip().startswith("#")]
     if not hits:
         return {"state": "off", "file": str(file)}
+    # the login screen's own stack (system/install-fingerprint-auth.sh)
+    if name == "sddm":
+        own = any("pam-empty-authtok" in ln for ln in lines if not ln.lstrip().startswith("#"))
+        return {"state": "on" if own and len(hits) == 1 else "custom", "file": str(file)}
     simple = [SIMPLE.match(ln) for ln in hits]
     if len(hits) == 1 and simple[0]:
         opts = dict(o.split("=", 1) if "=" in o else (o, "") for o in simple[0].group(1).split())
@@ -189,6 +222,19 @@ class Reader:
         self.wanted_stop = False
         self.needed_at = 0.0
         self.touched = False
+        self.chip = load_chip()
+        self.chip_busy = ""
+
+    # which family the reader is, for its quirks: "elan", "synaptics" or ""
+    @property
+    def driver(self):
+        vid = (self.usb[0]["id"].split(":")[0] if self.usb else "")
+        name = str(self.info.get("name", "")).lower()
+        if vid == SYNAPTICS or "synaptics" in name:
+            return "synaptics"
+        if vid == "04f3" or "elan" in name:
+            return "elan"
+        return ""
 
     # the ELAN gives up ~10 s after it asked for a finger and none came: fprintd
     # calls that an unknown error (a USB read that timed out)
@@ -266,6 +312,9 @@ class Reader:
             "all": FINGERS,
             "action": self.action or "",
             "wakeRule": rule,
+            "driver": self.driver,
+            "chipTool": self.driver == "synaptics",
+            "fwupd": bool(shutil.which("fwupdmgr")),
             **self.info,
         }
         if force or data != self.last:
@@ -282,6 +331,59 @@ class Reader:
             self.fingers = []
         self.state(force=True)
         emit("pam", services=pam_services())
+        self.emit_chip()
+
+    # ── the Synaptics chip itself (chip.py, as root) ──────────────────────
+    def emit_chip(self):
+        usb = self.usb[0] if self.usb else None
+        data = self.chip if usb and self.chip.get("port") == usb["port"] and self.chip.get("usbSerial") == usb.get("serial") else None
+        emit("chip", data=data, busy=self.chip_busy)
+
+    def chip_run(self, what):
+        if self.chip_busy:
+            return
+        if self.driver != "synaptics":
+            return emit("error", message="Only a Synaptics reader has this")
+        if self.action:
+            return emit("error", message="The reader is busy")
+        self.chip_busy = what
+        self.emit_chip()
+        usb = dict(self.usb[0])
+
+        def run():
+            data, message = None, None
+            try:
+                p = subprocess.run(["pkexec", sys.executable, "-I", str(HERE / "chip.py"), what],
+                                   capture_output=True, text=True, timeout=LONG)
+                if p.returncode in (126, 127):
+                    message = "Not allowed"
+                else:
+                    try:
+                        data = json.loads(p.stdout.strip().splitlines()[-1])
+                    except (ValueError, IndexError):
+                        message = (p.stderr.strip().splitlines() or ["chip.py failed"])[-1]
+            except (OSError, subprocess.TimeoutExpired) as e:
+                message = str(e)
+            GLib.idle_add(lambda: (self.chip_done(what, usb, data, message), False)[1])
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def chip_done(self, what, usb, data, message):
+        self.chip_busy = ""
+        if data and data.get("ok"):
+            data = dict(data, port=usb["port"], usbSerial=usb.get("serial", ""))
+            self.chip = data
+            save_chip(data)
+            if what == "wipe":
+                emit("wiped")
+                # fprintd still lists this user's fingers: their prints are gone
+                if self.fingers:
+                    self.delete("")
+        elif data:
+            message = "fprintd is using the reader – try again in a moment" if data.get("busy") else data.get("error")
+        if message:
+            emit("error", message=message)
+        self.emit_chip()
 
     # a quiet look every few seconds: only sysfs, fprintd only when it changes
     def tick(self):
@@ -308,7 +410,7 @@ class Reader:
         getattr(self.dev, method)(*args, reply_handler=good, error_handler=bad, timeout=LONG)
 
     def begin(self, what, then):
-        if self.action:
+        if self.action or self.chip_busy:
             emit("error", message="The reader is busy")
             return
         if not self.dev and not self.connect():
@@ -417,8 +519,9 @@ class Reader:
         if result == "enroll-stage-passed":
             self.stage += 1
             # after the last stage the ELAN wants one more touch before it
-            # stores the print (else it times out 10 s later and nothing is kept)
-            if self.stage >= self.info.get("stages", 0) > 0:
+            # stores the print (else it times out 10 s later and nothing is kept);
+            # the Synaptics stores it with the last stage
+            if self.driver == "elan" and self.stage >= self.info.get("stages", 0) > 0:
                 result = "enroll-finish"
         elif result == "enroll-completed":
             self.stage = self.info.get("stages", self.stage)
@@ -498,6 +601,10 @@ def handle(reader, line):
         reader.delete("")
     elif op == "system":
         system(reader, [str(a) for a in msg.get("args", [])])
+    elif op == "chip-read":
+        reader.chip_run("info")
+    elif op == "chip-wipe":
+        reader.chip_run("wipe")
 
 
 def stdin_thread(reader, loop):
@@ -513,8 +620,8 @@ def dump():
     if r.usb:
         r.connect()
         r.list_fingers()
-    print(json.dumps({"usb": r.usb, "fprintd": r.info, "fingers": r.fingers, "pam": pam_services(),
-                      "wakeRule": WAKE_RULE.exists()}, indent=2))
+    print(json.dumps({"usb": r.usb, "fprintd": r.info, "driver": r.driver, "fingers": r.fingers,
+                      "pam": pam_services(), "wakeRule": WAKE_RULE.exists(), "chip": r.chip or None}, indent=2))
 
 
 def main():

@@ -1645,6 +1645,38 @@ def lanczos_up(image, factor):
     return bigger.filter(ImageFilter.UnsharpMask(radius=1.2 * factor / 2, percent=50, threshold=2))
 
 
+# Real-ESRGAN picks its tile size from the memory the card reports; on an
+# integrated Radeon (Renoir/Barcelo) one tile then takes longer than the
+# driver allows, the GPU context is lost ("vkQueueSubmit failed -4") and the
+# program still exits 0 with an all-black picture. Smaller tiles work, so a
+# lost card means trying again smaller; the size that worked is kept next to
+# the program (wallpaper_of_day.py reads and writes the same file).
+UPSCALE_TILE = os.path.join(UPSCALE_DIR, "tile")
+UPSCALE_TILES = (128, 64, 32)
+GPU_LOST = re.compile(r"vkQueueSubmit failed|vkWaitForFences failed|device lost|VK_ERROR_DEVICE_LOST", re.I)
+
+
+def remembered_tile():
+    try:
+        with open(UPSCALE_TILE) as file:
+            return max(0, int(file.read().strip()))
+    except (OSError, ValueError):
+        return 0
+
+
+def esrgan_tiles():
+    """The tile sizes to try, the one that worked last first (0: Real-ESRGAN's own)."""
+    first = remembered_tile()
+    return [first] + [tile for tile in UPSCALE_TILES if not first or tile < first]
+
+
+def remember_tile(tile):
+    if tile != remembered_tile():
+        os.makedirs(UPSCALE_DIR, exist_ok=True)
+        with open(UPSCALE_TILE, "w") as file:
+            file.write(f"{tile}\n")
+
+
 def esrgan_up(program, image, factor, progress):
     """4× with realesrgan-x4plus (2× is that, made half as big)."""
     os.makedirs(CACHE, exist_ok=True)
@@ -1655,21 +1687,37 @@ def esrgan_up(program, image, factor, progress):
         args = [program, "-i", source, "-o", target, "-n", UPSCALE_MODEL, "-s", "4"]
         if os.path.isdir(models):
             args += ["-m", models]
-        process = start(args)
-        tail = []
-        for line in process.stdout:
-            line = line.decode("utf-8", "replace").strip()
-            match = re.match(r"([\d.]+)%", line)
-            if match:
-                progress(0.1 + 0.8 * float(match.group(1)) / 100, "Making it bigger")
-            elif line:
-                tail = (tail + [line])[-3:]
-        process.wait()
-        forget(process)
-        if process.returncode != 0 or not os.path.exists(target):
-            raise ViewerError("Real-ESRGAN did not work: " + (tail[-1] if tail else "it stopped"))
-        result = Image.open(target)
-        result.load()
+        for attempt, tile in enumerate(esrgan_tiles()):
+            if os.path.exists(target):
+                os.unlink(target)
+            text = "Making it bigger in smaller pieces" if attempt else "Making it bigger"
+            process = start(args + (["-t", str(tile)] if tile else []))
+            tail, lost = [], False
+            for line in process.stdout:
+                line = line.decode("utf-8", "replace").strip()
+                match = re.match(r"([\d.]+)%", line)
+                if match:
+                    progress(0.1 + 0.8 * float(match.group(1)) / 100, text)
+                elif line:
+                    lost = lost or bool(GPU_LOST.search(line))
+                    tail = (tail + [line])[-3:]
+            process.wait()
+            forget(process)
+            if lost:
+                continue
+            if process.returncode != 0 or not os.path.exists(target):
+                raise ViewerError("Real-ESRGAN did not work: " + (tail[-1] if tail else "it stopped"))
+            result = Image.open(target)
+            result.load()
+            # a lost card can still leave a black picture behind and exit 0
+            if not any(high for _, high in result.convert("RGB").getextrema()) and any(
+                high for _, high in image.convert("RGB").getextrema()
+            ):
+                continue
+            remember_tile(tile)
+            break
+        else:
+            raise ViewerError("Real-ESRGAN did not work: the graphics card gave up even in small pieces")
     if factor == 2:
         result = result.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
     return result

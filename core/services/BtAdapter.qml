@@ -5,7 +5,8 @@ import Quickshell
 import Quickshell.Io
 
 // The Bluetooth adapter itself (plugin `bt-adapter`; made on the Intel AX201,
-// USB 8087:0026). scripts/btadapter/btadapter.py reads BlueZ, sysfs and the
+// USB 8087:0026, and the Realtek RTL8852CE, USB 0bda:c85c – which comes back
+// as hci1 after a firmware hang). scripts/btadapter/btadapter.py reads BlueZ, sysfs and the
 // kernel's mgmt socket; what needs root goes through its helper (root.py,
 // a root-owned copy polkit lets through). What the page keeps comes back
 // whenever the adapter does. btadapter.json:
@@ -14,7 +15,8 @@ import Quickshell.Io
 //           debugfs: { key: value }, link: { policy, central }, afh: { classic, le,
 //           assessment, avoid: [MHz ranges] }, appearance, publicAddress,
 //           staticAddress, advertising: { on, kind, … } }
-//   factoryAddress, restartPending: [keys]
+//   factoryAddress, restartPending: [keys], audioPending (WirePlumber's
+//   drop-in changed, not yet restarted)
 Singleton {
 	id: root
 
@@ -28,6 +30,9 @@ Singleton {
 	property string error: ""
 	property var busy: ({})
 	property var quality: []
+	property var power: ({})
+	property var powerOn: []
+	property string savedPath: ""
 
 	readonly property bool present: root.state.present === true
 	readonly property var adapter: root.state.adapter ?? null
@@ -57,6 +62,22 @@ Singleton {
 	readonly property bool blocked: !!root.state.rfkill?.soft || !!root.state.rfkill?.hard
 	readonly property bool advertising: root.state.advertising === true
 	readonly property string factoryAddress: root.config.factoryAddress || root.state.factoryAddress || ""
+	readonly property string vendor: root.staticInfo?.version?.manufacturer ?? (root.info?.manufacturer === 93 ? "Realtek" : (root.info?.manufacturer === 2 ? "Intel" : ""))
+	readonly property string chip: root.staticInfo?.realtek?.chip ? root.staticInfo.realtek.chip : (root.vendor === "Intel" ? "AX201" : "")
+	readonly property var leAudio: root.state.leAudio ?? null
+	readonly property var dumps: root.state.dumps ?? []
+	readonly property var savedDumps: root.state.saved ?? []
+	readonly property bool leAudioCapable: root.can("cis-central") || root.can("iso-broadcaster")
+	readonly property bool canPublicAddress: (root.rootState.config?.supported ?? []).includes("public-address")
+	readonly property bool leMaskKnown: root.staticInfo?.leMaskKnown === true
+	readonly property bool audioPending: root.config.audioPending === true
+
+	// the latest quality report (AOSP BQR) of a connection handle
+	function qualityOf(handle) {
+		for (let i = root.quality.length - 1; i >= 0; i--)
+			if (root.quality[i].handle === handle) return root.quality[i];
+		return null;
+	}
 
 	function has(setting) {
 		return root.current.includes(setting);
@@ -200,6 +221,47 @@ Singleton {
 		root.ask("modprobe", { param, value }, `module-${param}`);
 	}
 
+	// path loss and transmit power reports of one LE link
+	function powerReport(handle, on, high, low) {
+		root.send({ op: "power-report", handle, on, high, low });
+	}
+
+	// off and on: the helper learns the LE event mask the kernel sends
+	function cycleRadio() {
+		root.setAdapter("Powered", false);
+		radioBack.restart();
+	}
+
+	function saveDump(name) {
+		root.send({ op: "save-dump", name });
+	}
+
+	function discardDump(name) {
+		root.ask("coredump", { name, action: "discard" }, `dump-${name}`);
+	}
+
+	// LE Audio: the ISO socket now (kernel) and from every bluetoothd start
+	// (KernelExperimental); BAP and the other LE Audio services come with
+	// bluetoothd's next start
+	readonly property string isoUuid: "6fbaf188-05e0-496a-9885-d6ddfdb4e03e"
+	function setLeAudio(on) {
+		const have = String(root.mainConf["General.KernelExperimental"] ?? "").split(",").map(s => s.trim()).filter(s => s && s !== "false" && s !== root.isoUuid);
+		const next = on ? have.concat([root.isoUuid]) : have;
+		root.setConf("main.conf", "General", "KernelExperimental", next.length ? next.join(",") : null, false);
+		root.ask("exp", { uuid: root.isoUuid, on, global: true }, "exp-iso");
+	}
+
+	function setAuracast(patch) {
+		const now = Object.assign({ source: false, sink: false, preset: "48_2_1", channels: 3, sync: 2, encrypted: false, code: "" }, root.leAudio?.wireplumber ?? {});
+		root.send({ op: "auracast", config: Object.assign(now, patch) });
+		root.setConfig("audioPending", true);
+	}
+
+	function restartAudio() {
+		root.send({ op: "restart-audio" });
+		root.setConfig("audioPending", false);
+	}
+
 	function refresh() {
 		root.send({ op: "refresh" });
 	}
@@ -255,6 +317,7 @@ Singleton {
 		case "state":
 			root.state = data;
 			root.scanned = true;
+			if (data.powerOn) root.powerOn = data.powerOn;
 			if (data.helper) root.helper = data.helper;
 			break;
 		case "helper":
@@ -272,11 +335,25 @@ Singleton {
 		case "quality":
 			root.quality = data.reports ?? [];
 			break;
+		case "power":
+			root.power = data.links ?? {};
+			root.powerOn = data.on ?? [];
+			break;
+		case "saved":
+			root.savedPath = data.path ?? "";
+			break;
 		case "error":
 			root.error = data.message ?? "";
 			clearError.restart();
 			break;
 		}
+	}
+
+	Timer {
+		id: radioBack
+
+		interval: 1500
+		onTriggered: root.setAdapter("Powered", true)
 	}
 
 	Timer {

@@ -74,13 +74,14 @@ FloatingWindow {
 		{ id: "mouse", label: "Mouse", icon: "mouse_variant", hint: "Buttons, gestures, scrolling, haptics", plugin: "mouse" },
 		{ id: "hud", label: "HUD haptics", icon: "crosshairs_gps", hint: "Zones on the game's HUD the mouse feels", plugin: "mouse" },
 		{ id: "keyboard", label: "Keyboard", icon: "keyboard_settings", hint: "Special keys, backlight, Fn keys", plugin: "keyboard" },
+		{ id: "touchpad", label: "Touchpad", icon: "gesture_tap_button", hint: "Live contacts, on/off, gestures, power, calibration", plugin: "touchpad" },
 		{ id: "apex", label: "Apex Pro", icon: "keyboard_variant", hint: "Actuation, Rapid Trigger, keys, OLED", plugin: "apex" },
 		{ id: "ultimate", label: "Controller", icon: "gamepad_variant", hint: "8BitDo: buttons, sticks, light, macros", plugin: "ultimate" },
 		{ id: "headset", label: "Headset", icon: "headset", hint: "Sidetone, microphone, buttons", plugin: "headset" },
 		{ id: "fingerprint", label: "Fingerprint", icon: "fingerprint", hint: "Fingers, where they unlock", plugin: "fingerprint" },
 		{ id: "btadapter", label: "Bluetooth adapter", icon: "bluetooth_settings", hint: "Radio, channels, modes, timing, bluetoothd", plugin: "bt-adapter" },
 		{ id: "webcam", label: "Webcam", icon: "video", hint: "Picture, Enhance, virtual camera, light, microphone", plugin: "webcam" },
-		{ id: "hpcamera", label: "HP camera", icon: "video", hint: "Picture, exposure spot, IR, face unlock, virtual camera", plugin: "hp-camera" },
+		{ id: "hpcamera", label: "HP camera", icon: "video", hint: "Picture, photos, exposure spot, IR, shutter, face unlock, virtual camera", plugin: "hp-camera" },
 		{ id: "evo4", label: "Audient EVO4", icon: "tune_vertical", hint: "Gain, 48V, output, loopback", plugin: "evo4" },
 		{ id: "as50", label: "Avantree AS50", icon: "headphones", hint: "Codec, microphone, buttons, battery", plugin: "as50" },
 		{ id: "amazfit", label: "Amazfit watch", icon: "watch", hint: "Zepp OS settings, alarms, keys, notifications", plugin: "amazfit" },
@@ -162,22 +163,23 @@ FloatingWindow {
 		{ page: "headset", anchor: "headset-mic", title: "Headset microphone", words: "sennheiser headset microphone mic gain level mute cable switch", plugin: "headset" },
 		{ page: "headset", anchor: "headset-sidetone", title: "Sidetone", words: "sennheiser headset sidetone hear yourself own voice monitoring", plugin: "headset" },
 		{ page: "headset", anchor: "headset-buttons", title: "Headset buttons", words: "sennheiser headset buttons volume up down remote press double hold per app", plugin: "headset" },
-		{ page: "fingerprint", anchor: "fingerprint-device", title: "Fingerprint reader", words: "fingerprint finger reader sensor elan enroll test delete fprintd", plugin: "fingerprint" },
+		{ page: "fingerprint", anchor: "fingerprint-device", title: "Fingerprint reader", words: "fingerprint finger reader sensor elan synaptics enroll test delete fprintd", plugin: "fingerprint" },
 		{ page: "fingerprint", anchor: "fingerprint-use", title: "Unlock with the finger", words: "fingerprint unlock lock screen sudo polkit admin login sddm swaylock su pam tries timeout", plugin: "fingerprint" },
-		{ page: "fingerprint", anchor: "fingerprint-reader", title: "Fingerprint reader details", words: "fingerprint wake sleep suspend touch firmware usb delete all", plugin: "fingerprint" },
-		{ page: "btadapter", anchor: "btadapter-device", title: "Bluetooth adapter", words: "bluetooth adapter intel ax201 name alias visible discoverable pairable connectable rfkill power root helper", plugin: "bt-adapter" },
-		{ page: "btadapter", anchor: "btadapter-links", title: "Bluetooth connections", words: "bluetooth link rssi signal quality transmit power afh channel map paired wake trusted blocked disconnect", plugin: "bt-adapter" },
+		{ page: "fingerprint", anchor: "fingerprint-reader", title: "Fingerprint reader details", words: "fingerprint wake sleep suspend touch firmware usb delete all chip wipe clear prints serial config fwupd synaptics prometheus", plugin: "fingerprint" },
+		{ page: "btadapter", anchor: "btadapter-device", title: "Bluetooth adapter", words: "bluetooth adapter intel ax201 realtek rtl8852ce rtl8852c name alias visible discoverable pairable connectable rfkill power root helper", plugin: "bt-adapter" },
+		{ page: "btadapter", anchor: "btadapter-links", title: "Bluetooth connections", words: "bluetooth link rssi signal quality report bqr snr retransmissions transmit power path loss power control afh channel map paired wake trusted blocked disconnect", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-radio", title: "Bluetooth radio", words: "bluetooth phy le 2m coded edr slots channels afh wifi coexistence avoid link policy sniff role switch central", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-modes", title: "Bluetooth modes", words: "bluetooth classic le dual fast connectable secure connections ssp link security wide band speech privacy random address debug keys", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-identity", title: "Bluetooth identity", words: "bluetooth address mac public static class of device appearance device id did", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-advertising", title: "Bluetooth advertising", words: "bluetooth advertising beacon ibeacon eddystone url manufacturer data transmit power broadcast", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-timing", title: "Bluetooth timing", words: "bluetooth page scan inquiry scan interval window sniff supervision timeout le scan connection interval latency advertising monitor", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-security", title: "Bluetooth security", words: "bluetooth key size encryption mitm just works repairing bonded gatt security", plugin: "bt-adapter" },
+		{ page: "btadapter", anchor: "btadapter-leaudio", title: "LE Audio and Auracast", words: "bluetooth le audio lc3 bap cis bis iso auracast broadcast receive code wireplumber", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-experimental", title: "Bluetooth experimental", words: "bluetooth experimental quality report iso le audio mesh central peripheral kernel", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-bluez", title: "bluetoothd settings", words: "bluetooth bluetoothd main.conf auto enable reconnect gatt cache mtu eatt avdtp avrcp absolute volume hid restart", plugin: "bt-adapter" },
 		{ page: "btadapter", anchor: "btadapter-power", title: "Bluetooth power and driver", words: "bluetooth usb autosuspend sleep wake btusb module parameters ertm esco reset adapter", plugin: "bt-adapter" },
-		{ page: "btadapter", anchor: "btadapter-debug", title: "Bluetooth debug", words: "bluetooth debugfs advertising channels dut device under test intel diagnostics quirk", plugin: "bt-adapter" },
-		{ page: "btadapter", anchor: "btadapter-about", title: "About the Bluetooth adapter", words: "bluetooth firmware version intel chip codecs features buffers secure boot", plugin: "bt-adapter" },
+		{ page: "btadapter", anchor: "btadapter-debug", title: "Bluetooth debug", words: "bluetooth debugfs advertising channels dut device under test diagnostics quirk firmware crash dump coredump hang", plugin: "bt-adapter" },
+		{ page: "btadapter", anchor: "btadapter-about", title: "About the Bluetooth adapter", words: "bluetooth firmware version intel realtek rom chip codecs features buffers secure boot aosp android extension direction finding antenna", plugin: "bt-adapter" },
 		{ page: "webcam", anchor: "webcam-device", title: "Webcam", words: "webcam camera logitech c310 preview photo raw dng picture", plugin: "webcam" },
 		{ page: "webcam", anchor: "webcam-enhance", title: "Enhance the webcam", words: "webcam enhance auto tune improve picture ai ollama model local", plugin: "webcam" },
 		{ page: "webcam", anchor: "webcam-picture", title: "Webcam picture", words: "webcam brightness contrast saturation sharpness gain white balance temperature backlight compensation anti flicker power line 50 60 hz", plugin: "webcam" },
@@ -186,16 +188,21 @@ FloatingWindow {
 		{ page: "webcam", anchor: "webcam-virtual", title: "Virtual camera", words: "webcam virtual camera v4l2loopback zoom pan digital follow face tracking frame mirror output resolution", plugin: "webcam" },
 		{ page: "webcam", anchor: "webcam-led", title: "Webcam light", words: "webcam led light off on blink auto privacy", plugin: "webcam" },
 		{ page: "webcam", anchor: "webcam-mic", title: "Webcam microphone", words: "webcam microphone mic gain mute level default", plugin: "webcam" },
-		{ page: "hpcamera", anchor: "hpcamera-device", title: "HP camera", words: "hp hd camera built in laptop probook sunplus spca2650 preview photo picture", plugin: "hp-camera" },
+		{ page: "hpcamera", anchor: "hpcamera-device", title: "HP camera", words: "hp hd 5mp camera built in laptop probook 450 445 sunplus spca2650 sunplusit preview photo picture 5 megapixel shutter privacy", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-enhance", title: "Enhance the HP camera", words: "hp camera enhance auto tune improve picture ai ollama model local", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-picture", title: "HP camera picture", words: "hp camera brightness contrast saturation hue gamma sharpness gain white balance temperature backlight compensation anti flicker power line 50 60 hz", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-exposure", title: "HP camera exposure", words: "hp camera exposure automatic manual time low light frame rate spot region of interest roi aim", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-vendor", title: "HP camera Sunplus unit", words: "hp camera sunplus extension unit vendor selector", plugin: "hp-camera" },
-		{ page: "hpcamera", anchor: "hpcamera-ir", title: "IR camera", words: "hp ir infrared camera emitter windows hello lit dark difference metadata photo", plugin: "hp-camera" },
+		{ page: "hpcamera", anchor: "hpcamera-ir", title: "IR camera", words: "hp ir infrared camera emitter windows hello lit dark difference metadata photo exposure spot region of interest", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-face", title: "Unlock with the face", words: "face unlock recognition enroll add test lock screen windows hello ir tries", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-virtual", title: "HP virtual camera", words: "hp camera virtual camera v4l2loopback zoom pan digital follow face tracking frame mirror output resolution", plugin: "hp-camera" },
 		{ page: "hpcamera", anchor: "hpcamera-about", title: "About the HP camera", words: "hp camera chip firmware formats usb power nodes reset defaults", plugin: "hp-camera" },
 		{ page: "webcam", anchor: "webcam-about", title: "About the webcam", words: "webcam firmware sensor lens field of view formats usb power reset defaults", plugin: "webcam" },
+		{ page: "touchpad", anchor: "touchpad-device", title: "Touchpad", words: "touchpad trackpad elan precision ptp fingers palm live contacts", plugin: "touchpad" },
+		{ page: "touchpad", anchor: "touchpad-hardware", title: "Touchpad hardware", words: "touchpad off disable click only surface power saving latency wake sleep wakeup calibrate recalibrate phantom touches", plugin: "touchpad" },
+		{ page: "touchpad", anchor: "touchpad-gestures", title: "Touchpad gestures", words: "touchpad gestures four five fingers tap swipe pinch spread edge corner actions per app", plugin: "touchpad" },
+		{ page: "touchpad", anchor: "touchpad-pointing", title: "Touchpad pointing", words: "touchpad tap to click natural scrolling speed acceleration disable while typing drag lock click method", plugin: "touchpad" },
+		{ page: "touchpad", anchor: "touchpad-about", title: "This touchpad", words: "touchpad firmware elan chip sensor traces resolution size certified", plugin: "touchpad" },
 		{ page: "evo4", anchor: "evo4-device", title: "Audient EVO4", words: "audient evo4 evo 4 audio interface usb sound card sample rate clock", plugin: "evo4" },
 		{ page: "evo4", anchor: "evo4-inputs", title: "EVO4 inputs", words: "audient evo4 input gain preamp 48v phantom power mute microphone instrument line stereo pair link", plugin: "evo4" },
 		{ page: "evo4", anchor: "evo4-output", title: "EVO4 output", words: "audient evo4 output volume headphones speakers mute stereo link", plugin: "evo4" },
@@ -839,6 +846,7 @@ FloatingWindow {
 						case "webcam": return webcamPage;
 						case "hpcamera": return hpCameraPage;
 						case "evo4": return evo4Page;
+						case "touchpad": return touchpadPage;
 						case "as50": return as50Page;
 						case "amazfit": return amazfitPage;
 							case "multicursor": return multicursorPage;
@@ -1180,6 +1188,12 @@ FloatingWindow {
 		id: evo4Page
 
 		Evo4Page {}
+	}
+
+	Component {
+		id: touchpadPage
+
+		TouchpadPage {}
 	}
 
 	Component {

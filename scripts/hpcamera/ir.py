@@ -1,6 +1,7 @@
-"""The HP HD Camera's IR camera for hpcamera.py: its picture and the face.
+"""The HP cameras' IR camera for hpcamera.py: its picture and the face.
 
-The IR function (/dev/videoN named "HP IR Camera", GREY 640×360 at 30 fps)
+The IR function (/dev/videoN named "HP IR Camera", GREY at 30 fps: 640×360
+on the HP HD Camera, 640×480 on the HP 5MP Camera – hpcamera.py's MODELS)
 lights its emitter on every other frame by itself – Windows Hello's
 "alternating illumination" face-authentication mode, the only one the camera
 offers (Microsoft XU selector 6). A lit frame is told from a dark one by
@@ -16,7 +17,10 @@ those are kept in the state dir (hpcamera/faces.json, 0600), never a
 picture. A face counts as live when the emitter lights it clearly more than
 the room around it (a phone's screen shows no face in IR at all). A check
 matches when two lit frames with a live face come within MATCH of any
-enrolled face (cosine)."""
+enrolled face (cosine).
+
+A closed shutter (HP 5MP Camera) gives perfectly flat frames – no sensor
+noise at all, lit 13 / dark 1 –, which a check answers with "shutter"."""
 
 import datetime
 import hashlib
@@ -46,6 +50,7 @@ LIVE_RATIO = 1.05    # … and more than the frame as a whole (a sitting face me
 ENROLL_SAMPLES = 12
 MIN_FACE = 0.16      # of the frame's height
 MODES = ("lit", "dark", "difference")
+SHUTTER_FLAT = 0.5   # a lit frame's standard deviation below this (and not blown out) is the shutter's stand-in
 
 
 def holders(node):
@@ -78,7 +83,7 @@ class FaceModels:
                     part.unlink(missing_ok=True)
                     raise OSError("the face model's checksum is wrong")
                 part.replace(self.sface_path)
-            self.detector = cv2.FaceDetectorYN.create(str(self.yunet.path), "", SIZE, 0.8, 0.3, 5)
+            self.detector = cv2.FaceDetectorYN.create(str(self.yunet.path), "", SIZE, 0.8, 0.3, 5)  # the size is set per frame
             self.recognizer = cv2.FaceRecognizerSF.create(str(self.sface_path), "")
             self.failed = ""
         except (OSError, cv2.error) as e:
@@ -138,12 +143,12 @@ class Faces:
         os.replace(tmp, self.path)
 
     def summary(self):
-        return [{"id": f["id"], "name": f.get("name", ""), "added": f.get("added", ""), "samples": len(f["embeddings"])}
-                for f in self.items]
+        return [{"id": f["id"], "name": f.get("name", ""), "added": f.get("added", ""), "samples": len(f["embeddings"]),
+                 "camera": f.get("camera", "")} for f in self.items]
 
-    def add(self, name, embeddings):
+    def add(self, name, embeddings, camera=""):
         fid = uuid.uuid4().hex[:12]
-        self.items.append({"id": fid, "name": name, "added": datetime.date.today().isoformat(),
+        self.items.append({"id": fid, "name": name, "added": datetime.date.today().isoformat(), "camera": camera,
                            "embeddings": [[round(float(v), 5) for v in e] for e in embeddings]})
         self.save()
         return fid
@@ -187,10 +192,17 @@ class IrStream(threading.Thread):
         self.n = 0
         self.lit_level = 0.0
         self.dark_level = 0.0
+        self.size = SIZE
+        self.camera = ""        # the model's name, kept with a face added
+        self.shutter = None     # True: the last lit frame was the shutter's flat stand-in
 
     # called from hpcamera.py
-    def configure(self, node=None, preview=None, mode=None):
+    def configure(self, node=None, preview=None, mode=None, size=None, camera=None):
         with self.lock:
+            if size is not None:
+                self.size = tuple(size)
+            if camera is not None:
+                self.camera = camera
             if node is not None:
                 self.node = node
             if preview is not None:
@@ -219,7 +231,7 @@ class IrStream(threading.Thread):
         return {"streaming": self.cap is not None, "busyBy": [n for _, n in self.busy_by],
                 "task": self.task[0] if self.task else "", "lit": round(self.lit_level, 1),
                 "dark": round(self.dark_level, 1), "mode": self.mode, "faces": self.faces.summary(),
-                "modelError": self.models.failed}
+                "modelError": self.models.failed, "shutter": self.shutter if self.cap is not None else None}
 
     # ── the loop ─────────────────────────────────────────────────────────
     def run(self):
@@ -270,8 +282,8 @@ class IrStream(threading.Thread):
         cap = cv2.VideoCapture(self.node, cv2.CAP_V4L2)
         if cap.isOpened():
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"GREY"))
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, SIZE[0])
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, SIZE[1])
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.size[0])
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.size[1])
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 2)
             ok, _ = cap.read()
             if ok:
@@ -310,6 +322,12 @@ class IrStream(threading.Thread):
             return None
         self.n += 1
         self.lit_level, self.dark_level = a, b
+        # flat but not blown out: right after the shutter opens the exposure is still up and a
+        # frame or two come saturated (255, flat too) – that is the room, not the shutter
+        shutter = float(f.std()) < SHUTTER_FLAT and a < 250
+        if shutter != self.shutter:
+            self.shutter = shutter
+            self.emit("ir", **self.status())
         return f, prev
 
     def pairs(self, cancel, seconds):
@@ -366,7 +384,9 @@ class IrStream(threading.Thread):
             row, bgr, light, ratio = self.looked(lit, dark)
             if self.preview:
                 self.write_preview(lit, dark, row)
-            if row is None:
+            if self.shutter:
+                hint = "The shutter is closed"
+            elif row is None:
                 hint = "No face"
             elif row[3] < MIN_FACE * lit.shape[0]:
                 hint = "Closer"
@@ -384,7 +404,7 @@ class IrStream(threading.Thread):
             if seen % 3 == 0:
                 self.emit("face", kind="enroll", result="progress", samples=len(samples), needed=ENROLL_SAMPLES, hint=hint)
             if len(samples) >= ENROLL_SAMPLES:
-                fid = self.faces.add(name, samples)
+                fid = self.faces.add(name, samples, self.camera)
                 return {"result": "enrolled", "id": fid, "samples": len(samples)}
         return {"result": "timeout", "samples": len(samples), "hint": hint or "No face"}
 
@@ -393,7 +413,12 @@ class IrStream(threading.Thread):
             return {"result": "nofaces"}
         matched, best, live_seen, face_seen = 0, -1.0, False, False
         who = ""
+        pairs = covered = 0
         for lit, dark in self.pairs(cancel, seconds):
+            pairs += 1
+            if self.shutter:
+                covered += 1
+                continue
             row, bgr, light, ratio = self.looked(lit, dark)
             if test and self.preview:
                 self.write_preview(lit, dark, row)
@@ -410,6 +435,8 @@ class IrStream(threading.Thread):
                 who = fid
                 if matched >= MATCHES_NEEDED:
                     return {"result": "match", "score": round(score, 3), "face": who}
+        if pairs and covered * 2 > pairs and not face_seen:
+            return {"result": "shutter"}
         result = "nomatch" if live_seen else ("notlive" if face_seen else "noface")
         return {"result": result, "score": round(best, 3)}
 

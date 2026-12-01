@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Root side of the fingerprint page, run through pkexec by fingerprint.py.
 
-  system.py pam [--tries N] [--timeout S] sudo=on su=off …
+  system.py pam [--tries N] [--timeout S] sudo=on su=off sddm=on …
   system.py wake on|off
 
 pam: puts `auth sufficient pam_fprintd.so` (with max-tries/timeout) at the top
@@ -11,6 +11,12 @@ is left alone. The first change of a day keeps `<file>.bak-pshell-<date>`.
 polkit-1 lives in /usr/lib/pam.d: it is copied to /etc/pam.d to be changed,
 and the copy goes again once it says the same as the vendor's.
 
+sddm (the login screen) gets its own stack instead, from
+system/install-fingerprint-auth.sh: an empty password is the finger only
+(failures not counted by faillock), a typed password skips the sensor, and the
+Pshell greeter keeps the sensor listening. Off takes those lines out again and
+switches the greeter's fingerprint off; tries and waiting time do not apply.
+
 wake: a udev rule so a touch on the reader wakes the PC from sleep, set at
 once as well.
 """
@@ -19,6 +25,7 @@ import datetime
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,7 +35,23 @@ SERVICES = {"sudo": ["sudo"], "polkit-1": ["polkit-1"], "swaylock": ["swaylock"]
 SIMPLE = re.compile(r"^\s*auth\s+sufficient\s+pam_fprintd\.so(\s.*)?$")
 ANY = re.compile(r"^\s*[^#].*pam_fprintd\.so")
 RULE = Path("/etc/udev/rules.d/70-pshell-fingerprint.rules")
-READERS = [("04f3", "0c5e")]
+HWDB = [Path("/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb"), Path("/etc/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb")]
+REPO = Path(os.path.realpath(__file__)).parents[2]
+SDDM_PAM = ETC / "sddm"
+SDDM_HELPER = "pam-empty-authtok"
+SDDM_THEME = Path("/usr/share/sddm/themes/pshell/theme.conf")
+
+
+def readers():
+    """Every reader libfprint knows (its hwdb) – the ELAN as a fallback."""
+    ids = set()
+    for path in HWDB:
+        try:
+            ids |= {(m.group(1).lower(), m.group(2).lower())
+                    for m in re.finditer(r"^usb:v([0-9A-Fa-f]{4})p([0-9A-Fa-f]{4})\*", path.read_text(), re.M)}
+        except OSError:
+            pass
+    return ids or {("04f3", "0c5e")}
 
 
 def fail(msg, code=1):
@@ -97,7 +120,7 @@ def pam(args):
             timeout = int(next(it))
         elif "=" in a:
             sid, state = a.split("=", 1)
-            if sid not in SERVICES or state not in ("on", "off"):
+            if (sid not in SERVICES and sid != "sddm") or state not in ("on", "off"):
                 fail(f"unknown: {a}")
             todo.append((sid, state == "on"))
         else:
@@ -107,27 +130,62 @@ def pam(args):
     if timeout is not None and not 5 <= timeout <= 300:
         fail("timeout: 5–300 s")
     for sid, on in todo:
+        if sid == "sddm":
+            set_sddm(on)
+            continue
         for name in SERVICES[sid]:
             set_service(name, on, tries, timeout)
+
+
+def set_sddm(on):
+    if on:
+        script = REPO / "system" / "install-fingerprint-auth.sh"
+        r = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+        if r.returncode != 0:
+            fail((r.stderr.strip().splitlines() or ["install-fingerprint-auth.sh failed"])[-1])
+        return
+    if not SDDM_PAM.exists():
+        return
+    text = SDDM_PAM.read_text()
+    lines = text.splitlines()
+    kept = [ln for ln in lines if SDDM_HELPER not in ln and not ANY.match(ln)
+            and not ln.startswith("# empty password: fingerprint only")
+            and not ln.startswith("# by faillock); typed password: skip the sensor")]
+    if not any(re.match(r"^\s*auth\s+include\s+system-login", ln) for ln in kept):
+        fail("sddm: no `auth include system-login` left – not touched", 3)
+    new = "\n".join(kept) + "\n"
+    if new != text:
+        backup(SDDM_PAM)
+        write(SDDM_PAM, new)
+    if SDDM_THEME.exists():
+        conf = [ln for ln in SDDM_THEME.read_text().splitlines() if not re.match(r"^fingerprint(Loop)?=", ln)]
+        write(SDDM_THEME, "\n".join(conf + ["fingerprint=false", "fingerprintLoop=false"]) + "\n")
 
 
 def wake(state):
     if state not in ("on", "off"):
         fail("wake on|off")
     on = state == "on"
-    if on:
-        RULE.write_text("# Pshell fingerprint page: a touch on the reader wakes the PC.\n" + "".join(
-            f'ACTION=="add", SUBSYSTEM=="usb", ATTR{{idVendor}}=="{v}", ATTR{{idProduct}}=="{p}", ATTR{{power/wakeup}}="enabled"\n'
-            for v, p in READERS))
-        os.chmod(RULE, 0o644)
-    elif RULE.exists():
-        RULE.unlink()
+    known = readers()
+    present = []
     for dev in Path("/sys/bus/usb/devices").iterdir():
         try:
             ids = ((dev / "idVendor").read_text().strip(), (dev / "idProduct").read_text().strip())
         except OSError:
             continue
-        if ids in READERS and (dev / "power/wakeup").exists():
+        if ids in known:
+            present.append((dev, ids))
+    if on and not present:
+        fail("no fingerprint reader")
+    if on:
+        RULE.write_text("# Pshell fingerprint page: a touch on the reader wakes the PC.\n" + "".join(
+            f'ACTION=="add", SUBSYSTEM=="usb", ATTR{{idVendor}}=="{v}", ATTR{{idProduct}}=="{p}", ATTR{{power/wakeup}}="enabled"\n'
+            for v, p in sorted({ids for _, ids in present})))
+        os.chmod(RULE, 0o644)
+    elif RULE.exists():
+        RULE.unlink()
+    for dev, _ in present:
+        if (dev / "power/wakeup").exists():
             (dev / "power/wakeup").write_text("enabled" if on else "disabled")
 
 

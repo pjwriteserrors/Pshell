@@ -8,7 +8,7 @@ import qs.core.services
 import qs.core.views.settings.btadapter
 
 // The Bluetooth adapter (core/services/BtAdapter.qml), made on the Intel
-// AX201: the radio and its links, what the controller can be set to through
+// AX201 and the Realtek RTL8852CE: the radio and its links, LE Audio, what the controller can be set to through
 // the kernel (mgmt, HCI, debugfs), what bluetoothd reads from its files, the
 // driver's power and parameters, and what the chip says about itself.
 SettingsPage {
@@ -237,7 +237,7 @@ SettingsPage {
 	SettingCard {
 		anchor: "btadapter-device"
 		title: !BtAdapter.scanned ? "Looking for the adapter …" : (root.has ? (root.ad.Alias || "Bluetooth adapter") : "No adapter")
-		subtitle: root.has ? [st.version?.manufacturer ? `${st.version.manufacturer} AX201` : "Intel AX201", BtAdapter.info?.version ? `Bluetooth ${({ 9: "5.0", 10: "5.1", 11: "5.2", 12: "5.3", 13: "5.4" })[BtAdapter.info.version] ?? BtAdapter.info.version}` : "", BtAdapter.info?.address ?? root.ad.Address ?? ""].filter(s => s).join(" · ") : ""
+		subtitle: root.has ? [[BtAdapter.vendor, BtAdapter.chip].filter(s => s).join(" "), BtAdapter.info?.version ? `Bluetooth ${({ 9: "5.0", 10: "5.1", 11: "5.2", 12: "5.3", 13: "5.4" })[BtAdapter.info.version] ?? BtAdapter.info.version}` : "", BtAdapter.info?.address ?? root.ad.Address ?? ""].filter(s => s).join(" · ") : ""
 		icon: !root.has || BtAdapter.blocked ? "bluetooth_off" : (BtAdapter.links.length ? "bluetooth_connect" : "bluetooth")
 
 		trailing: Toggle {
@@ -438,6 +438,57 @@ SettingsPage {
 					}
 				}
 
+				StyledText {
+					readonly property var q: BtAdapter.qualityOf(link.modelData.handle)
+
+					Layout.fillWidth: true
+					visible: q !== null && q.rssi !== undefined
+					text: q ? [`${q.packet ?? ""}`, `RSSI ${q.rssi} dBm`, `SNR ${q.snr} dB`, `TX ${q.txPower} dBm`,
+						`${q.unusedChannels} channels unused`, `${q.retransmissions} retransmitted`, `${q.noRx} not received`,
+						`${q.nak} NAK`, q.flowOff ? `${q.flowOff}× flow off` : "", q.overflow || q.underflow ? `buffer ±${q.overflow}/${q.underflow} B` : ""].filter(s => s).join(" · ") : ""
+					tone: Theme.textMuted
+					font.pixelSize: Theme.size.small
+					wrapMode: Text.Wrap
+				}
+
+				RowLayout {
+					id: powerRow
+
+					readonly property bool on: BtAdapter.powerOn.includes(link.modelData.handle)
+					readonly property var p: BtAdapter.power[String(link.modelData.handle)] ?? ({})
+
+					Layout.fillWidth: true
+					visible: link.modelData.link === "LE" && (root.st.features?.le ?? []).includes("LE power control request")
+					spacing: 10
+
+					StyledText {
+						Layout.fillWidth: true
+						text: [link.radio.txPowerLe ? `TX ${link.radio.txPowerLe.now} of ${link.radio.txPowerLe.max} dBm` : "",
+							powerRow.p.remote?.level !== undefined && powerRow.p.remote?.level !== null ? `remote TX ${powerRow.p.remote.level} dBm${powerRow.p.remote.atMax ? " (max)" : (powerRow.p.remote.atMin ? " (min)" : "")}` : "",
+							powerRow.p.pathLoss !== undefined && powerRow.p.pathLoss !== null ? `path loss ${powerRow.p.pathLoss} dB (${powerRow.p.zone})` : ""].filter(s => s).join(" · ")
+						tone: Theme.textMuted
+						font.pixelSize: Theme.size.small
+						wrapMode: Text.Wrap
+					}
+
+					TextButton {
+						visible: !BtAdapter.leMaskKnown
+						variant: "ghost"
+						icon: "restart"
+						text: "Radio off and on"
+						confirm: true
+						onActivated: BtAdapter.cycleRadio()
+					}
+
+					Chip {
+						visible: BtAdapter.leMaskKnown
+						icon: "gauge"
+						text: "Power reports"
+						selected: powerRow.on
+						onClicked: BtAdapter.powerReport(link.modelData.handle, !powerRow.on)
+					}
+				}
+
 				ChannelMap {
 					Layout.fillWidth: true
 					visible: !!link.radio.afh
@@ -612,6 +663,7 @@ SettingsPage {
 		}
 
 		FlagRow {
+			visible: BtAdapter.params["iwlwifi.bt_coex_active"] !== undefined
 			icon: "wifi"
 			title: "Wi-Fi coexistence"
 			subtitle: BtAdapter.modprobe["iwlwifi.bt_coex_active"] !== undefined && BtAdapter.modprobe["iwlwifi.bt_coex_active"] !== BtAdapter.params["iwlwifi.bt_coex_active"] ? "From the next start" : ""
@@ -627,7 +679,7 @@ SettingsPage {
 			id: policyChips
 
 			readonly property var policy: BtAdapter.kept.link?.policy ?? BtAdapter.dev?.linkPolicy ?? []
-			// only what the controller can do (LMP features; the AX201 has no hold or park)
+			// only what the controller can do (LMP features; the Intel AX201 has no hold or park)
 			readonly property var can: root.st.features?.page0 ?? []
 			options: [["role-switch", "Role switch", "Role switch"], ["hold", "Hold", "Hold mode"], ["sniff", "Sniff", "Sniff mode"], ["park", "Park", "Park state"]]
 				.filter(p => policyChips.can.length === 0 || policyChips.can.includes(p[2]))
@@ -641,6 +693,11 @@ SettingsPage {
 			checked: (BtAdapter.dev?.linkMode ?? []).includes("central")
 			onToggled: on => BtAdapter.setLink({ central: on })
 		}
+	}
+
+	function setPreset(rate, bitrate, frame10, tune) {
+		const n = rate === "48" ? ({ "80": 1, "96": 3, "124": 5 })[bitrate] + (frame10 ? 1 : 0) : (frame10 ? 2 : 1);
+		BtAdapter.setAuracast({ preset: `${rate}_${n}_${tune}` });
 	}
 
 	function applyAvoid(set) {
@@ -787,6 +844,7 @@ SettingsPage {
 		RowLayout {
 			Layout.fillWidth: true
 			Layout.leftMargin: 12
+			visible: BtAdapter.canPublicAddress
 			spacing: 10
 
 			StyledText {
@@ -1420,6 +1478,281 @@ SettingsPage {
 		}
 	}
 
+	// ── LE Audio ───────────────────────────────────────────────────────────
+	SettingCard {
+		id: leCard
+
+		readonly property var la: BtAdapter.leAudio ?? ({})
+		readonly property var wp: leCard.la.wireplumber ?? ({})
+		readonly property var iso: root.st.leMore?.iso ?? null
+		readonly property string preset: leCard.wp.preset ?? "48_2_1"
+		// LC3 presets of BAP: <kHz>_<n>_<1 low latency | 2 high reliability>;
+		// n odd: 7.5 ms frames, even: 10 ms; at 48 kHz 1–2 80, 3–4 96, 5–6 124 kb/s
+		readonly property string rate: leCard.preset.split("_")[0]
+		readonly property int n: Number(leCard.preset.split("_")[1])
+		readonly property bool frame10: leCard.n % 2 === 0
+		readonly property string bitrate: ["80", "96", "124"][Math.floor((leCard.n - 1) / 2)] ?? "80"
+		readonly property string tune: leCard.preset.split("_")[2] ?? "1"
+
+		anchor: "btadapter-leaudio"
+		visible: root.has && BtAdapter.leAudioCapable
+		title: "LE Audio"
+		subtitle: leCard.la.running ? leCard.la.services.join(", ") : (leCard.la.iso ? "From the next start of bluetoothd" : "")
+		icon: "headphones"
+		enabled: root.rooted
+		opacity: root.rooted ? 1 : 0.55
+
+		trailing: Toggle {
+			checked: leCard.la.iso === true
+			onToggled: on => BtAdapter.setLeAudio(on)
+		}
+
+		Info {
+			label: "Can"
+			value: [BtAdapter.can("cis-central") ? "streams as central" : "", BtAdapter.can("cis-peripheral") ? "as peripheral" : "",
+				BtAdapter.can("iso-broadcaster") ? "broadcast" : "", BtAdapter.can("sync-receiver") ? "receive broadcasts" : ""].filter(s => s).join(", ")
+		}
+
+		Info {
+			label: "Isochronous"
+			value: leCard.iso ? `${leCard.iso.isoPackets} × ${leCard.iso.isoLength} B` : ""
+		}
+
+		RowLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: leCard.la.iso === true && !leCard.la.running
+			spacing: 10
+
+			StyledText {
+				Layout.fillWidth: true
+				text: "bluetoothd has to start again"
+				tone: Theme.warning
+			}
+
+			TextButton {
+				variant: "filled"
+				icon: "restart"
+				text: "Restart"
+				busy: BtAdapter.isBusy("restart")
+				confirm: BtAdapter.links.length > 0
+				onActivated: BtAdapter.restartBluetooth()
+			}
+		}
+
+		Repeater {
+			model: leCard.la.transports ?? []
+
+			Info {
+				required property var modelData
+
+				label: modelData.uuid
+				value: [modelData.state, modelData.qos?.Interval ? `${modelData.qos.Interval / 1000} ms` : "", modelData.qos?.SDU ? `${modelData.qos.SDU} B` : "",
+					modelData.qos?.PHY ? `PHY ${modelData.qos.PHY}` : "", modelData.qos?.Latency ? `latency ${modelData.qos.Latency} ms` : ""].filter(s => s).join(" · ")
+			}
+		}
+
+		Group {
+			text: "Coordinated set"
+		}
+
+		RowLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			spacing: 10
+
+			Glyph {
+				icon: "key_outline"
+				color: Theme.textMuted
+			}
+
+			Field {
+				id: sirkField
+
+				Layout.fillWidth: true
+				placeholder: "SIRK"
+				Component.onCompleted: text = BtAdapter.mainConf["CSIS.SIRK"] ?? ""
+				onAccepted: {
+					const v = text.trim();
+					// 16 bytes in hex, or a name bluetoothd hashes
+					if (/^[\w .,:\-/+]*$/.test(v)) BtAdapter.setConf("main.conf", "CSIS", "SIRK", v || null, false);
+				}
+			}
+
+			TextButton {
+				variant: "ghost"
+				icon: "sync"
+				text: "New"
+				onActivated: {
+					let v = "";
+					for (let i = 0; i < 16; i++) v += Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
+					sirkField.text = v;
+					BtAdapter.setConf("main.conf", "CSIS", "SIRK", v, false);
+				}
+			}
+		}
+
+		ConfRow {
+			section: "CSIS"; key: "Encryption"; title: "Encrypted SIRK"; fallback: "true"; icon: "lock"
+		}
+		ConfRow {
+			section: "CSIS"; key: "Size"; title: "Set size"; kind: "int"; from: 0; to: 8; fallback: "0"; icon: "account_group"
+		}
+		ConfRow {
+			section: "CSIS"; key: "Rank"; title: "Rank in the set"; kind: "int"; from: 0; to: 8; fallback: "0"; icon: "account_group"
+		}
+
+		Group {
+			text: "Auracast"
+		}
+
+		FlagRow {
+			icon: "broadcast"
+			title: "Broadcast"
+			checked: leCard.wp.source === true
+			onToggled: on => BtAdapter.setAuracast({ source: on })
+		}
+
+		FlagRow {
+			icon: "access_point"
+			title: "Receive broadcasts"
+			checked: leCard.wp.sink === true
+			onToggled: on => BtAdapter.setAuracast({ sink: on })
+		}
+
+		Choice {
+			visible: leCard.wp.source === true
+			icon: "music_note"
+			title: "Sampling"
+			options: [{ value: "16", label: "16 kHz" }, { value: "24", label: "24 kHz" }, { value: "32", label: "32 kHz" }, { value: "48", label: "48 kHz" }]
+			current: leCard.rate
+			onPicked: v => root.setPreset(v, leCard.bitrate, leCard.frame10, leCard.tune)
+		}
+
+		Choice {
+			visible: leCard.wp.source === true && leCard.rate === "48"
+			icon: "waveform"
+			title: "Bit rate"
+			options: [{ value: "80", label: "80 kb/s" }, { value: "96", label: "96 kb/s" }, { value: "124", label: "124 kb/s" }]
+			current: leCard.bitrate
+			onPicked: v => root.setPreset(leCard.rate, v, leCard.frame10, leCard.tune)
+		}
+
+		Choice {
+			visible: leCard.wp.source === true
+			icon: "timer_outline"
+			title: "Frames"
+			options: [{ value: "7.5", label: "7.5 ms" }, { value: "10", label: "10 ms" }]
+			current: leCard.frame10 ? "10" : "7.5"
+			onPicked: v => root.setPreset(leCard.rate, leCard.bitrate, v === "10", leCard.tune)
+		}
+
+		Choice {
+			visible: leCard.wp.source === true
+			icon: "tune"
+			title: "Tuned for"
+			options: [{ value: "1", label: "Latency" }, { value: "2", label: "Reliability" }]
+			current: leCard.tune
+			onPicked: v => root.setPreset(leCard.rate, leCard.bitrate, leCard.frame10, v)
+		}
+
+		Choice {
+			visible: leCard.wp.source === true
+			icon: "speaker"
+			title: "Channels"
+			options: [{ value: "3", label: "Stereo" }, { value: "1", label: "Left" }, { value: "2", label: "Right" }, { value: "0", label: "Mono" }]
+			current: String(leCard.wp.channels ?? 3)
+			onPicked: v => BtAdapter.setAuracast({ channels: Number(v) })
+		}
+
+		ValueSlider {
+			id: rtnSlider
+
+			Layout.fillWidth: true
+			visible: leCard.wp.source === true
+			icon: "restart"
+			label: "Retransmissions"
+			from: 0
+			to: 8
+			step: 1
+			value: leCard.wp.rtn ?? (leCard.preset.endsWith("_2") ? 4 : 2)
+			format: v => `${Math.round(v)}`
+			onMoved: v => rtnLater.restart()
+
+			Timer {
+				id: rtnLater
+
+				interval: 700
+				onTriggered: BtAdapter.setAuracast({ rtn: Math.round(rtnSlider.value) })
+			}
+		}
+
+		ValueSlider {
+			id: syncSlider
+
+			Layout.fillWidth: true
+			visible: leCard.wp.source === true
+			icon: "sync"
+			label: "Periodic advertising every"
+			from: 1
+			to: 8
+			step: 1
+			value: leCard.wp.sync ?? 2
+			format: v => `${Math.round(v)} ISO intervals`
+			onMoved: v => syncLater.restart()
+
+			Timer {
+				id: syncLater
+
+				interval: 700
+				onTriggered: BtAdapter.setAuracast({ sync: Math.round(syncSlider.value) })
+			}
+		}
+
+		RowLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: leCard.wp.source === true
+			spacing: 10
+
+			Glyph {
+				icon: "lock"
+				color: Theme.textMuted
+			}
+
+			Field {
+				id: codeField
+
+				Layout.fillWidth: true
+				placeholder: "Broadcast code"
+				input.maximumLength: 16
+				Component.onCompleted: text = leCard.wp.code ?? ""
+				onAccepted: BtAdapter.setAuracast({ code: text, encrypted: text !== "" })
+			}
+		}
+
+		RowLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: BtAdapter.audioPending
+			spacing: 10
+
+			StyledText {
+				Layout.fillWidth: true
+				text: "WirePlumber has to start again"
+				tone: Theme.warning
+			}
+
+			TextButton {
+				variant: "filled"
+				icon: "restart"
+				text: "Restart audio"
+				confirm: true
+				onActivated: BtAdapter.restartAudio()
+			}
+		}
+	}
+
 	// ── experimental ───────────────────────────────────────────────────────
 	SettingCard {
 		id: expCard
@@ -1468,7 +1801,7 @@ SettingsPage {
 
 		Info {
 			label: "Quality reports"
-			value: BtAdapter.quality.length ? `${BtAdapter.quality.length} · last ${BtAdapter.quality[BtAdapter.quality.length - 1].data.slice(0, 48)}…` : ""
+			value: BtAdapter.quality.length ? `${BtAdapter.quality.length} · last: ${BtAdapter.quality[BtAdapter.quality.length - 1].kind ?? "?"}` : ""
 		}
 	}
 
@@ -1762,7 +2095,7 @@ SettingsPage {
 		}
 
 		Repeater {
-			model: [["force_static_address", "Use the static address"], ["force_poll_sync", "Poll synchronously"], ["quirk_simultaneous_discovery", "Simultaneous discovery"], ["quirk_strict_duplicate_filter", "Strict duplicate filter"], ["vendor_diag", "Intel diagnostics"], ["dut_mode", "Device under test mode"]]
+			model: [["force_static_address", "Use the static address"], ["force_poll_sync", "Poll synchronously"], ["quirk_simultaneous_discovery", "Simultaneous discovery"], ["quirk_strict_duplicate_filter", "Strict duplicate filter"], ["vendor_diag", "Vendor diagnostics"], ["dut_mode", "Device under test mode"]].filter(k => BtAdapter.debugfs[k[0]] !== undefined)
 
 			FlagRow {
 				required property var modelData
@@ -1771,6 +2104,88 @@ SettingsPage {
 				title: modelData[1]
 				checked: BtAdapter.debugfs[modelData[0]] === true
 				onToggled: on => BtAdapter.setDebug(modelData[0], on)
+			}
+		}
+
+		Group {
+			text: "Firmware crashes"
+		}
+
+		Info {
+			label: "This boot"
+			value: BtAdapter.firmware.timeouts || BtAdapter.firmware.resets || BtAdapter.firmware.crashes || BtAdapter.firmware.hardwareErrors
+				? [BtAdapter.firmware.timeouts ? `${BtAdapter.firmware.timeouts}× hung (last on ${BtAdapter.firmware.lastTimeout})` : "",
+					BtAdapter.firmware.resets ? `${BtAdapter.firmware.resets}× reset` : "",
+					BtAdapter.firmware.crashes ? `${BtAdapter.firmware.crashes}× crash dump` : "",
+					BtAdapter.firmware.hardwareErrors ? `${BtAdapter.firmware.hardwareErrors}× hardware error` : ""].filter(s => s).join(" · ")
+				: "None"
+		}
+
+		Repeater {
+			model: BtAdapter.dumps
+
+			RowLayout {
+				required property var modelData
+
+				Layout.fillWidth: true
+				Layout.leftMargin: 12
+				spacing: 10
+
+				Glyph {
+					icon: "file_alert_outline"
+					color: Theme.warning
+				}
+
+				StyledText {
+					Layout.fillWidth: true
+					text: `${new Date(modelData.time * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat)} · ${modelData.device}`
+				}
+
+				TextButton {
+					variant: "ghost"
+					icon: "content_save_outline"
+					text: "Save"
+					busy: BtAdapter.isBusy(`dump-${modelData.name}`)
+					onActivated: BtAdapter.saveDump(modelData.name)
+				}
+
+				TextButton {
+					variant: "ghost"
+					icon: "delete_outline"
+					text: "Discard"
+					onActivated: BtAdapter.discardDump(modelData.name)
+				}
+			}
+		}
+
+		Repeater {
+			model: BtAdapter.savedDumps
+
+			RowLayout {
+				required property string modelData
+
+				Layout.fillWidth: true
+				Layout.leftMargin: 12
+				spacing: 10
+
+				Glyph {
+					icon: "file_outline"
+					color: Theme.textMuted
+				}
+
+				StyledText {
+					Layout.fillWidth: true
+					text: modelData.split("/").pop()
+					tone: Theme.textMuted
+					elide: Text.ElideMiddle
+				}
+
+				TextButton {
+					variant: "ghost"
+					icon: "folder_open_outline"
+					text: "Show"
+					onActivated: Qt.openUrlExternally(`file://${modelData.substring(0, modelData.lastIndexOf("/"))}`)
+				}
 			}
 		}
 	}
@@ -1787,11 +2202,18 @@ SettingsPage {
 		readonly property var fw: BtAdapter.firmware
 		readonly property var ver: root.st.version ?? {}
 		readonly property var intel: root.st.intel ?? {}
+		readonly property var rtl: root.st.realtek ?? {}
+		readonly property var aosp: root.st.aosp ?? {}
 		readonly property var le: root.st.le ?? {}
+		readonly property var more: root.st.leMore ?? {}
 		readonly property var buf: root.st.buffers ?? {}
 
-		Info { label: "Chip"; value: aboutCard.intel.hwPlatform !== undefined ? `Intel platform ${aboutCard.intel.hwPlatform}, variant ${aboutCard.intel.hwVariant}, revision ${aboutCard.intel.hwRevision}` : "Intel AX201" }
-		Info { label: "Firmware"; value: [aboutCard.fw.firmwareRevision, aboutCard.fw.firmwareVersion ? `version ${aboutCard.fw.firmwareVersion}` : "", aboutCard.fw.firmwareFile].filter(s => s).join(" · ") }
+		Info {
+			label: "Chip"
+			value: aboutCard.intel.hwPlatform !== undefined ? `Intel platform ${aboutCard.intel.hwPlatform}, variant ${aboutCard.intel.hwVariant}, revision ${aboutCard.intel.hwRevision}`
+				: (aboutCard.rtl.chip ? `Realtek ${aboutCard.rtl.chip}, ROM v${aboutCard.rtl.rom} (subversion 0x${aboutCard.rtl.romSubversion.toString(16)}, revision ${aboutCard.rtl.romRevision}) over ${aboutCard.rtl.bus}` : [BtAdapter.vendor, BtAdapter.chip].filter(s => s).join(" "))
+		}
+		Info { label: "Firmware"; value: [aboutCard.fw.firmwareRevision, aboutCard.fw.firmwareVersion ? `version ${aboutCard.fw.firmwareVersion}` : "", aboutCard.fw.firmwareFile, aboutCard.fw.firmwareVersionRtl ? `version ${aboutCard.fw.firmwareVersionRtl}` : "", aboutCard.fw.firmwareFileRtl ?? "", aboutCard.fw.configFile ? `config ${aboutCard.fw.configFile}${aboutCard.fw.configSize === "6" ? " (empty)" : ""}` : ""].filter(s => s).join(" · ") }
 		Info { label: "Bootloader"; value: aboutCard.fw.bootloader ?? "" }
 		Info { label: "Locks"; value: aboutCard.fw.secureBoot ? `secure boot ${aboutCard.fw.secureBoot}, OTP ${aboutCard.fw.otpLock}, API ${aboutCard.fw.apiLock}, debug ${aboutCard.fw.debugLock}` : "" }
 		Info { label: "Radio parameters"; value: aboutCard.fw.ddc ?? "" }
@@ -1800,7 +2222,11 @@ SettingsPage {
 		Info { label: "Buffers"; value: aboutCard.buf.aclLength ? `ACL ${aboutCard.buf.aclPackets} × ${aboutCard.buf.aclLength} B, SCO ${aboutCard.buf.scoPackets} × ${aboutCard.buf.scoLength} B${aboutCard.buf.leLength ? `, LE ${aboutCard.buf.lePackets} × ${aboutCard.buf.leLength} B` : ""}` : "" }
 		Info { label: "LE"; value: aboutCard.le.advSets ? `${aboutCard.le.advSets} advertising sets, accept list ${aboutCard.le.acceptList}, resolving list ${aboutCard.le.resolvingList}, packets up to ${aboutCard.le.maxData?.txOctets} B` : "" }
 		Info { label: "Transmit power"; value: aboutCard.le.txPower ? `${aboutCard.le.txPower[0]} to ${aboutCard.le.txPower[1]} dBm (LE), inquiry ${root.st.baseband?.inquiryTxPower} dBm` : "" }
-		Info { label: "Codecs"; value: root.st.codecs?.standard ? root.st.codecs.standard.concat(root.st.codecs.vendor ?? []).join(", ") : "" }
+		Info { label: "Codecs"; value: root.st.codecsV2?.length ? root.st.codecsV2.map(c => `${c.codec} (${c.transports.join(", ")})`).join(", ") : (root.st.codecs?.standard ? root.st.codecs.standard.concat(root.st.codecs.vendor ?? []).join(", ") : "") }
+		Info { label: "Advertising data"; value: aboutCard.more.maxAdvData ? `up to ${aboutCard.more.maxAdvData} B, ${aboutCard.more.periodicList} periodic advertisers listed, packets of ${aboutCard.more.suggestedData?.octets} B by default` : "" }
+		Info { label: "Isochronous"; value: aboutCard.more.iso ? `${aboutCard.more.iso.isoPackets} × ${aboutCard.more.iso.isoLength} B` : "" }
+		Info { label: "Direction finding"; value: aboutCard.more.antenna ? `${aboutCard.more.antenna.rates.join(", ")} · ${aboutCard.more.antenna.antennae} antennae, patterns up to ${aboutCard.more.antenna.patternLength}, CTE up to ${aboutCard.more.antenna.cteLength} µs` : "" }
+		Info { label: "Android extension"; value: aboutCard.aosp.version ? [`v${(aboutCard.aosp.version >> 8)}.${String(aboutCard.aosp.version & 0xFF).padStart(2, "0")}`, aboutCard.aosp.qualityReport ? "quality reports" : "", aboutCard.aosp.energyInfo ? "energy counters" : "", aboutCard.aosp.advInstances ? `${aboutCard.aosp.advInstances} advertisers` : "", aboutCard.aosp.filters ? `${aboutCard.aosp.filters} scan filters` : "", aboutCard.aosp.a2dpOffload ? "A2DP offload" : ""].filter(s => s).join(", ") : "" }
 		Info { label: "Offload"; value: aboutCard.intel.offload ? `use cases 0x${aboutCard.intel.offload.slice(0, 2)}${parseInt(aboutCard.intel.offload.slice(0, 2), 16) & 0x03 ? " (voice for headsets)" : ""}` : "" }
 		Info { label: "Telemetry"; value: aboutCard.intel.telemetry !== undefined ? (aboutCard.intel.telemetry ? "Supported (quality reports)" : "No") : "" }
 		Info { label: "Monitor"; value: BtAdapter.mgmt.monitor && !BtAdapter.mgmt.monitor.error ? `${BtAdapter.mgmt.monitor.maxHandles} monitors, ${BtAdapter.mgmt.monitor.maxPatterns} patterns${BtAdapter.mgmt.monitor.supported.length ? " in the controller" : ""}` : "" }

@@ -9,7 +9,8 @@ import qs.core.views.settings.fingerprint
 
 // The fingerprint reader (core/services/Fingerprint.qml): the enrolled
 // fingers on two drawn hands – enroll, test, delete –, where the finger is
-// taken (the lock screen, sudo, admin prompts, …) and waking the PC by touch.
+// taken (the lock screen, sudo, admin prompts, …), waking the PC by touch and,
+// for a Synaptics chip, what the chip itself says and wiping it.
 SettingsPage {
 	id: root
 
@@ -25,6 +26,10 @@ SettingsPage {
 	readonly property bool enrolling: Fingerprint.busy === "enroll"
 	readonly property bool testing: Fingerprint.busy === "verify"
 	readonly property bool isEnrolled: Fingerprint.fingers.includes(root.shown)
+	readonly property var chip: Fingerprint.chip
+	readonly property var fw: root.chip?.firmware ?? null
+	// the firmware as the chip tells it, else the USB release (0.00 says nothing)
+	readonly property string firmware: root.fw ? root.fw.version : (root.usb && root.usb.firmware !== "0.00" ? root.usb.firmware : "")
 
 	onActiveChanged: Fingerprint.watching = root.active
 	Component.onDestruction: Fingerprint.watching = false
@@ -56,7 +61,7 @@ SettingsPage {
 	SettingCard {
 		anchor: "fingerprint-device"
 		title: !Fingerprint.scanned ? "Looking for the reader …" : (root.has ? (root.usb?.product || Fingerprint.device.name || "Fingerprint reader") : (Fingerprint.present ? "fprintd does not answer" : "No reader"))
-		subtitle: root.has ? [Fingerprint.device.name, root.usb ? `Firmware ${root.usb.firmware}` : "", `${Fingerprint.fingers.length} ${Fingerprint.fingers.length === 1 ? "finger" : "fingers"}`].filter(s => s).join(" · ") : ""
+		subtitle: root.has ? [Fingerprint.device.name, root.firmware ? `Firmware ${root.firmware}` : "", `${Fingerprint.fingers.length} ${Fingerprint.fingers.length === 1 ? "finger" : "fingers"}`].filter(s => s).join(" · ") : ""
 		icon: root.has ? "fingerprint" : "fingerprint_off"
 
 		trailing: TextButton {
@@ -279,7 +284,18 @@ SettingsPage {
 					["Sensor", Fingerprint.device.scanType === "press" ? "Press, match on chip" : (Fingerprint.device.scanType ?? "")],
 					["Enroll", `${Fingerprint.stages} touches`],
 					["USB", root.usb ? `${root.usb.id} · port ${root.usb.port}${root.usb.builtIn ? " · built in" : ""}` : ""],
-					["Power", root.usb ? (root.usb.autosuspend ? `Sleeps after ${root.usb.suspendDelay / 1000} s${root.usb.sleeping ? " · asleep" : ""}` : "Always on") : ""]
+					["Power", root.usb ? (root.usb.autosuspend ? `Sleeps after ${root.usb.suspendDelay / 1000} s${root.usb.sleeping ? " · asleep" : ""}` : "Always on") : ""],
+					// what chip.py read (Synaptics)
+					["Chip", root.fw ? [root.fw.product, `silicon rev ${root.fw.siliconRev}`, root.fw.production ? "production" : "engineering sample", root.fw.bootloader ? "in its bootloader" : ""].filter(s => s).join(" · ") : ""],
+					["Firmware", root.fw ? `${root.fw.version} · built ${root.fw.built.slice(0, 10)}${root.fw.formalRelease ? "" : " · not a formal release"}` : ""],
+					["Config", root.chip?.config?.version ? `${root.chip.config.id1}/${root.chip.config.id2} · version ${root.chip.config.version}` : ""],
+					["Serial", root.fw ? root.fw.serial : ""],
+					["Stored", root.chip?.capacity?.total !== undefined ? `${root.chip.capacity.total - root.chip.capacity.free} of ${root.chip.capacity.total} prints${root.chip.capacity.corrupt ? ` · ${root.chip.capacity.corrupt} corrupt` : ""}${root.chip.capacity.badSlots ? ` · ${root.chip.capacity.badSlots} bad slots` : ""}` : ""],
+					["Prints", Array.isArray(root.chip?.prints) ? (root.chip.prints.length ? root.chip.prints.map(p => `${Fingerprint.nameOf(p.finger) || p.id}${p.user ? ` (${p.user})` : ""}${p.date ? `, ${p.date}` : ""}`).join(" · ") : "none") : ""],
+					["Matching", typeof root.chip?.security === "string" ? `${root.chip.security} security` : ""],
+					["Updates", root.fw ? (Fingerprint.device.fwupd ? "fwupd (LVFS) can update it" : "through fwupd (LVFS) – not installed") : ""],
+					["Not offered", (root.chip?.unsupported ?? []).map(k => ({ version: "software part number", mode: "operating mode", capacity: "free slots", prints: "list of stored prints", security: "matching security level" })[k] ?? k).join(", ")],
+					["Read", root.chip ? new Date(root.chip.at * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""]
 				].filter(r => r[1])
 
 				delegate: Item {
@@ -308,7 +324,7 @@ SettingsPage {
 						StyledText {
 							Layout.fillWidth: true
 							text: cell.modelData[1]
-							elide: Text.ElideRight
+							wrapMode: Text.WordWrap
 						}
 					}
 				}
@@ -323,15 +339,49 @@ SettingsPage {
 				Layout.fillWidth: true
 			}
 
+			Spinner {
+				visible: Fingerprint.chipBusy !== ""
+				Layout.preferredWidth: 22
+				Layout.preferredHeight: 22
+			}
+
+			TextButton {
+				visible: Fingerprint.chipTool
+				enabled: !Fingerprint.busy && !Fingerprint.chipBusy
+				variant: "ghost"
+				icon: root.chip ? "refresh" : "chip"
+				text: root.chip ? "Read again" : "Read the chip"
+				onActivated: Fingerprint.readChip()
+			}
+
+			TextButton {
+				visible: Fingerprint.chipTool
+				enabled: !Fingerprint.busy && !Fingerprint.chipBusy
+				variant: "danger"
+				icon: "eraser"
+				text: "Wipe the chip"
+				confirm: true
+				onActivated: Fingerprint.wipeChip()
+			}
+
 			TextButton {
 				visible: Fingerprint.fingers.length > 0
-				enabled: !Fingerprint.busy
+				enabled: !Fingerprint.busy && !Fingerprint.chipBusy
 				variant: "danger"
 				icon: "delete_sweep_outline"
 				text: "Delete all fingers"
 				confirm: true
 				onActivated: Fingerprint.removeAll()
 			}
+		}
+
+		StyledText {
+			Layout.fillWidth: true
+			Layout.leftMargin: 12
+			visible: Fingerprint.chipTool
+			text: "Reading the chip and wiping it ask for the password. Wiping deletes every print stored on the chip – also other users' and those of another system (Windows Hello) – and then your enrolled fingers here."
+			tone: Theme.textMuted
+			wrapMode: Text.WordWrap
 		}
 	}
 }

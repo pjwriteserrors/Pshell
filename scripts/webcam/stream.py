@@ -12,7 +12,14 @@ says the device was opened or closed.
 Photos are taken at the sensor's full 1280×960 (YUYV, no JPEG in between);
 a RAW photo switches the Logitech test unit's colour processing off before
 the stream starts (it is ignored once streaming), which gives the sensor's
-10-bit data packed little-endian, 4 pixels in 5 bytes, written as a DNG."""
+10-bit data packed little-endian, 4 pixels in 5 bytes, written as a DNG.
+
+The HP cameras (../hpcamera) use it too, with their own sizes: the live
+picture at `full`, photos at `photo` (the HP 5MP Camera: 1080p live, 5 MP
+photos). With `shutter_check` a closed privacy shutter is noticed: the HP
+5MP Camera then sends one and the same stand-in frame over and over (a real
+sensor never gives two identical frames), so SHUTTER_FRAMES identical frames
+in a row mean "shutter closed", the next different one "open"."""
 
 import ctypes
 import ctypes.util
@@ -31,6 +38,7 @@ import cv2
 import numpy as np
 
 FULL = (1280, 960)
+SHUTTER_FRAMES = 12
 YUNET_URL = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/f12e12798e8314f7c074a6656816c048dcc95b7a/"
              "models/face_detection_yunet/face_detection_yunet_2023mar.onnx")
 YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
@@ -328,8 +336,12 @@ class Stream(threading.Thread):
     def __init__(self, emit, runtime, cache, full=FULL, label=LOOP_LABEL, photo_fourcc="YUYV", prefix="Webcam", settle=25):
         super().__init__(daemon=True)
         self.emit = emit
-        self.full = tuple(full)          # the sensor's largest picture
+        self.full = tuple(full)          # the live picture's size (the C310: the sensor's largest)
+        self.photo_size = tuple(full)    # a photo's size
         self.label = label               # the virtual camera's name
+        self.shutter_check = False       # tell a closed shutter by repeated frames
+        self.shutter = None              # True closed, False open, None not known (not streaming)
+        self.same = 0
         self.photo_fourcc = photo_fourcc
         self.prefix = prefix             # of the photos' file names
         self.settle = settle             # frames for the exposure to settle before a photo
@@ -356,10 +368,24 @@ class Stream(threading.Thread):
         self.n = 0
         self.idle_at = 0.0
         self.dark = None
+        self.cap_stale = False
+        self.on_open = None     # called once a stream runs (the HP cameras put their exposure spot back)
 
     # called from webcam.py
-    def configure(self, node=None, preview=None, virtual=None, size=None, fps=None, view=None):
+    def configure(self, node=None, preview=None, virtual=None, size=None, fps=None, view=None,
+                  full=None, photo=None, label=None, prefix=None, shutter_check=None):
         with self.lock:
+            if full is not None and tuple(full) != self.full:
+                self.full = tuple(full)
+                self.cap_stale = True    # the stream opens again at the new size
+            if photo is not None:
+                self.photo_size = tuple(photo)
+            if label is not None:
+                self.label = label
+            if prefix is not None:
+                self.prefix = prefix
+            if shutter_check is not None:
+                self.shutter_check = bool(shutter_check)
             if node is not None:
                 self.node = node
             if preview is not None:
@@ -382,7 +408,8 @@ class Stream(threading.Thread):
 
     def status(self):
         return {"streaming": self.cap is not None, "readers": [n for _, n in self.readers],
-                "busyBy": [n for _, n in self.busy_by], "loopback": self.loop_node, "virtual": self.virtual}
+                "busyBy": [n for _, n in self.busy_by], "loopback": self.loop_node, "virtual": self.virtual,
+                "shutter": self.shutter if self.shutter_check else None}
 
     # ── the loop ─────────────────────────────────────────────────────────
     def run(self):
@@ -406,6 +433,10 @@ class Stream(threading.Thread):
             for kind, args in jobs:
                 self.do_job(kind, args)
             need = bool(self.node) and (self.preview or (self.virtual and self.readers))
+            if self.cap_stale:
+                self.cap_stale = False
+                if self.cap is not None:
+                    self.close_cap()
             if need and self.cap is None:
                 self.open(self.full, "MJPG", 30)
             elif not need and self.cap is not None:
@@ -459,12 +490,18 @@ class Stream(threading.Thread):
         self.busy_by = []
         self.cap, self.cap_mode, self.last = cap, (size, fourcc, fps), frame
         self.emit("stream", **self.status())
+        if self.on_open:
+            try:
+                self.on_open()
+            except Exception as e:  # never the stream's end
+                self.emit("error", message=f"spot: {e}")
         return True
 
     def close_cap(self):
         if self.cap is not None:
             self.cap.release()
         self.cap, self.cap_mode = None, None
+        self.same, self.shutter = 0, None
 
     def close_loop(self):
         if self.loop:
@@ -500,6 +537,7 @@ class Stream(threading.Thread):
             self.close_cap()
             self.emit("stream", **self.status())
             return
+        self.watch_shutter(self.last, frame)
         self.last = frame
         self.n += 1
         if self.view.follow and self.n % 3 == 0 and self.faces.ready():
@@ -515,6 +553,17 @@ class Stream(threading.Thread):
             self.idle()
         if self.preview and self.n % 3 == 0:
             self.write_preview(frame)
+
+    def watch_shutter(self, before, frame):
+        """Identical frames in a row: the camera's stand-in for a closed shutter."""
+        if not self.shutter_check:
+            return
+        same = before is not None and before.shape == frame.shape and np.array_equal(before, frame)
+        self.same = self.same + 1 if same else 0
+        closed = self.same >= SHUTTER_FRAMES or (self.shutter is True and same)
+        if closed != self.shutter:
+            self.shutter = closed
+            self.emit("stream", **self.status())
 
     def write_preview(self, frame):
         small = cv2.resize(frame, (640, int(640 * frame.shape[0] / frame.shape[1])), interpolation=cv2.INTER_AREA)
@@ -556,8 +605,8 @@ class Stream(threading.Thread):
                 self.busy_by = holders(self.node, skip={os.getpid()})
                 raise OSError("in use by " + (", ".join(n for _, n in self.busy_by) or "another program"))
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.full[0])
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.full[1])
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.photo_size[0])
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.photo_size[1])
             if raw_with:
                 cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
             for _ in range(count):
@@ -610,11 +659,15 @@ class Stream(threading.Thread):
     def photo(self, folder, view=False):
         if self.readers and self.cap is not None:
             frame = self.last  # a program is watching: no pause, the stream's frame
+        elif self.shutter:
+            raise OSError("the camera's shutter is closed")
         else:
             frames = self.grab_full(self.settle)  # frames for the exposure to settle (C310: 7.5 fps at full size)
             if not frames:
                 raise OSError("no picture")
             frame = frames[-1]
+            if self.shutter_check and len(frames) >= 4 and all(np.array_equal(f, frame) for f in frames[-4:-1]):
+                raise OSError("the camera's shutter is closed")
         if view:
             x, y, w, h = self.view.rect(frame.shape[1], frame.shape[0])
             frame = frame[y:y + h, x:x + w]
@@ -629,7 +682,7 @@ class Stream(threading.Thread):
         if not frames:
             raise OSError("no picture")
         buf = frames[-1].reshape(-1)
-        w, h = self.full
+        w, h = self.photo_size
         if np.count_nonzero(buf[w * h * 5 // 4:]):  # raw leaves the rest of the YUYV buffer empty
             raise OSError("the camera did not switch to raw")
         raw = unpack_raw10(buf.tobytes(), w, h)

@@ -5,7 +5,8 @@ hpcamera.py.
   system.py led on|off                   let user programs set the camera's LED
   system.py loopback install             v4l2loopback-dkms from the Arch repos
   system.py loopback on|off [CAMERA]     a camera's virtual device, now and at boot
-                                         (CAMERA: c310 – the default – or hp)
+                                         (CAMERA: c310 – the default –, hp: HP HD
+                                         Camera, hp5: HP 5MP Camera)
 
 led: newer kernels' uvcvideo (7.2 here) refuses the controls that can switch a
 camera's LED off (Logitech's peripheral XU, selector 9) unless its
@@ -33,7 +34,8 @@ MODPROBE = Path("/etc/modprobe.d/pshell-webcam.conf")
 LOAD = Path("/etc/modules-load.d/pshell-webcam.conf")
 PARAM = Path("/sys/module/uvcvideo/parameters/allow_privacy_override")
 CONTROL = Path("/dev/v4l2loopback")
-CAMERAS = {"c310": (42, "Webcam C310 (Pshell)"), "hp": (43, "HP HD Camera (Pshell)")}
+CAMERAS = {"c310": (42, "Webcam C310 (Pshell)"), "hp": (43, "HP HD Camera (Pshell)"),
+           "hp5": (44, "HP 5MP Camera (Pshell)")}
 HEAD = "# Pshell webcam page (scripts/webcam/system.py)\n"
 
 # struct v4l2_loopback_config (v4l2loopback.h): output_nr, unused, card_label[32],

@@ -2,7 +2,8 @@
 
 `fingerprint` is a page of the Pshell settings for the fingerprint reader
 (`scripts/ipc.sh settings open fingerprint`), made on the built-in ELAN
-ARM-M4 (USB 04f3:0c5e, firmware 30.14): the enrolled fingers on two drawn
+ARM-M4 (USB 04f3:0c5e, firmware 30.14) and taught the Synaptics Prometheus
+(06cb:00f0, [synaptics-fingerprint.md](synaptics-fingerprint.md)): the enrolled fingers on two drawn
 hands – enroll, test, delete –, where the finger is taken and waking the PC
 by touch. The plugin (*Fingerprint reader*, off by default) also lets the lock
 screen take the finger. The reader need not be there: the daemon looks for it
@@ -15,6 +16,10 @@ when it comes back; there is nothing on it to set up again.
   after, so sudo, the lock screen and the Files vault can use it meanwhile.
 - `scripts/fingerprint/system.py` – the root side (pkexec): `pam [--tries N]
   [--timeout S] sudo=on …` and `wake on|off`.
+- `scripts/fingerprint/chip.py` – a Synaptics chip itself (pkexec, usbfs):
+  firmware, config, wiping it; see
+  [synaptics-fingerprint.md](synaptics-fingerprint.md). The daemon keeps what
+  it read in `fingerprint-chip.json` (state dir), per reader.
 - `core/services/Fingerprint.qml` – starts it, keeps `fingerprint.json`
   (`lockScreen`, `lockTries`, `pamTries`, `pamTimeout`); `LockScreen.qml`
   reads `lockScreen` and `lockTries` from it.
@@ -33,7 +38,11 @@ when it comes back; there is nothing on it to set up again.
   it plays once. Unlocking by phone (`phone-unlock`) plays it too;
   `qs ipc -c shell call fingerprint unlocked` plays it by hand.
 
-## What the reader has (and how)
+The daemon tells the family (`driver`: `elan`, `synaptics`, or empty for
+any other libfprint reader – those work through fprintd alike); the quirks
+below are the ELAN's.
+
+## What the ELAN has (and how)
 
 The sensor is match-on-chip: the prints are stored and compared on the chip
 (10 slots), the PC only keeps the id each one was given. One vendor-class
@@ -59,7 +68,7 @@ number of stored prints (`40 ff 04`), a slot's owner (`40 ff 12 <slot>`) and
 wiping it (`40 ff 99`) – they need the USB device itself, which is root's and
 fprintd's.
 
-## How it behaves
+## How the ELAN behaves
 
 - After the 9th stage the sensor wants **one more touch** (the driver's
   check that the finger is not stored twice) before the print is kept;
@@ -89,7 +98,7 @@ tries are counted in QML). The rest is PAM, read from `/etc/pam.d` (or
 
 | Row | File | |
 | --- | --- | --- |
-| Login screen | `sddm` | set up by hand (empty password = finger only), shown, not changed |
+| Login screen | `sddm` | its own stack: on runs `system/install-fingerprint-auth.sh` (empty password = finger only, failures not counted by faillock, the greeter keeps listening); off takes those lines out and the greeter's `fingerprint`/`fingerprintLoop` off. Tries and waiting time do not apply |
 | sudo | `sudo` | |
 | Admin prompts | `polkit-1` | copied from `/usr/lib/pam.d` to be changed, the copy goes when it is the vendor's again |
 | swaylock | `swaylock` | |
@@ -101,7 +110,7 @@ before the first other auth line; off takes that line out again. A file in
 which pam_fprintd stands any other way is left alone. The first change of a
 day keeps `<file>.bak-pshell-<date>` beside it.
 
-Wake by touch writes `/etc/udev/rules.d/70-pshell-fingerprint.rules` and sets
+Wake by touch (for the reader that is there – any in libfprint's hwdb) writes `/etc/udev/rules.d/70-pshell-fingerprint.rules` and sets
 `power/wakeup` at once; the xHCI controller already may wake the PC.
 
 ## Testing

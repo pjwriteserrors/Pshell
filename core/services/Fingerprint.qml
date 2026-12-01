@@ -5,10 +5,12 @@ import Quickshell
 import Quickshell.Io
 
 // The fingerprint reader (plugin `fingerprint`; made on the ELAN 04f3:0c5e,
-// a match-on-chip sensor that fprintd drives). scripts/fingerprint/
-// fingerprint.py speaks to fprintd: the enrolled fingers, enrolling, testing
-// and deleting them, the finger on the sensor; it reads where PAM asks for a
-// finger and changes that through system.py under pkexec. The lock screen
+// a match-on-chip sensor that fprintd drives; the Synaptics Prometheus
+// 06cb:00f0 works the same way). scripts/fingerprint/fingerprint.py speaks to
+// fprintd: the enrolled fingers, enrolling, testing and deleting them, the
+// finger on the sensor; it reads where PAM asks for a finger and changes that
+// through system.py under pkexec. A Synaptics chip's own data (firmware,
+// config) and wiping it go through chip.py under pkexec (`chip`). The lock screen
 // (views/overlays/LockScreen.qml) takes `lockScreen` and `lockTries` from
 // here. fingerprint.json:
 //
@@ -44,6 +46,23 @@ Singleton {
 	readonly property int stages: root.device.stages ?? 0
 	readonly property bool wake: root.usb?.wakeup === "enabled"
 	readonly property bool wakeRule: root.device.wakeRule === true
+	// "elan" | "synaptics" | "": the family, for its quirks
+	readonly property string driver: root.device.driver ?? ""
+
+	// what chip.py last read from a Synaptics chip (kept per reader), null
+	// before; chipBusy "info" | "wipe" while pkexec runs it
+	property var chip: null
+	property string chipBusy: ""
+	readonly property bool chipTool: root.device.chipTool === true
+	signal wiped()
+
+	function readChip() {
+		root.send({ op: "chip-read" });
+	}
+
+	function wipeChip() {
+		root.send({ op: "chip-wipe" });
+	}
 
 	readonly property var fingerNames: ({
 		"left-little-finger": "Left little finger",
@@ -91,8 +110,17 @@ Singleton {
 		"stopped": ""
 	})
 
+	// what a family says differently
+	readonly property var driverText: ({
+		"synaptics": {
+			"enroll-duplicate": "Already enrolled – as another finger or for another user",
+			"enroll-data-full": "The chip is full – wipe it under Reader",
+			"enroll-failed": "Did not work – if it keeps failing, a print from another system may be in the way: wipe the chip under Reader"
+		}
+	})
+
 	function says(status) {
-		return root.statusText[status] ?? status;
+		return root.driverText[root.driver]?.[status] ?? root.statusText[status] ?? status;
 	}
 
 	function enroll(finger) {
@@ -236,6 +264,14 @@ Singleton {
 				root.matched(data.finger ?? "", data.status === "verify-match");
 			}
 			break;
+		case "chip":
+			root.chip = data.data ?? null;
+			root.chipBusy = data.busy ?? "";
+			break;
+		case "wiped":
+			Sounds.play("saved");
+			root.wiped();
+			break;
 		case "unlocked":
 			if (root.unlockAnimation) root.playUnlock();
 			break;
@@ -272,6 +308,7 @@ Singleton {
 		onExited: {
 			root.device = { online: false };
 			root.busy = "";
+			root.chipBusy = "";
 			if (root.enabled) revive.restart();
 		}
 	}

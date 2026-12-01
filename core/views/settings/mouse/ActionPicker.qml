@@ -14,7 +14,7 @@ import "Controls.js" as Controls
 Popup {
 	id: root
 
-	// the device whose rules these are: Mouse or Keyboard (the same calls)
+	// the device whose rules these are: Mouse, Keyboard or Touchpad (the same calls)
 	property var store: Mouse
 	property string control: ""
 	property string trigger: ""
@@ -39,7 +39,7 @@ Popup {
 		root.app = app;
 		root.rule = root.store.ruleFor(control, trigger, app);
 		const action = root.rule?.action;
-		root.group = action ? ({ keys: "keys", command: "command", button: "buttons", scroll: "buttons", niri: "windows", mouse: "mouse", keyboard: "keyboard", shell: "shell" })[action.kind] ?? "suggested" : "suggested";
+		root.group = action ? ({ keys: "keys", command: "command", button: "buttons", scroll: "buttons", niri: "windows", mouse: "mouse", keyboard: "keyboard", shell: "shell" })[action.kind] ?? (action.kind === root.store.ownKind ? root.store.ownGroup?.id : undefined) ?? "suggested" : "suggested";
 		launcherField.text = action?.kind === "shell" && action.id === "launcher-query" ? String(action.value ?? "") : "";
 		if (action?.kind === "shell" && action.id === "launcher-query") root.group = "launcher";
 		else if (action?.kind === "shell") {

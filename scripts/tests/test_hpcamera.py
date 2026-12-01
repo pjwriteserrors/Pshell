@@ -6,8 +6,11 @@
 The extension units per function in a descriptor, the chip's name from the
 flash window, Microsoft's face-authentication answer, the faces file, a
 check against made-up faces, liveness, the IR stream telling lit from dark,
-the virtual camera's two devices in the root helper (in a temp dir, nothing
-run) and v4l2loopback's control struct."""
+the virtual camera's devices in the root helper (in a temp dir, nothing
+run) and v4l2loopback's control struct; the models (HP HD Camera, HP 5MP
+Camera): which one is found, the Sunplus values that would hang the 5MP
+camera never written, settings kept per model, the exposure spot in
+fractions, and the closed shutter told by its stand-in frames."""
 
 import json
 import os
@@ -32,6 +35,7 @@ import numpy as np  # noqa: E402
 
 import hpcamera  # noqa: E402
 import ir  # noqa: E402
+import stream  # noqa: E402
 import system  # noqa: E402
 
 
@@ -135,14 +139,20 @@ class Liveness(unittest.TestCase):
 
 
 class FakeCap:
-    """Lit and dark frames by turns, like the IR camera."""
+    """Lit and dark frames by turns, like the IR camera – with a sensor's noise, or (shutter)
+    the flat stand-in the HP 5MP Camera sends while its shutter is closed."""
 
-    def __init__(self):
+    def __init__(self, shutter=False):
         self.n = 0
+        self.shutter = shutter
+        self.rng = np.random.default_rng(1)
 
     def read(self):
         self.n += 1
-        return True, np.full((360, 640), 40 if self.n % 2 else 2, np.uint8)
+        if self.shutter:
+            return True, np.full((480, 640), 13 if self.n % 2 else 1, np.uint8)
+        noise = self.rng.integers(0, 3, (360, 640), dtype=np.uint8)
+        return True, np.full((360, 640), 40 if self.n % 2 else 2, np.uint8) + noise
 
     def release(self):
         pass
@@ -193,6 +203,173 @@ class Pairs(unittest.TestCase):
         with self.assertRaises(ir.Cancelled):
             list(self.s.pairs(cancel, 5))
 
+    def test_shutter_closed(self):
+        # the 5MP camera's closed shutter: flat lit 13 / dark 1 frames, no face looked for
+        self.s.cap = FakeCap(shutter=True)
+        self.s.faces.items = [{"id": "a", "name": "Me", "embeddings": [unit(np.ones(128)).tolist()]}]
+        self.s.models = mock.Mock()
+        got = self.s.verify(threading.Event(), 0.3)
+        self.assertEqual(got["result"], "shutter")
+        self.assertTrue(self.s.shutter)
+        self.s.models.find.assert_not_called()
+
+    def test_saturated_is_no_shutter(self):
+        # just after the shutter opens: the exposure still up, a blown-out flat frame
+        self.s.cap = mock.Mock()
+        self.s.cap.read.side_effect = [(True, np.full((480, 640), v, np.uint8)) for v in (1, 255, 1, 255)]
+        [self.s.pair() for _ in range(4)]
+        self.assertFalse(self.s.shutter)
+
+    def test_noise_is_no_shutter(self):
+        [self.s.pair() for _ in range(4)]
+        self.assertFalse(self.s.shutter)
+
+    def test_face_keeps_its_camera(self):
+        self.s.faces.path = Path(TEMP) / "faces-camera.json"
+        self.s.configure(camera="HP 5MP Camera", size=(640, 480))
+        fid = self.s.faces.add("Me", [unit(np.ones(128))], self.s.camera)
+        self.assertEqual(next(f for f in self.s.faces.summary() if f["id"] == fid)["camera"], "HP 5MP Camera")
+        self.assertEqual(self.s.size, (640, 480))
+
+
+class FakeDevice:
+    """A colour node: V4L2 controls, the Sunplus unit (3) and the region of interest."""
+
+    writes = []
+    xu_values = {2: b"\x01", 3: b"\x01", 4: b"\x08\x00"}
+    roi_max = (0, 0, 2592, 1456)
+
+    def __init__(self, node):
+        self.node = node
+
+    def close(self):
+        pass
+
+    def controls(self):
+        return []
+
+    def xu_len(self, unit_, sel):
+        return len(self.xu_values[sel])
+
+    def xu_get(self, unit_, sel, query=None):
+        return self.xu_values[sel]
+
+    def xu_set(self, unit_, sel, data):
+        FakeDevice.writes.append(("xu", sel, bytes(data)))
+
+    def get_rect(self, cid, which=0):
+        return self.roi_max if which else (0, 0, 1284, 724)
+
+    def set_rect(self, cid, rect):
+        FakeDevice.writes.append(("rect", tuple(rect)))
+
+    def set(self, cid, value):
+        FakeDevice.writes.append(("set", cid, value))
+
+
+class Models(unittest.TestCase):
+    def camera(self, model, config=None):
+        c = hpcamera.Camera.__new__(hpcamera.Camera)
+        c.cam = {"model": model, "rgb": "/dev/fake0", "ir": "", "units": {"rgb": {hpcamera.SUNPLUS: 3}, "ir": {}}}
+        c.config = config or {}
+        c.ids, c.xu_ranges, c.ctl_static = {}, {}, []
+        FakeDevice.writes = []
+        return c
+
+    def test_found_by_model(self):
+        def fake_find(vendor, product):
+            return [{"sys": "/nonexistent", "port": "5-1"}] if (vendor, product) == ("04f2", "b7a8") else []
+        with mock.patch.object(hpcamera.uvc, "find", side_effect=fake_find):
+            cam = hpcamera.find()
+        self.assertEqual(cam["model"], "04f2:b7a8")
+        self.assertEqual(hpcamera.MODELS[cam["model"]]["name"], "HP 5MP Camera")
+
+    def test_none_there(self):
+        with mock.patch.object(hpcamera.uvc, "find", return_value=[]):
+            self.assertIsNone(hpcamera.find())
+
+    def test_unsafe_sunplus_never_written(self):
+        c = self.camera("04f2:b7a8")
+        d = FakeDevice("/dev/fake0")
+        for bad in (0, 2, 4, 5, 6):
+            with self.assertRaises(ValueError):
+                c.write_xu(d, "sunplus2", bad)
+        c.write_xu(d, "sunplus2", 3)
+        self.assertEqual(FakeDevice.writes, [("xu", 2, b"\x03")])
+        # the HD camera has no such limit
+        self.camera("30c9:000f").write_xu(d, "sunplus2", 4)
+        self.assertEqual(FakeDevice.writes, [("xu", 2, b"\x04")])
+
+    def test_restore_skips_unsafe(self):
+        c = self.camera("04f2:b7a8", {"perModel": {"04f2:b7a8": {"saved": {"xu": {"sunplus2": 4, "sunplus3": 2}}}}})
+        with mock.patch.object(hpcamera.uvc, "Device", FakeDevice):
+            c.restore()
+        self.assertIn(("xu", 3, b"\x02"), FakeDevice.writes)
+        self.assertNotIn(2, [w[1] for w in FakeDevice.writes if w[0] == "xu"])
+
+    def test_settings_per_model(self):
+        config = {"saved": {"v4l2": {"brightness": 37}},
+                  "perModel": {"04f2:b7a8": {"saved": {"v4l2": {"brightness": -5}}, "photoSize": [2560, 1440]}}}
+        self.assertEqual(self.camera("04f2:b7a8", config).saved(), {"v4l2": {"brightness": -5}})
+        self.assertEqual(self.camera("04f2:b7a8", config).photo_size(), (2560, 1440))
+        # the HD camera's values from before perModel stay the HD camera's
+        self.assertEqual(self.camera("30c9:000f", {"saved": {"v4l2": {"brightness": 37}}}).saved(), {"v4l2": {"brightness": 37}})
+        self.assertEqual(self.camera("04f2:b7a8", {"saved": {"v4l2": {"brightness": 37}}}).saved(), {})
+
+    def test_photo_size_must_be_offered(self):
+        c = self.camera("04f2:b7a8", {"perModel": {"04f2:b7a8": {"photoSize": [9999, 1]}}})
+        self.assertEqual(c.photo_size(), (2560, 1920))
+
+    def test_spot_in_fractions(self):
+        # the rectangle's pixels follow the mode the camera streamed last: 16:9 here
+        c = self.camera("04f2:b7a8")
+        c.write_roi(FakeDevice("/dev/fake0"), "spot", [0.5, 0.25, 0.25, 0.5])
+        self.assertEqual(FakeDevice.writes, [("rect", (1296, 364, 648, 728))])
+
+    def test_whole_picture_spot(self):
+        c = self.camera("04f2:b7a8")
+        c.write_roi(FakeDevice("/dev/fake0"), "spot", None)
+        self.assertEqual(FakeDevice.writes, [("rect", (0, 0, 2592, 1456))])
+
+
+class Shutter(unittest.TestCase):
+    """The colour side: identical frames in a row are the shutter's stand-in."""
+
+    def stream(self):
+        st = stream.Stream.__new__(stream.Stream)
+        st.shutter_check, st.shutter, st.same = True, None, 0
+        st.events = []
+        st.emit = lambda event, **k: st.events.append(k.get("shutter"))
+        st.status = lambda: {"shutter": st.shutter}
+        return st
+
+    def test_still_frames(self):
+        st = self.stream()
+        frame = np.full((1080, 1920, 3), 7, np.uint8)
+        for _ in range(stream.SHUTTER_FRAMES + 1):
+            st.watch_shutter(frame, frame.copy())
+        self.assertTrue(st.shutter)
+        live = frame.copy()
+        live[0, 0, 0] = 8
+        st.watch_shutter(frame, live)
+        self.assertFalse(st.shutter)
+        self.assertEqual(st.events, [False, True, False])  # unknown → open (the first frame), closed, open
+
+    def test_a_few_alike_are_not(self):
+        st = self.stream()
+        frame = np.zeros((10, 10, 3), np.uint8)
+        for _ in range(stream.SHUTTER_FRAMES - 2):
+            st.watch_shutter(frame, frame.copy())
+        self.assertFalse(st.shutter)
+
+    def test_off_for_other_cameras(self):
+        st = self.stream()
+        st.shutter_check = False
+        frame = np.zeros((10, 10, 3), np.uint8)
+        for _ in range(stream.SHUTTER_FRAMES * 2):
+            st.watch_shutter(frame, frame.copy())
+        self.assertIsNone(st.shutter)
+
 
 class Loopback(unittest.TestCase):
     def setUp(self):
@@ -225,6 +402,15 @@ class Loopback(unittest.TestCase):
         system.loopback("off", "c310")
         self.assertIn('devices=1 video_nr=43 card_label="HP HD Camera (Pshell)"', self.text())
         self.assertEqual(self.removed, ["c310"])
+
+    def test_the_5mp_camera_beside_the_others(self):
+        system.loopback("on", "hp")
+        system.loopback("on", "hp5")
+        self.assertIn('devices=2 video_nr=43,44 card_label="HP HD Camera (Pshell)","HP 5MP Camera (Pshell)" exclusive_caps=1,1', self.text())
+        self.assertEqual(system.cameras_on(), ["hp", "hp5"])
+        self.assertEqual(self.added, ["hp", "hp5"])
+        # the model's slot is the one hpcamera.py tells the page
+        self.assertEqual(system.CAMERAS[hpcamera.MODELS["04f2:b7a8"]["slot"]][1], hpcamera.MODELS["04f2:b7a8"]["label"])
 
     def test_the_last_one_unloads(self):
         system.loopback("on", "hp")

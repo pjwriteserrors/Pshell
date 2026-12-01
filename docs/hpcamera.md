@@ -1,17 +1,28 @@
 # HP camera
 
-`hpcamera` is a page of the Pshell settings for the camera built into the
-HP ProBook 450 G8 (`scripts/ipc.sh hpcamera open`, USB 30c9:000f,
-*HP HD Camera*, Luxvisions module with a Sunplus SPCA2650, bcd 0.08,
-serial 01.00.00, fixed port 3-2): the live picture, every control the
-camera has – the standard UVC ones, the spot the exposure aims at, the
-Sunplus unit's three values –, Enhance (shared with the C310), the IR
+`hpcamera` is a page of the Pshell settings for the camera built into HP
+ProBooks (`scripts/ipc.sh hpcamera open`): the live picture, every control
+the camera has – the standard UVC ones, the spot the exposure aims at, the
+Sunplus unit's values –, photos, Enhance (shared with the C310), the IR
 camera with its emitter, unlocking with the face, and a virtual camera
-with digital zoom, pan, a face followed and mirroring. The plugin (*HP HD
-Camera*, off by default) need not find the camera: the daemon looks for it
-every 2 s in sysfs and puts back what the page keeps whenever it comes
-again – the PC awake (the wall clock jumped ahead of the monotonic one),
-the camera reset or re-enumerated.
+with digital zoom, pan, a face followed and mirroring. Two models, one
+Sunplus platform (`MODELS` in `hpcamera.py`):
+
+- the **HP HD Camera** of the ProBook 450 G8 (USB 30c9:000f, Luxvisions
+  module with a Sunplus SPCA2650, bcd 0.08, serial 01.00.00, fixed port
+  3-2) – this file;
+- the **HP 5MP Camera** of the ProBook 445 G10 (USB 04f2:b7a8, SunplusIT,
+  bcd 0.06): photos up to 2560×1920, a 1080p live picture, IR 640×480 with
+  its own exposure spot, the shutter told by the picture, and a Sunplus
+  value that hangs it – hp5mpcamera.md.
+
+What differs per model: the live and photo sizes, the IR size, the virtual
+camera's device, the Sunplus values that may be written, the shutter check.
+Settings are kept per model, so one camera's tuning does not land on the
+other. The plugin (*HP camera (HD, 5MP)*, off by default) need not find the
+camera: the daemon looks for either every 2 s in sysfs and puts back what
+the page keeps whenever it comes again – the PC awake (the wall clock
+jumped ahead of the monotonic one), the camera reset or re-enumerated.
 
 - `scripts/hpcamera/hpcamera.py` – the daemon (JSON lines on stdin and
   stdout), `dump` prints what the camera says. It opens a node only for a
@@ -19,16 +30,19 @@ the camera reset or re-enumerated.
 - `scripts/hpcamera/ir.py` – the IR picture and the face: one thread that
   holds the IR node only while the page's IR preview, an enrolment, a check
   or an IR photo needs it.
-- `../webcam/stream.py` (the C310's, with the size, the virtual camera's
-  name, the photo format and the file prefix as parameters) – the colour
-  picture: preview, photos (MJPEG 1280×720, `HP_Camera_…png`) and the
-  virtual camera's frames. `../webcam/uvc.py` – V4L2 and extension units,
+- `../webcam/stream.py` (the C310's, with the live and photo sizes, the
+  virtual camera's name, the photo format, the file prefix and the shutter
+  check as parameters) – the colour picture: preview, photos (MJPEG; HD
+  camera 1280×720 `HP_Camera_…png`, 5MP camera 2560×1920/2560×1440/1080p
+  `HP_5MP_…png`) and the virtual camera's frames. `../webcam/uvc.py` – V4L2 and extension units,
   now also compound controls (`get_rect`/`set_rect`).
-- `../webcam/system.py loopback on|off hp` – the root side (pkexec).
+- `../webcam/system.py loopback on|off hp|hp5` – the root side (pkexec).
 - `core/services/HpCamera.qml` – starts the daemon, keeps `hpcamera.json`
-  (`saved`: only what was set by hand or by Enhance – `v4l2`, `xu`, `roi`,
-  `ir` –, `view`, `virtual`, `size`, `fps`, `photoDir`, `options`); writes
-  from sliders go out every 60 ms at most.
+  (`perModel`: per camera `saved` – only what was set by hand or by
+  Enhance: `v4l2`, `xu`, `roi`, `ir`, `irroi`; the spots as fractions of
+  the picture – and `photoSize`; `lastModel`, `view`, `virtual`, `size`,
+  `fps`, `photoDir`, `options`; a `saved` from before is the HD camera's);
+  writes from sliders go out every 60 ms at most.
 - `core/views/settings/HpCameraPage.qml`, `hpcamera/HpCameraPreview.qml`,
   `hpcamera/HpIrPreview.qml` – the page.
 - `core/views/overlays/LockScreen.qml` – the face check (below).
@@ -36,9 +50,13 @@ the camera reset or re-enumerated.
   follow on|off|toggle | mirror on|off|toggle | virtual on|off|toggle |
   enhance | face | state`.
 - `scripts/tests/test_hpcamera.py` – descriptors, flash strings, the face
-  file and check, liveness, lit/dark pairing, the two loopback devices.
+  file and check, liveness, lit/dark pairing, the loopback devices, the
+  models (refused Sunplus values, settings per model, spots in fractions,
+  the shutter).
+- `core/views/overlays/LockScreen.qml` – also says *Open the camera's
+  shutter* when a check saw only the 5MP camera's closed shutter.
 
-## What the camera has (and how)
+## What the HP HD Camera has (and how)
 
 Two UVC 1.5 functions on one USB 2.0 device (IAD each):
 

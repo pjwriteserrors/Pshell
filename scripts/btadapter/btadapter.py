@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Bluetooth adapter daemon (JSON lines on stdin and stdout), made on the
-Intel AX201 (USB 8087:0026).
+Intel AX201 (USB 8087:0026) and the Realtek RTL8852CE (USB 0bda:c85c).
 
 As the user it reads BlueZ (D-Bus), sysfs, the hci ioctls and what the
 kernel's mgmt socket tells anyone; everything else goes through the root
@@ -39,7 +39,17 @@ ADAPTER = "org.bluez.Adapter1"
 DEVICE = "org.bluez.Device1"
 PROPS = "org.freedesktop.DBus.Properties"
 ADV_PATH = "/org/pshell/btadapter/adv0"
-DEV = "hci0"
+DEV = core.find_dev() or "hci0"     # follows the adapter (hci0 → hci1 after a reset)
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "pshell"
+DUMP_DIR = STATE_DIR / "btadapter" / "coredumps"
+WP_DROPIN = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "wireplumber/wireplumber.conf.d/60-pshell-le-audio.conf"
+ISO_UUID = "6fbaf188-05e0-496a-9885-d6ddfdb4e03e"
+# LE Audio service UUIDs bluetoothd lists in Media1 once BAP runs
+LE_AUDIO_UUIDS = {"00001850-0000-1000-8000-00805f9b34fb": "PACS", "0000184e-0000-1000-8000-00805f9b34fb": "ASCS",
+                  "0000184f-0000-1000-8000-00805f9b34fb": "BASS", "00001851-0000-1000-8000-00805f9b34fb": "Broadcast audio",
+                  "00001852-0000-1000-8000-00805f9b34fb": "Broadcast sink", "00001844-0000-1000-8000-00805f9b34fb": "VCS",
+                  "00001855-0000-1000-8000-00805f9b34fb": "TMAS", "00001858-0000-1000-8000-00805f9b34fb": "GMAS",
+                  "00001846-0000-1000-8000-00805f9b34fb": "CSIS", "0000184d-0000-1000-8000-00805f9b34fb": "MICS"}
 
 
 def emit(event, **data):
@@ -74,9 +84,10 @@ def helper_version(base):
 
 
 def firmware_lines():
-    """What the kernel said while loading the firmware (this boot)."""
+    """What the kernel said while loading the firmware (this boot), and how
+    often the controller hung or crashed since."""
     try:
-        p = subprocess.run(["journalctl", "-k", "-b", "-o", "cat", "--no-pager", "-g", f"Bluetooth: {DEV}:"],
+        p = subprocess.run(["journalctl", "-k", "-b", "-o", "cat", "--no-pager", "-g", r"Bluetooth: hci\d+:"],
                            capture_output=True, text=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired):
         return {}
@@ -86,8 +97,21 @@ def firmware_lines():
             "debugLock": r"Debug lock is (\w+)", "firmwareFile": r"Found device firmware: (\S+)",
             "firmwareVersion": r"Firmware Version: (\S+)", "firmwareRevision": r"Firmware revision (.+)",
             "ddc": r"Found Intel DDC parameters: (\S+)", "loadTime": r"Firmware loaded in (\d+) usecs",
-            "bootTime": r"Device booted in (\d+) usecs"}
+            "bootTime": r"Device booted in (\d+) usecs",
+            # Realtek (btrtl)
+            "romVersion": r"RTL: rom_version status=0 version=(\d+)", "firmwareFileRtl": r"RTL: loading (rtl_bt/\S+_fw\S*)",
+            "configFile": r"RTL: loading (rtl_bt/\S+_config\S*)", "firmwareVersionRtl": r"RTL: fw version (0x[0-9a-f]+)",
+            "configSize": r"RTL: cfg_sz (\d+), total sz (\d+)", "aosp": r"AOSP extensions version (\S+)"}
     for line in p.stdout.splitlines():
+        if "tx timeout" in line:
+            out["timeouts"] = out.get("timeouts", 0) + 1
+            mm = re.search(r"command (0x[0-9a-f]+) tx timeout", line)
+            if mm:
+                out["lastTimeout"] = mm.group(1)
+        if "Resetting usb device" in line:
+            out["resets"] = out.get("resets", 0) + 1
+        if "devcoredump" in line or "coredump vendor evt" in line:
+            out["crashes"] = out.get("crashes", 0) + 1
         for k, rx in pats.items():
             mm = re.search(rx, line)
             if mm:
@@ -110,9 +134,9 @@ def wifi_channel():
 
 
 def rfkill():
-    for d in Path("/sys/class/rfkill").glob("rfkill*"):
+    for d in Path(f"/sys/class/bluetooth/{DEV}").glob("rfkill*"):
         try:
-            if (d / "name").read_text().strip() == DEV:
+            if (d / "name").read_text().strip() == DEV or (d / "type").read_text().strip() == "bluetooth":
                 return {"soft": (d / "soft").read_text().strip() == "1", "hard": (d / "hard").read_text().strip() == "1"}
         except OSError:
             pass
@@ -200,6 +224,84 @@ def eddystone_url(url, power):
     return bytes([0x10, power & 0xFF, prefix]) + body[:17]
 
 
+# ── LE Audio: bluetoothd and WirePlumber ────────────────────────────────────
+QOS_PRESETS = ["8_1_1", "8_2_1", "16_1_1", "16_2_1", "24_1_1", "24_2_1", "32_1_1", "32_2_1", "441_1_1", "441_2_1",
+               "48_1_1", "48_2_1", "48_3_1", "48_4_1", "48_5_1", "48_6_1",
+               "8_1_2", "8_2_2", "16_1_2", "16_2_2", "24_1_2", "24_2_2", "32_1_2", "32_2_2", "441_1_2", "441_2_2",
+               "48_1_2", "48_2_2", "48_3_2", "48_4_2", "48_5_2", "48_6_2"]
+WP_HEADER = "# written by the Pshell's Bluetooth adapter page (LE Audio)"
+
+
+def le_audio_files():
+    """What bluetoothd and WirePlumber are told about LE Audio."""
+    conf = core.conf_read("main.conf")
+    kexp = conf.get("General.KernelExperimental", "")
+    out = {"kernelExperimental": kexp, "iso": kexp.strip().lower() == "true" or ISO_UUID in kexp.lower()}
+    try:
+        text = WP_DROPIN.read_text()
+        out["wireplumber"] = parse_wp(text)
+    except OSError:
+        out["wireplumber"] = None
+    return out
+
+
+def parse_wp(text):
+    """Reads back our own drop-in (only what write_wp writes)."""
+    c = {"source": "bap_bcast_source" in text, "sink": "bap_bcast_sink" in text}
+    for key, rx in (("code", r'broadcast_code = "([^"]*)"'), ("preset", r'qos_preset = "([^"]+)"'),
+                    ("encrypted", r"encryption = (true|false)"), ("channels", r"audio_channel_allocation = (\d+)"),
+                    ("sync", r"sync_factor = (\d+)"), ("rtn", r"retransmissions = (\d+)"),
+                    ("latency", r"max_transport_latency = (\d+)")):
+        mm = re.search(rx, text)
+        if mm:
+            v = mm.group(1)
+            c[key] = v == "true" if key == "encrypted" else (int(v) if v.isdigit() and key != "code" else v)
+    return c
+
+
+def write_wp(c):
+    """monitor.bluez.properties for broadcast (Auracast): the two roles on top
+    of WirePlumber's defaults, and the source's BIG/BIS."""
+    if not c or not (c.get("source") or c.get("sink")):
+        if WP_DROPIN.exists():
+            WP_DROPIN.unlink()
+        return
+    code = str(c.get("code", ""))
+    if len(code.encode()) > 16 or not re.fullmatch(r"[\x20-\x7e]*", code) or '"' in code or "\\" in code:
+        raise ValueError("the broadcast code is up to 16 plain characters")
+    preset = str(c.get("preset", "48_2_1"))
+    if preset not in QOS_PRESETS:
+        raise ValueError("QoS preset")
+    roles = ["a2dp_sink", "a2dp_source", "bap_sink", "bap_source", "hfp_hf", "hfp_ag"]
+    if c.get("source"):
+        roles.append("bap_bcast_source")
+    if c.get("sink"):
+        roles.append("bap_bcast_sink")
+    lines = [WP_HEADER, "monitor.bluez.properties = {", f"  bluez5.roles = [ {' '.join(roles)} ]"]
+    if c.get("source"):
+        bis = [f'qos_preset = "{preset}"', f"audio_channel_allocation = {int(c.get('channels', 3))}"]
+        if c.get("rtn") is not None:
+            bis.append(f"retransmissions = {max(0, min(15, int(c['rtn'])))}")
+        if c.get("latency") is not None:
+            bis.append(f"max_transport_latency = {max(5, min(4000, int(c['latency'])))}")
+        enc = bool(c.get("encrypted")) and bool(code)
+        big = [f'broadcast_code = "{code}"', f"encryption = {'true' if enc else 'false'}",
+               f"sync_factor = {max(1, min(8, int(c.get('sync', 2))))}", f"bis = [ {{ {' '.join(bis)} }} ]"]
+        lines.append(f"  bluez5.bcast_source.config = [ {{ {' '.join(big)} }} ]")
+    lines.append("}")
+    WP_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+    tmp = WP_DROPIN.with_name(f".{WP_DROPIN.name}.tmp")
+    tmp.write_text("\n".join(lines) + "\n")
+    os.replace(tmp, WP_DROPIN)
+
+
+def saved_dumps():
+    try:
+        return sorted((str(p) for p in DUMP_DIR.glob("*.bin")), reverse=True)[:10]
+    except OSError:
+        return []
+
+
 # ── the daemon ───────────────────────────────────────────────────────────────
 class Daemon:
     def __init__(self):
@@ -227,6 +329,9 @@ class Daemon:
         self.reapplying = 0
         self.reapply_again = ""
         self.node = None
+        self.power = {}            # handle → what LE power control reported
+        self.power_on = []         # handles with reporting on
+        self.dumps = []
         self.bus.add_signal_receiver(self.on_props, "PropertiesChanged", PROPS, BLUEZ, path_keyword="path")
         self.bus.add_signal_receiver(self.on_owner, "NameOwnerChanged", "org.freedesktop.DBus",
                                      arg0=BLUEZ)
@@ -298,6 +403,12 @@ class Daemon:
                 self.after_root_ready()
         elif msg.get("event") == "mgmt":
             self.on_mgmt(msg)
+        elif msg.get("event") == "le-power":
+            self.on_power(msg)
+        elif msg.get("event") == "le-mask":
+            if isinstance(self.static, dict):
+                self.static["leMaskKnown"] = True
+                self.publish()
         elif "id" in msg:
             cb = self.pending.pop(msg["id"], None)
             if cb:
@@ -324,7 +435,7 @@ class Daemon:
         rid = self.rid
         if cb:
             self.pending[rid] = cb
-        msg = dict(args, op=op, id=rid)
+        msg = dict(args, op=op, id=rid, index=core.dev_index(DEV))
         if not self.root_ready:
             # queued until the helper says it is ready
             def later():
@@ -359,11 +470,32 @@ class Daemon:
                     GLib.timeout_add(600, lambda: (self.reapply("power"), False)[1])
                 self.publish()
         elif ev == 0x0031:                         # quality report
-            self.quality = (self.quality + [{"t": time.time(), "data": msg.get("data", "")}])[-20:]
+            rep = core.quality_report(bytes.fromhex(msg.get("data", ""))) or {}
+            rep["t"] = time.time()
+            self.quality = (self.quality + [rep])[-40:]
             emit("quality", reports=self.quality)
         elif ev in (0x002D, 0x002E):               # controller suspend / resume
             if ev == 0x002E:
                 GLib.timeout_add(1500, lambda: (self.reapply("resume"), False)[1])
+
+    def on_power(self, msg):
+        if msg.get("index") != core.dev_index(DEV):
+            return
+        if msg.get("kind") == "reset":
+            # the kernel set its own LE event mask again (power on)
+            self.power_on = []
+            self.publish()
+            return
+        h = msg.get("handle")
+        cur = dict(self.power.get(h, {}))
+        if msg.get("kind") == "path-loss":
+            cur.update(pathLoss=msg.get("pathLoss"), zone=msg.get("zone"), t=time.time())
+        elif msg.get("kind") == "tx-power" and not msg.get("error"):
+            key = "local" if msg.get("who") == "local" else "remote"
+            cur[key] = {k: msg.get(k) for k in ("phy", "level", "atMin", "atMax", "delta")}
+            cur["t"] = time.time()
+        self.power[h] = cur
+        emit("power", links={str(k): v for k, v in self.power.items()}, on=self.power_on)
 
     # ── BlueZ ────────────────────────────────────────────────────────────────
     def adapter_path(self):
@@ -574,6 +706,7 @@ class Daemon:
     def refresh_root(self):
         if self.root_ready or self.check_helper():
             self.ask("snapshot", {}, lambda ok, err, r: (self.take_root(r), self.publish()) if ok else self.publish())
+            self.ask("coredumps", {}, lambda ok, err, r: setattr(self, "dumps", r) if ok and isinstance(r, list) else None)
 
     def user_reads(self):
         out = {}
@@ -588,9 +721,10 @@ class Daemon:
         try:
             if self.mgmt_user is None:
                 self.mgmt_user = core.Mgmt()
-            out["mgmt"] = {"info": self.mgmt_user.info(), "sysconfig": self.mgmt_user.sysconfig(),
-                           "exp": self.mgmt_user.exp(), "expGlobal": self.mgmt_user.exp(core.HCI_DEV_NONE),
-                           "config": self.mgmt_user.config_info()}
+            i = core.dev_index(DEV)
+            out["mgmt"] = {"info": self.mgmt_user.info(i), "sysconfig": self.mgmt_user.sysconfig(i),
+                           "exp": self.mgmt_user.exp(i), "expGlobal": self.mgmt_user.exp(core.HCI_DEV_NONE),
+                           "config": self.mgmt_user.config_info(i)}
             self.mgmt_user.events.clear()
         except (core.MgmtError, OSError) as e:
             out["mgmtError"] = str(e)
@@ -612,12 +746,18 @@ class Daemon:
         data.update(present=True, adapter=self.adapter_props(), devices=self.devices() if self.watching else [],
                     root=self.root_state, static=self.static, firmware=self.firmware, helper=self.helper_status,
                     advertising=self.adv_registered, wifi=wifi_channel() if self.watching else None,
-                    factoryAddress=self.factory)
+                    factoryAddress=self.factory, hci=DEV, leAudio=self.le_audio() if self.watching else None,
+                    dumps=self.dumps, powerOn=self.power_on, saved=saved_dumps())
         emit("state", **data)
 
     def tick(self):
         # a new kernel node means it went and came back between two looks
         # (a USB reset takes about 2 s): set up again like a fresh arrival
+        global DEV
+        now = core.find_dev()
+        if now and now != DEV:
+            DEV = now
+            self.root_state = {}
         try:
             node = os.stat(f"/sys/class/bluetooth/{DEV}").st_ino
         except OSError:
@@ -686,6 +826,88 @@ class Daemon:
             GLib.idle_add(after)
         threading.Thread(target=run, daemon=True).start()
 
+    # ── LE power control ─────────────────────────────────────────────────────
+    def power_report(self, handle, on, msg):
+        args = {"handle": handle, "on": on}
+        for k in ("high", "low", "hysteresis"):
+            if msg.get(k) is not None:
+                args[k] = int(msg[k])
+
+        def done(ok, err, r):
+            if ok and isinstance(r, list):
+                self.power_on = r
+                if on:
+                    # the remote's level now, the rest comes as it changes
+                    phy = 1
+                    for link in self.root_state.get("links", []):
+                        if link.get("handle") == handle:
+                            phy = {"1M": 1, "2M": 2, "Coded": 3}.get(((link.get("radio") or {}).get("phy") or {}).get("tx"), 1)
+                    self.ask("remote-power", {"handle": handle, "phy": phy})
+            elif not ok:
+                emit("error", message=err)
+            emit("power", links={str(k): v for k, v in self.power.items()}, on=self.power_on)
+            self.publish()
+        self.ask("power-report", args, done)
+
+    # ── crash dumps ──────────────────────────────────────────────────────────
+    def save_dump(self, name):
+        emit("busy", what=f"dump-{name}")
+
+        def done(ok, err, r):
+            emit("done", what=f"dump-{name}", ok=ok, error=err)
+            if not ok or not isinstance(r, dict):
+                emit("error", message=err or "No crash dump")
+                return
+            import base64
+            DUMP_DIR.mkdir(parents=True, exist_ok=True)
+            stamp = time.strftime("%Y-%m-%d-%H%M%S")
+            path = DUMP_DIR / f"{stamp}-{DEV}-{name}.bin"
+            path.write_bytes(base64.b64decode(r.get("data", "")))
+            emit("saved", path=str(path))
+            self.publish()
+        self.ask("coredump", {"name": name, "action": "read"}, done)
+
+    # ── LE Audio and Auracast ────────────────────────────────────────────────
+    def le_audio(self):
+        out = le_audio_files()
+        try:
+            obj = self.bus.get_object(BLUEZ, self.adapter_path())
+            media = plain(dbus.Interface(obj, PROPS).GetAll("org.bluez.Media1"))
+        except dbus.DBusException:
+            media = {}
+        uuids = [u.lower() for u in media.get("SupportedUUIDs", [])]
+        out["services"] = [LE_AUDIO_UUIDS[u] for u in uuids if u in LE_AUDIO_UUIDS]
+        out["running"] = bool(out["services"])
+        out["mediaFeatures"] = media.get("SupportedFeatures", [])
+        out["transports"] = self.le_transports()
+        return out
+
+    def le_transports(self):
+        try:
+            om = dbus.Interface(self.bus.get_object(BLUEZ, "/"), "org.freedesktop.DBus.ObjectManager")
+            objs = om.GetManagedObjects()
+        except dbus.DBusException:
+            return []
+        out = []
+        for path, ifaces in objs.items():
+            t = ifaces.get("org.bluez.MediaTransport1")
+            if not t or not str(path).startswith(self.adapter_path() + "/"):
+                continue
+            uuid = str(t.get("UUID", "")).lower()
+            if uuid not in LE_AUDIO_UUIDS and not str(path).count("bis") and not str(path).count("cis"):
+                continue
+            out.append({"path": str(path), "uuid": LE_AUDIO_UUIDS.get(uuid, uuid), "state": str(t.get("State", "")),
+                        "codec": int(t.get("Codec", 0)), "volume": plain(t["Volume"]) if "Volume" in t else None,
+                        "qos": plain(t.get("QoS", {}))})
+        return out
+
+    def set_auracast(self, c):
+        try:
+            write_wp(c)
+        except (OSError, ValueError) as e:
+            emit("error", message=f"WirePlumber: {e}")
+        self.publish()
+
     def handle(self, line):
         try:
             msg = json.loads(line)
@@ -721,6 +943,16 @@ class Daemon:
             GLib.timeout_add(500, lambda: (self.publish(), False)[1])
         elif op == "install":
             self.install(str(msg.get("what", "install")))
+        elif op == "power-report":
+            self.power_report(int(msg.get("handle", -1)), bool(msg.get("on")), msg)
+        elif op == "save-dump":
+            self.save_dump(str(msg.get("name", "")))
+        elif op == "auracast":
+            self.set_auracast(msg.get("config") or {})
+        elif op == "restart-audio":
+            subprocess.Popen(["systemctl", "--user", "restart", "wireplumber.service"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            GLib.timeout_add(3000, lambda: (self.publish(), False)[1])
         elif op == "root":
             what = str(msg.get("what"))
             args = msg.get("args") or {}
@@ -753,9 +985,12 @@ def dump():
         d["dev"] = core.dev_info(int(DEV[3:]))
         d["conns"] = core.conn_list(int(DEV[3:]))
         m = core.Mgmt()
-        d["mgmt"] = {"info": m.info(), "sysconfig": m.sysconfig(), "exp": m.exp(), "config": m.config_info()}
+        i = core.dev_index(DEV)
+        d["mgmt"] = {"info": m.info(i), "sysconfig": m.sysconfig(i), "exp": m.exp(i), "config": m.config_info(i)}
     except (OSError, core.MgmtError) as e:
         d["error"] = str(e)
+    d["leAudio"] = le_audio_files()
+    d["name"] = DEV
     print(json.dumps(d, indent=2))
 
 

@@ -4,15 +4,22 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The HP HD Camera built into the ProBook (plugin `hp-camera`): a colour
-// camera and an IR camera with its emitter on one USB device.
+// The HP camera built into the ProBook (plugin `hp-camera`): a colour
+// camera and an IR camera with its emitter on one USB device – the HP HD
+// Camera (30c9:000f, ProBook 450 G8) or the HP 5MP Camera (04f2:b7a8,
+// ProBook 445 G10); hpcamera.py's MODELS says what differs.
 // scripts/hpcamera/hpcamera.py finds it, puts back what is kept here
 // whenever it comes again (the PC awake, the camera reset) and changes it
 // on the page's word; ../webcam/stream.py owns the colour picture (preview,
 // photos, virtual camera), scripts/hpcamera/ir.py the IR picture and the
 // face (enrol, test, the lock screen's check). hpcamera.json:
 //
-//   saved:   { v4l2: {key: value}, xu: {sunplusN: value}, roi: {rect, auto}, ir: {metadata} }
+//   perModel: { "vvvv:pppp": { saved: { v4l2: {key: value}, xu: {sunplusN: value},
+//                                       roi: {spot: [fx, fy, fw, fh], auto}, ir: {metadata},
+//                                       irroi: {spot, auto} },
+//                              photoSize: [w, h] } }
+//             (one camera's tuning is not the other's; `saved` from before is the HD camera's)
+//   lastModel: the camera seen last – the page keeps its values while it is away
 //   view:    { zoom, cx, cy, follow, frameFace, mirror }
 //   virtual: bool, size: [w, h], fps, photoDir
 //   options: { preview, irPreview, irMode, enhanceAi, enhanceModel, faceUnlock, faceTries,
@@ -53,11 +60,18 @@ Singleton {
 	readonly property var faces: root.irState.faces ?? root.device.irStream?.faces ?? []
 	readonly property bool busyElsewhere: (root.streamState.busyBy ?? []).length > 0
 	readonly property bool enrolling: root.irState.task === "enroll"
+	// the privacy shutter (HP 5MP Camera): only known while a picture runs – true closed, false open, null unknown
+	readonly property var shutter: root.streamState.shutter ?? root.irState.shutter ?? null
+	readonly property string name: root.device.name ?? "HP camera"
 
 	// ── what the page keeps ───────────────────────────────────────────────
-	property var config: ({ saved: {}, view: {}, options: {} })
+	property var config: ({ perModel: {}, view: {}, options: {} })
 	property bool loaded: false
-	readonly property var saved: root.config.saved ?? ({})
+	readonly property string model: root.device.model ?? root.config.lastModel ?? ""
+	readonly property var perModel: root.config.perModel ?? ({})
+	readonly property var modelConfig: root.perModel[root.model] ?? ({})
+	readonly property var saved: root.modelConfig.saved ?? ({})
+	readonly property var photoSize: root.modelConfig.photoSize ?? root.device.photoSize ?? null
 	readonly property var view: Object.assign({ zoom: 1, cx: 0.5, cy: 0.5, follow: false, frameFace: false, mirror: false }, root.config.view ?? {})
 	readonly property bool virtual: root.config.virtual === true
 	readonly property var size: root.config.size ?? [1280, 720]
@@ -104,13 +118,21 @@ Singleton {
 		saving.restart();
 	}
 
+	// what is kept for the camera there now (or seen last)
+	function keepModel(patch) {
+		if (!root.model) return;
+		const perModel = Object.assign({}, root.perModel);
+		perModel[root.model] = Object.assign({}, perModel[root.model] ?? {}, patch);
+		root.keep({ perModel, lastModel: root.model });
+	}
+
 	function keepSaved(kind, key, value) {
 		const saved = Object.assign({}, root.saved);
 		const part = Object.assign({}, saved[kind] ?? {});
 		if (value === undefined) delete part[key];
 		else part[key] = value;
 		saved[kind] = part;
-		root.keep({ saved });
+		root.keepModel({ saved });
 	}
 
 	function setOption(key, value) {
@@ -148,6 +170,9 @@ Singleton {
 	}
 
 	function setXu(name, value) {
+		// a value the model lists as unsafe is never kept (the 5MP camera's selector 2 hangs it)
+		const allowed = root.xu[name]?.allowed;
+		if (allowed && !allowed.includes(Math.round(value))) return;
 		root.keepSaved("xu", name, Math.round(value));
 		root.queue("xu", name, Math.round(value));
 	}
@@ -157,18 +182,52 @@ Singleton {
 		root.queue("ir", key, value);
 	}
 
-	// the spot the automatic exposure aims at, in fractions of the picture (null: all of it)
+	// the spot the automatic exposure aims at, in fractions of the picture (null: all of it);
+	// kept as fractions – the camera's pixels for it change with the mode it streamed last
+	function spotOf(kind, roi) {
+		const kept = root.saved[kind]?.spot;
+		if (kept !== undefined) return kept;
+		const r = root.saved[kind]?.rect ?? roi?.rect;
+		const max = roi?.max;
+		if (!r || !max || (r[0] <= 0 && r[1] <= 0 && r[2] >= max[2] && r[3] >= max[3])) return null;
+		return [r[0] / max[2], r[1] / max[3], r[2] / max[2], r[3] / max[3]];
+	}
+	readonly property var spot: root.spotOf("roi", root.roi)
+	readonly property var irSpot: root.spotOf("irroi", root.irControls?.roi ?? null)
+
+	function placeSpot(kind, fx, fy, fw, fh) {
+		const spot = fx === null ? null : [fx, fy, fw, fh].map(v => Math.round(v * 1000) / 1000);
+		const part = Object.assign({}, root.saved[kind] ?? {});
+		delete part.rect;
+		part.spot = spot;
+		const saved = Object.assign({}, root.saved);
+		saved[kind] = part;
+		root.keepModel({ saved });
+		root.queue(kind, "spot", spot);
+	}
+
 	function setSpot(fx, fy, fw, fh) {
-		const max = root.roi?.max ?? [0, 0, 1280, 720];
-		const rect = fx === null ? (root.roi?.default ?? [0, 0, max[2], max[3]])
-			: [Math.round(fx * max[2]), Math.round(fy * max[3]), Math.max(1, Math.round(fw * max[2])), Math.max(1, Math.round(fh * max[3]))];
-		root.keepSaved("roi", "rect", rect);
-		root.queue("roi", "rect", rect);
+		root.placeSpot("roi", fx, fy, fw, fh);
 	}
 
 	function setSpotAuto(on) {
 		root.keepSaved("roi", "auto", on ? 1 : 0);
 		root.queue("roi", "auto", on ? 1 : 0);
+	}
+
+	// the IR camera's own spot (HP 5MP Camera): where its exposure looks – the face, not a bright window
+	function setIrSpot(fx, fy, fw, fh) {
+		root.placeSpot("irroi", fx, fy, fw, fh);
+	}
+
+	function setIrSpotAuto(on) {
+		root.keepSaved("irroi", "auto", on ? 1 : 0);
+		root.queue("irroi", "auto", on ? 1 : 0);
+	}
+
+	function setPhotoSize(size) {
+		root.keepModel({ photoSize: size });
+		root.sendConfig();
 	}
 
 	// what the page shows: the kept value while it is on its way, else the camera's
@@ -178,12 +237,13 @@ Singleton {
 		if (kind === "v4l2") return root.controls[key]?.value ?? fallback;
 		if (kind === "xu") return root.xu[key]?.value ?? fallback;
 		if (kind === "roi") return root.roi?.[key] ?? fallback;
+		if (kind === "irroi") return root.irControls?.roi?.[key] ?? fallback;
 		if (kind === "ir") return root.irControls?.[key] ?? fallback;
 		return fallback;
 	}
 
 	function resetAll() {
-		root.keep({ saved: {} });
+		root.keepModel({ saved: {} });
 		root.send({ op: "reset" });
 	}
 
@@ -196,8 +256,9 @@ Singleton {
 
 	function setVirtual(on) {
 		root.keep({ virtual: on });
-		if (on && !root.loopback.node) root.system(["loopback", "on", "hp"]);
-		if (!on && root.loopback.node) root.system(["loopback", "off", "hp"]);
+		const slot = root.device.slot ?? "hp";  // ../webcam/system.py's device for this model
+		if (on && !root.loopback.node) root.system(["loopback", "on", slot]);
+		if (!on && root.loopback.node) root.system(["loopback", "off", slot]);
 		root.sendConfig();
 	}
 
@@ -280,7 +341,14 @@ Singleton {
 		onLoaded: {
 			try {
 				const data = JSON.parse(text() || "{}");
-				root.config = typeof data === "object" && data ? data : {};
+				const config = typeof data === "object" && data ? data : {};
+				// before perModel the settings were the HP HD Camera's
+				if (config.saved && !config.perModel) {
+					config.perModel = { "30c9:000f": { saved: config.saved } };
+					config.lastModel = config.lastModel ?? "30c9:000f";
+				}
+				delete config.saved;
+				root.config = config;
 			} catch (error) {
 				console.warn("HpCamera: hpcamera.json is not valid JSON");
 			}
@@ -295,7 +363,7 @@ Singleton {
 	}
 
 	function sendConfig() {
-		root.send({ op: "config", saved: root.saved, view: root.view, virtual: root.virtual, size: root.size, fps: root.fps, photoDir: root.photoDir });
+		root.send({ op: "config", perModel: root.perModel, view: root.view, virtual: root.virtual, size: root.size, fps: root.fps, photoDir: root.photoDir });
 	}
 
 	function handle(line) {
@@ -309,6 +377,7 @@ Singleton {
 		case "device":
 			root.device = data;
 			root.scanned = true;
+			if (data.model && data.model !== root.config.lastModel) root.keep({ lastModel: data.model });
 			if (data.stream) root.streamState = data.stream;
 			if (data.irStream) root.irState = data.irStream;
 			break;

@@ -1275,6 +1275,8 @@ Singleton {
 		{ id: "files", label: "Files", icon: "folder_outline", group: "Shell", run: () => Files.toggle() },
 		{ id: "power", label: "Power menu", icon: "power", group: "Shell", run: () => root.modal("power") },
 		{ id: "lock", label: "Lock", icon: "lock", group: "Shell", run: () => Session.lock() },
+		{ id: "touchpad-toggle", label: "Touchpad on/off", icon: "hand_back_left_off_outline", group: "Shell", detail: "The touchpad stops sending anything (in the pad itself)", hidden: !Touchpad.enabled, run: () => Touchpad.toggle() },
+		{ id: "touchpad-click", label: "Touchpad: click only", icon: "cursor_default_click", group: "Shell", detail: "Touches ignored, the click still works; again for all of it", hidden: !Touchpad.enabled, run: () => Touchpad.setSurface(Touchpad.surface === "click" ? "on" : "click") },
 		{ id: "dnd", label: "Do not disturb", icon: "bell_off_outline", group: "Shell", run: () => Notifs.toggleDnd() },
 		{ id: "findmouse", label: "Find the pointer", icon: "crosshairs_gps", group: "Shell", run: () => FindMouse.show() },
 		{ id: "laser", label: "Laser pointer", icon: "target", group: "Shell", run: () => Laser.toggle() },

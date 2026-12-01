@@ -18,7 +18,23 @@ import time
 from pathlib import Path
 
 HCI_DEV_NONE = 0xFFFF
+CHANNEL_MONITOR = 2
 CHANNEL_CONTROL = 3
+
+
+def find_dev():
+    """The adapter: the lowest hciN there is. After a firmware hang the kernel
+    resets the USB device and the adapter comes back under the next number
+    (hci0 → hci1), so it is never assumed to be hci0."""
+    try:
+        names = [p.name for p in Path("/sys/class/bluetooth").iterdir() if re.fullmatch(r"hci\d+", p.name)]
+    except OSError:
+        return None
+    return min(names, key=lambda n: int(n[3:])) if names else None
+
+
+def dev_index(dev):
+    return int(dev[3:]) if dev and dev.startswith("hci") and dev[3:].isdigit() else 0
 
 # ── mgmt ─────────────────────────────────────────────────────────────────────
 OP = {
@@ -368,6 +384,12 @@ LE = [
     "Periodic advertising ADI", "Connection subrating", "Connection subrating (host)", "Channel classification",
 ]
 CODECS = {0: "µ-law", 1: "A-law", 2: "CVSD", 3: "Transparent", 4: "Linear PCM", 5: "mSBC", 6: "LC3", 7: "G.729A"}
+TRANSPORTS = ["BR/EDR ACL", "BR/EDR SCO", "LE CIS", "LE BIS"]
+# (ROM lmp subversion, HCI revision) → chip, as btrtl's ic_id_table
+RTL_CHIPS = {(0x8723, 0xb): "RTL8723B", (0x8723, 0xd): "RTL8723D", (0x8821, 0xa): "RTL8821A", (0x8821, 0xc): "RTL8821C",
+             (0x8761, 0xa): "RTL8761A", (0x8761, 0xb): "RTL8761B", (0x8822, 0xb): "RTL8822B", (0x8822, 0xc): "RTL8822C",
+             (0x8852, 0xa): "RTL8852A", (0x8852, 0xb): "RTL8852B", (0x8852, 0xc): "RTL8852C", (0x8852, 0x87): "RTL8852BT",
+             (0x8851, 0xb): "RTL8851B", (0x8922, 0xa): "RTL8922A"}
 COMPANIES = {0x0002: "Intel", 0x000F: "Broadcom", 0x001D: "Qualcomm", 0x005D: "Realtek", 0x0046: "MediaTek"}
 VERSIONS = {6: "4.0", 7: "4.1", 8: "4.2", 9: "5.0", 10: "5.1", 11: "5.2", 12: "5.3", 13: "5.4", 14: "6.0", 15: "6.1"}
 
@@ -467,11 +489,73 @@ def static_reads(m, index=0):
         except MgmtError:
             pass
         return v
-    tryit("intel", intel)
+
+    def realtek():
+        # only the reads btrtl itself sends; Realtek's other vendor commands
+        # are undocumented (and the firmware hangs on harmless-looking reads)
+        v = {"rom": m.hci(0xFC6D, index=index)[0] + 1}
+        hw = debugfs_text("hardware_info", index)
+        mm = re.search(r"lmp_subver=(\d+) hci_rev=(\d+) hci_ver=(\d+) hci_bus=(\d+)", hw)
+        if mm:
+            sub, rev = int(mm.group(1)), int(mm.group(2))
+            v.update(romSubversion=sub, romRevision=rev, chip=RTL_CHIPS.get((sub, rev), f"RTL{sub:04x}"),
+                     bus={1: "USB", 3: "UART", 7: "SDIO"}.get(int(mm.group(4)), mm.group(4)))
+        return v
+
+    def aosp():
+        d = m.hci(0xFD53, index=index)
+        if len(d) < 9:
+            return {}
+        out_ = {"advInstances": d[0], "rpaOffload": bool(d[1]), "scanResults": struct.unpack_from("<H", d, 2)[0],
+                "irkList": d[4], "filtering": bool(d[5]), "filters": d[6], "energyInfo": bool(d[7]),
+                "version": struct.unpack_from("<H", d, 8)[0]}
+        if len(d) >= 15:
+            out_.update(advTracked=struct.unpack_from("<H", d, 10)[0], extendedScan=bool(d[12]),
+                        debugLogging=bool(d[13]), addressGeneration=bool(d[14]))
+        if len(d) >= 20:
+            out_["a2dpOffload"] = struct.unpack_from("<I", d, 15)[0]
+            out_["qualityReport"] = bool(d[19])
+        if len(d) >= 24:
+            out_["dynamicAudioBuffer"] = struct.unpack_from("<I", d, 20)[0]
+        return out_
+
+    maker = out.get("version", {}).get("manufacturer") if isinstance(out.get("version"), dict) else None
+    if maker == "Intel":
+        tryit("intel", intel)
+    elif maker == "Realtek":
+        tryit("realtek", realtek)
+        # the kernel reads these itself on Realtek (AOSP extension v1.00)
+        tryit("aosp", aosp)
+    le_feat = out.get("features", {}).get("le", []) if isinstance(out.get("features"), dict) else []
+
+    def le_more():
+        d = {}
+        d["maxAdvData"] = struct.unpack_from("<H", m.hci(0x203A, index=index))[0]
+        d["periodicList"] = m.hci(0x204A, index=index)[0]
+        o, t = struct.unpack_from("<HH", m.hci(0x2023, index=index))
+        d["suggestedData"] = {"octets": o, "time": t}
+        if any(f in le_feat for f in ("Connected isochronous stream (central)", "Isochronous broadcaster", "Synchronized receiver")):
+            le_len, le_n, iso_len, iso_n = struct.unpack_from("<HBHB", m.hci(0x2060, index=index))
+            d["iso"] = {"aclLength": le_len, "aclPackets": le_n, "isoLength": iso_len, "isoPackets": iso_n}
+        if "Antenna switching during CTE reception (AoA)" in le_feat or "Antenna switching during CTE transmission (AoD)" in le_feat:
+            a = m.hci(0x2058, index=index)
+            d["antenna"] = {"rates": bits(a[0], ["AoD 1 µs transmit", "AoD 1 µs sample", "AoA 1 µs switch and sample"]),
+                            "antennae": a[1], "patternLength": a[2], "cteLength": a[3] * 8}
+        return d
+    tryit("leMore", le_more)
+
+    def codecs2():
+        d = m.hci(0x100D, index=index)
+        n, i, std = d[0], 1, []
+        for _ in range(n):
+            std.append({"codec": CODECS.get(d[i], f"0x{d[i]:02x}"), "transports": bits(d[i + 1], TRANSPORTS)})
+            i += 2
+        return std
+    tryit("codecsV2", codecs2)
     return out
 
 
-def link_reads(m, conn, index=0):
+def link_reads(m, conn, index=0, power_control=False):
     """One connection, by its handle: the radio's view of the link."""
     h = struct.pack("<H", conn["handle"])
     out = {}
@@ -498,9 +582,100 @@ def link_reads(m, conn, index=0):
         q("rssi", lambda: struct.unpack_from("<b", m.hci(0x1405, h, index=index), 2)[0])
         q("phy", lambda: (lambda d: {"tx": ["", "1M", "2M", "Coded"][d[2]], "rx": ["", "1M", "2M", "Coded"][d[3]]})(m.hci(0x2030, h, index=index)))
         q("leMap", lambda: m.hci(0x2015, h, index=index)[2:7].hex())
+        if power_control:
+            # LE Enhanced Read Transmit Power Level for the PHY in use (Coded: S=8)
+            phy = {"1M": 1, "2M": 2, "Coded": 3}.get((out.get("phy") or {}).get("tx"), 1)
+            q("txPowerLe", lambda: (lambda d: {"phy": d[2], "now": struct.unpack_from("<b", d, 3)[0],
+                                               "max": struct.unpack_from("<b", d, 4)[0]})(m.hci(0x2076, h + bytes([phy]), index=index)))
         q("keySize", lambda: m.hci(0x1408, h, index=index)[2])
         q("authPayloadTimeout", lambda: struct.unpack_from("<H", m.hci(0x0C7B, h, index=index), 2)[0])
     return out
+
+
+# ── quality reports (AOSP Bluetooth Quality Report through mgmt 0x0031) ─────
+BQR_PACKETS = {0x01: "ID", 0x02: "NULL", 0x03: "POLL", 0x04: "FHS", 0x05: "HV1", 0x06: "HV2", 0x07: "HV3", 0x08: "DV",
+               0x09: "EV3", 0x0A: "EV4", 0x0B: "EV5", 0x0C: "2-EV3", 0x0D: "2-EV5", 0x0E: "3-EV3", 0x0F: "3-EV5",
+               0x10: "DM1", 0x11: "DH1", 0x12: "DM3", 0x13: "DH3", 0x14: "DM5", 0x15: "DH5", 0x16: "AUX1",
+               0x17: "2-DH1", 0x18: "2-DH3", 0x19: "2-DH5", 0x1A: "3-DH1", 0x1B: "3-DH3", 0x1C: "3-DH5",
+               0x1D: "LE 1M", 0x1E: "LE 2M", 0x1F: "LE Coded"}
+BQR_KINDS = {0x01: "monitor", 0x02: "approaching LSTO", 0x03: "A2DP choppy", 0x04: "SCO choppy",
+             0x05: "root inflammation", 0x07: "LMP/LL trace", 0x08: "BT scheduling trace", 0x09: "controller debug"}
+
+
+def quality_report(data):
+    """mgmt Quality Report (spec 0 = AOSP): the link quality event of the
+    Android HCI requirements, decoded; other kinds come back raw."""
+    if len(data) < 3:
+        return None
+    spec, n = data[0], struct.unpack_from("<H", data, 1)[0]
+    d = data[3:3 + n]
+    if spec != 0 or len(d) < 1:
+        return {"spec": spec, "raw": d.hex()}
+    # the vendor event's sub code (0x58) leads when the kernel passes it whole
+    if d[0] == 0x58 and len(d) > 1 and d[1] in BQR_KINDS:
+        d = d[1:]
+    kind = d[0]
+    out = {"kind": BQR_KINDS.get(kind, f"0x{kind:02x}")}
+    if kind in (1, 2, 3, 4) and len(d) >= 48:
+        (pt, handle, role, tx, rssi, snr, unused, unideal, lsto, clk, retx, norx, nak, last_ack, flow_off,
+         last_flow_on, overflow, underflow) = struct.unpack_from("<BHBbbbBBHIIIIIIIII", d, 1)
+        out.update(packet=BQR_PACKETS.get(pt, f"0x{pt:02x}"), handle=handle & 0x0FFF, role="peripheral" if role else "central",
+                   txPower=tx, rssi=rssi, snr=snr, unusedChannels=unused, unidealChannels=unideal,
+                   supervisionTimeout=lsto, retransmissions=retx, noRx=norx, nak=nak, flowOff=flow_off,
+                   overflow=overflow, underflow=underflow)
+    else:
+        out["raw"] = d[1:].hex()
+    return out
+
+
+# ── LE power control (LE meta events seen on the monitor channel) ────────────
+PHY_NAMES = {1: "1M", 2: "2M", 3: "Coded S=8", 4: "Coded S=2"}
+
+
+def le_meta(sub, p):
+    """Path Loss Threshold (0x20) and Transmit Power Reporting (0x21)."""
+    if sub == 0x20 and len(p) >= 4:
+        h, loss, zone = struct.unpack_from("<HBB", p)
+        return {"kind": "path-loss", "handle": h & 0x0FFF, "pathLoss": None if loss == 0xFF else loss,
+                "zone": ["low", "middle", "high"][zone] if zone < 3 else zone}
+    if sub == 0x21 and len(p) >= 8:
+        st, h, reason, phy, level, flags, delta = struct.unpack_from("<BHBBbBb", p)
+        if st:
+            return {"kind": "tx-power", "handle": h & 0x0FFF, "error": st}
+        return {"kind": "tx-power", "handle": h & 0x0FFF, "who": ["local", "remote", "remote"][reason] if reason < 3 else reason,
+                "read": reason == 2, "phy": PHY_NAMES.get(phy, phy), "level": None if level == 127 else level,
+                "atMin": bool(flags & 1), "atMax": bool(flags & 2), "delta": None if delta == 127 else delta}
+    return None
+
+
+class Monitor:
+    """HCI_CHANNEL_MONITOR (root): every command and event of every adapter,
+    as btmon sees them. Used for the LE events the kernel does not pass on
+    and to learn the LE event mask the kernel sets at power on."""
+
+    def __init__(self):
+        self.sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_RAW | socket.SOCK_CLOEXEC, socket.BTPROTO_HCI)
+        self.sock.bind((HCI_DEV_NONE, CHANNEL_MONITOR))
+
+    def fileno(self):
+        return self.sock.fileno()
+
+    def close(self):
+        self.sock.close()
+
+    def read(self):
+        """(opcode, index, data) of one monitor packet."""
+        data = self.sock.recv(65536)
+        if len(data) < 6:
+            return None
+        op, index, n = struct.unpack_from("<HHH", data)
+        return op, index, data[6:6 + n]
+
+
+MON_COMMAND, MON_EVENT = 2, 3
+# LE event mask bits the kernel leaves off: Path Loss Threshold (31) and
+# Transmit Power Reporting (32)
+LE_POWER_BITS = (1 << 31) | (1 << 32)
 
 
 # ── debugfs ──────────────────────────────────────────────────────────────────
@@ -519,6 +694,13 @@ DEBUG_KNOBS = {
 DEBUG_LISTS = ["device_list", "resolv_list", "white_list", "blocked_keys", "hardware_info", "hardware_error",
                "random_address", "static_address", "identity", "uuids", "white_list_size", "resolv_list_size",
                "use_debug_keys", "ssp_debug_mode", "sc_only_mode"]
+
+
+def debugfs_text(name, index=0):
+    try:
+        return (DEBUGFS / f"hci{index}" / name).read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def debugfs_read(dev="hci0"):

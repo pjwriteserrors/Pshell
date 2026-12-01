@@ -723,6 +723,43 @@ Scope {
 		}
 	}
 
+	// the touchpad: `touchpad open`, `touchpad on|off|toggle|click`, `touchpad power on|off|toggle`,
+	// `touchpad calibrate`, `touchpad read`, `touchpad state`
+	IpcHandler {
+		target: "touchpad"
+		enabled: Plugins.on("touchpad")
+
+		function open(): void {
+			NiriSettings.page = "touchpad";
+			Popups.withFocusedScreen(screen => Popups.openModal("niri", screen));
+		}
+		function on(): void {
+			Touchpad.setSurface("on");
+		}
+		function off(): void {
+			Touchpad.setSurface("off");
+		}
+		function click(): void {
+			Touchpad.setSurface("click");
+		}
+		function toggle(): void {
+			Touchpad.toggle();
+		}
+		function power(how: string): void {
+			Touchpad.set("latency", (how === "toggle" ? !Touchpad.lowPower : how === "on") ? "low" : "normal");
+		}
+		function calibrate(): void {
+			Touchpad.calibrate();
+		}
+		function read(): void {
+			Touchpad.refresh();
+		}
+		function state(): string {
+			Touchpad.send({ op: "state" });
+			return JSON.stringify({ online: Touchpad.online, access: Touchpad.access, wanted: Touchpad.wanted, hardware: Touchpad.hwState, wakeup: Touchpad.wakeup, rules: Touchpad.rules.length, daemon: Touchpad.daemonState });
+		}
+	}
+
 	// the Audient EVO4: `evo4 open`, `evo4 phantom 1|2 on|off|toggle`, `evo4 mute 1|2 on|off|toggle`,
 	// `evo4 output mute|unmute|toggle`, `evo4 read`, `evo4 state`
 	IpcHandler {

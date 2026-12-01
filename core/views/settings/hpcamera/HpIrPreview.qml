@@ -4,14 +4,17 @@ import qs.style.widgets
 import qs.core.services
 
 // The IR camera's picture, live: a lit frame, a dark one, or lit minus dark
-// (only what the emitter lights); a found face outlined.
+// (only what the emitter lights); a found face outlined, the spot its
+// exposure aims at (HP 5MP Camera) drawn – while `aiming`, a click puts it there.
 Item {
 	id: root
 
+	property bool aiming: false
 	readonly property var frame: HpCamera.irFrame
 	readonly property bool live: !!root.frame && HpCamera.irState.streaming === true
+	readonly property var irSize: HpCamera.device.irSize ?? [16, 9]
 
-	implicitHeight: width * 9 / 16
+	implicitHeight: width * root.irSize[1] / root.irSize[0]
 
 	Rectangle {
 		anchors.fill: parent
@@ -46,6 +49,28 @@ Item {
 			radius: width / 3
 		}
 
+		// the IR exposure's spot
+		Rectangle {
+			readonly property var s: HpCamera.irSpot
+			visible: !!s && (HpCamera.shown("irroi", "auto", 1) & 1) === 1
+			x: s ? s[0] * parent.width : 0
+			y: s ? s[1] * parent.height : 0
+			width: s ? s[2] * parent.width : 0
+			height: s ? s[3] * parent.height : 0
+			color: "transparent"
+			border.width: 1.5
+			border.color: Theme.text
+			radius: 6
+			opacity: root.aiming ? 0.95 : 0.55
+
+			Glyph {
+				anchors.centerIn: parent
+				icon: "camera_iris"
+				size: 16
+				color: Theme.text
+			}
+		}
+
 		StyledText {
 			anchors.right: parent.right
 			anchors.bottom: parent.bottom
@@ -75,5 +100,18 @@ Item {
 				: "Starting …"
 			tone: Theme.textMuted
 		}
+	}
+
+	MouseArea {
+		anchors.fill: parent
+		enabled: root.live && root.aiming
+		cursorShape: Qt.CrossCursor
+		// a quarter of the picture around the click; a double click: all of it
+		onPressed: mouse => {
+			const fx = mouse.x / width;
+			const fy = mouse.y / height;
+			HpCamera.setIrSpot(Math.max(0, Math.min(0.75, fx - 0.125)), Math.max(0, Math.min(0.75, fy - 0.125)), 0.25, 0.25);
+		}
+		onDoubleClicked: HpCamera.setIrSpot(null)
 	}
 }

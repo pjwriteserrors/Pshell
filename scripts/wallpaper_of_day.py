@@ -998,6 +998,67 @@ def model_files(progress) -> Path:
     return UPSCALE_MODELS
 
 
+# Real-ESRGAN picks its tile size from the memory the card reports; on an
+# integrated Radeon (Renoir/Barcelo) one tile then takes longer than the
+# driver allows, the GPU context is lost ("vkQueueSubmit failed -4") and the
+# program still exits 0 with an all-black picture. Smaller tiles work, so a
+# lost card means trying again smaller; the size that worked is kept next to
+# the program, where the viewer's upscaling reads it too.
+UPSCALE_TILE = UPSCALE_DIR / "tile"
+UPSCALE_TILES = (128, 64, 32)
+GPU_LOST = re.compile(r"vkQueueSubmit failed|vkWaitForFences failed|device lost|VK_ERROR_DEVICE_LOST", re.I)
+
+
+def remembered_tile() -> int:
+    try:
+        return max(0, int(UPSCALE_TILE.read_text().strip()))
+    except (OSError, ValueError):
+        return 0
+
+
+def esrgan_tiles() -> list[int]:
+    """The tile sizes to try, the one that worked last first (0: Real-ESRGAN's own)."""
+    first = remembered_tile()
+    return [first] + [tile for tile in UPSCALE_TILES if not first or tile < first]
+
+
+def remember_tile(tile: int) -> None:
+    if tile != remembered_tile():
+        UPSCALE_TILE.parent.mkdir(parents=True, exist_ok=True)
+        UPSCALE_TILE.write_text(f"{tile}\n")
+
+
+def run_esrgan(args: list[str], done) -> tuple[int, list[str], bool]:
+    """Exit code, the last lines it said and whether the card was lost."""
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    tail: list[str] = []
+    lost = False
+    buffer = b""
+    while chunk := process.stdout.read1(4096):  # type: ignore[union-attr]
+        buffer += chunk
+        *lines, buffer = re.split(rb"[\r\n]", buffer)
+        for line in lines:
+            text = line.decode("utf-8", "replace").strip()
+            match = re.match(r"([\d.]+)%", text)
+            if match:
+                done(float(match.group(1)) / 100)
+            elif text:
+                lost = lost or bool(GPU_LOST.search(text))
+                tail = (tail + [text])[-3:]
+    return process.wait(), tail, lost
+
+
+def all_black(picture: Path, given: Path) -> bool:
+    """Whether Real-ESRGAN gave back black for a picture that is not."""
+    from PIL import Image
+
+    with Image.open(picture) as image:
+        if any(high for _, high in image.convert("RGB").getextrema()):
+            return False
+    with Image.open(given) as image:
+        return any(high for _, high in image.convert("RGB").getextrema())
+
+
 def radeon() -> tuple[str, str]:
     """The Vulkan index and name of the Radeon (ncnn counts devices as
     vulkaninfo does), else of the first card; ("", "") when unknown."""
@@ -1086,22 +1147,23 @@ def upscale(provider: str, progress=say) -> dict[str, object]:
             args = [program, "-i", str(given), "-o", str(raw), "-n", UPSCALE_MODEL, "-s", "4", "-m", str(models)]
             if index:
                 args += ["-g", index]
-            progress(0.27, f"Upscaling on the {card}" if card else "Upscaling")
-            process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-            tail: list[str] = []
-            buffer = b""
-            while chunk := process.stdout.read1(4096):  # type: ignore[union-attr]
-                buffer += chunk
-                *lines, buffer = re.split(rb"[\r\n]", buffer)
-                for line in lines:
-                    text = line.decode("utf-8", "replace").strip()
-                    match = re.match(r"([\d.]+)%", text)
-                    if match:
-                        progress(0.27 + 0.6 * float(match.group(1)) / 100, f"Upscaling on the {card}" if card else "Upscaling")
-                    elif text:
-                        tail = (tail + [text])[-3:]
-            if process.wait() != 0 or not raw.is_file():
-                raise RuntimeError("Real-ESRGAN did not work: " + (tail[-1] if tail else "it stopped"))
+            label = f"Upscaling on the {card}" if card else "Upscaling"
+            for attempt, tile in enumerate(esrgan_tiles()):
+                if attempt:
+                    label = f"Upscaling on the {card} in smaller pieces" if card else "Upscaling in smaller pieces"
+                progress(0.27, label)
+                raw.unlink(missing_ok=True)
+                code, tail, lost = run_esrgan(
+                    args + (["-t", str(tile)] if tile else []), lambda done: progress(0.27 + 0.6 * done, label)
+                )
+                if lost or (code == 0 and raw.is_file() and all_black(raw, given)):
+                    continue
+                if code != 0 or not raw.is_file():
+                    raise RuntimeError("Real-ESRGAN did not work: " + (tail[-1] if tail else "it stopped"))
+                remember_tile(tile)
+                break
+            else:
+                raise RuntimeError("Real-ESRGAN did not work: the graphics card gave up even in small pieces")
             progress(0.9, "Saving")
             with Image.open(raw) as image:
                 image = image.convert("RGB")

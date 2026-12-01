@@ -28,7 +28,9 @@ import core  # noqa: E402
 TARGET = Path("/usr/local/lib/pshell/btadapter")
 RULE = Path("/etc/polkit-1/rules.d/49-pshell-btadapter.rules")
 UDEV = Path("/etc/udev/rules.d/70-pshell-btadapter.rules")
-INDEX = 0
+STATE = Path("/var/lib/pshell/btadapter")
+COREDUMPS = Path("/sys/class/devcoredump")
+INDEX = 0          # set from each request (the adapter may come back as hci1)
 
 # keys the page may set in BlueZ's files: file → section → key → kind
 CONF = {
@@ -80,9 +82,20 @@ def write_file(path, text, mode=0o644):
     os.replace(tmp, path)
 
 
+def kernel_release():
+    return os.uname().release
+
+
 class Root:
     def __init__(self):
         self.m = core.Mgmt()
+        try:
+            self.mon = core.Monitor()
+        except OSError:
+            self.mon = None
+        self.le_masks = self.load_masks()
+        self.power_wanted = {}     # index → handles with path loss / power reporting on
+        self.le_features = {}
         self.bredr_had = ["ssp", "secure-conn"]
         self.afh_sent = {}
         # reading these switches the socket's event groups on in the kernel
@@ -113,7 +126,7 @@ class Root:
         q("caps", lambda: m.caps(INDEX))
         q("adv", lambda: m.adv_features(INDEX))
         q("monitor", lambda: m.monitor_features(INDEX))
-        q("debugfs", core.debugfs_read)
+        q("debugfs", lambda: core.debugfs_read(f"hci{INDEX}"))
         q("conf", lambda: {n: core.conf_read(n) for n in CONF})
         q("modprobe", core.modprobe_read)
         q("udev", lambda: UDEV.read_text() if UDEV.exists() else "")
@@ -135,7 +148,7 @@ class Root:
                 if h:
                     link.update({"handle": h["handle"], "link": h["link"], "encrypted": h["encrypted"],
                                  "authenticated": h["authenticated"], "central": h["central"]})
-                    link["radio"] = core.link_reads(m, h, INDEX)
+                    link["radio"] = core.link_reads(m, h, INDEX, power_control=self.can_power_control())
                 links.append(link)
         except (core.MgmtError, OSError) as e:
             out["linksError"] = str(e)
@@ -157,8 +170,144 @@ class Root:
 
     def static(self, msg):
         r = core.static_reads(self.m, INDEX)
+        if isinstance(r.get("features"), dict):
+            self.le_features[INDEX] = r["features"].get("le", [])
+        r["leMaskKnown"] = self.mask_key() in self.le_masks
         self.flush()
         return r
+
+    def can_power_control(self):
+        if INDEX not in self.le_features:
+            try:
+                self.le_features[INDEX] = core.feature_names(self.m.hci(0x2003, index=INDEX)[:8], core.LE)
+            except (core.MgmtError, OSError):
+                self.le_features[INDEX] = []
+        return "LE power control request" in self.le_features[INDEX]
+
+    # ── LE power control ─────────────────────────────────────────────────────
+    # The kernel leaves the LE event mask's path loss and transmit power
+    # bits off and has no read for the mask. The helper learns the mask the
+    # kernel sends at power on (monitor channel), keeps it per adapter,
+    # firmware and kernel, and sends it again with the two bits added.
+    def mask_key(self):
+        try:
+            info = self.m.info(INDEX)
+            d = self.m.hci(0x1001, index=INDEX)
+            hv, hr, lv, man, ls = struct.unpack_from("<BHBHH", d)
+            return f"{info['address']}|{hr:04x}{ls:04x}|{kernel_release()}"
+        except (core.MgmtError, OSError, struct.error):
+            return ""
+
+    def load_masks(self):
+        try:
+            return json.loads((STATE / "le-event-mask.json").read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def save_mask(self, index, params):
+        global INDEX
+        was, INDEX = INDEX, index
+        key = self.mask_key()
+        INDEX = was
+        if not key or self.le_masks.get(key) == params.hex():
+            return
+        self.le_masks[key] = params.hex()
+        STATE.mkdir(parents=True, exist_ok=True)
+        os.chmod(STATE, 0o700)
+        write_file(STATE / "le-event-mask.json", json.dumps(self.le_masks, indent=1) + "\n", 0o600)
+        emit({"event": "le-mask", "index": index, "known": True})
+
+    def le_mask(self, on):
+        base = self.le_masks.get(self.mask_key())
+        if base is None:
+            raise ValueError("the LE event mask is not known yet: switch the radio off and on once")
+        v = int.from_bytes(bytes.fromhex(base), "little")
+        v = v | core.LE_POWER_BITS if on else v & ~core.LE_POWER_BITS
+        self.m.hci(0x2001, v.to_bytes(8, "little"), index=INDEX)
+
+    def power_report(self, msg):
+        """Path loss and transmit power reporting for one LE link."""
+        if not self.can_power_control():
+            raise ValueError("no LE power control")
+        h = int(msg["handle"])
+        if not 0 <= h <= 0x0EFF:
+            raise ValueError("handle")
+        hb = struct.pack("<H", h)
+        on = bool(msg.get("on"))
+        wanted = self.power_wanted.setdefault(INDEX, set())
+        if on:
+            self.le_mask(True)
+            # thresholds in dB with their hysteresis; zone changes are reported
+            hi, lo = int(msg.get("high", 75)), int(msg.get("low", 55))
+            hys = int(msg.get("hysteresis", 4))
+            if not (0 <= lo < hi <= 0xFE and 0 <= hys <= 20):
+                raise ValueError("thresholds")
+            if "Path loss monitoring" in self.le_features.get(INDEX, []):
+                self.m.hci(0x2078, hb + bytes([hi, hys, lo, hys]) + struct.pack("<H", 8), index=INDEX)
+                self.m.hci(0x2079, hb + b"\x01", index=INDEX)
+            self.m.hci(0x207A, hb + b"\x01\x01", index=INDEX)
+            wanted.add(h)
+        else:
+            for op, args in ((0x2079, b"\x00"), (0x207A, b"\x00\x00")):
+                try:
+                    self.m.hci(op, hb + args, index=INDEX)
+                except core.MgmtError:
+                    pass
+            wanted.discard(h)
+            if not wanted:
+                self.le_mask(False)
+        return sorted(wanted)
+
+    def remote_power(self, msg):
+        """LE Read Remote Transmit Power Level: the answer comes as an event."""
+        h = int(msg["handle"])
+        phy = int(msg.get("phy", 1))
+        if not (0 <= h <= 0x0EFF and phy in (1, 2, 3, 4)):
+            raise ValueError("handle or PHY")
+        try:
+            self.m.hci(0x2077, struct.pack("<H", h) + bytes([phy]), event=0x0F, index=INDEX)
+        except core.MgmtError:
+            # Command Status carries no return parameters; the kernel may
+            # still call it a failure – the event decides
+            pass
+        return True
+
+    # ── firmware crash dumps (devcoredump) ───────────────────────────────────
+    def own_dumps(self):
+        """The crash dumps of Bluetooth controllers (their failing device is an
+        hci node, which may be gone since: a hang resets the adapter)."""
+        out = []
+        try:
+            entries = list(COREDUMPS.iterdir())
+        except OSError:
+            return out
+        for d in entries:
+            if not d.name.startswith("devcd"):
+                continue
+            try:
+                failing = os.path.realpath(d / "failing_device")
+                st = (d / "data").stat()
+            except OSError:
+                continue
+            if "bluetooth" not in failing.split("/"):
+                continue
+            out.append({"name": d.name, "device": failing.rsplit("/", 1)[-1], "time": st.st_mtime})
+        return sorted(out, key=lambda x: x["time"])
+
+    def coredumps(self, msg):
+        return self.own_dumps()
+
+    def coredump(self, msg):
+        name = str(msg.get("name", ""))
+        if not core.re.fullmatch(r"devcd\d+", name) or name not in [d["name"] for d in self.own_dumps()]:
+            raise ValueError("no such crash dump")
+        path = COREDUMPS / name / "data"
+        if msg.get("action") == "discard":
+            path.write_text("0")
+            return self.own_dumps()
+        import base64
+        data = path.read_bytes()[:32 << 20]
+        return {"name": name, "size": len(data), "data": base64.b64encode(data).decode()}
 
     # ── writes ───────────────────────────────────────────────────────────────
     def powered(self):
@@ -337,7 +486,7 @@ class Root:
 
     def link(self, msg):
         # the kernel sends Write Default Link Policy itself; bits the
-        # controller lacks (the AX201 has no hold or park) come back EINVAL
+        # controller lacks (the Intel AX201 has no hold or park) come back EINVAL
         if msg.get("central") is not None:
             core.set_dev_opt(core.HCISETLINKMODE, 0x8000 | (0x0001 if msg["central"] else 0), INDEX)
         if msg.get("policy") is not None:
@@ -356,8 +505,8 @@ class Root:
         return self.m.device_flags(msg["address"], int(msg.get("type", 0)), INDEX)
 
     def debugfs(self, msg):
-        core.debugfs_write(msg["key"], msg["value"])
-        return core.debugfs_read()
+        core.debugfs_write(msg["key"], msg["value"], f"hci{INDEX}")
+        return core.debugfs_read(f"hci{INDEX}")
 
     def conf_one(self, name, section, key, value):
         kind = CONF.get(name, {}).get(section, {}).get(key)
@@ -411,7 +560,7 @@ class Root:
         return {"modprobe": core.modprobe_read(), "params": core.module_params()}
 
     def usb_power(self, msg):
-        usb = core.hci_usb()
+        usb = core.hci_usb(f"hci{INDEX}")
         if not usb:
             raise ValueError("no adapter")
         p = Path(usb["path"])
@@ -422,7 +571,7 @@ class Root:
             (p / "power/autosuspend_delay_ms").write_text(str(max(0, min(60000, int(msg["delay"])))))
         if msg.get("wakeup") is not None:
             (p / "power/wakeup").write_text("enabled" if msg["wakeup"] else "disabled")
-        u = core.hci_usb()
+        u = core.hci_usb(f"hci{INDEX}")
         rule = (f'ACTION=="add", SUBSYSTEM=="usb", ATTR{{idVendor}}=="{vid}", ATTR{{idProduct}}=="{pid}", '
                 f'ATTR{{power/control}}="{u["control"]}", ATTR{{power/autosuspend_delay_ms}}="{u["autosuspendDelay"]}", '
                 f'ATTR{{power/wakeup}}="{u["wakeup"]}"\n')
@@ -435,7 +584,7 @@ class Root:
         return True
 
     def reset_adapter(self, msg):
-        usb = core.hci_usb()
+        usb = core.hci_usb(f"hci{INDEX}")
         if not usb or not usb["interface"]:
             raise ValueError("no adapter")
         drv = Path("/sys/bus/usb/drivers/btusb")
@@ -444,6 +593,27 @@ class Root:
         time.sleep(0.5)
         (drv / "bind").write_text(usb["interface"])
         return True
+
+    def on_monitor(self):
+        try:
+            got = self.mon.read()
+        except OSError:
+            return
+        if not got:
+            return
+        op, index, data = got
+        if op == core.MON_COMMAND and len(data) >= 11 and struct.unpack_from("<H", data)[0] == 0x2001:
+            mask = int.from_bytes(data[3:11], "little")
+            # ours carry the two power bits; the kernel's never do
+            if not mask & core.LE_POWER_BITS:
+                self.save_mask(index, data[3:11])
+                if self.power_wanted.get(index):
+                    emit({"event": "le-power", "index": index, "kind": "reset"})
+                    self.power_wanted[index] = set()
+        elif op == core.MON_EVENT and len(data) >= 3 and data[0] == 0x3E:
+            ev = core.le_meta(data[2], data[3:2 + data[1]])
+            if ev:
+                emit(dict(ev, event="le-power", index=index))
 
     def flush(self):
         while self.m.events:
@@ -454,7 +624,8 @@ class Root:
            "exp": exp, "address": address, "appearance": appearance, "class": dev_class, "device-id": device_id,
            "afh": afh, "link": link, "device-flags": device_flags, "debugfs": debugfs, "conf": conf,
            "modprobe": modprobe, "usb-power": usb_power, "restart-bluetooth": restart_bluetooth,
-           "reset-adapter": reset_adapter}
+           "reset-adapter": reset_adapter, "power-report": power_report, "remote-power": remote_power,
+           "coredumps": coredumps, "coredump": coredump}
 
     def handle(self, line):
         try:
@@ -462,6 +633,10 @@ class Root:
         except ValueError:
             return
         rid = msg.get("id")
+        global INDEX
+        idx = msg.get("index", INDEX)
+        if isinstance(idx, int) and 0 <= idx < 64:
+            INDEX = idx
         fn = self.OPS.get(msg.get("op"))
         if fn is None:
             emit({"id": rid, "ok": False, "error": "unknown op"})
@@ -478,7 +653,10 @@ class Root:
         buf = b""
         stdin = sys.stdin.buffer.raw if hasattr(sys.stdin.buffer, "raw") else sys.stdin.buffer
         while True:
-            r, _, _ = select.select([stdin, self.m.sock], [], [], 30)
+            socks = [stdin, self.m.sock] + ([self.mon.sock] if self.mon else [])
+            r, _, _ = select.select(socks, [], [], 30)
+            if self.mon and self.mon.sock in r:
+                self.on_monitor()
             if self.m.sock in r:
                 got = self.m.read_event(0)
                 if got:

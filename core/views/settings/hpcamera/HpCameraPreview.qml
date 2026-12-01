@@ -15,14 +15,10 @@ Item {
 	readonly property bool live: !!root.frame && HpCamera.streamState.streaming === true
 	readonly property bool mirror: HpCamera.view.mirror
 	// the exposure's spot in fractions, null while it is the whole picture
-	readonly property var spot: {
-		const r = HpCamera.shown("roi", "rect", null);
-		const max = HpCamera.roi?.max;
-		if (!r || !max || (r[0] <= 0 && r[1] <= 0 && r[2] >= max[2] && r[3] >= max[3])) return null;
-		return [r[0] / max[2], r[1] / max[3], r[2] / max[2], r[3] / max[3]];
-	}
+	readonly property var spot: HpCamera.spot
+	readonly property var streamSize: HpCamera.device.streamSize ?? [16, 9]
 
-	implicitHeight: width * 9 / 16
+	implicitHeight: width * root.streamSize[1] / root.streamSize[0]
 
 	Rectangle {
 		anchors.fill: parent
@@ -133,6 +129,33 @@ Item {
 				: HpCamera.busyElsewhere ? `In use by ${(HpCamera.streamState.busyBy ?? []).join(", ")}`
 				: (HpCamera.previewOn ? "Starting …" : "")
 			tone: Theme.textMuted
+		}
+	}
+
+	// the shutter closed (HP 5MP Camera): the camera sends a stand-in picture, not the room
+	Rectangle {
+		anchors.fill: parent
+		visible: root.live && HpCamera.streamState.shutter === true
+		radius: 12
+		color: Theme.layer2
+		opacity: 0.92
+
+		Column {
+			anchors.centerIn: parent
+			spacing: 8
+
+			Glyph {
+				anchors.horizontalCenter: parent.horizontalCenter
+				icon: "eye_off_outline"
+				size: 34
+				color: Theme.textMuted
+			}
+
+			StyledText {
+				anchors.horizontalCenter: parent.horizontalCenter
+				text: "The shutter is closed"
+				tone: Theme.textMuted
+			}
 		}
 	}
 

@@ -49,10 +49,14 @@ Item {
 	}
 
 	onScale_Changed: canvas.requestPaint()
-	onShiftChanged: canvas.requestPaint()
+	// the slide only moves the drawing; the pointer mark and the draw-in need it redrawn
+	onShiftChanged: if (root.pointer >= 0 || root.reveal < 1) canvas.requestPaint()
 	onRevealChanged: canvas.requestPaint()
 	onPointerChanged: canvas.requestPaint()
-	onColorsChanged: canvas.requestPaint()
+	onColorsChanged: {
+		canvas.requestPaint();
+		guideCanvas.requestPaint();
+	}
 	onWidthChanged: canvas.requestPaint()
 	onHeightChanged: canvas.requestPaint()
 	Component.onCompleted: drawIn.restart()
@@ -114,7 +118,7 @@ Item {
 			required property real modelData
 
 			x: 6
-			y: canvas.y + canvas.height * (1 - modelData) + 2
+			y: plot.y + plot.height * (1 - modelData) + 2
 			text: root.format(root.scale_ * modelData)
 			font.pixelSize: Theme.size.tiny
 			tone: Theme.textSubtle
@@ -122,12 +126,19 @@ Item {
 		}
 	}
 
+	// the guides stay put while the curves slide under them
 	Canvas {
-		id: canvas
+		id: guideCanvas
 
-		anchors.fill: parent
-		anchors.topMargin: root.guides ? 4 : 1
+		anchors.fill: plot
+		property color tone: Theme.outline
+
+		visible: root.guides
 		renderStrategy: Canvas.Cooperative
+		onToneChanged: requestPaint()
+		onWidthChanged: requestPaint()
+		onHeightChanged: requestPaint()
+		onVisibleChanged: requestPaint()
 
 		onPaint: {
 			const ctx = getContext("2d");
@@ -135,82 +146,108 @@ Item {
 			const w = width;
 			const h = height;
 			if (w <= 0 || h <= 0) return;
-			if (root.guides) {
-				ctx.strokeStyle = Theme.outline;
-				ctx.lineWidth = 1;
-				ctx.setLineDash([3, 4]);
-				for (const level of [0.5, 1]) {
-					const y = Math.round(h * (1 - level)) + 0.5;
-					ctx.beginPath();
-					ctx.moveTo(0, y);
-					ctx.lineTo(w, y);
-					ctx.stroke();
-				}
-				ctx.setLineDash([]);
-			}
-			const step = w / Math.max(1, root.span - 1);
-			const top = Math.max(1e-9, root.scale_);
-			const reveal = root.reveal;
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(0, 0, w * reveal, h);
-			ctx.clip();
-			const list = root.series ?? [];
-			for (let s = list.length - 1; s >= 0; s -= 1) {
-				const head = root.shift > 0 ? root.heads[s] : undefined;
-				const values = head !== undefined ? [head].concat(list[s] ?? []) : (list[s] ?? []);
-				if (values.length < 2) continue;
-				const color = root.colors[s] ?? root.colors[0] ?? Theme.primary;
-				const n = values.length;
-				// with the head one more point: it lands a step left of the line
-				const offset = (root.span - n + root.shift) * step;
-				const point = i => [offset + i * step, h - Math.max(0, Math.min(1, (Number(values[i]) || 0) / top)) * (h - root.lineWidth) - root.lineWidth / 2];
+			ctx.strokeStyle = tone;
+			ctx.lineWidth = 1;
+			ctx.setLineDash([3, 4]);
+			for (const level of [0.5, 1]) {
+				const y = Math.round(h * (1 - level)) + 0.5;
 				ctx.beginPath();
-				const first = point(0);
-				ctx.moveTo(first[0], first[1]);
-				for (let i = 1; i < n; i += 1) {
-					const prev = point(i - 1);
-					const cur = point(i);
-					const mid = (prev[0] + cur[0]) / 2;
-					ctx.bezierCurveTo(mid, prev[1], mid, cur[1], cur[0], cur[1]);
-				}
-				ctx.strokeStyle = color;
-				ctx.lineWidth = s === 0 ? root.lineWidth : Math.max(1.2, root.lineWidth - 0.5);
-				ctx.lineJoin = "round";
+				ctx.moveTo(0, y);
+				ctx.lineTo(w, y);
 				ctx.stroke();
-				if (root.fill && s === 0) {
-					const lastPoint = point(n - 1);
-					ctx.lineTo(lastPoint[0], h);
-					ctx.lineTo(first[0], h);
-					ctx.closePath();
-					const gradient = ctx.createLinearGradient(0, 0, 0, h);
-					gradient.addColorStop(0, Qt.alpha(color, 0.32));
-					gradient.addColorStop(1, Qt.alpha(color, 0.02));
-					ctx.fillStyle = gradient;
-					ctx.fill();
-				}
 			}
-			ctx.restore();
-			if (root.pointer >= 0 && list.length > 0) {
-				const values = list[0] ?? [];
-				const n = values.length;
-				const offset = (root.span - n + root.shift) * step;
-				const index = Math.round((root.pointer - offset) / step);
-				if (index >= 0 && index < n) {
-					const x = offset + index * step;
-					ctx.strokeStyle = Qt.alpha(Theme.text, 0.35);
-					ctx.lineWidth = 1;
+		}
+	}
+
+	// The curves are drawn once per sample, a step wider than the graph as
+	// at the start of the slide, and the slide only moves the drawing:
+	// repainting every frame kept the main thread busy.
+	Item {
+		id: plot
+
+		readonly property real step: plot.width / Math.max(1, root.span - 1)
+
+		anchors.fill: parent
+		anchors.topMargin: root.guides ? 4 : 1
+		clip: true
+
+		Canvas {
+			id: canvas
+
+			x: (root.shift - 1) * plot.step
+			width: plot.width + plot.step
+			height: plot.height
+			renderStrategy: Canvas.Cooperative
+
+			onPaint: {
+				const ctx = getContext("2d");
+				ctx.reset();
+				const w = plot.width;
+				const h = height;
+				if (w <= 0 || h <= 0) return;
+				const step = plot.step;
+				const top = Math.max(1e-9, root.scale_);
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(0, 0, w * root.reveal - x, h);
+				ctx.clip();
+				const list = root.series ?? [];
+				for (let s = list.length - 1; s >= 0; s -= 1) {
+					const head = root.heads[s];
+					const values = head !== undefined ? [head].concat(list[s] ?? []) : (list[s] ?? []);
+					if (values.length < 2) continue;
+					const color = root.colors[s] ?? root.colors[0] ?? Theme.primary;
+					const n = values.length;
+					// with the head one more point: it lands a step left of the line
+					const offset = (root.span - n + 1) * step;
+					const point = i => [offset + i * step, h - Math.max(0, Math.min(1, (Number(values[i]) || 0) / top)) * (h - root.lineWidth) - root.lineWidth / 2];
 					ctx.beginPath();
-					ctx.moveTo(Math.round(x) + 0.5, 0);
-					ctx.lineTo(Math.round(x) + 0.5, h);
+					const first = point(0);
+					ctx.moveTo(first[0], first[1]);
+					for (let i = 1; i < n; i += 1) {
+						const prev = point(i - 1);
+						const cur = point(i);
+						const mid = (prev[0] + cur[0]) / 2;
+						ctx.bezierCurveTo(mid, prev[1], mid, cur[1], cur[0], cur[1]);
+					}
+					ctx.strokeStyle = color;
+					ctx.lineWidth = s === 0 ? root.lineWidth : Math.max(1.2, root.lineWidth - 0.5);
+					ctx.lineJoin = "round";
 					ctx.stroke();
-					for (let s = 0; s < list.length; s += 1) {
-						const value = Number(list[s]?.[index]) || 0;
-						const y = h - Math.max(0, Math.min(1, value / top)) * (h - root.lineWidth) - root.lineWidth / 2;
-						ctx.fillStyle = root.colors[s] ?? root.colors[0];
-						ctx.beginPath();
-						ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+					if (root.fill && s === 0) {
+						const lastPoint = point(n - 1);
+						ctx.lineTo(lastPoint[0], h);
+						ctx.lineTo(first[0], h);
+						ctx.closePath();
+						const gradient = ctx.createLinearGradient(0, 0, 0, h);
+						gradient.addColorStop(0, Qt.alpha(color, 0.32));
+						gradient.addColorStop(1, Qt.alpha(color, 0.02));
+						ctx.fillStyle = gradient;
 						ctx.fill();
+					}
+				}
+				ctx.restore();
+				if (root.pointer >= 0 && list.length > 0) {
+					const values = list[0] ?? [];
+					const n = values.length;
+					const offset = (root.span - n + 1) * step;
+					const index = Math.round((root.pointer - x - offset) / step);
+					if (index >= 0 && index < n) {
+						const px = offset + index * step;
+						ctx.strokeStyle = Qt.alpha(Theme.text, 0.35);
+						ctx.lineWidth = 1;
+						ctx.beginPath();
+						ctx.moveTo(Math.round(px) + 0.5, 0);
+						ctx.lineTo(Math.round(px) + 0.5, h);
+						ctx.stroke();
+						for (let s = 0; s < list.length; s += 1) {
+							const value = Number(list[s]?.[index]) || 0;
+							const y = h - Math.max(0, Math.min(1, value / top)) * (h - root.lineWidth) - root.lineWidth / 2;
+							ctx.fillStyle = root.colors[s] ?? root.colors[0];
+							ctx.beginPath();
+							ctx.arc(px, y, 3.5, 0, Math.PI * 2);
+							ctx.fill();
+						}
 					}
 				}
 			}
@@ -228,7 +265,7 @@ Item {
 	// what the pointer reads off
 	Rectangle {
 		readonly property var values: root.series?.[0] ?? []
-		readonly property real step: canvas.width / Math.max(1, root.span - 1)
+		readonly property real step: plot.step
 		readonly property int index: Math.round((root.pointer - (root.span - values.length + root.shift) * step) / step)
 		readonly property bool shows: root.pointer >= 0 && index >= 0 && index < values.length
 
