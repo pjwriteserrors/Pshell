@@ -160,11 +160,20 @@ def ours(path: Path, source: Path = SOURCE) -> bool:
     return path.is_symlink() and path.resolve() == source.resolve()
 
 
+def drop_dangling(path: Path) -> None:
+    """A link to nowhere (a profile copied from another machine or home) serves
+    nothing: it goes, so that ours takes its place."""
+    if path.is_symlink() and not path.exists():
+        print(f"replacing dead link {path} → {path.readlink()}")
+        path.unlink()
+
+
 def link_companions(profile: Path) -> None:
     for name, source in COMPANIONS.items():
         link = profile / "chrome" / "CSS" / name
         if ours(link, source):
             continue
+        drop_dangling(link)
         if link.exists() or link.is_symlink():
             print(f"{link} exists and is not ours; leaving it alone", file=sys.stderr)
             continue
@@ -313,6 +322,7 @@ def install(profile: Path) -> bool:
     settle(profile)
     path = target(profile)
     if not ours(path):
+        drop_dangling(path)
         if path.exists() or path.is_symlink():
             print(f"{path} exists and is not ours; leaving it alone", file=sys.stderr)
             return False

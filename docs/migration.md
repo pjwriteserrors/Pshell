@@ -21,6 +21,12 @@ wallpaper library of the profile, `~/todo`, `~/Obsidian`, `~/Music`,
 `~/Prints`, `~/Documents`, `~/Pictures/Screenshots`, niri's `config.kdl` with
 `settings.kdl`, `keybinds.kdl`, `display-profile.kdl`, Floorp (`~/.floorp`,
 skipped while it runs there), `~/.ssh`, git, fonts, the Android debug key.
+The VPN connection `pshell-vpn` (scripts/phone/vpn-join) comes along too
+when the old machine has the same hostname (this one replaces it: the
+WireGuard key is its identity in wg-easy); reading it there asks for the
+sudo password of the old machine, which also switches it off there
+(autoconnect no): two machines with one key push each other out of the
+tunnel. Another machine gets its own client in wg-easy and `vpn-join`.
 A file that is here already is kept as `<name>.pre-pshell-<date>` (niri's
 default `config.kdl` for one). One password prompt for all of it. Then
 `sudo systemctl stop sshd` on the old machine again.
@@ -105,6 +111,10 @@ What it does, in this order:
    zshrc and kitty only when they do not exist yet), enables
    `keyring-unlock`, `ydotoold`, `pshell-phone`
 7. `setup.py doctor`
+8. `setup.py theme` – in the session: the current theme applied with every
+   hook (oomox GTK theme and Papirus-Wal, kitty, sddm, …), the Pshell
+   cursors drawn and worn, `oomox-wal` and `Papirus-Wal` picked while GNOME's
+   defaults are still set (dconf does not come along)
 
 `--no-system` skips 2 and 4, the system packages (zsh, oh-my-zsh, starship,
 eza, nano-syntax-highlighting, FiraCode, btop, zram-generator …) and those
@@ -139,6 +149,7 @@ zshrc itself is in the public repository.
 | device access | the Logitech rule came from Solaar, EVO4's was made by hand | `setup.py rules` |
 | `ydotoold.service` | was only in `~/.config/systemd/user` | now in `dotfiles/manifest` |
 | absolute paths in state | Files, PDF, shelf, places, … keep full paths | `setup.py rehome --from /home/<old>` |
+| absolute paths in the browser | Floorp's `prefs.js` (Floorp OS binaries, last download folder), `downloads.json`, the native-messaging manifests; an old Floorp OS path makes Floorp hang a minute after start | same `rehome`, with Floorp closed (otherwise it leaves the profile alone) |
 | phone/watch/WhatsApp pairings | keys live in the state | come along with `export`; the phone sees the same certificate |
 | pshell-core / NAS device | the token names the old device (`cogi`, `iseeu`) | same token keeps working; a new machine can be minted its own (docs/nas.md) |
 | home network | NAS, core and Baikal default to `192.168.178.22` | addresses in the NAS settings when the server moves |

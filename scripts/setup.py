@@ -21,6 +21,10 @@
   setup.py pull USER@HOST [--state-only|--files-only] [--force] [--dry-run]
       the same as export there and import here, over ssh, plus the files of
       system/pull (wallpapers, todo, niri config, Floorp, ~/.ssh, …) by rsync.
+  setup.py theme [--dry-run]
+      after a fresh install, in the session: applies the current theme with
+      its hooks, draws and wears the Pshell cursors, picks oomox-wal and
+      Papirus-Wal where GNOME's defaults are still set.
   setup.py rehome --from /home/OLD [--dry-run]
       rewrites paths of another home in the shell's state files.
   setup.py doctor
@@ -129,6 +133,8 @@ PYTHON_MODULES = {
     "torrents": [("libtorrent", "the torrent daemon (libtorrent-rasterbar's python bindings)")],
     "keyboard": [("yaml", "the key rules (python-yaml)")],
     "streams": [("websockets", "Twitch chat (python-websockets)")],
+    "webcam": [("cv2", "the camera picture (python-opencv)")],
+    "hp-camera": [("cv2", "the camera picture (python-opencv)")],
 }
 # the phone daemon runs with the system's python, whatever `python3` is in the shell
 PHONE_PYTHON = "/usr/bin/python3"
@@ -556,11 +562,13 @@ def deps(optional, everything, dry_run, yes, system=True):
         if subprocess.run(["sudo", "pacman", "-Syu", "--needed", *confirm, *repo]).returncode:
             return 1
     if aur:
+        # makepkg needs base-devel (pkgconf, gcc, make …) even where an AUR helper is there already
+        tools = subprocess.run(["pacman", "-T", "base-devel", "git"], capture_output=True, text=True).stdout.split()
+        if tools and subprocess.run(["sudo", "pacman", "-S", "--needed", *confirm, *tools]).returncode:
+            return 1
         helper = aur_helper()
         if not helper:
             print("no AUR helper: building yay-bin")
-            if subprocess.run(["sudo", "pacman", "-S", "--needed", *confirm, "base-devel", "git"]).returncode:
-                return 1
             build = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "pshell-yay-bin"
             shutil.rmtree(build, ignore_errors=True)
             if subprocess.run(["git", "clone", "--depth=1", "https://aur.archlinux.org/yay-bin.git", str(build)]).returncode:
@@ -648,6 +656,29 @@ EXPORT_SKIP = ("keyring.cred", "*.lock", "apply-*.log", "*.log", "__pycache__")
 REHOME_ROOTS = [STATE_DIR, XDG_STATE / "quickshell-theme", XDG_STATE / "qtrack", XDG_STATE / "quickshell-ssh-manager", XDG_CONFIG / "pshell",
                 XDG_CONFIG / "niri"]
 REHOME_SUFFIXES = {".json", ".txt", ".conf", ".ini", ".toml", ".md", ".kdl", ""}
+# the browser's files that name paths in the home: prefs (Floorp OS binaries,
+# last download folder), the downloads list and the native-messaging manifests
+# (pshell_browser, pshell_downloads, pshell_streams). An old path in Floorp OS's
+# prefs makes Floorp hang: its helper fails and Floorp spins on the closed pipe.
+BROWSER_BASES = [HOME / ".floorp", XDG_CONFIG / "floorp", HOME / ".mozilla" / "firefox"]
+BROWSER_PROFILE_FILES = ("prefs.js", "user.js", "downloads.json")
+NATIVE_HOST_DIRS = [HOME / ".floorp" / "native-messaging-hosts", XDG_CONFIG / "floorp" / "native-messaging-hosts",
+                    HOME / ".mozilla" / "native-messaging-hosts"]
+
+
+def browser_files():
+    """Browser files for rehome. A running browser writes prefs.js again when it
+    quits, so the profile files wait until it is closed."""
+    running = [name for name in ("floorp", "firefox") if subprocess.run(
+        ["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0]
+    if running:
+        print(f"  {', '.join(running)} running: its profile is left alone, close it and run rehome again")
+    else:
+        for base in BROWSER_BASES:
+            for name in BROWSER_PROFILE_FILES:
+                yield from (Path(p) for p in sorted(glob.glob(str(base / "*" / name))))
+    for folder in NATIVE_HOST_DIRS:
+        yield from sorted(folder.glob("*.json")) if folder.is_dir() else ()
 
 
 def export(target):
@@ -712,8 +743,22 @@ def import_state(source, force, dry_run, meta=None):
         print(f"from {meta.get('host')} ({meta.get('home')}, profile {meta.get('profile') or '–'})")
         for top in tops:
             print(f"  unpack ~/{top}")
+        old_home = meta.get("home", "")
+        # a link nothing is unpacked through (no member below it)
+        parents = {str(parent) for m in members for parent in Path(m.name).parents}
+
+        def extract_filter(member, dest):
+            # the theme keeps absolute links into the old home (current/media → the
+            # wallpaper); "data" refuses those, so they point into this home instead
+            if member.issym() and member.linkname.startswith("/") and member.name not in parents:
+                link = member.linkname
+                if old_home and (link == old_home or link.startswith(old_home + "/")):
+                    link = str(HOME) + link[len(old_home):]
+                return tarfile.tar_filter(member.replace(linkname=link), dest)
+            return tarfile.data_filter(member, dest)
+
         if not dry_run:
-            tar.extractall(HOME, members=members, filter="data")
+            tar.extractall(HOME, members=members, filter=extract_filter)
     old_home = meta.get("home", "")
     if old_home and old_home != str(HOME):
         if dry_run:
@@ -793,6 +838,9 @@ def pull(remote, force, dry_run, state=True, files=True):
                 if secret.exists():
                     secret.chmod(0o700 if secret.is_dir() else 0o600)
 
+    if files:
+        status = pull_vpn(remote_run, dry_run) or status
+
     if state:
         relative = [str(path.relative_to(HOME)) for path in EXPORT_PATHS]
         there = existing(relative)
@@ -822,6 +870,89 @@ def pull(remote, force, dry_run, state=True, files=True):
 
     subprocess.run(["ssh", *options, "-O", "exit", remote], capture_output=True)
     return status
+
+
+VPN_NAME = "pshell-vpn"
+
+
+def pull_vpn(remote_run, dry_run):
+    """Takes the old machine's WireGuard connection (scripts/phone/vpn-join) over,
+    when that machine is the one this replaces: the key is its identity in wg-easy,
+    two running machines with one key push each other out."""
+    import getpass
+    import tempfile
+
+    def connections(lines):
+        return dict(line.split(":", 1) for line in lines.splitlines() if ":" in line)
+
+    local = subprocess.run(["nmcli", "-t", "-f", "NAME,FILENAME", "connection", "show"], capture_output=True, text=True)
+    if VPN_NAME in connections(local.stdout):
+        print(f"vpn: {VPN_NAME} is here already")
+        return 0
+    there = connections(remote_run("nmcli -t -f NAME,FILENAME connection show 2>/dev/null",
+                                   capture_output=True, text=True).stdout)
+    if VPN_NAME not in there:
+        print(f"vpn: no {VPN_NAME} there (join with scripts/phone/vpn-join <client.conf> from wg-easy)")
+        return 0
+    remote_host = remote_run("cat /etc/hostname", capture_output=True, text=True).stdout.strip()
+    if remote_host != host.hostname():
+        print(f"vpn: {VPN_NAME} there is {remote_host}'s own client; this machine needs its own:")
+        print("     wg-easy (http://192.168.178.22:51821, at home) → new client → scripts/phone/vpn-join <client.conf>")
+        return 0
+    path = there[VPN_NAME]
+    print(f"vpn: {VPN_NAME} of {remote_host} ({path})")
+    if dry_run:
+        print("  would copy it into /etc/NetworkManager/system-connections and bring it up")
+        return 0
+    password = None
+
+    def remote_sudo(command):
+        nonlocal password
+        if password is None:
+            done = remote_run(f"sudo -n {command}", capture_output=True, text=True)
+            if done.returncode == 0:
+                password = ""
+                return done
+            password = getpass.getpass(f"  sudo password there ({remote_host}) for the VPN: ")
+        if not password:
+            return remote_run(f"sudo -n {command}", capture_output=True, text=True)
+        return remote_run(f"sudo -S -p '' {command}", input=password + "\n", capture_output=True, text=True)
+
+    got = remote_sudo(f"cat -- {shlex_quote(path)}")
+    if got.returncode or "[wireguard]" not in got.stdout:
+        print(f"  could not read it there: {got.stderr.strip()}", file=sys.stderr)
+        return 1
+    target = f"/etc/NetworkManager/system-connections/{VPN_NAME}.nmconnection"
+    old_umask = os.umask(0o077)
+    try:
+        with tempfile.NamedTemporaryFile("w", prefix="pshell-vpn-", delete=False) as out:
+            out.write(got.stdout)
+            temp = out.name
+    finally:
+        os.umask(old_umask)
+    try:
+        if subprocess.run(["sudo", "install", "-m600", "-o", "root", "-g", "root", temp, target]).returncode:
+            print(f"  could not write {target}", file=sys.stderr)
+            return 1
+    finally:
+        os.unlink(temp)
+    subprocess.run(["sudo", "nmcli", "connection", "reload"])
+    up = subprocess.run(["nmcli", "connection", "up", VPN_NAME], capture_output=True, text=True, timeout=60)
+    print(f"  {VPN_NAME} is up" if up.returncode == 0 else
+          f"  {VPN_NAME} is set but not up yet ({up.stderr.strip()}); it comes up by itself")
+    # the old machine would answer for the same key: off there (its phone daemon
+    # leaves a connection with autoconnect off alone)
+    off = remote_sudo(f"nmcli connection modify {VPN_NAME} connection.autoconnect no")
+    remote_sudo(f"nmcli connection down {VPN_NAME}")
+    print(f"  {VPN_NAME} is off on {remote_host} now (autoconnect no)" if off.returncode == 0 else
+          f"  switch {VPN_NAME} off on {remote_host} by hand: nmcli connection modify {VPN_NAME} connection.autoconnect no; "
+          f"nmcli connection down {VPN_NAME}")
+    return 0
+
+
+def shlex_quote(text):
+    import shlex
+    return shlex.quote(text)
 
 
 def text_files(roots):
@@ -859,7 +990,7 @@ def rehome(old_home, dry_run):
     # whole path components only: /home/lu must not touch /home/lucas
     pattern = re.compile(re.escape(old) + r"(?=[/\"'\s,;:)\]}]|$)", re.M)
     changed = 0
-    for path in text_files(REHOME_ROOTS):
+    for path in [*text_files(REHOME_ROOTS), *browser_files()]:
         try:
             text = path.read_text()
         except (OSError, UnicodeDecodeError):
@@ -871,6 +1002,60 @@ def rehome(old_home, dry_run):
             if not dry_run:
                 path.write_text(updated)
     print(f"{old} → {new} in {changed} file(s)" + (" (dry run)" if dry_run else ""))
+    # absolute links into the old home: Floorp's chrome/CSS (pshell.css and its
+    # companions, floorp_theme.py install) would load nothing
+    relinked = 0
+    link_roots = [*REHOME_ROOTS, *(base / "*" / "chrome" for base in (XDG_CONFIG / "floorp", HOME / ".floorp"))]
+    for root in link_roots:
+        for top in (Path(p) for p in glob.glob(str(root))):
+            for path in [top, *top.rglob("*")] if top.is_dir() and not top.is_symlink() else [top]:
+                if not path.is_symlink():
+                    continue
+                link = os.readlink(path)
+                if pattern.match(link):
+                    target = new + link[len(old):]
+                    print(f"  link {path} → {target}")
+                    relinked += 1
+                    if not dry_run:
+                        path.unlink()
+                        path.symlink_to(target)
+    if relinked:
+        print(f"{relinked} link(s) moved to {new}" + (" (dry run)" if dry_run else ""))
+    return 0
+
+
+def theme(dry_run):
+    """What the session wears after a fresh install: the theme applied once with
+    every hook (GTK theme, Papirus-Wal, kitty, …), the Pshell cursors drawn and
+    worn, the oomox GTK theme and Papirus-Wal picked. Each pick only when the
+    session still has GNOME's defaults: a choice made here is kept."""
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        print("theme: no session here (log in and run setup.py theme)")
+        return 0
+
+    def run(command, **kwargs):
+        print("  " + " ".join(str(part) for part in command))
+        return 0 if dry_run else subprocess.run(command, **kwargs).returncode
+
+    def gsetting(key):
+        return subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key],
+                              capture_output=True, text=True).stdout.strip().strip("'")
+
+    scripts = ROOT / "scripts"
+    current = XDG_STATE / "quickshell-theme" / "current-theme-dir"
+    if current.exists() and current.read_text().strip():
+        run(["bash", str(scripts / "apply_theme_selection.sh"), current.read_text().strip()],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        print("  no theme picked yet: the shell's Studio applies the first one")
+    if gsetting("cursor-theme") in ("Adwaita", "default", ""):
+        run([sys.executable, str(scripts / "cursor_theme.py"), "apply", "--wear"], stdout=subprocess.DEVNULL)
+    if "oomox" in host.hooks():
+        if gsetting("gtk-theme") in ("Adwaita", "Adwaita-dark", "") and (HOME / ".themes" / "oomox-wal").exists():
+            run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "oomox-wal"])
+        if gsetting("icon-theme") in ("Adwaita", "hicolor", "") and (XDG_DATA / "icons" / "Papirus-Wal").exists():
+            run([sys.executable, str(scripts / "appearance_themes.py"), "apply", "--icon", "Papirus-Wal"],
+                stdout=subprocess.DEVNULL)
     return 0
 
 
@@ -907,6 +1092,8 @@ def main():
     rehome_parser = sub.add_parser("rehome")
     rehome_parser.add_argument("--from", dest="old", required=True)
     rehome_parser.add_argument("--dry-run", action="store_true")
+    theme_parser = sub.add_parser("theme")
+    theme_parser.add_argument("--dry-run", action="store_true")
     sub.add_parser("doctor")
     args = parser.parse_args()
     if args.command == "install":
@@ -921,6 +1108,8 @@ def main():
         return import_state(args.file, args.force, args.dry_run)
     if args.command == "pull":
         return pull(args.remote, args.force, args.dry_run, not args.files_only, not args.state_only)
+    if args.command == "theme":
+        return theme(args.dry_run)
     if args.command == "rehome":
         return rehome(args.old, args.dry_run)
     return doctor()

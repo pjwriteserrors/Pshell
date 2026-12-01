@@ -145,6 +145,8 @@ libraw                       repo    plugin:viewer
 libvips                      repo    plugin:viewer
 exiv2                        repo    plugin:viewer
 python-opencv                repo    optional
+python-opencv                repo    plugin:webcam
+python-opencv                repo    plugin:hp-camera
 python-xlib                  repo    plugin:mouse
 python-pyudev                repo    plugin:games
 gamemode                     repo    plugin:games
@@ -167,6 +169,10 @@ pandoc-cli                   repo    optional
 openrgb                      repo    hook:openrgb
 openrgb                      repo    hook:openrgb-leds
 spicetify-cli                aur     hook:spicetify
+nodejs                       repo    hook:spicetify	# spicetify-cli builds with pnpm, its PKGBUILD lacks nodejs
 python-pywalfox              aur     hook:pywalfox
 betterdiscordctl             aur     hook:betterdiscord
 sddm                         repo    hook:sddm
+themix-gui-git               aur     hook:oomox	# oomox-cli
+themix-theme-oomox-git       aur     hook:oomox	# the GTK theme (/opt/oomox/plugins/theme_oomox)
+themix-icons-papirus-git     aur     hook:oomox	# Papirus-Wal (/opt/oomox/plugins/icons_papirus)
