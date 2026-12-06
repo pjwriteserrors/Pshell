@@ -1113,6 +1113,28 @@ def cmd_launch(args):
     out({"via": answer.get("via", ""), "id": game["id"], "pid": answer.get("pid"), "pads": pads()})
 
 
+def unreal_target(exe):
+    """An Unreal bootstrapper (the small Game.exe next to Engine/) only starts
+    <Project>/Binaries/Win64/*-Shipping.exe and, failing that under Proton,
+    claims the VC++ runtime is missing – so start the real one directly."""
+    base = os.path.dirname(exe)
+    try:
+        if os.path.getsize(exe) > 8 * 1024 * 1024 or not os.path.isdir(os.path.join(base, "Engine")):
+            return exe
+        stem = os.path.splitext(os.path.basename(exe))[0].lower()
+        found = []
+        for project in os.listdir(base):
+            win64 = os.path.join(base, project, "Binaries", "Win64")
+            if project == "Engine" or not os.path.isdir(win64):
+                continue
+            found += [os.path.join(win64, name) for name in os.listdir(win64)
+                      if re.fullmatch(r".+-win64-shipping\.exe", name, re.I)]
+    except OSError:
+        return exe
+    found.sort(key=lambda path: not os.path.basename(path).lower().startswith(stem))
+    return found[0] if found else exe
+
+
 def cmd_play(args):
     """(the watcher) starts the game, waits for it and keeps the time it ran."""
     game_id, runner = args[0], args[1] if len(args) > 1 else "auto"
@@ -1122,6 +1144,7 @@ def cmd_play(args):
         if game.get("windows") or runner in ("wine", "proton") or runner.startswith("proton:"):
             if runner in ("native", "steam", ""):
                 runner = "auto"
+            exe = unreal_target(exe)
             command, env, via = windows.prepare(exe, runner, prefix=safe(game_id.split(":", 1)[-1]))
         else:
             if not os.access(exe, os.X_OK) and not exe.endswith(".sh"):
