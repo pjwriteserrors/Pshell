@@ -248,7 +248,7 @@ gehen.
 | Maus | Tiling | Canvas |
 |---|---|---|
 | `Mod`+LMB-Ziehen auf Fenster | Fenster ziehen | Fenster ziehen (Snap, Edge-Pan) |
-| `Mod`+LMB-Ziehen auf freier Fläche | — | Pan, mit Schwung |
+| `Mod`+LMB-Ziehen auf freier Fläche | — | Pan, kurzer Schwung (kein Schwung, wenn vor dem Loslassen angehalten) |
 | `Mod`+RMB-Ziehen auf Fenster | Größe | Größe |
 | `Mod+Wheel` | Workspace hoch/runter | Zoom am Cursor (Workspaces sind hier Zeilen; `Mod+U/I` fährt sie an) |
 | `Mod`+MMB-Ziehen hoch/runter | → Canvas (Geste) | → Tiling (Geste) |

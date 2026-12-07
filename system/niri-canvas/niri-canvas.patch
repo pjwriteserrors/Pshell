@@ -852,10 +852,10 @@ index db71da6..bb4b572 100644
      fn ipc_refresh_workspaces(&mut self) {
 diff --git a/src/layout/canvas.rs b/src/layout/canvas.rs
 new file mode 100644
-index 0000000..d2dce58
+index 0000000..7fc5e8d
 --- /dev/null
 +++ b/src/layout/canvas.rs
-@@ -0,0 +1,1418 @@
+@@ -0,0 +1,1435 @@
 +//! Canvas mode of a monitor.
 +//!
 +//! All windows of the monitor's workspaces move onto one unbounded plane: the floating space of
@@ -864,7 +864,7 @@ index 0000000..d2dce58
 +//! become columns, a window below or overlapping goes to the workspace below. If nothing moved,
 +//! the saved tiling comes back exactly.
 +
-+use std::time::Duration;
++use std::time::{Duration, Instant};
 +
 +use niri_ipc::ColumnDisplay;
 +use smithay::utils::{Logical, Point, Rectangle, Size};
@@ -981,7 +981,16 @@ index 0000000..d2dce58
 +struct PanGesture {
 +    x: SwipeTracker,
 +    y: SwipeTracker,
++    /// When the pointer last moved; a release after a pause doesn't glide.
++    last_motion: Instant,
 +}
++
++/// Fraction of the tracker's projected glide that is used.
++const PAN_GLIDE_SCALE: f64 = 0.3;
++/// Longest glide, as a fraction of the screen.
++const PAN_GLIDE_MAX: f64 = 0.25;
++/// Holding still this long before releasing cancels the glide.
++const PAN_GLIDE_STOP: Duration = Duration::from_millis(50);
 +
 +/// How many camera positions back/forward remembers.
 +const HISTORY_LEN: usize = 30;
@@ -1789,6 +1798,7 @@ index 0000000..d2dce58
 +        state.pan = Some(PanGesture {
 +            x: SwipeTracker::new(),
 +            y: SwipeTracker::new(),
++            last_motion: Instant::now(),
 +        });
 +        true
 +    }
@@ -1804,6 +1814,9 @@ index 0000000..d2dce58
 +        };
 +        pan.x.push(delta.x, timestamp);
 +        pan.y.push(delta.y, timestamp);
++        if delta.x != 0. || delta.y != 0. {
++            pan.last_motion = Instant::now();
++        }
 +        let floating = self.active_workspace().floating_mut();
 +        let zoom = floating.view_target().map_or(1., |v| v.zoom);
 +        floating.pan_camera(delta.downscale(-zoom));
@@ -1815,15 +1828,19 @@ index 0000000..d2dce58
 +        let Some(pan) = self.canvas.as_mut().and_then(|s| s.pan.take()) else {
 +            return false;
 +        };
++        if pan.last_motion.elapsed() > PAN_GLIDE_STOP {
++            return true;
++        }
 +        let glide: Point<f64, Logical> = Point::from((
-+            pan.x.projected_end_pos() - pan.x.pos(),
-+            pan.y.projected_end_pos() - pan.y.pos(),
++            (pan.x.projected_end_pos() - pan.x.pos()) * PAN_GLIDE_SCALE,
++            (pan.y.projected_end_pos() - pan.y.pos()) * PAN_GLIDE_SCALE,
 +        ));
-+        // Cap the glide at one screen so a flick can't throw the camera far away.
++        // Short and capped, so a flick nudges the camera instead of throwing it away.
 +        let view = self.view_size();
++        let (max_x, max_y) = (view.w * PAN_GLIDE_MAX, view.h * PAN_GLIDE_MAX);
 +        let glide: Point<f64, Logical> = Point::from((
-+            glide.x.clamp(-view.w, view.w),
-+            glide.y.clamp(-view.h, view.h),
++            glide.x.clamp(-max_x, max_x),
++            glide.y.clamp(-max_y, max_y),
 +        ));
 +        let floating = self.active_workspace().floating_mut();
 +        if let Some(v) = floating.view_target() {
