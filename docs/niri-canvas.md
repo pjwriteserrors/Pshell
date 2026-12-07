@@ -247,7 +247,7 @@ gehen.
 
 | Maus | Tiling | Canvas |
 |---|---|---|
-| `Mod`+LMB-Ziehen auf Fenster | Fenster ziehen | Fenster ziehen (Snap, Edge-Pan) |
+| `Mod`+LMB-Ziehen auf Fenster | Fenster ziehen | Fenster ziehen, bei jedem Zoom (Snap, Edge-Pan; Kamera bleibt stehen) |
 | `Mod`+LMB-Ziehen auf freier Fläche | — | Pan, kurzer Schwung (kein Schwung, wenn vor dem Loslassen angehalten) |
 | `Mod`+RMB-Ziehen auf Fenster | Größe | Größe |
 | `Mod+Wheel` | Workspace hoch/runter | Zoom am Cursor (Workspaces sind hier Zeilen; `Mod+U/I` fährt sie an) |
@@ -510,8 +510,8 @@ Gebaut und getestet nur gedrosselt (`systemd-run --user --scope -p MemoryMax=6G`
   Änderung, Workspace hoch/runter schwenkt, Fenster eine Zeile verschieben,
   Vollbild auf der Canvas.
 - **Phase 1:** Zoom 10–100 % (Rendering und Treffer), `Mod`+Rad zoomt am
-  Cursor, 2-Finger-Pinch zoomt, `Mod`+LMB auf freier Fläche (oder überall,
-  solange herausgezoomt) und 3 Finger pannen mit Schwung, Aktionen
+  Cursor, 2-Finger-Pinch zoomt, `Mod`+LMB auf freier Fläche und 3 Finger
+  pannen mit kurzem Schwung, `Mod`+LMB auf einem Fenster zieht es bei jedem Zoom, Aktionen
   `canvas-zoom-in/out/reset/fit` und `canvas-camera-back/forward`.
 - **Phase 2:** Umschalten ins Canvas fährt danach auf „alles zeigen“; zurück
   gleitet erst auf 100 % um das fokussierte Fenster, dann gleitet jedes Fenster

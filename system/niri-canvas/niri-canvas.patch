@@ -310,7 +310,7 @@ index 308b312..0e1b635 100644
      Casts,
  }
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f1ad493..e82b039 100644
+index f1ad493..9e0336d 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -2249,6 +2249,98 @@ impl State {
@@ -412,11 +412,11 @@ index f1ad493..e82b039 100644
              Action::OpenOverview => {
                  if self.niri.layout.open_overview() {
                      self.niri.queue_redraw_all();
-@@ -2873,6 +2965,47 @@ impl State {
+@@ -2873,6 +2965,46 @@ impl State {
                  }
              }
  
-+            // Canvas: Mod+LMB on empty space, or anywhere while zoomed, pans the camera.
++            // Canvas: Mod+LMB on empty space pans the camera; on a window it moves it.
 +            if button == Some(MouseButton::Left) && !pointer.is_grabbed() && !is_overview_open {
 +                let mod_down = modifiers_from_state(mods).contains(mod_key.to_modifiers());
 +                let location = pointer.current_location();
@@ -428,9 +428,8 @@ index f1ad493..e82b039 100644
 +                        let zoom = self.niri.layout.canvas_zoom(&output)?;
 +                        Some((output, zoom))
 +                    });
-+                if let (true, Some((output, zoom))) = (mod_down, canvas) {
-+                    let zoomed = (zoom - 1.).abs() > 1e-6;
-+                    if (zoomed || self.niri.window_under_cursor().is_none())
++                if let (true, Some((output, _))) = (mod_down, canvas) {
++                    if self.niri.window_under_cursor().is_none()
 +                        && self.niri.layout.canvas_pan_begin(&output)
 +                    {
 +                        let ws_id = self
@@ -460,7 +459,18 @@ index f1ad493..e82b039 100644
              if let Some(mapped) = self.niri.window_under_cursor() {
                  let window = mapped.window.clone();
  
-@@ -3097,6 +3230,29 @@ impl State {
+@@ -2882,7 +3014,9 @@ impl State {
+                     if is_overview_open || mod_down {
+                         let location = pointer.current_location();
+ 
+-                        if !is_overview_open {
++                        // On a canvas the camera stays put, or the drag would start shifted.
++                        if !is_overview_open && !self.niri.layout.canvas_activate_in_place(&window)
++                        {
+                             self.niri.layout.activate_window(&window);
+                         }
+ 
+@@ -3097,6 +3231,29 @@ impl State {
  
          let is_mru_open = self.niri.window_mru_ui.is_open();
  
@@ -490,7 +500,7 @@ index f1ad493..e82b039 100644
          // Handle wheel scroll bindings.
          if source == AxisSource::Wheel {
              // If we have a scroll bind with current modifiers, then accumulate and don't pass to
-@@ -3812,7 +3968,9 @@ impl State {
+@@ -3812,7 +3969,9 @@ impl State {
                  self.niri.gesture_swipe_3f_cumulative = None;
  
                  if let Some(output) = self.niri.output_under_cursor() {
@@ -501,7 +511,7 @@ index f1ad493..e82b039 100644
                          let output_ws = if is_overview_open {
                              self.niri.workspace_under_cursor(true)
                          } else {
-@@ -3841,6 +3999,14 @@ impl State {
+@@ -3841,6 +4000,14 @@ impl State {
  
          let timestamp = Duration::from_micros(event.time());
  
@@ -516,7 +526,7 @@ index f1ad493..e82b039 100644
          let mut handled = false;
          let res = self
              .niri
-@@ -3898,6 +4064,11 @@ impl State {
+@@ -3898,6 +4065,11 @@ impl State {
      fn on_gesture_swipe_end<I: InputBackend>(&mut self, event: I::GestureSwipeEndEvent) {
          self.niri.gesture_swipe_3f_cumulative = None;
  
@@ -528,7 +538,7 @@ index f1ad493..e82b039 100644
          let mut handled = false;
          let res = self.niri.layout.workspace_switch_gesture_end(Some(true));
          if let Some(output) = res {
-@@ -3943,6 +4114,25 @@ impl State {
+@@ -3943,6 +4115,25 @@ impl State {
          let serial = SERIAL_COUNTER.next_serial();
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -554,7 +564,7 @@ index f1ad493..e82b039 100644
          if self.update_pointer_contents() {
              pointer.frame(self);
          }
-@@ -3960,6 +4150,28 @@ impl State {
+@@ -3960,6 +4151,28 @@ impl State {
      fn on_gesture_pinch_update<I: InputBackend>(&mut self, event: I::GesturePinchUpdateEvent) {
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -583,7 +593,7 @@ index f1ad493..e82b039 100644
          if self.update_pointer_contents() {
              pointer.frame(self);
          }
-@@ -3979,6 +4191,16 @@ impl State {
+@@ -3979,6 +4192,16 @@ impl State {
          let serial = SERIAL_COUNTER.next_serial();
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -852,7 +862,7 @@ index db71da6..bb4b572 100644
      fn ipc_refresh_workspaces(&mut self) {
 diff --git a/src/layout/canvas.rs b/src/layout/canvas.rs
 new file mode 100644
-index 0000000..7fc5e8d
+index 0000000..6c87790
 --- /dev/null
 +++ b/src/layout/canvas.rs
 @@ -0,0 +1,1435 @@
@@ -986,9 +996,9 @@ index 0000000..7fc5e8d
 +}
 +
 +/// Fraction of the tracker's projected glide that is used.
-+const PAN_GLIDE_SCALE: f64 = 0.3;
++const PAN_GLIDE_SCALE: f64 = 0.15;
 +/// Longest glide, as a fraction of the screen.
-+const PAN_GLIDE_MAX: f64 = 0.25;
++const PAN_GLIDE_MAX: f64 = 0.125;
 +/// Holding still this long before releasing cancels the glide.
 +const PAN_GLIDE_STOP: Duration = Duration::from_millis(50);
 +
@@ -3679,7 +3689,7 @@ index 0000000..e97a155
 +    }
 +}
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 5c4dd63..0a62ccc 100644
+index 5c4dd63..e7aeeda 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
 @@ -75,6 +75,8 @@ use crate::utils::{
@@ -3708,7 +3718,26 @@ index 5c4dd63..0a62ccc 100644
      fn configure_intent(&self) -> ConfigureIntent;
      fn send_pending_configure(&mut self);
  
-@@ -741,6 +753,16 @@ impl<W: LayoutElement> Layout<W> {
+@@ -412,6 +424,8 @@ enum InteractiveMoveState<W: LayoutElement> {
+         ///
+         /// This helps the pointer remain inside the window as it resizes.
+         pointer_ratio_within_window: (f64, f64),
++        /// Zoom of the canvas the window started on (1 elsewhere).
++        canvas_zoom: f64,
+     },
+     /// Moving; the window is no longer in the layout.
+     Moving(InteractiveMoveData<W>),
+@@ -445,6 +459,9 @@ struct InteractiveMoveData<W: LayoutElement> {
+     /// config overrides for the workspace where the move originated from. As soon as the window
+     /// moves over some different workspace though, this override will reset.
+     pub(self) workspace_config: Option<(WorkspaceId, niri_config::LayoutPart)>,
++    /// Zoom of the canvas under the window (1 when the output isn't a canvas); the moved
++    /// window is drawn at this size so it matches the windows around it.
++    pub(self) canvas_zoom: f64,
+ }
+ 
+ #[derive(Debug)]
+@@ -741,6 +758,16 @@ impl<W: LayoutElement> Layout<W> {
              } => {
                  let primary = &mut monitors[primary_idx];
  
@@ -3725,7 +3754,7 @@ index 5c4dd63..0a62ccc 100644
                  let mut stopped_primary_ws_switch = false;
  
                  let mut workspaces = vec![];
-@@ -1177,6 +1199,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1177,6 +1204,7 @@ impl<W: LayoutElement> Layout<W> {
                              {
                                  assert!(!mon.workspaces[0].has_windows_or_name());
                                  assert!(!mon.workspaces[1].has_windows_or_name());
@@ -3733,7 +3762,68 @@ index 5c4dd63..0a62ccc 100644
                                  mon.workspaces.remove(1);
                                  mon.active_workspace_idx = 0;
                              }
-@@ -2604,6 +2627,19 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1547,6 +1575,29 @@ impl<W: LayoutElement> Layout<W> {
+         }
+     }
+ 
++    /// Focuses a window on a canvas without moving the camera (grabbing it to drag it).
++    /// Returns false when the window isn't on a canvas.
++    pub fn canvas_activate_in_place(&mut self, window: &W::Id) -> bool {
++        let MonitorSet::Normal {
++            monitors,
++            active_monitor_idx,
++            ..
++        } = &mut self.monitor_set
++        else {
++            return false;
++        };
++        for (monitor_idx, mon) in monitors.iter_mut().enumerate() {
++            if !mon.is_canvas() {
++                continue;
++            }
++            if mon.active_workspace().activate_window(window) {
++                *active_monitor_idx = monitor_idx;
++                return true;
++            }
++        }
++        false
++    }
++
+     pub fn activate_window_without_raising(&mut self, window: &W::Id) {
+         if let Some(InteractiveMoveState::Moving(move_)) = &self.interactive_move {
+             if move_.tile.window().id() == window {
+@@ -2310,6 +2361,13 @@ impl<W: LayoutElement> Layout<W> {
+                     let (win, hit) =
+                         HitType::hit_tile(&move_.tile, Point::from((0., 0.)), pos_within_tile)?;
+                     Some((win, hit.to_activate()))
++                } else if (move_.canvas_zoom - 1.).abs() > 1e-6 {
++                    let zoom = move_.canvas_zoom;
++                    let tile_pos = move_.tile_render_location(zoom);
++                    let pos_within_tile = (pos_within_output - tile_pos).downscale(zoom);
++                    let (win, hit) =
++                        HitType::hit_tile(&move_.tile, Point::from((0., 0.)), pos_within_tile)?;
++                    Some((win, hit.to_activate()))
+                 } else {
+                     let tile_pos = move_.tile_render_location(1.);
+                     HitType::hit_tile(&move_.tile, tile_pos, pos_within_output)
+@@ -2382,6 +2440,7 @@ impl<W: LayoutElement> Layout<W> {
+                     window_id,
+                     pointer_delta: _,
+                     pointer_ratio_within_window: _,
++                    canvas_zoom: _,
+                 } => {
+                     assert!(
+                         self.has_window(window_id),
+@@ -2406,7 +2465,7 @@ impl<W: LayoutElement> Layout<W> {
+                          base options adjusted for output scale"
+                     );
+ 
+-                    let tile_pos = move_.tile_render_location(zoom);
++                    let tile_pos = move_.tile_render_location(zoom * move_.canvas_zoom);
+                     let rounded_pos = tile_pos.to_physical_precise_round(scale).to_logical(scale);
+ 
+                     // Tile position must be rounded to physical pixels.
+@@ -2604,6 +2663,19 @@ impl<W: LayoutElement> Layout<W> {
  
          let is_overview_open = self.overview_open;
  
@@ -3753,7 +3843,104 @@ index 5c4dd63..0a62ccc 100644
          // Scroll the view if needed.
          if let Some((output, pos_within_output, is_scrolling)) = dnd_scroll {
              if let Some(mon) = self.monitor_for_output_mut(&output) {
-@@ -4306,6 +4342,13 @@ impl<W: LayoutElement> Layout<W> {
+@@ -2774,6 +2846,7 @@ impl<W: LayoutElement> Layout<W> {
+         let zoom = self.overview_zoom();
+         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+             if output.is_none_or(|output| move_.output == *output) {
++                let zoom = zoom * move_.canvas_zoom;
+                 let pos_within_output = move_.tile_render_location(zoom);
+ 
+                 // We're not on any specific workspace so we can't compute a "workspace view" rect.
+@@ -3812,7 +3885,12 @@ impl<W: LayoutElement> Layout<W> {
+             return false;
+         }
+ 
+-        let zoom = mon.overview_zoom();
++        let canvas_zoom = if ws.is_canvas() && ws.is_floating(&window_id) {
++            ws.floating().zoom()
++        } else {
++            1.
++        };
++        let zoom = mon.overview_zoom() * canvas_zoom;
+ 
+         let is_floating = ws.is_floating(&window_id);
+         let (tile, tile_offset, _visible) = ws
+@@ -3835,6 +3913,7 @@ impl<W: LayoutElement> Layout<W> {
+             window_id,
+             pointer_delta: Point::from((0., 0.)),
+             pointer_ratio_within_window,
++            canvas_zoom,
+         });
+ 
+         for mon in self.monitors_mut() {
+@@ -3867,17 +3946,19 @@ impl<W: LayoutElement> Layout<W> {
+                 window_id,
+                 mut pointer_delta,
+                 pointer_ratio_within_window,
++                canvas_zoom,
+             } => {
+                 if window_id != *window {
+                     self.interactive_move = Some(InteractiveMoveState::Starting {
+                         window_id,
+                         pointer_delta,
+                         pointer_ratio_within_window,
++                        canvas_zoom,
+                     });
+                     return false;
+                 }
+ 
+-                let zoom = self.overview_zoom();
++                let zoom = self.overview_zoom() * canvas_zoom;
+                 let delta = delta.downscale(zoom);
+ 
+                 pointer_delta += delta;
+@@ -3912,6 +3993,7 @@ impl<W: LayoutElement> Layout<W> {
+                     window_id: window_id.clone(),
+                     pointer_delta,
+                     pointer_ratio_within_window,
++                    canvas_zoom,
+                 });
+ 
+                 if !is_floating && sq_dist < INTERACTIVE_MOVE_START_THRESHOLD {
+@@ -3942,7 +4024,7 @@ impl<W: LayoutElement> Layout<W> {
+                             .find(|(tile, _, _)| tile.window().id() == window)
+                             .unwrap();
+ 
+-                        let zoom = mon.overview_zoom();
++                        let zoom = mon.overview_zoom() * canvas_zoom;
+                         tile_pos = Some((ws_geo.loc + tile_offset.upscale(zoom), zoom));
+                     }
+                 }
+@@ -4009,6 +4091,7 @@ impl<W: LayoutElement> Layout<W> {
+                     pointer_ratio_within_window,
+                     output_config,
+                     workspace_config,
++                    canvas_zoom,
+                 };
+ 
+                 if let Some((tile_pos, zoom)) = tile_pos {
+@@ -4070,6 +4153,11 @@ impl<W: LayoutElement> Layout<W> {
+                 }
+ 
+                 move_.pointer_pos_within_output = pointer_pos_within_output;
++                move_.canvas_zoom = if move_.is_floating {
++                    self.canvas_zoom(&output).unwrap_or(1.)
++                } else {
++                    1.
++                };
+ 
+                 self.interactive_move = Some(InteractiveMoveState::Moving(move_));
+             }
+@@ -4161,7 +4249,7 @@ impl<W: LayoutElement> Layout<W> {
+             } => {
+                 let (mon, insert_ws, position, offset, zoom) =
+                     if let Some(mon) = monitors.iter_mut().find(|mon| mon.output == move_.output) {
+-                        let zoom = mon.overview_zoom();
++                        let zoom = mon.overview_zoom() * move_.canvas_zoom;
+ 
+                         let (insert_ws, geo) = mon.insert_position(move_.pointer_pos_within_output);
+                         let (position, offset) = match insert_ws {
+@@ -4306,6 +4394,13 @@ impl<W: LayoutElement> Layout<W> {
                              move_.is_full_width,
                              true,
                          );
@@ -3767,7 +3954,7 @@ index 5c4dd63..0a62ccc 100644
                      }
                  }
  
-@@ -4593,7 +4636,196 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4593,7 +4688,196 @@ impl<W: LayoutElement> Layout<W> {
          }
      }
  
@@ -3964,6 +4151,31 @@ index 5c4dd63..0a62ccc 100644
          self.overview_open = !self.overview_open;
  
          let from = self.overview_progress.take().map_or(0., |p| p.value());
+@@ -4663,6 +4947,7 @@ impl<W: LayoutElement> Layout<W> {
+ 
+         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+             if move_.tile.window().id() == window {
++                let zoom = zoom * move_.canvas_zoom;
+                 let pos_within_output = move_.tile_render_location(zoom);
+ 
+                 // Computation matches update_render_elements().
+@@ -4760,6 +5045,7 @@ impl<W: LayoutElement> Layout<W> {
+                 let Some(snapshot) = move_.tile.take_unmap_snapshot() else {
+                     return;
+                 };
++                let zoom = zoom * move_.canvas_zoom;
+                 let tile_pos = move_.tile_render_location(zoom);
+                 let tile_size = move_.tile.tile_size();
+ 
+@@ -4825,7 +5111,7 @@ impl<W: LayoutElement> Layout<W> {
+         }
+ 
+         let scale = Scale::from(move_.output.current_scale().fractional_scale());
+-        let zoom = self.overview_zoom();
++        let zoom = self.overview_zoom() * move_.canvas_zoom;
+         let pos_in_backdrop = move_.tile_render_location(zoom);
+         let xray_pos = XrayPos::new(pos_in_backdrop, zoom);
+ 
 diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
 index 53c0606..0493689 100644
 --- a/src/layout/monitor.rs
@@ -4375,7 +4587,7 @@ index 007bcaf..da3f48e 100644
          if self.columns.is_empty() {
              return;
 diff --git a/src/layout/tests.rs b/src/layout/tests.rs
-index 31265dd..f053939 100644
+index 31265dd..c292d2a 100644
 --- a/src/layout/tests.rs
 +++ b/src/layout/tests.rs
 @@ -749,6 +749,48 @@ enum Op {
@@ -5222,7 +5434,7 @@ index 31265dd..f053939 100644
  #[test]
  fn move_to_workspace_by_idx_does_not_leave_empty_workspaces() {
      let ops = [
-@@ -3929,3 +4752,82 @@ proptest! {
+@@ -3929,3 +4752,141 @@ proptest! {
          check_ops_with_options(options, ops);
      }
  }
@@ -5304,6 +5516,65 @@ index 31265dd..f053939 100644
 +            },
 +        ],
 +    );
++}
++
++/// Drags window 0 by `(dx, dy)` screen pixels on a canvas at `zoom` and returns how far it
++/// moved on the canvas.
++fn canvas_drag(zoom: f64, dx: f64, dy: f64) -> (f64, f64) {
++    let mut layout = check_ops(canvas_start_ops());
++    canvas_at_100(&mut layout);
++    let (cam, rect) = {
++        let floating = canvas_monitor(&mut layout).active_workspace().floating_mut();
++        let cam = floating.camera().unwrap();
++        floating.set_view(super::floating::CanvasView { pos: cam, zoom });
++        let rect = floating.world_rects().find(|(id, _)| **id == 0).unwrap().1;
++        (cam, rect)
++    };
++    let center = (rect.loc + rect.size.downscale(2.).to_point() - cam).upscale(zoom);
++    let (cx, cy) = (center.x, center.y);
++    check_ops_on_layout(
++        &mut layout,
++        [
++            Op::InteractiveMoveBegin { window: 0, output_idx: 1, px: cx, py: cy },
++            Op::InteractiveMoveUpdate {
++                window: 0,
++                dx: dx / 2.,
++                dy: dy / 2.,
++                output_idx: 1,
++                px: cx + dx / 2.,
++                py: cy + dy / 2.,
++            },
++            Op::InteractiveMoveUpdate {
++                window: 0,
++                dx: dx / 2.,
++                dy: dy / 2.,
++                output_idx: 1,
++                px: cx + dx,
++                py: cy + dy,
++            },
++            Op::CompleteAnimations,
++            Op::InteractiveMoveEnd { window: 0 },
++            Op::CompleteAnimations,
++        ],
++    );
++    let floating = canvas_monitor(&mut layout).active_workspace_ref().floating();
++    assert_eq!(floating.zoom(), zoom);
++    let moved = floating
++        .world_rects()
++        .find(|(id, _)| **id == 0)
++        .expect("window left the canvas")
++        .1;
++    (moved.loc.x - rect.loc.x, moved.loc.y - rect.loc.y)
++}
++
++#[test]
++fn canvas_drag_moves_window() {
++    // Far from the other windows, so snapping stays out of it.
++    for zoom in [1., 0.5] {
++        let (x, y) = canvas_drag(zoom, 300., 200.);
++        assert!((x - 300. / zoom).abs() < 1., "zoom {zoom}: x moved {x}");
++        assert!((y - 200. / zoom).abs() < 1., "zoom {zoom}: y moved {y}");
++    }
 +}
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
 index 49548a8..d6b4707 100644
