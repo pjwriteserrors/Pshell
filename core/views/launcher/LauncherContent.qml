@@ -100,6 +100,7 @@ Item {
 		{ id: "shelf", plugin: "shelves", group: "tools", command: "shelf", name: "Shelf", keywords: "stash files text", status: Shelf.shelves.length > 0 ? String(Shelf.shelves.length) : "" },
 		{ id: "shelf-clipboard", plugin: "shelves", group: "tools", command: "shelfclip", name: "Shelf from Clipboard", aliases: ["clipshelf"], keywords: "stash copied" },
 		{ id: "identity", plugin: "identities", group: "tools", command: "identity", name: "Fake Identity", aliases: ["fake", "account"], keywords: "new person sign up mail sms phone temporary" },
+		{ id: "bitwarden", plugin: "bitwarden", group: "tools", command: "pw", name: "Bitwarden", aliases: ["bw", "vault"], keywords: "password passwort login totp 2fa user" },
 		{ id: "identities", plugin: "identities", group: "tools", command: "identities", name: "Identities", keywords: "saved fake accounts", status: Identities.saved.length > 0 ? String(Identities.saved.length) : "" },
 		{ id: "phone", plugin: Phone.plugin, group: "tools", command: "phone", name: "Phone", keywords: `send ${Phone.name}` },
 		{ id: "chat", plugin: "chat", group: "ai", command: "chat", name: "Chat", keywords: "ai assistant" },
@@ -357,8 +358,9 @@ Item {
 	readonly property bool inCalMode: NasCalendar.enabled && (root.commandQuery === "cal" || root.commandQuery.startsWith("cal "))
 	readonly property bool inServerMode: Netcore.enabled && (root.commandQuery === "server" || root.commandQuery.startsWith("server "))
 	readonly property bool inRemindMode: Reminders.enabled && (root.commandQuery === "remind" || root.commandQuery.startsWith("remind "))
+	readonly property bool inVaultMode: Plugins.on("bitwarden") && /^(pw|bw|vault)(\s|$)/.test(root.commandQuery)
 	readonly property bool inEditMode: Plugins.on("editor") && (root.commandQuery === "edit" || root.commandQuery.startsWith("edit "))
-	readonly property bool inViewMode: root.inEditMode || root.inTranslateMode || root.inDictionaryMode || root.inConvertMode || root.inTodoMode || root.inWebMode || root.inPlacesMode || root.inTabsMode || root.inBrowserWsMode || root.inAiActionsMode || root.inPhoneMode || root.inShotsMode || root.inPicturesMode || root.inMusicMode || root.inRhymeMode || root.inLyricsMode || root.inVideoMode || root.inPdfMode || root.inNasMode || root.inCalMode || root.inServerMode || root.inRemindMode || root.inFinderMode
+	readonly property bool inViewMode: root.inEditMode || root.inTranslateMode || root.inDictionaryMode || root.inConvertMode || root.inTodoMode || root.inWebMode || root.inPlacesMode || root.inTabsMode || root.inBrowserWsMode || root.inAiActionsMode || root.inPhoneMode || root.inShotsMode || root.inPicturesMode || root.inMusicMode || root.inRhymeMode || root.inLyricsMode || root.inVideoMode || root.inPdfMode || root.inNasMode || root.inCalMode || root.inServerMode || root.inRemindMode || root.inFinderMode || root.inVaultMode
 	// what follows the command token, as typed (">t fr hello" → "fr hello")
 	readonly property string modeArgument: {
 		const match = /^>\S+\s([\s\S]*)$/.exec(root.searchText);
@@ -1092,6 +1094,9 @@ Item {
 		case "places":
 			root.setLauncherSearch(">wp ");
 			break;
+		case "bitwarden":
+			root.setLauncherSearch(">pw ");
+			break;
 		case "browser-tabs":
 			root.setLauncherSearch(">tab ");
 			break;
@@ -1598,6 +1603,7 @@ Item {
 		if (root.inServerMode) return "server";
 		if (root.inRemindMode) return "remind";
 		if (root.inFinderMode) return "finder";
+		if (root.inVaultMode) return "vault";
 		if (root.inChatMode) return "chat";
 		if (root.inAiMode) return "chats";
 		if (root.inOllamaMode) return "ollama";
@@ -1619,6 +1625,7 @@ Item {
 		case "web": return "web";
 		case "places": return "map_marker";
 		case "tabs": return "tab";
+		case "vault": return "shield_key";
 		case "browser-ws": return "monitor_dashboard";
 		case "ai": return "creation";
 		case "phone": return "cellphone";
@@ -1672,6 +1679,7 @@ Item {
 		case "web-search": return "web";
 		case "places": return "map_marker";
 		case "browser-tabs": return "tab";
+		case "bitwarden": return "shield_key";
 		case "browser-workspaces": return "monitor_dashboard";
 		case "ai-actions": return "creation";
 		case "phone": return "cellphone";
@@ -1741,6 +1749,7 @@ Item {
 		case "web": return webSearchView.item;
 		case "places": return placesView.item;
 		case "tabs": return tabsView.item;
+		case "vault": return vaultView.item;
 		case "browser-ws": return browserWsView.item;
 		case "ai": return aiActionsView.item;
 		case "phone": return phoneView.item;
@@ -1770,6 +1779,7 @@ Item {
 		case "web": return "Search the web";
 		case "places": return "Place, street or kind";
 		case "tabs": return "Search tabs, bookmarks, history";
+		case "vault": return "Name, user or site";
 		case "browser-ws": return "Floorp workspace";
 		case "ai": return "Ask, find, translate…";
 		case "phone": return "Text to send";
@@ -1799,6 +1809,7 @@ Item {
 		case "web": return "Web Search";
 		case "places": return "Places";
 		case "tabs": return "Browser Tabs";
+		case "vault": return "Bitwarden";
 		case "browser-ws": return "Browser Workspaces";
 		case "ai": return "AI";
 		case "phone": return "Phone";
@@ -1829,6 +1840,7 @@ Item {
 		case "web": return webSearchView.item?.showingResults ? "open" : "search";
 		case "places": return placesView.item?.enterHint ?? "show";
 		case "tabs": return tabsView.item?.selected?.tab ? "switch" : "open";
+		case "vault": return vaultView.item?.enterHint ?? "";
 		case "browser-ws": return "switch";
 		case "ai": return "run";
 		case "phone": return "send";
@@ -2626,6 +2638,32 @@ Item {
 
 						function onArgumentRequested(text) {
 							root.setLauncherSearch(`>todo ${text}`);
+						}
+					}
+				}
+			}
+
+			// Bitwarden's entries
+			ModeLayer {
+				current: root.mode === "vault"
+
+				ModeView {
+					id: vaultView
+
+					file: "VaultView.qml"
+					current: root.mode === "vault"
+					values: ({
+						active: root.mode === "vault",
+						argument: root.modeArgument
+					})
+
+					Connections {
+						target: vaultView.item
+						ignoreUnknownSignals: true
+
+						function onCloseRequested() {
+							root.closeRequested();
+							root.launchRequested();
 						}
 					}
 				}
@@ -4669,6 +4707,24 @@ Item {
 				visible: root.mode === "web"
 				key: "^↵"
 				label: "results"
+			}
+
+			KeyHint {
+				visible: root.mode === "vault" && !!vaultView.item?.current
+				key: "^U"
+				label: "user"
+			}
+
+			KeyHint {
+				visible: root.mode === "vault" && !!vaultView.item?.current?.totp
+				key: "^O"
+				label: "code"
+			}
+
+			KeyHint {
+				visible: root.mode === "vault" && !!vaultView.item?.current
+				key: "^↵"
+				label: "type"
 			}
 
 			KeyHint {

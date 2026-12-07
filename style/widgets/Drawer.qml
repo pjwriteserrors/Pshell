@@ -229,6 +229,9 @@ PanelWindow {
 			readonly property bool effected: root.form.blur > 0.01 || root.form.wipe < 0.999
 
 			anchors.fill: parent
+			// closed, the window stays (see expanded), its content must not:
+			// rings and graphs that animate every value kept it drawing
+			visible: root.expanded
 			clip: true
 			layer.enabled: inside.effected
 			layer.effect: MultiEffect {

@@ -57,6 +57,7 @@ private window comes with `private: true`; the shell keeps nothing of it
 | `browser-clipsource` | copied text keeps its page in the clipboard history |
 | `browser-review` | the day's articles and videos in the evening (Today panel) |
 | `browser-codes` | one-time codes offered at a code field |
+| `browser-vault` | Bitwarden's logins at login fields, defaults of sites (docs/bitwarden.md) |
 | `browser-timers` | timers from the times in a recipe's steps |
 | `browser-brake` | a quiet hint after long scrolling on listed sites |
 | `watches` | parts of pages, wishes and parcels that pshell-core watches (needs `netcore`) |

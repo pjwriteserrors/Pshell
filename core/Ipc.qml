@@ -2241,6 +2241,29 @@ Scope {
 		}
 	}
 
+	// Bitwarden, read only (docs/bitwarden.md)
+	IpcHandler {
+		target: "bitwarden"
+		enabled: Plugins.on("bitwarden")
+
+		function unlock(): void {
+			Bitwarden.unlock();
+		}
+		function lock(): void {
+			Bitwarden.lock();
+		}
+		// lock and drop the kept master password: the next unlock asks for it
+		function forget(): void {
+			Bitwarden.forget();
+		}
+		function sync(): void {
+			Bitwarden.sync();
+		}
+		function state(): string {
+			return JSON.stringify({ state: Bitwarden.state, connected: Bitwarden.connected, kept: Bitwarden.kept, finger: Bitwarden.finger, busy: Bitwarden.busy, error: Bitwarden.error, items: Bitwarden.items.length, prompt: Bitwarden.prompt });
+		}
+	}
+
 	// a made-up person with a mailbox and a number, to sign up with
 	IpcHandler {
 		target: "identity"

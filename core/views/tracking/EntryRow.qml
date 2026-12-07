@@ -292,12 +292,17 @@ Rectangle {
 						enabled: !root.synced
 						opacity: enabled ? 1 : 0.6
 						placeholder: "What did you work on?"
-						text: String(root.entry.description || "")
+						// no binding on text: the report reloads every 15 s and would put
+						// the saved description over what is being typed; a string property
+						// only changes when the description itself does
+						readonly property string saved: String(root.entry.description || "")
+						onSavedChanged: if (!description.focused) description.text = description.saved
+						Component.onCompleted: description.text = description.saved
 						onAccepted: {
 							root.board.follow(root.entry, root.entry.project, description.text.trim());
 							Tracking.describe(root.entry, description.text);
 						}
-						onEscapePressed: description.text = String(root.entry.description || "")
+						onEscapePressed: description.text = description.saved
 					}
 				}
 
