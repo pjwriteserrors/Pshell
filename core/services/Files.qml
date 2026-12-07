@@ -1915,7 +1915,7 @@ Singleton {
 
 		property var done: null
 
-		command: ["fprintd-verify"]
+		command: ["fprintd-verify", "-f", "any"]
 		onExited: code => {
 			const done = fingerProc.done;
 			fingerProc.done = null;

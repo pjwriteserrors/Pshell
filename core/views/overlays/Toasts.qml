@@ -28,13 +28,14 @@ PanelWindow {
 	implicitHeight: Math.max(1, list.contentHeight + 24)
 	exclusiveZone: 0
 	color: "transparent"
-	visible: Notifs.toasts.length > 0 || list.count > 0
+	// the lock screen is an overlay too: nothing of a message shows above it
+	visible: !Session.locked && (Notifs.toasts.length > 0 || list.count > 0)
 	WlrLayershell.namespace: "shell-toasts"
 	WlrLayershell.layer: WlrLayer.Overlay
 	WlrLayershell.exclusionMode: ExclusionMode.Ignore
 	// a toast that can be answered takes the keyboard once its field is clicked
 	readonly property bool answerable: Notifs.toasts.some(toast => toast.internal ? !!toast.reply : !!toast.notification?.hasInlineReply)
-	WlrLayershell.keyboardFocus: root.answerable ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+	WlrLayershell.keyboardFocus: root.answerable && !Session.locked ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 	mask: Region {
 		item: list
 	}

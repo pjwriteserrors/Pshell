@@ -1,8 +1,8 @@
 {
 	"manifest_version": 2,
 	"name": "Pshell",
-	"version": "2.0",
-	"description": "The browser as part of the Pshell: downloads and the accelerator, tabs in the launcher and Alt+Tab, the shell's colours live, its menu on pages, links and pictures, the new tab page, identities in sign-up forms, which tab uses camera or microphone, and the site in front for screen time.",
+	"version": "2.1",
+	"description": "The browser as part of the Pshell: downloads and the accelerator, tabs in the launcher and Alt+Tab, the shell's colours live, its menu on pages, links and pictures, the new tab page, identities in sign-up forms, Bitwarden's logins, which tab uses camera or microphone, and the site in front for screen time.",
 	"browser_specific_settings": {
 		"gecko": { "id": "downloads@pshell", "strict_min_version": "139.0" }
 	},
@@ -26,7 +26,7 @@
 		"<all_urls>"
 	],
 	"background": {
-		"scripts": ["background/link.js", "background/downloads.js", "background/styles.js", "experiments/parts/clean.js", "background/bridge.js", "background/memory.js", "background/finds.js", "background/attention.js", "background/games.js", "background/pictures.js", "background/watches.js"],
+		"scripts": ["background/link.js", "background/downloads.js", "background/styles.js", "experiments/parts/clean.js", "background/bridge.js", "background/memory.js", "background/finds.js", "background/attention.js", "background/games.js", "background/pictures.js", "background/watches.js", "background/vault.js"],
 		"persistent": true
 	},
 	"content_scripts": [
@@ -39,6 +39,12 @@
 		{
 			"matches": ["http://*/*", "https://*/*"],
 			"js": ["content/attention.js"],
+			"run_at": "document_idle",
+			"all_frames": true
+		},
+		{
+			"matches": ["http://*/*", "https://*/*"],
+			"js": ["content/vault.js"],
 			"run_at": "document_idle",
 			"all_frames": true
 		},

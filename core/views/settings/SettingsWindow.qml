@@ -92,6 +92,7 @@ FloatingWindow {
 		{ id: "system", label: "System", icon: "cog_outline", hint: "Startup, environment, screenshots, blur" },
 		{ id: "apps", label: "Default apps", icon: "apps", hint: "Which program opens what, the terminal" },
 		{ id: "browser", label: "Browser", icon: "web", hint: "Extension, look, what the shell does in it" },
+		{ id: "bitwarden", label: "Bitwarden", icon: "shield_key", hint: "Account, unlocking, defaults of sites", plugin: "bitwarden" },
 		{ id: "bar", label: "Desktop", icon: "dock_window", hint: "Bar, wallpaper, game mode", plugin: "bar" },
 		{ id: "tray", label: "App tray", icon: "dock_left", hint: "Apps and commands on a screen edge", plugin: "app-tray" },
 		{ id: "sounds", label: "Sounds", icon: "volume_high", hint: "Clicks, notifications, devices", plugin: "sounds" },
@@ -320,6 +321,10 @@ FloatingWindow {
 		{ page: "phone", anchor: "notification-apps", title: "Notifications", words: "notifications programs apps mute hide off silence benachrichtigungen ausschalten" },
 		{ page: "phone", anchor: "phone-apps", title: "Phone notifications", words: "phone handy notifications apps whatsapp mail mute hide off android benachrichtigungen" },
 		{ page: "phone", anchor: "phone-pc-apps", title: "Notifications to the phone", words: "phone handy notifications programs apps mirror send mute off pc benachrichtigungen" },
+		{ page: "bitwarden", anchor: "bitwarden-account", title: "Bitwarden account", words: "bitwarden vaultwarden rbw server email sign in login sync lock unlock password vault tresor", plugin: "bitwarden" },
+		{ page: "bitwarden", anchor: "bitwarden-unlock", title: "Unlocking Bitwarden", words: "bitwarden fingerprint finger lock timeout screen master password forget", plugin: "bitwarden" },
+		{ page: "bitwarden", anchor: "bitwarden-clipboard", title: "Bitwarden clipboard", words: "bitwarden clipboard clear copy password", plugin: "bitwarden" },
+		{ page: "bitwarden", anchor: "bitwarden-browser", title: "Bitwarden in the browser", words: "bitwarden autofill default credentials login site fill browser", plugin: "browser-vault" },
 		{ page: "browser", anchor: "browser-link", title: "Browser extension", words: "browser floorp firefox extension pshell xpi native host link install status" },
 		{ page: "browser", anchor: "browser-look", title: "Browser look", words: "browser floorp theme css userchrome look layout install remove settle" },
 		{ page: "browser", anchor: "browser-tabs", title: "Browser tabs", words: "browser floorp tabs rail sidebar vertical hover open icons top width recent pinned dock ctrl tab filter states leiste seitenleiste gerade fest" },
@@ -842,6 +847,7 @@ FloatingWindow {
 							case "ultimate": return ultimatePage;
 							case "headset": return headsetPage;
 						case "fingerprint": return fingerprintPage;
+						case "bitwarden": return bitwardenPage;
 						case "btadapter": return btAdapterPage;
 						case "webcam": return webcamPage;
 						case "hpcamera": return hpCameraPage;
@@ -1140,6 +1146,14 @@ FloatingWindow {
 		id: headsetPage
 
 		HeadsetPage {
+			onOpen: page => root.go(page, "")
+		}
+	}
+
+	Component {
+		id: bitwardenPage
+
+		BitwardenPage {
 			onOpen: page => root.go(page, "")
 		}
 	}

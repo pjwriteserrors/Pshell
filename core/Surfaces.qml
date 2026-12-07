@@ -48,7 +48,7 @@ import qs.style.views
 // here and by the plugin switches, never by the style.
 Scope {
 	// services that act on their own, without a surface to pull them in
-	readonly property var background: [Polkit, Agents, TimerGuard, Clipboard, ClipboardHints, Phone, Mail, WhatsApp, Autocorrect, Screentime, Multicursor, Sounds, FindMouse, WebLink, WebMenu, WebPage, FloorpWorkspaces, Reminders, WebPlayback, WebAssist, GameDeals, GameGuides, WebPictures]
+	readonly property var background: [Polkit, Agents, TimerGuard, Clipboard, ClipboardHints, Phone, Mail, WhatsApp, Autocorrect, Screentime, Multicursor, Sounds, FindMouse, WebLink, WebMenu, WebPage, FloorpWorkspaces, Reminders, WebPlayback, WebAssist, GameDeals, GameGuides, WebPictures, Bitwarden]
 
 	// the wallpaper, under everything (a video's players cover it)
 	Variants {
@@ -688,6 +688,13 @@ Scope {
 	View {
 		view: "overlays/PolkitDialog"
 		when: Polkit.active
+	}
+
+	// Bitwarden wants a finger or the master password
+	View {
+		view: "overlays/VaultDialog"
+		available: Plugins.on("bitwarden")
+		when: Bitwarden.prompt !== null
 	}
 
 	View {
