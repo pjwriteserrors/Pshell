@@ -17,6 +17,15 @@ Item {
 
 	signal insert(string text)
 
+	// a daily beat's day opened: its tab
+	Connections {
+		target: Rhymes
+
+		function onDayChanged() {
+			if (Rhymes.day) library.tab = "daily";
+		}
+	}
+
 	function terms() {
 		return Rhymes.found?.terms ?? [];
 	}
@@ -55,7 +64,7 @@ Item {
 		Segmented {
 			width: parent.width
 			visible: !library.searching
-			options: [{ value: "songs", label: "Songs", icon: "music_note" }, { value: "ideas", label: "Ideas", icon: "lightbulb_outline" }]
+			options: [{ value: "songs", label: "Songs", icon: "music_note" }, { value: "daily", label: "Daily", icon: "calendar_today" }, { value: "ideas", label: "Ideas", icon: "lightbulb_outline" }]
 			current: library.tab
 			onSelected: value => library.tab = value
 		}
@@ -219,6 +228,19 @@ Item {
 			}
 		}
 
+	}
+
+	// ── daily beats ────────────────────────────────────────────────────────
+	Loader {
+		anchors.top: top.bottom
+		anchors.topMargin: 10
+		anchors.left: parent.left
+		anchors.right: parent.right
+		anchors.bottom: parent.bottom
+		active: !library.searching && library.tab === "daily"
+		visible: active
+
+		sourceComponent: DailyPane {}
 	}
 
 	// ── ideas ──────────────────────────────────────────────────────────────

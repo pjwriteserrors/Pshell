@@ -79,6 +79,7 @@ Item {
 		{ id: "pictures", plugin: "viewer", command: "pictures", name: "Pictures", aliases: ["img", "images", "photos", "bilder"], status: Viewer.recent.length > 0 ? String(Viewer.recent.length) : "" },
 		{ id: "rhymes", plugin: "rhymes", group: "tools", command: "rhymes", name: "Lyrics editor", aliases: ["songwriting", "texten", "lyricseditor"], keywords: "lyrics rap rhymes beat songs window" },
 		{ id: "rhyme", plugin: "rhymes", group: "tools", command: "rhyme", name: "Rhymes", aliases: ["rh", "reim", "reime"], keywords: "lyrics rap multi syllables" },
+		{ id: "daily", plugin: "rhymes", group: "tools", command: "daily", name: "Daily beat", aliases: ["dailybeat", "beatoftheday"], keywords: "lyrics rap beat word challenge today type beat" },
 		{ id: "verses", plugin: "rhymes", command: "verses", name: "My lyrics", aliases: ["texte", "songtexte"], keywords: "lyrics songs written rhymes library search" },
 		{ id: "music", plugin: "music", command: "music", name: "Music", aliases: ["songs", "musik", "player"], status: Music.current ? Music.titleOf(Music.path) : "" },
 		{ id: "video", plugin: "video", command: "video", name: "Video", aliases: ["videos", "film", "movie", "player", "filme"], status: Video.current ? Video.title : "" },
@@ -1168,6 +1169,10 @@ Item {
 			root.closeRequested();
 			root.runAfterClose(["qs", "ipc", "-p", Quickshell.shellDir, "call", "rhymes", "open"]);
 			break;
+		case "daily":
+			root.closeRequested();
+			root.runAfterClose(["qs", "ipc", "-p", Quickshell.shellDir, "call", "rhymes", "daily"]);
+			break;
 		case "video":
 			root.setLauncherSearch(">video");
 			break;
@@ -1723,6 +1728,7 @@ Item {
 		case "music": return "music_note";
 		case "rhyme": return "format_quote_open";
 		case "rhymes": return "format_quote_open";
+		case "daily": return "calendar_today";
 		case "verses": return "text_box_outline";
 		case "video": return "movie_open_outline";
 		case "pdf": return "file_pdf_box";

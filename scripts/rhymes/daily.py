@@ -26,6 +26,7 @@ import random
 import re
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -94,6 +95,8 @@ class Daily:
         self.library = library
         self.ph = phonetics
         self.root = library.root / ".daily"
+        # one draw at a time: the morning notice and an open can ask at once
+        self.lock = threading.Lock()
 
     # ── what is kept ─────────────────────────────────────────────────────
     def config(self) -> dict:
@@ -186,11 +189,15 @@ class Daily:
     def draw(self, progress=lambda *_: None, again: str = "") -> dict:
         """Today's day, drawn when it is not yet. `again`: "beat" or "word" draws that anew
         (only while nothing is written)."""
+        with self.lock:
+            return self._draw(progress, again)
+
+    def _draw(self, progress, again):
         date = today()
         folder = self.folder(date)
         meta = read_json(folder / "song.json", None)
         if meta and not again:
-            return {"id": song_id(date), "date": date}
+            return {"id": song_id(date), "date": date, **summary(meta["daily"])}
         if meta and again:
             try:
                 written = (folder / "lyrics.txt").read_text(encoding="utf-8").strip()
@@ -227,7 +234,7 @@ class Daily:
             write(folder / "lyrics.txt", "")
         write(folder / "song.json", json.dumps(meta, indent=1, ensure_ascii=False))
         self.note(date, {k: day.get(k) for k in ("category", "word", "video", "credit", "creditRequired", "limit", "license", "name")})
-        return {"id": song_id(date), "date": date, "drawn": True}
+        return {"id": song_id(date), "date": date, "drawn": True, **summary(day)}
 
     def word(self, rng: random.Random) -> str:
         own = self.config().get("words") or []
@@ -380,7 +387,7 @@ def license_of(title: str, description: str) -> dict:
     terms = []
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", description):
         sentence = sentence.strip(" *•-–🔴🟢✅⚠️")
-        if (sentence and sentence != title.strip() and TERMS.search(sentence)
+        if (sentence and sentence != title.strip() and TERMS.search(sentence) and len(sentence) < 240 and not tags(sentence)
                 and not re.search(r"https?://|@\w|instagram|e-?mail|discount|code\s+\w+|% off|cart|bundle|\d\s*\+\s*\d|sale\b", sentence, re.I)):
             terms.append(sentence[:220])
     limit = LIMIT.search(text)
@@ -398,7 +405,7 @@ def video_of(info: dict, verdict: dict) -> dict:
     title = info.get("title") or ""
     producer = PRODUCER.search(title) or PRODUCER.search((info.get("description") or "")[:400])
     credit = producer.group(1).strip(" .-") if producer else (info.get("channel") or info.get("uploader") or "")
-    name = QUOTED.search(title)
+    name = QUOTED.search(title) or re.search(r"type\s*beat\s*[-–—|:]\s*([^(\[|]{2,40})", title, re.I)
     bpm = re.search(r"(\d{2,3})\s*bpm|bpm\s*[:\-]?\s*(\d{2,3})", (info.get("description") or "") + " " + title, re.I)
     return {
         "video": {"id": info.get("id"), "title": title, "channel": info.get("channel") or info.get("uploader") or "",
@@ -408,6 +415,10 @@ def video_of(info: dict, verdict: dict) -> dict:
         "creditRequired": verdict["creditRequired"], "limit": verdict["limit"], "license": verdict["terms"],
         "bpm": float(next(g for g in bpm.groups() if g)) if bpm else 0,
     }
+
+
+def summary(day: dict) -> dict:
+    return {k: day.get(k, "") for k in ("category", "word", "name", "credit")}
 
 
 def used(text: str, word: str) -> bool:

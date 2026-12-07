@@ -1872,6 +1872,14 @@ Scope {
 			Rhymes.open();
 			Rhymes.create(title);
 		}
+		// today's daily beat and word (drawn when they are not yet)
+		function daily(): void {
+			Rhymes.openDaily();
+		}
+		// the open daily beat's day into the songs
+		function keep(): void {
+			Rhymes.keepDay();
+		}
 		// a song of the library by its folder's name, at a line (-1 none)
 		function song(id: string, line: int): void {
 			Rhymes.open();
@@ -1896,7 +1904,7 @@ Scope {
 			Rhymes.stop();
 		}
 		function state(): string {
-			return JSON.stringify({ open: Rhymes.windowOpen, ready: Rhymes.ready, song: Rhymes.song?.id ?? "", title: Rhymes.song?.title ?? "", row: Rhymes.row, column: Rhymes.column, lines: Rhymes.lines.count, text: Rhymes.textNow(), around: Rhymes.around?.words ?? [], groups: Rhymes.analysis.groups ?? 0, playing: Rhymes.beatPlaying, position: Rhymes.position, cue: Rhymes.cue, panel: Rhymes.setting("panel", ""), dirty: Rhymes.dirty, autocorrect: Autocorrect.writing, quiet: Rhymes.quiet });
+			return JSON.stringify({ open: Rhymes.windowOpen, ready: Rhymes.ready, song: Rhymes.song?.id ?? "", title: Rhymes.song?.title ?? "", day: Rhymes.day, wordUsed: Rhymes.wordUsed, beatPath: Rhymes.beatPath, days: Rhymes.daily.days?.length ?? 0, jobs: Rhymes.jobs, row: Rhymes.row, column: Rhymes.column, lines: Rhymes.lines.count, text: Rhymes.textNow(), around: Rhymes.around?.words ?? [], groups: Rhymes.analysis.groups ?? 0, playing: Rhymes.beatPlaying, position: Rhymes.position, cue: Rhymes.cue, panel: Rhymes.setting("panel", ""), dirty: Rhymes.dirty, autocorrect: Autocorrect.writing, quiet: Rhymes.quiet });
 		}
 	}
 

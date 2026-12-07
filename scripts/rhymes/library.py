@@ -126,7 +126,7 @@ class Library:
         except OSError:
             text = ""
         beat = str(folder / meta["beat"]) if meta.get("beat") and (folder / meta["beat"]).exists() else ""
-        if meta.get("daily"):
+        if meta.get("daily") and not beat:
             beat = streamed(((meta["daily"].get("video") or {}).get("id")) or "")
         return {"id": song_id, "text": text, **meta, "beatPath": beat, "folder": str(folder)}
 

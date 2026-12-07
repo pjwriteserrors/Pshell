@@ -75,7 +75,7 @@ Singleton {
 	}
 
 	// ── settings ───────────────────────────────────────────────────────────
-	property var settings: ({ sidebar: true, panel: "rhymes", last: "", quiet: true, latency: 30, countIn: true, stress: true, colours: true, artist: "", window: 4, nas: false })
+	property var settings: ({ sidebar: true, panel: "rhymes", last: "", quiet: true, latency: 30, countIn: true, stress: true, colours: true, artist: "", window: 4, nas: false, dailyNotify: true, dailyHour: 12, dailyNotified: "" })
 
 	function setting(name, fallback) {
 		const value = root.settings[name];
@@ -373,6 +373,7 @@ Singleton {
 		root.loadedBeat = "";
 		root.beatPlaying = false;
 		if (root.beatPath !== "") root.request("wave", { path: root.beatPath });
+		else if (meta.daily) root.streamDay();
 		// the key of beats from before the key finder
 		if (root.beatPath !== "" && !meta.key) root.findKey();
 		root.studio = { tracks: [], clips: [], duration: 0, kinds: root.studio.kinds || {}, available: root.studio.available || {} };
@@ -1009,7 +1010,9 @@ Singleton {
 		const next = Object.assign({}, root.jobs);
 		next[message.kind] = { state: message.state, progress: message.progress ?? 0, text: message.text || message.error || "" };
 		root.jobs = next;
-		if (message.state === "failed") root.say(message.error || "It did not work", "alert_circle_outline");
+		if (message.state === "failed") {
+			root.say(message.error || "It did not work", "alert_circle_outline");
+		}
 		if (message.state !== "done") return;
 		const result = message.result || {};
 		switch (message.kind) {
@@ -1034,6 +1037,27 @@ Singleton {
 		case "bounce":
 			if (root.song && result.id === root.song.id) root.song = Object.assign({}, root.song, { bounce: String(result.path).split("/").pop() });
 			root.say("Mixed down", "check");
+			break;
+		case "daily":
+			root.dailyDrawn(result);
+			break;
+		case "dailyBeat":
+			if (root.song && result.id === root.song.id && root.beatPath === "") {
+				root.song = Object.assign({}, root.song, { beatPath: result.path });
+				root.loadedBeat = "";
+				root.request("wave", { path: result.path });
+				if (!(root.song.bpm > 0)) root.request("tempo", { id: result.id });
+				if (!root.song.key) root.findKey();
+				root.loadStudio();
+			}
+			break;
+		case "dailyKeep":
+			root.song = null;
+			lines.clear();
+			root.load(result.id);
+			root.refresh();
+			root.refreshDaily();
+			root.say("Kept in the songs", "check");
 			break;
 		case "install":
 			root.whisper = { installed: true, installing: false };
@@ -1276,6 +1300,114 @@ Singleton {
 		});
 	}
 
+
+	// ── daily beats (scripts/rhymes/daily.py) ──────────────────────────────
+	// Every day a beat of one of the user's categories, free for profit, and a
+	// word that has to be in the words. The day is a song of its own
+	// (".daily/<date>", not in the songs) for daily.KEEP_DAYS days, unless kept.
+	property var daily: ({ days: [], today: "", streak: 0, config: { categories: [], words: [] }, keepDays: 30 })
+	readonly property var day: root.song?.daily ?? null
+	readonly property bool wordUsed: {
+		void root.analysis;
+		void root.lines.count;
+		const word = root.day?.word ?? "";
+		if (word === "") return false;
+		return new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(root.textNow());
+	}
+	readonly property int dayLeft: {
+		if (!root.day) return 0;
+		const start = new Date(`${root.day.date}T00:00:00`);
+		return Math.max(0, root.daily.keepDays - Math.floor((Date.now() - start.getTime()) / 86400000));
+	}
+
+	function refreshDaily() {
+		root.request("dailyDays", {}, data => root.daily = data);
+	}
+
+	// today's day, drawn first when it is not yet
+	function openDaily() {
+		root.open();
+		root.drawDay("open", "daily", {});
+	}
+
+	// intent: what the drawn day is for, "open" it, "again" (load it anew), "notify" about it
+	function drawDay(intent, op, args) {
+		root.request(op, Object.assign({ intent: intent }, args));
+	}
+
+	function dailyDrawn(result) {
+		const intent = result.intent ?? "";
+		root.refreshDaily();
+		if (intent === "notify") return root.announceDay(result);
+		if (intent === "again" && root.song?.id === result.id) {
+			root.request("load", { id: result.id }, data => {
+				root.take(data);
+				Qt.callLater(() => root.jump(0, 0));
+			});
+			return;
+		}
+		// straight into the first line, to write
+		if (intent === "open" || intent === "again") root.load(result.id, 0);
+	}
+
+	// another beat or another word (once each a day, while nothing is written)
+	function drawAgain(what) {
+		if (!root.day) return;
+		root.saveNow();
+		if (root.beatPlaying) root.stop();
+		root.drawDay("again", "dailyAgain", { what: what });
+	}
+
+	function streamDay() {
+		if (root.song?.daily && root.beatPath === "" && !root.jobRunning("dailyBeat")) root.request("dailyBeat", { id: root.song.id });
+	}
+
+	// the day into the songs: an ordinary song with the beat, without the takes
+	function keepDay(date) {
+		const which = date || root.day?.date;
+		if (!which) return;
+		root.saveNow();
+		if (root.beatPlaying) root.stop();
+		root.request("dailyKeep", { date: which });
+	}
+
+	function setDailyConfig(changes) {
+		root.request("dailyConfig", { changes: changes }, data => root.daily = Object.assign({}, root.daily, { config: data }));
+	}
+
+	function announceDay(result) {
+		if (!result.category) return;
+		root.setSetting("dailyNotified", result.date);
+		Notifs.post({
+			app: "Rhymes",
+			icon: "music_note",
+			summary: `Daily beat · ${result.category}`,
+			body: `${result.name ? result.name + " · " : ""}${result.word}`,
+			actions: [{ text: "", invoke: () => root.openDaily() }]
+		});
+	}
+
+	// once a day from the hour set on: the day drawn behind and told (offline: again in half an hour)
+	property real dailyTriedAt: 0
+
+	Timer {
+		interval: 60000
+		running: root.enabled && root.setting("dailyNotify", true)
+		repeat: true
+		triggeredOnStart: true
+		onTriggered: {
+			const now = new Date();
+			const today = Qt.formatDate(now, "yyyy-MM-dd");
+			if (now.getHours() < root.setting("dailyHour", 12) || root.setting("dailyNotified", "") === today) return;
+			if (Date.now() - root.dailyTriedAt < 1800000) return;
+			root.dailyTriedAt = Date.now();
+			root.request("dailyToday", {}, data => {
+				if (data.today) return root.setSetting("dailyNotified", today);
+				root.drawDay("notify", "daily", {});
+			});
+		}
+	}
+
 	// ── lines from elsewhere ───────────────────────────────────────────────
 	// a note called "Lyric ideas" (written on the phone, the watch or in the
 	// bar) is an inbox: its lines go into the ideas, the note is left empty
@@ -1317,6 +1449,7 @@ Singleton {
 		if (root.windowOpen) {
 			root.wake();
 			root.refresh();
+			root.refreshDaily();
 			root.checkWhisper();
 		}
 	}

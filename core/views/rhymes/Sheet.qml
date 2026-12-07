@@ -364,6 +364,11 @@ FocusScope {
 						}
 					}
 				}
+
+				DailyStrip {
+					width: parent.width
+					topPadding: 6
+				}
 			}
 		}
 

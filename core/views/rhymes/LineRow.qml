@@ -288,6 +288,36 @@ Item {
 				}
 			}
 
+			// the daily beat's word, ringed where it is in the line
+			Repeater {
+				model: {
+					const word = Rhymes.day?.word ?? "";
+					if (word === "" || row.header) return [];
+					const out = [];
+					const pattern = new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\w*`, "gi");
+					let found;
+					while ((found = pattern.exec(row.text)) !== null) out.push({ s: found.index, e: found.index + found[0].length });
+					return out;
+				}
+
+				Rectangle {
+					id: ring
+
+					required property var modelData
+					readonly property rect a: edit.positionToRectangle(ring.modelData.s)
+					readonly property rect b: edit.positionToRectangle(ring.modelData.e)
+
+					x: edit.x + ring.a.x - 3
+					y: edit.y + ring.a.y
+					width: ring.b.x - ring.a.x + 6
+					height: ring.a.height + 1
+					radius: 6
+					color: "transparent"
+					border.width: 1.5
+					border.color: Theme.success
+				}
+			}
+
 			TextEdit {
 				id: edit
 

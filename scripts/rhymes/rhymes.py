@@ -440,13 +440,24 @@ class Helper:
             return {"today": self.daily.today_entry()}
         if op == "daily":
             self.ready.wait(30)
-            return self.job("daily", lambda progress: self.daily.draw(progress))
+            intent = request.get("intent", "")
+
+            def draw(progress):
+                try:
+                    return {**self.daily.draw(progress), "intent": intent}
+                except RuntimeError as error:
+                    # the morning notice stays quiet when it is offline; it asks again later
+                    if intent == "notify":
+                        return {"intent": intent, "failed": str(error)}
+                    raise
+            return self.job("daily", draw)
         if op == "dailyAgain":
             what = request.get("what")
             if what not in ("beat", "word"):
                 raise ValueError("beat or word")
             self.ready.wait(30)
-            return self.job("daily", lambda progress: self.daily.draw(progress, what))
+            intent = request.get("intent", "")
+            return self.job("daily", lambda progress: {**self.daily.draw(progress, what), "intent": intent})
         if op == "dailyBeat":
             date = request["id"].rpartition("/")[2]
             return self.job("dailyBeat", lambda progress: self.daily.stream(date, progress))

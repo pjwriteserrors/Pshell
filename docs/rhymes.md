@@ -7,7 +7,7 @@ each line's start in it, takes recorded over it, and the songs as a playlist
 of the music player (`core/services/Rhymes.qml`, `core/views/rhymes/`,
 `scripts/rhymes/`).
 
-    scripts/ipc.sh rhymes open | close | toggle | create <title> | song <id> <line>
+    scripts/ipc.sh rhymes open | close | toggle | daily | keep | create <title> | song <id> <line>
                           | idea <text> | beat <path> | panel <rhymes|words|takes|versions|none>
                           | play | stop | state
 
@@ -145,6 +145,45 @@ mixdown), Ctrl+R record, Ctrl+L loop the section, Ctrl+K rap along (the
 line whose time has come, large, filling with the accent), Ctrl+1–4 the
 panels, Ctrl+J the panel, Ctrl+B the songs, Ctrl+F search, Ctrl+N new song,
 Ctrl+S keep a version, Ctrl+I the line into the ideas, Ctrl+W close.
+
+## Daily beats
+
+Every day a beat from one of the user's categories ("$uicideboy$" →
+`suicideboys type beat`, kept in `.daily/config.json`, never the same
+category two days running) and a word that has to be in the words: one of
+the user's own words, or one of the 900th–9000th most used English words
+the dictionary knows (`scripts/rhymes/daily.py`).
+
+- **Free for profit only.** yt-dlp searches `<query> free for profit`; a
+  beat is taken when its title says "free for profit", the description does
+  not take it back (non-profit only, "only on YouTube and SoundCloud", a
+  lease needed for Spotify or distribution, the untagged file sold "for
+  streaming", a share of the royalties) and grants it in the maker's own
+  words (not the title copied in, not the tags). A lease asked for only past
+  a stream limit is fine: the limit is kept and shown. The credit
+  (`prod. …`), whether it is required and the terms' sentences stay with
+  the day, and with the song when it is kept (`song.json` `source`).
+- **Streamed, not kept.** The day's audio goes into a buffer in the cache
+  (`~/.cache/pshell/rhymes/daily`, the last three only) and is streamed again
+  when an older day is opened; nothing of it lands in the library.
+- **The day** is `.daily/<YYYY-MM-DD>/`, a song folder like the others (the
+  helper's song id `.daily/<date>`), never in the songs, the search, the
+  playlist or the "Yours" rhymes. It stays writable for 30 days, then it goes
+  whole (words, takes, versions). **Keep** makes it an ordinary song: the
+  words, their times and versions, the beat downloaded into it, no takes;
+  the day's folder goes.
+- **The log** (`.daily/log.json`) keeps every day drawn for good: category,
+  word, beat, credit, terms, the first line, kept as which song or gone.
+  The songs' **Daily** tab shows it, today on top (drawn on a click), the
+  streak, and the categories and words.
+- Above a day's words: the date, category, the word (ringed in the lines,
+  ticked once it is in them), the beat's maker (click: the video), the terms,
+  the days left; while nothing is written the beat and the word can each be
+  drawn anew once. Drawing is locked, so the morning notice and an open
+  never draw twice.
+- From `dailyHour` (12:00) on the shell draws the day behind and tells it
+  once (`dailyNotify`; offline it tries again every half hour, quietly);
+  `>daily` in the launcher and `rhymes daily` open it.
 
 ## Elsewhere in the shell
 
