@@ -71,7 +71,9 @@ class Library:
     # ── songs ────────────────────────────────────────────────────────────
     def folder(self, song_id: str) -> Path:
         path = (self.root / song_id).resolve()
-        if path.parent != self.root.resolve():
+        root = self.root.resolve()
+        # a daily beat's day (daily.py) is a song too, just not in the list
+        if path.parent != root and not (path.parent == root / ".daily" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", path.name)):
             raise ValueError("not a song")
         return path
 
@@ -124,6 +126,8 @@ class Library:
         except OSError:
             text = ""
         beat = str(folder / meta["beat"]) if meta.get("beat") and (folder / meta["beat"]).exists() else ""
+        if meta.get("daily"):
+            beat = streamed(((meta["daily"].get("video") or {}).get("id")) or "")
         return {"id": song_id, "text": text, **meta, "beatPath": beat, "folder": str(folder)}
 
     def save(self, song_id: str, text: str, meta: dict) -> dict:
@@ -383,6 +387,17 @@ class Library:
         except OSError:
             pass
         return str(path)
+
+
+def streamed(video_id: str) -> str:
+    """A daily beat in the stream buffer (daily.py), or "" while it is not there."""
+    if not video_id:
+        return ""
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "pshell" / "rhymes" / "daily"
+    for path in cache.glob(re.sub(r"[\[\]*?]", "?", video_id) + ".*"):
+        if not path.name.endswith((".part", ".ytdl")):
+            return str(path)
+    return ""
 
 
 def repeated(lines: list, at: int) -> list:

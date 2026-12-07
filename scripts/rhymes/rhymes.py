@@ -6,6 +6,7 @@ song's analysis, the library, the beat, takes and the speech model.
     rhymes.py rhyme <words…>     rhymes for the words, once, as JSON
     rhymes.py idea <text>        a line into the ideas (the phone, the watch)
     rhymes.py search <query>     songs and ideas with the words
+    rhymes.py daily              today's daily beat and word, drawn when they are not yet
 
 Requests are {"req", "op", …}; answers {"req", "data"} or {"req", "error"};
 events (the beat, a job) come as {"type", …}. Rhymes and the analysis are
@@ -34,6 +35,7 @@ sys.path.insert(0, HERE)
 
 import phonetics  # noqa: E402
 from engine import Engine  # noqa: E402
+from daily import Daily  # noqa: E402
 from library import Library, read_json, write  # noqa: E402
 
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "pshell"
@@ -121,6 +123,7 @@ class Helper:
         self.engine = Engine(self.ph)
         self.library = Library()
         self.thesaurus = Thesaurus()
+        self.daily = Daily(self.library, self.ph)
         self.pool = ThreadPoolExecutor(max_workers=3)
         # the beat's steps one after the other: a play never overtakes its load
         self.beat_pool = ThreadPoolExecutor(max_workers=1)
@@ -151,6 +154,8 @@ class Helper:
         self.say({"type": "ready", "ok": self.ph.ready, "missing": self.ph.missing, "seconds": round(time.time() - t, 2), "root": str(self.library.root)})
         # the thesaurus loads behind, it is asked for seldom
         self.pool.submit(self.thesaurus.ensure)
+        # daily beats' days past their time
+        self.pool.submit(self.daily.purge)
 
     def own_words(self):
         words = set()
@@ -430,6 +435,29 @@ class Helper:
         if op == "playlist":
             return {"path": lib.playlist(), "songs": [{"id": s["id"], "title": s["title"], "artist": s["artist"], "path": str(lib.audio_of(s["id"]))}
                                                       for s in sorted(lib.songs(), key=lambda s: s["created"]) if lib.audio_of(s["id"])]}
+        # daily beats (daily.py)
+        if op == "dailyToday":
+            return {"today": self.daily.today_entry()}
+        if op == "daily":
+            self.ready.wait(30)
+            return self.job("daily", lambda progress: self.daily.draw(progress))
+        if op == "dailyAgain":
+            what = request.get("what")
+            if what not in ("beat", "word"):
+                raise ValueError("beat or word")
+            self.ready.wait(30)
+            return self.job("daily", lambda progress: self.daily.draw(progress, what))
+        if op == "dailyBeat":
+            date = request["id"].rpartition("/")[2]
+            return self.job("dailyBeat", lambda progress: self.daily.stream(date, progress))
+        if op == "dailyKeep":
+            result = self.job("dailyKeep", lambda progress: self.daily.keep(request["date"], progress))
+            self.relearn()
+            return result
+        if op == "dailyDays":
+            return self.daily.days()
+        if op == "dailyConfig":
+            return self.daily.set_config(request.get("changes") or {}) if request.get("changes") else self.daily.config()
         # the beat
         if op == "beatLoad":
             stems = self.stems_of(request["id"]) if request.get("withTakes") and request.get("id") else []
@@ -659,7 +687,7 @@ class Helper:
             inbox.put(None)
         threading.Thread(target=read, daemon=True).start()
         threading.Thread(target=self.warm, daemon=True).start()
-        slow = {"wave", "tempo", "key", "bounce", "whisperInstall", "align", "setBeat", "playlist", "search", "duplicate", "delete", "stemsExport", "fxImport", "studio"}
+        slow = {"dailyDays", "wave", "tempo", "key", "bounce", "whisperInstall", "align", "setBeat", "playlist", "search", "duplicate", "delete", "stemsExport", "fxImport", "studio"}
         while True:
             request = inbox.get()
             if request is None:
@@ -772,6 +800,15 @@ def main():
         print(json.dumps(engine.around(args[1:]), ensure_ascii=False))
     elif args[0] == "idea":
         print(json.dumps(Library().add_idea(" ".join(args[1:]), os.environ.get("PSHELL_IDEA_SOURCE", "pc")), ensure_ascii=False))
+    elif args[0] == "daily":
+        # today's beat and word, drawn when they are not yet (the shell's morning notice)
+        ph = phonetics.Phonetics()
+        ph.load()
+        daily = Daily(Library(), ph)
+        daily.purge()
+        out = daily.draw()
+        meta = read_json(Library().folder(out["id"]) / "song.json", {})
+        print(json.dumps({**out, **{k: meta.get("daily", {}).get(k) for k in ("category", "word", "credit", "name")}}, ensure_ascii=False))
     elif args[0] == "search":
         print(json.dumps(Library().search(" ".join(args[1:])), ensure_ascii=False))
     else:
