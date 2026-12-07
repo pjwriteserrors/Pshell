@@ -1,0 +1,633 @@
+/* Teams (teams-for-linux) in the shell's look.
+ *
+ * scripts/theme-hooks/teams.sh writes this sheet as the custom theme
+ * <config>/themes/pshell/theme.css, preceded by the shell's measures
+ * (pshell-vars.css) and its roles, niri's window radius and the wallpaper
+ * (--pshell-*). teams-for-linux injects it into the page and into every
+ * frame on each load: a theme change shows after Teams reloads or restarts.
+ *
+ * Teams v2 draws with Fluent UI 9, whose tokens live on every
+ * .fui-FluentProvider: they are all derived here from the roles, so menus,
+ * dialogs, cards and popouts follow without selectors of their own. The
+ * layout (app bar as a capsule, chat list and conversation as panels over the
+ * wallpaper) uses Teams' data-tid attributes, which stay put across builds. */
+
+/* ── palette ────────────────────────────────────────────────────────────── */
+:root {
+	--ps-bg: var(--pshell-bg, #161616);
+	--ps-fg: var(--pshell-fg, #e6e6e6);
+	--ps-primary: var(--pshell-primary, #6f9fd8);
+	--ps-on-primary: var(--pshell-on-primary, #101010);
+	--ps-secondary: var(--pshell-secondary, var(--ps-primary));
+	--ps-danger: var(--pshell-danger, #e5484d);
+	--ps-warning: var(--pshell-warning, #f5a524);
+	--ps-success: var(--pshell-success, #46a758);
+	--ps-shadow: var(--pshell-shadow, rgba(0, 0, 0, 0.5));
+	--ps-raise: var(--pshell-raise, #fff);
+	--ps-sink: var(--pshell-sink, #000);
+
+	/* surfaces: Fluent's Background1 is the raised one, 2..5 sink below it */
+	--ps-s1: color-mix(in srgb, var(--ps-raise) 7%, var(--ps-bg));
+	--ps-s2: color-mix(in srgb, var(--ps-raise) 3.5%, var(--ps-bg));
+	--ps-s3: var(--ps-bg);
+	--ps-s4: color-mix(in srgb, var(--ps-sink) 8%, var(--ps-bg));
+	--ps-s5: color-mix(in srgb, var(--ps-sink) 14%, var(--ps-bg));
+	--ps-s6: color-mix(in srgb, var(--ps-raise) 12%, var(--ps-bg));
+	--ps-panel: color-mix(in srgb, var(--ps-bg) 92%, transparent);
+	--ps-radius-full: 999px;
+	--ps-glass: color-mix(in srgb, var(--ps-bg) 78%, transparent);
+	--ps-wash1: color-mix(in srgb, var(--ps-fg) 5%, transparent);
+	--ps-wash2: color-mix(in srgb, var(--ps-fg) 9%, transparent);
+	--ps-wash3: color-mix(in srgb, var(--ps-fg) 14%, transparent);
+
+	--ps-text: var(--ps-fg);
+	--ps-text2: color-mix(in srgb, var(--ps-fg) 80%, var(--ps-bg));
+	--ps-text3: color-mix(in srgb, var(--ps-fg) 64%, var(--ps-bg));
+	--ps-text4: color-mix(in srgb, var(--ps-fg) 50%, var(--ps-bg));
+	--ps-text-off: color-mix(in srgb, var(--ps-fg) 32%, var(--ps-bg));
+	--ps-line1: color-mix(in srgb, var(--ps-fg) 16%, var(--ps-bg));
+	--ps-line2: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-bg));
+	--ps-line3: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-bg));
+
+	--ps-brand-hover: color-mix(in srgb, var(--ps-primary) 88%, var(--ps-fg));
+	--ps-brand-pressed: color-mix(in srgb, var(--ps-primary) 76%, var(--ps-fg));
+	--ps-brand-soft: color-mix(in srgb, var(--ps-primary) 18%, var(--ps-bg));
+	--ps-brand-soft-hover: color-mix(in srgb, var(--ps-primary) 26%, var(--ps-bg));
+	--ps-brand-soft-pressed: color-mix(in srgb, var(--ps-primary) 32%, var(--ps-bg));
+	--ps-brand-text: color-mix(in srgb, var(--ps-primary) 82%, var(--ps-fg));
+
+	/* measures (Theme.qml, through pshell-vars.css) */
+	--ps-radius-small: var(--pshell-radius-small, 8px);
+	--ps-radius-medium: var(--pshell-radius-medium, 12px);
+	--ps-radius-large: var(--pshell-radius-large, 16px);
+	--ps-radius-huge: var(--pshell-radius-huge, 22px);
+	--ps-radius-window: var(--pshell-radius-window, 18px);
+	--ps-gap: var(--pshell-gap-sm, 8px);
+	--ps-top-gap: 6px;
+	--ps-font: var(--pshell-font, "Adwaita Sans"), "Segoe UI", sans-serif;
+	--ps-mono: var(--pshell-font-mono, "Adwaita Mono"), monospace;
+	--ps-short: var(--pshell-short, 160ms);
+	--ps-medium: var(--pshell-medium, 220ms);
+	--ps-long: var(--pshell-long, 300ms);
+	--ps-standard: var(--pshell-standard, cubic-bezier(0.2, 0, 0, 1));
+	--ps-decel: var(--pshell-decel, cubic-bezier(0.33, 1, 0.68, 1));
+	--ps-accel: var(--pshell-accel, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+/* ── Fluent's tokens ────────────────────────────────────────────────────── */
+:root,
+[class*="fui-FluentProvider"] {
+	--fontFamilyBase: var(--ps-font) !important;
+	--fontFamilyMonospace: var(--ps-mono) !important;
+
+	--borderRadiusSmall: calc(var(--ps-radius-small) * 0.6) !important;
+	--borderRadiusMedium: var(--ps-radius-small) !important;
+	--borderRadiusLarge: var(--ps-radius-medium) !important;
+	--borderRadiusXLarge: var(--ps-radius-large) !important;
+	--borderRadius2XLarge: var(--ps-radius-huge) !important;
+	--borderRadius3XLarge: var(--ps-radius-window) !important;
+
+	--durationUltraFast: 60ms !important;
+	--durationFaster: var(--pshell-micro, 100ms) !important;
+	--durationFast: var(--ps-short) !important;
+	--durationNormal: var(--ps-medium) !important;
+	--durationGentle: var(--ps-long) !important;
+	--durationSlow: var(--ps-long) !important;
+	--curveEasyEase: var(--ps-standard) !important;
+	--curveEasyEaseMax: var(--ps-standard) !important;
+	--curveDecelerateMid: var(--ps-decel) !important;
+	--curveDecelerateMax: var(--ps-decel) !important;
+	--curveAccelerateMid: var(--ps-accel) !important;
+	--curveAccelerateMax: var(--ps-accel) !important;
+
+	/* text */
+	--colorNeutralForeground1: var(--ps-text) !important;
+	--colorNeutralForeground1Hover: var(--ps-text) !important;
+	--colorNeutralForeground1Pressed: var(--ps-text) !important;
+	--colorNeutralForeground1Selected: var(--ps-text) !important;
+	--colorNeutralForeground1Static: var(--ps-text) !important;
+	--colorNeutralForeground2: var(--ps-text2) !important;
+	--colorNeutralForeground2Hover: var(--ps-text) !important;
+	--colorNeutralForeground2Pressed: var(--ps-text) !important;
+	--colorNeutralForeground2Selected: var(--ps-text) !important;
+	--colorNeutralForeground2BrandHover: var(--ps-brand-text) !important;
+	--colorNeutralForeground2BrandPressed: var(--ps-brand-text) !important;
+	--colorNeutralForeground2BrandSelected: var(--ps-brand-text) !important;
+	--colorNeutralForeground3: var(--ps-text3) !important;
+	--colorNeutralForeground3Hover: var(--ps-text2) !important;
+	--colorNeutralForeground3Pressed: var(--ps-text2) !important;
+	--colorNeutralForeground3Selected: var(--ps-text2) !important;
+	--colorNeutralForeground3BrandHover: var(--ps-brand-text) !important;
+	--colorNeutralForeground3BrandPressed: var(--ps-brand-text) !important;
+	--colorNeutralForeground3BrandSelected: var(--ps-brand-text) !important;
+	--colorNeutralForeground4: var(--ps-text4) !important;
+	--colorNeutralForegroundDisabled: var(--ps-text-off) !important;
+	--colorNeutralForegroundOnBrand: var(--ps-on-primary) !important;
+	--colorNeutralForegroundInverted: var(--ps-bg) !important;
+	--colorNeutralForegroundInverted2: var(--ps-bg) !important;
+	--colorNeutralForegroundStaticInverted: var(--ps-bg) !important;
+	--colorNeutralForegroundInvertedLink: var(--ps-brand-soft) !important;
+
+	/* surfaces */
+	--colorNeutralBackground1: var(--ps-s1) !important;
+	--colorNeutralBackground1Hover: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-s1)) !important;
+	--colorNeutralBackground1Pressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s1)) !important;
+	--colorNeutralBackground1Selected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s1)) !important;
+	--colorNeutralBackground2: var(--ps-s2) !important;
+	--colorNeutralBackground2Hover: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-s2)) !important;
+	--colorNeutralBackground2Pressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s2)) !important;
+	--colorNeutralBackground2Selected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s2)) !important;
+	--colorNeutralBackground3: var(--ps-s3) !important;
+	--colorNeutralBackground3Hover: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-s3)) !important;
+	--colorNeutralBackground3Pressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s3)) !important;
+	--colorNeutralBackground3Selected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s3)) !important;
+	--colorNeutralBackground4: var(--ps-s4) !important;
+	--colorNeutralBackground4Hover: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-s4)) !important;
+	--colorNeutralBackground4Pressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s4)) !important;
+	--colorNeutralBackground4Selected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s4)) !important;
+	--colorNeutralBackground5: var(--ps-s5) !important;
+	--colorNeutralBackground5Hover: color-mix(in srgb, var(--ps-fg) 6%, var(--ps-s5)) !important;
+	--colorNeutralBackground5Pressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s5)) !important;
+	--colorNeutralBackground5Selected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s5)) !important;
+	--colorNeutralBackground6: var(--ps-s6) !important;
+	--colorNeutralBackgroundStatic: var(--ps-s6) !important;
+	--colorNeutralBackgroundInverted: var(--ps-fg) !important;
+	--colorNeutralBackgroundDisabled: var(--ps-s4) !important;
+	--colorNeutralBackgroundAlpha: color-mix(in srgb, var(--ps-s1) 50%, transparent) !important;
+	--colorNeutralBackgroundAlpha2: color-mix(in srgb, var(--ps-s1) 80%, transparent) !important;
+	--colorNeutralCardBackground: var(--ps-s2) !important;
+	--colorNeutralCardBackgroundHover: var(--ps-s1) !important;
+	--colorNeutralCardBackgroundPressed: color-mix(in srgb, var(--ps-fg) 10%, var(--ps-s1)) !important;
+	--colorNeutralCardBackgroundSelected: color-mix(in srgb, var(--ps-fg) 9%, var(--ps-s1)) !important;
+	--colorNeutralStencil1: var(--ps-wash2) !important;
+	--colorNeutralStencil2: var(--ps-wash1) !important;
+	--colorNeutralStencil1Alpha: var(--ps-wash2) !important;
+	--colorNeutralStencil2Alpha: var(--ps-wash1) !important;
+	--colorSubtleBackground: transparent !important;
+	--colorSubtleBackgroundHover: var(--ps-wash1) !important;
+	--colorSubtleBackgroundPressed: var(--ps-wash2) !important;
+	--colorSubtleBackgroundSelected: var(--ps-wash2) !important;
+	--colorSubtleBackgroundLightAlphaHover: var(--ps-wash1) !important;
+	--colorSubtleBackgroundLightAlphaPressed: var(--ps-wash2) !important;
+	--colorTransparentBackgroundHover: var(--ps-wash1) !important;
+	--colorTransparentBackgroundPressed: var(--ps-wash2) !important;
+	--colorBackgroundOverlay: color-mix(in srgb, black 42%, transparent) !important;
+	--colorScrollbarOverlay: var(--ps-wash3) !important;
+
+	/* lines */
+	--colorNeutralStroke1: var(--ps-line1) !important;
+	--colorNeutralStroke1Hover: color-mix(in srgb, var(--ps-fg) 24%, var(--ps-bg)) !important;
+	--colorNeutralStroke1Pressed: color-mix(in srgb, var(--ps-fg) 20%, var(--ps-bg)) !important;
+	--colorNeutralStroke1Selected: color-mix(in srgb, var(--ps-fg) 22%, var(--ps-bg)) !important;
+	--colorNeutralStroke2: var(--ps-line2) !important;
+	--colorNeutralStroke3: var(--ps-line3) !important;
+	--colorNeutralStroke4: var(--ps-line3) !important;
+	--colorNeutralStrokeSubtle: var(--ps-line3) !important;
+	--colorNeutralStrokeAlpha: var(--ps-wash2) !important;
+	--colorNeutralStrokeAlpha2: var(--ps-wash1) !important;
+	--colorNeutralStrokeDisabled: var(--ps-line2) !important;
+	--colorNeutralStrokeAccessible: var(--ps-text3) !important;
+	--colorNeutralStrokeAccessibleHover: var(--ps-text2) !important;
+	--colorNeutralStrokeAccessiblePressed: var(--ps-text2) !important;
+	--colorNeutralStrokeAccessibleSelected: var(--ps-primary) !important;
+	--colorNeutralStrokeOnBrand: var(--ps-bg) !important;
+	--colorNeutralStrokeOnBrand2: var(--ps-on-primary) !important;
+	--colorNeutralStrokeOnBrand2Hover: var(--ps-on-primary) !important;
+	--colorStrokeFocus1: var(--ps-bg) !important;
+	--colorStrokeFocus2: var(--ps-primary) !important;
+	--colorNeutralShadowAmbient: color-mix(in srgb, var(--ps-shadow) 60%, transparent) !important;
+	--colorNeutralShadowKey: var(--ps-shadow) !important;
+
+	/* brand: the shell's primary */
+	--colorBrandBackground: var(--ps-primary) !important;
+	--colorBrandBackgroundHover: var(--ps-brand-hover) !important;
+	--colorBrandBackgroundPressed: var(--ps-brand-pressed) !important;
+	--colorBrandBackgroundSelected: var(--ps-brand-hover) !important;
+	--colorBrandBackgroundStatic: var(--ps-primary) !important;
+	--colorBrandBackground2: var(--ps-brand-soft) !important;
+	--colorBrandBackground2Hover: var(--ps-brand-soft-hover) !important;
+	--colorBrandBackground2Pressed: var(--ps-brand-soft-pressed) !important;
+	--colorBrandBackground3Static: var(--ps-brand-pressed) !important;
+	--colorBrandBackground4Static: var(--ps-brand-pressed) !important;
+	--colorBrandBackgroundInverted: var(--ps-on-primary) !important;
+	--colorBrandBackgroundInvertedHover: var(--ps-brand-soft) !important;
+	--colorBrandBackgroundInvertedPressed: var(--ps-brand-soft-pressed) !important;
+	--colorBrandBackgroundInvertedSelected: var(--ps-brand-soft-hover) !important;
+	--colorCompoundBrandBackground: var(--ps-primary) !important;
+	--colorCompoundBrandBackgroundHover: var(--ps-brand-hover) !important;
+	--colorCompoundBrandBackgroundPressed: var(--ps-brand-pressed) !important;
+	--colorBrandForeground1: var(--ps-brand-text) !important;
+	--colorBrandForeground2: var(--ps-brand-text) !important;
+	--colorBrandForeground2Hover: var(--ps-primary) !important;
+	--colorBrandForeground2Pressed: var(--ps-brand-pressed) !important;
+	--colorCompoundBrandForeground1: var(--ps-brand-text) !important;
+	--colorCompoundBrandForeground1Hover: var(--ps-primary) !important;
+	--colorCompoundBrandForeground1Pressed: var(--ps-brand-pressed) !important;
+	--colorBrandForegroundLink: var(--ps-brand-text) !important;
+	--colorBrandForegroundLinkHover: var(--ps-primary) !important;
+	--colorBrandForegroundLinkPressed: var(--ps-brand-pressed) !important;
+	--colorBrandForegroundLinkSelected: var(--ps-brand-text) !important;
+	--colorBrandForegroundInverted: var(--ps-primary) !important;
+	--colorBrandForegroundInvertedHover: var(--ps-brand-hover) !important;
+	--colorBrandForegroundInvertedPressed: var(--ps-brand-pressed) !important;
+	--colorBrandForegroundOnLight: var(--ps-primary) !important;
+	--colorBrandForegroundOnLightHover: var(--ps-brand-hover) !important;
+	--colorBrandForegroundOnLightPressed: var(--ps-brand-pressed) !important;
+	--colorBrandForegroundOnLightSelected: var(--ps-brand-hover) !important;
+	--colorBrandStroke1: var(--ps-primary) !important;
+	--colorBrandStroke2: var(--ps-brand-soft-pressed) !important;
+	--colorBrandStroke2Hover: var(--ps-brand-soft-pressed) !important;
+	--colorBrandStroke2Pressed: var(--ps-primary) !important;
+	--colorBrandStroke2Contrast: var(--ps-brand-soft-pressed) !important;
+	--colorCompoundBrandStroke: var(--ps-primary) !important;
+	--colorCompoundBrandStrokeHover: var(--ps-brand-hover) !important;
+	--colorCompoundBrandStrokePressed: var(--ps-brand-pressed) !important;
+	--colorBrandShadowAmbient: color-mix(in srgb, var(--ps-shadow) 60%, transparent) !important;
+	--colorBrandShadowKey: var(--ps-shadow) !important;
+
+	/* Teams' own */
+	--backgroundCanvas: transparent !important;
+	--colorDefaultBackground7: transparent !important;
+	--themeBackgroundColor: var(--ps-bg) !important;
+	--themeTitleBarBackgroundColor: var(--ps-bg) !important;
+	--themeLoadingScreenColor: var(--ps-bg) !important;
+	--themeCarouselTextColor: var(--ps-text3) !important;
+	--themeColor: var(--ps-fg) !important;
+	--colorNeutralBackground7: transparent !important;
+	--colorNeutralBackground7Hover: var(--ps-wash1) !important;
+	--colorNeutralBackground7Pressed: var(--ps-wash2) !important;
+	--colorNeutralBackground7Selected: var(--ps-wash2) !important;
+	--colorNeutralBackground8: var(--ps-s1) !important;
+	--colorNeutralBackgroundDisabled2: var(--ps-s4) !important;
+	--colorNeutralCardBackgroundDisabled: var(--ps-s4) !important;
+	--colorNeutralForeground5: var(--ps-text3) !important;
+	--colorNeutralForeground5Hover: var(--ps-text) !important;
+	--colorNeutralForeground5Pressed: var(--ps-text) !important;
+	--colorNeutralForeground5Selected: var(--ps-text) !important;
+	--colorNeutralForeground2Link: var(--ps-text2) !important;
+	--colorNeutralForeground2LinkHover: var(--ps-text) !important;
+	--colorNeutralForeground2LinkPressed: var(--ps-text) !important;
+	--colorNeutralForeground2LinkSelected: var(--ps-text) !important;
+	--colorNeutralStroke4Hover: var(--ps-line2) !important;
+	--colorNeutralStroke4Pressed: var(--ps-line2) !important;
+	--colorNeutralStroke4Selected: var(--ps-line1) !important;
+	--colorNeutralStrokeDisabled2: var(--ps-line2) !important;
+	--colorTeamsBrand1Hover: var(--ps-brand-hover) !important;
+	--colorTeamsBrand1Pressed: var(--ps-brand-pressed) !important;
+	--colorTeamsBrand1Selected: var(--ps-brand-hover) !important;
+	--colorTeamsNeutralStrokeSubtleAlpha: var(--ps-wash2) !important;
+	--colorTeamsCompositeHoverShadow1: transparent !important;
+	--colorTeamsCompositeHoverShadow2: transparent !important;
+	--colorTeamsCompositeHoverShadow3: transparent !important;
+	--colorTeamsCompositeHoverShadow4: transparent !important;
+	--colorTeamsCompositeActiveShadow1: transparent !important;
+	--colorTeamsCompositeActiveShadow2: transparent !important;
+	--colorTeamsCompositeActiveShadow3: transparent !important;
+	--colorTeamsCompositeActiveShadow4: transparent !important;
+	--colorTeamsButtonCompositeHoverShadow1: transparent !important;
+	--colorTeamsButtonCompositeHoverShadow2: transparent !important;
+	--colorTeamsButtonCompositeHoverShadow3: transparent !important;
+	--colorTeamsButtonCompositeHoverShadow4: transparent !important;
+	--colorTeamsButtonCompositeFocusShadow1: transparent !important;
+	--colorTeamsButtonCompositeFocusShadow2: transparent !important;
+	--colorTeamsButtonCompositeFocusShadow3: transparent !important;
+	--colorTeamsButtonCompositeFocusShadow4: transparent !important;
+
+	/* Outlook's own palette (Fluent 8), which the calendar is drawn with; each also as --fallback-… */
+	--white: var(--ps-s2) !important;
+	--fallback-white: var(--ps-s2) !important;
+	--whiteTranslucent40: color-mix(in srgb, var(--ps-s2) 40%, transparent) !important;
+	--fallback-whiteTranslucent40: color-mix(in srgb, var(--ps-s2) 40%, transparent) !important;
+	--whiteTranslucent50: color-mix(in srgb, var(--ps-s2) 50%, transparent) !important;
+	--fallback-whiteTranslucent50: color-mix(in srgb, var(--ps-s2) 50%, transparent) !important;
+	--whiteTranslucent65: color-mix(in srgb, var(--ps-s2) 65%, transparent) !important;
+	--fallback-whiteTranslucent65: color-mix(in srgb, var(--ps-s2) 65%, transparent) !important;
+	--whiteTranslucent70: color-mix(in srgb, var(--ps-s2) 70%, transparent) !important;
+	--fallback-whiteTranslucent70: color-mix(in srgb, var(--ps-s2) 70%, transparent) !important;
+	--whiteTranslucent90: color-mix(in srgb, var(--ps-s2) 90%, transparent) !important;
+	--fallback-whiteTranslucent90: color-mix(in srgb, var(--ps-s2) 90%, transparent) !important;
+	--black: var(--ps-fg) !important;
+	--fallback-black: var(--ps-fg) !important;
+	--blackTranslucent10: color-mix(in srgb, var(--ps-fg) 10%, transparent) !important;
+	--fallback-blackTranslucent10: color-mix(in srgb, var(--ps-fg) 10%, transparent) !important;
+	--blackTranslucent20: color-mix(in srgb, var(--ps-fg) 20%, transparent) !important;
+	--fallback-blackTranslucent20: color-mix(in srgb, var(--ps-fg) 20%, transparent) !important;
+	--blackTranslucent40: color-mix(in srgb, var(--ps-fg) 40%, transparent) !important;
+	--fallback-blackTranslucent40: color-mix(in srgb, var(--ps-fg) 40%, transparent) !important;
+	--blackTranslucent50: color-mix(in srgb, var(--ps-fg) 50%, transparent) !important;
+	--fallback-blackTranslucent50: color-mix(in srgb, var(--ps-fg) 50%, transparent) !important;
+	--neutralLighterAlt: color-mix(in srgb, var(--ps-fg) 4%, var(--ps-s2)) !important;
+	--fallback-neutralLighterAlt: color-mix(in srgb, var(--ps-fg) 4%, var(--ps-s2)) !important;
+	--neutralLighter: color-mix(in srgb, var(--ps-fg) 7%, var(--ps-s2)) !important;
+	--fallback-neutralLighter: color-mix(in srgb, var(--ps-fg) 7%, var(--ps-s2)) !important;
+	--neutralLight: color-mix(in srgb, var(--ps-fg) 11%, var(--ps-s2)) !important;
+	--fallback-neutralLight: color-mix(in srgb, var(--ps-fg) 11%, var(--ps-s2)) !important;
+	--neutralQuaternaryAlt: color-mix(in srgb, var(--ps-fg) 16%, var(--ps-s2)) !important;
+	--fallback-neutralQuaternaryAlt: color-mix(in srgb, var(--ps-fg) 16%, var(--ps-s2)) !important;
+	--neutralQuaternary: color-mix(in srgb, var(--ps-fg) 20%, var(--ps-s2)) !important;
+	--fallback-neutralQuaternary: color-mix(in srgb, var(--ps-fg) 20%, var(--ps-s2)) !important;
+	--neutralTertiaryAlt: color-mix(in srgb, var(--ps-fg) 30%, var(--ps-s2)) !important;
+	--fallback-neutralTertiaryAlt: color-mix(in srgb, var(--ps-fg) 30%, var(--ps-s2)) !important;
+	--neutralTertiary: color-mix(in srgb, var(--ps-fg) 42%, var(--ps-s2)) !important;
+	--fallback-neutralTertiary: color-mix(in srgb, var(--ps-fg) 42%, var(--ps-s2)) !important;
+	--neutralSecondaryAlt: color-mix(in srgb, var(--ps-fg) 50%, var(--ps-s2)) !important;
+	--fallback-neutralSecondaryAlt: color-mix(in srgb, var(--ps-fg) 50%, var(--ps-s2)) !important;
+	--neutralSecondary: var(--ps-text3) !important;
+	--fallback-neutralSecondary: var(--ps-text3) !important;
+	--neutralPrimaryAlt: var(--ps-text2) !important;
+	--fallback-neutralPrimaryAlt: var(--ps-text2) !important;
+	--neutralPrimary: var(--ps-text2) !important;
+	--fallback-neutralPrimary: var(--ps-text2) !important;
+	--neutralDark: color-mix(in srgb, var(--ps-fg) 90%, var(--ps-bg)) !important;
+	--fallback-neutralDark: color-mix(in srgb, var(--ps-fg) 90%, var(--ps-bg)) !important;
+	--neutralPrimarySurface: var(--ps-s1) !important;
+	--fallback-neutralPrimarySurface: var(--ps-s1) !important;
+	--neutralSecondarySurface: var(--ps-s4) !important;
+	--fallback-neutralSecondarySurface: var(--ps-s4) !important;
+	--neutralTertiarySurface: var(--ps-line1) !important;
+	--fallback-neutralTertiarySurface: var(--ps-line1) !important;
+	--themePrimary: var(--ps-primary) !important;
+	--fallback-themePrimary: var(--ps-primary) !important;
+	--themeSecondary: var(--ps-brand-hover) !important;
+	--fallback-themeSecondary: var(--ps-brand-hover) !important;
+	--themeTertiary: color-mix(in srgb, var(--ps-primary) 65%, var(--ps-bg)) !important;
+	--fallback-themeTertiary: color-mix(in srgb, var(--ps-primary) 65%, var(--ps-bg)) !important;
+	--themeDarkAlt: var(--ps-brand-hover) !important;
+	--fallback-themeDarkAlt: var(--ps-brand-hover) !important;
+	--themeDark: var(--ps-brand-text) !important;
+	--fallback-themeDark: var(--ps-brand-text) !important;
+	--themeDarker: color-mix(in srgb, var(--ps-primary) 60%, var(--ps-fg)) !important;
+	--fallback-themeDarker: color-mix(in srgb, var(--ps-primary) 60%, var(--ps-fg)) !important;
+	--themeLight: var(--ps-brand-soft-pressed) !important;
+	--fallback-themeLight: var(--ps-brand-soft-pressed) !important;
+	--themeLighter: var(--ps-brand-soft-hover) !important;
+	--fallback-themeLighter: var(--ps-brand-soft-hover) !important;
+	--themeLighterAlt: var(--ps-brand-soft) !important;
+	--fallback-themeLighterAlt: var(--ps-brand-soft) !important;
+	--themeSecondarySurfaceSelected: var(--ps-brand-soft-hover) !important;
+	--fallback-themeSecondarySurfaceSelected: var(--ps-brand-soft-hover) !important;
+	--headerBackground: var(--ps-s2) !important;
+	--fallback-headerBackground: var(--ps-s2) !important;
+	--headerBackgroundSearch: var(--ps-s2) !important;
+	--fallback-headerBackgroundSearch: var(--ps-s2) !important;
+	--headerBrandText: var(--ps-fg) !important;
+	--fallback-headerBrandText: var(--ps-fg) !important;
+	--headerTextIcons: var(--ps-fg) !important;
+	--fallback-headerTextIcons: var(--ps-fg) !important;
+	--headerSearchBoxBackground: var(--ps-s1) !important;
+	--fallback-headerSearchBoxBackground: var(--ps-s1) !important;
+	--headerSearchBoxIcon: var(--ps-text3) !important;
+	--fallback-headerSearchBoxIcon: var(--ps-text3) !important;
+	--headerSearchPlaceholderText: var(--ps-text3) !important;
+	--fallback-headerSearchPlaceholderText: var(--ps-text3) !important;
+	--headerSearchButtonBackground: var(--ps-primary) !important;
+	--fallback-headerSearchButtonBackground: var(--ps-primary) !important;
+	--headerSearchButtonBackgroundHover: var(--ps-brand-hover) !important;
+	--fallback-headerSearchButtonBackgroundHover: var(--ps-brand-hover) !important;
+	--headerSearchButtonIcon: var(--ps-on-primary) !important;
+	--fallback-headerSearchButtonIcon: var(--ps-on-primary) !important;
+	--headerSearchFilters: var(--ps-text3) !important;
+	--fallback-headerSearchFilters: var(--ps-text3) !important;
+	--headerSearchFiltersHover: var(--ps-fg) !important;
+	--fallback-headerSearchFiltersHover: var(--ps-fg) !important;
+	--headerButtonsBackground: transparent !important;
+	--fallback-headerButtonsBackground: transparent !important;
+	--headerButtonsBackgroundHover: var(--ps-wash1) !important;
+	--fallback-headerButtonsBackgroundHover: var(--ps-wash1) !important;
+	--headerButtonsBackgroundSearch: transparent !important;
+	--fallback-headerButtonsBackgroundSearch: transparent !important;
+	--headerButtonsBackgroundSearchHover: var(--ps-wash1) !important;
+	--fallback-headerButtonsBackgroundSearchHover: var(--ps-wash1) !important;
+	--headerBadgeBackground: var(--ps-primary) !important;
+	--fallback-headerBadgeBackground: var(--ps-primary) !important;
+	--headerBadgeText: var(--ps-on-primary) !important;
+	--fallback-headerBadgeText: var(--ps-on-primary) !important;
+	--headerSearchIcon: var(--ps-text3) !important;
+	--fallback-headerSearchIcon: var(--ps-text3) !important;
+	--searchBoxBackground: var(--ps-s1) !important;
+	--fallback-searchBoxBackground: var(--ps-s1) !important;
+	--composeNeutralBackground: var(--ps-s1) !important;
+	--fallback-composeNeutralBackground: var(--ps-s1) !important;
+	--calendarWorkHoursBorder: var(--ps-line1) !important;
+	--fallback-calendarWorkHoursBorder: var(--ps-line1) !important;
+	--customNeutralStrokeTransparent2: var(--ps-line1) !important;
+	--fallback-customNeutralStrokeTransparent2: var(--ps-line1) !important;
+	--customNeutralNonFocusBackground: var(--ps-s6) !important;
+	--fallback-customNeutralNonFocusBackground: var(--ps-s6) !important;
+	--customBrandBackground3Hover: var(--ps-brand-soft-hover) !important;
+	--fallback-customBrandBackground3Hover: var(--ps-brand-soft-hover) !important;
+	--customBrandBackgroundforSelected3: var(--ps-brand-soft) !important;
+	--fallback-customBrandBackgroundforSelected3: var(--ps-brand-soft) !important;
+	--customBrandBackground3Pressed: var(--ps-brand-soft-pressed) !important;
+	--fallback-customBrandBackground3Pressed: var(--ps-brand-soft-pressed) !important;
+	--customBrandBackgroundforSelected4: var(--ps-brand-soft-hover) !important;
+	--fallback-customBrandBackgroundforSelected4: var(--ps-brand-soft-hover) !important;
+	--customBrandBackground4Hover: var(--ps-brand-soft-hover) !important;
+	--fallback-customBrandBackground4Hover: var(--ps-brand-soft-hover) !important;
+	--customBrandBackground4Pressed: var(--ps-brand-soft-pressed) !important;
+	--fallback-customBrandBackground4Pressed: var(--ps-brand-soft-pressed) !important;
+	--customBlueForeground1: var(--ps-brand-text) !important;
+	--fallback-customBlueForeground1: var(--ps-brand-text) !important;
+
+	/* status */
+	--colorStatusDangerForeground1: var(--ps-danger) !important;
+	--colorStatusDangerForeground3: var(--ps-danger) !important;
+	--colorStatusDangerBackground1: color-mix(in srgb, var(--ps-danger) 14%, var(--ps-bg)) !important;
+	--colorStatusDangerBackground2: color-mix(in srgb, var(--ps-danger) 28%, var(--ps-bg)) !important;
+	--colorStatusDangerBackground3: var(--ps-danger) !important;
+	--colorStatusDangerBackground3Hover: color-mix(in srgb, var(--ps-danger) 88%, var(--ps-fg)) !important;
+	--colorStatusDangerBackground3Pressed: color-mix(in srgb, var(--ps-danger) 76%, var(--ps-fg)) !important;
+	--colorStatusDangerBorder1: color-mix(in srgb, var(--ps-danger) 40%, var(--ps-bg)) !important;
+	--colorStatusDangerBorder2: var(--ps-danger) !important;
+	--colorStatusWarningForeground1: var(--ps-warning) !important;
+	--colorStatusWarningForeground3: var(--ps-warning) !important;
+	--colorStatusWarningBackground1: color-mix(in srgb, var(--ps-warning) 14%, var(--ps-bg)) !important;
+	--colorStatusWarningBackground3: var(--ps-warning) !important;
+	--colorStatusWarningBorder1: color-mix(in srgb, var(--ps-warning) 40%, var(--ps-bg)) !important;
+	--colorStatusSuccessForeground1: var(--ps-success) !important;
+	--colorStatusSuccessForeground3: var(--ps-success) !important;
+	--colorStatusSuccessBackground1: color-mix(in srgb, var(--ps-success) 14%, var(--ps-bg)) !important;
+	--colorStatusSuccessBackground3: var(--ps-success) !important;
+	--colorStatusSuccessBorder1: color-mix(in srgb, var(--ps-success) 40%, var(--ps-bg)) !important;
+}
+
+/* ── the window: panels over the wallpaper ───────────────────────────── */
+/* the wallpaper only in the document that holds the app bar, not in every frame */
+body:has([data-tid="app-bar-wrapper"]) {
+	background: linear-gradient(var(--ps-glass), var(--ps-glass)), var(--pshell-wallpaper, none) center / cover no-repeat fixed, var(--ps-bg) !important;
+}
+[data-tid="title-bar"],
+[data-tid="app-bar-wrapper"] > div {
+	background: transparent !important;
+}
+[data-tid="title-bar"] {
+	border-bottom-color: transparent !important;
+}
+[data-tid="title-bar"] form[role="search"],
+[data-tid="title-bar"] form[role="search"] > *,
+[data-tid="title-bar"] div:has(> form[role="search"]) {
+	border-radius: var(--ps-radius-full) !important;
+}
+[data-tid="title-bar"] div:has(> form[role="search"]) {
+	background: var(--ps-wash1) !important;
+	box-shadow: inset 0 0 0 1px var(--ps-wash1) !important;
+}
+
+/* the layout's areas keep their tracks; the gaps between the panels are padding */
+[data-tid="app-layout-area--nav"],
+[data-tid="app-layout-area--mid-nav"],
+[data-tid="app-layout-area--header"],
+[data-tid="app-layout-area--main"] {
+	box-sizing: border-box !important;
+}
+/* the nav area is a size container whose width Teams sets (0 when the app bar
+ * is folded away): the capsule's gap goes inside it, so it never widens it */
+[data-tid="app-layout-area--nav"] > [data-tid="slot-measurer"] {
+	box-sizing: border-box !important;
+	padding: var(--ps-top-gap) 0 var(--ps-gap) var(--ps-gap) !important;
+}
+[data-tid="app-layout-area--nav"] > [data-tid="slot-measurer"]::after,
+[data-tid="app-layout-area--mid-nav"] > [data-tid="slot-measurer"]::after {
+	display: none !important;
+}
+[data-tid="app-layout-area--mid-nav"] {
+	padding: var(--ps-top-gap) 0 var(--ps-gap) var(--ps-gap) !important;
+}
+[data-tid="app-layout-area--header"] {
+	padding: var(--ps-top-gap) var(--ps-gap) 0 var(--ps-gap) !important;
+}
+[data-tid="app-layout-area--main"] {
+	padding: 0 var(--ps-gap) var(--ps-gap) var(--ps-gap) !important;
+}
+/* views without a header (apps such as the calendar): main takes the gap and all corners */
+[data-tid="experience-layout"]:not(:has([data-tid="entity-header"])) [data-tid="app-layout-area--header"] {
+	padding: 0 !important;
+}
+[data-tid="experience-layout"]:not(:has([data-tid="entity-header"])) [data-tid="app-layout-area--header"] > [data-tid="slot-measurer"] {
+	background: none !important;
+	box-shadow: none !important;
+}
+[data-tid="experience-layout"]:not(:has([data-tid="entity-header"])) [data-tid="app-layout-area--main"] {
+	padding-top: var(--ps-top-gap) !important;
+}
+[data-tid="experience-layout"]:not(:has([data-tid="entity-header"])) [data-tid="app-layout-area--main"] > [data-tid="slot-measurer"] {
+	border-radius: var(--ps-radius-window) !important;
+	box-shadow: inset 0 0 0 1px var(--ps-wash1), 0 10px 28px -14px var(--ps-shadow) !important;
+}
+
+/* app bar: a capsule like the workspaces */
+[data-tid="app-bar-wrapper"] {
+	box-sizing: border-box !important;
+	margin: 0 !important;
+	width: 100% !important;
+	height: 100% !important;
+	border-radius: var(--ps-radius-huge) !important;
+	background: var(--ps-glass) !important;
+	box-shadow: inset 0 0 0 1px var(--ps-wash1), 0 6px 18px -8px var(--ps-shadow) !important;
+	overflow: hidden !important;
+}
+[data-tid="app-bar-wrapper"] button {
+	border-radius: var(--ps-radius-medium) !important;
+	transition: background-color var(--ps-short) var(--ps-standard), color var(--ps-short) var(--ps-standard) !important;
+}
+
+/* chat list and conversation: windows with niri's corners */
+[data-tid="app-layout-area--mid-nav"] > [data-tid="slot-measurer"],
+[data-tid="app-layout-area--header"] > [data-tid="slot-measurer"],
+[data-tid="app-layout-area--main"] > [data-tid="slot-measurer"] {
+	box-sizing: border-box !important;
+	height: 100% !important;
+	overflow: hidden !important;
+	background: var(--ps-panel) !important;
+	box-shadow: inset 0 0 0 1px var(--ps-wash1), 0 10px 28px -14px var(--ps-shadow) !important;
+}
+[data-tid="app-layout-area--mid-nav"] > [data-tid="slot-measurer"] {
+	border-radius: var(--ps-radius-window) !important;
+}
+[data-tid="app-layout-area--header"] > [data-tid="slot-measurer"] {
+	border-radius: var(--ps-radius-window) var(--ps-radius-window) 0 0 !important;
+	box-shadow: inset 1px 0 0 var(--ps-wash1), inset -1px 0 0 var(--ps-wash1), inset 0 1px 0 var(--ps-wash1) !important;
+}
+[data-tid="entity-header"] {
+	min-height: 0 !important;
+	border-bottom: 0 !important;
+	box-shadow: none !important;
+}
+[data-tid="app-layout-area--main"] > [data-tid="slot-measurer"] {
+	border-radius: 0 0 var(--ps-radius-window) var(--ps-radius-window) !important;
+	box-shadow: inset 1px 0 0 var(--ps-wash1), inset -1px 0 0 var(--ps-wash1), inset 0 -1px 0 var(--ps-wash1), 0 10px 28px -14px var(--ps-shadow) !important;
+}
+/* the header gives its top to the gap above it */
+[data-tid="entity-header"] {
+	box-sizing: border-box !important;
+	height: 100% !important;
+}
+[data-tid="entity-header"] .fui-TabList {
+	height: 100% !important;
+}
+[data-tid="entity-header"] .fui-Tab {
+	box-sizing: border-box !important;
+	max-height: calc(100% - 4px) !important;
+}
+[data-tid="entity-header"],
+[data-tid="message-pane-layout"] {
+	background: transparent !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+}
+[data-tid="message-pane-layout"] > div:has([data-tid="external-chat-banner-text"]) {
+	background: var(--ps-wash1) !important;
+	border-color: transparent !important;
+	border-radius: 0 !important;
+}
+
+/* messages: tiles, one's own in the accent */
+[data-tid="chat-pane-message"] {
+	border-radius: var(--ps-radius-large) !important;
+}
+.fui-ChatMyMessage__body {
+	background: var(--ps-brand-soft) !important;
+}
+.fui-ChatMessage__body {
+	background: var(--ps-s1) !important;
+}
+
+/* group chats without a picture */
+.fui-Avatar__icon {
+	background-color: var(--ps-brand-soft) !important;
+	color: var(--ps-brand-text) !important;
+}
+
+/* compose: a card */
+[data-tid="chat-pane-compose-message-footer"] .fui-Primitive:has(> .fui-Flex > [data-tid="compose-editor-viewport"]) {
+	background: var(--ps-s1) !important;
+	border-radius: var(--ps-radius-large) !important;
+	box-shadow: inset 0 0 0 1px var(--ps-wash1) !important;
+}
+[data-tid="compose-editor-viewport"] {
+	border-radius: var(--ps-radius-large) !important;
+}
+[data-tid^="sendMessageCommands"],
+[data-tid="title-bar"] button:not([data-tid="me-control-avatar-trigger"]) {
+	border-radius: var(--ps-radius-small) !important;
+}
+
+/* calendar: the selected time slot */
+.calendar-SelectionStyles-resizeBoxParent > div {
+	background-color: color-mix(in srgb, var(--ps-primary) 30%, var(--ps-bg)) !important;
+	border-color: var(--ps-primary) !important;
+	border-radius: var(--ps-radius-small) !important;
+}
+
+/* ── details ────────────────────────────────────────────────────────────── */
+::selection {
+	background: color-mix(in srgb, var(--ps-primary) 38%, transparent);
+	color: var(--ps-fg);
+}
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--ps-wash3) transparent;
+}
+:focus-visible {
+	outline-color: var(--ps-primary) !important;
+}

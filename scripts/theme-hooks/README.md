@@ -94,6 +94,32 @@ motion. The hook links it into `themes/` and switches it on once; turned off
 in BetterDiscord it stays off. BetterDiscord does not see changes to the
 linked file itself: after editing the sheet, reload Discord (Ctrl+R).
 
+## Teams in the shell's look (teams-for-linux)
+
+`teams` writes a custom theme of teams-for-linux, `<config>/themes/pshell/`
+(`theme.json` and `theme.css`): the shell's measures (`pshell-vars.css`), its
+roles, niri's window radius and the wallpaper's still frame, followed by
+`dotfiles/teams/pshell.css`. It has to be a real file in that folder, since
+teams-for-linux refuses CSS that resolves outside it. The first run selects
+it (`appearance.cssName = "custom:pshell"`) and turns on
+`appearance.followSystemTheme`; another choice in Teams' Settings › Theme
+sticks. Teams itself reads the sheet only when a page loads; for the change to show
+at once, the hook also installs a desktop entry `teams-for-linux.desktop`
+(in `~/.local/share/applications`, over the system's) that starts Teams
+through `scripts/teams_live.py launch`. That starts Teams with
+`--remote-debugging-pipe` (the DevTools protocol over inherited file
+descriptors, no port) and listens on `$XDG_RUNTIME_DIR/pshell-teams.sock`
+(0600) for the one word `apply`, which puts the theme file into every page and
+frame of Teams; the hook sends it after writing the theme. A Teams started
+otherwise takes the new theme at its next start. `teams_live.py remove` takes
+the entry out again.
+
+The sheet derives all Fluent UI 9 tokens (`--colorNeutral*`, `--colorBrand*`,
+status colours, radii, fonts, durations, curves) from the roles, so menus,
+dialogs and cards follow without selectors of their own. The layout uses
+Teams' `data-tid` attributes: the app bar as a capsule, chat list and
+conversation as panels with niri's corners over the wallpaper.
+
 ## Keyboard and LEDs (OpenRGB)
 
 `openrgb` projects the wallpaper onto the keyboard, `openrgb-leds` puts the
@@ -110,3 +136,8 @@ page of the Pshell settings (`~/.local/state/pshell/lighting.json`). The
 saved state still holds every device's wallpaper colours, the mode only picks
 which are sent; `scripts/lighting_live.py` (`apply_lighting.py --live`) paints
 the live ones, see docs/architecture.md.
+
+`dotfiles/teams/inspect.mjs` looks at a Teams started with
+`--remote-debugging-port=9333` without reading its content: `dump` lists the
+layout (data-tid, roles, boxes, colours, radii) of every frame, `css <file>`
+puts a sheet into the running Teams for trying changes, `clear` takes it out.
