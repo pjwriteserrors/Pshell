@@ -618,6 +618,7 @@ Singleton {
 			const name = root.nameOf(data.name);
 			const actions = [{ label: "Show", icon: "printer_3d", run: () => root.open() }];
 			if (data.result === "finished") root.finished(name);
+			Wled.printEnded(data.result);
 			if (data.result === "finished")
 				Notifs.pushInternal("done", "Print finished", `${name} · ${Format.duration(Number(data.minutes) * 60)}`, { icon: "printer_3d", sound: "taskDone", actions, duration: 15000 });
 			else

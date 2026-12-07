@@ -103,9 +103,17 @@ async function render() {
 	app.view?.mounted?.();
 }
 
+// LED strips share one item under Smart home: their pages light it
+const stripIds = new Set();
+
 function markNav(route) {
 	for (const item of document.querySelectorAll("[data-route]")) {
 		const part = item.dataset.part;
+		if (part === "leds" && route.name === "smarthome" && stripIds.has(route.parts[0])) {
+			item.classList.add("active");
+			item.setAttribute("aria-current", "page");
+			continue;
+		}
 		// a smart home device's own page lights its item under Smart home, not Smart home itself
 		const on = item.dataset.route === route.name && (part ? part === route.parts[0] : !(route.name === "smarthome" && route.parts[0]));
 		item.classList.toggle("active", on);
@@ -333,8 +341,12 @@ function buildSidebar() {
 	// devices with a page of their own (a robot vacuum, a washing machine) hang under Smart home
 	const smartSub = h("div.side-sub");
 	const showSmart = nodes => {
-		const list = (nodes || []).filter(n => n.view?.ui);
-		const sig = list.map(n => `${n.id}:${n.view.name}:${n.view.busy}`).join("|");
+		const list = (nodes || []).filter(n => n.view?.ui && n.kind !== "wled");
+		const strips = (nodes || []).filter(n => n.kind === "wled");
+		stripIds.clear();
+		strips.forEach(n => stripIds.add(n.id));
+		const lit = strips.filter(n => n.view?.on && n.view?.online).length;
+		const sig = list.map(n => `${n.id}:${n.view.name}:${n.view.busy}`).join("|") + `|leds:${strips.length}:${lit}`;
 		if (smartSub.dataset.sig === sig) return;
 		const first = !smartSub.childElementCount;
 		smartSub.dataset.sig = sig;
@@ -342,6 +354,10 @@ function buildSidebar() {
 		for (const n of list) {
 			smartSub.appendChild(sideItem({ label: n.view.name, iconName: n.view.ui === "washer" ? "washing_machine" : "robot_vacuum", route: "smarthome", part: n.id,
 				href: `/smarthome/${encodeURIComponent(n.id)}`, badge: n.view.busy ? h("span.side-busy") : null }));
+		}
+		if (strips.length) {
+			smartSub.appendChild(sideItem({ label: "LED strips", iconName: "led_strip_variant", route: "smarthome", part: "leds", href: "/smarthome/leds",
+				badge: h(`span.side-count${lit ? ".lit" : ""}`, `${lit}/${strips.length}`) }));
 		}
 		if (first) stagger(smartSub.children, { step: 40, distance: 6 });
 		if (app.route) markNav(app.route);

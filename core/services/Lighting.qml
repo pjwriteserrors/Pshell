@@ -156,8 +156,21 @@ Singleton {
 	// keyboard and LEDs keep their colours: put back when the keyboard is
 	// plugged in again and after a restart of the OpenRGB server
 	Process {
+		id: watchProc
+
 		running: root.enabled
 		command: ["python3", root.script, "--watch"]
+		// a watcher that ended would miss the next replug: start it again
+		onExited: (code, status) => {
+			if (root.enabled && code !== 0) watchRetry.restart();
+		}
+	}
+
+	Timer {
+		id: watchRetry
+
+		interval: 5000
+		onTriggered: if (root.enabled && !watchProc.running) watchProc.running = true
 	}
 
 	// ── live ───────────────────────────────────────────────────────────────

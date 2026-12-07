@@ -97,6 +97,7 @@ FloatingWindow {
 		{ id: "sounds", label: "Sounds", icon: "volume_high", hint: "Clicks, notifications, devices", plugin: "sounds" },
 		{ id: "colours", label: "Colours", icon: "palette", hint: "Wallpaper colours: engine, style, tuning" },
 		{ id: "lighting", label: "Lighting", icon: "led_strip_variant", hint: "Keyboard and LEDs: wallpaper or screen", shown: Lighting.enabled },
+		{ id: "wled", label: "LED strips", icon: "led_strip_variant", hint: "WLED strips of pshell-core", shown: Wled.enabled && Wled.strips.length > 0 },
 		{ id: "phone", label: "Notifications", icon: "bell_outline", hint: "Which programs notify, here and on the phone", plugin: "notifications" },
 		{ id: "nas", label: "NAS", icon: "server_network", hint: "netcore: mount, sync, backups, server", plugin: "nas" },
 		{ id: "server", label: "Server", icon: "server", hint: "netcore: services, the Pi, devices, sign-ins", plugin: "netcore", shown: Plugins.on("nas") },
@@ -315,6 +316,7 @@ FloatingWindow {
 		{ page: "colours", anchor: "colours-style", title: "Colour style", words: "colours colors palette style vivid muted pastel professional pro mono dark light mode" },
 		{ page: "colours", anchor: "colours-tuning", title: "Colour tuning", words: "colours colors palette saturation brightness background depth tint grey gray contrast variety hue terminal ansi" },
 		{ page: "lighting", anchor: "lighting", title: "Lighting", words: "lighting rgb openrgb led leds keyboard gpu fans argb wallpaper live screen ambient off dark" },
+		{ page: "wled", anchor: "", title: "LED strips", words: "wled led strips stripe streifen presets brightness printer music screen ambilight smart home" },
 		{ page: "lighting", anchor: "lighting-live", title: "Live lighting", words: "live screen mirror ambient monitor fps frames smoothing openrgb effects screen copy" },
 		{ page: "phone", anchor: "notification-style", title: "Notification look", words: "notifications toasts look style design card accent compact floating aussehen" },
 		{ page: "phone", anchor: "notification-apps", title: "Notifications", words: "notifications programs apps mute hide off silence benachrichtigungen ausschalten" },
@@ -334,7 +336,7 @@ FloatingWindow {
 	]
 
 	// a page of the shell's own: no niri file behind it, nothing to undo
-	readonly property bool shellPage: ["bar", "tray", "multicursor", "sounds", "colours", "lighting", "phone", "nas", "server", "mouse", "hud", "apps", "browser"].includes(root.current)
+	readonly property bool shellPage: ["bar", "tray", "multicursor", "sounds", "colours", "lighting", "wled", "phone", "nas", "server", "mouse", "hud", "apps", "browser"].includes(root.current)
 
 	readonly property var results: {
 		if (root.query === "") return [];
@@ -781,7 +783,7 @@ FloatingWindow {
 									variant: "ghost"
 									icon: "tray_arrow_down"
 									text: "Export"
-									visible: root.current !== "bar" && root.current !== "tray" && root.current !== "sounds" && root.current !== "lighting" && root.current !== "colours" && root.current !== "phone" && root.current !== "mouse" && root.current !== "hud" && root.current !== "apps"
+									visible: root.current !== "bar" && root.current !== "tray" && root.current !== "sounds" && root.current !== "lighting" && root.current !== "wled" && root.current !== "colours" && root.current !== "phone" && root.current !== "mouse" && root.current !== "hud" && root.current !== "apps"
 									enabled: NiriSettings.loaded
 									onActivated: exportSheet.show(root.current)
 								}
@@ -861,6 +863,7 @@ FloatingWindow {
 							case "sounds": return soundsPage;
 							case "colours": return coloursPage;
 							case "lighting": return lightingPage;
+							case "wled": return wledPage;
 							case "phone": return phonePage;
 							case "nas": return nasPage;
 							case "server": return serverPage;
@@ -1276,6 +1279,12 @@ FloatingWindow {
 		id: lightingPage
 
 		LightingPage {}
+	}
+
+	Component {
+		id: wledPage
+
+		WledPage {}
 	}
 
 	Component {

@@ -169,6 +169,7 @@
 	{ "id": "as50", "name": "Avantree AS50", "category": "Hardware", "default": false, "requires": ["niri-settings"], "icon": "headphones" },
 	{ "id": "amazfit", "name": "Amazfit watch", "category": "Hardware", "default": false, "requires": ["niri-settings"], "icon": "watch" },
 	{ "id": "printer", "name": "3D printer", "category": "Hardware", "default": false, "icon": "printer_3d" },
+	{ "id": "wled", "name": "LED strips (WLED)", "category": "Hardware", "default": true, "requires": ["netcore"], "icon": "led_strip_variant" },
 	{ "id": "bt-adapter", "name": "Bluetooth adapter", "category": "Hardware", "default": false, "requires": ["niri-settings"], "icon": "bluetooth_settings" },
 	{ "id": "hp-camera", "name": "HP camera (HD, 5MP)", "category": "Hardware", "default": false, "requires": ["niri-settings"], "icon": "video" },
 	{ "id": "webcam", "name": "Webcam C310", "category": "Hardware", "default": false, "requires": ["niri-settings"], "icon": "video", "preview": {"on": ["niri-settings"], "ipc": ["settings open webcam"], "base": "none", "wait": 6} },

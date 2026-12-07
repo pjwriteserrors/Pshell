@@ -12,6 +12,8 @@ import { openDialog, confirm, toast, errorToast, prompt, showMenu, formDialog } 
 import { createCanvas, glideDialog } from "./smarthome-canvas.js";
 import vacuumPage from "./vacuum.js";
 import washerPage from "./washer.js";
+import wledPage, { ledsPage, searchStrips } from "./wled.js";
+import { animateWith, paint, stripLook, rgbHex } from "./wled-fx.js";
 
 const watts = w => (w == null ? "–" : w >= 1000 ? `${(w / 1000).toFixed(2)} kW` : `${Math.round(w)} W`);
 const OWN_ICONS = ["monitor", "laptop", "television", "speaker", "headphones", "lightbulb", "fan", "coffee",
@@ -29,6 +31,11 @@ function stateText(entity) {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const SOURCE_WORDS = { music: "Music", screen: "Screen", game: "Game", wallpaper: "Wallpaper", energy: "Power use", notify: "Notification",
+	calendar: "Calendar", reminders: "Reminder", server: "Server", mic: "Mic muted", remote: "Remote PC", printer: "Printer", washer: "Washing",
+	vacuum: "Vacuum", downloads: "Downloads" };
+const sourceWord = id => SOURCE_WORDS[id] || id;
+
 function signalIcon(dbm) {
 	if (dbm == null) return "wifi";
 	return dbm > -60 ? "wifi_strength_3" : dbm > -70 ? "wifi_strength_2" : "wifi_strength_1";
@@ -38,11 +45,12 @@ function signalIcon(dbm) {
 const knownNodes = new Map();
 
 // devices with a page of their own, by node.view.ui (hass.py), and the name their head morphs under
-const PAGES = { vacuum: [vacuumPage, "vac-hero"], washer: [washerPage, "wm-hero"] };
+const PAGES = { vacuum: [vacuumPage, "vac-hero"], washer: [washerPage, "wm-hero"], wled: [wledPage, "wl-hero"] };
 
 export default function smarthome(route, app) {
 	const id = route.parts[0];
 	if (!id) return canvasPage(route, app);
+	if (id === "leds") return ledsPage(route, app);
 	const known = knownNodes.get(id);
 	if (PAGES[known?.view?.ui]) return PAGES[known.view.ui][0](route, app, known);
 	return devicePage(route, app);
@@ -103,7 +111,7 @@ function canvasPage(route, app) {
 		const r = event.currentTarget.getBoundingClientRect();
 		showMenu([
 			{ label: "Device…", icon: "devices", run: () => pick(null, null) },
-			{ label: "Search plugs…", icon: "radar", run: scan },
+			{ label: "Search devices…", icon: "radar", run: scan },
 			{ label: "Plug by address…", icon: "lan", run: () => add() }
 		], r.right - 220, r.bottom + 4, { keyboard: event.detail === 0 });
 	});
@@ -134,7 +142,7 @@ function canvasPage(route, app) {
 			if (!admin) return;
 			showMenu([
 				{ label: "Device…", icon: "devices", run: () => pick(at, null) },
-				{ label: "Search plugs…", icon: "radar", run: scan },
+				{ label: "Search devices…", icon: "radar", run: () => scan(at) },
 				{ separator: true },
 				{ label: "Center", icon: "crop_free", run: () => board.fit() }
 			], x, y);
@@ -217,6 +225,22 @@ function canvasPage(route, app) {
 			return;
 		}
 		const d = item.view || {};
+		if (item.kind === "wled") {
+			const power = h(`button.icon-btn.small.sh-node-btn${d.on ? ".on" : ""}`, { type: "button", title: d.on ? "Off" : "On", "aria-label": "On/Off", disabled: !admin || !d.online }, icon("power"));
+			power.addEventListener("click", event => {
+				event.stopPropagation();
+				api.post(`/api/smarthome/nodes/${encodeURIComponent(item.id)}/wled/state`, { on: !d.on }).catch(errorToast);
+			});
+			el.classList.toggle("away", !d.online);
+			const text = !d.online ? "Offline" : !d.on ? "Off" : [d.layer ? sourceWord(d.layer) : d.fx, d.bri != null ? `${Math.round(d.bri / 2.55)} %` : null].filter(Boolean).join(" · ");
+			clear(el).append(
+				h(`div.sh-dev.wled${d.on && d.online ? "" : ".off"}`, { style: { "--c": rgbHex(d.col?.[0] || [79, 180, 255]) } },
+					h("span.sh-dev-icon.wl-led-icon", icon("led_strip_variant")),
+					h("span.sh-dev-text", h("strong.ellipsis", d.name || "LED strip"), h("span.ellipsis", String(text).replace(/@.*$/, ""))),
+					power,
+					h("div.wl-mini.sh-strip", h("canvas", { dataset: { strip: item.id } }))));
+			return;
+		}
 		el.classList.toggle("gone", d.known === false);
 		el.classList.toggle("away", d.available === false);
 		clear(el).append(
@@ -640,32 +664,8 @@ function canvasPage(route, app) {
 		}
 	}
 
-	async function scan() {
-		const listEl = h("div.list-card.plug-found", h("div.plug-scanning", icon("radar"), h("span", "Searching…")));
-		const dialog = openDialog({ title: "Plugs on the network", icon: "radar", body: listEl, actions: [{ label: "Close", ghost: true }] });
-		try {
-			const got = await api.post("/api/smarthome/scan", {});
-			clear(listEl);
-			if (!got.found.length) {
-				listEl.appendChild(h("div.empty", icon("power_plug_off"), h("h3", "None found"), h("p", got.subnet)));
-				return;
-			}
-			for (const f of got.found) {
-				const action = f.known
-					? h("span.chip.small.good", icon("check"), "Added")
-					: h("button.btn.small.primary", { type: "button", onclick: () => {
-						dialog?.close?.();
-						add({ host: f.host, suggested: f.name, locked: f.locked });
-					} }, icon("plus"), "Add");
-				listEl.appendChild(h("div.list-row",
-					h("div.row-icon", icon(f.locked ? "lock_outline" : "power_plug")),
-					h("div.row-main", h("div.row-title", h("span.ellipsis", f.name || f.host)), h("div.row-sub", [f.host, f.mac, f.hardware].filter(Boolean).join(" · "))),
-					h("div.row-side", action)));
-			}
-			load();
-		} catch (error) {
-			clear(listEl).appendChild(h("div.empty", icon("alert_circle_outline"), h("h3", "Search failed"), h("p", error.message)));
-		}
+	function scan(at) {
+		return searchStrips(app, load, { at: Array.isArray(at) ? at : at && at.x != null ? [at.x, at.y] : null, onPlug: values => add(values) });
 	}
 
 	const offs = [api.on("smarthome", data => {
@@ -678,8 +678,19 @@ function canvasPage(route, app) {
 		if (data.provider) provider = data.provider;
 		render();
 	})];
+	// the strips on the board glow with what they show
+	const stopStrips = animateWith(t => {
+		for (const canvas of board.el.querySelectorAll("canvas[data-strip]")) {
+			const n = nodes.find(x => x.id === canvas.dataset.strip);
+			if (!n) continue;
+			const v = n.view || {};
+			const fn = stripLook(v);
+			paint(canvas, 40, (i, x) => fn(i, x, t), { bri: v.on && v.online ? 1 : 0.08 });
+		}
+	});
 	load(true);
 	return { el: root, title: "Smart home", icon: "power_plug", refresh: load, unmount: () => {
+		stopStrips();
 		offs.forEach(o => o());
 		board.destroy();
 	} };

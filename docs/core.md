@@ -389,6 +389,56 @@ plug passwords and the token never leave core.
   `hass`), `tests/test_washer.py` (roles, runs out of a history, start options, stop,
   settings, presets, busy and the helper live)
 
+#### LED strips (`pshell_core/wled.py`)
+
+WLED strips are nodes with `wled: {host, mac}`. Find and add them like plugs: the
+search (`POST /api/smarthome/scan`) asks `/json/info` too. A strip's host follows DHCP
+by its MAC. `node.socket` names the plug it hangs on (watts, kWh). Core keeps one
+WebSocket per strip (`/ws`; it falls back to polling `/json/si`) and sends event `wled`
+with `{node, state, info}`.
+
+- API:
+
+  | Method | Path | Does |
+  |---|---|---|
+  | POST | `/api/smarthome/wled` | add a strip: `{host, name, at?, socket?}` |
+  | POST | `/api/smarthome/wled/identify` | blink a strip that is not added yet: `{host}` |
+  | GET | `/api/smarthome/wled/shell` | the shell's list: `{strips: [{id, name, host, view, sources, socket}], sources}` |
+  | POST | `/api/smarthome/signals` | a shell source's state: `{source, active?, state?, progress?, color?, colors?, ttl?}` (shell sources only) |
+  | GET | `/api/smarthome/nodes/{id}/wled` | state, info, effects, palettes, presets, links, sources, layer |
+  | POST | `…/wled/state` | partial WLED state; setting `fx`/`col`/`pal`/`ps` drops the base |
+  | PUT | `…/wled/links` | `{base?, on?, opts?}` |
+  | POST | `…/wled/presets` | `{save: {id?, name}}` or `{delete: id}` |
+  | GET, PATCH | `…/wled/config` | settings by short key: count, maxpwr, ledma, type, order, pin, rev, boot_ps, boot_on, boot_bri, transition, gamma, name, send, recv |
+  | POST | `…/wled/restart`, `…/wled/identify` | |
+  | GET | `…/wled/live` | the LEDs' colours now |
+
+- Presets of the shell and the server (`SOURCES`): a strip picks them. There are three
+  kinds:
+  - Base, one per strip: music, screen colours, games, wallpaper colours, power use.
+  - Shows, which lie over the base, highest priority wins: notifications, calendar,
+    reminders, server, microphone muted, remote PCs, printer (the Kobra S1 of
+    Printer.qml), washing machine, vacuum, downloads.
+  - Acts, which happen once: sunrise and evening (a time and days in `opts`), and off
+    with the PC.
+
+  Core takes a snapshot of the strip's own state before the first layer and puts it
+  back after the last. When someone changes the strip by hand, the shown source is held
+  until its signal goes away.
+- Signals: core's own come from the hub (reminders, services and guard,
+  power, hass states of washer and vacuum, plug watts). The shell's come through
+  `/api/smarthome/signals`. Music and screen are only a claim (`{"realtime": true}`):
+  `scripts/wled/wled_live.py` draws them as WLED realtime UDP (DRGB/DNRGB, port 21324,
+  2 s timeout). The shell renews them every minute with a ttl of 120 s.
+- shell: `core/services/Wled.qml` (plugin `wled`) and the settings page "LED strips". It
+  shows every strip core has, as soon as it is added, with on/off, brightness, the
+  WLED presets and the presets of the shell and the server.
+- portal: `/smarthome/leds` (all strips, one sidebar entry "LED strips" with lit/total)
+  and `/smarthome/<node>` (`js/views/wled.js`, `wled-fx.js`, `css/wled.css`).
+- tests: `tests/test_wled.py` (a fake WLED with HTTP, WebSocket and live colours:
+  search, add, control, presets, config, layers and snapshot, holding by hand, the
+  shell list, off with the PC)
+
 ### Remote power (`pshell_core/power.py`)
 
 The PCs and laptops among the devices (`kind` pc/laptop), on or off, and waking one

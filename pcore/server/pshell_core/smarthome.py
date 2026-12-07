@@ -29,7 +29,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import auth, hass, vacuum, washer
+from . import auth, hass, vacuum, washer, wled
 from .auth import Refused, need
 from .services import body
 
@@ -163,6 +163,7 @@ class SmartHome:
         self.hass = hass.Hass(self, hub)
         self.maps = vacuum.Maps(self)
         self.runs = washer.Runs(self)
+        self.wled = wled.Strips(self)
 
     def load(self):
         try:
@@ -209,6 +210,8 @@ class SmartHome:
 
     def node_view(self, node, full=False):
         base = {key: node.get(key) for key in ("id", "device", "socket", "x", "y", "added")}
+        if node.get("wled"):
+            return base | {"kind": "wled", "host": node["wled"], "view": self.wled.view(node, full)}
         if not node.get("device"):
             return base | {"kind": "own", "view": {"known": True, "name": node["name"], "icon": node.get("icon") or "devices",
                                                    "entities": 0, "available": None, "head": None} | ({"list": []} if full else {})}
@@ -337,20 +340,37 @@ class SmartHome:
                 found = await self.identify(host, timeout=4.0)
             return host, found
 
+        async def strip(host):
+            async with gate:
+                result = await self.wled.identify(host, timeout=3.0)
+            return host, result
+
         found = []
-        for host, result in await asyncio.gather(*(one(host) for host in hosts)):
+        tasmota, strips = await asyncio.gather(asyncio.gather(*(one(host) for host in hosts)), asyncio.gather(*(strip(host) for host in hosts)))
+        for host, result in strips:
+            if not result:
+                continue
+            known = next((n for n in self.wled.nodes() if n["wled"] == host or (result["mac"] and n.get("mac") == result["mac"])), None)
+            if known and known["wled"] != host:
+                known["wled"] = host                 # DHCP gave it another address
+                self.save()
+            found.append({"kind": "wled", "host": host, "name": result["name"], "mac": result["mac"], "locked": False,
+                          "leds": result["leds"], "ver": result["ver"], "hardware": result["arch"],
+                          "known": known["id"] if known else None})
+        for host, result in tasmota:
             if not result:
                 continue
             known = next((d for d in self.devices if d["host"] == host or (result["mac"] and d.get("mac") == result["mac"])), None)
             if known and known["host"] != host:
                 known["host"] = host                 # DHCP gave it another address
                 self.save()
-            found.append({"host": host, "name": result["name"], "mac": result["mac"], "locked": result["locked"],
+            found.append({"kind": "tasmota", "host": host, "name": result["name"], "mac": result["mac"], "locked": result["locked"],
                           "hardware": result["info"].get("hardware"), "known": known["id"] if known else None})
         return found
 
     async def close(self):
         self.energy.save(force=True)
+        await self.wled.close()
         await self.hass.close()
         if self.session:
             await self.session.close()
@@ -709,3 +729,4 @@ def routes(app):
     app.router.add_delete("/api/smarthome/ha", ha_disconnect)
     vacuum.routes(app)
     washer.routes(app)
+    wled.routes(app)

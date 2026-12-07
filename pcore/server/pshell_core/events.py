@@ -23,10 +23,16 @@ class Hub:
     def __init__(self):
         self.clients = {}          # queue → (the member behind it or "", may read everything)
         self.hello = lambda: {}
+        self.listeners = []        # core's own parts that follow events: fn(kind, data)
 
     def emit(self, kind, to=None, **data):
         """→ the members it reached (with `to`)"""
         text = json.dumps({"type": kind, "at": time.time(), **data}, default=str)
+        for listener in self.listeners:
+            try:
+                listener(kind, data)
+            except Exception as error:  # noqa: BLE001 – an event must reach the clients
+                print("listener:", repr(error), flush=True)
         reached = set()
         for queue, (member, full) in list(self.clients.items()):
             if to is None and not full:

@@ -241,6 +241,7 @@ Singleton {
 		Keyboard.notified(critical);
 		Apex.notified(notification, critical);
 		Amazfit.notified(notification);
+		Wled.notified(notification, critical);
 	}
 
 	function addToast(notification) {

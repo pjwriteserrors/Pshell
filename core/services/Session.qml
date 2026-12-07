@@ -132,6 +132,7 @@ Singleton {
 	function run(kind) {
 		Popups.closeAll();
 		if (kind !== "lock" && kind !== "suspend") root.cancelAfter();
+		if (kind === "shutdown" || kind === "reboot" || kind === "logout") Wled.goingDown();
 		switch (kind) {
 		case "lock": root.lock(); break;
 		case "suspend": root.suspend(); break;

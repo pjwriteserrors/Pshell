@@ -202,6 +202,8 @@ def build(config):
     app["games"] = gamedeals.GameDeals(state, hub, lambda: {user["name"] for user in a.users()})
     app["watches"] = watches.Watches(state, hub, app["reminders"], a)
     app["smarthome"].on_washer_done = app["reminders"].washer_done
+    app["smarthome"].wled.app = app
+    hub.listeners.append(app["smarthome"].wled.on_event)
     app["index"] = index_handler(config.web)
     app["wake"] = asyncio.Event()
     app["kick"] = app["wake"].set
@@ -230,7 +232,7 @@ def build(config):
     async def startup(app):
         app["background"] = [asyncio.ensure_future(job) for job in (ticker(app), watcher(app), housekeeping(app), calendar.nightly(app),
                                                                     smarthome.poller(app), app["power"].run(), app["smarthome"].hass.run(),
-                                                                    app["smarthome"].hass.flusher(), expenses.reminder(app),
+                                                                    app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), expenses.reminder(app),
                                                                     reminders.scheduler(app), gamedeals.poller(app), watches.scheduler(app))]
 
     async def cleanup(app):

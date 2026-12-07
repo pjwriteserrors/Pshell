@@ -217,6 +217,7 @@ Singleton {
 
 	// source: "ms-calendar", or "calendar" for Baikal's (NasCalendar)
 	function remind(event, lead, source) {
+		Wled.calendarSoon();
 		const minutes = Math.max(1, Math.round(lead / 60000));
 		const actions = [];
 		if (Meetings.linkOf(event) !== "") actions.push({ label: "Join", icon: "video", run: () => Meetings.join(event) });

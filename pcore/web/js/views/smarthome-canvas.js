@@ -520,7 +520,7 @@ export function createCanvas({ admin, notch, renderNode, onOpen, onMenu, onWire,
 
 	// ── the pointer ──
 	el.addEventListener("pointerdown", event => {
-		if (event.button !== 0 || cable?.pending || event.target.closest(".sh-notch")) return;
+		if (event.button !== 0 || cable?.pending || event.target.closest(".sh-notch, .sh-node-btn")) return;
 		const nodeEl = event.target.closest(".sh-node");
 		el.focus({ preventScroll: true });
 		if (nodeEl) {
