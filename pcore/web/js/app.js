@@ -16,6 +16,7 @@ const VIEWS = {
 	calendar: () => import("./views/calendar.js"),
 	expenses: () => import("./views/expenses.js"),
 	reminders: () => import("./views/reminders.js"),
+	canvas: () => import("./views/canvas.js"),
 	smarthome: () => import("./views/smarthome.js"),
 	security: () => import("./views/security.js"),
 	health: () => import("./views/health.js"),
@@ -374,6 +375,7 @@ function buildSidebar() {
 		sideItem({ label: "Expenses", iconName: "currency_eur", route: "expenses", href: "/expenses" }),
 		sideItem({ label: "Reminders", iconName: "bell_outline", route: "reminders", href: "/reminders" }),
 		sideItem({ label: "Smart home", iconName: "power_plug", route: "smarthome", href: "/smarthome" }),
+		sideItem({ label: "Canvas", iconName: "crop_free", route: "canvas", href: "/canvas" }),
 		smartSub);
 	const system = sideSection("System", [
 		sideItem({ label: "Health", iconName: "heart_pulse", route: "health", href: "/health", badge: guardBadge }),

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import VERSION, account, auth, browse, calendar, devices, expenses, gamedeals, power, reminders, services as services_mod, smarthome, verify, watches
+from . import VERSION, account, auth, browse, calendar, canvas, devices, expenses, gamedeals, power, reminders, services as services_mod, smarthome, verify, watches
 from .auth import Auth, Refused, need
 from .db import Db
 from .docker import Docker
@@ -195,6 +195,7 @@ def build(config):
     app["baikal"] = calendar.Baikal(config.baikal_db, config.baikal_config, state, db)
     app["smarthome"] = smarthome.SmartHome(state, hub)
     app["power"] = power.Power(a, hub)
+    app["canvas"] = canvas.Canvas(state, hub, a)
     app["expenses"] = expenses.Expenses(state, hub, app["smarthome"])
     app["reminders"] = reminders.Reminders(db, hub)
     app["reminders"].app = app
@@ -217,6 +218,7 @@ def build(config):
     calendar.routes(app)
     smarthome.routes(app)
     power.routes(app)
+    canvas.routes(app)
     expenses.routes(app)
     reminders.routes(app)
     browse.routes(app)

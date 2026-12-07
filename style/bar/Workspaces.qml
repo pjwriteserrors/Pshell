@@ -10,7 +10,9 @@ import qs.style.widgets
 // the monitors are arranged – identical on every bar. The focused workspace
 // is a stretched accent pill, the visible workspace of other monitors a
 // muted pill, occupied ones solid dots, empty ones faint rings. Scroll to
-// switch, right click opens the window overview.
+// switch, right click opens the window overview. With the niri-canvas fork
+// each capsule starts with the monitor's mode (tiling columns / canvas); a
+// click switches, and it lights up when the canvas rule suggests switching.
 BarButton {
 	id: root
 
@@ -44,6 +46,48 @@ BarButton {
 				output: group.modelData.output
 				inset: 9
 				spacing: 5
+
+				Item {
+					id: mode
+
+					readonly property bool canvas: NiriCanvas.isCanvas(group.modelData.output)
+					readonly property bool hint: (CanvasRule.suggest[group.modelData.output] ?? "") !== ""
+
+					visible: NiriCanvas.supported && Plugins.on("canvas")
+					width: 16
+					height: group.height
+
+					Rectangle {
+						anchors.centerIn: parent
+						width: 22
+						height: 22
+						radius: height / 2
+						color: Theme.primary
+						opacity: mode.hint ? 0.22 : 0
+
+						Behavior on opacity {
+							Anim {}
+						}
+					}
+
+					Glyph {
+						anchors.centerIn: parent
+						icon: mode.canvas ? "crop_free" : "view_column_outline"
+						size: modeMouse.containsMouse ? 16 : 14
+						color: mode.hint || mode.canvas ? Theme.primary : Theme.textMuted
+					}
+
+					MouseArea {
+						id: modeMouse
+
+						anchors.fill: parent
+						anchors.margins: -2
+						hoverEnabled: true
+						cursorShape: Qt.PointingHandCursor
+						onPressed: Popups.close()
+						onClicked: NiriCanvas.toggle(group.modelData.output, false)
+					}
+				}
 
 				Repeater {
 					model: ScriptModel {

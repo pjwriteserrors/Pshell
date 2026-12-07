@@ -1,0 +1,39 @@
+/* The canvases of a PC from the phone (js/views/canvas.js): monitors as maps
+   or workspace rows, bookmarks, scenes, the history slider. */
+
+.cv-page { display: grid; gap: 16px; }
+.cv-monitors { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.cv-monitor { padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.cv-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cv-head .i { color: var(--primary); }
+.cv-head .subtle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-tools { margin-left: auto; display: flex; gap: 4px; }
+.cv-map-wrap { border-radius: var(--r-medium); background: var(--layer2); aspect-ratio: 16 / 10; overflow: hidden; display: grid; }
+.cv-map { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.cv-space { fill: transparent; cursor: crosshair; }
+.cv-win { fill: hsl(var(--h) 45% 55% / 0.72); stroke: hsl(var(--h) 45% 35%); cursor: pointer; transition: fill var(--short); }
+.cv-win:hover { fill: hsl(var(--h) 50% 60% / 0.9); }
+.cv-win.focused { fill: var(--primary); stroke: var(--fg); }
+.cv-island { fill: color-mix(in srgb, var(--primary) 9%, transparent); stroke: none; pointer-events: none; }
+.cv-island-name { fill: var(--text-muted); font-weight: 650; pointer-events: none; }
+.cv-view { fill: none; stroke: var(--primary); pointer-events: none; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cv-win-chip { max-width: 100%; min-width: 0; gap: 6px; }
+.cv-win-chip.on { background: var(--primary-soft); color: var(--primary); }
+.cv-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: hsl(var(--h) 45% 55%); }
+.cv-workspaces { display: grid; gap: 8px; }
+.cv-ws { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.cv-ws-label { flex: none; min-width: 34px; height: 30px; border-radius: var(--r-small); background: var(--layer2); color: var(--text-muted); font-weight: 650; }
+.cv-ws-label.on { background: var(--primary); color: var(--on-primary); }
+.cv-section { display: grid; gap: 10px; }
+.cv-thumb { width: 72px; height: 45px; flex: none; border-radius: var(--r-small); background: var(--layer2); overflow: hidden; display: grid; place-items: center; color: var(--primary); }
+.cv-thumb .cv-win { stroke: none; }
+.cv-thumb .cv-view, .cv-thumb .cv-island-name { display: none; }
+.cv-history-card { padding: 12px; display: grid; gap: 10px; }
+.cv-history-map { aspect-ratio: 16 / 7; }
+.cv-history-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cv-history-row b { white-space: nowrap; }
+@media (max-width: 760px) {
+	.cv-history-row { flex-wrap: wrap; }
+	.cv-history-row .wl-range { flex-basis: 100%; order: 3; }
+}

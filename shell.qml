@@ -92,4 +92,8 @@ ShellRoot {
 	// Remote PCs: this PC reports its session to core, starts Sunshine when a
 	// wake asked for it, takes a pairing PIN (core/services/Remote.qml)
 	readonly property bool remote: Remote.enabled
+	// niri-canvas: the rule that suggests a canvas; history, scenes, bookmarks
+	// and the phone's view (core/services/CanvasRule.qml, CanvasStore.qml)
+	readonly property bool canvasRule: CanvasRule.available
+	readonly property bool canvasStore: CanvasStore.available
 }

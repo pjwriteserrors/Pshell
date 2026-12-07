@@ -473,6 +473,38 @@ all the way into a stream.
 - tests: `tests/test_power.py` (a fake ARP table, knock ports on 127.0.0.1, wake,
   boot, report, relays).
 
+### Canvas (`pshell_core/canvas.py`)
+
+The monitors of PCs running the niri-canvas fork (docs/niri-canvas.md), seen and
+steered from the phone, plus their history and the member's scenes.
+
+- `PUT /api/canvas/self {host, outputs, bookmarks}` (the PC as its own device): its
+  monitors while they change (the shell sends at most twice a second, else once a
+  minute). A canvas output: `{output, mode: "canvas", zoom, camera, view, windows:
+  [{id, app_id, title, pos, size, pinned, focused}], islands: [{name, windows}]}`; a
+  tiling one: `{output, mode: "tiling", view, workspaces: [{id, idx, name, active,
+  windows}]}`. Kept in memory (live for 2 min), event `canvas {device, outputs,
+  bookmarks}` at most every 0.5 s per device, the last one always. `{session: false}`
+  clears it.
+- `PUT /api/canvas/self/history {entries}`: the shell's snapshots (it keeps them; core
+  mirrors the newest 80 in `canvas.json`), event `canvas_history {device, count}`.
+  `GET /api/canvas/{id}/history/{snap}` → `{snapshot}`.
+- `GET /api/canvas` (read) → `{devices: [{id, name, host, at, online, outputs,
+  bookmarks, history: [{id, at, windows}]}], scenes}` (the caller's member's scenes).
+- scenes, per member in `canvas.json`: `POST /api/canvas/scenes {name, outputs, from}`,
+  `PUT /api/canvas/scenes/{id}` (name and/or outputs), `DELETE`; a scene needs a canvas
+  output; event `canvas_scenes {scenes}` to the member.
+- `POST /api/canvas/{id}/command {action, …}` (read) → event `canvas_command {device,
+  action, nonce, by, …}` only that PC's shell acts on: `focus {target}` (window id),
+  `workspace {target}` (workspace id), `camera {output, x, y, zoom?}`, `toggle
+  {output}`, `restore {snapshot}` (must be in the mirror), `scene {scene}` (the whole
+  scene goes along).
+- Shell: `core/services/CanvasStore.qml` (plugin `canvas`). Web: page Canvas
+  (`web/js/views/canvas.js`, `css/canvas.css`): the PC's monitors as maps (tap a window:
+  focus; tap free space: the camera goes there; "show all"), tiling monitors as
+  workspace rows, bookmarks as chips, scenes (open on the chosen PC, delete), history
+  slider with the picked snapshot as a map and Restore.
+
 ### Expenses (`pshell_core/expenses.py`)
 Monthly costs in groups ("Flat", "Subscriptions"), each member their own, shareable. Any
 signed-in member (a device counts as its owner). State `<state>/expenses.json` (0600):

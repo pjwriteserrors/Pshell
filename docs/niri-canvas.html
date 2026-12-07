@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>niri-canvas – Konzept</title>
+<style>
+:root{--bg:#0f1115;--panel:#161a22;--line:#2a303c;--fg:#e6e8ee;--mut:#8b93a5;--acc:#7fc8ff;--acc2:#ffb4a2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 70px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:40px 0 12px}
+p.sub{color:var(--mut);margin:0 0 18px;max-width:860px}
+kbd{font:12px ui-monospace,monospace;background:#232937;border:1px solid #384052;border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+
+.controls{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.controls .k{color:var(--mut);margin-right:6px}
+button{font:inherit;color:var(--fg);background:#232a38;border:1px solid #3a4356;border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--mut);cursor:pointer}
+#search{font:inherit;color:var(--fg);background:#121621;border:1px solid #3a4356;border-radius:8px;padding:6px 10px;width:190px}
+#search:focus{outline:none;border-color:var(--acc)}
+
+#stage{position:relative;height:720px;border:1px solid var(--line);border-radius:12px;overflow:hidden;user-select:none;
+  background:radial-gradient(circle,#ffffff10 1px,transparent 1.5px) 0 0/22px 22px,#0c0e12}
+.lane{position:absolute;top:0;bottom:0;overflow:hidden;border-left:1px dashed #262c38;border-right:1px dashed #262c38}
+.lhead{position:absolute;left:14px;right:14px;top:12px;display:flex;align-items:center;gap:8px;z-index:4}
+.lhead .mname{font-size:13px;color:var(--mut)}
+.lane.active .mname{color:var(--acc)}
+.lhead button{margin-left:auto;padding:3px 10px;font-size:12.5px;border-radius:6px}
+.louter{position:absolute;inset:0;pointer-events:none;z-index:1}
+.wsf{position:absolute;left:0;top:0;border:1px dashed #3a4356;border-radius:6px;transition:opacity .4s}
+.wsf span{position:absolute;left:6px;top:-17px;font-size:11px;color:var(--mut)}
+.mon{position:absolute;z-index:2;border-radius:6px;overflow:hidden;cursor:default;outline:2px solid #4a5468;
+  background-color:#141924;
+  background-image:radial-gradient(circle at 30% 35%,#3a2a5c 0,transparent 38%),radial-gradient(circle at 70% 70%,#1d4a58 0,transparent 40%),radial-gradient(circle,#ffffff16 1px,transparent 1.6px);
+  background-size:420px 300px,560px 380px,14px 14px}
+body.mod .mon{cursor:grab}
+.mon.grabbing,body.mod .mon.grabbing{cursor:grabbing}
+.mon.flash{animation:flash .9s ease}
+@keyframes flash{0%{outline-color:var(--acc);box-shadow:0 0 0 6px #7fc8ff44}100%{outline-color:#4a5468;box-shadow:none}}
+.inner{position:absolute;inset:0;pointer-events:none}
+
+.win{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:5px;background:#1b202b;border:1px solid #343c4c;overflow:hidden;pointer-events:none;--ik:1;transition:opacity .25s,filter .25s}
+.win.dim{opacity:.3;filter:saturate(.4)}
+.win.focus{border-color:var(--acc)}
+.win.snap{box-shadow:0 0 0 2px var(--acc2)}
+.win.grp{box-shadow:0 0 0 3px var(--gc)}
+.win .tb{height:12px;display:flex;align-items:center;gap:3px;padding:0 4px;font-size:8px;color:#c9cfdb;background:#ffffff08;white-space:nowrap}
+.win .tb i{width:5px;height:5px;border-radius:50%;flex:none;background:var(--c)}
+.win .tb b{margin-left:auto;font-weight:600;color:var(--gc,#fff)}
+.win .bd{position:absolute;inset:12px 0 0 0;
+  background:linear-gradient(var(--c) 0 0) 0 0/100% 2px no-repeat,
+  repeating-linear-gradient(#0000 0 7px,#ffffff0d 7px 10px) 6px 6px/70% 100% no-repeat}
+.win.pin{border-color:#5a4a58}
+.win.pin .tb b{color:var(--acc2)}
+.win.inset .tb{background:#7fc8ff2e}
+.win .sem{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(3px * var(--ik));
+  font-size:calc(9px * var(--ik));color:#fff;text-align:center;padding:4px;background:#0b0e14b0;line-height:1.2}
+.win.sem1 .sem,.win.sem2 .sem{display:flex}
+.win .sem .ic{width:calc(20px * var(--ik));height:calc(20px * var(--ik));border-radius:30%;background:var(--c);color:#0b0e14;display:grid;place-items:center;font-weight:700;font-size:calc(11px * var(--ik))}
+.win .sem .st{font-weight:600}
+.win .sem .ss{color:#d6dbe6}
+.win.sem2{background:color-mix(in srgb,var(--c) 24%,#141924);border-color:color-mix(in srgb,var(--c) 55%,#000)}
+.win.sem2 .tb,.win.sem2 .bd{visibility:hidden}
+.win.sem2 .sem{background:none}
+.win.spot:not(.dim){filter:saturate(.3) brightness(.62)}
+.win.match{box-shadow:0 0 0 3px #ffd166,0 0 16px #ffd16699}
+.win.nomatch:not(.dim){opacity:.22}
+.win.born{animation:born .5s ease}
+@keyframes born{from{opacity:0}}
+
+.isl{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:12px;pointer-events:none;
+  background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.isl span{position:absolute;left:6px;top:-15px;font-size:10px;font-weight:600;white-space:nowrap;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.isl.dim{opacity:.35}
+
+.bar{position:absolute;left:0;right:0;top:0;z-index:950;display:flex;align-items:center;gap:3px;padding:0 5px;
+  background:#0d1016e6;font-size:7px;color:#aeb6c6;cursor:default}
+.bar svg{width:9px;height:7px;color:#cfd6e4}
+.bar .mi{display:flex;border-radius:2px;padding:0 1px}
+.bar .mi.sugg{animation:glow 1.2s ease-in-out infinite}
+.lhead button.sugg{animation:glowb 1.2s ease-in-out infinite}
+@keyframes glow{50%{background:#7fc8ff;color:#0b0e14}}
+@keyframes glowb{50%{border-color:var(--acc);box-shadow:0 0 0 3px #7fc8ff55}}
+.bar .pill{min-width:9px;height:7px;line-height:7px;text-align:center;border-radius:2px;background:#ffffff14;cursor:pointer;font-size:6px}
+.bar .pill.on{background:#7fc8ff55;color:#fff}
+.bar .sp{flex:1}
+.mini{position:absolute;left:6px;bottom:6px;z-index:960;border-radius:4px;background:#0b0e14d8;border:1px solid #39425a;opacity:0;transition:opacity .35s}
+.mini.on{opacity:1}
+
+.meter{position:absolute;left:10px;right:10px;bottom:10px;z-index:4;background:#121621f2;border:1px solid #2c3446;border-radius:9px;padding:8px 10px;font-size:11.5px;color:var(--mut)}
+.mrow{display:flex;align-items:center;gap:7px;margin:3px 0}
+.mrow .ml{width:16px;color:var(--fg);font-weight:600}
+.rbar{position:relative;flex:1;height:10px;border-radius:5px;overflow:hidden;display:flex;background:#1b2030}
+.rbar i{height:100%}
+.rbar .z1{background:#2a3040}
+.rbar .z2{background:#1f4a6b}
+.rbar .z3{background:repeating-linear-gradient(45deg,#4a2a33 0 4px,#38222a 4px 8px)}
+.rbar .mk{position:absolute;top:-1px;bottom:-1px;width:3px;margin-left:-1px;background:#fff;border-radius:2px;transition:left .3s}
+.rbar .thr{position:absolute;top:0;bottom:0;width:1px;background:var(--acc2)}
+.rv{width:34px;text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+.sig{border:1px solid #333b4b;border-radius:10px;padding:0 7px;white-space:nowrap}
+.sig em{font-style:normal;color:var(--fg)}
+.sig.on{border-color:var(--acc);color:var(--acc)}
+.hold{display:flex;align-items:center;gap:7px}
+.hold .hb{flex:1;height:4px;border-radius:2px;background:#1b2030;overflow:hidden}
+.hold .hb i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.hold .hl{width:62px;white-space:nowrap}
+.meter select{margin-left:auto;font:inherit;font-size:11px;color:var(--fg);background:#1d2230;border:1px solid #3a4356;border-radius:6px;padding:1px 4px}
+.meter .wsn{white-space:nowrap}
+#cap{position:absolute;z-index:7;left:16px;top:300px;max-width:760px;padding:7px 12px;border-radius:8px;
+  background:#1a2130f0;border:1px solid #33405a;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+#cap.on{opacity:1}
+#cap b{color:var(--acc);margin-right:6px}
+.hint{color:var(--mut);font-size:12.5px;margin:8px 2px 0}
+
+.lower{display:grid;grid-template-columns:240px 1fr;gap:14px;margin-top:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h4{margin:0 0 10px;font-size:14px}
+.phone{width:206px;margin:0 auto;border:2px solid #3a4356;border-radius:22px;padding:10px 8px 14px;background:#0b0d12}
+.ptabs{display:flex;gap:4px;margin-bottom:6px}
+.ptabs button{flex:1;padding:2px 0;font-size:11px;border-radius:6px}
+.ptabs button.on{border-color:var(--acc);color:var(--acc)}
+#phone{display:block;width:186px;height:310px;border-radius:10px;background:#11151d;cursor:pointer}
+.hist{display:flex;align-items:center;gap:10px}
+#hist{flex:1}
+#histLbl{width:120px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.side{display:flex;flex-direction:column;gap:14px}
+
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.steps>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.steps h3{margin:0 0 8px;font-size:14px}
+.steps ol{margin:0;padding-left:20px}
+.steps li{color:var(--mut);padding:3px 6px;border-radius:6px;margin-left:-6px;transition:background .2s,color .2s}
+.steps li.on{color:var(--fg);background:#7fc8ff1f}
+.steps li small{display:block;color:var(--mut)}
+
+.tests{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.tests h4{display:flex;justify-content:space-between}
+.tests h4 span{color:var(--mut);font-weight:400}
+.titem{display:flex;gap:9px;padding:5px 6px;border-radius:7px;margin:0 -6px;transition:background .4s}
+.titem input{margin-top:3px;accent-color:#7fc8ff}
+.titem b{font-weight:600;font-size:13.5px}
+.titem small{display:block;color:var(--mut);font-size:12.5px}
+.titem.done b{color:var(--mut);text-decoration:line-through}
+.titem.hit{background:#7fc8ff26}
+.titem .tag{font-size:10.5px;color:var(--mut);border:1px solid #333b4b;border-radius:8px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.tprog{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.tprog .pb{flex:1;height:6px;border-radius:3px;background:#1b2030;overflow:hidden}
+.tprog .pb i{display:block;height:100%;background:var(--acc);transition:width .3s}
+
+.arch{display:grid;grid-template-columns:1.6fr 40px 1fr;align-items:stretch}
+.spaces{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.space{border:1px solid #333b4b;border-radius:8px;padding:9px 10px;background:#1b2029}
+.space b{display:block;font-size:13px}
+.space span{color:var(--mut);font-size:12px}
+.space.new{border-color:#2f6a94;background:#16273a}
+.space.new b{color:var(--acc)}
+.modebar{margin-top:10px;font-size:12.5px;color:var(--mut);border-top:1px dashed #333b4b;padding-top:8px}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;border:1px solid #3a4356;border-radius:20px;padding:2px 9px;background:#1d2230}
+.chip.no{opacity:.5;text-decoration:line-through}
+.chip.later{border-style:dashed;color:var(--mut)}
+.chip.fork{border-color:#2f6a94}
+.ipc{color:var(--mut);font-size:12px;margin-top:8px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.phases{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.ph{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.ph b{display:block;color:var(--acc);font-size:12px}
+.ph span{font-size:12.5px}
+@media(max-width:900px){.steps,.cols2,.tests,.lower{grid-template-columns:1fr}.arch{grid-template-columns:1fr}.arrow{transform:rotate(90deg);height:30px}.phases{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>niri-canvas</h1>
+<p class="sub">Jeder Monitor schaltet für sich zwischen Tiling und Canvas. Auf der Canvas liegen alle Workspaces des Monitors als Zeilen untereinander. Zurück im Tiling wird jede Zeile wieder ein Workspace: Was nebeneinander liegt, sind Spalten, was übereinander liegt, kommt auf einen Workspace darunter.</p>
+
+<div class="controls">
+  <input id="search" placeholder="Fenster suchen" autocomplete="off">
+  <button id="newTerm">Neues Terminal</button>
+  <button id="closeWin">Fenster schließen</button>
+  <button id="sim">Pendeln simulieren</button>
+  <label class="chk"><input type="checkbox" id="slow"> Zeitlupe</label>
+  <button id="reset">Zurücksetzen</button>
+</div>
+<div class="controls">
+  <kbd>Alt</kbd><span class="k">= Mod</span>
+  <kbd>Z</kbd><span class="k">umschalten</span>
+  <kbd>O</kbd><span class="k">Übersicht</span>
+  <kbd>Alt+←</kbd><kbd>Alt+→</kbd><span class="k">Kamera zurück/vor (in niri: Mod + Maus-Zurück/Vor)</span>
+  <kbd>N</kbd><kbd>X</kbd><span class="k">Terminal / schließen</span>
+</div>
+
+<div id="stage"><div id="cap"></div></div>
+<p class="hint">Messgerät im Zeitraffer: 1 s Demo = 10 s echt. Gedimmt = außerhalb des Bildschirms, gestrichelt = die anderen Workspaces. Tiling: Klick fokussiert, Ziehen scrollt, Rad wechselt den Workspace. Canvas, alles mit Mod (hier Alt): links ziehen = pannen bzw. Fenster verschieben (rastet ein, Rand schiebt mit), rechts ziehen = Größe, Rad = zoomen, Mitte ziehen = Modus-Geste, Doppelklick = Fenster zentrieren / alles zeigen / Inselname ändern. Ohne Mod gehen Klick und Rad an die App; Klick unter 50 % Zoom fliegt hin.</p>
+
+<div class="lower">
+  <div class="box">
+    <h4>Handy</h4>
+    <div class="phone"><div class="ptabs" id="ptabs"></div><canvas id="phone" width="372" height="620"></canvas></div>
+  </div>
+  <div class="side">
+    <div class="box">
+      <h4>Verlauf <span id="histMon" style="color:var(--mut);font-weight:400"></span></h4>
+      <div class="hist"><input type="range" id="hist" min="0" max="0" value="0"><span id="histLbl"></span></div>
+    </div>
+    <div class="steps">
+      <div>
+        <h3>Tiling → Canvas</h3>
+        <ol>
+          <li data-s="t1">Frame 1 ist identisch<small>Alle Workspaces des Monitors werden Zeilen einer Canvas, Workspace 1 oben.</small></li>
+          <li data-s="t2">Fenster gleiten versetzt<small>Wie eine Welle von links nach rechts – auf alle Fenster oder zur gemerkten Canvas.</small></li>
+          <li data-s="t3">Freie Fläche<small>Inseln, semantischer Zoom, Spotlight.</small></li>
+        </ol>
+      </div>
+      <div>
+        <h3>Canvas → Tiling</h3>
+        <ol>
+          <li data-s="c1a">Nichts verändert<small>Workspaces, Spalten und Scroll-Positionen kommen exakt zurück.</small></li>
+          <li data-s="c1b">Workspaces erkennen<small>Nebeneinander → Spalten. Übereinander oder überlappend → Workspace darunter.</small></li>
+          <li data-s="c2">Fenster gleiten an ihren Platz<small>Versetzt, der Workspace mit dem Fokus wird sichtbar.</small></li>
+          <li data-s="c3">Tiling<small>Canvas-Positionen sind gemerkt.</small></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>Testliste</h2>
+<div class="tprog"><span id="tcount"></span><span class="pb"><i id="tbar"></i></span><button id="tclear">Liste leeren</button></div>
+<div class="tests" id="tests"></div>
+
+<h2>Wann sich Canvas lohnt</h2>
+<div class="cols2">
+  <div class="box">
+    <h4>R = Fläche des Arbeitssets ÷ Fläche des Monitors</h4>
+    <div style="color:var(--mut);font-size:13px">
+      Arbeitsset: Fenster, die in den letzten 5 min mindestens zweimal oder 20 s fokussiert waren.<br>
+      R ≤ 1 → passt nebeneinander, <b style="color:var(--fg)">Tiling</b> · 1–4 → passt erst herausgezoomt, <b style="color:var(--acc)">Canvas</b> · über 4 → auch herausgezoomt zu viel, aufteilen.
+    </div>
+  </div>
+  <div class="box">
+    <h4>Vorschlag</h4>
+    <div style="color:var(--mut);font-size:13px">
+      → Canvas: R im Band und ein Signal (Pendeln ≥ 6 in 3 min, Übersicht ≥ 3 in 5 min, ≥ 3 überlappende schwebende Fenster), seit 2 min.<br>
+      → Tiling: R unter der Schwelle seit 5 min, ein Fenster seit 10 min im Fokus oder Vollbild.<br>
+      Schwelle lernt aus deinem manuellen Umschalten; ignorierte Vorschläge machen sie strenger.
+    </div>
+  </div>
+</div>
+
+<h2>Umsetzung</h2>
+<div class="arch">
+  <div class="box">
+    <h4>niri-Fork · Monitor</h4>
+    <div class="spaces">
+      <div class="space"><b>Workspaces 1…n</b><span>je ScrollingSpace + FloatingSpace, unverändert</span></div>
+      <div class="space new"><b>CanvasSpace</b><span>neu, eine pro Monitor: Weltpositionen, Kamera x/y/zoom + Verlauf, Snap &amp; Inseln, semantischer Zoom, gepinnte Fenster</span></div>
+    </div>
+    <div class="modebar"><b>mode</b> pro Monitor: Tiling ⇄ Canvas, als Übergang mit Fortschritt 0…1 – Knopf und Geste treiben denselben Übergang. Fenster starten versetzt. Ohne Canvas verhält sich alles wie upstream.</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="box">
+    <h4>Shell</h4>
+    <div class="chips">
+      <span class="chip">Niri.qml</span><span class="chip">Bar: Modus + Vorschlag</span><span class="chip">Minimap</span>
+      <span class="chip">Canvas-Regel</span><span class="chip">Suche auf der Canvas</span><span class="chip">Inselnamen</span>
+      <span class="chip">Agents-Status</span><span class="chip">Fenster-Gedächtnis</span>
+      <span class="chip">Verlauf</span><span class="chip">Handy über pcore</span><span class="chip">Szenen über pcore</span>
+    </div>
+    <div class="ipc">niri-ipc: <code>Output.mode</code>, <code>camera</code>, <code>canvas_pos</code>, <code>islands</code>, Actions wie <code>toggle-canvas</code>, <code>canvas-back</code>, Events</div>
+  </div>
+</div>
+
+<div class="cols2" style="margin-top:14px">
+  <div class="box">
+    <h4>Aus DriftWM übernommen</h4>
+    <div class="chips">
+      <span class="chip">Pan mit Schwung</span><span class="chip">Zoom bis 100 %</span><span class="chip">Snap &amp; Cluster</span>
+      <span class="chip">Richtungsnavigation</span><span class="chip">Zoom-to-fit</span><span class="chip">Fit / Fill</span>
+      <span class="chip">An Bildschirm pinnen</span><span class="chip">Rand schiebt mit</span><span class="chip">Klick-unter-50 %</span>
+      <span class="chip later">Lesezeichen</span>
+    </div>
+  </div>
+  <div class="box">
+    <h4>Eigene Erweiterungen</h4>
+    <div class="chips">
+      <span class="chip fork">Geste folgt den Fingern</span><span class="chip fork">Versetzter Übergang</span><span class="chip fork">Semantischer Zoom</span>
+      <span class="chip fork">Inseln</span><span class="chip fork">Spotlight</span><span class="chip fork">Kamera zurück/vor</span><span class="chip fork">Parallax</span>
+      <span class="chip">Platzierung</span><span class="chip">Suche</span>
+      <span class="chip">Agents</span><span class="chip">Handy</span><span class="chip">Verlauf</span>
+    </div>
+  </div>
+</div>
+
+<h2>Phasen</h2>
+<div class="phases">
+  <div class="ph"><b>0 · Spike</b><span>CanvasSpace pro Monitor, Pan per Taste, Umschalten ohne Animation</span></div>
+  <div class="ph"><b>1 · Kamera</b><span>Zoom, Schwung, Touchpad, Kamera zurück/vor</span></div>
+  <div class="ph"><b>2 · Übergang</b><span>Fortschritt 0…1, versetzt, Geste, Zustand merken</span></div>
+  <div class="ph"><b>3 · Werkzeuge</b><span>Snap, Navigation, Fit, Fill, Pinnen</span></div>
+  <div class="ph"><b>4 · Stil</b><span>Semantischer Zoom, Inseln, Spotlight, Parallax</span></div>
+  <div class="ph"><b>5 · Shell</b><span>IPC, Bar, Minimap, Regel, Suche, Platzierung, Agents</span></div>
+  <div class="ph"><b>6 · pcore</b><span>Handy, Verlauf, Szenen, Lesezeichen</span></div>
+</div>
+</main>
+
+<script>
+"use strict";
+const BAR = 44, GAP = 16, WSG = 90, MIN_Z = 0.06, INTERACT_MIN = 0.5;
+const PADX = 14, LANEGAP = 10, MY = 58;
+const STAGGER = 0.05, STAGGER_MAX = 0.35;
+// canvas rule, demo time: 1 s here = 10 s real
+const TS = 10;
+const RULE = {
+	win: 300 / TS, dwell: 20 / TS, pendWin: 180 / TS, ovWin: 300 / TS, holdIn: 120 / TS, holdOut: 300 / TS,
+	single: 600 / TS, cooldown: 900 / TS, ignore: 120 / TS, pendMin: 6, ovMin: 3, flMin: 3, rMax: 4, rScale: 5, learnMin: 3,
+};
+let agentBusy = true;
+const APPS = {
+	teams: { t: "Teams", c: "#7b83eb", cat: "Kommunikation", status: () => "2 ungelesen" },
+	kitty: { t: "kitty", c: "#9ece6a", cat: "Coding", w: 760, h: 560 },
+	spotify: { t: "Spotify", c: "#1db954", cat: "Medien", status: () => "spielt" },
+	mpv: { t: "mpv", c: "#f7768e", cat: "Medien" },
+	floorp: { t: "Floorp", c: "#ff9e64", cat: "Recherche" },
+	obsidian: { t: "Obsidian", c: "#bb9af7", cat: "Recherche" },
+	nemo: { t: "Dateien", c: "#e0af68", cat: "Dateien" },
+	yazi: { t: "yazi", c: "#73daca", cat: "Dateien" },
+	code: { t: "Editor", c: "#7aa2f7", cat: "Coding" },
+	agent: { t: "Claude", c: "#d97757", cat: "Coding", status: () => (agentBusy ? "Agent arbeitet …" : "Agent fertig") },
+	btop: { t: "btop", c: "#c0caf5", cat: "System" },
+	studio: { t: "Studio", c: "#ffb4a2", cat: "Design" },
+};
+const app = (id) => APPS[id.split("#")[0]];
+const MONS = [
+	{ id: "lap", name: "Laptop", W: 1536, H: 864, init: [[["teams", 900], ["kitty", 600]], [["spotify", 900]]], pin: { id: "mpv", x: 1032, y: 570, w: 480, h: 270 } },
+	{ id: "hpl", name: "HP links", W: 1920, H: 1200, init: [[["floorp", 1100], ["obsidian", 900]], [["nemo", 900], ["yazi", 700]]] },
+	{ id: "hpr", name: "HP rechts", W: 1920, H: 1200, init: [[["code", 1100], ["agent", 800], ["btop", 900]], [["studio", 1100]]] },
+];
+const GROUP_COLORS = ["#ffb4a2", "#9ece6a", "#7fc8ff", "#e0af68", "#bb9af7", "#f7768e", "#73daca"];
+
+const TESTS = [
+	{ g: "Umschalten", items: [
+		["toCanvas", "Tiling → Canvas per Knopf oder Z", "Frame 1 identisch, dann gleiten die Fenster versetzt wie eine Welle."],
+		["unchanged", "Ohne Änderung zurück", "Workspaces, Spalten und Scroll-Positionen exakt wie vorher."],
+		["derived", "Fenster übereinander ziehen, dann zurück", "Das untere landet auf einem Workspace darunter (WS-Markierung)."],
+		["independent", "Zwei Monitore gleichzeitig im Canvas", "Jeder Monitor schaltet und zoomt für sich.", true],
+	] },
+	{ g: "Geste", items: [
+		["gesture", "Mod + mittlere Maustaste nach oben ziehen (im Canvas: nach unten)", "Der Übergang folgt der Maus."],
+		["gestureCancel", "Auf halbem Weg zurückziehen und loslassen", "Bricht ab und federt in den alten Modus."],
+	] },
+	{ g: "Zoom & Inseln", items: [
+		["sem1", "Unter 50 % herauszoomen", "Fenster zeigen großes Icon und Titel."],
+		["sem2", "Unter 25 % herauszoomen", "Nur noch Karten mit Status: Teams ungelesen, Agent arbeitet/fertig, Spotify spielt."],
+		["islands", "Canvas öffnen", "Aneinander klebende Fenster bekommen eine farbige Fläche mit Namen (Coding, Recherche …)."],
+		["rename", "Mod + Doppelklick auf das Namensschild einer Insel", "Neuer Name bleibt, auch wenn ein Fenster dazukommt."],
+		["spotlight", "Fenster in einer anderen Insel fokussieren", "Fenster außerhalb der aktiven Insel werden entsättigt.", true],
+		["islandSplit", "Ein Fenster aus einer Insel ziehen", "Die Insel schrumpft oder verschwindet, das Fenster steht allein.", true],
+	] },
+	{ g: "Mod + Maus", items: [
+		["modPan", "Mod + links auf freier Fläche ziehen", "Canvas pannt, mit Schwung beim schnellen Loslassen."],
+		["modMove", "Mod + links auf einem Fenster ziehen", "Fenster bewegt sich, rastet an Nachbarn ein."],
+		["resize", "Mod + rechts auf einem Fenster ziehen", "Fenster ändert die Größe, die Insel passt sich an."],
+		["fit", "Mod + Doppelklick auf freie Fläche", "Zoomt auf alle Fenster."],
+		["center", "Mod + Doppelklick auf ein Fenster", "Fenster rückt in die Bildmitte, Zoom bleibt."],
+		["modOnly", "Ohne Mod ziehen und scrollen", "Auf der Canvas bewegt sich nichts; ein Klick fokussiert nur.", true],
+	] },
+	{ g: "Navigation", items: [
+		["fly", "Unter 50 % ein Fenster anklicken", "Kamera fliegt hin auf 100 %."],
+		["camBack", "Alt+← nach einem Sprung", "Kamera kehrt an den vorherigen Ort zurück, Alt+→ wieder vor."],
+		["search", "Im Suchfeld tippen, Enter", "Canvas zoomt heraus, Treffer leuchten, Enter fliegt hin, Esc zurück."],
+		["parallax", "Mit Mod auf der Canvas pannen", "Hintergrund bewegt sich langsamer als die Fenster, die Punkte schneller.", true],
+	] },
+	{ g: "Fenster", items: [
+		["place", "Neues Terminal (N)", "Öffnet neben dem fokussierten Fenster, im Tiling als Spalte rechts daneben."],
+		["reopen", "Terminal auf der Canvas schließen (X), dann neues öffnen", "Es erscheint an der alten Stelle."],
+	] },
+	{ g: "Ökosystem", items: [
+		["phone", "Auf dem Handy tippen", "Monitor fliegt zur getippten Stelle bzw. fokussiert das Fenster."],
+		["history", "Verlauf-Regler zurückziehen", "Alte Anordnung erscheint; ganz rechts ist wieder jetzt."],
+		["rule", "Pendeln simulieren", "Messgerät füllt sich, das Modus-Symbol leuchtet."],
+		["agent", "Agent-Karte beobachten", "Status wechselt zwischen arbeitet und fertig.", true],
+	] },
+];
+
+const $ = (s) => document.querySelector(s);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const stage = $("#stage"), cap = $("#cap");
+let S = 0.19, drag = null, gesture = null, activeMon = null, capTimer, winSeq = 0, phoneMon = null;
+const searchState = { q: "" };
+
+for (const m of MONS) { m.TOP = BAR + GAP; m.workH = m.H - BAR - 2 * GAP; }
+
+// ── geometry ──
+function initTiling(m) {
+	const ws = m.init.map((cols) => ({ cols: cols.map(([id, w]) => ({ ids: [id], w })), off: 0 }));
+	ws.push({ cols: [], off: 0 });
+	return { ws, active: 0, view: 0 };
+}
+function tilingRects(m, t) {
+	const r = {};
+	t.ws.forEach((ws, k) => {
+		let x = GAP;
+		const y0 = (k - t.view) * (m.H + WSG);
+		for (const c of ws.cols) {
+			const n = c.ids.length, h = (m.workH - GAP * (n - 1)) / n;
+			c.ids.forEach((id, i) => { r[id] = { x: x - ws.off, y: y0 + m.TOP + i * (h + GAP), w: c.w, h, k: 1 }; });
+			x += c.w + GAP;
+		}
+	});
+	return r;
+}
+const stripW = (ws) => ws.cols.reduce((a, c) => a + c.w + GAP, GAP);
+function clampOff(m, ws) { ws.off = clamp(ws.off, 0, Math.max(0, stripW(ws) - m.W)); }
+const keyOf = (t) => JSON.stringify(t.ws.map((w) => w.cols));
+function normalizeWs(t) {
+	const act = t.ws[t.active];
+	t.ws = t.ws.filter((w) => w.cols.length);
+	t.ws.push({ cols: [], off: 0 });
+	const a = t.ws.indexOf(act);
+	t.active = a >= 0 ? a : Math.min(t.active, t.ws.length - 1);
+}
+const wsOf = (t, id) => t.ws.findIndex((w) => w.cols.some((c) => c.ids.includes(id)));
+
+function toScreenRect(cv, p, k) {
+	const c = cv.cam;
+	return { x: (p.x - c.x) * c.z, y: (p.y - c.y) * c.z, w: p.w * c.z, h: p.h * c.z, k: k ?? c.z };
+}
+function canvasRects(cv) {
+	const r = {};
+	for (const id in cv.pos) r[id] = toScreenRect(cv, cv.pos[id]);
+	return r;
+}
+const viewOf = (m, cv) => ({ x: cv.cam.x, y: cv.cam.y, w: m.W / cv.cam.z });
+function setView(m, cv, v) { cv.cam.x = v.x; cv.cam.y = v.y; cv.cam.z = m.W / v.w; }
+const lerpV = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t) });
+const lerpR = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t), k: lerp(a.k ?? 1, b.k ?? 1, t) });
+const shrink = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, w: 1, h: 1, k: r.k ?? 1 });
+const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+function bbox(pos) {
+	let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+	for (const id in pos) { const p = pos[id]; l = Math.min(l, p.x); t = Math.min(t, p.y); r = Math.max(r, p.x + p.w); b = Math.max(b, p.y + p.h); }
+	return { x: l, y: t, w: r - l, h: b - t };
+}
+function fitView(m, pos) {
+	const b = bbox(pos), pad = 60, availH = m.H - BAR;
+	const z = Math.min(1, (m.W - 2 * pad) / b.w, (availH - 2 * pad) / b.h);
+	return { x: b.x + b.w / 2 - m.W / (2 * z), y: b.y + b.h / 2 - (BAR + availH / 2) / z, w: m.W / z };
+}
+function fitAll(m) { const cv = m.st.canvas; return fitView(m, cv.pos); }
+
+// rows of the canvas → workspaces; side by side → columns, above/below or overlapping → next workspace
+function derive(m, pos) {
+	const items = Object.entries(pos).map(([id, r]) => ({ id, ...r })).sort((a, b) => a.y - b.y || a.x - b.x);
+	const rows = [];
+	for (const it of items) {
+		const row = rows.find((rw) => {
+			const ov = Math.min(rw.b, it.y + it.h) - Math.max(rw.t, it.y);
+			if (ov < 0.5 * Math.min(rw.b - rw.t, it.h)) return false;
+			return !rw.items.some((o) => Math.min(o.x + o.w, it.x + it.w) - Math.max(o.x, it.x) > 40);
+		});
+		if (row) { row.items.push(it); row.t = Math.min(row.t, it.y); row.b = Math.max(row.b, it.y + it.h); }
+		else rows.push({ t: it.y, b: it.y + it.h, items: [it] });
+	}
+	rows.sort((a, b) => a.t + a.b - (b.t + b.b));
+	const ws = rows.map((rw) => ({
+		cols: rw.items.sort((a, b) => a.x - b.x).map((i) => ({ ids: [i.id], w: Math.round(clamp(i.w, 280, m.W - 2 * GAP)) })),
+		off: 0,
+	}));
+	ws.push({ cols: [], off: 0 });
+	return { ws, active: 0, view: 0 };
+}
+
+// ── islands ──
+function computeIslands(m) {
+	const s = m.st;
+	if (s.mode !== "canvas") { s.islands = []; return; }
+	const cv = s.canvas, ids = s.order.filter((id) => cv.pos[id]);
+	const parent = {};
+	ids.forEach((i) => { parent[i] = i; });
+	const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+	for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+		const A = cv.pos[ids[a]], B = cv.pos[ids[b]];
+		const gx = Math.max(B.x - (A.x + A.w), A.x - (B.x + B.w)), gy = Math.max(B.y - (A.y + A.h), A.y - (B.y + B.h));
+		if ((gx <= GAP + 10 && gy < 0) || (gy <= GAP + 10 && gx < 0)) parent[find(ids[a])] = find(ids[b]);
+	}
+	const groups = {};
+	for (const id of ids) (groups[find(id)] ||= []).push(id);
+	s.islands = Object.values(groups).filter((g) => g.length >= 2).map((g) => {
+		g.sort();
+		const p = {};
+		for (const id of g) p[id] = cv.pos[id];
+		const b = bbox(p), pad = 36;
+		const cats = {};
+		for (const id of g) cats[app(id).cat] = (cats[app(id).cat] || 0) + 1;
+		const cat = Object.entries(cats).sort((x, y) => y[1] - x[1])[0][0];
+		return { ids: g, key: g.join(","), rect: { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad }, name: islandName(s, g, cat), color: app(g.find((id) => app(id).cat === cat)).c };
+	});
+}
+function islandName(s, ids, fallback) {
+	for (const [key, name] of Object.entries(s.islandNames)) {
+		const mem = key.split(","), shared = mem.filter((x) => ids.includes(x)).length;
+		if (shared >= Math.ceil(Math.max(mem.length, ids.length) / 2)) return name;
+	}
+	return fallback;
+}
+
+// ── DOM ──
+const ICON_TILING = `<svg viewBox="0 0 9 7"><rect x="0" y="0" width="2.4" height="7" fill="currentColor"/><rect x="3.3" y="0" width="2.4" height="7" fill="currentColor"/><rect x="6.6" y="0" width="2.4" height="7" fill="currentColor"/></svg>`;
+const ICON_CANVAS = `<svg viewBox="0 0 9 7"><rect x="0" y="0.5" width="3.5" height="2.5" fill="currentColor"/><rect x="5" y="0" width="4" height="3" fill="currentColor"/><rect x="2" y="4" width="4" height="3" fill="currentColor"/></svg>`;
+
+function mkWin(id, cls) {
+	const a = app(id), d = document.createElement("div");
+	d.className = "win " + cls;
+	d.style.setProperty("--c", a.c);
+	d.innerHTML = `<div class="tb"><i></i><span>${a.t}</span><b></b></div><div class="bd"></div><div class="sem"><span class="ic">${a.t[0]}</span><span class="st">${a.t}</span><span class="ss"></span></div>`;
+	return d;
+}
+function ensureWin(m, id) {
+	if (m.el.wins[id]) return m.el.wins[id];
+	const o = mkWin(id, "dim"), i = mkWin(id, "");
+	m.el.outer.appendChild(o); m.el.inner.appendChild(i);
+	return (m.el.wins[id] = { o, i, b: [o.querySelector("b"), i.querySelector("b")], ss: [o.querySelector(".ss"), i.querySelector(".ss")] });
+}
+function dropWin(m, id) {
+	const w = m.el.wins[id];
+	if (!w) return;
+	w.o.remove(); w.i.remove();
+	delete m.el.wins[id];
+}
+function mkPair(m, cls, html) {
+	const o = document.createElement("div"), i = document.createElement("div");
+	o.className = cls + " dim"; i.className = cls;
+	o.innerHTML = i.innerHTML = html;
+	m.el.outer.prepend(o); m.el.inner.prepend(i);
+	return { o, i };
+}
+
+for (const m of MONS) {
+	const lane = document.createElement("div");
+	lane.className = "lane";
+	lane.innerHTML = `<div class="lhead"><span class="mname">${m.name}</span><button class="tog">→ Canvas</button></div><div class="louter"></div><div class="mon"><div class="inner"></div><div class="bar"></div><canvas class="mini" width="300" height="168"></canvas></div>
+		<div class="meter">
+			<div class="mrow"><span class="ml">R</span><div class="rbar"><i class="z1"></i><i class="z2"></i><i class="z3"></i><b class="thr"></b><b class="mk"></b></div><span class="rv"></span></div>
+			<div class="mrow"><span class="sig" data-k="pend">Pendeln <em></em></span><span class="sig" data-k="ov">Übersicht <em></em></span><span class="sig" data-k="fl">Schweben <em></em></span></div>
+			<div class="hold"><span class="hl"></span><span class="hb"><i></i></span></div>
+			<div class="mrow"><span class="wsn"></span><select><option value="off">Aus</option><option value="suggest" selected>Vorschlagen</option><option value="auto">Automatisch</option></select></div>
+		</div>`;
+	stage.appendChild(lane);
+	const q = (s) => lane.querySelector(s);
+	m.el = {
+		lane, outer: q(".louter"), mon: q(".mon"), inner: q(".inner"), bar: q(".bar"), mini: q(".mini"), btn: q(".tog"),
+		frames: [], wins: {}, isl: [],
+		meter: {
+			z1: q(".z1"), z2: q(".z2"), z3: q(".z3"), thr: q(".thr"), mk: q(".mk"), rv: q(".rv"),
+			sig: { pend: q('[data-k="pend"]'), ov: q('[data-k="ov"]'), fl: q('[data-k="fl"]') },
+			hl: q(".hl"), hb: q(".hb i"), wsn: q(".wsn"), sel: q("select"),
+		},
+	};
+	if (m.pin) {
+		const o = mkWin(m.pin.id, "dim pin"), i = mkWin(m.pin.id, "pin");
+		m.el.outer.appendChild(o); m.el.inner.appendChild(i);
+		m.el.pin = { o, i };
+	}
+	m.el.btn.addEventListener("click", () => { setActive(m); toggle(m, false); });
+	m.el.meter.sel.addEventListener("change", () => { m.rule.level = m.el.meter.sel.value; m.rule.since = null; });
+	lane.addEventListener("pointerenter", () => setActive(m));
+	bindInput(m);
+}
+
+function setActive(m) {
+	activeMon = m;
+	for (const x of MONS) x.el.lane.classList.toggle("active", x === m);
+}
+
+function fresh() {
+	for (const m of MONS) {
+		for (const id of Object.keys(m.el.wins)) dropWin(m, id);
+		const ids = m.init.flat().map(([id]) => id);
+		m.st = {
+			mode: "tiling", tiling: initTiling(m), canvas: null, saved: null, remembered: null, dirty: false,
+			focus: ids[0], order: ids, animRects: null, animCam: null, snapTo: new Set(), groups: null, pinWs: 0,
+			momentum: null, lastWs: 0, lastTouch: 0, barKey: "",
+			islandNames: {}, islands: [], camHist: { back: [], fwd: [] }, snaps: [], lastSnap: 0, scrub: null, search: null,
+		};
+		m.appMem = {};
+		m.anim = null; m.busy = false;
+		m.el.btn.textContent = "→ Canvas"; m.el.btn.disabled = false;
+		const t = performance.now() / 1000;
+		m.rule = {
+			level: "suggest", hist: [{ id: m.st.focus, t }], pend: [], ov: [], thr: 1, learned: [],
+			since: null, want: null, suggested: false, lastManual: -1e9, R: 0, set: [], progress: 0,
+		};
+		m.el.meter.sel.value = "suggest";
+	}
+	drag = null; gesture = null;
+	stopSim();
+	$("#search").value = ""; searchState.q = "";
+	setStep(null); caption(null);
+	setActive(MONS[1]);
+}
+
+function layoutStage() {
+	const W = stage.clientWidth, tot = MONS.reduce((a, m) => a + m.W, 0);
+	S = Math.min(0.22, (W - MONS.length * 2 * PADX - (MONS.length - 1) * LANEGAP - 8) / tot);
+	let x = Math.max(4, (W - (tot * S + MONS.length * 2 * PADX + (MONS.length - 1) * LANEGAP)) / 2);
+	for (const m of MONS) {
+		const lw = m.W * S + 2 * PADX;
+		Object.assign(m.el.lane.style, { left: x + "px", width: lw + "px" });
+		Object.assign(m.el.mon.style, { left: PADX + "px", top: MY + "px", width: m.W * S + "px", height: m.H * S + "px" });
+		m.el.bar.style.height = BAR * S + "px";
+		const mw = m.W * S * 0.3;
+		Object.assign(m.el.mini.style, { width: mw + "px", height: mw * 0.56 + "px" });
+		x += lw + LANEGAP;
+	}
+}
+
+function place(el, r, ox, oy) {
+	const k = r.k ?? 1;
+	el.style.width = (r.w * S) / k + "px";
+	el.style.height = (r.h * S) / k + "px";
+	el.style.transform = `translate(${ox + r.x * S}px,${oy + r.y * S}px) scale(${k})`;
+}
+function show(el, on) { el.style.display = on ? "" : "none"; }
+
+function currentRects(m) {
+	const s = m.st;
+	if (s.mode === "anim") return s.animRects;
+	if (s.mode === "tiling") return tilingRects(m, s.tiling);
+	return canvasRects(s.canvas);
+}
+function matches(id) {
+	const q = searchState.q;
+	if (!q) return false;
+	const a = app(id);
+	return (a.t + " " + a.cat + " " + (a.status ? a.status() : "")).toLowerCase().includes(q);
+}
+
+function render(m, now) {
+	const s = m.st, rects = currentRects(m), inCanvas = s.mode === "canvas", cv = s.canvas;
+	computeIslands(m);
+	const focusIsl = inCanvas ? s.islands.find((i) => i.ids.includes(s.focus)) : null;
+	const q = searchState.q;
+
+	s.order.forEach((id, z) => {
+		const w = ensureWin(m, id), r = rects[id];
+		show(w.i, !!r); show(w.o, !!r);
+		if (!r) return;
+		place(w.i, r, 0, 0);
+		place(w.o, r, PADX, MY);
+		w.i.style.zIndex = z + 10;
+		const k = r.k ?? 1;
+		const lvl = k < 0.25 ? 2 : k < 0.5 ? 1 : 0;
+		const g = s.groups && s.groups[id];
+		const badge = g ? "WS " + g.n : "";
+		const st = app(id).status ? app(id).status() : "";
+		for (const e of [w.i, w.o]) {
+			e.classList.toggle("sem1", lvl === 1);
+			e.classList.toggle("sem2", lvl === 2);
+			e.style.setProperty("--ik", (1 / k).toFixed(3));
+			e.classList.toggle("grp", !!g);
+			e.style.setProperty("--gc", g ? g.color : "");
+			e.classList.toggle("spot", !!focusIsl && !focusIsl.ids.includes(id));
+			e.classList.toggle("match", !!q && matches(id));
+			e.classList.toggle("nomatch", !!q && !matches(id));
+		}
+		for (const b of w.b) if (b.textContent !== badge) b.textContent = badge;
+		for (const e of w.ss) if (e.textContent !== st) e.textContent = st;
+		w.i.classList.toggle("focus", id === s.focus);
+		w.i.classList.toggle("snap", s.snapTo.has(id));
+		w.i.classList.toggle("inset", m.rule.set.includes(id));
+		if (inCanvas && lvl === 1) markTest("sem1");
+		if (inCanvas && lvl === 2) markTest("sem2");
+	});
+	if (m.pin) {
+		const r = { ...m.pin, k: 1 };
+		if (s.mode === "tiling") r.y += (s.pinWs - s.tiling.view) * (m.H + WSG);
+		place(m.el.pin.i, r, 0, 0);
+		place(m.el.pin.o, r, PADX, MY);
+		m.el.pin.i.style.zIndex = 940;
+		m.el.pin.i.querySelector("b").textContent = s.mode === "tiling" ? "" : "fixiert";
+	}
+
+	// islands
+	while (m.el.isl.length < s.islands.length) m.el.isl.push(mkPair(m, "isl", "<span></span>"));
+	m.el.isl.forEach((p, n) => {
+		const isl = s.islands[n];
+		show(p.i, !!isl); show(p.o, !!isl);
+		if (!isl) return;
+		const r = toScreenRect(cv, isl.rect, 1);
+		place(p.i, r, 0, 0); place(p.o, r, PADX, MY);
+		for (const e of [p.i, p.o]) {
+			e.style.setProperty("--c", isl.color);
+			if (e.firstChild.textContent !== isl.name) e.firstChild.textContent = isl.name;
+		}
+	});
+	if (s.islands.length) markTest("islands");
+
+	// parallax: wallpaper slower, dots faster than the windows
+	const cam = s.mode === "canvas" ? cv.cam : s.mode === "anim" && s.animCam ? s.animCam : { x: 0, y: 0, z: 1 };
+	const px = (f) => `${(-cam.x * cam.z * S * f).toFixed(1)}px ${(-cam.y * cam.z * S * f).toFixed(1)}px`;
+	m.el.mon.style.backgroundPosition = `${px(0.12)}, ${px(0.25)}, ${px(0.6)}`;
+
+	// workspace frames (tiling only)
+	const t = s.tiling;
+	while (m.el.frames.length < t.ws.length) {
+		const f = document.createElement("div");
+		f.className = "wsf";
+		f.innerHTML = "<span></span>";
+		m.el.outer.prepend(f);
+		m.el.frames.push(f);
+	}
+	m.el.frames.forEach((f, k) => {
+		f.style.opacity = s.mode === "tiling" && k < t.ws.length ? 1 : 0;
+		if (k >= t.ws.length) return;
+		const y = (k - t.view) * (m.H + WSG);
+		Object.assign(f.style, { width: m.W * S + "px", height: m.H * S + "px", transform: `translate(${PADX}px,${MY + y * S}px)` });
+		const label = "Workspace " + (k + 1) + (t.ws[k].cols.length ? "" : " (leer)");
+		if (f.firstChild.textContent !== label) f.firstChild.textContent = label;
+	});
+
+	// bar
+	const canvas = s.mode === "canvas" || (s.mode === "anim" && s.animTo === "canvas");
+	const zoom = s.mode === "canvas" ? Math.round(cv.cam.z * 100) + " %" : "";
+	const sugg = m.rule.suggested && m.rule.level === "suggest";
+	const barKey = [canvas, s.mode === "tiling" ? t.ws.length : 0, t.active, zoom, sugg].join("|");
+	if (barKey !== s.barKey) {
+		s.barKey = barKey;
+		const pills = s.mode === "tiling" ? t.ws.map((_, k) => `<span class="pill${k === t.active ? " on" : ""}" data-i="${k}">${k + 1}</span>`).join("") : "";
+		m.el.bar.innerHTML = `<span class="mi${sugg ? " sugg" : ""}">${canvas ? ICON_CANVAS : ICON_TILING}</span>` + pills + `<span class="sp"></span><span>${zoom}</span>`;
+	}
+	m.el.btn.classList.toggle("sugg", sugg);
+	if (m.rule.suggested) markTest("rule");
+
+	m.el.mini.classList.toggle("on", inCanvas && (now - s.lastTouch < 1600 || !!m.anim));
+	if (inCanvas) drawMini(m);
+}
+
+function drawMini(m) {
+	const ctx = m.el.mini.getContext("2d"), W = 300, H = 168, cv = m.st.canvas;
+	ctx.clearRect(0, 0, W, H);
+	const v = viewOf(m, cv), vr = { x: v.x, y: v.y, w: v.w, h: m.H / cv.cam.z };
+	const b = bbox({ ...cv.pos, __v: vr });
+	const pad = 10, sc = Math.min((W - 2 * pad) / b.w, (H - 2 * pad) / b.h);
+	const ox = (W - b.w * sc) / 2 - b.x * sc, oy = (H - b.h * sc) / 2 - b.y * sc;
+	for (const id of m.st.order) {
+		const p = cv.pos[id];
+		if (!p) continue;
+		ctx.fillStyle = app(id).c + "88";
+		ctx.fillRect(ox + p.x * sc, oy + p.y * sc, p.w * sc, p.h * sc);
+	}
+	ctx.strokeStyle = "#7fc8ff"; ctx.lineWidth = 3;
+	ctx.strokeRect(ox + vr.x * sc, oy + vr.y * sc, vr.w * sc, vr.h * sc);
+}
+
+// ── animation ──
+function runAnim(m, dur, step, done) {
+	m.anim = { t0: performance.now(), dur: dur * ($("#slow").checked ? 4 : 1), step, done };
+}
+const wait = (m, ms, done) => runAnim(m, ms, () => {}, done);
+function setStep(id) {
+	document.querySelectorAll(".steps li").forEach((li) => li.classList.toggle("on", li.dataset.s === id));
+}
+function caption(m, text, n) {
+	clearTimeout(capTimer);
+	if (!text) { cap.classList.remove("on"); return; }
+	cap.innerHTML = (n ? `<b>${n}</b>` : "") + `<span style="color:var(--mut)">${m.name} · </span>` + text;
+	cap.classList.add("on");
+}
+function hideCaption(ms) { capTimer = setTimeout(() => cap.classList.remove("on"), ms); }
+function flash(m) { const e = m.el.mon; e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); }
+function touch(m) { m.st.lastTouch = performance.now(); }
+
+// ── transitions: a plan maps progress 0…1 to every window's rectangle ──
+function makeItems(from, to, order) {
+	const ids = Object.keys(to).filter((id) => from[id]).sort(order);
+	const D = Math.min(STAGGER_MAX, STAGGER * Math.max(0, ids.length - 1));
+	return { D, items: ids.map((id, i) => ({ id, from: from[id], to: to[id], d: ids.length > 1 ? (i / (ids.length - 1)) * D : 0 })) };
+}
+function applyItems(m, plan, p) {
+	const r = {};
+	for (const it of plan.items) {
+		const local = clamp((p - it.d) / (1 - plan.D), 0, 1);
+		r[it.id] = lerpR(it.from, it.to, ease(local));
+	}
+	m.st.animRects = r;
+	const e = ease(p);
+	m.st.animCam = { x: lerp(plan.camFrom.x, plan.camTo.x, e), y: lerp(plan.camFrom.y, plan.camTo.y, e), z: lerp(plan.camFrom.z, plan.camTo.z, e) };
+}
+
+function planToCanvas(m) {
+	const s = m.st, t = s.tiling;
+	t.view = t.active;
+	s.saved = clone(t);
+	const tr = tilingRects(m, t), ident = {};
+	for (const id in tr) ident[id] = { x: tr[id].x, y: tr[id].y, w: tr[id].w, h: tr[id].h };
+	const rem = s.remembered && s.remembered.key === keyOf(t) ? s.remembered : null;
+	let cv;
+	if (rem) {
+		cv = { pos: {}, cam: clone(rem.cam) };
+		for (const id of s.order) {
+			const p = rem.pos[id] || ident[id];
+			if (p) cv.pos[id] = clone(p);
+		}
+	} else {
+		cv = { pos: { ...ident }, cam: { x: 0, y: 0, z: 1 } };
+		setView(m, cv, fitView(m, cv.pos));
+	}
+	const to = canvasRects(cv), from = {};
+	for (const id in to) from[id] = tr[id] ? { ...tr[id] } : shrink(to[id]);
+	const plan = makeItems(from, to, (a, b) => from[a].y - from[b].y || from[a].x - from[b].x);
+	plan.kind = "canvas";
+	plan.camFrom = { x: 0, y: 0, z: 1 };
+	plan.camTo = clone(cv.cam);
+	plan.commit = () => {
+		s.canvas = cv; s.mode = "canvas"; s.animRects = null; s.animCam = null;
+		s.dirty = !!rem && Object.keys(ident).some((id) => cv.pos[id] && ["x", "y", "w", "h"].some((k) => Math.abs(ident[id][k] - cv.pos[id][k]) > 1));
+		s.snaps = []; s.lastSnap = 0;
+		markTest("toCanvas");
+	};
+	plan.cancel = () => { s.mode = "tiling"; s.animRects = null; s.animCam = null; };
+	return plan;
+}
+
+function planToTiling(m) {
+	const s = m.st, cv = s.canvas;
+	const from = canvasRects(cv);
+	let target, derived = false;
+	if (!s.dirty) target = clone(s.saved);
+	else {
+		const tiled = cv.pos;
+		target = derive(m, tiled); derived = true;
+		const fid = tiled[s.focus] ? s.focus : Object.keys(tiled)[0];
+		if (fid) {
+			const k = wsOf(target, fid);
+			target.active = Math.max(0, k);
+			target.view = target.active;
+			const f = tilingRects(m, target)[fid], ws = target.ws[target.active];
+			ws.off = f.x - clamp(from[fid].x, GAP, m.W - f.w - GAP);
+			clampOff(m, ws);
+		}
+	}
+	target.view = target.active;
+	const tr = tilingRects(m, target), to = {};
+	for (const id in from) to[id] = tr[id] ? tr[id] : shrink(from[id]);
+	const plan = makeItems(from, to, (a, b) => to[a].y - to[b].y || to[a].x - to[b].x);
+	plan.kind = "tiling";
+	plan.derived = derived;
+	plan.camFrom = clone(cv.cam);
+	plan.camTo = { x: 0, y: 0, z: 1 };
+	if (derived) {
+		const groups = {};
+		target.ws.forEach((w, n) => w.cols.forEach((c) => c.ids.forEach((id) => { groups[id] = { n: n + 1, color: GROUP_COLORS[n % GROUP_COLORS.length] }; })));
+		plan.groups = groups;
+	}
+	plan.commit = () => {
+		s.remembered = { pos: clone(cv.pos), cam: clone(cv.cam), key: keyOf(target) };
+		s.tiling = target; s.pinWs = target.active;
+		s.mode = "tiling"; s.canvas = null; s.animRects = null; s.animCam = null; s.groups = null; s.search = null;
+		if (!tr[s.focus]) {
+			const first = target.ws[target.active].cols[0];
+			if (first) s.focus = first.ids[0];
+		}
+		markTest(derived ? "derived" : "unchanged");
+	};
+	plan.cancel = () => { s.mode = "canvas"; s.animRects = null; s.animCam = null; s.groups = null; };
+	return plan;
+}
+
+function finishPlan(m, plan) {
+	plan.commit();
+	m.busy = false; m.el.btn.disabled = false;
+	m.el.btn.textContent = plan.kind === "canvas" ? "→ Tiling" : "→ Canvas";
+	setStep(plan.kind === "canvas" ? "t3" : "c3");
+	caption(m, plan.kind === "canvas" ? "Canvas" : "Tiling", 3); hideCaption(1800);
+}
+
+function toCanvas(m) {
+	const s = m.st;
+	m.busy = true; m.el.btn.disabled = true; s.momentum = null;
+	const plan = planToCanvas(m);
+	s.mode = "anim"; s.animTo = "canvas";
+	applyItems(m, plan, 0);
+	setStep("t1"); caption(m, "Gleiches Bild – die Workspaces liegen jetzt als Zeilen auf einer Canvas", 1); flash(m);
+	wait(m, 1100, () => {
+		setStep("t2"); caption(m, "Fenster gleiten versetzt an ihren Platz", 2);
+		runAnim(m, 1400, (f) => applyItems(m, plan, f), () => finishPlan(m, plan));
+	});
+}
+
+function toTiling(m) {
+	const s = m.st;
+	m.busy = true; m.el.btn.disabled = true; s.momentum = null;
+	const plan = planToTiling(m);
+	const slide = () => {
+		s.groups = plan.groups || null;
+		s.mode = "anim"; s.animTo = "tiling";
+		applyItems(m, plan, 0);
+		setStep("c2"); caption(m, "Fenster gleiten an ihren Platz", 2);
+		runAnim(m, 1300, (f) => applyItems(m, plan, f), () => finishPlan(m, plan));
+	};
+	if (plan.derived) {
+		s.groups = plan.groups;
+		setStep("c1b"); caption(m, "Workspaces erkennen: nebeneinander = Spalten, übereinander = Workspace darunter", 1);
+		wait(m, 1600, slide);
+	} else {
+		setStep("c1a"); caption(m, "Nichts verändert – das gespeicherte Tiling kommt zurück", 1);
+		wait(m, 900, slide);
+	}
+}
+
+function toggle(m, auto) {
+	if (!m || m.busy || m.st.mode === "anim" || gesture) return;
+	if (drag && drag.m === m) endDrag();
+	const r = m.rule;
+	if (!auto) {
+		r.lastManual = performance.now() / 1000;
+		if (m.st.mode === "tiling") {
+			r.learned.push(r.R);
+			if (r.learned.length >= RULE.learnMin) {
+				const v = [...r.learned].sort((a, b) => a - b), mid = v[Math.floor(v.length / 2)];
+				r.thr = clamp(mid * 0.95, 0.8, 2.5);
+			}
+		}
+	}
+	r.since = null; r.suggested = false; r.want = null; r.progress = 0;
+	if (m.st.mode === "tiling") toCanvas(m);
+	else toTiling(m);
+}
+
+// ── gesture: the same plan, driven by the pointer ──
+function startGesture(m, e) {
+	const s = m.st;
+	if (s.mode === "anim" || m.busy) return;
+	const plan = s.mode === "tiling" ? planToCanvas(m) : planToTiling(m);
+	s.momentum = null;
+	s.groups = plan.groups || null;
+	s.mode = "anim"; s.animTo = plan.kind;
+	applyItems(m, plan, 0);
+	gesture = { m, plan, y0: e.clientY, p: 0, v: 0, lp: 0, lt: performance.now() };
+	m.el.mon.setPointerCapture(e.pointerId);
+	setStep(plan.kind === "canvas" ? "t2" : "c2");
+	caption(m, "Geste – loslassen entscheidet", null);
+	markTest("gesture");
+}
+function moveGesture(e) {
+	const g = gesture, m = g.m;
+	const d = (g.y0 - e.clientY) * (g.plan.kind === "canvas" ? 1 : -1);
+	g.p = clamp(d / (m.H * S * 0.6), 0, 1);
+	const now = performance.now(), dt = (now - g.lt) / 1000;
+	if (dt > 0.005) { g.v = 0.6 * g.v + 0.4 * ((g.p - g.lp) / dt); g.lp = g.p; g.lt = now; }
+	applyItems(m, g.plan, g.p);
+}
+function endGesture() {
+	const g = gesture, m = g.m;
+	gesture = null;
+	if (performance.now() - g.lt > 120) g.v = 0;
+	const commit = g.v > 1.5 || (g.v > -1.5 && g.p > 0.5);
+	const from = g.p, to = commit ? 1 : 0;
+	m.busy = true; m.el.btn.disabled = true;
+	runAnim(m, 120 + 380 * Math.abs(to - from), (f) => applyItems(m, g.plan, lerp(from, to, ease(f))), () => {
+		if (commit) finishPlan(m, g.plan);
+		else {
+			g.plan.cancel();
+			m.busy = false; m.el.btn.disabled = false;
+			caption(m, "Abgebrochen", null); hideCaption(1200);
+			markTest("gestureCancel");
+		}
+	});
+}
+
+// ── canvas rule ──
+function visibleFrac(m, r) {
+	if (!r) return 0;
+	const ix = Math.max(0, Math.min(r.x + r.w, m.W) - Math.max(r.x, 0));
+	const iy = Math.max(0, Math.min(r.y + r.h, m.H) - Math.max(r.y, BAR));
+	return (ix * iy) / Math.max(1, r.w * r.h);
+}
+
+// focus a window like niri does: count the switch for the rule, bring it into view
+function focusWindow(m, id, reveal) {
+	const s = m.st, r = m.rule, t = performance.now() / 1000;
+	if (s.mode === "anim") return;
+	if (id !== s.focus) {
+		const rects = currentRects(m);
+		if (rects[s.focus] && (visibleFrac(m, rects[s.focus]) < 0.5 || visibleFrac(m, rects[id]) < 0.5)) r.pend.push(t);
+		r.hist.push({ id, t });
+		s.focus = id;
+	}
+	if (s.mode === "canvas") raise(m, id);
+	if (reveal) revealWindow(m, id);
+}
+function revealWindow(m, id) {
+	const s = m.st;
+	if (s.mode === "tiling") {
+		const t = s.tiling, k = wsOf(t, id);
+		if (k < 0) return;
+		t.active = k;
+		const ws = t.ws[k], r = tilingRects(m, { ws: [ws], active: 0, view: 0 })[id];
+		if (r.x < 0) ws.off += r.x - GAP;
+		else if (r.x + r.w > m.W) ws.off += r.x + r.w - m.W + GAP;
+		clampOff(m, ws);
+	} else if (s.mode === "canvas" && !m.busy && visibleFrac(m, canvasRects(s.canvas)[id]) < 0.9) flyTo(m, id, true);
+}
+function windowSize(m, id) {
+	const s = m.st;
+	if (s.mode === "canvas") return s.canvas.pos[id];
+	if (s.mode === "anim") return null;
+	return tilingRects(m, s.tiling)[id];
+}
+
+function evalRule(m) {
+	const s = m.st, r = m.rule, t = performance.now() / 1000;
+	if (s.mode === "anim" || m.busy) return;
+	while (r.hist.length > 1 && t - r.hist[1].t > RULE.win) r.hist.shift();
+	r.pend = r.pend.filter((x) => t - x < RULE.pendWin);
+	r.ov = r.ov.filter((x) => t - x < RULE.ovWin);
+	const count = {}, dwell = {};
+	r.hist.forEach((e, i) => {
+		const start = Math.max(e.t, t - RULE.win), end = i + 1 < r.hist.length ? r.hist[i + 1].t : t;
+		if (e.t >= t - RULE.win) count[e.id] = (count[e.id] || 0) + 1;
+		dwell[e.id] = (dwell[e.id] || 0) + Math.max(0, end - start);
+	});
+	const set = Object.keys(dwell).filter((id) => s.order.includes(id) && (id === s.focus || (count[id] || 0) >= 2 || dwell[id] >= RULE.dwell));
+	let area = 0;
+	for (const id of set) { const w = windowSize(m, id); if (w) area += w.w * w.h; }
+	r.set = set;
+	r.R = area / (m.W * (m.H - BAR));
+	r.pendN = r.pend.length; r.ovN = r.ov.length; r.flN = 0;
+	r.focusFor = t - r.hist[r.hist.length - 1].t;
+	const signal = r.pendN >= RULE.pendMin || r.ovN >= RULE.ovMin || r.flN >= RULE.flMin;
+	let want = null, hold = 0;
+	if (s.mode === "tiling") {
+		if (r.R > r.thr && r.R <= RULE.rMax && signal) { want = "canvas"; hold = RULE.holdIn; }
+	} else if (r.focusFor >= RULE.single) { want = "tiling"; hold = 0; }
+	else if (r.R <= r.thr) { want = "tiling"; hold = RULE.holdOut; }
+	if (want !== r.want) { r.want = want; r.since = want ? t : null; }
+	r.progress = want ? (hold ? Math.min(1, (t - r.since) / hold) : 1) : 0;
+	const was = r.suggested;
+	r.suggested = r.level !== "off" && r.progress >= 1;
+	if (r.suggested && !was) r.suggestedAt = t;
+	if (!r.suggested) return;
+	if (r.level === "auto") {
+		if (!(drag && drag.m === m) && t - r.lastManual >= RULE.cooldown) toggle(m, true);
+	} else if (r.level === "suggest" && want === "canvas" && t - r.suggestedAt > RULE.ignore) {
+		r.thr = Math.min(RULE.rMax - 0.5, r.thr * 1.15);
+		r.want = null; r.since = null; r.suggested = false;
+	}
+}
+function renderMeter(m) {
+	const r = m.rule, e = m.el.meter, sc = RULE.rScale;
+	const pct = (v) => (clamp(v, 0, sc) / sc) * 100 + "%";
+	e.z1.style.width = pct(r.thr);
+	e.z2.style.width = (Math.max(0, RULE.rMax - r.thr) / sc) * 100 + "%";
+	e.z3.style.width = ((sc - RULE.rMax) / sc) * 100 + "%";
+	e.thr.style.left = pct(r.thr);
+	e.mk.style.left = pct(r.R);
+	e.rv.textContent = r.R.toFixed(2);
+	const sig = (k, n, min) => { e.sig[k].querySelector("em").textContent = n + "/" + min; e.sig[k].classList.toggle("on", n >= min); };
+	sig("pend", r.pendN || 0, RULE.pendMin);
+	sig("ov", r.ovN || 0, RULE.ovMin);
+	sig("fl", r.flN || 0, RULE.flMin);
+	e.hl.textContent = r.want === "canvas" ? "→ Canvas" : r.want === "tiling" ? "→ Tiling" : "";
+	e.hb.style.width = r.progress * 100 + "%";
+	e.hb.style.background = r.want === "tiling" ? "#8b93a5" : "";
+	e.wsn.textContent = `Arbeitsset ${r.set.length} · Schwelle ${r.thr.toFixed(2)}` + (r.learned.length ? ` (${r.learned.length}×)` : "");
+}
+
+// ── canvas tools ──
+function toScreen(m, e) {
+	const b = m.el.mon.getBoundingClientRect();
+	return { x: (e.clientX - b.left) / S, y: (e.clientY - b.top) / S };
+}
+function toWorld(m, p) { const c = m.st.canvas.cam; return { x: p.x / c.z + c.x, y: p.y / c.z + c.y }; }
+function hit(m, p) {
+	const w = toWorld(m, p), s = m.st;
+	for (let i = s.order.length - 1; i >= 0; i--) { const r = s.canvas.pos[s.order[i]]; if (r && inRect(w, r)) return s.order[i]; }
+	return null;
+}
+function raise(m, id) { m.st.order = m.st.order.filter((x) => x !== id).concat(id); }
+
+function snap(m, r, id) {
+	const s = m.st, th = 24 / s.canvas.cam.z;
+	let bx = null, by = null;
+	for (const oid in s.canvas.pos) {
+		if (oid === id) continue;
+		const o = s.canvas.pos[oid];
+		const vNear = r.y < o.y + o.h + th && r.y + r.h > o.y - th;
+		const hNear = r.x < o.x + o.w + th && r.x + r.w > o.x - th;
+		if (vNear) for (const cx of [o.x + o.w + GAP, o.x - GAP - r.w, o.x, o.x + o.w - r.w]) {
+			const d = Math.abs(cx - r.x);
+			if (d < th && (!bx || d < bx.d)) bx = { d, v: cx, o: oid };
+		}
+		if (hNear) for (const cy of [o.y + o.h + GAP, o.y - GAP - r.h, o.y, o.y + o.h - r.h]) {
+			const d = Math.abs(cy - r.y);
+			if (d < th && (!by || d < by.d)) by = { d, v: cy, o: oid };
+		}
+	}
+	s.snapTo = new Set();
+	if (bx) { r.x = bx.v; s.snapTo.add(bx.o); }
+	if (by) { r.y = by.v; s.snapTo.add(by.o); }
+}
+function updateWinDrag() {
+	const m = drag.m, w = toWorld(m, drag.p), r = m.st.canvas.pos[drag.id];
+	r.x = drag.start.x + (w.x - drag.w0.x);
+	r.y = drag.start.y + (w.y - drag.w0.y);
+	snap(m, r, drag.id);
+	m.st.dirty = true;
+}
+function edgePan() {
+	const m = drag.m, zone = 150, c = m.st.canvas.cam, p = drag.p;
+	let dx = 0, dy = 0;
+	if (p.x < zone) dx = -(zone - p.x) / zone;
+	else if (p.x > m.W - zone) dx = (p.x - (m.W - zone)) / zone;
+	if (p.y < zone) dy = -(zone - p.y) / zone;
+	else if (p.y > m.H - zone) dy = (p.y - (m.H - zone)) / zone;
+	if (!dx && !dy) return;
+	c.x += (dx * 22) / c.z;
+	c.y += (dy * 22) / c.z;
+	updateWinDrag();
+	touch(m);
+}
+function zoomAt(m, p, f) {
+	const c = m.st.canvas.cam, w = toWorld(m, p);
+	c.z = clamp(c.z * f, MIN_Z, 1);
+	c.x = w.x - p.x / c.z;
+	c.y = w.y - p.y / c.z;
+	touch(m);
+}
+
+// camera history
+function pushCam(m) {
+	const h = m.st.camHist;
+	h.back.push(viewOf(m, m.st.canvas));
+	if (h.back.length > 30) h.back.shift();
+	h.fwd = [];
+}
+function animateView(m, b, dur = 650) {
+	const cv = m.st.canvas, a = viewOf(m, cv);
+	m.busy = true;
+	runAnim(m, dur, (f) => { setView(m, cv, lerpV(a, b, ease(f))); touch(m); }, () => { m.busy = false; });
+}
+function camStep(m, dir) {
+	const s = m.st;
+	if (!m || s.mode !== "canvas" || m.busy) return;
+	const h = s.camHist, from = dir < 0 ? h.back : h.fwd, to = dir < 0 ? h.fwd : h.back;
+	if (!from.length) return;
+	to.push(viewOf(m, s.canvas));
+	animateView(m, from.pop());
+	markTest("camBack");
+}
+function flyTo(m, id, push) {
+	const cv = m.st.canvas, p = cv.pos[id];
+	if (!p) return;
+	if (push) pushCam(m);
+	animateView(m, { x: p.x + p.w / 2 - m.W / 2, y: p.y + p.h / 2 - (BAR + (m.H - BAR) / 2), w: m.W }, 700);
+}
+
+// centre the window in the camera, zoom stays
+function centerOn(m, id) {
+	const cv = m.st.canvas, p = cv.pos[id], z = cv.cam.z;
+	if (!p) return;
+	pushCam(m);
+	animateView(m, { x: p.x + p.w / 2 - m.W / 2 / z, y: p.y + p.h / 2 - (BAR + (m.H - BAR) / 2) / z, w: m.W / z }, 550);
+}
+
+function switchWs(m, k) { const t = m.st.tiling; t.active = clamp(k, 0, t.ws.length - 1); }
+
+// ── windows: open, close ──
+function overlapsAny(m, r, except) {
+	const s = m.st;
+	return Object.entries(s.canvas.pos).some(([id, o]) => id !== except &&
+		Math.min(o.x + o.w, r.x + r.w) - Math.max(o.x, r.x) > 20 && Math.min(o.y + o.h, r.y + r.h) - Math.max(o.y, r.y) > 20);
+}
+function placeBeside(m, fid, w, h) {
+	const s = m.st, f = s.canvas.pos[fid] || null;
+	if (f) {
+		const cands = [
+			{ x: f.x + f.w + GAP, y: f.y }, { x: f.x, y: f.y + f.h + GAP }, { x: f.x - GAP - w, y: f.y }, { x: f.x, y: f.y - GAP - h },
+		];
+		for (const c of cands) { const r = { ...c, w, h }; if (!overlapsAny(m, r)) return r; }
+	}
+	const b = bbox(s.canvas.pos);
+	return { x: b.x + b.w + GAP, y: f ? f.y : b.y, w, h };
+}
+function openWindow(m, key) {
+	const s = m.st;
+	if (!m || m.busy || s.mode === "anim") return;
+	const id = key + "#" + ++winSeq, a = APPS[key], w = a.w || 760, h = a.h || 560;
+	const el = ensureWin(m, id);
+	el.i.classList.add("born");
+	setTimeout(() => el.i.classList.remove("born"), 600);
+	if (s.mode === "canvas") {
+		const mem = m.appMem[key];
+		let r, reopened = false;
+		if (mem && !overlapsAny(m, mem)) { r = { ...mem }; reopened = true; delete m.appMem[key]; }
+		else r = placeBeside(m, s.focus, w, h);
+		s.canvas.pos[id] = r;
+		s.order.push(id);
+		s.dirty = true;
+		focusWindow(m, id, true);
+		markTest(reopened ? "reopen" : "place");
+	} else {
+		const t = s.tiling;
+		let k = wsOf(t, s.focus);
+		if (k < 0) k = t.active;
+		const ws = t.ws[k], ci = ws.cols.findIndex((c) => c.ids.includes(s.focus));
+		ws.cols.splice(ci + 1, 0, { ids: [id], w });
+		normalizeWs(t);
+		s.order.push(id);
+		focusWindow(m, id, true);
+		markTest("place");
+	}
+}
+function closeWindow(m) {
+	const s = m.st, id = s.focus;
+	if (!m || !id || m.busy || s.mode === "anim") return;
+	if (s.mode === "canvas") {
+		m.appMem[id.split("#")[0]] = clone(s.canvas.pos[id]);
+		delete s.canvas.pos[id];
+		s.dirty = true;
+	} else {
+		const t = s.tiling;
+		for (const ws of t.ws) ws.cols = ws.cols.map((c) => ({ ...c, ids: c.ids.filter((x) => x !== id) })).filter((c) => c.ids.length);
+		normalizeWs(t);
+	}
+	s.order = s.order.filter((x) => x !== id);
+	dropWin(m, id);
+	const hist = m.rule.hist.map((e) => e.id).reverse();
+	const next = hist.find((x) => s.order.includes(x)) || s.order[s.order.length - 1];
+	s.focus = next || null;
+	if (next) m.rule.hist.push({ id: next, t: performance.now() / 1000 });
+}
+// ── search ──
+// a camera flight may be cut short by the next search step; a mode change may not
+function stopView(m) {
+	if (m.st.mode === "canvas" && m.busy && !gesture) { m.anim = null; m.busy = false; }
+}
+function onSearch() {
+	const q = $("#search").value.trim().toLowerCase();
+	const was = searchState.q;
+	searchState.q = q;
+	for (const m of MONS) {
+		const s = m.st;
+		if (s.mode !== "canvas") continue;
+		stopView(m);
+		if (m.busy) continue;
+		const any = q && s.order.some(matches);
+		if (any && !s.search) { s.search = { prev: viewOf(m, s.canvas) }; animateView(m, fitAll(m), 500); }
+		else if (!q && was && s.search) { animateView(m, s.search.prev, 500); s.search = null; }
+	}
+}
+function searchEnter() {
+	const q = searchState.q;
+	if (!q) return;
+	const mons = [activeMon, ...MONS.filter((x) => x !== activeMon)];
+	for (const m of mons) {
+		const s = m.st, id = [...s.order].reverse().find((x) => matches(x));
+		if (!id || s.mode === "anim") continue;
+		stopView(m);
+		if (m.busy) continue;
+		if (s.mode === "canvas") {
+			const prev = s.search ? s.search.prev : viewOf(m, s.canvas);
+			s.search = null;
+			s.camHist.back.push(prev); s.camHist.fwd = [];
+			focusWindow(m, id, false);
+			flyTo(m, id, false);
+		} else focusWindow(m, id, true);
+		setActive(m);
+		markTest("search");
+		break;
+	}
+	for (const m of MONS) if (m.st.search) { stopView(m); if (!m.busy) animateView(m, m.st.search.prev, 500); m.st.search = null; }
+	$("#search").value = ""; searchState.q = "";
+}
+function searchEscape() {
+	for (const m of MONS) if (m.st.search) { stopView(m); if (!m.busy) animateView(m, m.st.search.prev, 500); m.st.search = null; }
+	$("#search").value = ""; searchState.q = "";
+	$("#search").blur();
+}
+
+// ── input ──
+// On the canvas everything moves with Mod + mouse (Alt stands in for Mod here:
+// niri keeps Super for itself). Without Mod, clicks and scrolling belong to the app.
+function bindInput(m) {
+	const mon = m.el.mon;
+	mon.addEventListener("contextmenu", (e) => e.preventDefault());
+	mon.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+	mon.addEventListener("pointerdown", (e) => {
+		setActive(m);
+		const s = m.st;
+		if (m.busy || s.mode === "anim" || drag || gesture) return;
+		const pill = e.target.closest(".pill");
+		if (pill) { if (s.mode === "tiling") switchWs(m, +pill.dataset.i); return; }
+		const mod = e.altKey;
+		if (e.button === 1) { if (mod) { e.preventDefault(); startGesture(m, e); } return; }
+		const p = toScreen(m, e);
+		if (s.mode === "tiling") {
+			if (e.button !== 0) return;
+			mon.setPointerCapture(e.pointerId);
+			const ws = s.tiling.ws[s.tiling.active];
+			drag = { m, type: "strip", sx: p.x, p, ws, off: ws.off, moved: false };
+			return;
+		}
+		s.momentum = null;
+		if (m.pin && inRect(p, m.pin)) return;
+		const id = hit(m, p);
+		mon.setPointerCapture(e.pointerId);
+		if (!mod) {
+			if (e.button === 0 && id) { focusWindow(m, id, false); drag = { m, type: "click", id, p0: p, moved: false }; }
+			return;
+		}
+		mon.classList.add("grabbing");
+		if (e.button === 2) {
+			if (id) { focusWindow(m, id, false); drag = { m, type: "resize", id, p, start: { ...s.canvas.pos[id] }, w0: toWorld(m, p), moved: false }; }
+			return;
+		}
+		if (id) {
+			focusWindow(m, id, false);
+			drag = { m, type: "win", id, p, p0: p, start: { ...s.canvas.pos[id] }, w0: toWorld(m, p), moved: false };
+		} else drag = { m, type: "pan", last: p, t: performance.now(), v: { x: 0, y: 0 }, startView: viewOf(m, s.canvas) };
+		touch(m);
+	});
+	mon.addEventListener("pointermove", (e) => {
+		if (gesture && gesture.m === m) { moveGesture(e); return; }
+		if (!drag || drag.m !== m) return;
+		const p = toScreen(m, e), s = m.st;
+		if (drag.type === "strip") {
+			if (Math.abs(p.x - drag.sx) > 8) drag.moved = true;
+			if (drag.moved) { drag.ws.off = drag.off - (p.x - drag.sx); clampOff(m, drag.ws); }
+			return;
+		}
+		if (drag.type === "click") { if (Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) > 12) drag.moved = true; return; }
+		if (drag.type === "pan") {
+			const c = s.canvas.cam, dx = p.x - drag.last.x, dy = p.y - drag.last.y;
+			c.x -= dx / c.z; c.y -= dy / c.z;
+			drag.v = { x: 0.6 * drag.v.x + 0.4 * dx, y: 0.6 * drag.v.y + 0.4 * dy };
+			drag.last = p; drag.t = performance.now();
+		} else if (drag.type === "win") {
+			drag.p = p;
+			if (Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) > 12) drag.moved = true;
+			if (drag.moved) updateWinDrag();
+		} else if (drag.type === "resize") {
+			const w = toWorld(m, p), r = s.canvas.pos[drag.id];
+			r.w = Math.max(320, drag.start.w + (w.x - drag.w0.x));
+			r.h = Math.max(220, drag.start.h + (w.y - drag.w0.y));
+			drag.moved = true;
+			s.dirty = true;
+		}
+		touch(m);
+	});
+	const up = () => { if (gesture && gesture.m === m) endGesture(); else endDrag(); };
+	mon.addEventListener("pointerup", up);
+	mon.addEventListener("pointercancel", up);
+	mon.addEventListener("dblclick", (e) => {
+		const s = m.st;
+		if (s.mode !== "canvas" || !e.altKey || m.busy) return;
+		const w = toWorld(m, toScreen(m, e)), lh = 20 / S / s.canvas.cam.z;
+		// the name plate: the strip above the island and its top padding
+		const isl = s.islands.find((i) => inRect(w, { x: i.rect.x, y: i.rect.y - lh, w: i.rect.w, h: lh + 36 }));
+		if (isl) {
+			const name = prompt("Name der Insel", isl.name);
+			if (!name) return;
+			for (const key of Object.keys(s.islandNames)) if (key.split(",").some((x) => isl.ids.includes(x))) delete s.islandNames[key];
+			s.islandNames[isl.key] = name;
+			markTest("rename");
+			return;
+		}
+		const id = hit(m, toScreen(m, e));
+		if (id) { focusWindow(m, id, false); centerOn(m, id); markTest("center"); }
+		else { pushCam(m); animateView(m, fitAll(m), 650); markTest("fit"); }
+	});
+	mon.addEventListener("wheel", (e) => {
+		e.preventDefault();
+		const s = m.st;
+		if (m.busy || s.mode === "anim") return;
+		if (s.mode === "tiling") {
+			if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+				const now = performance.now();
+				if (now - s.lastWs > 250) { s.lastWs = now; switchWs(m, s.tiling.active + Math.sign(e.deltaY)); }
+			} else {
+				const ws = s.tiling.ws[s.tiling.active];
+				ws.off += e.deltaX * 2;
+				clampOff(m, ws);
+			}
+			return;
+		}
+		// Mod + wheel zooms; a touchpad pinch arrives as Ctrl + wheel and zooms too
+		if (!e.altKey && !e.ctrlKey) return;
+		s.momentum = null;
+		zoomAt(m, toScreen(m, e), Math.exp(-(e.deltaY || e.deltaX) * (e.ctrlKey ? 0.01 : 0.0015)));
+	}, { passive: false });
+}
+
+function endDrag() {
+	if (!drag) return;
+	const m = drag.m, s = m.st;
+	m.el.mon.classList.remove("grabbing");
+	if (drag.type === "strip" && !drag.moved && s.mode === "tiling") {
+		const rects = tilingRects(m, s.tiling);
+		const id = Object.keys(rects).find((k) => inRect(drag.p, rects[k]));
+		if (id) focusWindow(m, id, true);
+	}
+	if (drag.type === "click" && !drag.moved && s.mode === "canvas" && s.canvas.cam.z < INTERACT_MIN) { flyTo(m, drag.id, true); markTest("fly"); }
+	if (drag.type === "pan") {
+		if (performance.now() - drag.t < 80) {
+			const v = Math.hypot(drag.v.x, drag.v.y), f = v > 45 ? 45 / v : 1;
+			s.momentum = { x: drag.v.x * f, y: drag.v.y * f };
+		}
+		const a = drag.startView, b = viewOf(m, s.canvas);
+		if (Math.hypot(a.x - b.x, a.y - b.y) > 0.5 * a.w) { s.camHist.back.push(a); s.camHist.fwd = []; }
+		if (Math.hypot(a.x - b.x, a.y - b.y) > 20) markTest("modPan");
+	}
+	if (drag.type === "win") {
+		s.snapTo = new Set();
+		if (drag.moved) markTest("modMove");
+	}
+	if (drag.type === "resize" && drag.moved) markTest("resize");
+	drag = null;
+}
+
+// ── pendulum simulation ──
+let sim = null;
+function stopSim() {
+	if (sim) clearInterval(sim.timer);
+	sim = null;
+	const b = document.querySelector("#sim");
+	if (b) b.textContent = "Pendeln simulieren";
+}
+function startSim(m) {
+	const s = m.st;
+	const ids = s.mode === "canvas" ? [...s.order] : s.tiling.ws.flatMap((w) => w.cols.flatMap((c) => c.ids));
+	if (ids.length < 2) return;
+	sim = { m, ids, i: 0, timer: setInterval(() => {
+		if (m.busy || m.st.mode === "anim") return;
+		sim.ids = sim.ids.filter((id) => m.st.order.includes(id));
+		if (sim.ids.length < 2) return;
+		sim.i = (sim.i + 1) % sim.ids.length;
+		focusWindow(m, sim.ids[sim.i], true);
+	}, 1300) };
+	$("#sim").textContent = "Stopp";
+}
+
+// ── phone (pcore) ──
+const phone = $("#phone"), pctx = phone.getContext("2d");
+let phoneMap = null;
+function buildPhoneTabs() {
+	$("#ptabs").innerHTML = MONS.map((m) => `<button data-id="${m.id}">${m.name.replace("HP ", "")}</button>`).join("");
+	$("#ptabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { phoneMon = MONS.find((m) => m.id === b.dataset.id); }));
+}
+function drawPhone() {
+	const m = phoneMon, s = m.st, W = phone.width, H = phone.height;
+	$("#ptabs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.id === m.id));
+	pctx.clearRect(0, 0, W, H);
+	let items = {}, view, extra = {};
+	if (s.mode === "canvas") {
+		const cv = s.canvas;
+		items = cv.pos;
+		const v = viewOf(m, cv);
+		view = { x: v.x, y: v.y, w: v.w, h: m.H / cv.cam.z };
+		extra = { __v: view };
+	} else if (s.mode === "tiling") {
+		const t = s.tiling;
+		t.ws.forEach((ws, k) => {
+			const r = tilingRects(m, { ws: [ws], active: 0, view: 0 });
+			for (const id in r) items[id] = { x: r[id].x + ws.off, y: r[id].y + k * (m.H + WSG), w: r[id].w, h: r[id].h };
+		});
+		const ws = t.ws[t.active];
+		view = { x: ws.off, y: t.view * (m.H + WSG), w: m.W, h: m.H };
+		extra = { __v: view, __a: { x: 0, y: 0, w: m.W, h: t.ws.length * (m.H + WSG) - WSG } };
+	} else return;
+	const b = bbox({ ...items, ...extra }), pad = 16;
+	const sc = Math.min((W - 2 * pad) / b.w, (H - 2 * pad) / b.h);
+	const ox = (W - b.w * sc) / 2 - b.x * sc, oy = (H - b.h * sc) / 2 - b.y * sc;
+	phoneMap = { m, sc, ox, oy, items };
+	if (s.mode === "canvas") {
+		for (const isl of s.islands) {
+			pctx.fillStyle = isl.color + "26";
+			pctx.fillRect(ox + isl.rect.x * sc, oy + isl.rect.y * sc, isl.rect.w * sc, isl.rect.h * sc);
+		}
+	} else {
+		s.tiling.ws.forEach((_, k) => {
+			pctx.strokeStyle = "#3a4356"; pctx.setLineDash([4, 3]);
+			pctx.strokeRect(ox, oy + k * (m.H + WSG) * sc, m.W * sc, m.H * sc);
+			pctx.setLineDash([]);
+		});
+	}
+	for (const id of s.order) {
+		const p = items[id];
+		if (!p) continue;
+		pctx.fillStyle = app(id).c + (id === s.focus ? "ee" : "99");
+		pctx.fillRect(ox + p.x * sc, oy + p.y * sc, Math.max(2, p.w * sc), Math.max(2, p.h * sc));
+	}
+	pctx.strokeStyle = "#7fc8ff"; pctx.lineWidth = 3;
+	pctx.strokeRect(ox + view.x * sc, oy + view.y * sc, view.w * sc, view.h * sc);
+}
+phone.addEventListener("click", (e) => {
+	if (!phoneMap) return;
+	const { m, sc, ox, oy, items } = phoneMap, s = m.st;
+	if (m.busy || s.mode === "anim") return;
+	const b = phone.getBoundingClientRect();
+	const w = { x: ((e.clientX - b.left) * (phone.width / b.width) - ox) / sc, y: ((e.clientY - b.top) * (phone.height / b.height) - oy) / sc };
+	const id = [...s.order].reverse().find((x) => items[x] && inRect(w, items[x]));
+	if (s.mode === "canvas") {
+		if (id) { focusWindow(m, id, false); flyTo(m, id, true); }
+		else { pushCam(m); const z = s.canvas.cam.z; animateView(m, { x: w.x - m.W / (2 * z), y: w.y - m.H / (2 * z), w: m.W / z }); }
+	} else if (id) focusWindow(m, id, true);
+	else switchWs(m, Math.floor(w.y / (m.H + WSG)));
+	markTest("phone");
+});
+
+// ── history (snapshots of the canvas) ──
+const histEl = $("#hist");
+function takeSnaps(now) {
+	for (const m of MONS) {
+		const s = m.st;
+		if (s.mode !== "canvas" || m.busy || s.scrub || drag || now - s.lastSnap < 4000) continue;
+		s.lastSnap = now;
+		const snap = { t: now / 1000, pos: clone(s.canvas.pos), cam: clone(s.canvas.cam) };
+		const last = s.snaps[s.snaps.length - 1];
+		if (last && JSON.stringify(last.pos) === JSON.stringify(snap.pos)) continue;
+		s.snaps.push(snap);
+		if (s.snaps.length > 40) s.snaps.shift();
+	}
+}
+function applySnap(m, snap) {
+	const s = m.st, cv = s.canvas;
+	for (const id of s.order) if (snap.pos[id]) cv.pos[id] = clone(snap.pos[id]);
+	cv.cam = clone(snap.cam);
+}
+histEl.addEventListener("input", () => {
+	const m = activeMon, s = m.st;
+	if (s.mode !== "canvas" || m.busy) return;
+	const i = +histEl.value;
+	if (!s.scrub) s.scrub = { pos: clone(s.canvas.pos), cam: clone(s.canvas.cam) };
+	if (i >= s.snaps.length) { applySnap(m, s.scrub); s.scrub = null; }
+	else { applySnap(m, s.snaps[i]); markTest("history"); }
+});
+histEl.addEventListener("change", () => {
+	const s = activeMon.st;
+	if (s.scrub) { s.scrub = null; s.dirty = true; }
+});
+function renderHist(now) {
+	const m = activeMon, s = m.st, ok = s.mode === "canvas" && s.snaps.length > 0;
+	$("#histMon").textContent = "· " + m.name;
+	histEl.disabled = !ok;
+	histEl.max = s.snaps.length;
+	if (!s.scrub && document.activeElement !== histEl) histEl.value = s.snaps.length;
+	const i = +histEl.value;
+	if (!ok) { $("#histLbl").textContent = s.mode === "canvas" ? "noch kein Stand" : "nur auf der Canvas"; return; }
+	const age = i >= s.snaps.length ? 0 : (now / 1000 - s.snaps[i].t) * TS;
+	$("#histLbl").textContent = age ? "vor " + (age < 60 ? Math.round(age) + " s" : Math.round(age / 60) + " min") : "jetzt";
+}
+
+// ── test list ──
+const TKEY = "niri-canvas-tests";
+let tdone = {};
+try { tdone = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch { tdone = {}; }
+function saveTests() { try { localStorage.setItem(TKEY, JSON.stringify(tdone)); } catch {} }
+function buildTests() {
+	$("#tests").innerHTML = TESTS.map((g) => `<div class="box"><h4>${g.g}<span data-g="${g.g}"></span></h4>` +
+		g.items.map(([id, t, d, manual]) => `<label class="titem" data-t="${id}"><input type="checkbox" data-t="${id}"><span><b>${t}</b>${manual ? '<span class="tag">von Hand</span>' : ""}<small>${d}</small></span></label>`).join("") + "</div>").join("");
+	$("#tests").querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { tdone[c.dataset.t] = c.checked; saveTests(); renderTests(); }));
+	renderTests();
+}
+function renderTests() {
+	let n = 0, done = 0;
+	for (const g of TESTS) {
+		let gd = 0;
+		for (const [id] of g.items) {
+			n++;
+			const on = !!tdone[id];
+			if (on) { done++; gd++; }
+			const c = $(`#tests input[data-t="${id}"]`);
+			c.checked = on;
+			c.closest(".titem").classList.toggle("done", on);
+		}
+		$(`#tests span[data-g="${g.g}"]`).textContent = gd + "/" + g.items.length;
+	}
+	$("#tcount").textContent = done + " von " + n;
+	$("#tbar").style.width = (done / n) * 100 + "%";
+}
+function markTest(id) {
+	if (tdone[id]) return;
+	tdone[id] = true;
+	saveTests();
+	renderTests();
+	const el = $(`#tests .titem[data-t="${id}"]`);
+	if (el) { el.classList.add("hit"); setTimeout(() => el.classList.remove("hit"), 1500); }
+}
+$("#tclear").addEventListener("click", () => { tdone = {}; saveTests(); renderTests(); });
+
+// ── controls ──
+$("#reset").addEventListener("click", () => { if (!MONS.some((m) => m.anim) && !gesture) fresh(); });
+$("#sim").addEventListener("click", () => { if (sim) stopSim(); else startSim(activeMon); });
+$("#newTerm").addEventListener("click", () => openWindow(activeMon, "kitty"));
+$("#closeWin").addEventListener("click", () => closeWindow(activeMon));
+$("#search").addEventListener("input", onSearch);
+$("#search").addEventListener("keydown", (e) => {
+	if (e.key === "Enter") { e.preventDefault(); searchEnter(); }
+	if (e.key === "Escape") { e.preventDefault(); searchEscape(); }
+	e.stopPropagation();
+});
+// Alt plays Mod: show the grab cursor, and keep Firefox from opening its menu bar
+const setMod = (on) => document.body.classList.toggle("mod", on);
+document.addEventListener("keyup", (e) => { if (e.key === "Alt") { e.preventDefault(); setMod(false); } });
+window.addEventListener("blur", () => setMod(false));
+document.addEventListener("keydown", (e) => {
+	if (e.key === "Alt") { e.preventDefault(); setMod(true); return; }
+	if (e.target.closest && e.target.closest("select,input")) return;
+	const m = activeMon;
+	if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); camStep(m, e.key === "ArrowLeft" ? -1 : 1); return; }
+	const k = e.key.toLowerCase();
+	if (k === "z") { e.preventDefault(); toggle(m, false); }
+	else if (k === "n") { e.preventDefault(); openWindow(m, "kitty"); }
+	else if (k === "x") { e.preventDefault(); closeWindow(m); }
+	else if (k === "o") {
+		e.preventDefault();
+		if (!m || m.busy || m.st.mode === "anim") return;
+		if (m.st.mode === "tiling") { m.rule.ov.push(performance.now() / 1000); flash(m); }
+		else { pushCam(m); animateView(m, fitAll(m), 700); }
+	}
+});
+window.addEventListener("resize", layoutStage);
+setInterval(() => { agentBusy = !agentBusy; }, 9000);
+
+let lastRule = 0, lastSlow = 0;
+function loop(now) {
+	requestAnimationFrame(loop);
+	for (const m of MONS) {
+		const s = m.st;
+		if (m.anim) {
+			const a = m.anim, f = Math.min(1, (now - a.t0) / a.dur);
+			a.step(f);
+			if (f >= 1) { m.anim = null; a.done && a.done(); }
+		}
+		if (s.momentum && s.mode === "canvas") {
+			const c = s.canvas.cam;
+			c.x -= s.momentum.x / c.z; c.y -= s.momentum.y / c.z;
+			s.momentum.x *= 0.93; s.momentum.y *= 0.93;
+			touch(m);
+			if (Math.hypot(s.momentum.x, s.momentum.y) < 0.3) s.momentum = null;
+		}
+		if (s.mode === "tiling") {
+			const t = s.tiling, d = t.active - t.view;
+			t.view = Math.abs(d) < 0.002 ? t.active : t.view + d * 0.18;
+		}
+	}
+	if (drag && drag.type === "win" && drag.moved) edgePan();
+	if (now - lastRule > 150) {
+		lastRule = now;
+		for (const m of MONS) { evalRule(m); renderMeter(m); }
+	}
+	if (now - lastSlow > 100) {
+		lastSlow = now;
+		takeSnaps(now);
+		drawPhone();
+		renderHist(now);
+	}
+	for (const m of MONS) render(m, now);
+}
+
+buildTests();
+buildPhoneTabs();
+fresh();
+phoneMon = MONS[2];
+layoutStage();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

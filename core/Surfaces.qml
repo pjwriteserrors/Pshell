@@ -94,6 +94,13 @@ Scope {
 		CursorCount {}
 	}
 
+	// the niri-canvas fork: where the camera is on a canvas monitor
+	Variants {
+		model: Plugins.on("canvas") && NiriCanvas.supported ? Quickshell.screens : []
+
+		CanvasMinimap {}
+	}
+
 	// what the swipes of a held mouse button do
 	Variants {
 		model: Plugins.on("mouse") ? Quickshell.screens : []

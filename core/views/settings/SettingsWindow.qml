@@ -88,6 +88,7 @@ FloatingWindow {
 		{ id: "multicursor", label: "Multicursor", icon: "cursor_text", hint: "Lines and cursors in every text field", plugin: "multicursor" },
 		{ id: "rules", label: "Window rules", icon: "application_cog_outline", hint: "Per app: size, place, look" },
 		{ id: "workspaces", label: "Workspaces", icon: "view_grid_outline", hint: "Named workspaces" },
+		{ id: "canvas", label: "Canvas", icon: "crop_free", hint: "When a monitor turns into a canvas", plugin: "canvas", shown: NiriCanvas.supported },
 		{ id: "overview", label: "Overview & gestures", icon: "gesture_swipe", hint: "Overview, hot corners, Alt-Tab" },
 		{ id: "system", label: "System", icon: "cog_outline", hint: "Startup, environment, screenshots, blur" },
 		{ id: "apps", label: "Default apps", icon: "apps", hint: "Which program opens what, the terminal" },
@@ -860,6 +861,7 @@ FloatingWindow {
 							case "multicursor": return multicursorPage;
 							case "rules": return rulesPage;
 							case "workspaces": return workspacesPage;
+							case "canvas": return canvasPage;
 							case "overview": return overviewPage;
 							case "system": return systemPage;
 							case "apps": return defaultAppsPage;
@@ -1245,6 +1247,12 @@ FloatingWindow {
 		id: workspacesPage
 
 		WorkspacesPage {}
+	}
+
+	Component {
+		id: canvasPage
+
+		CanvasPage {}
 	}
 
 	Component {

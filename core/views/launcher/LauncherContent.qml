@@ -162,6 +162,10 @@ Item {
 		{ id: "remote", plugin: "remote-pcs", group: "system", command: "pc", name: "Remote PCs", aliases: ["remote", "wake", "wol", "moonlight", "sunshine"], keywords: "wake on lan stream sign in", status: Remote.others.some(pc => pc.online) ? `${Remote.others.filter(pc => pc.online).length} on` : "" },
 		{ id: "vm", plugin: "vm-launcher", group: "system", command: "vm", name: "Virtual Machines", aliases: ["vms", "windows", "win", "virt"], keywords: "looking glass qemu libvirt start boot", status: Machines.vms.some(vm => vm.running) ? "On" : "" },
 		{ id: "dnd", plugin: "dnd", group: "system", command: "dnd", name: "Do Not Disturb", aliases: ["quiet", "silent"], keywords: "notifications", status: Notifs.dnd ? "On" : "" },
+		{ id: "canvas-toggle", plugin: "canvas", shown: NiriCanvas.supported, group: "system", command: "canvas", name: "Canvas", aliases: ["leinwand"], keywords: "tiling infinite zoom niri", status: NiriCanvas.isCanvas(Niri.workspaceMap[Niri.windowMap[Niri.focusedId]?.workspace_id]?.output ?? "") ? "On" : "" },
+		{ id: "canvas-island", plugin: "canvas", shown: NiriCanvas.supported, command: "island", name: "Name Island", aliases: ["insel"], keywords: "canvas group name" },
+		{ id: "canvas-scene", plugin: "canvas", shown: NiriCanvas.supported, command: "scene", name: "Scene", aliases: ["szene"], keywords: "canvas layout save open restore", status: CanvasStore.scenes.length > 0 ? `${CanvasStore.scenes.length} saved` : "" },
+		{ id: "canvas-mark", plugin: "canvas", shown: NiriCanvas.supported, command: "mark", name: "Canvas Bookmark", aliases: ["lesezeichen", "bookmark"], keywords: "canvas camera place jump", status: CanvasStore.bookmarks.length > 0 ? `${CanvasStore.bookmarks.length} saved` : "" },
 		{ id: "rpg", plugin: "rpg", group: "system", command: "rpg", prefix: "/", name: "Productivity RPG", keywords: "game" },
 		{ id: "world", plugin: "world", group: "tools", command: "world", name: "World", aliases: ["welt", "realm", "map", "karte"], keywords: "tracking time fantasy kingdom houses trees water teamwork" },
 		{
@@ -1293,6 +1297,28 @@ Item {
 			Notifs.toggleDnd();
 			root.closeRequested();
 			break;
+		case "canvas-toggle":
+			root.closeRequested();
+			NiriCanvas.toggle("", false);
+			break;
+		case "canvas-island":
+			NiriCanvas.nameIsland(root.modeArgument.trim());
+			root.closeRequested();
+			break;
+		case "canvas-scene": {
+			const scene = CanvasStore.sceneNamed(root.modeArgument);
+			if (scene) CanvasStore.openScene(scene);
+			else CanvasStore.saveScene(root.modeArgument);
+			root.closeRequested();
+			break;
+		}
+		case "canvas-mark": {
+			const mark = CanvasStore.bookmarkNamed(root.modeArgument);
+			if (mark) CanvasStore.jump(mark);
+			else CanvasStore.saveBookmark(root.modeArgument);
+			root.closeRequested();
+			break;
+		}
 		case "calculator-result":
 			if (!command.valid) return;
 			Quickshell.execDetached(["wl-copy", "--", String(command.result)]);
@@ -1715,6 +1741,10 @@ Item {
 		case "identity": return "account_circle";
 		case "identities": return "account_multiple";
 		case "dnd": return "minus_circle";
+		case "canvas-toggle": return "crop_free";
+		case "canvas-island": return "tag_outline";
+		case "canvas-scene": return "view_dashboard_outline";
+		case "canvas-mark": return "bookmark_outline";
 		case "vm": return "microsoft_windows";
 		case "remote": return "remote_desktop";
 		case "games": return "gamepad_variant";

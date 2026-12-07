@@ -30,6 +30,56 @@ Scope {
 		blockLoading: true
 	}
 
+	// the niri-canvas fork: switch a monitor, name the focused island, read
+	// what the shell knows (canvases, the rule's suggestions and R)
+	IpcHandler {
+		target: "canvas"
+
+		function toggle(output: string): void {
+			NiriCanvas.toggle(output, false);
+		}
+		function island(name: string): void {
+			NiriCanvas.nameIsland(name);
+		}
+		function status(id: int, text: string): void {
+			NiriCanvas.setStatus(id, text);
+		}
+		function level(output: string, value: string): void {
+			CanvasRule.setLevel(output, value);
+		}
+		function record(): void {
+			CanvasStore.record();
+		}
+		function restore(index: int): void {
+			const snap = CanvasStore.history[index < 0 ? CanvasStore.history.length + index : index];
+			if (snap) CanvasStore.restore(snap, false);
+		}
+		function scene(name: string): void {
+			const scene = CanvasStore.sceneNamed(name);
+			if (scene) CanvasStore.openScene(scene);
+			else CanvasStore.saveScene(name);
+		}
+		function mark(name: string): void {
+			const mark = CanvasStore.bookmarkNamed(name);
+			if (mark) CanvasStore.jump(mark);
+			else CanvasStore.saveBookmark(name);
+		}
+		function state(): string {
+			return JSON.stringify({
+				history: CanvasStore.history.map(s => ({ id: s.id, at: s.at, windows: s.outputs.reduce((n, o) => n + o.windows.length, 0) })),
+				scenes: CanvasStore.scenes.map(s => s.name),
+				bookmarks: CanvasStore.bookmarks.map(b => b.name),
+				linked: CanvasStore.linked,
+				supported: NiriCanvas.supported,
+				canvases: Object.keys(NiriCanvas.byOutput),
+				suggest: CanvasRule.suggest,
+				ratio: CanvasRule.ratio,
+				outputs: CanvasRule.outputs,
+				status: NiriCanvas.statusById
+			});
+		}
+	}
+
 	IpcHandler {
 		target: "styleSession"
 
