@@ -365,9 +365,9 @@ FocusScope {
 					}
 				}
 
-				DailyStrip {
+				DailyCard {
 					width: parent.width
-					topPadding: 6
+					topPadding: 10
 				}
 			}
 		}

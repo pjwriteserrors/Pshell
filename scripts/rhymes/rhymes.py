@@ -432,6 +432,8 @@ class Helper:
             result = self.job("dailyKeep", lambda progress: self.daily.keep(request["date"], progress))
             self.relearn()
             return result
+        if op == "dailyRename":
+            return self.daily.rename(request["date"], request.get("title", ""))
         if op == "dailyDays":
             return self.daily.days()
         if op == "dailyConfig":

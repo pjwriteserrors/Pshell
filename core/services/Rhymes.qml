@@ -294,6 +294,16 @@ Singleton {
 		root.changed();
 	}
 
+	// a song of the list by its id, open or not
+	function renameSong(id, title) {
+		if (root.song?.id === id) {
+			root.rename(title);
+			root.saveNow();
+			return;
+		}
+		root.request("rename", { id: id, title: title }, () => root.refresh());
+	}
+
 	function setArtist(name) {
 		if (!root.song) return;
 		root.song = Object.assign({}, root.song, { artist: name });
@@ -486,6 +496,7 @@ Singleton {
 				if (data && data.merged !== undefined && root.textNow() === sent && !root.dirty) root.takeSynced({ id: id, text: data.merged, times: data.times || root.timesNow() });
 				else root.base = sent;
 			}
+			if (id.startsWith(".daily/")) root.refreshDaily();
 			const at = root.songs.findIndex(s => s.id === id);
 			if (at >= 0) {
 				const list = root.songs.slice();
@@ -1383,6 +1394,18 @@ Singleton {
 		root.saveNow();
 		if (root.beatPlaying) root.stop();
 		root.request("dailyKeep", { date: which });
+	}
+
+	// a day of the log: its song, or the song it was kept as, and the log
+	function renameDay(date, title, kept) {
+		if (root.song && (root.song.id === `.daily/${date}` || (kept && root.song.id === kept))) {
+			root.rename(title);
+			root.saveNow();
+		}
+		root.request("dailyRename", { date: date, title: title }, () => {
+			root.refreshDaily();
+			root.refresh();
+		});
 	}
 
 	function setDailyConfig(changes) {

@@ -151,11 +151,32 @@ class Daily:
                 lines = [l.strip() for l in text.split("\n") if l.strip() and not re.fullmatch(r"\s*\[[^\]]+\]\s*", l)]
                 first = lines[0] if lines else ""
                 words = sum(len(l.split()) for l in lines)
-            out.append({**entry, "date": date, "id": song_id(date) if here else "", "here": here, "first": first or entry.get("first", ""),
+            out.append({**entry, "date": date, "id": song_id(date) if here else "", "here": here, "title": self.title_of(date, entry), "first": first or entry.get("first", ""),
                         "words": words if here else entry.get("words", 0), "used": used(text, entry.get("word", "")) if here else entry.get("used", False),
                         "left": max(0, KEEP_DAYS - ago(date)) if here else 0})
         out.sort(key=lambda d: d["date"], reverse=True)
         return {"days": out, "today": today(), "streak": streak(out), "config": self.config(), "keepDays": KEEP_DAYS}
+
+    def title_of(self, date: str, entry: dict) -> str:
+        """What the day is called now: its song's title, the kept song's, or what the log kept."""
+        if (self.folder(date) / "song.json").is_file():
+            return read_json(self.folder(date) / "song.json", {}).get("title") or ""
+        if entry.get("kept"):
+            try:
+                return read_json(self.library.folder(entry["kept"]) / "song.json", {}).get("title") or entry.get("title", "")
+            except ValueError:
+                pass
+        return entry.get("title") or entry.get("name") or ""
+
+    def rename(self, date: str, title: str) -> dict:
+        title = title.strip() or "Untitled"
+        entry = self.log().get(date, {})
+        if (self.folder(date) / "song.json").is_file():
+            self.library.rename(song_id(date), title)
+        elif entry.get("kept") and (self.library.root / entry["kept"] / "song.json").is_file():
+            self.library.rename(entry["kept"], title)
+        self.note(date, {"title": title})
+        return {"date": date, "title": title}
 
     def today_entry(self) -> dict | None:
         date = today()
@@ -179,7 +200,7 @@ class Daily:
                 text = ""
             entry = self.log().get(folder.name, {})
             lines = [l.strip() for l in text.split("\n") if l.strip() and not re.fullmatch(r"\s*\[[^\]]+\]\s*", l)]
-            self.note(folder.name, {"gone": True, "first": lines[0] if lines else "", "words": sum(len(l.split()) for l in lines),
+            self.note(folder.name, {"gone": True, "title": read_json(folder / "song.json", {}).get("title", ""), "first": lines[0] if lines else "", "words": sum(len(l.split()) for l in lines),
                                     "used": used(text, entry.get("word", ""))})
             shutil.rmtree(folder, ignore_errors=True)
             gone.append(folder.name)

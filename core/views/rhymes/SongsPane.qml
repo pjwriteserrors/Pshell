@@ -172,6 +172,7 @@ Item {
 			required property var modelData
 			required property int index
 			readonly property bool current: Rhymes.song?.id === entry.modelData.id
+			property bool renaming: false
 
 			x: 8
 			width: songs.width - 16
@@ -179,10 +180,11 @@ Item {
 			radius: Theme.radius.medium
 			color: "transparent"
 			acceptedButtons: Qt.LeftButton | Qt.RightButton
-			onClicked: Rhymes.load(entry.modelData.id)
+			onClicked: if (!entry.renaming) Rhymes.load(entry.modelData.id)
 			onRightClicked: mouse => {
 				const song = entry.modelData;
 				menu.entries = [
+					{ text: "Rename", icon: "pencil_outline", action: () => entry.renaming = true },
 					{ text: "Duplicate", icon: "content_copy", action: () => Rhymes.duplicate(song.id) },
 					{ text: "Play in Music", icon: "playlist_music", enabled: song.beat, action: () => Rhymes.playInMusic(song.id) },
 					{ text: "Move to the trash", icon: "delete_outline", danger: true, action: () => Rhymes.remove(song.id) }
@@ -196,9 +198,23 @@ Item {
 				width: parent.width - 28
 				spacing: 2
 
+				RenameField {
+					id: songRenamer
+
+					width: parent.width
+					visible: entry.renaming
+					text: entry.modelData.title || ""
+					onDone: title => {
+						entry.renaming = false;
+						Rhymes.renameSong(entry.modelData.id, title);
+					}
+					onCancelled: entry.renaming = false
+				}
+
 				Row {
 					width: parent.width
 					spacing: 6
+					visible: !entry.renaming
 
 					StyledText {
 						width: Math.min(implicitWidth, parent.width - (beatGlyph.visible ? 22 : 0))

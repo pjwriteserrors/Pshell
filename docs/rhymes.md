@@ -176,10 +176,13 @@ the dictionary knows (`scripts/rhymes/daily.py`).
   word, beat, credit, terms, the first line, kept as which song or gone.
   The songs' **Daily** tab shows it, today on top (drawn on a click), the
   streak, and the categories and words.
-- Above a day's words: the date, category, the word (ringed in the lines,
-  ticked once it is in them), the beat's maker (click: the video), the terms,
-  the days left; while nothing is written the beat and the word can each be
-  drawn anew once. Drawing is locked, so the morning notice and an open
+- Above a day's words a card (`DailyCard.qml`): the word in a tile (amber
+  until it is in the words, then green and ticked; ringed in the lines), the
+  category and date, the beat's maker (click: the video), credit, stream
+  limit and the terms to unfold, a ring with the days left, Keep; while
+  nothing is written the beat and the word can each be drawn anew once.
+- Songs and days are renamed in place (right click → Rename); a day's new
+  name goes to its song, the song it was kept as, and the log. Drawing is locked, so the morning notice and an open
   never draw twice.
 - From `dailyHour` (12:00) on the shell draws the day behind and tells it
   once (`dailyNotify`; offline it tries again every half hour, quietly);

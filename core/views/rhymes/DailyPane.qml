@@ -75,7 +75,7 @@ Item {
 
 						StyledText {
 							anchors.verticalCenter: parent.verticalCenter
-							text: pane.todayEntry ? (pane.todayEntry.name || pane.todayEntry.category) : "Today's beat"
+							text: pane.todayEntry ? (pane.todayEntry.title || pane.todayEntry.name || pane.todayEntry.category) : "Today's beat"
 							font.weight: Font.DemiBold
 							tone: Theme.primary
 						}
@@ -158,6 +158,7 @@ Item {
 
 			required property var modelData
 			readonly property bool current: Rhymes.day?.date === entry.modelData.date
+			property bool renaming: false
 
 			x: 8
 			width: list.width - 16
@@ -165,10 +166,11 @@ Item {
 			radius: Theme.radius.medium
 			color: entry.current ? Theme.layer2 : "transparent"
 			acceptedButtons: Qt.LeftButton | Qt.RightButton
-			onClicked: pane.open(entry.modelData)
+			onClicked: if (!entry.renaming) pane.open(entry.modelData)
 			onRightClicked: mouse => {
 				const day = entry.modelData;
 				menu.entries = [
+					{ text: "Rename", icon: "pencil_outline", action: () => entry.renaming = true },
 					{ text: "Open the beat", icon: "youtube", enabled: !!day.video?.url, action: () => Qt.openUrlExternally(day.video.url) },
 					{ text: "Keep", icon: "content_save_outline", enabled: day.here && day.words > 0, action: () => Rhymes.keepDay(day.date) }
 				];
@@ -183,53 +185,69 @@ Item {
 				width: parent.width - 28
 				spacing: 2
 
-				Row {
+				Item {
 					width: parent.width
-					spacing: 8
+					height: 26
 
 					StyledText {
-						id: dateLabel
-
-						text: pane.dateText(entry.modelData.date)
+						anchors.verticalCenter: parent.verticalCenter
+						width: parent.width - state.width - 10
+						visible: !entry.renaming
+						text: entry.modelData.title || entry.modelData.name || entry.modelData.category || ""
+						elide: Text.ElideRight
 						font.weight: entry.current ? Font.DemiBold : Font.Medium
-						font.pixelSize: Theme.size.small
 					}
 
-					StyledText {
-						width: parent.width - dateLabel.width - state.width - 16
-						text: `${entry.modelData.category ?? ""} · ${entry.modelData.word ?? ""}`
-						elide: Text.ElideRight
-						font.pixelSize: Theme.size.small
-						tone: Theme.textMuted
+					RenameField {
+						id: renamer
+
+						anchors.verticalCenter: parent.verticalCenter
+						width: parent.width - state.width - 10
+						visible: entry.renaming
+						text: entry.modelData.title || entry.modelData.name || ""
+						onDone: title => {
+							entry.renaming = false;
+							Rhymes.renameDay(entry.modelData.date, title, entry.modelData.kept || "");
+						}
+						onCancelled: entry.renaming = false
 					}
 
 					Row {
 						id: state
 
+						anchors.right: parent.right
+						anchors.verticalCenter: parent.verticalCenter
 						spacing: 4
 
-						Glyph {
-							anchors.verticalCenter: parent.verticalCenter
-							visible: entry.modelData.used === true
-							icon: "check_circle"
-							size: 12
-							color: Theme.success
-						}
-
 						StyledText {
+							anchors.verticalCenter: parent.verticalCenter
 							text: entry.modelData.kept ? "Kept" : (entry.modelData.here ? `${entry.modelData.left} d` : "Gone")
 							font.pixelSize: Theme.size.tiny
+							font.weight: Font.Medium
 							tone: entry.modelData.kept ? Theme.primary : (entry.modelData.here && entry.modelData.left <= 5 ? Theme.danger : Theme.textFaint)
 						}
 					}
 				}
 
-				StyledText {
+				Row {
 					width: parent.width
-					text: entry.modelData.name || entry.modelData.video?.title || ""
-					elide: Text.ElideRight
-					font.pixelSize: Theme.size.tiny
-					tone: Theme.textSubtle
+					spacing: 5
+
+					Glyph {
+						anchors.verticalCenter: parent.verticalCenter
+						icon: entry.modelData.used ? "check_circle" : "check_circle_outline"
+						size: 12
+						color: entry.modelData.used ? Theme.success : Theme.textFaint
+					}
+
+					StyledText {
+						anchors.verticalCenter: parent.verticalCenter
+						width: parent.width - 17
+						text: `${pane.dateText(entry.modelData.date)} · ${entry.modelData.category ?? ""} · ${entry.modelData.word ?? ""}`
+						elide: Text.ElideRight
+						font.pixelSize: Theme.size.small
+						tone: Theme.textMuted
+					}
 				}
 
 				StyledText {
