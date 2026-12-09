@@ -18,6 +18,7 @@ import asyncio
 import fcntl
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -328,7 +329,7 @@ def install():
     os.makedirs(DATA, exist_ok=True)
     if not os.path.exists(os.path.join(VENV, "bin", "python")):
         subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", "--without-pip", VENV], check=True)
-    if subprocess.run(["uv", "--version"], capture_output=True).returncode == 0:
+    if shutil.which("uv"):
         subprocess.run(["uv", "pip", "install", "--python", os.path.join(VENV, "bin", "python"), "--prerelease=allow", AUTOMERGE, NACL], check=True)
     else:
         subprocess.run([os.path.join(VENV, "bin", "python"), "-m", "ensurepip"], check=True)
