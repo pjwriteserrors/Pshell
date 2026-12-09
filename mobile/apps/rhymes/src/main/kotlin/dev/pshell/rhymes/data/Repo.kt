@@ -225,26 +225,29 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 	// ── sound files ────────────────────────────────────────────────────────
 	private fun cached(song: Song, name: String) = File(context.filesDir, "sound/${song.folder.replace('/', '_')}/$name")
 
-	/** The beat to play: the file here (fetched from the NAS once), a day's beat streamed through core. */
-	suspend fun beat(song: Song): String? {
+	/**
+	 * The beat to play: the file here (fetched from the NAS once), a day's
+	 * beat streamed through core; else null with why ([Beat.problem]).
+	 */
+	suspend fun beat(song: Song): Beat {
 		val ref = song.beat
-		if (ref != null) {
-			val file = cached(song, ref.name)
-			if (file.exists() && (ref.size <= 0 || file.length() == ref.size)) return file.path
-			if (!ref.ready) return null
-			return runCatching { nas.download(ref.nas, file).path }.getOrElse {
-				message.value = "NAS not reachable"
-				null
+		val file = ref?.let { cached(song, it.name) }
+		return when (val way = BeatWay.of(ref, song.day?.videoId, file?.takeIf { it.exists() }?.length())) {
+			is BeatWay.Here -> Beat(file!!.path)
+			is BeatWay.Missing -> Beat(null, way.why)
+			is BeatWay.Nas -> runCatching { Beat(nas.download(way.path, file!!).path) }.getOrElse { error ->
+				Beat(null, if (error is NasError && error.status == 404) BeatWay.NOT_ON_NAS else "NAS not reachable")
+			}
+			is BeatWay.Stream -> try {
+				Beat(core.api.call("GET", "/api/streams/play?video=" + URLEncoder.encode(way.video, "UTF-8"))["audio"].str.ifEmpty { null }, "No stream")
+			} catch (error: ApiError) {
+				Beat(null, error.message ?: "No stream")
 			}
 		}
-		val video = song.day?.videoId?.takeIf { it.isNotEmpty() } ?: return null
-		return try {
-			core.api.call("GET", "/api/streams/play?video=" + URLEncoder.encode(video, "UTF-8"))["audio"].str.ifEmpty { null }
-		} catch (error: ApiError) {
-			message.value = error.message
-			null
-		}
 	}
+
+	/** A beat to load ([path] a file or an address), or [problem] when there is none. */
+	data class Beat(val path: String?, val problem: String = "")
 
 	/** A take's file here (made here, or fetched from the NAS). */
 	suspend fun take(song: Song, take: Take): File? {

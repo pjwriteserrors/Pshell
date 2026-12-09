@@ -22,8 +22,11 @@ Singleton {
 	// state: "connecting" | "syncing" | "ok" | "error" | "signedOut"
 	property var accounts: []
 	property bool known: false
-	// [{ id, account, subject, people: [{ name, email }], group, date, preview, sender, mine, unread, count, flagged, attachments }]
+	// [{ id, account, subject, people: [{ name, email }], group, date, preview, sender, mine, unread, count, flagged, attachments,
+	//    folders, from, direct, important, customer }]
 	property var chats: []
+	// the chats whose mails lie only in the archive, newest 100 (the Messages app's Archive)
+	property var archived: []
 	// [{ email, name, chats, unread }]
 	property var people: []
 	property int unread: 0
@@ -92,6 +95,24 @@ Singleton {
 
 	// Chats put away until later: { id: when they come back, in ms }
 	property var snoozed: ({})
+
+	// When a mailbox tells of a mail: { account: "important" | "all" | "never" }, "important"
+	// when not set (scripts/messages/importance.py says what is important)
+	property var notify: ({})
+	readonly property var levels: ["important", "all", "never"]
+
+	function levelOf(id) {
+		const level = root.notify[id];
+		return root.levels.includes(level) ? level : "important";
+	}
+
+	function setNotify(id, level) {
+		if (!root.levels.includes(level)) return;
+		const next = Object.assign({}, root.notify);
+		next[id] = level;
+		root.notify = next;
+		save.restart();
+	}
 
 	// the picture that is looked at closely: a file or an address, or ""
 	property string picture: ""
@@ -331,13 +352,32 @@ Singleton {
 		if (unread && root.chats.some(chat => chat.id === id)) root.setRead(id, false);
 	}
 
+	// what is shared with the other devices (the sync collection `mail`: snoozed, drafts, notify)
+	// lies in mail-shared.json, what stays here in mail-kept.json
 	function store() {
 		kept.setText(JSON.stringify({
 			account: root.current,
-			drafts: root.drafts,
-			outbox: root.outbox.filter(entry => entry.state !== "sent"),
-			snoozed: root.snoozed
+			outbox: root.outbox.filter(entry => entry.state !== "sent")
 		}, null, "\t") + "\n");
+		const text = JSON.stringify({ drafts: root.drafts, snoozed: root.snoozed, notify: root.notify }, null, "\t") + "\n";
+		if (text !== root.sharedText) {
+			root.sharedText = text;
+			shared.setText(text);
+		}
+	}
+
+	// what mail-shared.json held when it was last read or written
+	property string sharedText: ""
+
+	function takeShared(text) {
+		if (text === "" || text === root.sharedText) return;
+		try {
+			const data = JSON.parse(text);
+			root.sharedText = text;
+			root.drafts = data.drafts ?? {};
+			root.snoozed = data.snoozed ?? {};
+			root.notify = data.notify ?? {};
+		} catch (error) {}
 	}
 
 	function openAttachment(message, attachment) {
@@ -436,6 +476,7 @@ Singleton {
 			break;
 		case "chats":
 			root.chats = data.chats ?? [];
+			root.archived = data.archived ?? [];
 			root.people = data.people ?? [];
 			root.unread = data.unread ?? 0;
 			break;
@@ -531,6 +572,9 @@ Singleton {
 		// an answer brings a chat back at once
 		root.wake(mail.chat, false);
 		if (!root.notifies || Notifs.dnd) return;
+		// the mailbox's level: important ones only, all, or none
+		const level = root.levelOf(mail.account);
+		if (level === "never" || (level === "important" && mail.important === false)) return;
 		// the chat on the screen shows it already
 		if (Messages.shown && root.openId === mail.chat) return;
 		Notifs.pushInternal("running", mail.name, mail.preview ? `${mail.subject}\n${mail.preview}` : mail.subject, {
@@ -662,12 +706,28 @@ Singleton {
 			try {
 				const data = JSON.parse(String(text() || "{}"));
 				root.current = String(data.account ?? "");
-				root.drafts = data.drafts ?? {};
-				root.snoozed = data.snoozed ?? {};
+				// from before mail-shared.json: taken over once
+				if (root.sharedText === "" && (data.drafts || data.snoozed)) {
+					root.drafts = data.drafts ?? {};
+					root.snoozed = data.snoozed ?? {};
+					save.restart();
+				}
 				// what did not go out before the shell left is not sent behind the user's back
 				root.outbox = (data.outbox ?? []).map(entry => Object.assign({}, entry, { state: "failed", error: entry.error || "Not sent" }));
 			} catch (error) {}
 		}
+	}
+
+	// snoozed, drafts and the notify levels, also written by the sync daemon (adapter MailShared)
+	FileView {
+		id: shared
+
+		path: Paths.stateFile("mail-shared.json")
+		blockLoading: true
+		printErrors: false
+		watchChanges: true
+		onFileChanged: reload()
+		onLoaded: root.takeShared(String(text() || ""))
 	}
 
 	// a daemon that died comes back

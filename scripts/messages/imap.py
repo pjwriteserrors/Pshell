@@ -526,6 +526,10 @@ class Imap(Provider):
         origin = self.store.message(self.id, draft["reply"]) if draft.get("reply") else None
         mail = EmailMessage()
         address = self.account.get("address", "")
+        # another of the mailbox's own addresses (an alias), picked in the Messages app
+        chosen = str(draft.get("from") or "").strip().lower()
+        if chosen and chosen != address.lower() and chosen in {own.lower() for own in self.own}:
+            address = chosen
         mail["From"] = email.utils.formataddr((self.account.get("name") or "", address))
         to, cc = draft.get("to"), draft.get("cc")
         subject = draft.get("subject") or ""

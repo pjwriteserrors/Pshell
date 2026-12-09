@@ -89,15 +89,21 @@ object Widgets {
 		val prefs = app.repo.prefs
 		val file = coverFile(app)
 		if (prefs.getString("widget-cover", "") == game.key && file.exists()) return
-		val local = app.repo.artFile(game, "cover").takeIf { it.exists() }
-		val bytes = local?.readBytes() ?: game.cover.ifEmpty { game.header }.takeIf { it.isNotEmpty() }?.let { url ->
-			runCatching { app.http.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull()
+		// the PC's own cover when it is here, else the first of the cover's ways that answers
+		val own = app.repo.artFile(game, "cover").takeIf { it.exists() }
+		val bytes = (listOfNotNull(own) + app.repo.covers(game)).firstNotNullOfOrNull { model ->
+			when (model) {
+				is File -> runCatching { model.readBytes() }.getOrNull()
+				is ByteArray -> model
+				is String -> runCatching { app.http.newCall(Request.Builder().url(model).build()).execute().use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull()
+				else -> null
+			}
 		}
 		file.parentFile?.mkdirs()
 		if (bytes == null) {
 			file.delete()
 		} else {
-			val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 2 }) ?: return
+			val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = if (bytes.size > 60_000) 2 else 1 }) ?: return
 			file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
 		}
 		prefs.edit().putString("widget-cover", game.key).apply()

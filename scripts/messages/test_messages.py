@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assist  # noqa: E402
 import content  # noqa: E402
 import daemon as service  # noqa: E402
+import importance  # noqa: E402
 import store as storage  # noqa: E402
 import newsletters  # noqa: E402
 from demo import Demo  # noqa: E402
@@ -301,6 +302,124 @@ class Newsletters(unittest.TestCase):
         self.assertEqual({sender["account"] for sender in events[-1]["senders"]}, {"demo"})
         desk.leave(["outlook|shop.example", "demo|quietpages.example"])
         self.assertEqual(list(desk.left), ["demo|quietpages.example"])
+
+
+class Important(unittest.TestCase):
+    """importance.py: what the notify level "Important only" lets through."""
+
+    OWN = {"pj@codegiganten.de"}
+    NEWS = {("gmail-1", "zalando.de")}
+
+    def mail(self, **fields):
+        mail = {"account": "outlook", "from": {"email": "lisa@mr.example"}, "to": [{"email": "pj@codegiganten.de"}],
+                "read": False, "mine": False, "auto": False, "focused": True, "importance": "normal"}
+        mail.update(fields)
+        return mail
+
+    def test_direct_mail_is_important(self):
+        self.assertTrue(importance.of_message(self.mail(), self.OWN, {}, self.NEWS))
+
+    def test_cc_list_auto_and_other_are_not(self):
+        self.assertFalse(importance.of_message(self.mail(to=[{"email": "team@codegiganten.de"}]), self.OWN, {}, self.NEWS))
+        self.assertFalse(importance.of_message(self.mail(auto=True), self.OWN, {}, self.NEWS))
+        self.assertFalse(importance.of_message(self.mail(focused=False), self.OWN, {}, self.NEWS))
+        self.assertFalse(importance.of_message(self.mail(read=True), self.OWN, {}, self.NEWS))
+        self.assertFalse(importance.of_message(self.mail(mine=True), self.OWN, {}, self.NEWS))
+
+    def test_newsletter_sender_is_not(self):
+        mail = self.mail(account="gmail-1", **{"from": {"email": "info@news.zalando.de"}})
+        self.assertFalse(importance.of_message(mail, self.OWN, {}, self.NEWS))
+        self.assertTrue(importance.of_message(dict(mail, account="outlook"), self.OWN, {}, self.NEWS))
+
+    def test_customers_and_high_importance_always_are(self):
+        customers = importance.customer_people([{"id": "c1", "account": "outlook", "people": ["Lisa@MR.example"]},
+                                                {"id": "c2", "account": "gmail-1", "people": ["x@y.example"]}], "outlook")
+        self.assertEqual(customers, {"lisa@mr.example": "c1"})
+        self.assertTrue(importance.of_message(self.mail(to=[], focused=False), self.OWN, customers, self.NEWS))
+        self.assertTrue(importance.of_message(self.mail(to=[], importance="high"), self.OWN, {}, self.NEWS))
+        # made before each had a mailbox: the first one's (work)
+        self.assertEqual(importance.customer_people([{"id": "c1", "people": ["a@b.example"]}], "outlook", "outlook"), {"a@b.example": "c1"})
+
+    def test_chat(self):
+        chat = {"account": "outlook", "unread": 1, "mine": False, "from": "lisa@mr.example", "direct": True, "focused": True}
+        self.assertTrue(importance.of_chat(chat, {}, self.NEWS))
+        self.assertFalse(importance.of_chat(dict(chat, unread=0), {}, self.NEWS))
+        self.assertFalse(importance.of_chat(dict(chat, direct=False), {}, self.NEWS))
+        self.assertTrue(importance.of_chat(dict(chat, direct=False), {"lisa@mr.example": "c1"}, self.NEWS))
+
+    def test_levels(self):
+        self.assertTrue(importance.notifies("important", True))
+        self.assertFalse(importance.notifies("important", False))
+        self.assertTrue(importance.notifies("all", False))
+        self.assertFalse(importance.notifies("never", True))
+        self.assertTrue(importance.notifies("bogus", True))
+
+
+class AppParts(unittest.TestCase):
+    """What the Messages app reads of the daemon: chats with folders, who wrote, importance; the archive; aliases."""
+
+    def setUp(self):
+        self.store = storage.Store(Path(WORK) / f"{self.id()}.db")
+        self.addCleanup(self.store.db.close)
+        self.demo = Demo({"id": "demo", "kind": "demo", "address": "me@example.org"}, self.store, emit)
+        self.demo.connect()
+
+    def test_chats_tell_folders_and_the_last_sender(self):
+        archived = []
+        chats, _people = self.store.chats({"demo": self.demo.own}, archived=archived)
+        relaunch = next(chat for chat in chats if chat["id"] == "demo|relaunch")
+        self.assertIn("inbox", relaunch["folders"])
+        self.assertEqual(relaunch["from"], "anna.weber@example.org")
+        self.assertIn("direct", relaunch)
+        self.assertEqual(archived, [])
+        # archived: out of the chats, into the archive
+        idents = [message["id"] for message in self.store.chat_messages("demo", "relaunch") if not message["mine"]]
+        self.demo.move(idents, "archive")
+        chats, _people = self.store.chats({"demo": self.demo.own}, archived=archived)
+        self.assertNotIn("demo|relaunch", [chat["id"] for chat in chats])
+        self.assertIn("demo|relaunch", [chat["id"] for chat in archived])
+        self.assertTrue(all(isinstance(person, dict) for chat in archived for person in chat["people"]))
+
+    def test_daemon_marks_important_and_customers(self):
+        owner = service.Daemon.__new__(service.Daemon)
+        owner.config = {"accounts": [{"id": "demo", "kind": "demo"}]}
+        owner.news = newsletters.Desk(lambda: owner.config["accounts"], None, emit, demo=True)
+        Path(service.CUSTOMERS).parent.mkdir(parents=True, exist_ok=True)
+        Path(service.CUSTOMERS).write_text('[{"id": "c9", "name": "Studio", "account": "demo", "people": ["anna.weber@example.org"]}]')
+        self.addCleanup(lambda: Path(service.CUSTOMERS).unlink(missing_ok=True))
+        chats, _people = self.store.chats({"demo": self.demo.own})
+        owner.mark_important(chats)
+        relaunch = next(chat for chat in chats if chat["id"] == "demo|relaunch")
+        self.assertTrue(relaunch["important"])
+        self.assertEqual(relaunch["customer"], "c9")
+        self.assertTrue(all(not chat["important"] for chat in chats if not chat["unread"]))
+
+    def test_alias_is_sent_from_only_when_it_is_the_mailboxes(self):
+        from imap import Imap
+        box = Imap({"id": "imap-1", "kind": "imap", "address": "pj@example.org", "name": "PJ"}, self.store, emit)
+        box.own |= {"hello@example.org"}
+        mail, _everyone = box.compose({"mode": "new", "to": ["a@b.example"], "text": "Hi", "from": "hello@example.org"})
+        self.assertIn("hello@example.org", mail["From"])
+        mail, _everyone = box.compose({"mode": "new", "to": ["a@b.example"], "text": "Hi", "from": "stranger@evil.example"})
+        self.assertIn("pj@example.org", mail["From"])
+
+    def test_assist_follows_fast_or_the_default(self):
+        models, shared = assist.models, assist.shared_default
+        self.addCleanup(setattr, assist, "models", models)
+        self.addCleanup(setattr, assist, "shared_default", shared)
+        assist.models = lambda: [{"name": "qwen3:1.7b", "size": 1}, {"name": "gemma3:12b", "size": 2}]
+        assist.shared_default = lambda: {"provider": "claude", "model": "sonnet"}
+        good = assist.choose({"speed": "good"}, "write")
+        self.assertEqual((good["provider"], good["model"], good.get("default")), ("claude", "sonnet", True))
+        fast = assist.choose({"speed": "fast"}, "summarize")
+        self.assertEqual(fast["model"], "qwen3:1.7b")
+        self.assertNotIn("provider", fast)
+        self.assertEqual(assist.choose({}, "frame")["model"], "qwen3:1.7b")
+        self.assertEqual(assist.choose({"speed": "good"}, "frame")["provider"], "claude")
+        self.assertEqual(assist.label("claude", "sonnet"), "Sonnet")
+        self.assertEqual(assist.label("ollama", "qwen3:1.7b"), "qwen3:1.7b")
+        assist.shared_default = lambda: None
+        self.assertEqual(assist.choose({"speed": "good"}, "write")["model"], "qwen3:1.7b")
 
 
 if __name__ == "__main__":

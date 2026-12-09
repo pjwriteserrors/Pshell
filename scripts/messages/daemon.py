@@ -45,12 +45,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import content  # noqa: E402
+import importance  # noqa: E402
 import newsletters  # noqa: E402
 import render  # noqa: E402
 import store as storage  # noqa: E402
 from provider import Failure, signature_preview  # noqa: E402
 
 CONFIG = storage.STATE / "messages.json"
+# the customers of the Messages panel and app (core/services/Customers.qml, synced as `customers`)
+CUSTOMERS = storage.STATE / "customers.json"
 
 
 def demo():
@@ -128,9 +131,11 @@ class Worker(threading.Thread):
         self.set_state("ok")
         self.owner.publish()
         self.owner.follow(self)
+        customers, news = self.owner.importance_context(self.account["id"])
         for message in arrived:
             emit("incoming", chat=f"{message['account']}|{message['chat']}", account=message["account"], id=message["id"],
-                 name=message["from"]["name"], email=message["from"]["email"], subject=content.clean_subject(message["subject"]), preview=message.get("preview", ""))
+                 name=message["from"]["name"], email=message["from"]["email"], subject=content.clean_subject(message["subject"]), preview=message.get("preview", ""),
+                 important=importance.of_message(message, self.provider.own, customers, news))
 
     def run(self):
         self.do(self.sync)
@@ -225,13 +230,33 @@ class Daemon:
             self.dirty.wait()
             time.sleep(0.15)
             self.dirty.clear()
-            own = {ident: worker.provider.own | worker.provider.lists for ident, worker in list(self.workers.items())}
-            chats, people = self.store.chats(own)
-            text = json.dumps([chats, people], ensure_ascii=False, sort_keys=True)
+            workers = list(self.workers.items())
+            own = {ident: worker.provider.own | worker.provider.lists for ident, worker in workers}
+            archived = []
+            chats, people = self.store.chats(own, direct={ident: worker.provider.own for ident, worker in workers}, archived=archived)
+            self.mark_important(chats + archived)
+            text = json.dumps([chats, people, archived], ensure_ascii=False, sort_keys=True)
             digest = hashlib.sha1(text.encode()).hexdigest()
             if digest != self.sent_chats:
                 self.sent_chats = digest
-                emit("chats", chats=chats, people=people, unread=sum(chat["unread"] for chat in chats))
+                emit("chats", chats=chats, people=people, unread=sum(chat["unread"] for chat in chats), archived=archived)
+
+    def importance_context(self, account):
+        """({email: customer} of the account, {(account, domain)} of newsletter senders)"""
+        first = next((entry["id"] for entry in self.config["accounts"] if entry["kind"] == "outlook"), None) or \
+            next((entry["id"] for entry in self.config["accounts"]), "")
+        return (importance.customer_people(importance.load_customers(CUSTOMERS), account, first),
+                importance.newsletter_domains(self.news.found.get("senders", [])))
+
+    def mark_important(self, chats):
+        """`important` and `customer` of each chat (importance.py)."""
+        known = {}
+        for chat in chats:
+            if chat["account"] not in known:
+                known[chat["account"]] = self.importance_context(chat["account"])
+            customers, news = known[chat["account"]]
+            chat["important"] = importance.of_chat(chat, customers, news)
+            chat["customer"] = next((customers[person["email"]] for person in chat["people"] if person["email"] in customers), "")
 
     def add_account(self, command):
         kind = command.get("kind")

@@ -1,6 +1,7 @@
 package dev.pshell.rhymes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -103,8 +105,10 @@ fun BeatScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 				"Clear the times" to { app.repo.set(songId, mapOf("timed" to dev.pshell.rhymes.data.Timed.pairs(lines, List(lines.size) { null }))) },
 			))
 		}
-		if (song.beat == null && song.day == null) {
-			Text("No beat", Modifier.padding(vertical = 40.dp).fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(15f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+		val problem = app.session.problems[songId].orEmpty()
+		if (song.beat == null && song.day == null || problem.isNotEmpty() && app.session.loadedSong != songId) {
+			Text(if (song.beat == null && song.day == null) "No beat" else problem, Modifier.padding(vertical = 40.dp).fillMaxWidth(), color = Theme.colors.muted,
+				style = Theme.text(15f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 			return@Column
 		}
 		WaveView(
@@ -168,6 +172,73 @@ fun BeatScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 			written.firstOrNull { it > row }?.let { app.session.row(songId, it) }
 		}, Modifier.fillMaxWidth().padding(top = 4.dp).height(64.dp), size = 16f, enabled = playing)
 		Box(Modifier.height(24.dp))
+	}
+}
+
+// ── the beat under the words ────────────────────────────────────────────────
+/**
+ * A slim player over the rhyme bar (as the desktop's beat bar under the
+ * sheet): play/pause, where the beat is (tap: there), bar.beat, the loop.
+ * The beat keeps playing while the words are typed; it is loaded at the
+ * first play, so opening a song fetches nothing.
+ */
+@Composable
+fun BeatStrip(app: App, song: Song, row: Int) {
+	val session = app.session
+	val player = session.player
+	val playing by player.playing.collectAsState()
+	val position by player.position.collectAsState()
+	val duration by player.duration.collectAsState()
+	val scope = rememberCoroutineScope()
+	val mine = session.loadedSong == song.id && player.loaded.isNotEmpty()
+	val at = if (mine) position else song.cue
+	val length = if (mine) duration else 0.0
+	val problem = session.problems[song.id].orEmpty()
+	var loop by remember(song.id, mine) { mutableStateOf(if (mine) player.loop else song.loop) }
+	val c = Theme.colors
+	Column(Modifier.fillMaxWidth().background(c.surface)) {
+		androidx.compose.material3.HorizontalDivider(color = c.line, thickness = 1.dp)
+		Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Box(Modifier.size(32.dp).clip(CircleShape).background(c.primary).clickable {
+				if (mine) player.toggle()
+				else if (!session.loading) scope.launch { if (session.prepare(song)) player.play() }
+			}, contentAlignment = Alignment.Center) {
+				Glyph(if (mine && playing) "pause" else "play", 17f, c.onPrimary)
+			}
+			if (problem.isNotEmpty() && !mine) {
+				Text(problem, Modifier.weight(1f), color = c.muted, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			} else {
+				Text(Format.clock(at), color = c.muted, style = Theme.text(11.5f))
+				androidx.compose.foundation.Canvas(Modifier.weight(1f).height(28.dp).pointerInput(length) {
+					detectTapGestures { tap -> if (length > 0) player.seek((tap.x / size.width * length).coerceIn(0.0, length)) }
+				}) {
+					val y = size.height / 2
+					val track = 4.dp.toPx()
+					drawRoundRect(c.surface3, androidx.compose.ui.geometry.Offset(0f, y - track / 2), androidx.compose.ui.geometry.Size(size.width, track),
+						androidx.compose.ui.geometry.CornerRadius(track / 2))
+					if (length > 0) {
+						fun x(t: Double) = (t / length * size.width).toFloat().coerceIn(0f, size.width)
+						loop?.let { (a, b) ->
+							drawRect(c.blue.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(x(a), y - track), androidx.compose.ui.geometry.Size(x(b) - x(a), track * 2))
+						}
+						drawRoundRect(c.primary, androidx.compose.ui.geometry.Offset(0f, y - track / 2), androidx.compose.ui.geometry.Size(x(at), track),
+							androidx.compose.ui.geometry.CornerRadius(track / 2))
+						drawCircle(c.primary, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(x(at), y))
+					}
+				}
+				val count = Metronome.counter(at, song.bpm, song.offset, song.bar)
+				if (count.isNotEmpty()) Text(count, Modifier.width(38.dp), color = c.fg, style = Theme.text(12.5f, 700), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+			}
+			Box(Modifier.size(32.dp).clip(CircleShape).clickable {
+				val range = if (loop != null) null else song.loop ?: sectionLoop(song.lines, song.times, row, player.duration.value)
+				if (loop == null && range == null) return@clickable
+				loop = range
+				if (mine) player.loop = range
+				app.repo.set(song.id, mapOf("loop" to range?.let { listOf(it.first, it.second) }), touch = false)
+			}, contentAlignment = Alignment.Center) {
+				Glyph("repeat", 18f, if (loop != null) c.primary else c.muted)
+			}
+		}
 	}
 }
 

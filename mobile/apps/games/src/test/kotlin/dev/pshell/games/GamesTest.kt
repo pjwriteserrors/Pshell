@@ -6,6 +6,8 @@ import dev.pshell.games.data.Game
 import dev.pshell.games.data.Launch
 import dev.pshell.games.data.Library
 import dev.pshell.games.data.Live
+import dev.pshell.games.data.Pic
+import dev.pshell.games.data.Pictures
 import dev.pshell.games.data.Session
 import dev.pshell.games.data.Share
 import dev.pshell.games.data.Stats
@@ -62,6 +64,32 @@ class LibraryTest {
 		val live = mapOf("iseeu" to (parseJson("""{"pc:iseeu": {"name": "iseeu"}, "g:iseeu:steam:9": {"pc": "iseeu", "id": "steam:9", "name": "New"}}""") as JsonObject))
 		val library = Library.of(sync, live)
 		assertEquals(setOf("steam:9", "steam:2"), library.games.map { it.id }.toSet())
+	}
+
+	@Test
+	fun `a cover goes on to the next way when one fails`() {
+		val small = java.util.Base64.getEncoder().encodeToString(ByteArray(300) { it.toByte() })
+		val records = records(
+			"""{
+			"g:iseeu:steam:3527290": {"pc": "iseeu", "id": "steam:3527290", "name": "PEAK", "kind": "steam",
+				"cover": "https://cdn/c.jpg", "hero": "https://cdn/h.jpg", "header": "https://cdn/head.jpg", "art": ["cover", "header", "hero"]},
+			"g:iseeu:custom:de": {"pc": "iseeu", "id": "custom:de", "name": "Disco Elysium", "kind": "custom", "art": ["cover", "hero"], "thumb": "$small"},
+			"g:iseeu:custom:no": {"pc": "iseeu", "id": "custom:no", "name": "Nothing", "kind": "custom"}
+			}""",
+		)
+		val library = Library.of(records)
+		val peak = library.game("iseeu/steam:3527290")!!
+		assertEquals(listOf(Pic.Url("https://cdn/c.jpg"), Pic.Own("cover"), Pic.Url("https://cdn/head.jpg"), Pic.Own("header")), Pictures.cover(peak))
+		assertEquals(listOf(Pic.Url("https://cdn/h.jpg"), Pic.Own("hero"), Pic.Url("https://cdn/head.jpg"), Pic.Own("header"), Pic.Url("https://cdn/c.jpg"), Pic.Own("cover")),
+			Pictures.hero(peak))
+		// no public picture: the PC's own while it is linked, the small one in the record while it is off
+		val disco = library.game("iseeu/custom:de")!!
+		assertEquals(listOf(Pic.Own("cover"), Pic.Thumb), Pictures.cover(disco))
+		assertEquals(listOf(Pic.Own("hero"), Pic.Own("cover"), Pic.Thumb), Pictures.hero(disco))
+		assertEquals(300, Pictures.thumb(disco.thumb)!!.size)
+		assertNull(Pictures.thumb("not base64 !"))
+		assertNull(Pictures.thumb(""))
+		assertEquals(emptyList<Pic>(), Pictures.cover(library.game("iseeu/custom:no")!!))
 	}
 
 	@Test

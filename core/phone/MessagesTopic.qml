@@ -1,11 +1,15 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.core.services
 
-// messages: mail as chats, the way the Messages panel shows it. The open
-// chat is the shell's (Mail.openId), so opening one here marks it read on
-// the PC too. Bodies travel as plain text; an attachment is fetched on
-// request and sent as a file.
+// messages: mail as chats, the way the Messages panel shows it, for the old
+// app and the Messages app (docs/messages-app.md). The open chat is the
+// shell's (Mail.openId), so opening one here marks it read on the PC too.
+// Bodies travel as plain text; an attachment is fetched on request and sent
+// as a file (`attachment`) or offered as a blob (`attachmentFile`). The mail
+// assistant writes, frames and summarizes for the phone (`assist`,
+// `summarize`) with the shared AI default or the fastest local model.
 Topic {
 	id: topic
 
@@ -25,20 +29,8 @@ Topic {
 		return { name: String(entry?.name || ""), email: String(entry?.email || "") };
 	}
 
-	data: topic.wanted ? ({
-		known: Mail.known,
-		running: Mail.running,
-		trouble: Mail.trouble,
-		unread: Mail.unread,
-		accounts: Mail.accounts.map(account => ({
-			id: String(account.id),
-			kind: String(account.kind || ""),
-			address: String(account.address || ""),
-			name: String(account.name || ""),
-			state: String(account.state || ""),
-			error: String(account.error || "")
-		})),
-		chats: Mail.chats.slice(0, 200).map(chat => ({
+	function chatOf(chat) {
+		return {
 			id: String(chat.id),
 			account: String(chat.account || ""),
 			subject: String(chat.subject || ""),
@@ -53,8 +45,33 @@ Topic {
 			flagged: !!chat.flagged,
 			attachments: !!chat.attachments,
 			snoozed: Mail.snoozed[chat.id] !== undefined,
+			until: Number(Mail.snoozed[chat.id]) || 0,
+			folders: (chat.folders || []).map(folder => String(folder)),
+			important: !!chat.important,
+			customer: String(chat.customer || ""),
+			from: String(chat.from || ""),
 			avatar: topic.avatar(chat.people?.[0]?.email)
+		};
+	}
+
+	data: topic.wanted ? ({
+		known: Mail.known,
+		running: Mail.running,
+		trouble: Mail.trouble,
+		unread: Mail.unread,
+		accounts: Mail.accounts.map(account => ({
+			id: String(account.id),
+			kind: String(account.kind || ""),
+			address: String(account.address || ""),
+			name: String(account.name || ""),
+			state: String(account.state || ""),
+			error: String(account.error || ""),
+			label: Mail.label(account),
+			own: (account.own || []).map(address => String(address)),
+			notify: Mail.levelOf(account.id)
 		})),
+		chats: Mail.chats.slice(0, 200).map(topic.chatOf),
+		archived: Mail.archived.slice(0, 100).map(topic.chatOf),
 		open: Mail.openId === "" ? null : {
 			id: Mail.openId,
 			loading: Mail.loading,
@@ -102,7 +119,9 @@ Topic {
 		searching: Mail.searching,
 		hits: Mail.hits,
 		snippets: Snippets.list.map(snippet => ({ id: String(snippet.id), name: String(snippet.name || ""), text: String(snippet.text || "") })),
-		assistant: MailAssist.enabled
+		assistant: MailAssist.enabled,
+		// what the phone's assistant is writing right now ("" for nothing)
+		helping: helper.running ? helper.chat : ""
 	}) : null
 
 	onWantedChanged: if (topic.wanted) Mail.refresh()
@@ -116,6 +135,7 @@ Topic {
 			delete next[request];
 			topic.waiting = next;
 			if (path === "") return done.fail("failed", "The attachment is not there");
+			if (done.blob) return done({ file: { "$blob": path }, name: String(path).split("/").pop() });
 			topic.link.sendFiles([path]);
 			done({ path: path });
 		}
@@ -145,6 +165,51 @@ Topic {
 			})),
 			draft: ""
 		};
+	}
+
+	// the phone's assistant: one request at a time, answered when assist.py is done
+	Process {
+		id: helper
+
+		property string chat: ""
+		property var done: null
+		property string line: ""
+
+		stdout: SplitParser {
+			onRead: line => helper.line = line
+		}
+		onExited: {
+			const done = helper.done;
+			helper.done = null;
+			helper.chat = "";
+			if (!done) return;
+			let data = {};
+			try {
+				data = JSON.parse(helper.line);
+			} catch (error) {}
+			helper.line = "";
+			if (data.error) return done.fail("failed", String(data.error));
+			if (data.greeting !== undefined) return done({ greeting: String(data.greeting), thanks: String(data.thanks || ""), closing: String(data.closing || ""), model: String(data.model || ""), default: data.default === true });
+			if (data.done) return done({ text: String(data.text || ""), model: String(data.model || ""), default: data.default === true });
+			done.fail("failed", "The assistant did not answer");
+		}
+	}
+
+	function help(verb, args, done) {
+		if (!MailAssist.enabled) throw new Error("The mail assistant is off");
+		const chat = String(args.chat || Mail.openId);
+		if (chat === "" || Mail.openId !== chat) throw new Error("The chat is not open");
+		if (helper.running) throw new Error("The assistant is busy");
+		const context = topic.context();
+		context.me = String(context.me?.name || context.me?.email || "");
+		context.draft = String(args.draft || "");
+		context.speed = String(args.speed || "good") === "fast" ? "fast" : "good";
+		if (verb === "write") context.chat = [{ role: "user", text: String(args.text || "") }].concat((Array.isArray(args.again) ? args.again : []).map(entry => ({ role: String(entry.role || "user"), text: String(entry.text || "") })));
+		helper.chat = chat;
+		helper.done = done;
+		helper.line = "";
+		helper.exec(["python3", `${Paths.scripts}/messages/assist.py`, verb, JSON.stringify(context)]);
+		return topic.link.later;
 	}
 
 	function call(action, args, done) {
@@ -195,6 +260,7 @@ Topic {
 			if (to.length === 0) throw new Error("Nobody to send it to");
 			const draft = {
 				account: accountId,
+				from: String(args.from || ""),
 				mode: mode,
 				reply: String(args.reply || ""),
 				to: to,
@@ -234,6 +300,28 @@ Topic {
 			if (Mail.openId === "") throw new Error("No chat is open");
 			MailAssist.ask(Mail.openId, topic.context(), String(args.text || ""));
 			return {};
+		// the phone's assistant: the whole mail from notes, or greeting and closing around what is written
+		case "assist":
+			return topic.help(args.whole === false ? "frame" : "write", args, done);
+		case "summarize":
+			return topic.help("summarize", args, done);
+		case "stopHelping":
+			helper.running = false;
+			return {};
+		// a mailbox's notify level: important | all | never
+		case "notify":
+			Mail.setNotify(String(args.account || ""), String(args.level || ""));
+			return {};
+		// the attachment as a file the phone fetches ({ file: "/blob/…", name })
+		case "attachmentFile": {
+			topic.request += 1;
+			const next = Object.assign({}, topic.waiting);
+			done.blob = true;
+			next[topic.request] = done;
+			topic.waiting = next;
+			Mail.attachmentPath(String(args.chat || Mail.openId), String(args.message), String(args.attachment), topic.request);
+			return topic.link.later;
+		}
 		case "forgetAssistant":
 			MailAssist.forget(Mail.openId);
 			return {};

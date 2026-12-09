@@ -204,6 +204,14 @@ object Metronome {
 
 	fun accent(beat: Long, bar: Int) = Math.floorMod(beat, bar.coerceAtLeast(1).toLong()) == 0L
 
+	/** "bar.beat" from 1.1 at the offset (as the desktop's beat bar counts), "" without a tempo or before the first beat. */
+	fun counter(at: Double, bpm: Double, offset: Double, bar: Int): String {
+		if (bpm <= 0 || at < offset) return ""
+		val beat = beatAt(at, bpm, offset)
+		val per = bar.coerceAtLeast(1).toLong()
+		return "${beat / per + 1}.${beat % per + 1}"
+	}
+
 	/** The start of each bar inside [0, duration). */
 	fun bars(duration: Double, bpm: Double, offset: Double, bar: Int): List<Double> {
 		if (bpm <= 0 || duration <= 0) return emptyList()

@@ -166,10 +166,13 @@ class Store:
         return row[0] if row and row[0] else None
 
     # ── chats ───────────────────────────────────────────────────────────
-    def chats(self, accounts, limit=600):
+    def chats(self, accounts, limit=600, direct=None, archived=None):
         """Every chat, newest first, and the people in them.
 
-        `accounts`: {id: set of the account's own addresses}
+        `accounts`: {id: set of the account's own addresses}; `direct`: {id:
+        the addresses a mail must be sent To to count as direct} (default:
+        `accounts`). `archived`: a list that takes the chats that lie only in
+        the archive (newest 100), which the chats leave out.
         """
         chats = {}
         names = {}
@@ -188,9 +191,15 @@ class Store:
                     "people": {}, "unread": 0, "count": 0, "flagged": False, "attachments": False,
                 }
             chat["count"] += 1
+            chat.setdefault("folders", set()).add(message["folder"])
             # what was archived stays in the chat, but does not keep it in the list
             if not message["mine"]:
                 chat["archived" if message["folder"] == "archive" else "live"] = True
+                # the last mail that came in: who, to whom, how
+                chat["from"] = (message["from"].get("email") or "").lower()
+                to = {(entry.get("email") or "").lower() for entry in message.get("to", [])}
+                chat["direct"] = bool(to & {address.lower() for address in (direct or accounts).get(message["account"], mine)})
+                chat["importance"] = message.get("importance", "normal")
             chat["unread"] += 0 if message["read"] or message["mine"] else 1
             chat["flagged"] = chat["flagged"] or message.get("flagged", False)
             chat["attachments"] = chat["attachments"] or message.get("hasAttachments", False)
@@ -213,8 +222,17 @@ class Store:
                 if person is message["from"]:
                     chat["people"][email]["date"] = message["date"] + 1e9
 
-        listed = [chat for chat in chats.values() if chat.pop("live", False) | (not chat.pop("archived", False))]
+        listed, stored = [], []
+        for chat in chats.values():
+            chat["folders"] = sorted(chat.get("folders", ()))
+            (listed if chat.pop("live", False) | (not chat.pop("archived", False)) else stored).append(chat)
         ordered = sorted(listed, key=lambda chat: chat["date"], reverse=True)[:limit]
+        if archived is not None:
+            archived.extend(sorted(stored, key=lambda chat: chat["date"], reverse=True)[:100])
+            for chat in archived:
+                members = sorted(chat["people"].values(), key=lambda person: person["date"], reverse=True)
+                chat["people"] = [{"email": person["email"], "name": names.get(person["email"], person["name"])} for person in members]
+                chat["group"] = len(members) > 1
         people = {}
         for chat in ordered:
             members = sorted(chat["people"].values(), key=lambda person: person["date"], reverse=True)

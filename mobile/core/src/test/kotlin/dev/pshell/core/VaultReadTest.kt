@@ -57,5 +57,8 @@ class VaultReadTest {
 		assertFalse(VaultRead.allowedSecret(arrayOf("dev.pshell.work"), "nas-restic"))
 		assertFalse(VaultRead.allowedSecret(arrayOf("dev.pshell.streams"), "teamwork"))
 		assertFalse(VaultRead.allowedSecret(null, "teamwork"))
+		assertTrue(VaultRead.allowedSecret(arrayOf("dev.pshell.messages"), "identities"))
+		assertFalse(VaultRead.allowedSecret(arrayOf("dev.pshell.messages"), "teamwork"))
+		assertFalse(VaultRead.allowedSecret(arrayOf("dev.pshell.work"), "identities"))
 	}
 }

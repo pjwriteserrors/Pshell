@@ -32,6 +32,11 @@ lost against pcore's (kept beside it, never dropped).
 - `Chats`: the launcher's AI chats (launcher-ai-state.json `chats`) and the
   default model for other apps (ai-default.json), shared with the AI Chat app
   (docs/chat-app.md).
+- `MailShared`: what the Messages panel (Mail.qml, mail-shared.json) and the
+  Messages app share: snoozed chats, drafts and each mailbox's notify level
+  (docs/messages-app.md). The mails themselves stay in the mailboxes.
+- `Customers`: the customers (customers.json, Customers.qml) of the panel and
+  the Messages app.
 """
 import hashlib
 import importlib
@@ -1851,6 +1856,193 @@ class Chats:
         return rid, fields
 
 
+def short_id(prefix, key):
+    """`<prefix>:<hash>` of a key that may hold any character (a chat id)"""
+    return f"{prefix}:" + hashlib.sha1(str(key).encode()).hexdigest()[:20]
+
+
+def html_text(markup):
+    """the words of a draft's HTML, a line per paragraph"""
+    import html as htmlmod
+    text = re.sub(r"<br\s*/?>|</(?:p|div|li|tr)>", "\n", str(markup or ""), flags=re.I)
+    text = htmlmod.unescape(re.sub(r"<[^>]+>", "", text))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def text_html(text):
+    """a draft written on the phone as the panel's HTML"""
+    import html as htmlmod
+    return "".join(f"<p>{htmlmod.escape(line) or '<br>'}</p>" for line in str(text or "").split("\n"))
+
+
+class JsonFile:
+    """a JSON object in a file, read and written whole"""
+
+    def __init__(self, path):
+        self.path = path
+
+    def load(self):
+        """the data; {} when it is not there, None when half written"""
+        try:
+            with open(self.path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            return None
+        return data
+
+    def put(self, data):
+        """only when it differs: the services watch the files"""
+        text = json.dumps(data, indent="\t", ensure_ascii=False) + "\n"
+        try:
+            with open(self.path, encoding="utf-8") as handle:
+                if handle.read() == text:
+                    return
+        except OSError:
+            pass
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        write_in_place(self.path, text)
+
+
+class MailShared:
+    """The collection `mail`: what the Messages panel keeps in mail-shared.json
+    and the Messages app on the phone shares (docs/messages-app.md):
+
+    - `z:<hash>` {kind: "snooze", chat, until}: a chat put away until `until` (ms)
+    - `d:<hash>` {kind: "draft", key, account, to, cc, bcc, subject, text, html, at}:
+      what is written in a chat (`key`: its id, or "new"); attached files stay here
+    - `n:<hash>` {kind: "notify", account, level}: important | all | never
+
+    Mail.qml watches the file; the mails stay in the mailboxes."""
+
+    col = "mail"
+
+    def __init__(self, state):
+        self.file = JsonFile(os.path.join(state, "mail-shared.json"))
+        self.paths = [state]
+        self.watch_files = [self.file.path]
+
+    @staticmethod
+    def addresses(value):
+        return [str(entry) for entry in value] if isinstance(value, list) else []
+
+    def read(self):
+        data = self.file.load()
+        if data is None:
+            return None
+        if not isinstance(data, dict):
+            data = {}
+        found = {}
+        for chat, until in (data.get("snoozed") or {}).items():
+            if isinstance(until, (int, float)) and not isinstance(until, bool):
+                found[short_id("z", chat)] = {"fields": {"kind": "snooze", "chat": str(chat), "until": int(until)}, "text": None}
+        for key, draft in (data.get("drafts") or {}).items():
+            if not isinstance(draft, dict):
+                continue
+            markup = str(draft.get("html") or "")
+            text = str(draft["text"]) if isinstance(draft.get("text"), str) else html_text(markup)
+            found[short_id("d", key)] = {"fields": {
+                "kind": "draft", "key": str(key), "account": str(draft.get("account") or ""),
+                "to": self.addresses(draft.get("to")), "cc": self.addresses(draft.get("cc")), "bcc": self.addresses(draft.get("bcc")),
+                "subject": str(draft.get("subject") or ""), "text": text[:20000], "html": markup[:40000],
+                "at": int(draft.get("at") or 0) if isinstance(draft.get("at"), (int, float)) else 0}, "text": None}
+        for account, level in (data.get("notify") or {}).items():
+            if level in ("important", "all", "never"):
+                found[short_id("n", account)] = {"fields": {"kind": "notify", "account": str(account), "level": level}, "text": None}
+        return found
+
+    def write(self, view, seen):
+        data = self.file.load()
+        if not isinstance(data, dict):
+            data = {}
+        before = data.get("drafts") or {}
+        snoozed, drafts, notify = {}, {}, {}
+        for item in view.values():
+            f = item["fields"]
+            if f.get("kind") == "snooze" and f.get("chat"):
+                snoozed[f["chat"]] = int(f.get("until") or 0)
+            elif f.get("kind") == "draft" and f.get("key"):
+                old = before.get(f["key"]) if isinstance(before.get(f["key"]), dict) else {}
+                text = str(f.get("text") or "")
+                # written on the phone: as HTML for the panel's editor; what was written here stays as it is
+                markup = str(f.get("html") or "") or text_html(text)
+                if old.get("html") and html_text(old["html"]) == text and not f.get("html"):
+                    markup = old["html"]
+                draft = {"html": markup, "files": old.get("files") or [], "text": text}
+                for key in ("to", "cc", "bcc"):
+                    if f.get(key):
+                        draft[key] = list(f[key])
+                for key in ("subject", "account"):
+                    if f.get(key):
+                        draft[key] = f[key]
+                if f.get("at"):
+                    draft["at"] = f["at"]
+                drafts[f["key"]] = draft
+            elif f.get("kind") == "notify" and f.get("account") and f.get("level") in ("important", "all", "never"):
+                notify[f["account"]] = f["level"]
+        self.file.put(dict(data, snoozed=snoozed, drafts=drafts, notify=notify))
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
+class Customers:
+    """The collection `customers`: customers.json of Customers.qml, `c:<id>`
+    {name, account, people, declined}, shared with the Messages app."""
+
+    col = "customers"
+
+    def __init__(self, state):
+        self.file = JsonFile(os.path.join(state, "customers.json"))
+        self.paths = [state]
+        self.watch_files = [self.file.path]
+
+    @staticmethod
+    def rid(ident):
+        ident = str(ident)
+        return "c:" + ident if ID.match("c:" + ident) else short_id("c", ident)
+
+    def read(self):
+        data = self.file.load()
+        if data is None:
+            return None
+        found = {}
+        for customer in data if isinstance(data, list) else []:
+            if not isinstance(customer, dict) or not customer.get("id") or not isinstance(customer.get("people"), list):
+                continue
+            found[self.rid(customer["id"])] = {"fields": {
+                "id": str(customer["id"]), "name": str(customer.get("name") or ""), "account": str(customer.get("account") or ""),
+                "people": sorted({str(email).lower() for email in customer["people"]}),
+                "declined": sorted({str(email).lower() for email in customer.get("declined") or []})}, "text": None}
+        return found
+
+    def write(self, view, seen):
+        data = self.file.load()
+        old = {str(c.get("id")): c for c in data if isinstance(c, dict)} if isinstance(data, list) else {}
+        out = []
+        for rid, item in sorted(view.items(), key=lambda pair: str(pair[1]["fields"].get("name") or "").lower()):
+            f = item["fields"]
+            ident = str(f.get("id") or rid.split(":", 1)[1])
+            customer = dict(old.get(ident) or {})
+            customer.update(id=ident, name=str(f.get("name") or ""), account=str(f.get("account") or ""),
+                            people=list(f.get("people") or []), declined=list(f.get("declined") or []))
+            if not customer["account"]:
+                customer.pop("account")
+            if not customer["declined"]:
+                customer.pop("declined")
+            out.append(customer)
+        # the order the panel had stays; new ones at the end
+        order = {ident: index for index, ident in enumerate(old)}
+        out.sort(key=lambda c: order.get(c["id"], len(order)))
+        self.file.put(out)
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
 def qtrack_folder(home):
     override = os.environ.get("QTRACK_STATE_DIR")
     if override:
@@ -1865,7 +2057,7 @@ def nas_client():
         return _nas["client"]
     try:
         import client
-        _nas["client"] = client.Client.from_config()
+        _nas["client"] = client.Nas.from_config()
     except Exception:  # noqa: BLE001
         _nas["client"] = None
     _nas["at"] = time.time()
@@ -1895,5 +2087,7 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "words": lambda: Words(state),
         "chats": lambda: Chats(state),
         "music": lambda: Music(playlists_root(home), state, store),
+        "mail": lambda: MailShared(state),
+        "customers": lambda: Customers(state),
     }
     return [known[name]() for name in names if name in known]

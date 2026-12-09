@@ -88,6 +88,15 @@ STREAMED = STATE / "game-streamed.json"
 GUIDES = STATE / "game-guides.json"
 EXPORT_DAYS = 60
 EXPORT_SESSIONS = 80
+# Steam's store addresses of the phone's pictures (newer apps keep them in
+# hashed folders), by appid, asked again after a week
+PUBLIC_ART = CACHE / "public-art.json"
+PUBLIC_KEEP = 7 * 86400
+# a small cover in the record for a game whose pictures are the PC's own
+# (the phone shows it while the PC is off): pixels, the most it may weigh
+THUMB_SIZE = (200, 300)
+THUMB_MAX = 20_000
+THUMBS = CACHE / "thumbs"
 HLTB = CACHE / "hltb.json"
 HLTB_SITE = "https://howlongtobeat.com"
 # a time to beat is asked again after this, one that was not found sooner
@@ -98,7 +107,7 @@ ASSETS = "https://shared.cloudflare.steamstatic.com/store_item_assets/"
 CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps/"
 AGENT = "Mozilla/5.0 (X11; Linux x86_64) Pshell games"
 # Steam's own tools are no games
-TOOLS = re.compile(r"^(proton\b|steam linux runtime|steamworks common|proton easyanticheat|proton battleye|steamvr$|steam vr)", re.I)
+TOOLS = re.compile(r"^(proton\b|steam linux runtime|legacy steam runtime|steamworks common|proton easyanticheat|proton battleye|steamvr$|steam vr)", re.I)
 WINDOWS = re.compile(r"\.(exe|msi|bat|cmd|lnk)$", re.I)
 # folders that say nothing about the game they are in
 GENERIC = {"bin", "bin32", "bin64", "binaries", "win32", "win64", "x64", "x86", "x86_64", "bin_ship", "game", "games",
@@ -902,7 +911,7 @@ def collect():
 def cmd_list(_args):
     library = collect()
     try:
-        write_export(library)
+        write_export(library, ask=False)
     except Exception:  # noqa: BLE001 – the phone's copy is no reason to fail the list
         pass
     out(library)
@@ -1423,17 +1432,140 @@ def load_json(path, default):
 
 
 def cdn_art(appid):
-    """The pictures Steam's CDN has of a store app, public, for the phone."""
+    """The pictures Steam's CDN has of a store app by their old fixed names
+    (what is guessed while the store cannot be asked)."""
     if not str(appid or "").isdigit():
         return {}
     base = f"{ASSETS}steam/apps/{appid}/"
     return {"cover": base + "library_600x900.jpg", "hero": base + "library_hero.jpg", "header": base + "header.jpg"}
 
 
-def export_records(library, sessions, streamed, guides, host_name, kind, now, partydeck=False, kept=None):
+def store_items(appids):
+    """Steam's store items of apps with their pictures ({appid: assets}), or
+    None when the store did not answer. An app it does not know is left out."""
+    found = {}
+    appids = [str(appid) for appid in appids if str(appid).isdigit()]
+    for start in range(0, len(appids), 50):
+        payload = {"ids": [{"appid": int(appid)} for appid in appids[start:start + 50]],
+                   "context": {"language": "english", "country_code": "US"}, "data_request": {"include_assets": True}}
+        url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?" + urllib.parse.urlencode({"input_json": json.dumps(payload)})
+        try:
+            items = get_json(url).get("response", {}).get("store_items", [])
+        except Exception:
+            return None
+        for item in items:
+            appid = str(item.get("appid") or item.get("id") or "")
+            if appid and appid != "0" and isinstance(item.get("assets"), dict):
+                found[appid] = item["assets"]
+    return found
+
+
+def public_urls(assets):
+    """The phone's pictures from a store item's assets: the 1x sizes first
+    (a cover is 600×900, plenty for three a row), "" for what it lacks."""
+    pattern = (assets or {}).get("asset_url_format", "")
+
+    def url_of(*names):
+        for name in names:
+            if pattern and assets.get(name):
+                return ASSETS + pattern.replace("${FILENAME}", assets[name])
+        return ""
+    return {"cover": url_of("library_capsule", "library_capsule_2x"), "hero": url_of("library_hero", "library_hero_2x"),
+            "header": url_of("header", "header_2x")}
+
+
+def public_stale(appids, now=None, kept=None):
+    """The apps whose store addresses are not known or older than a week."""
+    now = time.time() if now is None else now
+    kept = load_json(PUBLIC_ART, {}) if kept is None else kept
+    wanted = sorted({str(appid) for appid in appids if str(appid or "").isdigit()})
+    return [appid for appid in wanted if not isinstance(kept.get(appid), dict) or now - kept[appid].get("at", 0) > PUBLIC_KEEP]
+
+
+def public_art(appids, now=None, items=None, ask=True):
+    """{appid: {cover, hero, header}}: the addresses Steam's store gives (kept
+    a week in PUBLIC_ART; {} for an app it does not know, so no address that
+    answers 404 goes to the phone), the old fixed names while it cannot be
+    asked (or `ask` is off: what is kept then, however old)."""
+    now = time.time() if now is None else now
+    kept = load_json(PUBLIC_ART, {})
+    wanted = sorted({str(appid) for appid in appids if str(appid or "").isdigit()})
+    stale = public_stale(wanted, now, kept) if ask else []
+    if stale:
+        answer = (items or store_items)(stale)
+        if answer is not None:
+            for appid in stale:
+                kept[appid] = {"at": int(now), **(public_urls(answer[appid]) if appid in answer else {})}
+            try:
+                PUBLIC_ART.parent.mkdir(parents=True, exist_ok=True)
+                temporary = PUBLIC_ART.with_name(f".public-art.{os.getpid()}.tmp")
+                temporary.write_text(json.dumps(kept))
+                os.replace(temporary, PUBLIC_ART)
+            except OSError:
+                pass
+    result = {}
+    for appid in wanted:
+        entry = kept.get(appid)
+        if isinstance(entry, dict) and entry.get("at"):
+            result[appid] = {kind: entry.get(kind, "") for kind in ("cover", "hero", "header")}
+        else:
+            result[appid] = cdn_art(appid)
+    return result
+
+
+def thumb_of(path):
+    """A small JPEG of a picture as base64 (≤ THUMB_MAX), cut to the cover's
+    2:3; "" without Pillow or a picture. Kept by the file's path, size and time."""
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError):
+        return ""
+    import hashlib
+    key = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime}|{THUMB_SIZE}".encode()).hexdigest()[:20]
+    cached = THUMBS / f"{key}.b64"
+    try:
+        return cached.read_text()
+    except OSError:
+        pass
+    try:
+        import base64
+        import io
+        from PIL import Image
+        image = Image.open(path).convert("RGB")
+        width, height = image.size
+        want = THUMB_SIZE[0] / THUMB_SIZE[1]
+        if width / height > want:
+            cut = int(height * want)
+            image = image.crop(((width - cut) // 2, 0, (width - cut) // 2 + cut, height))
+        else:
+            cut = int(width / want)
+            image = image.crop((0, (height - cut) // 2, width, (height - cut) // 2 + cut))
+        image = image.resize(THUMB_SIZE, Image.LANCZOS)
+        text = ""
+        for quality in (75, 60, 45, 30):
+            buffer = io.BytesIO()
+            image.save(buffer, "JPEG", quality=quality, optimize=True)
+            text = base64.b64encode(buffer.getvalue()).decode("ascii")
+            if len(text) <= THUMB_MAX:
+                break
+        if len(text) > THUMB_MAX:
+            return ""
+    except Exception:
+        return ""
+    try:
+        THUMBS.mkdir(parents=True, exist_ok=True)
+        cached.write_text(text)
+    except OSError:
+        pass
+    return text
+
+
+def export_records(library, sessions, streamed, guides, host_name, kind, now, partydeck=False, kept=None, public=None, thumb=None):
     """The sync records of this PC's games: `pc:<host>` and `g:<host>:<id>`
-    (no binary: pictures as Steam's public addresses, the PC's own ones
-    through the link, `art` says which kinds it has)."""
+    (pictures as Steam's public addresses – `public` {appid: urls} as
+    public_art found them, else the old fixed names –, the PC's own ones
+    through the link, `art` says which kinds it has; a game without a public
+    cover carries `thumb`, a small cover made by `thumb(path)` from its own)."""
     kept = kept if kept is not None else {}
     since = now - EXPORT_DAYS * 86400
     marks = [(float(at), str(device)) for at, device in (streamed or []) if isinstance(at, (int, float))]
@@ -1450,13 +1582,19 @@ def export_records(library, sessions, streamed, guides, host_name, kind, now, pa
             spans.append([int(start), int(end), via])
         choice = game.get("artChoice") or ""
         appid = store_appid(game, kept) if not choice or choice.startswith("steam:") else ""
-        urls = cdn_art(appid)
-        local = sorted(kind_ for kind_, path in (game.get("art") or {}).items() if kind_ in ("cover", "hero", "header") and path)
+        urls = (public.get(str(appid)) if public is not None and appid else None) or cdn_art(appid)
+        own = game.get("art") or {}
+        local = sorted(kind_ for kind_, path in own.items() if kind_ in ("cover", "hero", "header") and path)
+        small = ""
+        if thumb and not urls.get("cover"):
+            source = own.get("cover") or own.get("header") or own.get("hero")
+            small = thumb(source) if source else ""
         tabs = (guides.get(game["id"]) or {}).get("tabs") or []
         records[rid] = {
             "pc": host_name, "id": game["id"], "name": game.get("name") or "", "kind": game.get("kind") or "",
             "runner": game.get("runner") or "", "appid": str(appid or ""),
             "cover": urls.get("cover", ""), "hero": urls.get("hero", ""), "header": urls.get("header", ""), "art": local,
+            **({"thumb": small} if small else {}),
             "playtime": int(game.get("playtime") or 0), "last": int(game.get("lastPlayed") or 0), "week": int(game.get("week") or 0),
             "installed": not game.get("missing", False), "coop": game.get("coop"), "favorite": bool(game.get("favorite")),
             "hidden": bool(game.get("hidden")), "genres": list(game.get("genres") or [])[:4], "sessions": spans,
@@ -1469,16 +1607,23 @@ def export_records(library, sessions, streamed, guides, host_name, kind, now, pa
     return records
 
 
-def write_export(library=None):
+def write_export(library=None, ask=True):
+    """The phone's copy; `ask` off (the shell's list waits for it): Steam's
+    store is not asked here, a new export in the background does it when an
+    address is missing or old."""
     library = library if library is not None else collect()
     name = host.hostname().split(".")[0] or "pc"
     kind = "laptop" if "laptop" in (host.profile_name() or "").lower() else "pc"
+    kept = load()["games"]
+    appids = [store_appid(game, kept) for game in library.get("games", []) if not game.get("artChoice") or game["artChoice"].startswith("steam:")]
     records = export_records(library, load_sessions(), load_json(STREAMED, []), load_json(GUIDES, {}), name, kind, time.time(),
-                             partydeck=bool(shutil.which("partydeck")), kept=load()["games"])
+                             partydeck=bool(shutil.which("partydeck")), kept=kept, public=public_art(appids, ask=ask), thumb=thumb_of)
     EXPORT.parent.mkdir(parents=True, exist_ok=True)
     temporary = EXPORT.with_name(f".phone.{os.getpid()}.tmp")
     temporary.write_text(json.dumps({"host": name, "records": records}, ensure_ascii=False, separators=(",", ":")))
     os.replace(temporary, EXPORT)
+    if not ask and public_stale(appids):
+        export_later()
     return records
 
 

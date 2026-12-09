@@ -5,8 +5,14 @@
                             from the fastest to the best
   assist.py write REQUEST   the whole answer from notes: {"done": true, "text": …}
   assist.py frame REQUEST   {"greeting", "thanks", "closing"} around what was written
+  assist.py summarize REQUEST
+                            the thread in a few lines: {"done": true, "text": …}
+  assist.py which [fast|good]
+                            the model it would take: {"provider", "model", "label"}
 
-REQUEST is JSON (without "model" `write` takes the default model for other
+"speed": "fast" in a REQUEST takes the fastest installed Ollama model, "good"
+(or nothing) the shared default. REQUEST is JSON (without "model" `write` and
+`summarize` take the default model for other
 apps of the AI Chat app where it runs here – an Ollama model of this PC, or
 Claude Code / Codex through scripts/ai_run.py –, else, like `frame`, the
 fastest installed one):
@@ -296,7 +302,8 @@ def write(request):
         messages.append({"role": "user", "content": text + quiet})
     found = answer(request, messages, WHOLE)
     content = tail_cut(re.sub(r"\n{3,}", "\n\n", found["content"]), me)
-    out(done=True, text="\n\n".join(part for part in (hello, small(line(found["thanks"])), content, line(found["closing"])) if part))
+    out(done=True, text="\n\n".join(part for part in (hello, small(line(found["thanks"])), content, line(found["closing"])) if part),
+        model=request.get("label", ""), default=bool(request.get("default")))
 
 
 def frame(request):
@@ -305,22 +312,83 @@ def frame(request):
     quiet, _tuned = options(request)
     ask = situation(request) + (f"\n\nWas {me} als Inhalt geschrieben hat:\n{written[:1500]}" if written else f"\n\n{me} hat den Inhalt noch nicht geschrieben.")
     found = answer(request, [{"role": "system", "content": FRAME.format(me=me, **guide(request, SCHEMA["required"])) + quiet}, {"role": "user", "content": ask + quiet}], SCHEMA)
-    out(greeting=greeting(request), thanks=small(line(found["thanks"])), closing=line(found["closing"]))
+    out(greeting=greeting(request), thanks=small(line(found["thanks"])), closing=line(found["closing"]),
+        model=request.get("label", ""), default=bool(request.get("default")))
+
+
+SUMMARY = """Fasse den Mailverlauf für {me} kurz zusammen: worum es geht, was die anderen wollen oder mitteilen, was offen ist und was {me} tun soll. Höchstens fünf kurze Zeilen, jede mit „– “ am Anfang, in der Sprache der Mails. Nichts erfinden."""
+
+
+def plain_answer(request, messages):
+    """What the model says, as text."""
+    quiet, tuned = options(request)
+    if request.get("provider") in ("claude", "codex"):
+        ai_run = runner()
+        try:
+            return clean(ai_run.complete(request["provider"], request.get("model") or "", messages))
+        except ai_run.Failure as error:
+            raise Failure(str(error))
+    if not request.get("model"):
+        raise Failure("No model is installed (ollama pull …)")
+    body = {"model": request["model"], "stream": False, "keep_alive": "5m", "options": tuned, "messages": messages}
+    if quiet:
+        body["think"] = False
+    return clean((json.load(call("/api/chat", body)).get("message") or {}).get("content") or "")
+
+
+def summarize(request):
+    me = request.get("me") or "mich"
+    if not request.get("thread"):
+        raise Failure("Nothing to summarize")
+    quiet, _tuned = options(request)
+    text = plain_answer(request, [{"role": "system", "content": SUMMARY.format(me=me) + quiet},
+                                  {"role": "user", "content": situation(request) + quiet}])
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    out(done=True, text="\n".join(lines[:6]), model=request.get("label", ""), default=bool(request.get("default")))
+
+
+def label(provider, model):
+    """How the model is called in the app: "Sonnet", "Codex", "qwen3:4b"."""
+    if provider == "claude":
+        return (model or "Claude").split("/")[-1].replace("-", " ").title()
+    if provider == "codex":
+        return "Codex" if model in ("", "default") else model
+    return model
+
+
+def choose(request, verb):
+    """provider and model for a request: "fast" the fastest Ollama model, else
+    the shared default (write, summarize) and then the fastest."""
+    if request.get("model") and request.get("provider") in (None, "", "ollama"):
+        return request
+    if request.get("speed") == "fast" or (verb == "frame" and request.get("speed") != "good"):
+        request.pop("provider", None)
+        request["model"] = next((entry["name"] for entry in models()), "")
+        return request
+    chosen = shared_default()
+    if chosen:
+        request["provider"], request["model"], request["default"] = chosen["provider"], chosen["model"], True
+    # unless one was picked, the smallest model that is installed: it answers soonest
+    elif request.get("provider") not in ("claude", "codex"):
+        request["model"] = request.get("model") or next((entry["name"] for entry in models()), "")
+    return request
 
 
 def main(args):
     try:
         if args[:1] == ["models"]:
             out(models=models())
-        elif args[:1] in (["write"], ["frame"]):
-            request = json.loads(args[1])
-            chosen = shared_default() if args[0] == "write" and not request.get("model") else None
-            if chosen:
-                request["provider"], request["model"] = chosen["provider"], chosen["model"]
-            # unless one was picked, the smallest model that is installed: it answers soonest
-            elif request.get("provider") not in ("claude", "codex"):
-                request["model"] = request.get("model") or next((entry["name"] for entry in models()), "")
-            (write if args[0] == "write" else frame)(request)
+        elif args[:1] in (["write"], ["frame"], ["summarize"]):
+            request = choose(json.loads(args[1]), args[0])
+            request["label"] = label(request.get("provider") or "ollama", request.get("model") or "")
+            {"write": write, "frame": frame, "summarize": summarize}[args[0]](request)
+        elif args[:1] == ["which"]:
+            try:
+                request = choose({"speed": args[1] if len(args) > 1 else "good"}, "write")
+            except Failure:
+                request = {}
+            out(provider=request.get("provider") or ("ollama" if request.get("model") else ""), model=request.get("model") or "",
+                label=label(request.get("provider") or "ollama", request.get("model") or ""), default=bool(request.get("default")))
         else:
             print(__doc__)
             return 2

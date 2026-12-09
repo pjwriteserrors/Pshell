@@ -1126,7 +1126,7 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   Version 3 adds `secret(id, result)`: one record of the vault, its fields decrypted by the base app
   (`vault/VaultRead.kt`: the vault key opened with this device's key, XChaCha20-Poly1305 with
   `"<id>|<field>|<epoch>"`, `crypto/XChaCha.kt`), only for the packages and ids of
-  `VaultRead.SECRETS` (today `dev.pshell.work` → `teamwork`); failures `denied`, `missing`, `vault`,
+  `VaultRead.SECRETS` (today `dev.pshell.work` → `teamwork`, `dev.pshell.messages` → `identities`); failures `denied`, `missing`, `vault`,
   `offline`. Client: `CoreConnection.secret(id)` (null when the base app is older).
 - **Feature apps built on it**: Calendar & Weather (`mobile/apps/calendar`, `dev.pshell.calendar`,
   `:apps:calendar`) – Baikal, Microsoft 365 through the PC's `calendar` topic, birthdays, reminders,

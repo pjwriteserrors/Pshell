@@ -23,14 +23,16 @@ data class Guide(val url: String, val title: String, val host: String)
  * A game of one PC as its export says (scripts/games.py export_records):
  * [pc] the PC's name, [id] the PC's game id (`steam:<appid>`, …), pictures as
  * Steam's public addresses ([cover], [hero], [header]) and [art], the kinds
- * the PC has of its own (through the link). Minutes for [playtime] and
- * [week], seconds since 1970 for [last].
+ * the PC has of its own (through the link); [thumb] a small cover as base64
+ * JPEG for a game without a public one (shown while the PC is off). Minutes
+ * for [playtime] and [week], seconds since 1970 for [last].
  */
 data class Game(
 	val pc: String, val id: String, val name: String, val kind: String, val runner: String, val appid: String,
 	val cover: String, val hero: String, val header: String, val art: List<String>,
 	val playtime: Long, val last: Long, val week: Long, val installed: Boolean, val coop: List<String>?,
 	val favorite: Boolean, val hidden: Boolean, val genres: List<String>, val sessions: List<Session>, val guides: List<Guide>,
+	val thumb: String = "",
 ) {
 	/** the app's key of it: unique over every PC */
 	val key get() = "$pc/$id"
@@ -75,9 +77,43 @@ data class Game(
 				fields["guides"].list.mapNotNull { guide ->
 					guide["url"].str.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { Guide(it, guide["title"].str, guide["host"].str) }
 				},
+				fields["thumb"].str,
 			)
 		}
 	}
+}
+
+/** One way to a game's picture: an address, a kind the PC has of its own (a file here once fetched through the link), the record's small cover. */
+sealed interface Pic {
+	data class Url(val url: String) : Pic
+	data class Own(val kind: String) : Pic
+	data object Thumb : Pic
+}
+
+/**
+ * Where a game's pictures may come from, best first; the screens go to the
+ * next one when one fails (an address Steam's CDN answers 404 for, a file the
+ * PC has not sent yet), so a cover shows whenever any of them is there.
+ */
+object Pictures {
+	fun cover(game: Game): List<Pic> = buildList {
+		if (game.cover.isNotEmpty()) add(Pic.Url(game.cover))
+		if ("cover" in game.art) add(Pic.Own("cover"))
+		if (game.thumb.isNotEmpty()) add(Pic.Thumb)
+		if (game.header.isNotEmpty()) add(Pic.Url(game.header))
+		if ("header" in game.art) add(Pic.Own("header"))
+	}
+
+	fun hero(game: Game): List<Pic> = buildList {
+		if (game.hero.isNotEmpty()) add(Pic.Url(game.hero))
+		if ("hero" in game.art) add(Pic.Own("hero"))
+		if (game.header.isNotEmpty()) add(Pic.Url(game.header))
+		if ("header" in game.art) add(Pic.Own("header"))
+		for (pic in cover(game)) if (pic !in this) add(pic)
+	}
+
+	/** The small cover's bytes, null when it is no base64. */
+	fun thumb(text: String): ByteArray? = if (text.isEmpty()) null else runCatching { java.util.Base64.getDecoder().decode(text) }.getOrNull()?.takeIf { it.size > 100 }
 }
 
 /** A PC with games (`pc:<host>`): its kind (pc, laptop), when it last wrote, Steam and PartyDeck there. */

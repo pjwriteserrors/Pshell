@@ -12,7 +12,10 @@ import Quickshell.Io
 // then it says so and offers a new one.
 //
 // A new identity is a draft until it is saved, with a title that says what
-// it was for; the next new one takes its place. Like Messages it hangs under
+// it was for; the next new one takes its place. The saved ones live in the
+// vault (record `identities`, scripts/sync/identities_vault.py): the sync
+// daemon puts what changes here there and hands what changed elsewhere over
+// in identities-in.json, which is taken in here (`vaultSeq`). Like Messages it hangs under
 // the bar or lives in a window of its own (identities.json remembers which).
 Singleton {
 	id: root
@@ -388,7 +391,7 @@ Singleton {
 
 		interval: 300
 		onTriggered: {
-			store.setText(JSON.stringify({ windowed: root.windowed, current: root.currentId, identities: root.identities }, null, "\t") + "\n");
+			store.setText(JSON.stringify({ windowed: root.windowed, current: root.currentId, vaultSeq: root.vaultSeq, identities: root.identities }, null, "\t") + "\n");
 			// it holds the passwords
 			Quickshell.execDetached(["chmod", "600", store.path]);
 		}
@@ -406,8 +409,53 @@ Singleton {
 				root.windowed = data.windowed === true;
 				root.identities = Array.isArray(data.identities) ? data.identities : [];
 				root.currentId = String(data.current || "");
+				root.vaultSeq = Number(data.vaultSeq) || 0;
 			} catch (error) {}
 		}
+	}
+
+	// ── the vault ─────────────────────────────────────────────────────────
+	// the last hand-over from the vault that was taken in
+	property int vaultSeq: 0
+
+	// identities changed on another device: { seq, changes: [core | { id, removed }] }
+	function takeIn(text) {
+		let data = null;
+		try {
+			data = JSON.parse(text);
+		} catch (error) {
+			return;
+		}
+		if (!data || !(Number(data.seq) > root.vaultSeq) || !Array.isArray(data.changes)) return;
+		let list = root.identities.slice();
+		for (const change of data.changes) {
+			const id = String(change?.id || "");
+			if (id === "" || root.creatingId === id) continue;
+			if (change.removed) {
+				list = list.filter(identity => identity.id !== id);
+				if (root.currentId === id) root.currentId = "";
+				continue;
+			}
+			const before = list.find(identity => identity.id === id);
+			const next = Object.assign({}, before ?? {}, change);
+			// what the mailbox and the number received stays, as long as they are the same
+			next.mail = change.mail ? Object.assign({ token: "", messages: [] }, before?.mail?.address === change.mail.address ? before.mail : {}, change.mail) : null;
+			next.phone = change.phone ? Object.assign({ messages: [] }, before?.phone?.number === change.phone.number ? before.phone : {}, change.phone) : null;
+			list = before ? list.map(identity => identity.id === id ? next : identity) : list.concat([next]);
+		}
+		root.identities = list.sort((a, b) => (b.created || 0) - (a.created || 0));
+		root.vaultSeq = Number(data.seq);
+		root.save();
+	}
+
+	FileView {
+		id: inbound
+
+		path: root.enabled ? Paths.stateFile("identities-in.json") : ""
+		printErrors: false
+		watchChanges: true
+		onFileChanged: reload()
+		onLoaded: root.takeIn(String(text() || ""))
 	}
 
 	Process {

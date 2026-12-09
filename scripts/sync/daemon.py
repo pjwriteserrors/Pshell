@@ -146,6 +146,11 @@ class Daemon:
         self.engines = engines(names, self.remote) if self.remote else {}
         self.status = {"pid": os.getpid(), "collections": {}, "online": False, "error": "" if self.remote else "no token in nas.json",
                        "started": time.time()}
+        # the saved identities ↔ the vault (identities_vault.py), not a collection of its own
+        self.identities = "identities" in names and self.remote is not None
+        self.bridge = None
+        self.identities_stamp = None
+        self.identities_retry = 0
         self.dirty = set()
         self.timers = {}
         self.stamps = {}
@@ -281,19 +286,58 @@ class Daemon:
         except Exception as error:  # noqa: BLE001 – another device may have been quicker
             log("vault:", repr(error))
 
+    def identities_round(self, force=False):
+        """identities.json ↔ the vault record `identities`, when it changed or once a minute."""
+        if not self.identities:
+            return
+        path = os.path.join(STATE, "identities.json")
+        try:
+            stamp = os.stat(path).st_mtime_ns
+        except OSError:
+            stamp = None
+        if not force and stamp == self.identities_stamp:
+            return
+        # not in the vault (yet), or it failed: asked again after a while, not every look
+        if self.bridge is None and time.time() < self.identities_retry:
+            return
+        try:
+            import identities_vault
+            if self.bridge is None:
+                self.bridge = identities_vault.from_daemon(self.remote, self.device, STATE)
+            if self.bridge is None:
+                self.identities_retry = time.time() + 600
+                self.status["identities"] = {"last": time.time(), "error": "not in the vault"}
+                return
+            result = self.bridge.round()
+            self.identities_stamp = stamp
+            if result.get("pushed") or result.get("incoming"):
+                log("identities", json.dumps(result))
+            self.status["identities"] = {"last": time.time(), "error": ""}
+        except Exception as error:  # noqa: BLE001 – the vault may be locked or pcore away
+            self.bridge = None
+            self.identities_retry = time.time() + 120
+            self.status["identities"] = {"last": time.time(), "error": str(error)[:200]}
+            log("identities:", repr(error))
+
+    async def watch_identities(self):
+        while self.identities:
+            await asyncio.to_thread(self.identities_round)
+            await asyncio.sleep(10)
+
     async def tick(self):
         while True:
             await asyncio.sleep(60)
             await self.run_rounds(list(self.engines))
             await asyncio.to_thread(self.maybe_rekey)
+            await asyncio.to_thread(self.identities_round, True)
 
     async def main(self):
         self.publish()
-        if not self.engines:
+        if not self.engines and not self.identities:
             log("nothing to do:", self.status["error"] or "no collections")
             return
         await self.run_rounds(list(self.engines))
-        await asyncio.gather(self.watch_files(), self.listen(), self.tick())
+        await asyncio.gather(self.watch_files(), self.listen(), self.tick(), self.watch_identities())
 
 
 def lock():

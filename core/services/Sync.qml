@@ -17,8 +17,11 @@ import Quickshell.Io
 // (dictionary.json, translations.json; docs/words-app.md) and the launcher's
 // AI chats with the default model for other apps (launcher-ai-state.json,
 // ai-default.json; docs/chat-app.md) and the music playlists and found songs
-// (~/Music/Playlists/*.m3u8, song.json; docs/music-app.md) in sync with every
-// other device of the member. It runs
+// (~/Music/Playlists/*.m3u8, song.json; docs/music-app.md) and what the
+// Messages panel shares with the Messages app (snoozed chats, drafts, notify
+// levels in mail-shared.json; customers.json) and the saved identities in the
+// vault (identities.json ↔ vault record `identities`; docs/messages-app.md)
+// in sync with every other device of the member. It runs
 // while the NAS is set up (its token is the device's core token) and one of
 // those plugins is on; it outlives a reload, like the NAS daemon. The
 // services keep reading and writing their files as before and watch them.
@@ -27,7 +30,7 @@ Singleton {
 
 	readonly property string daemon: `${Paths.scripts}/sync/daemon.py`
 	readonly property string python: `${Paths.data}/sync-venv/bin/python`
-	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : ""].filter(col => col !== "")
+	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : "", Plugins.on("messages") && Plugins.on("mail") ? "mail" : "", Plugins.on("messages") ? "customers" : "", Plugins.on("identities") ? "identities" : ""].filter(col => col !== "")
 	readonly property bool enabled: Plugins.on("nas") && root.collections.length > 0
 	// what the daemon last said ($XDG_RUNTIME_DIR/pshell/sync.json)
 	property var status: ({})

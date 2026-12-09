@@ -34,6 +34,10 @@ include(":apps:games")
 // Music: the NAS library, playlists through sync (`music`), own songs from
 // Rhymes, offline, lyrics, hand-over with the PCs, recognition (docs/music-app.md)
 include(":apps:music")
+// Messages: mail as chats from every mailbox through the PC's mail daemon, snooze,
+// drafts, notify levels and customers through sync (`mail`, `customers`), the mail
+// assistant, identities from the vault (docs/messages-app.md, docs/mockups/messages-app.html)
+include(":apps:messages")
 include(":apps:nas")
 include(":apps:remote")
 include(":apps:rhymes")

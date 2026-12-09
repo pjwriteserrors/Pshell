@@ -71,7 +71,6 @@ fun GameScreen(app: App, shell: Shell, nav: Nav, key: String) {
 			nav.sheet = Play(key, stream = true)
 		}
 	}
-	LaunchedEffect(game.key) { if (game.hero.isEmpty()) repo.ensureArt(game, "hero") }
 
 	Body({ repo.refresh() }) {
 		Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -123,10 +122,12 @@ fun guidesLine(game: Game): String {
 /** `.ghero`: the game's hero with its name and where it is. */
 @Composable
 private fun Hero(app: App, game: Game, version: Int) {
-	val model = remember(game.key, version) { app.repo.hero(game) }
+	val models = remember(game.key, game.thumb, version) { app.repo.heroes(game) }
+	var index by remember(models) { mutableStateOf(0) }
+	LaunchedEffect(game.key, index) { if (game.hero.isEmpty() || index > 0) app.repo.ensureArt(game, "hero") }
+	val model = models.getOrNull(index)
 	Box(Modifier.fillMaxWidth().height(200.dp).padding(bottom = 0.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(shades(game.name)))) {
-		if (game.header.isNotEmpty() && model != game.header) AsyncImage(game.header, null, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-		if (model != null) AsyncImage(model, null, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+		if (model != null) AsyncImage(model, null, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { index += 1 })
 		Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000))))
 		Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
 			Text(game.name, color = Color.White, style = Theme.text(24f, 700, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)

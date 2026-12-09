@@ -106,6 +106,9 @@ class Session(private val app: App) {
 	val wave = MutableStateFlow(Wave.Empty)
 	private val rows = mutableStateMapOf<String, Int>()
 	var loading by mutableStateOf(false)
+
+	/** why the last song asked for has no beat in the player ("" when it has one), by song */
+	val problems = mutableStateMapOf<String, String>()
 	private var waveOf = ""
 	private var current = ""
 
@@ -125,7 +128,9 @@ class Session(private val app: App) {
 	suspend fun prepare(song: Song): Boolean {
 		loading = true
 		try {
-			val path = app.repo.beat(song) ?: return false
+			val beat = app.repo.beat(song)
+			problems[song.id] = if (beat.path == null) beat.problem else ""
+			val path = beat.path ?: return false
 			val along = song.takes.filter { it.on }.mapNotNull { take -> app.repo.take(song, take)?.let { Along(it.path, take.start, take.gain.toFloat()) } }
 			withContext(Dispatchers.Main) {
 				val player = player

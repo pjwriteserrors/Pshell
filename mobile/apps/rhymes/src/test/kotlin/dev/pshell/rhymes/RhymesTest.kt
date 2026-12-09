@@ -3,6 +3,8 @@ package dev.pshell.rhymes
 import dev.pshell.rhymes.audio.Metronome
 import dev.pshell.rhymes.audio.TakeMath
 import dev.pshell.rhymes.data.B64
+import dev.pshell.rhymes.data.BeatWay
+import dev.pshell.rhymes.data.FileRef
 import dev.pshell.rhymes.data.Library
 import dev.pshell.rhymes.data.LineTime
 import dev.pshell.rhymes.data.Lyrics
@@ -180,5 +182,31 @@ class RhymesTest {
 		assertTrue(Metronome.accent(4, 4))
 		assertEquals(120.0, Metronome.tapped(listOf(0L, 500L, 1000L, 1500L))!!, 0.01)
 		assertNull(Metronome.tapped(listOf(0L, 500L)))
+	}
+
+	@Test
+	fun barAndBeatCounter() {
+		// 120 BPM from 0.5 s: a beat every half second, four to the bar
+		assertEquals("1.1", Metronome.counter(0.5, 120.0, 0.5, 4))
+		assertEquals("1.4", Metronome.counter(2.4, 120.0, 0.5, 4))
+		assertEquals("2.1", Metronome.counter(2.5, 120.0, 0.5, 4))
+		assertEquals("3.2", Metronome.counter(5.0, 120.0, 0.5, 4))
+		assertEquals("", Metronome.counter(0.2, 120.0, 0.5, 4))
+		assertEquals("", Metronome.counter(3.0, 0.0, 0.0, 4))
+	}
+
+	@Test
+	fun whereTheBeatComesFrom() {
+		// the record as the PCs wrote it while their NAS client was broken: a name and a size, no path on the NAS
+		val pending = FileRef("beat.mp3", "", 3255124)
+		val ready = FileRef("beat.mp3", "/Lyrics/.pshell/untitled/beat.mp3", 3255124)
+		assertEquals(BeatWay.Missing(BeatWay.NOT_ON_NAS), BeatWay.of(pending, null, null))
+		assertEquals(BeatWay.Here("beat.mp3"), BeatWay.of(pending, null, 3255124))
+		assertEquals(BeatWay.Nas("/Lyrics/.pshell/untitled/beat.mp3", "beat.mp3"), BeatWay.of(ready, null, null))
+		// a copy cut short is fetched again
+		assertEquals(BeatWay.Nas("/Lyrics/.pshell/untitled/beat.mp3", "beat.mp3"), BeatWay.of(ready, null, 1000))
+		// a day without a kept beat: its video through core
+		assertEquals(BeatWay.Stream("-nqQNqtwDUU"), BeatWay.of(null, "-nqQNqtwDUU", null))
+		assertEquals(BeatWay.Missing(BeatWay.NO_BEAT), BeatWay.of(null, "", null))
 	}
 }

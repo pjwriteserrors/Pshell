@@ -6,8 +6,9 @@ import Quickshell.Io
 
 // Customers: people put together under a name, to keep the Messages panel
 // to the chats with them. Each mailbox has its own; outside the mailbox of
-// work they are called groups. They exist only here (customers.json); no
-// provider knows about them.
+// work they are called groups. No provider knows about them: customers.json,
+// shared with the other devices and the Messages app through the sync
+// collection `customers` (the sync daemon writes the file, this takes it in).
 Singleton {
 	id: root
 
@@ -89,6 +90,8 @@ Singleton {
 
 		path: Plugins.on("messages") ? Paths.stateFile("customers.json") : ""
 		printErrors: false
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: root.load(text())
 	}
 }

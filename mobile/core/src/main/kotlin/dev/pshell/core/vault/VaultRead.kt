@@ -89,7 +89,11 @@ class VaultRead(private val core: Core) {
 		 * The vault records a feature app may read, by its package: an app
 		 * reads only what is named here.
 		 */
-		val SECRETS = mapOf("dev.pshell.work" to setOf("teamwork"))
+		val SECRETS = mapOf(
+			"dev.pshell.work" to setOf("teamwork"),
+			// the saved identities (scripts/sync/identities_vault.py), read by Messages
+			"dev.pshell.messages" to setOf("identities"),
+		)
 
 		fun allowedSecret(packages: Array<String>?, id: String): Boolean = packages.orEmpty().any { SECRETS[it]?.contains(id) == true }
 	}

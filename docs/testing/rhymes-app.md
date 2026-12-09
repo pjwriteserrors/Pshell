@@ -23,6 +23,11 @@ Vorher: Shell neu geladen (Sync mit `--col rhymes`), Phone-Daemon neu gestartet.
 - [ ] Reimleiste über der Tastatur passt zu den Wörtern vor dem Cursor
 - [ ] Antippen fügt ein, gedrückt halten öffnet „Rhymes & words“
 - [ ] Yours zeigt Phrasen aus eigenen Songs/Ideen
+- [ ] Song mit Beat: Leiste über der Reimleiste (Play, Zeit, Verlauf, Takt.Schlag, Loop); Play lädt den Beat und spielt
+- [ ] Beim Tippen spielt der Beat weiter, Tastatur auf/zu unterbricht nichts
+- [ ] Verlauf antippen springt; Loop-Knopf: gespeicherter Loop bzw. der Abschnitt der Cursor-Zeile, läuft in Schleife
+- [ ] Takt.Schlag zählt mit (BPM gesetzt), stimmt mit dem Desktop überein
+- [ ] Tagesbeat (d:…): Leiste spielt den gestreamten Beat
 - [ ] Words: „Get the thesaurus“ lädt, danach Synonyme, reimende zuerst
 - [ ] Undo nimmt die letzte Pause zurück
 - [ ] Menü: Keep a version → am Laptop in Versions; Versions → Wiederherstellen
@@ -30,7 +35,9 @@ Vorher: Shell neu geladen (Sync mit `--col rhymes`), Phone-Daemon neu gestartet.
 - [ ] Zeit links antippen öffnet Beat, gedrückt halten löscht sie
 
 ## 3. Beat
-- [ ] Beat lädt von der NAS (Song mit Beat vom Laptop), Wellenform mit Takten
+- [ ] Am PC mit den Beats (iseeu) nach dem Neustart des Sync-Dienstes: `/Lyrics/.pshell/<song>/beat.mp3` auf der NAS, im Datensatz `beat.nas` nicht mehr leer
+- [ ] Beat lädt von der NAS (Song mit Beat vom PC), Wellenform mit Takten
+- [ ] Beat noch nicht auf der NAS: „Beat not on the NAS yet“ statt leerer Welle (kein fremder Beat)
 - [ ] Antippen springt, Stop springt zurück dorthin
 - [ ] Gedrückt halten und ziehen: Loop, läuft in Schleife
 - [ ] BPM-Kachel mehrfach tippen: Tempo stimmt ungefähr, am Laptop sichtbar

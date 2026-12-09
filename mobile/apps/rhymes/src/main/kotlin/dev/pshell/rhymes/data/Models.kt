@@ -26,6 +26,28 @@ data class FileRef(val name: String, val nas: String, val size: Long) {
 	}
 }
 
+/** Where a song's beat comes from: the file here, the NAS, a day's video, or why there is none. */
+sealed interface BeatWay {
+	data class Here(val name: String) : BeatWay
+	data class Nas(val path: String, val name: String) : BeatWay
+	data class Stream(val video: String) : BeatWay
+	data class Missing(val why: String) : BeatWay
+
+	companion object {
+		/** [have] the length of the copy here (null: none). A beat the PC has not put on the NAS yet has `nas` "". */
+		fun of(beat: FileRef?, video: String?, have: Long?): BeatWay = when {
+			beat != null && have != null && (beat.size <= 0 || have == beat.size) -> Here(beat.name)
+			beat != null && beat.ready -> Nas(beat.nas, beat.name)
+			beat != null -> Missing(NOT_ON_NAS)
+			!video.isNullOrEmpty() -> Stream(video)
+			else -> Missing(NO_BEAT)
+		}
+
+		const val NOT_ON_NAS = "Beat not on the NAS yet"
+		const val NO_BEAT = "No beat"
+	}
+}
+
 /** A take (a clip of the desktop's studio): where it starts in the beat, how long, on or off. */
 data class Take(
 	val file: String, val name: String, val start: Double, val length: Double, val line: Int, val on: Boolean, val gain: Double,

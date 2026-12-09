@@ -19,6 +19,8 @@ as before and watch them.
 | `words` | `~/.local/state/pshell/dictionary.json` (`history`), `translations.json` | `d:<hash>` {kind, word, lang, gloss, at}, `t:<hash>` {kind, text, result, source, target, at}; the newest 100 of each (docs/words-app.md) | – | `dictionary` or `translate` |
 | `music` | `~/Music/Playlists/*.m3u8` (`PSHELL_PLAYLISTS_DIR`), `song.json` | `p:<id>` {kind, name, songs: [NAS paths], updated}, `f:<hash>` {kind, title, artist, album, cover, at, where, path} (docs/music-app.md) | – | `music` or `song-detection` |
 | `chats` | `~/.local/state/pshell/launcher-ai-state.json` (`chats`), `ai-default.json` | `c:<chat>` {kind, title, provider, model, pc, thinking, short, created, updated}, `m:<chat>:<message>` {kind, chat, seq, role, content, thinking, provider, model, at, attachments}, `default` {provider, model, pc, fbProvider, fbModel, fbPc, at}; an answer still coming and pictures stay local (docs/chat-app.md) | – | `chat` |
+| `mail` | `~/.local/state/pshell/mail-shared.json` (Mail.qml) | `z:<hash>` {kind: snooze, chat, until}, `d:<hash>` {kind: draft, key, account, to, cc, bcc, subject, text, html, at}, `n:<hash>` {kind: notify, account, level}; hash = sha1 of chat/key/mailbox, 20 hex; attached files stay on their PC (docs/messages-app.md) | – | `messages` and `mail` |
+| `customers` | `~/.local/state/pshell/customers.json` (Customers.qml) | `c:<id>` {id, name, account, people, declined} (docs/messages-app.md) | – | `messages` |
 
 - **Runs** while `nas` is on (its token in nas.json is the device's core
   token) and one of the plugins above: `core/services/Sync.qml` starts it,
@@ -91,6 +93,17 @@ or the minute's tick) makes the new key and encrypts everything again. Tests:
 Asking on the PC whether a new device may in (instead of `approve` by hand)
 comes with the base app's UI, mockup first.
 
+- **Identities** (`--col identities`, plugin `identities`; not a collection):
+  `identities_vault.py` puts the saved identities of identities.json into the
+  vault record `identities`, a field `i_<id>` each; the first round on a PC
+  moves what it has (an identity the vault holds already stays as the vault
+  has it). What changed elsewhere goes to `identities-in.json` ({seq,
+  changes}) for Identities.qml, which acknowledges it (`vaultSeq` in
+  identities.json); until then the PC's file is not compared. Checked when
+  identities.json changes and every minute; a PC not in the vault is asked
+  again every 10 minutes. The Messages app reads the record through netcore
+  (`secret("identities")`). Tests: `scripts/sync/test_identities_vault.py`.
+
 - **Rhymes**: the library (`~/Music/Lyrics`) on every device and the phone;
   sound files through the NAS (`/Lyrics/.pshell/<folder>/…`, up to 200 MB),
   fetched on the others into the song's folder (a failed download is tried
@@ -120,6 +133,14 @@ comes with the base app's UI, mockup first.
   after the round began is left alone. The record `default` becomes `ai-default.json`, which
   `AiActions.qml`, `todos/classify.py` and `messages/assist.py` follow. Tests:
   `scripts/sync/test_chats.py`.
+
+- **Mail**: Mail.qml keeps snoozed chats, drafts and the notify levels in
+  mail-shared.json (the account it shows and the outbox stay in
+  mail-kept.json, which held all of it before and is taken over once) and
+  takes the file in when it changes. A draft written on the phone comes as
+  text and is written as the panel's HTML; one written on the PC goes as its
+  HTML and its text. Customers: customers.json keeps the panel's order, a new
+  one goes last; addresses are lower case. Tests: `scripts/sync/test_mail.py`.
 
 - **Music**: playlists are `.m3u8` files of songs below the NAS mount, so the
   desktop player opens them as they are; `#PSHELL:<id>` in the file keeps the

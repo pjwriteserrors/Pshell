@@ -160,11 +160,25 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 		}
 	}
 
-	/** The cover to show: Steam's, else the PC's own; with a header behind it when there is one. */
-	fun cover(game: Game): Any? = game.cover.ifEmpty { null } ?: artFile(game, "cover").takeIf { it.exists() }
+	private val thumbs = ConcurrentHashMap<String, ByteArray>()
 
-	fun hero(game: Game): Any? = game.hero.ifEmpty { null } ?: artFile(game, "hero").takeIf { it.exists() } ?: game.header.ifEmpty { null }
-		?: artFile(game, "header").takeIf { it.exists() } ?: cover(game)
+	/**
+	 * What the image loader gets for [pics], in order: addresses as they are,
+	 * the PC's own pictures that are here already (ensureArt fetches them),
+	 * the record's small cover.
+	 */
+	fun models(game: Game, pics: List<Pic>): List<Any> = pics.mapNotNull { pic ->
+		when (pic) {
+			is Pic.Url -> pic.url
+			is Pic.Own -> artFile(game, pic.kind).takeIf { it.exists() }
+			Pic.Thumb -> thumbs[game.key + game.thumb.length]
+				?: Pictures.thumb(game.thumb)?.also { thumbs[game.key + game.thumb.length] = it }
+		}
+	}
+
+	fun covers(game: Game) = models(game, Pictures.cover(game))
+
+	fun heroes(game: Game) = models(game, Pictures.hero(game))
 
 	// ── playing ────────────────────────────────────────────────────────────
 	/** The game started on its PC (the daemon's `games launch`); throws LinkError. */

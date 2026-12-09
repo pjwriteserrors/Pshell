@@ -63,22 +63,24 @@ fun shades(key: String): List<Color> {
 
 /**
  * `.cv`: a game's cover – Steam's, else the PC's own (fetched once through
- * the link), else its name on colours of its own. The header lies under it
- * for a game whose tall cover Steam's CDN does not have.
+ * the link), the record's small one, the header (Pictures.cover: the next
+ * when one fails), else its name on colours of its own.
  */
 @Composable
 fun Cover(app: App, game: Game, modifier: Modifier, radius: Dp = 14.dp, name: Boolean = true, overlay: @Composable BoxScope.() -> Unit = {}) {
 	val version by app.repo.art.collectAsState()
-	LaunchedEffect(game.key, game.cover) { if (game.cover.isEmpty()) app.repo.ensureArt(game, "cover") }
-	val model = remember(game.key, game.cover, version) { app.repo.cover(game) }
-	var shown by remember(model) { mutableStateOf(false) }
+	val models = remember(game.key, game.cover, game.thumb, version) { app.repo.covers(game) }
+	var index by remember(models) { mutableStateOf(0) }
+	var shown by remember(models) { mutableStateOf(false) }
+	// no public cover, or it failed: the PC's own one while it is linked
+	LaunchedEffect(game.key, game.cover, index) { if (game.cover.isEmpty() || index > 0) app.repo.ensureArt(game, "cover") }
+	val model = models.getOrNull(index)
 	Box(modifier.clip(RoundedCornerShape(radius)).background(Brush.linearGradient(shades(game.name)))) {
-		if (game.header.isNotEmpty()) AsyncImage(game.header, null, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
 		if (model != null) AsyncImage(
 			model, game.name, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-			onSuccess = { shown = true }, onError = { shown = false },
+			onSuccess = { shown = true }, onError = { shown = false; index += 1 },
 		)
-		if (name && !shown && game.header.isEmpty()) Text(
+		if (name && !shown) Text(
 			game.name, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 7.dp), color = Color.White,
 			style = Theme.text(11f, 700).copy(shadow = Shadow(Color(0xB3000000), blurRadius = 8f), lineHeight = 13.sp), maxLines = 3, overflow = TextOverflow.Ellipsis,
 		)

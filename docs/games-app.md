@@ -29,10 +29,17 @@ Moonlight (ShortcutTrampoline, AppName "Desktop") ◀── `:lib:stream` hand-o
    - `pc:<host>`: `{name, kind: pc|laptop, at, steam, partydeck, count}`;
    - `g:<host>:<game id>`: `{pc, id, name, kind, runner, appid, cover, hero, header, art, playtime
      (min), last, week (min), installed, coop, favorite, hidden, genres, sessions, guides}`.
-   Pictures are no bytes: `cover`/`hero`/`header` are Steam's public CDN addresses
-   (`store_item_assets/steam/apps/<appid>/library_600x900.jpg` …) for a game with a store app whose
-   picture was not changed by hand; `art` lists the kinds the PC has of its own (custom art,
-   SteamGridDB), which the phone fetches through the link (`games art`) and keeps in its files.
+   Pictures: `cover`/`hero`/`header` are the public addresses Steam's store gives for a game with a
+   store app whose picture was not changed by hand (`IStoreBrowseService/GetItems` with assets: newer
+   apps keep them in hashed folders, `store_item_assets/steam/apps/<appid>/<hash>/library_600x900.jpg`,
+   so the old fixed names answer 404 for them; the 1x sizes, a cover ~60 KB). Kept a week per app in
+   `~/.cache/pshell/games/public-art.json`; an app the store does not know gets none; while the store
+   cannot be asked the old fixed names stand in (not kept). `games.py list` does not wait for the store:
+   it writes with what is kept and a new export in the background asks. `art` lists the kinds the PC
+   has of its own (custom art, SteamGridDB), which the phone fetches through the link (`games art`) and
+   keeps in its files. A game without a public cover carries `thumb`: its own cover (else header,
+   hero) as a 200×300 JPEG in base64 (≤ 20 000 characters, Pillow; kept in
+   `~/.cache/pshell/games/thumbs/`), so its cover shows while the PC is off.
    `sessions`: the last 60 days (≤ 80) from `game-sessions.json` as `[from, to, via]`, `via` the phone a
    start was streamed to (`games.py streamed <id> <device>` keeps `[at, device]` in
    `game-streamed.json`, a session with such a mark from 10 min before its start counts as streamed).
@@ -54,7 +61,9 @@ Moonlight (ShortcutTrampoline, AppName "Desktop") ◀── `:lib:stream` hand-o
 - **Library** (screen 1): the PCs with games as chips (monitor/laptop), *Continue* with the game played
   last (Play opens the play sheet), filters All · n, Recent (30 days), Co-op (Steam's store says how it
   is played together), Steam, Other; the covers three a row with the play time and *RUNNING* for what
-  runs on that PC. Search by the magnifier. Pull to refresh asks the linked PCs again (`fresh`).
+  runs on that PC. A cover takes the first of its ways that loads (`Pictures.cover`): Steam's address,
+  the PC's own (fetched through the link once one failed or there is no address), the record's
+  `thumb`, the header; else the name on colours of its own. The hero likewise (`Pictures.hero`). Search by the magnifier. Pull to refresh asks the linked PCs again (`fresh`).
 - **Game** (screen 2): the hero with name, how it starts and the PC; *Play here* and *On PC*; played,
   this week (from the sessions), last; *Party* (co-op online/LAN and PartyDeck on the PC) and *Guides*
   (the kept tabs, opened in the phone's browser); the sessions with where they were played. The menu:

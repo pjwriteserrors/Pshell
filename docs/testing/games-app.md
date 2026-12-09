@@ -13,7 +13,10 @@ Vorher: pcore neu deployt (gamedeals.py), auf dem PC Shell neu geladen
 - [ ] Am PC `scripts/games.py export` (oder Spiele-Bibliothek öffnen): `~/.local/state/pshell/games/phone.json` entsteht
 - [ ] Nach ~1 Minute: Spiele des PCs erscheinen in der App (auch mit WLAN aus am Handy und PC aus, nach dem ersten Laden)
 - [ ] PC-Chips: iseeu (Monitor) und cogi (Laptop), Wechsel zeigt die Spiele des anderen PCs
-- [ ] Cover: Steam-Spiele mit Cover, Nicht-Steam-Spiele mit eigenem Bild (PC muss verbunden sein), sonst Name auf Farbe
+- [ ] Cover: alle Steam-Spiele mit Cover, auch neue (z. B. PEAK, WE'RE ALL IN!, Chef Knight, Pack Ripper Demo: Steams Adressen mit Hash-Ordner)
+- [ ] Nicht-Steam-Spiele (Disco Elysium, Dice Vaders, Divinity, The Jackbox Party Pack) zeigen ihr Cover auch mit PC aus (kleines Bild aus dem Datensatz), scharf sobald der PC verbunden ist
+- [ ] Am PC: `jq '.records[] | select(.cover == "") | {name, thumb: (.thumb | length)}' ~/.local/state/pshell/games/phone.json` – jedes Spiel ohne Cover-Adresse hat ein `thumb` (≤ 20000 Zeichen)
+- [ ] Kein „Legacy Steam Runtime“ mehr in der Bibliothek
 - [ ] „Continue“ zeigt das zuletzt gespielte Spiel mit „vor … · Stunden“
 - [ ] Filter All · n, Recent, Co-op, Steam, Other filtern richtig
 - [ ] Lupe: Suche filtert nach Namen
@@ -21,7 +24,7 @@ Vorher: pcore neu deployt (gamedeals.py), auf dem PC Shell neu geladen
 - [ ] Runterziehen lädt neu
 
 ## 2. Spiel
-- [ ] Antippen öffnet die Seite mit Hero, Name, „Steam · iseeu“
+- [ ] Antippen öffnet die Seite mit Hero, Name, „Steam · iseeu“; fehlt Steams Hero, steht dort der Header bzw. das Cover
 - [ ] Fakten: Spielzeit, diese Woche, zuletzt stimmen ungefähr mit dem PC überein
 - [ ] Sessions: Liste mit Zeiten, „on iseeu“ bzw. „streamed to <Handy>“
 - [ ] Party-Zeile nur bei Koop-Spielen und installiertem PartyDeck

@@ -566,7 +566,27 @@ Mails, Verlauf je Kunde), erkannte Sendungsnummern → Kalender-App.
 
 Widgets: Ungelesen, letzte Chats.
 
-Entwurf: `docs/mockups/messages-app.html` (wartet auf Freigabe).
+Entwurf: `docs/mockups/messages-app.html` (freigegeben 2026-12-09).
+
+Gebaut 2026-12-09 als `:apps:messages` (`dev.pshell.messages`, docs/messages-app.md,
+Testliste docs/testing/messages-app.md), alle neun Screens des Entwurfs. Mail
+kommt weiter vom Mail-Daemon des PCs (Topic `messages`, erweitert um Ordner,
+Wichtig, Kunde, Snooze-Zeit, Archiv, Aliasse, Assistent und Anhang als Blob);
+ohne PC zeigt die App den zuletzt gesehenen Stand (Chats und die letzten 40
+geöffneten Verläufe auf dem Handy, nicht auf pcore: die Postfächer sind das
+Zuhause der Mails). Über pcore-Sync: Snooze, Entwürfe und
+Benachrichtigungsstufe je Postfach (Sammlung `mail`, Adapter `MailShared`,
+`mail-shared.json`), Kunden (`customers`, `customers.json`). „Wichtig“
+entscheidet `scripts/messages/importance.py` (Kunde, hohe Wichtigkeit oder
+direkt an mich, nicht automatisch, kein Newsletter, nicht Outlooks „Sonstige“);
+die Stufe gilt auch für die Toasts am PC. Mail-Assistent auf dem PC: ganze Mail
+oder nur Anrede/Schluss, Zusammenfassen, Fast (kleinstes Ollama-Modell) / Good
+(KI-Standard), Modell wird angezeigt. Identitäten aus dem Tresor (Datensatz
+`identities`, einmalige Migration und Abgleich `identities_vault.py` im
+Sync-Daemon, netcore darf `dev.pshell.messages` → `identities`), Codes und
+„neu“ über den PC. Sendungsnummern → `POST /api/watches` → Kalender-App.
+Offen: Anhang vom Handy senden, eigene Ordner außer Posteingang/Gesendet/Archiv,
+Outlook-Aliasse als Absender.
 
 ### 9. Arbeit
 
@@ -1107,7 +1127,23 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
    `files/`, Container-Neustart), Shell-Reload (`MediaTopic.qml`, Sync mit
    `--col music`), damit Neustart des Sync-Daemons; kein pcore-Deploy, kein
    Neustart des Phone-Daemons, netcore unverändert. Offen: siehe Abschnitt 4.
-   Danach: Nachrichten, Dateien, System, Uhr.
+   Nachrichten (Entwurf `docs/mockups/messages-app.html`, freigegeben
+   2026-12-09; WhatsApp nicht dabei): Native App `:apps:messages`
+   (`dev.pshell.messages`) gebaut 2026-12-09 (docs/messages-app.md, Testliste
+   docs/testing/messages-app.md): Mail als Chats aller Postfächer über den
+   Mail-Daemon des PCs, ohne PC der zuletzt gesehene Stand; Snooze, Entwürfe
+   und Benachrichtigungsstufe (Wichtig/Alle/Nie, `importance.py`) als
+   Sync-Sammlung `mail`, Kunden als `customers`; Ordner, Mail-Assistent
+   (ganz/Anrede-Schluss, Zusammenfassen, Fast/Good mit KI-Standard),
+   Newsletter, Identitäten aus dem Tresor (Migration im Sync-Daemon),
+   Sendungsnummern → Kalender, Anhänge, Absender-Wahl, zwei Widgets.
+   Braucht Shell-Reload (`Mail.qml`, `Customers.qml`, `Identities.qml`,
+   `MessagesTopic.qml`, Sync mit `--col mail --col customers --col
+   identities`), damit Neustart des Sync-Daemons; Mail-Daemon startet mit dem
+   Reload neu (Wichtig, Ordner, Archiv, Alias); `assist.py` wirkt sofort; neue
+   netcore-APK (Tresor-Freigabe); kein pcore-Deploy, kein Neustart des
+   Phone-Daemons. Offen: siehe Abschnitt 8.
+   Danach: Dateien, System, Uhr.
 10. Restliche Domänen auf Sync umstellen, alte JSON-Dateien und die
    NAS-`kv`-Namensräume entfernen.
 11. Danach, als Randnotiz: Spotify in Musik und eigenes Smart Shuffle.

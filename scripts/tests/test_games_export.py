@@ -62,6 +62,7 @@ class Export(unittest.TestCase):
 
     def test_written_atomically_with_host(self):
         with mock.patch.object(games, "collect", return_value=library()), \
+                mock.patch.object(games, "store_items", return_value=None), \
                 mock.patch.object(games.host, "hostname", return_value="iseeu.lan"), \
                 mock.patch.object(games.host, "profile_name", return_value="pc"):
             games.write_export()
@@ -69,6 +70,79 @@ class Export(unittest.TestCase):
         self.assertEqual(data["host"], "iseeu")
         self.assertIn("g:iseeu:steam:1245620", data["records"])
         self.assertEqual([p.name for p in games.EXPORT.parent.iterdir()], ["phone.json"])
+
+    def test_public_addresses_and_thumb(self):
+        """Steam's own addresses (hashed folders of newer apps) as public_art
+        found them; a game without a public cover carries a small one."""
+        public = {"1245620": {"cover": games.ASSETS + "steam/apps/1245620/abc/library_600x900.jpg?t=1", "hero": "", "header": "h"}}
+        made = []
+
+        def thumb(path):
+            made.append(path)
+            return "QUJD"
+        records = games.export_records(library(), {}, [], {}, "iseeu", "pc", NOW, kept={}, public=public, thumb=thumb)
+        elden = records["g:iseeu:steam:1245620"]
+        self.assertEqual((elden["cover"], elden["hero"], elden["header"]), (public["1245620"]["cover"], "", "h"))
+        self.assertNotIn("thumb", elden)
+        self.assertEqual(records["g:iseeu:custom:ab12"]["thumb"], "QUJD")
+        self.assertEqual(made, ["/c/cover.jpg"])
+        # a store app the store does not know: no address, the thumb instead
+        unknown = {"id": "steam:4690330", "kind": "steam", "appid": "4690330", "name": "Gone", "art": {"header": "/g/header.jpg"}}
+        records = games.export_records({"games": [unknown]}, {}, [], {}, "iseeu", "pc", NOW, kept={},
+                                       public={"4690330": {"cover": "", "hero": "", "header": ""}}, thumb=thumb)
+        self.assertEqual((records["g:iseeu:steam:4690330"]["cover"], records["g:iseeu:steam:4690330"]["thumb"]), ("", "QUJD"))
+
+    def test_public_art_asks_the_store_once_a_week(self):
+        games.PUBLIC_ART.unlink(missing_ok=True)
+        assets = {"asset_url_format": "steam/apps/3527290/${FILENAME}?t=9", "library_capsule": "aa/library_600x900.jpg",
+                  "library_capsule_2x": "aa/library_600x900_2x.jpg", "library_hero_2x": "bb/library_hero_2x.jpg", "header": "cc/header.jpg"}
+        asked = []
+
+        def items(appids):
+            asked.append(list(appids))
+            return {"3527290": assets}
+        found = games.public_art(["3527290", "4690330", ""], now=NOW, items=items)
+        self.assertEqual(found["3527290"], {"cover": games.ASSETS + "steam/apps/3527290/aa/library_600x900.jpg?t=9",
+                                            "hero": games.ASSETS + "steam/apps/3527290/bb/library_hero_2x.jpg?t=9",
+                                            "header": games.ASSETS + "steam/apps/3527290/cc/header.jpg?t=9"})
+        self.assertEqual(found["4690330"], {"cover": "", "hero": "", "header": ""})
+        self.assertEqual(asked, [["3527290", "4690330"]])
+        games.public_art(["3527290"], now=NOW + 86400, items=items)
+        self.assertEqual(len(asked), 1)
+        games.public_art(["3527290"], now=NOW + 8 * 86400, items=items)
+        self.assertEqual(asked[-1], ["3527290"])
+
+    def test_list_does_not_wait_for_the_store(self):
+        games.PUBLIC_ART.unlink(missing_ok=True)
+        with mock.patch.object(games, "store_items", side_effect=AssertionError("asked")), \
+                mock.patch.object(games, "export_later") as later, \
+                mock.patch.object(games.host, "hostname", return_value="iseeu"), \
+                mock.patch.object(games.host, "profile_name", return_value="pc"):
+            games.write_export(library(), ask=False)
+        later.assert_called_once()
+        self.assertEqual(json.loads(games.EXPORT.read_text())["records"]["g:iseeu:steam:1245620"]["cover"], games.cdn_art("1245620")["cover"])
+
+    def test_public_art_without_the_store(self):
+        games.PUBLIC_ART.unlink(missing_ok=True)
+        found = games.public_art(["1245620"], now=NOW, items=lambda appids: None)
+        self.assertEqual(found["1245620"], games.cdn_art("1245620"))
+        self.assertFalse(games.PUBLIC_ART.exists())
+
+    def test_thumb(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("no Pillow")
+        import base64
+        import io
+        path = Path(TEMP) / "wide.png"
+        Image.effect_noise((1920, 620), 80).convert("RGB").save(path)
+        text = games.thumb_of(str(path))
+        self.assertTrue(0 < len(text) <= games.THUMB_MAX)
+        image = Image.open(io.BytesIO(base64.b64decode(text)))
+        self.assertEqual((image.format, image.size), ("JPEG", games.THUMB_SIZE))
+        self.assertEqual(games.thumb_of(str(path)), text)
+        self.assertEqual(games.thumb_of(str(Path(TEMP) / "none.png")), "")
 
     def test_streamed_marks(self):
         with mock.patch("sys.stdout"):

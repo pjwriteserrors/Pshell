@@ -88,6 +88,12 @@ Files dropped elsewhere (a take deleted on the phone) stay on the PCs' disks; on
 - **Sound**: beats, takes and mixdowns are fetched from the NAS into `files/sound/<folder>/` (the NAS
   as the NAS app reaches it: the device token, else a NAS token from a PC). A day's beat is streamed
   through core (`/api/streams/play?video=`). The wave is decoded on the phone (`audio/Peaks.kt`, cached).
+  Where a beat comes from is `BeatWay.of` (the copy here, the NAS, the day's video); a beat whose `nas`
+  is still `""` says "Beat not on the NAS yet" on the Beat screen and in the editor's bar instead of
+  showing the beat loaded before. (Until 2026-12-09 the PCs' `adapters.nas_client` asked for
+  `client.Client`, which scripts/nas/client.py does not have – it is `client.Nas` –, so no sound file of
+  Rhymes or Shelves ever reached the NAS and every beat stayed `nas: ""`; a PC uploads them at its sync
+  daemon's next round after the fix.)
 - **Rhymes**: `engine/` is `scripts/rhymes/engine.py` and `phonetics.py` in Kotlin (tests against fixtures
   made by the Python engine, `scripts/rhymes/make_fixtures.py`). The dictionary `assets/rhymes/dict.bin`
   is made at build time (`dict.gradle.kts`) from the PC's `cmudict.dict` and usage list (else downloaded);
@@ -107,7 +113,11 @@ Files dropped elsewhere (a take deleted on the phone) stay on the PCs' disks; on
    right the scheme letter in its rhyme's colour (a ring: the same word ends another line) and the
    syllables; rhyming words underlined; headings in capitals with "2×" when a section comes back. Over the
    keyboard the rhyme bar (M multi, P perfect, N near, Y yours) for the words before the cursor: tap puts
-   it in, hold opens all of them. Top: undo, Beat, menu (Rap along, Takes, Keep a version, Versions,
+   it in, hold opens all of them. Over it, for a song with a beat (or a day), the beat bar as on the
+   desktop (`BeatStrip`): play/pause (the beat is loaded at the first play), the time, where it is (tap:
+   there; the loop shaded), bar.beat from the tempo, the loop (the song's, else the section of the
+   cursor's line). It keeps playing while typing. Not in the approved mockup (screen 2 has no player):
+   kept to one slim row. Top: undo, Beat, menu (Rap along, Takes, Keep a version, Versions,
    Rename, Delete); tap the title to rename.
 3. **Rhymes & words**: the words, their sounds and syllables; Multi, Perfect, Near, Yours; Words:
    synonyms (rhyming with the line above first) and words used again and again.

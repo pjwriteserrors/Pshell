@@ -219,6 +219,7 @@ fun SheetScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 			}
 			Box(Modifier.height(120.dp))
 		}
+		if (song.beat != null || song.day != null) BeatStrip(app, song, cursorRow)
 		if (keyboard && focused) RhymeBar(barItems(around.first, around.second), onPick = ::insert, onMore = { if (before.isNotEmpty()) sheetFor = before })
 	}
 

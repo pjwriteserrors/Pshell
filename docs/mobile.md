@@ -359,6 +359,17 @@ the same eight seconds in the outbox (undo, send now). An attachment asked
 for comes as a file (`Mail.attachmentPath` → `fileReady`). Incoming mails
 reach the phone as the shell's notifications do (mirroring).
 
+**Messages app.** The Messages app (`dev.pshell.messages`,
+docs/messages-app.md) reads the same topic through the base app, with what
+was added for it: each mailbox's addresses and notify level, each chat's
+folders, importance, customer and snooze time, the archived chats; calls
+`assist`/`summarize` (the mail assistant writes for the phone and answers
+with the text and the model), `attachmentFile` (an attachment as a
+`/blob/…`), `send` with `from` (an alias). Snooze, drafts, notify levels and
+customers go through pcore's sync (`mail`, `customers`), identities come
+from the vault; the topics `identities` and `newsletters` are used as they
+are.
+
 **Days.** `tracking` is the day board of `Tracking.qml`; the day it shows is
 the shell's too. Entries are addressed by project and description, as
 `qtrack-local` does.
