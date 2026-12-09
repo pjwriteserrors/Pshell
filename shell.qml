@@ -96,4 +96,7 @@ ShellRoot {
 	// and the phone's view (core/services/CanvasRule.qml, CanvasStore.qml)
 	readonly property bool canvasRule: CanvasRule.available
 	readonly property bool canvasStore: CanvasStore.available
+	// the smart home's scenes and notices: what this PC plays, its lighting
+	// mode, a scene's lighting for it (core/services/HomeActivity.qml)
+	readonly property bool homeActivity: HomeActivity.enabled
 }

@@ -5,7 +5,9 @@ import qs.core.services
 
 // media: the player the shell picked, and the others to pick from. The
 // position is sent as an anchor (position at a time), so a playing track
-// costs no message per second; the phone counts on by itself.
+// costs no message per second; the phone counts on by itself. A song of the
+// shell's own player from the NAS mount carries its NAS path (`nas`), and
+// `playNas` plays a NAS song here (the Music app's hand-over, docs/music-app.md).
 Topic {
 	id: topic
 
@@ -21,8 +23,14 @@ Topic {
 		topic.anchor = { position: Media.position, at: Date.now() };
 	}
 
+	// the shell's own player (Music) plays a song of the NAS mount: its NAS
+	// path, so the Music app on the phone knows the song and takes it over
+	readonly property bool ownPlayer: String(Media.player?.dbusName ?? "").includes("pshell_music")
+	readonly property string nasPath: topic.ownPlayer && Music.current && Plugins.on("nas") ? Nas.nasPathOf(Music.path) : ""
+
 	data: topic.wanted ? ({
 		has: Media.hasPlayer,
+		nas: topic.nasPath,
 		playing: Media.playing,
 		title: Media.title,
 		artist: Media.artist,
@@ -36,7 +44,7 @@ Topic {
 		canNext: Media.player?.canGoNext ?? false,
 		canPrevious: Media.player?.canGoPrevious ?? false,
 		canControl: Media.player?.canControl ?? false,
-		canHandoff: /^https?:/.test(String(Media.player?.metadata?.["xesam:url"] ?? "")),
+		canHandoff: topic.nasPath !== "" || /^https?:/.test(String(Media.player?.metadata?.["xesam:url"] ?? "")),
 		player: Media.player?.identity ?? "",
 		players: Media.players.map(player => ({
 			name: player.identity || player.dbusName,
@@ -91,14 +99,32 @@ Topic {
 			else if (args.ratio !== undefined) Media.seek(Number(args.ratio));
 			topic.mark();
 			return {};
-		// what plays here continues on the phone: where it is, and it stops here
+		// what plays here continues on the phone: where it is, and it stops here.
+		// The shell's own player names the song and the queue as NAS paths (the Music app)
 		case "handoff": {
 			if (!topic.link.allowed("handoff")) throw new Error("Hand-off is off");
+			if (topic.nasPath !== "") {
+				const queue = Music.queue.map(path => Nas.nasPathOf(path));
+				const position = Music.positionNow();
+				Music.pause();
+				return { nas: topic.nasPath, position: position, queue: queue.filter(path => path !== ""), index: Math.max(0, queue.filter(path => path !== "").indexOf(topic.nasPath)), title: Media.title, headset: topic.link.releaseHeadset() };
+			}
 			const url = String(player?.metadata?.["xesam:url"] ?? "");
 			if (!/^https?:/.test(url)) throw new Error("The player does not say what it plays");
 			const position = Math.floor(Media.position);
 			if (player.canPause) player.pause();
 			return { url: url, position: position, title: Media.title, headset: topic.link.releaseHeadset() };
+		}
+		// a song of the NAS from the phone (the Music app's "Play on"): through the
+		// mount, at the second it was at there, with the rest of the phone's queue
+		case "playNas": {
+			if (!Plugins.on("music")) throw new Error("Music is off on this PC");
+			if (!Nas.mounted) throw new Error("The NAS is not mounted on this PC");
+			const local = Nas.localPath(String(args.path || ""));
+			if (!String(args.path || "").startsWith("/") || local === "") throw new Error("A NAS path is needed");
+			const list = (Array.isArray(args.list) ? args.list : []).map(path => Nas.localPath(String(path))).filter(path => path !== "");
+			Music.open(local, { list: list.length > 0 ? list : undefined, start: Math.max(0, Number(args.start) || 0), paused: !!args.paused });
+			return {};
 		}
 		case "select": {
 			const wanted = Media.players.find(p => (p.identity || p.dbusName) === String(args.player));

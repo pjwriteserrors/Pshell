@@ -89,6 +89,9 @@ Singleton {
 		// a machine without notes never reads the file
 		path: Plugins.on("notes") ? Paths.stateFile("notes.json") : ""
 		printErrors: false
+		// other devices' notes come in by pcore sync (Sync.qml)
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
 			root.load(text());
 			root.loaded = true;

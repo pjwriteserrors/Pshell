@@ -1365,8 +1365,9 @@ Item {
 			return;
 		}
 		AiChat.startNewChat();
-		if (AiActions.model !== "" && AiChat.aiModels.some(model => String(model.name || model.model || "") === AiActions.model))
-			AiChat.selectedAiModel = AiActions.model;
+		const actionModel = AiActions.modelFor(AiChat.aiModels.map(model => String(model.name || model.model || "")));
+		if (actionModel !== "")
+			AiChat.selectedAiModel = actionModel;
 		AiChat.aiPendingAttachments = [{
 			id: AiChat.makeId("clipboard"),
 			path: "",

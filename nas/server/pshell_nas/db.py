@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT DEFAULT '',
     count INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS embeddings (path TEXT PRIMARY KEY, vec BLOB, model TEXT, mtime REAL);
 CREATE TABLE IF NOT EXISTS results (path TEXT, type TEXT, data TEXT, at REAL, PRIMARY KEY (path, type));
+CREATE TABLE IF NOT EXISTS music (path TEXT PRIMARY KEY, mtime REAL, size INTEGER, title TEXT, artist TEXT,
+    albumartist TEXT, album TEXT, track INTEGER, disc INTEGER, year INTEGER, genre TEXT, duration REAL,
+    cover INTEGER DEFAULT 0, at REAL);
 """
 
 

@@ -181,6 +181,33 @@ class Dav:
         out.sort(key=lambda e: (e["start"][:10], not e["allDay"], e["start"]))
         return calendars, out
 
+    def objects(self, calendar, zone, since=None):
+        """every event object of one calendar, not unrolled (a phone's calendar
+        storage keeps series with their RRULE): [{href, etag, …ics.objects}];
+        with `since` (a date) only those with a time on or after it"""
+        import datetime as dt
+        from . import ics
+        span = ""
+        if since is not None:
+            begin = dt.datetime.combine(since, dt.time(), zone).astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            span = f'<c:time-range start="{begin}"/>'
+        body = ('<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+                '<d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR">'
+                f'<c:comp-filter name="VEVENT">{span}</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>')
+        text = self.call("REPORT", self.absolute(self.mine(calendar)), body, {"Depth": "1"})
+        out = []
+        for response in elements(text, "response"):
+            data = first(response, "calendar-data")
+            if not data:
+                continue
+            try:
+                item = ics.objects(unescape(data), zone)
+            except (ics.Failed, ValueError):
+                continue
+            if item is not None:
+                out.append(dict(item, href=first(response, "href"), etag=unescape(first(response, "getetag"))))
+        return out
+
     def series(self, href, zone):
         from . import ics
         text, etag = self.request("GET", self.absolute(self.mine(href)))

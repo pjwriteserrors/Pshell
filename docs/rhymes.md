@@ -194,4 +194,12 @@ the dictionary knows (`scripts/rhymes/daily.py`).
 - Notifications are quiet while the window has the keyboard ("Quiet while
   writing").
 - Screen time counts the time spent writing, per song ("Writing").
-- "Back up to the NAS" adds the library as a two-way folder pair (`/Lyrics`).
+- "Back up to the NAS" adds the library as a two-way folder pair (`/Lyrics`,
+  without `.pshell`, where the sync keeps the sound files).
+- The library is the sync collection `rhymes` (scripts/sync, docs/sync.md):
+  the same songs on PC, laptop and the phone (docs/rhymes-app.md). Words
+  written elsewhere come into the open song where the cursor is; a save sends
+  `base` (the words as last loaded/saved) and the helper merges line by line
+  (`library.merge3`), the times matched again (`timed.py`).
+- The phone asks a PC (phone daemon topic `rhymes-pc`): `align`, `mixdown`,
+  `daily`, `keep`, `status` – the CLI `rhymes.py align|bounce|keep|daily`.

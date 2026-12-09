@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Puts pshell-nas on the Pi and (re)starts it. Safe to run again any time.
 #
-#   nas/deploy.sh              copy nas/server, nas/web, scripts/files, scripts/host.py and
+#   nas/deploy.sh              copy nas/server, nas/web, scripts/files (with scripts/lyrics.py and
+#                              scripts/song_detect.py), scripts/host.py and
 #                              pcore/client/pshell_core_client.py; build; up
 #   nas/deploy.sh public on    Caddy on 443 for the public share links (only /s/, /u/ and their assets)
 #   nas/deploy.sh public off
@@ -25,7 +26,10 @@ copy() {
         if [ -d "$REPO/nas/web" ]; then
             rsync -rlptzi --delete "$REPO/nas/web/" "$PI:$DIR/web/"
         fi
-        rsync -rlptzi --delete --exclude __pycache__ --exclude '*.pyc' "$REPO/scripts/files/" "$PI:$DIR/files/"
+        rsync -rlptzi --delete --exclude __pycache__ --exclude '*.pyc' --exclude lyrics.py --exclude song_detect.py \
+            "$REPO/scripts/files/" "$PI:$DIR/files/"
+        # the music library's lyrics (LRCLIB) and the phone's song recognition use the desktop's own code (music.py)
+        rsync -rlptzi "$REPO/scripts/lyrics.py" "$REPO/scripts/song_detect.py" "$PI:$DIR/files/"
         rsync -rlptzi "$REPO/scripts/host.py" "$PI:$DIR/host.py"
         # the client of pshell-core (docs/core.md); without it the NAS keeps its own tables
         if [ -f "$REPO/pcore/client/pshell_core_client.py" ]; then

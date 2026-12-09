@@ -16,7 +16,7 @@ POLICIES = {
     "vtscan": "pc_or_pi", "pdf": "pc_or_pi", "image": "pc_or_pi", "tags": "pc_or_pi",
     "compress": "pc_or_pi", "extract": "pc_or_pi", "hash": "pc_or_pi", "embed": "pc_or_pi",
     "faces": "pc_or_pi", "exif": "pc_or_pi", "upscale": "pc", "transcode": "pc_or_pi",
-    "translate": "pc_or_pi", "describe": "pc",
+    "translate": "pc_or_pi", "describe": "pc", "music": "pc_or_pi",
 }
 
 DEFAULTS = {
@@ -37,6 +37,7 @@ DEFAULTS = {
     "faces": True,
     "index_hidden": False,
     "photo_folders": ["/Phone photos", "/"],
+    "music_folders": ["/Songs"],
     "ollama_url": "http://127.0.0.1:11434",
     "public_host": "netcore-iseeu.duckdns.org",
     **{f"policy.{name}": value for name, value in POLICIES.items()},

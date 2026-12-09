@@ -1,0 +1,5800 @@
+{
+ "sample": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n",
+ "board": {
+  "groups": [
+   {
+    "name": "Inbox",
+    "line": 0,
+    "open": 1,
+    "done": 1,
+    "categories": [],
+    "order": [
+     "Inbox\u0001Call the bank\u00011",
+     "Inbox\u0001Renew SSL certificate\u00011"
+    ]
+   },
+   {
+    "name": "Work",
+    "line": 5,
+    "open": 6,
+    "done": 1,
+    "categories": [
+     "Shop relaunch",
+     "Admin"
+    ],
+    "order": [
+     "Work\u0001Checkout address validation\u00011",
+     "Work\u0001Send November invoice\u00011",
+     "Work\u0001PayPal Express button\u00011",
+     "Work\u0001Loose task without a category\u00011",
+     "Work\u0001Ask client about tax display\u00011",
+     "Work\u0001sub task one\u00011",
+     "Work\u0001Renew SSL certificate\u00011",
+     "Work\u0001Cancelled thing\u00011"
+    ]
+   },
+   {
+    "name": "Home",
+    "line": 27,
+    "open": 3,
+    "done": 0,
+    "categories": [],
+    "order": [
+     "Home\u0001Tax return\u00011",
+     "Home\u0001Paint the hall\u00011",
+     "Home\u0001Ask about the heating\u00011"
+    ]
+   }
+  ],
+  "tasks": [
+   {
+    "key": "Inbox\u0001Call the bank\u00011",
+    "line": 2,
+    "lines": [
+     2
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "Call the bank",
+    "raw": "Call the bank ⏫",
+    "priority": 3,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Inbox",
+    "section": ""
+   },
+   {
+    "key": "Inbox\u0001Renew SSL certificate\u00011",
+    "line": 3,
+    "lines": [
+     3
+    ],
+    "mark": "x",
+    "done": true,
+    "closed": true,
+    "text": "Renew SSL certificate",
+    "raw": "Renew SSL certificate",
+    "priority": 0,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Inbox",
+    "section": ""
+   },
+   {
+    "key": "Work\u0001Loose task without a category\u00011",
+    "line": 7,
+    "lines": [
+     7
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "Loose task without a category",
+    "raw": "Loose task without a category 🔽",
+    "priority": 1,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": ""
+   },
+   {
+    "key": "Work\u0001Checkout address validation\u00011",
+    "line": 10,
+    "lines": [
+     10,
+     11,
+     12
+    ],
+    "mark": "/",
+    "done": false,
+    "closed": false,
+    "text": "Checkout address validation",
+    "raw": "Checkout address validation [[postcode rules]] ⏫",
+    "priority": 3,
+    "notes": [
+     "postcode rules"
+    ],
+    "note": "Postcode rules differ per country\nsee the ticket",
+    "indent": 0,
+    "group": "Work",
+    "section": "Shop relaunch"
+   },
+   {
+    "key": "Work\u0001PayPal Express button\u00011",
+    "line": 13,
+    "lines": [
+     13
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "PayPal Express button",
+    "raw": "PayPal Express button 🔼",
+    "priority": 2,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": "Shop relaunch"
+   },
+   {
+    "key": "Work\u0001Ask client about tax display\u00011",
+    "line": 14,
+    "lines": [
+     14
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "Ask client about tax display",
+    "raw": "Ask client about tax display",
+    "priority": 0,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": "Shop relaunch"
+   },
+   {
+    "key": "Work\u0001sub task one\u00011",
+    "line": 15,
+    "lines": [
+     15
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "sub task one",
+    "raw": "sub task one",
+    "priority": 0,
+    "notes": [],
+    "note": "",
+    "indent": 1,
+    "group": "Work",
+    "section": "Shop relaunch"
+   },
+   {
+    "key": "Work\u0001Send November invoice\u00011",
+    "line": 19,
+    "lines": [
+     19
+    ],
+    "mark": " ",
+    "done": false,
+    "closed": false,
+    "text": "Send November invoice",
+    "raw": "Send November invoice ⏫",
+    "priority": 3,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": "Admin"
+   },
+   {
+    "key": "Work\u0001Renew SSL certificate\u00011",
+    "line": 20,
+    "lines": [
+     20
+    ],
+    "mark": "x",
+    "done": true,
+    "closed": true,
+    "text": "Renew SSL certificate",
+    "raw": "Renew SSL certificate",
+    "priority": 0,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": "Admin"
+   },
+   {
+    "key": "Work\u0001Cancelled thing\u00011",
+    "line": 21,
+    "lines": [
+     21
+    ],
+    "mark": "-",
+    "done": false,
+    "closed": true,
+    "text": "Cancelled thing",
+    "raw": "Cancelled thing",
+    "priority": 0,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Work",
+    "section": "Admin"
+   },
+   {
+    "key": "Home\u0001Ask about the heating\u00011",
+    "line": 29,
+    "lines": [
+     29
+    ],
+    "mark": "?",
+    "done": false,
+    "closed": false,
+    "text": "Ask about the heating",
+    "raw": "Ask about the heating [[Heating|the heater]]",
+    "priority": 0,
+    "notes": [
+     "Heating"
+    ],
+    "note": "",
+    "indent": 0,
+    "group": "Home",
+    "section": ""
+   },
+   {
+    "key": "Home\u0001Tax return\u00011",
+    "line": 30,
+    "lines": [
+     30
+    ],
+    "mark": "!",
+    "done": false,
+    "closed": false,
+    "text": "Tax return",
+    "raw": "Tax return 🔺",
+    "priority": 3,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Home",
+    "section": ""
+   },
+   {
+    "key": "Home\u0001Paint the hall\u00011",
+    "line": 31,
+    "lines": [
+     31
+    ],
+    "mark": ">",
+    "done": false,
+    "closed": false,
+    "text": "Paint the hall",
+    "raw": "Paint the hall ⏬",
+    "priority": 1,
+    "notes": [],
+    "note": "",
+    "indent": 0,
+    "group": "Home",
+    "section": ""
+   }
+  ]
+ },
+ "counts": {
+  "total": 13,
+  "done": 2
+ },
+ "edits": [
+  {
+   "name": "mark",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [/] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "cycle-open",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [/] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "cycle-progress",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [x] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "cycle-done",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [ ] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "toggle",
+   "result": "## Inbox\n\n- [x] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "priority-3",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display ⏫\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "priority-0",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]]\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "add-inbox",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n- [ ] Buy stamps\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "add-work",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n- [ ] Deploy hotfix 🔼\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "add-new-group",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n\n## Garden\n- [ ] Cut the hedge\n"
+  },
+  {
+   "name": "add-empty",
+   "result": "- [ ] First 🔽\n"
+  },
+  {
+   "name": "add-no-inbox-heading",
+   "result": "- [ ] loose\n- [ ] Second\n\n## Work\n- [ ] w\n"
+  },
+  {
+   "name": "add-category",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n- [ ] Into admin\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "add-new-category",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n\n### Repairs\n- [ ] Fix the tap\n"
+  },
+  {
+   "name": "delete-with-block",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "delete-with-note",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "content",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout: address check [[postcode rules]] ⏫\n\tnew note\n\tsecond line\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "content-empty",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout [[postcode rules]] ⏫\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  },
+  {
+   "name": "move",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n- [ ] Loose task without a category 🔽\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n- [ ] PayPal Express button 🔼\n"
+  },
+  {
+   "name": "move-category",
+   "result": "## Inbox\n\n- [ ] Call the bank ⏫\n- [x] Renew SSL certificate\n\n## Work\n\n\n### Shop relaunch\n- [/] Checkout address validation [[postcode rules]] ⏫\n\tPostcode rules differ per country\n\tsee the ticket\n- [ ] PayPal Express button 🔼\n- [ ] Ask client about tax display\n  - [ ] sub task one\n  - bullet below\n\n### Admin\n- [ ] Send November invoice ⏫\n- [x] Renew SSL certificate\n- [-] Cancelled thing\n\n```\n- [ ] not a task, code\n```\n- [ ] Loose task without a category 🔽\n\n## Home\n\n- [?] Ask about the heating [[Heating|the heater]]\n- [!] Tax return 🔺\n- [>] Paint the hall ⏬\n\nSome text\n---\n"
+  }
+ ],
+ "boards": [
+  {
+   "name": "mark",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "cycle-open",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "cycle-progress",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 5,
+      "done": 2,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "cycle-done",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 7,
+      "done": 0,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "toggle",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 0,
+      "done": 2,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "priority-3",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "priority-0",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]]",
+      "priority": 0,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-inbox",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 2,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Buy stamps\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 6,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 28,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Buy stamps\u00011",
+      "line": 4,
+      "lines": [
+       4
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Buy stamps",
+      "raw": "Buy stamps",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 8,
+      "lines": [
+       8
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 11,
+      "lines": [
+       11,
+       12,
+       13
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 16,
+      "lines": [
+       16
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 22,
+      "lines": [
+       22
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 32,
+      "lines": [
+       32
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-work",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 7,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001Deploy hotfix\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 28,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Deploy hotfix\u00011",
+      "line": 8,
+      "lines": [
+       8
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Deploy hotfix",
+      "raw": "Deploy hotfix 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 11,
+      "lines": [
+       11,
+       12,
+       13
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 16,
+      "lines": [
+       16
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 22,
+      "lines": [
+       22
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 32,
+      "lines": [
+       32
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-new-group",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     },
+     {
+      "name": "Garden",
+      "line": 36,
+      "open": 1,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Garden\u0001Cut the hedge\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Garden\u0001Cut the hedge\u00011",
+      "line": 37,
+      "lines": [
+       37
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Cut the hedge",
+      "raw": "Cut the hedge",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Garden",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-empty",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": -1,
+      "open": 1,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Inbox\u0001First\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001First\u00011",
+      "line": 0,
+      "lines": [
+       0
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "First",
+      "raw": "First 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-no-inbox-heading",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": -1,
+      "open": 2,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Inbox\u0001loose\u00011",
+       "Inbox\u0001Second\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 3,
+      "open": 1,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Work\u0001w\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001loose\u00011",
+      "line": 0,
+      "lines": [
+       0
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "loose",
+      "raw": "loose",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Second\u00011",
+      "line": 1,
+      "lines": [
+       1
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Second",
+      "raw": "Second",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001w\u00011",
+      "line": 4,
+      "lines": [
+       4
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "w",
+      "raw": "w",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-category",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 7,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Into admin\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 28,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Into admin\u00011",
+      "line": 26,
+      "lines": [
+       26
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Into admin",
+      "raw": "Into admin",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 32,
+      "lines": [
+       32
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "add-new-category",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 4,
+      "done": 0,
+      "categories": [
+       "Repairs"
+      ],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011",
+       "Home\u0001Fix the tap\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Fix the tap\u00011",
+      "line": 37,
+      "lines": [
+       37
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Fix the tap",
+      "raw": "Fix the tap",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": "Repairs"
+     }
+    ]
+   }
+  },
+  {
+   "name": "delete-with-block",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 4,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 24,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 16,
+      "lines": [
+       16
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 17,
+      "lines": [
+       17
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 18,
+      "lines": [
+       18
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 26,
+      "lines": [
+       26
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 27,
+      "lines": [
+       27
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 28,
+      "lines": [
+       28
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "delete-with-note",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 5,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 24,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 10,
+      "lines": [
+       10
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 11,
+      "lines": [
+       11
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 12,
+      "lines": [
+       12
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 16,
+      "lines": [
+       16
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 17,
+      "lines": [
+       17
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 18,
+      "lines": [
+       18
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 26,
+      "lines": [
+       26
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 27,
+      "lines": [
+       27
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 28,
+      "lines": [
+       28
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "content",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout: address check\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout: address check\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout: address check",
+      "raw": "Checkout: address check [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "new note\nsecond line",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 15,
+      "lines": [
+       15
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 21,
+      "lines": [
+       21
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "content-empty",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 25,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout\u00011",
+      "line": 10,
+      "lines": [
+       10
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout",
+      "raw": "Checkout [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 11,
+      "lines": [
+       11
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 12,
+      "lines": [
+       12
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 17,
+      "lines": [
+       17
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 18,
+      "lines": [
+       18
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 27,
+      "lines": [
+       27
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 28,
+      "lines": [
+       28
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "move",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 5,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 26,
+      "open": 4,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001PayPal Express button\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 7,
+      "lines": [
+       7
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 10,
+      "lines": [
+       10,
+       11,
+       12
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 18,
+      "lines": [
+       18
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 28,
+      "lines": [
+       28
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001PayPal Express button\u00011",
+      "line": 34,
+      "lines": [
+       34
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "move-category",
+   "board": {
+    "groups": [
+     {
+      "name": "Inbox",
+      "line": 0,
+      "open": 1,
+      "done": 1,
+      "categories": [],
+      "order": [
+       "Inbox\u0001Call the bank\u00011",
+       "Inbox\u0001Renew SSL certificate\u00011"
+      ]
+     },
+     {
+      "name": "Work",
+      "line": 5,
+      "open": 6,
+      "done": 1,
+      "categories": [
+       "Shop relaunch",
+       "Admin"
+      ],
+      "order": [
+       "Work\u0001Checkout address validation\u00011",
+       "Work\u0001Send November invoice\u00011",
+       "Work\u0001PayPal Express button\u00011",
+       "Work\u0001Loose task without a category\u00011",
+       "Work\u0001Ask client about tax display\u00011",
+       "Work\u0001sub task one\u00011",
+       "Work\u0001Renew SSL certificate\u00011",
+       "Work\u0001Cancelled thing\u00011"
+      ]
+     },
+     {
+      "name": "Home",
+      "line": 27,
+      "open": 3,
+      "done": 0,
+      "categories": [],
+      "order": [
+       "Home\u0001Tax return\u00011",
+       "Home\u0001Paint the hall\u00011",
+       "Home\u0001Ask about the heating\u00011"
+      ]
+     }
+    ],
+    "tasks": [
+     {
+      "key": "Inbox\u0001Call the bank\u00011",
+      "line": 2,
+      "lines": [
+       2
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Call the bank",
+      "raw": "Call the bank ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Inbox\u0001Renew SSL certificate\u00011",
+      "line": 3,
+      "lines": [
+       3
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Inbox",
+      "section": ""
+     },
+     {
+      "key": "Work\u0001Checkout address validation\u00011",
+      "line": 9,
+      "lines": [
+       9,
+       10,
+       11
+      ],
+      "mark": "/",
+      "done": false,
+      "closed": false,
+      "text": "Checkout address validation",
+      "raw": "Checkout address validation [[postcode rules]] ⏫",
+      "priority": 3,
+      "notes": [
+       "postcode rules"
+      ],
+      "note": "Postcode rules differ per country\nsee the ticket",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001PayPal Express button\u00011",
+      "line": 12,
+      "lines": [
+       12
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "PayPal Express button",
+      "raw": "PayPal Express button 🔼",
+      "priority": 2,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Ask client about tax display\u00011",
+      "line": 13,
+      "lines": [
+       13
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Ask client about tax display",
+      "raw": "Ask client about tax display",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001sub task one\u00011",
+      "line": 14,
+      "lines": [
+       14
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "sub task one",
+      "raw": "sub task one",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 1,
+      "group": "Work",
+      "section": "Shop relaunch"
+     },
+     {
+      "key": "Work\u0001Send November invoice\u00011",
+      "line": 18,
+      "lines": [
+       18
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Send November invoice",
+      "raw": "Send November invoice ⏫",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Renew SSL certificate\u00011",
+      "line": 19,
+      "lines": [
+       19
+      ],
+      "mark": "x",
+      "done": true,
+      "closed": true,
+      "text": "Renew SSL certificate",
+      "raw": "Renew SSL certificate",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Cancelled thing\u00011",
+      "line": 20,
+      "lines": [
+       20
+      ],
+      "mark": "-",
+      "done": false,
+      "closed": true,
+      "text": "Cancelled thing",
+      "raw": "Cancelled thing",
+      "priority": 0,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Work\u0001Loose task without a category\u00011",
+      "line": 25,
+      "lines": [
+       25
+      ],
+      "mark": " ",
+      "done": false,
+      "closed": false,
+      "text": "Loose task without a category",
+      "raw": "Loose task without a category 🔽",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Work",
+      "section": "Admin"
+     },
+     {
+      "key": "Home\u0001Ask about the heating\u00011",
+      "line": 29,
+      "lines": [
+       29
+      ],
+      "mark": "?",
+      "done": false,
+      "closed": false,
+      "text": "Ask about the heating",
+      "raw": "Ask about the heating [[Heating|the heater]]",
+      "priority": 0,
+      "notes": [
+       "Heating"
+      ],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Tax return\u00011",
+      "line": 30,
+      "lines": [
+       30
+      ],
+      "mark": "!",
+      "done": false,
+      "closed": false,
+      "text": "Tax return",
+      "raw": "Tax return 🔺",
+      "priority": 3,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     },
+     {
+      "key": "Home\u0001Paint the hall\u00011",
+      "line": 31,
+      "lines": [
+       31
+      ],
+      "mark": ">",
+      "done": false,
+      "closed": false,
+      "text": "Paint the hall",
+      "raw": "Paint the hall ⏬",
+      "priority": 1,
+      "notes": [],
+      "note": "",
+      "indent": 0,
+      "group": "Home",
+      "section": ""
+     }
+    ]
+   }
+  }
+ ]
+}

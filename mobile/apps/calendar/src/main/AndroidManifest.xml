@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.CAMERA" />
+	<!-- the weather of here and the way to an event's place; asked for only from the weather's place -->
+	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+	<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+	<!-- Baikal in the phone's calendar storage; asked for only when turned on in the calendars menu -->
+	<uses-permission android:name="android.permission.READ_CALENDAR" />
+	<uses-permission android:name="android.permission.WRITE_CALENDAR" />
+	<!-- Baikal's contacts in the phone's contacts storage; asked for only when turned on in the calendars menu -->
+	<uses-permission android:name="android.permission.READ_CONTACTS" />
+	<uses-permission android:name="android.permission.WRITE_CONTACTS" />
+	<uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+	<uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+
+	<queries>
+		<!-- DAVx5's removal: Baikal's calendars and contacts come back through the app -->
+		<package android:name="at.bitfire.davdroid" />
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="tel" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="sms" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="mailto" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="google.navigation" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="geo" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="https" />
+		</intent>
+	</queries>
+
+	<application
+		android:name=".App"
+		android:label="@string/app_name"
+		android:icon="@mipmap/ic_launcher"
+		android:roundIcon="@mipmap/ic_launcher"
+		android:theme="@style/Theme.Calendar"
+		android:networkSecurityConfig="@xml/network_security"
+		android:allowBackup="false"
+		android:enableOnBackInvokedCallback="true">
+		<activity
+			android:name=".MainActivity"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<!-- a tracking number or a carrier's link shared to the app: a parcel -->
+			<intent-filter android:label="@string/share_parcel">
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+		</activity>
+
+		<service android:name=".sync.AuthService" android:exported="true">
+			<intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter>
+			<meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/authenticator" />
+		</service>
+		<service android:name=".sync.SyncService" android:exported="true">
+			<intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter>
+			<meta-data android:name="android.content.SyncAdapter" android:resource="@xml/syncadapter" />
+		</service>
+		<service android:name=".sync.ContactsSyncService" android:exported="true">
+			<intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter>
+			<meta-data android:name="android.content.SyncAdapter" android:resource="@xml/syncadapter_contacts" />
+			<meta-data android:name="android.provider.CONTACTS_STRUCTURE" android:resource="@xml/contacts" />
+		</service>
+		<receiver android:name=".sync.PackageGone" android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+				<data android:scheme="package" />
+			</intent-filter>
+		</receiver>
+
+		<receiver android:name=".widget.MonthWidgetReceiver" android:exported="true" android:label="@string/widget_month">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month" />
+		</receiver>
+		<receiver android:name=".widget.TodayWidgetReceiver" android:exported="true" android:label="@string/widget_today">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+		</receiver>
+		<receiver android:name=".widget.WeatherWidgetReceiver" android:exported="true" android:label="@string/widget_weather">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather" />
+		</receiver>
+		<receiver android:name=".widget.ParcelsWidgetReceiver" android:exported="true" android:label="@string/widget_parcels">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_parcels" />
+		</receiver>
+		<receiver android:name=".widget.ReminderWidgetReceiver" android:exported="true" android:label="@string/widget_reminder">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reminder" />
+		</receiver>
+		<receiver android:name=".widget.MeetingWidgetReceiver" android:exported="true" android:label="@string/widget_meeting">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_meeting" />
+		</receiver>
+	</application>
+</manifest>

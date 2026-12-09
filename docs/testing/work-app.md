@@ -1,0 +1,78 @@
+# Testliste: Arbeit (Work)
+
+APK: `mobile/apps/work/build/outputs/apk/debug/work-debug.apk`
+netcore: `mobile/core/build/outputs/apk/debug/core-debug.apk` (neu installieren, ICore Version 3)
+Abhaken mit `[x]`, bei Fehlern kurz notieren, was passiert ist.
+
+Vorher (am Laptop cogi, in dieser Reihenfolge):
+1. Shell neu laden: `quickshell ipc -c shell call shell reload`
+2. Sync-Daemon neu starten, damit er `qtrack` und `screentime` übernimmt:
+   `python3 ~/.config/quickshell/shell/scripts/sync/daemon.py stop` (die Shell startet ihn binnen 30 s neu)
+3. `~/.cache/pshell/sync.log` zeigt Runden für `qtrack` und `screentime`; `sqlite3 ~/.local/state/qtrack/tracker.db "select uid from sessions limit 3"` hat uids
+4. Teamwork-Zugang in den Tresor: `~/.config/quickshell/shell/scripts/qtrack/qtrack-local vault-put`
+5. Für Fragen der Agenten: Hooks in `~/.claude/settings.json` (siehe docs/work-app.md bzw. `scripts/agent_hook.py`)
+
+## 1. Installieren und Start
+- [ ] Beide APKs installieren sich, „Work“ im Launcher (Koffer mit Uhr), kein Anmelden
+- [ ] Ohne netcore: „Install netcore“
+- [ ] Beim ersten Start fragt Android nach Benachrichtigungen
+- [ ] Flugmodus nach dem ersten Laden: Tage, heutige Einträge und Todos sind da
+
+## 2. Track
+- [ ] Läuft am PC ein Timer: Karte mit „Projekt · #Ticket“, Ticketname, Beschreibung, Zeit tickt, „Started on cogi · runs on every device“
+- [ ] Kacheln: heute (gerundet wie am PC), Wasser und Augenpause wie im Breaks-Panel des PCs; Wasser antippen zählt am PC ein Glas
+- [ ] „Today“: Einträge wie in der Tagesansicht des PCs (Minuten gerundet gleich), „no ticket“ gelb
+- [ ] Play bei einem anderen Eintrag: der laufende wird pausiert/beendet, der neue läuft – am PC binnen Sekunden sichtbar
+- [ ] Pause/Resume/Stop am Handy → Leiste am PC folgt
+- [ ] Am PC gestoppt → Handy zeigt nach Vordergrund/Pull „gestoppt“ (Karte weg)
+
+## 3. Start
+- [ ] Ohne Suche: zugewiesene Tickets aus Teamwork; „Looks like“ zeigt TimerGuards Vermutung (am PC ohne Timer gearbeitet) oder den letzten Eintrag
+- [ ] Suche „checkout“: Tickets mit Projekt, #Nummer, „due Fri“; „Looks like“ passt zur Suche
+- [ ] Description setzen → Start mit Ticket → am PC: Projekt „Projekt / Ticket“, Beschreibung wie eingegeben
+- [ ] „Without ticket“ mit Suchtext startet ohne Ticket
+- [ ] Ohne Tresor-Eintrag: unter Teamwork „No Teamwork access in the vault“
+
+## 4. Days und Day
+- [ ] Tage mit Stunden wie `qtrack-local days`, Tags „n to send“ / „n open“ (gelb) / „sent“ (grün), Balken gegen 8 h
+- [ ] This week: Tracked, Screen time · all devices (PCs + Handy; ohne Nutzungszugriff antippen → Einstellungen), Focus sessions
+- [ ] Day: Balken mit den gerundeten Zeiten, Zeilen mit Uhrzeiten wie `qtrack-local report --day …`
+- [ ] Haken antippen → am PC abgehakt (und umgekehrt)
+- [ ] Zeile wählen → Description, Ticket (Suche), Shift time (±15 Start/Ende/beides), Billable → am PC gleich
+- [ ] Gesendeter Eintrag: Ticket/Description/Billable → „already been synced …“
+- [ ] Lange drücken → Delete mit Rückfrage; über Mitternacht bleibt der andere Tag
+- [ ] „Send n to Teamwork · h“: Zeiten erscheinen in Teamwork, Tag danach „sent“; nochmal senden → „Nothing new to send“
+- [ ] Gleichzeitig am PC „sync-teamwork“ für denselben Tag: einer sendet, der andere meldet „… is sending this day …“; in Teamwork nichts doppelt
+- [ ] Am PC gesendeter Tag: Handy zeigt „sent“ und bucht nichts nochmal
+
+## 5. Todos
+- [ ] Gruppen als Chips mit Anzahl offener, Kategorien als Überschriften, Reihenfolge wie im Todo-Board des PCs
+- [ ] Antippen: offen → in Arbeit → erledigt; Symbol antippen: erledigt/offen; Tasks.md am PC ändert sich gleich
+- [ ] Lange drücken: Titel, Beschreibung, Zustand, Priorität, Delete
+- [ ] „New todo“ mit PC: landet in einer Kategorie (KI); ohne PC (Flugmodus/PC aus): in der Gruppe ohne Kategorie, später am PC da
+- [ ] `#gruppe` und `!!` im neuen Todo wirken
+- [ ] Notes: Liste, Notiz lesen
+
+## 6. Agents
+- [ ] Wartender Claude am PC: Karte gelb, „waiting n min“, letzte Frage
+- [ ] Yes / No / Show diff und Antwortfeld: Text erscheint im Terminal am PC, Karte wird „working“
+- [ ] Arbeitender Agent: „working n min“; fertig: „done … ago“ mit Haken
+- [ ] App im Hintergrund, Agent wartet: binnen 15 min Benachrichtigung mit Frage; „Reply“ direkt aus der Benachrichtigung tippt am PC
+
+## 7. Focus
+- [ ] Ziel-Symbol auf Track: Fokus startet (25 min), Ring läuft, Ticket und „timer runs“
+- [ ] Do not disturb an: am PC DND „Focus“ (Notifs), am Handy Prioritätsmodus (beim ersten Mal Zugriff erlauben)
+- [ ] Break after antippen: 5 → 10 → 15 min
+- [ ] End focus: DND an PC und Handy aus; nach Ablauf: Benachrichtigung „Focus done · Break …“
+- [ ] Days › Focus sessions zählt hoch
+
+## 8. Widgets
+- [ ] Timer 4×1: Ticket, Name, Zeit tickt; Stop ohne App zu öffnen → am PC gestoppt; ohne Timer: Start öffnet die Startseite
+- [ ] Todos 2×2: offene nach Priorität
+- [ ] Agents 2×2: Anzahl wartend, „waiting · …“, „n working“
+- [ ] Wasser 1×1 und Augenpause 1×1 mit den letzten Werten des PCs
+- [ ] Farben folgen dem Wallpaper (Palette von netcore)
+
+## 9. iseeu (später, wenn er an ist und den neuen Code hat)
+- [ ] Shell-Reload und Sync-Daemon-Neustart auch dort; gemeinsame Sitzungen erscheinen nicht doppelt
+- [ ] Timer am Handy gestartet läuft auch dort

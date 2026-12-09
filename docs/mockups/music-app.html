@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 80px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--surface-3); color: var(--muted); }
+.cv { border-radius: 14px; background: linear-gradient(var(--a, 160deg), var(--c1, #3a4f6b), var(--c2, #141c28)); }
+
+/* library */
+.agrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+.agrid .cv { aspect-ratio: 1; margin-bottom: 6px; position: relative; }
+.agrid .t1 { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agrid .t2 { font-size: 11.5px; color: var(--muted); display: flex; gap: 5px; align-items: center; }
+.agrid .t2 .i { font-size: 13px; }
+.off { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.55); color: var(--green); display: grid; place-items: center; font-size: 14px; }
+
+/* mini player */
+.mini { position: absolute; left: 10px; right: 10px; bottom: 86px; height: 58px; border-radius: 18px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 10px 0 8px; box-shadow: 0 6px 20px rgba(0,0,0,.35); overflow: hidden; }
+.mini .cv { width: 42px; height: 42px; border-radius: 10px; flex: none; }
+.mini .tx { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.mini .tx span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.mini .i { font-size: 24px; }
+.mini .prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 38%; background: var(--primary); }
+
+/* album */
+.ahero { display: flex; gap: 14px; align-items: flex-end; margin-bottom: 14px; }
+.ahero .cv { width: 130px; height: 130px; border-radius: 18px; flex: none; }
+.ahero b { font-size: 20px; display: block; line-height: 1.2; }
+.ahero span { font-size: 12.5px; color: var(--muted); display: block; margin-top: 4px; }
+.prow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 10px; }
+.prow .btn { height: 46px; }
+.prow .dl { width: 46px; height: 46px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 21px; color: var(--green); }
+.tr { display: flex; align-items: center; gap: 12px; padding: 9px 6px; }
+.tr .n { width: 20px; text-align: center; font-size: 13px; color: var(--muted); }
+.tr .tx { flex: 1; min-width: 0; font-size: 14px; }
+.tr .tx span { display: block; font-size: 11.5px; color: var(--muted); }
+.tr .d { font-size: 12px; color: var(--muted); }
+.tr.now .tx, .tr.now .n { color: var(--primary); font-weight: 700; }
+
+/* now playing */
+.big { aspect-ratio: 1; border-radius: 28px; margin: 4px 6px 16px; }
+.np b { font-size: 21px; display: block; }
+.np span { font-size: 13.5px; color: var(--muted); }
+.wave { display: flex; align-items: center; gap: 2px; height: 44px; margin: 14px 0 4px; }
+.wave i { flex: 1; border-radius: 2px; background: var(--surface-3); display: block; }
+.wave i.p { background: var(--primary); }
+.times { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+.ctl { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; margin-bottom: 14px; }
+.ctl .i { font-size: 26px; color: var(--muted); }
+.ctl .i.big2 { font-size: 34px; color: var(--fg); }
+.ctl .pp { width: 70px; height: 70px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 36px; }
+.bar3 { display: flex; justify-content: space-between; align-items: center; }
+.out { height: 36px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 600; }
+.out .i { font-size: 17px; color: var(--primary); }
+.bar3 .i { font-size: 22px; color: var(--muted); }
+
+/* lyrics */
+.lyr { font-size: 22px; line-height: 1.45; font-weight: 700; color: var(--faint); }
+.lyr p { margin-bottom: 12px; }
+.lyr p.now { color: var(--fg); }
+.lyr p.past { color: var(--muted); opacity: .6; }
+
+/* handover */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+.sheet2 { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 28px 28px 0 0; padding: 10px 14px 24px; }
+.sheet2 .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 0 auto 12px; }
+.dev { display: flex; align-items: center; gap: 12px; padding: 11px 8px; border-radius: 16px; }
+.dev .i { font-size: 22px; color: var(--muted); }
+.dev .tx { flex: 1; font-size: 14.5px; font-weight: 600; }
+.dev .tx span { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.dev.on { background: var(--primary-soft); }
+.dev.on .i, .dev.on .tx { color: var(--primary); }
+.wake { height: 30px; border-radius: 999px; background: var(--surface-3); font-size: 12.5px; font-weight: 700; padding: 0 12px; display: flex; align-items: center; gap: 5px; }
+
+/* recognize */
+.listen { width: 190px; height: 190px; border-radius: 50%; margin: 20px auto 16px; display: grid; place-items: center; background: radial-gradient(circle, var(--primary) 0 44%, var(--primary-soft) 45% 62%, rgba(255,153,113,.07) 63% 100%); color: var(--on-primary); font-size: 60px; }
+.found { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 22px; padding: 10px; margin-bottom: 8px; }
+.found .cv { width: 60px; height: 60px; border-radius: 14px; flex: none; }
+.found .tx { flex: 1; min-width: 0; }
+.found b { font-size: 15px; display: block; }
+.found span { font-size: 12px; color: var(--muted); }
+
+/* offline */
+.store { margin: 0 2px 12px; font-size: 12px; color: var(--muted); }
+.store .bar { margin: 6px 0 4px; height: 8px; }
+.orow { display: flex; align-items: center; gap: 12px; padding: 8px 6px; }
+.orow .cv { width: 46px; height: 46px; border-radius: 10px; flex: none; }
+.orow .tx { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.orow .tx span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.orow .i { font-size: 20px; color: var(--muted); }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Music</h1>
+	<span style="font-size:13px;color:#8d847d">Approved</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Library ───────────── -->
+<div>
+<div class="cap">Library · from the NAS, incl. own songs from Rhymes</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Music</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="opt" style="margin:-4px 0 12px"><span class="chip on">Albums</span><span class="chip">Artists</span><span class="chip">Playlists</span><span class="chip">Songs</span><span class="chip"><i class="i" data-i="feather"></i>Own</span></div>
+		<div class="agrid">
+			<div><div class="cv" style="--c1:#7a3a5a;--c2:#1a0c14"><span class="off"><i class="i" data-i="check_circle"></i></span></div><div class="t1">Blue Hour</div><div class="t2">Aurora Lane · 2024</div></div>
+			<div><div class="cv" style="--c1:#2a5a7a;--c2:#08141a"></div><div class="t1">Night Drive</div><div class="t2">The Motels · 2019</div></div>
+			<div><div class="cv" style="--c1:#c98a3a;--c2:#3a200a"></div><div class="t1">Kiesel</div><div class="t2"><i class="i" data-i="feather"></i>Own · 6 songs</div></div>
+			<div><div class="cv" style="--c1:#3a7a5a;--c2:#0a1a12"><span class="off"><i class="i" data-i="check_circle"></i></span></div><div class="t1">Greenhouse</div><div class="t2">Fern &amp; Moss · 2021</div></div>
+		</div>
+	</div>
+	<div class="mini"><div class="cv" style="--c1:#7a3a5a;--c2:#1a0c14"></div><div class="tx">Paper Moon<span>Aurora Lane · on iseeu</span></div><i class="i" data-i="pause"></i><i class="i" data-i="skip_next"></i><span class="prog"></span></div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="music"></i></span>Library</div>
+		<div><span class="pill"><i class="i" data-i="ear_hearing"></i></span>Recognize</div>
+		<div><span class="pill"><i class="i" data-i="download_circle_outline"></i></span>Offline</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Album ───────────── -->
+<div>
+<div class="cap">Album</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="ahero"><div class="cv" style="--c1:#7a3a5a;--c2:#1a0c14"></div><div><b>Blue Hour</b><span>Aurora Lane</span><span>2024 · 10 songs · 41 min</span></div></div>
+		<div class="prow"><button class="btn primary"><i class="i" data-i="play"></i>Play</button><button class="btn tonal"><i class="i" data-i="shuffle_variant"></i>Shuffle</button><span class="dl"><i class="i" data-i="check_circle"></i></span></div>
+		<div class="card tight">
+			<div class="tr"><span class="n">1</span><div class="tx">Morning Static</div><span class="d">3:42</span></div>
+			<div class="tr now"><span class="n"><i class="i" data-i="volume_high"></i></span><div class="tx">Paper Moon<span>lyrics</span></div><span class="d">4:05</span></div>
+			<div class="tr"><span class="n">3</span><div class="tx">Glass Garden</div><span class="d">3:58</span></div>
+			<div class="tr"><span class="n">4</span><div class="tx">Low Tide</div><span class="d">5:11</span></div>
+			<div class="tr"><span class="n">5</span><div class="tx">Neon Fields</div><span class="d">3:20</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Now playing ───────────── -->
+<div>
+<div class="cap">Now playing · waveform like the desktop</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:4px"><div class="iconbtn"><i class="i" data-i="chevron_down"></i></div><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="big cv" style="--c1:#7a3a5a;--c2:#1a0c14"></div>
+		<div class="np"><b>Paper Moon</b><span>Aurora Lane · Blue Hour</span></div>
+		<div class="wave">
+			<i class="p" style="height:30%"></i><i class="p" style="height:55%"></i><i class="p" style="height:70%"></i><i class="p" style="height:45%"></i><i class="p" style="height:80%"></i><i class="p" style="height:60%"></i><i class="p" style="height:90%"></i><i class="p" style="height:50%"></i><i class="p" style="height:65%"></i><i class="p" style="height:75%"></i><i class="p" style="height:40%"></i><i class="p" style="height:85%"></i><i style="height:60%"></i><i style="height:95%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:80%"></i><i style="height:65%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:35%"></i><i style="height:25%"></i><i style="height:20%"></i><i style="height:15%"></i>
+		</div>
+		<div class="times"><span>1:34</span><span>4:05</span></div>
+		<div class="ctl"><i class="i" data-i="shuffle_variant"></i><i class="i big2" data-i="skip_previous"></i><span class="pp"><i class="i" data-i="pause"></i></span><i class="i big2" data-i="skip_next"></i><i class="i" data-i="repeat"></i></div>
+		<div class="bar3"><span class="out"><i class="i" data-i="cellphone"></i>This phone</span><span style="display:flex;gap:16px"><i class="i" data-i="text_box_outline"></i><i class="i" data-i="playlist_music"></i></span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Lyrics ───────────── -->
+<div>
+<div class="cap">Lyrics · timed with the music</div>
+<div class="phone"><div class="screen" style="background:linear-gradient(180deg,#3a1a2a,#120a0e 70%)">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_down"></i></div><div style="flex:1;font-size:13px"><b style="display:block">Paper Moon</b><span style="color:var(--muted)">Aurora Lane</span></div></div>
+		<div class="lyr">
+			<p class="past">We folded the night into paper</p>
+			<p class="past">and hung it above the street</p>
+			<p class="now">a moon that you made with your fingers</p>
+			<p>still glowing in the heat</p>
+			<p>and every time the city sleeps</p>
+			<p>I read it like a letter</p>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Play on ───────────── -->
+<div>
+<div class="cap">Play on · hand over at the same spot</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="big cv" style="--c1:#7a3a5a;--c2:#1a0c14;margin:4px 30px 16px"></div>
+	</div>
+	<div class="dim"></div>
+	<div class="sheet2">
+		<div class="grab"></div>
+		<div style="font-size:16px;font-weight:700;margin:0 6px 8px">Play on</div>
+		<div class="dev on"><i class="i" data-i="cellphone"></i><div class="tx">This phone<span>Paper Moon · 1:34</span></div><i class="i" data-i="check_circle" style="color:var(--primary)"></i></div>
+		<div class="dev"><i class="i" data-i="laptop"></i><div class="tx">cogi<span>Continues at 1:34</span></div></div>
+		<div class="dev"><i class="i" data-i="monitor"></i><div class="tx">iseeu<span>Off</span></div><span class="wake"><i class="i" data-i="power"></i>Wake</span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Recognize ───────────── -->
+<div>
+<div class="cap">Recognize · phone mic, found on PC/pcore</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Recognize</h2></div>
+		<div class="listen"><i class="i" data-i="microphone"></i></div>
+		<div style="text-align:center;font-size:14px;color:var(--muted);margin-bottom:16px">Listening…</div>
+		<div class="label">Found</div>
+		<div class="found"><div class="cv" style="--c1:#2a5a7a;--c2:#08141a"></div><div class="tx"><b>Night Drive</b><span>The Motels · in your library</span></div><span class="iconbtn"><i class="i" data-i="play"></i></span></div>
+		<div class="found"><div class="cv" style="--c1:#5a5a2a;--c2:#14140a"></div><div class="tx"><b>Sunday Papers</b><span>Lowtide · Yesterday</span></div><span class="iconbtn"><i class="i" data-i="text_box_outline"></i></span></div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="music"></i></span>Library</div>
+		<div class="on"><span class="pill"><i class="i" data-i="ear_hearing"></i></span>Recognize</div>
+		<div><span class="pill"><i class="i" data-i="download_circle_outline"></i></span>Offline</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Offline ───────────── -->
+<div>
+<div class="cap">Offline</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Offline</h2></div>
+		<div class="store"><div style="display:flex;justify-content:space-between"><span>3.2 GB on the phone</span><span>41 GB free</span></div><div class="bar"><b style="width:8%"></b></div></div>
+		<div class="card tight">
+			<div class="orow"><div class="cv" style="--c1:#7a3a5a;--c2:#1a0c14"></div><div class="tx">Blue Hour<span>Album · 10 songs · 98 MB</span></div><i class="i" data-i="check_circle" style="color:var(--green)"></i></div>
+			<div class="orow"><div class="cv" style="--c1:#3a7a5a;--c2:#0a1a12"></div><div class="tx">Greenhouse<span>Album · 12 songs · 120 MB</span></div><i class="i" data-i="check_circle" style="color:var(--green)"></i></div>
+			<div class="orow"><div class="cv" style="--c1:#4a4a8a;--c2:#10101e"></div><div class="tx">Running<span>Playlist · keeps itself up to date</span></div><i class="i" data-i="history" style="color:var(--primary)"></i></div>
+			<div class="orow"><div class="cv" style="--c1:#c98a3a;--c2:#3a200a"></div><div class="tx">Kiesel<span>Own songs · 2 of 6</span></div><div style="width:40px"><div class="bar"><b style="width:33%"></b></div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="music"></i></span>Library</div>
+		<div><span class="pill"><i class="i" data-i="ear_hearing"></i></span>Recognize</div>
+		<div class="on"><span class="pill"><i class="i" data-i="download_circle_outline"></i></span>Offline</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · player, lyrics line, recognize</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s41" style="display:flex;align-items:center;gap:12px;padding:10px">
+				<div class="cv" style="--c1:#7a3a5a;--c2:#1a0c14;width:56px;height:56px;border-radius:14px;flex:none"></div>
+				<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700">Paper Moon</div><div style="font-size:12px;color:var(--muted)">Aurora Lane · iseeu</div></div>
+				<i class="i" data-i="skip_previous" style="font-size:24px"></i><i class="i" data-i="pause" style="font-size:28px"></i><i class="i" data-i="skip_next" style="font-size:24px"></i>
+			</div>
+			<div class="w s41" style="display:flex;align-items:center;gap:10px"><i class="i" data-i="text_box_outline" style="font-size:20px;color:var(--primary)"></i><span style="font-size:14px;font-weight:600">a moon that you made with your fingers</span></div>
+			<div class="w s11"><i class="i" data-i="ear_hearing"></i><div style="font-size:12px;margin-top:4px">Recognize</div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"history": "f02da", "chevron_down": "f0140", "wifi": "f05a9", "magnify": "f0349", "chevron_left": "f0141", "laptop": "f0322", "skip_previous": "f04ae", "playlist_music": "f0cb8", "download_circle_outline": "f1465", "shuffle_variant": "f049f", "skip_next": "f04ad", "music": "f075a", "volume_high": "f057e", "repeat": "f0456", "cellphone": "f011c", "power": "f0425", "microphone": "f036c", "monitor": "f0379", "ear_hearing": "f07c5", "feather": "f06d3", "check_circle": "f05e0", "text_box_outline": "f09ed", "pause": "f03e4", "dots_vertical": "f01d9", "play": "f040a"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

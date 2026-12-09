@@ -9,7 +9,9 @@ import Quickshell.Io
 // scripts/dictionary.py asks Wiktionary, Wikipedia, Commons and Openverse
 // and answers in lines – the entry first, then the pictures one by one as
 // they arrive, so the view can bring them in as they come. Typing is
-// debounced; a newer word stops the lookup of the older one.
+// debounced; a newer word stops the lookup of the older one. The history
+// (dictionary.json `history`) is the sync collection `words` with the
+// phone's Words app (scripts/sync/adapters.py, docs/words-app.md).
 Singleton {
 	id: root
 
@@ -23,8 +25,11 @@ Singleton {
 	property string state: "idle"
 	property string error: ""
 	readonly property bool loading: root.state === "loading" || debounce.running
-	// words looked up lately, newest first
+	// words looked up lately, newest first (from the history)
 	property var recent: []
+	// {word, lang, gloss, at}, newest first, here and on the phone
+	property var history: []
+	readonly property int historyLimit: 100
 	readonly property bool speaking: speaker.running
 
 	property string _query: ""
@@ -92,7 +97,7 @@ Singleton {
 			root.entry = message;
 			root.images = [];
 			root.state = "found";
-			root.remember(message.word);
+			root.remember(message);
 			break;
 		case "image":
 			root.images = root.images.concat([message]).sort((a, b) => a.index - b.index);
@@ -109,16 +114,34 @@ Singleton {
 		}
 	}
 
-	function remember(word) {
-		const value = String(word || "");
-		if (value === "") return;
-		root.recent = [value].concat(root.recent.filter(item => item.toLowerCase() !== value.toLowerCase())).slice(0, 8);
-		store.setText(JSON.stringify({ recent: root.recent }, null, 2));
+	function remember(entry) {
+		const word = String(entry?.word || "").trim();
+		if (word === "") return;
+		const first = (entry.senses || []).find(sense => !sense.sub) || (entry.senses || [])[0];
+		let gloss = String(first?.text || "");
+		if (gloss.length > 160) gloss = gloss.slice(0, 159).trim() + "…";
+		const item = { word, lang: String(entry.lang || ""), gloss, at: Date.now() };
+		root.setHistory([item].concat(root.history.filter(other => other.word.toLowerCase() !== word.toLowerCase())));
+		root.save();
 	}
 
 	function forget(word) {
-		root.recent = root.recent.filter(item => item !== word);
-		store.setText(JSON.stringify({ recent: root.recent }, null, 2));
+		root.setHistory(root.history.filter(item => item.word !== word));
+		root.save();
+	}
+
+	function setHistory(items) {
+		root.history = items.slice(0, root.historyLimit);
+		const words = [];
+		for (const item of root.history) {
+			if (words.length >= 8) break;
+			if (!words.some(other => other.toLowerCase() === item.word.toLowerCase())) words.push(item.word);
+		}
+		root.recent = words;
+	}
+
+	function save() {
+		store.setText(JSON.stringify({ recent: root.recent, history: root.history }, null, 2));
 	}
 
 	function speak() {
@@ -178,10 +201,19 @@ Singleton {
 		path: Paths.stateFile("dictionary.json")
 		blockLoading: true
 		printErrors: false
+		// the sync daemon writes the phone's lookups into it
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
 			try {
-				const recent = (JSON.parse(String(text() || "{}")) || {}).recent;
-				root.recent = Array.isArray(recent) ? recent.map(String) : [];
+				const data = JSON.parse(String(text() || "{}")) || {};
+				const history = Array.isArray(data.history) ? data.history : (Array.isArray(data.recent) ? data.recent.map(word => ({ word })) : []);
+				root.setHistory(history.filter(item => item && String(item.word || "") !== "").map(item => ({
+					word: String(item.word),
+					lang: String(item.lang || ""),
+					gloss: String(item.gloss || ""),
+					at: Number(item.at) || 0
+				})).sort((a, b) => b.at - a.at));
 			} catch (error) {}
 		}
 	}

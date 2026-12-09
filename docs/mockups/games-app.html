@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 62px; }
+.cv { border-radius: 14px; background: linear-gradient(var(--a, 160deg), var(--c1, #3a4f6b), var(--c2, #141c28)); position: relative; overflow: hidden; }
+.cv .run { position: absolute; left: 6px; top: 6px; font-size: 9.5px; font-weight: 700; color: #fff; background: var(--green); padding: 1px 6px; border-radius: 5px; }
+.cv .nm { position: absolute; left: 8px; right: 8px; bottom: 7px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); line-height: 1.2; }
+
+/* library */
+.pcsw { display: flex; gap: 8px; margin-bottom: 10px; }
+.pcsw .chip.on, .flt .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.flt { display: flex; gap: 6px; margin-bottom: 12px; overflow: hidden; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid3 .g { font-size: 11px; color: var(--muted); }
+.grid3 .cv { aspect-ratio: 3 / 4; margin-bottom: 4px; }
+.cont-play { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 22px; padding: 10px; margin-bottom: 12px; }
+.cont-play .cv { width: 54px; height: 72px; border-radius: 12px; flex: none; }
+.cont-play .tx { flex: 1; font-size: 12px; color: var(--muted); }
+.cont-play .tx b { display: block; font-size: 15px; color: var(--fg); }
+.cont-play .btn { height: 40px; }
+
+/* game */
+.ghero { height: 200px; border-radius: 28px; margin-bottom: 12px; position: relative; overflow: hidden; background: linear-gradient(160deg, #7a3a2a, #2a1410 60%, #0c0605); }
+.ghero .tx { position: absolute; left: 16px; right: 16px; bottom: 14px; color: #fff; }
+.ghero .tx b { font-size: 24px; display: block; letter-spacing: -.4px; }
+.ghero .tx span { font-size: 12.5px; opacity: .85; }
+.play-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 12px; }
+.play-row .btn { height: 52px; font-size: 14.5px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.facts div { background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.facts b { display: block; font-size: 17px; color: var(--fg); }
+
+/* launch */
+.steps { margin: 10px 2px 18px; }
+.step { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 14px; }
+.step .i { font-size: 20px; width: 24px; text-align: center; }
+.step.done .i { color: var(--green); }
+.step.cur .i { color: var(--primary); }
+.step.todo { color: var(--muted); }
+.step span { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+/* stats */
+.big2 { display: flex; gap: 10px; margin-bottom: 12px; }
+.big2 div { flex: 1; background: var(--surface); border-radius: 22px; padding: 14px; font-size: 12px; color: var(--muted); }
+.big2 b { display: block; font-size: 26px; color: var(--fg); letter-spacing: -.6px; }
+.chart { display: flex; align-items: flex-end; gap: 8px; height: 130px; padding: 0 4px; }
+.chart div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); height: 100%; justify-content: flex-end; }
+.chart i { width: 100%; border-radius: 8px 8px 4px 4px; background: var(--primary); display: block; opacity: .85; }
+.chart div.today i { background: var(--amber); }
+.most .t2 .bar { width: 80px; display: inline-block; }
+
+/* free */
+.free { display: flex; gap: 12px; align-items: center; padding: 8px; }
+.free .cv { width: 120px; height: 68px; border-radius: 12px; flex: none; }
+.free .tx { flex: 1; min-width: 0; }
+.free .t1 { font-size: 14px; font-weight: 700; }
+.free .t2 { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.free .store { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--surface-3); color: var(--fg); margin-right: 4px; }
+.free .btn { height: 34px; padding: 0 14px; font-size: 13px; }
+
+/* wishlist */
+.wish .price { text-align: right; font-weight: 700; font-size: 15px; }
+.wish .price span { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: line-through; }
+.wish .disc { font-size: 11px; font-weight: 800; color: var(--bg); background: var(--green); padding: 2px 6px; border-radius: 6px; }
+
+/* party */
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.pad { background: var(--surface); border-radius: 22px; padding: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+.pad .i { font-size: 34px; display: block; margin-bottom: 6px; }
+.pad b { display: block; font-size: 14px; color: var(--fg); }
+.pad.p1 .i { color: var(--blue); } .pad.p2 .i { color: var(--pink); } .pad.p3 .i { color: var(--green); }
+.pad.empty { border: 2px dashed var(--line); background: none; }
+.split { height: 130px; border-radius: 18px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; overflow: hidden; margin-bottom: 14px; }
+.split div { display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Games</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Library ───────────── -->
+<div>
+<div class="cap">Library</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Games</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="pcsw"><span class="chip on"><i class="i" data-i="monitor"></i>iseeu</span><span class="chip"><i class="i" data-i="laptop"></i>cogi</span></div>
+		<div class="cont-play">
+			<div class="cv" style="--c1:#7a3a2a;--c2:#1a0c08"></div>
+			<div class="tx"><b>Elden Ring</b>2 h ago · 148 h</div>
+			<button class="btn primary"><i class="i" data-i="play"></i>Play</button>
+		</div>
+		<div class="flt"><span class="chip on">All · 64</span><span class="chip">Recent</span><span class="chip">Co-op</span><span class="chip">Steam</span><span class="chip">Other</span></div>
+		<div class="grid3">
+			<div class="g"><div class="cv" style="--c1:#2a5a7a;--c2:#08141a"><span class="nm">Hades II</span></div>31 h</div>
+			<div class="g"><div class="cv" style="--c1:#5a2a7a;--c2:#14081a"><span class="run">RUNNING</span><span class="nm">Baldur's Gate 3</span></div>212 h</div>
+			<div class="g"><div class="cv" style="--c1:#2a7a4a;--c2:#081a10"><span class="nm">It Takes Two</span></div>18 h</div>
+			<div class="g"><div class="cv" style="--c1:#7a6a2a;--c2:#1a1608"><span class="nm">Stardew Valley</span></div>96 h</div>
+			<div class="g"><div class="cv" style="--c1:#7a2a4a;--c2:#1a0810"><span class="nm">Cyberpunk 2077</span></div>74 h</div>
+			<div class="g"><div class="cv" style="--c1:#3a3a3a;--c2:#0c0c0c"><span class="nm">Lethal Company</span></div>12 h</div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="gamepad_variant_outline"></i></span>Library</div>
+		<div><span class="pill"><i class="i" data-i="chart_bar"></i></span>Stats</div>
+		<div><span class="pill"><i class="i" data-i="gift_outline"></i></span>Free</div>
+		<div><span class="pill"><i class="i" data-i="heart_outline"></i></span>Wishlist</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Game ───────────── -->
+<div>
+<div class="cap">Game</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:8px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="ghero"><div class="tx"><b>Elden Ring</b><span>Steam · iseeu</span></div></div>
+		<div class="play-row">
+			<button class="btn primary"><i class="i" data-i="cast_connected"></i>Play here</button>
+			<button class="btn tonal"><i class="i" data-i="monitor"></i>On PC</button>
+		</div>
+		<div class="facts"><div><b>148 h</b>played</div><div><b>3 h 10</b>this week</div><div><b>2 h ago</b>last</div></div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="color:var(--pink)"><i class="i" data-i="account_multiple_outline"></i></div><div class="tx"><div class="t1">Party</div><div class="t2">Split-screen · 2–4 players</div></div><i class="i end" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic" style="color:var(--blue)"><i class="i" data-i="book_open_page_variant_outline"></i></div><div class="tx"><div class="t1">Guides</div><div class="t2">Map · Fextralife wiki · 3 more</div></div><i class="i end" data-i="chevron_right"></i></div>
+		</div>
+		<div class="label">Sessions</div>
+		<div class="card tight">
+			<div class="li"><div class="ic"><i class="i" data-i="history"></i></div><div class="tx"><div class="t1">Today 18:12 – 20:02</div><div class="t2">1 h 50 · streamed to PJ's A55</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="history"></i></div><div class="tx"><div class="t1">Sun 21:30 – 22:50</div><div class="t2">1 h 20 · on iseeu</div></div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Launch ───────────── -->
+<div>
+<div class="cap">Play here (wake, start, stream)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="opacity:.45">
+		<div class="ghero" style="margin-top:44px"></div>
+		<div class="card" style="height:120px"></div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>Elden Ring</h3>
+		<div class="steps">
+			<div class="step done"><i class="i" data-i="check"></i>iseeu awake<span>woken</span></div>
+			<div class="step done"><i class="i" data-i="check"></i>Game started<span>game mode on</span></div>
+			<div class="step done"><i class="i" data-i="check"></i>Sunshine</div>
+			<div class="step cur"><i class="i" data-i="open_in_new"></i>Opening Moonlight</div>
+		</div>
+		<div class="acts"><button class="btn tonal">Cancel</button><button class="btn primary"><i class="i" data-i="cast_connected"></i>Connect</button></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Stats ───────────── -->
+<div>
+<div class="cap">Stats</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Stats</h2><span class="sp"></span><span class="chip">This week</span></div>
+		<div class="big2"><div><b>1 h 50</b>Today</div><div><b>9 h 40</b>This week</div></div>
+		<div class="card">
+			<div class="chart">
+				<div><i style="height:30%"></i>Mon</div><div><i style="height:12%"></i>Tue</div><div><i style="height:55%"></i>Wed</div><div><i style="height:0%"></i>Thu</div><div><i style="height:80%"></i>Fri</div><div><i style="height:95%"></i>Sat</div><div class="today"><i style="height:40%"></i>Sun</div>
+			</div>
+		</div>
+		<div class="label">Most played</div>
+		<div class="card tight most">
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#7a3a2a,#1a0c08)"></div><div class="tx"><div class="t1">Elden Ring</div><div class="t2"><span class="bar"><b style="width:70%"></b></span>4 h 10</div></div></div>
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#5a2a7a,#14081a)"></div><div class="tx"><div class="t1">Baldur's Gate 3</div><div class="t2"><span class="bar"><b style="width:45%"></b></span>2 h 40</div></div></div>
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#2a5a7a,#08141a)"></div><div class="tx"><div class="t1">Hades II</div><div class="t2"><span class="bar"><b style="width:30%"></b></span>1 h 50</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="gamepad_variant_outline"></i></span>Library</div>
+		<div class="on"><span class="pill"><i class="i" data-i="chart_bar"></i></span>Stats</div>
+		<div><span class="pill"><i class="i" data-i="gift_outline"></i></span>Free</div>
+		<div><span class="pill"><i class="i" data-i="heart_outline"></i></span>Wishlist</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Free ───────────── -->
+<div>
+<div class="cap">Free games</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Free</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="bell_outline"></i></div></div>
+		<div class="label" style="margin-top:0">Free now</div>
+		<div class="card tight">
+			<div class="free"><div class="cv" style="--c1:#2a6a7a;--c2:#08161a"></div><div class="tx"><div class="t1">Control</div><div class="t2"><span class="store">EPIC</span>until Thu 17:00</div></div><button class="btn primary">Get</button></div>
+			<div class="free"><div class="cv" style="--c1:#6a4a2a;--c2:#1a1008"></div><div class="tx"><div class="t1">Dredge</div><div class="t2"><span class="store">STEAM</span>until Sun</div></div><button class="btn primary">Get</button></div>
+		</div>
+		<div class="label">Next week</div>
+		<div class="card tight">
+			<div class="free"><div class="cv" style="--c1:#4a2a6a;--c2:#10081a;opacity:.7"></div><div class="tx"><div class="t1">Death's Door</div><div class="t2"><span class="store">EPIC</span>from Thu 17:00</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="gamepad_variant_outline"></i></span>Library</div>
+		<div><span class="pill"><i class="i" data-i="chart_bar"></i></span>Stats</div>
+		<div class="on"><span class="pill"><i class="i" data-i="gift_outline"></i></span>Free</div>
+		<div><span class="pill"><i class="i" data-i="heart_outline"></i></span>Wishlist</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Wishlist ───────────── -->
+<div>
+<div class="cap">Wishlist</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Wishlist</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="plus"></i></div></div>
+		<div class="label" style="margin-top:0">On sale</div>
+		<div class="card tight">
+			<div class="li wish"><div class="ic" style="background:linear-gradient(160deg,#2a7a6a,#081a16)"></div><div class="tx"><div class="t1">Hollow Knight: Silksong</div><div class="t2"><span class="disc">−25 %</span>lowest so far</div></div><div class="price">14,99 €<span>19,99 €</span></div></div>
+			<div class="li wish"><div class="ic" style="background:linear-gradient(160deg,#7a2a2a,#1a0808)"></div><div class="tx"><div class="t1">Lies of P</div><div class="t2"><span class="disc">−50 %</span>until Dec 19</div></div><div class="price">29,99 €<span>59,99 €</span></div></div>
+		</div>
+		<div class="label">Watching</div>
+		<div class="card tight">
+			<div class="li wish"><div class="ic" style="background:linear-gradient(160deg,#5a5a7a,#10101a)"></div><div class="tx"><div class="t1">Kingdom Come: Deliverance II</div><div class="t2">Target 39 €</div></div><div class="price">59,99 €</div></div>
+			<div class="li wish"><div class="ic" style="background:linear-gradient(160deg,#7a5a2a,#1a1408)"></div><div class="tx"><div class="t1">Split Fiction</div><div class="t2">Co-op</div></div><div class="price">49,99 €</div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="gamepad_variant_outline"></i></span>Library</div>
+		<div><span class="pill"><i class="i" data-i="chart_bar"></i></span>Stats</div>
+		<div><span class="pill"><i class="i" data-i="gift_outline"></i></span>Free</div>
+		<div class="on"><span class="pill"><i class="i" data-i="heart_outline"></i></span>Wishlist</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Party ───────────── -->
+<div>
+<div class="cap">Party (split-screen)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:21px">Party · It Takes Two</h2></div>
+		<div class="split">
+			<div style="background:linear-gradient(135deg,#2a4a7a,#0c1630)">P1</div>
+			<div style="background:linear-gradient(135deg,#7a2a5a,#300c22)">P2</div>
+			<div style="background:linear-gradient(135deg,#2a7a4a,#0c3018)">P3</div>
+			<div style="background:var(--surface-2);color:var(--faint)">—</div>
+		</div>
+		<div class="pads">
+			<div class="pad p1"><i class="i" data-i="gamepad_variant"></i><b>Xbox Controller</b>Player 1</div>
+			<div class="pad p2"><i class="i" data-i="gamepad_variant"></i><b>DualSense</b>Player 2</div>
+			<div class="pad p3"><i class="i" data-i="gamepad_variant"></i><b>8BitDo</b>Player 3</div>
+			<div class="pad empty"><i class="i" data-i="gamepad_variant_outline" style="color:var(--faint)"></i>Press a button</div>
+		</div>
+		<button class="btn primary" style="width:100%;height:54px;font-size:15px"><i class="i" data-i="rocket_launch_outline"></i>Start on iseeu</button>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · stats, continue, free, wishlist</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Sunday, December 13</div>
+		<div class="wgrid">
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="chart_bar"></i>This week</div>
+				<div class="big">9 h 40</div>
+				<div style="display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:8px">
+					<i style="flex:1;height:30%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:12%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:55%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:2%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:80%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:95%;background:var(--primary);border-radius:3px"></i><i style="flex:1;height:40%;background:var(--amber);border-radius:3px"></i>
+				</div>
+			</div>
+			<div class="w s22" style="padding:0">
+				<div class="cv" style="position:absolute;inset:0;border-radius:26px;--c1:#7a3a2a;--c2:#1a0c08"></div>
+				<div style="position:absolute;left:14px;bottom:12px;right:14px;color:#fff"><div style="font-size:11.5px;opacity:.8">Continue</div><div style="font-size:15px;font-weight:700">Elden Ring</div></div>
+				<span style="position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.9);color:#000;display:grid;place-items:center"><i class="i" data-i="play" style="font-size:20px"></i></span>
+			</div>
+			<div class="w s21">
+				<div class="wt"><i class="i" data-i="gift_outline"></i>Free now</div>
+				<div style="font-size:13.5px;font-weight:600;margin-top:6px">Control · Dredge</div>
+			</div>
+			<div class="w s21">
+				<div class="wt"><i class="i" data-i="heart_outline"></i>On sale</div>
+				<div style="font-size:13.5px;font-weight:600;margin-top:6px">Lies of P <span style="color:var(--green)">−50 %</span></div>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"chevron_right": "f0142", "wifi": "f05a9", "bell_outline": "f009c", "book_open_page_variant_outline": "f15d6", "gift_outline": "f02a1", "history": "f02da", "cast_connected": "f0119", "chart_bar": "f0128", "monitor": "f0379", "account_multiple_outline": "f000f", "play": "f040a", "rocket_launch_outline": "f14df", "heart_outline": "f02d5", "laptop": "f0322", "chevron_left": "f0141", "gamepad_variant": "f0297", "magnify": "f0349", "check": "f012c", "plus": "f0415", "gamepad_variant_outline": "f0eb7", "dots_vertical": "f01d9", "open_in_new": "f03cc"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

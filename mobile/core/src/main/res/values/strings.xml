@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<string name="app_name">netcore</string>
+	<string name="widget_pcs">PCs</string>
+	<string name="widget_netcore">netcore</string>
+	<string name="widget_clipboard">Clipboard to PC</string>
+	<string name="widget_send">Send to PC</string>
+	<string name="share_to_pc">Send to PC</string>
 </resources>

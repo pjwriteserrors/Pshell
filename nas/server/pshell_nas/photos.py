@@ -122,7 +122,9 @@ async def photos(request):
     nas = nas_of(request)
     need(request, "files")
     q = request.query
-    sql = "SELECT p.* FROM photos p WHERE 1=1"
+    # what sits in hidden folders is no photo of anyone's: Android's .thumbnails
+    # of a phone backup, .trashed, app caches
+    sql = "SELECT p.* FROM photos p WHERE p.path NOT LIKE '%/.%'"
     args = []
     if q.get("from"):
         sql += " AND p.taken>=?"
@@ -158,7 +160,7 @@ async def days(request):
     nas = nas_of(request)
     need(request, "files")
     rows = nas.db.all("SELECT date(taken, 'unixepoch', 'localtime') AS day, COUNT(*) AS count FROM photos "
-                      "WHERE taken IS NOT NULL GROUP BY day ORDER BY day DESC")
+                      "WHERE taken IS NOT NULL AND path NOT LIKE '%/.%' GROUP BY day ORDER BY day DESC")
     return ok(rows)
 
 
@@ -212,7 +214,7 @@ async def places(request):
     nas = nas_of(request)
     need(request, "files")
     rows = nas.db.all("SELECT place, country, COUNT(*) AS count, AVG(lat) AS lat, AVG(lon) AS lon FROM photos "
-                      "WHERE place IS NOT NULL AND place!='' GROUP BY place, country ORDER BY count DESC")
+                      "WHERE place IS NOT NULL AND place!='' AND path NOT LIKE '%/.%' GROUP BY place, country ORDER BY count DESC")
     return ok(rows)
 
 

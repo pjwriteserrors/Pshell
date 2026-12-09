@@ -214,6 +214,12 @@ class Hass:
         if kind == "state_changed":
             entity = data.get("entity_id")
             washer.watch(self, entity, self.states.get(entity), data.get("new_state"))
+            hook = getattr(self.home, "state_changed", None)
+            if hook:
+                try:
+                    hook(entity, self.states.get(entity), data.get("new_state"))
+                except Exception as error:  # noqa: BLE001 – the dispatch must go on
+                    print("hass:", repr(error), flush=True)
             if data.get("new_state") is None:
                 self.states.pop(entity, None)
             else:

@@ -336,6 +336,8 @@ Singleton {
 	readonly property string windowTitle: root.song ? `${root.song.title || "Untitled"} – Rhymes` : "Rhymes"
 	property bool dirty: false
 	property int savedAt: 0
+	// the words as the file last had them (what the window loaded or saved): a save merges what came from elsewhere
+	property string base: ""
 	// the lines, each with when it starts in the beat (-1 not yet) and a key of its own
 	property ListModel lines: ListModel {}
 	property int uid: 0
@@ -345,7 +347,7 @@ Singleton {
 	property int row: 0
 	property int column: 0
 
-	function take(data) {
+	function fill(data) {
 		lines.clear();
 		const text = String(data.text || "").split("\n");
 		const times = data.times || [];
@@ -356,6 +358,11 @@ Singleton {
 			const first = Array.isArray(t) ? t[0] : (typeof t === "number" ? t : null);
 			lines.append({ text: text[i], t: first === null || first === undefined ? -1 : Number(first), refs: refs, key: root.uid++ });
 		}
+	}
+
+	function take(data) {
+		root.fill(data);
+		root.base = String(data.text || "");
 		const meta = Object.assign({}, data);
 		delete meta.text;
 		delete meta.times;
@@ -466,12 +473,19 @@ Singleton {
 		saveTimer.stop();
 		root.dirty = false;
 		const id = root.song.id;
+		const sent = root.textNow();
 		root.request("save", {
 			id: id,
-			text: root.textNow(),
+			text: sent,
+			base: root.base,
 			meta: { title: root.song.title || "Untitled", artist: root.song.artist || "", times: root.timesNow(), bpm: root.song.bpm || 0, offset: root.song.offset || 0, bar: root.song.bar || 4, cue: root.cue, loop: root.looping ? [root.loopA, root.loopB] : null, done: !!root.song.done }
-		}, () => {
+		}, data => {
 			root.savedAt = Date.now();
+			// words that came from another device meanwhile were merged in by the helper
+			if (root.song?.id === id) {
+				if (data && data.merged !== undefined && root.textNow() === sent && !root.dirty) root.takeSynced({ id: id, text: data.merged, times: data.times || root.timesNow() });
+				else root.base = sent;
+			}
 			const at = root.songs.findIndex(s => s.id === id);
 			if (at >= 0) {
 				const list = root.songs.slice();
@@ -1428,6 +1442,62 @@ Singleton {
 		}
 	}
 
+	// ── the library on the other devices (scripts/sync, collection `rhymes`, docs/rhymes-app.md) ──
+	// the sync daemon writes the files and says which songs it changed
+	FileView {
+		path: root.enabled ? `${Paths.runtime}/rhymes-sync.json` : ""
+		watchChanges: true
+		printErrors: false
+		onFileChanged: reload()
+		onLoaded: {
+			let data = {};
+			try {
+				data = JSON.parse(String(text() || "{}")) || {};
+			} catch (error) {
+				return;
+			}
+			if (root.windowOpen) root.refresh();
+			const changed = Array.isArray(data.songs) ? data.songs : [];
+			if (root.song && changed.some(name => name === root.song.id || `.daily/${name}` === root.song.id)) syncTimer.restart();
+		}
+	}
+
+	Timer {
+		id: syncTimer
+
+		interval: 250
+		onTriggered: root.syncReload()
+	}
+
+	function syncReload() {
+		if (!root.song) return;
+		// what is typed here goes first: the save merges the rest in
+		if (root.dirty) return root.saveNow();
+		const id = root.song.id;
+		root.request("load", { id: id }, data => {
+			if (!root.song || root.song.id !== id || root.dirty) return;
+			if (String(data.text || "") === root.textNow() && JSON.stringify(data.times || []) === JSON.stringify(root.timesNow())) return;
+			root.takeSynced(data);
+		});
+	}
+
+	// words or times changed elsewhere: taken in, the cursor stays where it was
+	function takeSynced(data) {
+		if (!root.song || data.id !== root.song.id) return;
+		const row = root.row;
+		const column = root.column;
+		root.remember();
+		root.fill(data);
+		const meta = Object.assign({}, data);
+		delete meta.text;
+		delete meta.times;
+		root.song = Object.assign({}, root.song, meta);
+		root.base = String(data.text || "");
+		root.lastText = root.textNow();
+		root.analyze();
+		Qt.callLater(() => root.jump(Math.max(0, Math.min(row, lines.count - 1)), column));
+	}
+
 	// ── the NAS ────────────────────────────────────────────────────────────
 	// the library as a folder pair of the NAS (both ways, into /Lyrics)
 	readonly property bool nasAvailable: Nas.enabled
@@ -1436,7 +1506,7 @@ Singleton {
 	function setNas(on) {
 		Nas.loadLocal(() => {
 			const pairs = (Array.isArray(Nas.local.sync) ? Nas.local.sync : []).filter(pair => pair.id !== "lyrics");
-			if (on) pairs.push({ id: "lyrics", local: String(root.libraryRoot || `${Paths.home}/Music/Lyrics`).replace(Paths.home, "~"), remote: "/Lyrics", mode: "twoway", mirror_deletes: false });
+			if (on) pairs.push({ id: "lyrics", local: String(root.libraryRoot || `${Paths.home}/Music/Lyrics`).replace(Paths.home, "~"), remote: "/Lyrics", mode: "twoway", mirror_deletes: false, exclude: [".pshell", ".pshell/*"] });
 			Nas.setLocal("sync", pairs, (data, error) => {
 				if (!error && on) Nas.syncNow("lyrics");
 			});

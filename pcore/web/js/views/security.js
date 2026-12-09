@@ -223,7 +223,7 @@ export default function security(route, app) {
 	const KIND_GROUPS = [
 		{ value: "", label: "All" },
 		{ value: "sign-in", label: "Sign-ins", kinds: ["login", "login_failed", "locked", "logout", "confirm"] },
-		{ value: "devices", label: "Devices", kinds: ["device_added", "device_revoked", "token_rotated"] },
+		{ value: "devices", label: "Devices", kinds: ["device_added", "device_revoked", "token_rotated", "device_token"] },
 		{ value: "account", label: "Accounts", kinds: ["password_changed", "totp_on", "totp_off", "user_added", "user_removed"] },
 		{ value: "system", label: "System", kinds: ["container_action", "pressure", "service_down", "service_up"] }
 	];

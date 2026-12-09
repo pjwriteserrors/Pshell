@@ -1,7 +1,7 @@
 .pragma library
 
 // The converter of the launcher (>conv): `5 kg in lb`, `72 f c`, `100 usd
-// eur`, `1/2 cup ml`, `0xff`, `255 in hex`. Without a target every unit of
+// eur`, `1/2 cup ml`, `0xff`, `255 in hex`, `14:30+2h`. Without a target every unit of
 // the kind is listed; a target that is no unit (yet) narrows that list.
 //
 // A unit is [symbol, name, factor to the kind's base, aliases, listed?];
@@ -334,6 +334,148 @@ function based(text) {
 	return { ok: true, kind: "Number", input: digits, from: { symbol: from, name: names[from] }, exact: target !== "", rows: rows, note: "" };
 }
 
+// clock times: `14:30+2h`, `9:00 + 1h30 - 15min`, `now + 90 min`, `4pm+3h`,
+// `17:00-8:30` (how long from one to the other). A duration is `1:30` or
+// numbers with time units; `h:mm` after `-` alone is a time.
+const TIME = /^(?:(now|jetzt)|(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:uhr)?)/i;
+
+function clockAt(text) {
+	const match = TIME.exec(text);
+	if (!match || match[0].trim() === "") return null;
+	if (match[1]) {
+		const now = new Date();
+		return { seconds: now.getHours() * 3600 + now.getMinutes() * 60, now: true, length: match[0].length };
+	}
+	const half = (match[5] || "").toLowerCase().replace(/\./g, "");
+	// a bare number is no time
+	if (match[3] === undefined && half === "" && !/uhr\s*$/i.test(match[0])) return null;
+	let hours = Number(match[2]);
+	const minutes = Number(match[3] || 0);
+	const seconds = Number(match[4] || 0);
+	if (minutes > 59 || seconds > 59) return null;
+	if (half !== "") {
+		if (hours < 1 || hours > 12) return null;
+		hours = hours % 12 + (half === "pm" ? 12 : 0);
+	} else if (hours > 24) {
+		return null;
+	}
+	return { seconds: hours * 3600 + minutes * 60 + seconds, now: false, length: match[0].length, colon: match[3] !== undefined && half === "" };
+}
+
+// `2h30`, `1.5 h`, `2 h 15 min`, `90min`, `1 day` → seconds, or null
+function clockSpan(text) {
+	const time = kinds.filter(function (kind) { return kind.id === "time"; })[0];
+	const piece = /^\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Zµ]+)?/;
+	let rest = text;
+	let total = 0;
+	let last = null;
+	let any = false;
+	while (rest.trim() !== "" && !/^\s*[-+]/.test(rest)) {
+		const match = piece.exec(rest);
+		if (!match) return null;
+		const value = number(match[1]);
+		let made = null;
+		if (match[2]) {
+			made = match[2].toLowerCase() === "m" ? time.exact["min"] : lookup(time, match[2]);
+			if (!made) return null;
+		} else if (last && last.symbol === "h") {
+			made = time.exact["min"];
+		} else if (last && last.symbol === "min") {
+			made = time.exact["s"];
+		} else {
+			return null;
+		}
+		total += made.to(value);
+		last = made;
+		any = true;
+		rest = rest.slice(match[0].length);
+	}
+	return any ? { seconds: total, length: text.length - rest.length } : null;
+}
+
+function twoDigits(value) {
+	return (value < 10 ? "0" : "") + value;
+}
+
+function clockText(seconds, twelve) {
+	const whole = Math.round(seconds);
+	const hours = Math.floor(whole / 3600);
+	const minutes = Math.floor(whole / 60) % 60;
+	const rest = whole % 60;
+	const tail = twoDigits(minutes) + (rest > 0 ? ":" + twoDigits(rest) : "");
+	if (!twelve) return twoDigits(hours) + ":" + tail;
+	return (hours % 12 === 0 ? 12 : hours % 12) + ":" + tail + (hours < 12 ? " AM" : " PM");
+}
+
+function spanText(seconds) {
+	let left = Math.round(Math.abs(seconds));
+	const parts = [];
+	[[86400, "d"], [3600, "h"], [60, "min"], [1, "s"]].forEach(function (step) {
+		if (left >= step[0]) {
+			parts.push(Math.floor(left / step[0]) + " " + step[1]);
+			left %= step[0];
+		}
+	});
+	return parts.length > 0 ? parts.join(" ") : "0 min";
+}
+
+function clock(query) {
+	const text = query.trim();
+	const start = clockAt(text);
+	if (!start) return null;
+	let rest = text.slice(start.length);
+	const steps = [];
+	const wrong = start.colon || start.now ? { ok: false, message: "No time" } : null;
+	while (rest.trim() !== "") {
+		const sign = /^\s*([-+])\s*/.exec(rest);
+		if (!sign) return wrong;
+		rest = rest.slice(sign[0].length);
+		// `17:00 - 8:30`: the time between
+		const other = sign[1] === "-" && steps.length === 0 ? clockAt(rest) : null;
+		if (other && other.length === rest.replace(/\s+$/, "").length && (other.colon || other.now || /[ap]\.?m|uhr/i.test(rest))) {
+			let between = start.seconds - other.seconds;
+			if (between < 0) between += 86400;
+			const hours = between / 3600;
+			return {
+				ok: true, kind: "Time", input: clockText(start.seconds) + " − " + clockText(other.seconds),
+				from: { symbol: "", name: "Between" }, exact: true, note: "",
+				rows: [
+					{ value: between, plain: spanText(between), text: spanText(between), symbol: "", name: "Duration" },
+					{ value: hours, plain: String(Number(hours.toPrecision(7))), text: String(Number(hours.toPrecision(7))), symbol: "h", name: "hours" },
+					{ value: between / 60, plain: String(Math.round(between / 60)), text: grouped(String(Math.round(between / 60))), symbol: "min", name: "minutes" }
+				]
+			};
+		}
+		let span = null;
+		const colon = /^(\d{1,3}):(\d{2})(?![\d:])/.exec(rest);
+		if (colon && Number(colon[2]) < 60) span = { seconds: Number(colon[1]) * 3600 + Number(colon[2]) * 60, length: colon[0].length };
+		else span = clockSpan(rest);
+		if (!span) return wrong;
+		steps.push((sign[1] === "-" ? -1 : 1) * span.seconds);
+		rest = rest.slice(span.length);
+	}
+
+	const shift = steps.reduce(function (sum, step) { return sum + step; }, 0);
+	const total = start.seconds + shift;
+	const days = Math.floor(total / 86400);
+	const time = total - days * 86400;
+	const input = (start.now ? "now" : clockText(start.seconds)) + steps.map(function (step) {
+		return (step < 0 ? " − " : " + ") + spanText(step);
+	}).join("");
+	const day = days === 0 ? "" : days === 1 ? "tomorrow" : days === -1 ? "yesterday" : (days > 0 ? "+" : "") + days + " days";
+	const rows = [
+		{ value: time, plain: clockText(time), text: clockText(time), symbol: day, name: "Time" },
+		{ value: time, plain: clockText(time, true), text: clockText(time, true), symbol: "", name: "12-hour" }
+	];
+	if (!start.now) {
+		const now = new Date();
+		const away = days * 86400 + time - (now.getHours() * 3600 + now.getMinutes() * 60);
+		const span = spanText(away);
+		rows.push({ value: away, plain: span, text: away < 0 ? span + " ago" : "in " + span, symbol: "", name: "From now" });
+	}
+	return { ok: true, kind: "Time", input: input, from: { symbol: "", name: steps.length > 0 ? "Clock" : "Time" }, exact: true, rows: rows, note: "" };
+}
+
 // rates: { code: units per euro } or null while there are none.
 // → { ok, kind, input, from, exact, rows: [{ text, plain, symbol, name }], note }
 //   exact: the first row is the target that was asked for
@@ -343,6 +485,8 @@ function convert(query, rates) {
 	if (text === "") return { ok: false, message: "" };
 	const numbers = based(text);
 	if (numbers) return numbers;
+	const times = clock(text);
+	if (times) return times;
 
 	// $100 → 100 usd, 100€ → 100 eur
 	text = text.replace(/([$€£¥₹₿₽₩₪₴฿₱₫])\s*([-+]?[\d.,']+)/, function (all, sign, amount) { return amount + " " + SIGNS[sign]; })

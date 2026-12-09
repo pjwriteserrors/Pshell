@@ -59,7 +59,30 @@ every feature, look for where it connects to the rest:
 - other shell features (search/launcher, notifications, calendar, tasks,
   files, music, devices, …): what it can offer them and use from them;
 - pshell-core (`pcore/`, `docs/core.md`): whether its data or actions belong
-  on the server so the phone, the web UI and other devices reach them too.
+  on the server so the phone, the web UI and other devices reach them too;
+- the phone (`mobile/`, `docs/mobile-apps.md`): the base app netcore and the
+  feature apps under `mobile/apps/`.
 
-Reuse existing services and data instead of building a parallel island, and
-wire up the obvious links as part of the feature, not as a later extra.
+A feature is coupled to the other features of the shell, the server **and**
+the phone. Reuse existing services and data instead of building a parallel
+island, and wire up the obvious links as part of the feature, not as a later
+extra.
+
+## After changing a feature: the phone app too
+
+With every feature, new or changed, decide whether it belongs on the phone
+at all, and if so where: into an existing app (`mobile/apps/…` or netcore),
+or whether it is big enough to become an app of its own with its own
+features and widgets. Say which, and why, and add it to the plan
+(`docs/mobile-apps.md`).
+
+When a feature is changed, change its phone app with it in the same piece of
+work (the app under `mobile/apps/` that covers it, or netcore), then build it
+(`cd mobile && ./build.sh :apps:<app>:assembleDebug --max-workers=2`, never an
+unbounded build) and send the APK to the user's phone:
+
+    scripts/phone/phonectl call files send '{"paths": ["<copy of the apk>"]}'
+
+(copy the APK to a scratch folder under a short name like `remote.apk`
+first; it lands in the phone's Downloads). New UI on the phone still needs
+an HTML mockup the user approved first.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import admin, api, auth, photos, restic, shares, snapshots, taskqueue, webdav
+from . import admin, api, auth, music, photos, restic, shares, snapshots, taskqueue, webdav
 from .core import Nas
 from .corelink import CoreLink
 from .uploads import Uploads
@@ -85,6 +85,7 @@ def build(config):
     admin.routes(app)
     taskqueue.routes(app)
     photos.routes(app)
+    music.routes(app)
     shares.routes(app)
     snapshots.routes(app)
     webdav.routes(app)

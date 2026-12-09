@@ -1,0 +1,91 @@
+{
+ "word": "serendipity",
+ "lang": "en",
+ "pos": "noun",
+ "gender": "",
+ "syllables": "",
+ "ipa": "/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/",
+ "audio": "https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-au.mp3",
+ "senses": [
+  {
+   "n": "1",
+   "text": "A combination of events which have come together by chance to make a surprisingly good or wonderful outcome.",
+   "tags": [
+    "noun"
+   ],
+   "sub": false
+  },
+  {
+   "n": "2",
+   "text": "An unsought, unintended, and/or unexpected, but fortunate, discovery and/or learning experience that happens by accident.",
+   "tags": [],
+   "sub": false
+  }
+ ],
+ "example": "",
+ "synonyms": [
+  "chance",
+  "luck"
+ ],
+ "origin": "",
+ "url": "https://en.wiktionary.org/wiki/serendipity",
+ "langs": [
+  "en"
+ ],
+ "summary": "Serendipity is an unplanned fortunate discovery.",
+ "description": "Unplanned, fortunate discovery",
+ "wiki": "https://en.wikipedia.org/wiki/Serendipity",
+ "english": "serendipity",
+ "type": "entry",
+ "pictures": [
+  {
+   "index": 0,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Horace_Walpole.jpg/960px-Horace_Walpole.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+   "caption": "Unplanned, fortunate discovery",
+   "credit": "Wikipedia",
+   "width": 0,
+   "height": 0
+  },
+  {
+   "index": 1,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Entrance_to_Serendipity_3%2C_the_New_York_City_dessert_restaurant.jpg/500px-Entrance_to_Serendipity_3%2C_the_New_York_City_dessert_restaurant.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "caption": "",
+   "credit": "Ben W · Wikimedia Commons",
+   "width": 500,
+   "height": 375
+  },
+  {
+   "index": 2,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Serendipity_3_-_Raul.jpg/500px-Serendipity_3_-_Raul.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "caption": "",
+   "credit": "Raul · Wikimedia Commons",
+   "width": 500,
+   "height": 667
+  },
+  {
+   "index": 3,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Serendipity_panel_%285642891224%29.jpg/500px-Serendipity_panel_%285642891224%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "caption": "",
+   "credit": "JD Lasica from Pleasanton, CA, US · Wikimedia Commons",
+   "width": 500,
+   "height": 374
+  },
+  {
+   "index": 4,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Frozen_Hot_Chocolate_at_Serendipity_3.jpg/500px-Frozen_Hot_Chocolate_at_Serendipity_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "caption": "",
+   "credit": "Betsy Weber · Wikimedia Commons",
+   "width": 500,
+   "height": 667
+  },
+  {
+   "index": 5,
+   "url": "https://api.openverse.org/v1/images/5297f22b-8759-40fc-9224-55df3e12469a/thumb/",
+   "caption": "",
+   "credit": "gureu · flickr",
+   "width": 1024,
+   "height": 776
+  }
+ ],
+ "cached": false
+}

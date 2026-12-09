@@ -6,7 +6,8 @@ runs `pc_or_pi` and `pi` tasks itself, `pi_jobs` at a time at nice 15, and
 comes or goes, a task is added or one ends – there is no other scheduler.
 
 Background feeders keep the photo side current (exif, faces, meaning, and
-hashes for files that might be duplicates) in small batches, only while the
+hashes for files that might be duplicates) and the music library's tags
+(music.py) in small batches, only while the
 queue is short, and marked `auto` so they never crowd out what a person
 asked for.
 """
@@ -30,7 +31,7 @@ from .auth import need
 from .index import be_gentle
 
 DONE = ("done", "failed", "cancelled")
-BATCH = {"exif": 40, "faces": 12, "embed": 24, "hash": 30}
+BATCH = {"exif": 40, "faces": 12, "embed": 24, "hash": 30, "music": 60}
 
 
 def task_json(row):
@@ -148,6 +149,8 @@ class Tasks:
         self.wake = None
         self.thumb_wanted = {}     # path → when
         self.thumb_lock = threading.Lock()
+        self.thumb_pending = []    # asked for, not in a task yet
+        self.thumb_flushing = False
         self.noticed_photos = threading.Event()
         # tasks that were running when the server stopped start over
         self.db.run("UPDATE tasks SET state='queued', where_='', progress=0 WHERE state='running'")
@@ -410,6 +413,10 @@ class Tasks:
                    "mtime=excluded.mtime",
                    path, values.get("taken"), values.get("lat"), values.get("lon"), values.get("place"),
                    values.get("country"), values.get("width"), values.get("height"), values.get("mtime"), path)
+        songs = result.pop("music", None)
+        if songs:
+            from .music import store_songs
+            store_songs(nas, songs)
         faces = result.pop("faces", None)
         if faces is not None:
             from .photos import add_faces
@@ -454,26 +461,37 @@ class Tasks:
 
     # ── what the clients want ────────────────────────────────────────────
     def want_thumb(self, path):
-        """A thumb was asked for and is missing: batch them a moment."""
+        """A thumb was asked for and is missing: batch them a moment. Every
+        path asked for gets into a batch – also while asks keep coming (a
+        grid scrolled through), which once left all but the first batch out."""
         with self.thumb_lock:
             if path in self.thumb_wanted and time.time() - self.thumb_wanted[path] < 600:
                 return
-            first = not any(time.time() - when < 1 for when in self.thumb_wanted.values())
             self.thumb_wanted[path] = time.time()
-        if first and self.loop:
+            self.thumb_pending.append(path)
+            schedule = not self.thumb_flushing
+            self.thumb_flushing = True
+        if schedule and self.loop:
             self.loop.call_soon_threadsafe(lambda: self.loop.call_later(0.6, self.flush_thumbs))
 
     def flush_thumbs(self):
         with self.thumb_lock:
-            fresh = [path for path, when in self.thumb_wanted.items() if time.time() - when < 2]
+            fresh, self.thumb_pending = self.thumb_pending, []
+            self.thumb_flushing = False
             for path in list(self.thumb_wanted):
                 if time.time() - self.thumb_wanted[path] > 600:
                     del self.thumb_wanted[path]
         for start in range(0, len(fresh), 24):
+            batch = fresh[start:start + 24]
             try:
-                self.add("thumb", fresh[start:start + 24], {"_auto": True}, "thumbs", auto=True)
+                self.add("thumb", batch, {"_auto": True}, "thumbs", auto=True)
             except PathError:
-                pass
+                # one gone since it was asked for: the others still get theirs
+                for path in batch:
+                    try:
+                        self.add("thumb", [path], {"_auto": True}, "thumbs", auto=True)
+                    except PathError:
+                        pass
 
     def want(self, kinds, path):
         for kind in kinds:
@@ -515,21 +533,22 @@ class Tasks:
         where, args = self.photo_where()
         if self.busy("exif") < 2:
             rows = self.db.all("SELECT f.path FROM files f LEFT JOIN photos p ON p.path=f.path WHERE f.kind='image' "
-                               "AND f.dir=0 AND f.size>20000 AND (p.path IS NULL OR p.mtime != f.mtime)" + where +
+                               "AND f.dir=0 AND f.size>20000 AND f.path NOT LIKE '%/.%' AND (p.path IS NULL OR p.mtime != f.mtime)" + where +
                                " LIMIT ?", *args, BATCH["exif"])
             if rows:
                 self.add("exif", [row["path"] for row in rows], {}, "photos", auto=True)
         if self.nas.settings.get("faces") and self.busy("faces") < 2:
-            rows = self.db.all("SELECT path FROM photos WHERE faces=0 LIMIT ?", BATCH["faces"])
+            rows = self.db.all("SELECT path FROM photos WHERE faces=0 AND path NOT LIKE '%/.%' LIMIT ?", BATCH["faces"])
             if rows:
                 for row in rows:
                     self.db.run("UPDATE photos SET faces=-1 WHERE path=?", row["path"])   # asked for
                 self.add("faces", [row["path"] for row in rows], {}, "photos", auto=True)
         self.feed_hashes()
+        self.feed_music()
         if self.busy("embed") < 1 and (self.workers or self.nas.settings.get("pi_ai")) and self.ollama_up():
             rows = self.db.all("SELECT f.path FROM files f LEFT JOIN embeddings e ON e.path=f.path WHERE f.dir=0 AND "
                                "e.path IS NULL AND (f.kind IN ('pdf','text','office') OR (f.kind='image' AND "
-                               "EXISTS (SELECT 1 FROM photos p WHERE p.path=f.path)))" + where + " LIMIT ?",
+                               "EXISTS (SELECT 1 FROM photos p WHERE p.path=f.path AND p.path NOT LIKE '%/.%')))" + where + " LIMIT ?",
                                *args, BATCH["embed"])
             if rows:
                 self.add("embed", [row["path"] for row in rows], {}, "search", auto=True)
@@ -538,6 +557,15 @@ class Tasks:
                     "IS NOT NULL AND finished<?", time.time() - 3600)
         self.db.run("DELETE FROM tasks WHERE state IN ('done','failed','cancelled') AND finished<?",
                     time.time() - 30 * 86400)
+
+    def feed_music(self):
+        """The music library's tags (music.py): new and changed songs, never what is hidden."""
+        from .music import forget_gone, unread_songs
+        forget_gone(self.nas)
+        if self.busy("music") < 2:
+            paths = unread_songs(self.nas, BATCH["music"])
+            if paths:
+                self.add("music", paths, {}, "music", auto=True)
 
     def feed_hashes(self, force=False):
         if self.busy("hash") >= 2 and not force:

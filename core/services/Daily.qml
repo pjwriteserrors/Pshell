@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The pictures of the day of Bing, NASA (APOD), Wallhaven, MoeWalls and
-// MotionBGs, for the theme picker (plugin `studio-wallpaper`).
+// The pictures of the day of Bing, NASA (APOD), Wikimedia Commons, Wallhaven,
+// MoeWalls and MotionBGs, for the theme picker (plugin `studio-wallpaper`).
 // scripts/wallpaper_of_day.py fetches what is new every two hours and
 // whenever the picker opens, and keeps each picture in ~/.local/state/quickshell-theme/daily with its
 // preview and its wallust colours: the picker shows them without waiting.
@@ -19,6 +19,7 @@ Singleton {
 	readonly property var sources: [
 		{ id: "bing", label: "Bing" },
 		{ id: "apod", label: "NASA" },
+		{ id: "commons", label: "Commons" },
 		{ id: "wallhaven", label: "Wallhaven" },
 		{ id: "moewalls", label: "MoeWalls" },
 		{ id: "motionbgs", label: "MotionBGs" }

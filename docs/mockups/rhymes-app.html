@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhymes – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+/* rhyme colours (scheme letters and rhyming words) */
+:root { --r-a: var(--primary); --r-b: var(--blue); --r-c: var(--green); --r-d: var(--pink); --r-e: var(--amber); }
+.mono { font-family: "Adwaita Mono", ui-monospace, monospace; }
+
+/* songs */
+.daily-card { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 24px; padding: 14px; margin-bottom: 12px; }
+.daily-card .disc { width: 54px; height: 54px; border-radius: 50%; background: conic-gradient(var(--primary), var(--pink), var(--primary)); display: grid; place-items: center; flex: none; }
+.daily-card .disc i { width: 16px; height: 16px; border-radius: 50%; background: var(--bg); display: block; }
+.daily-card .tx { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); }
+.daily-card .tx b { display: block; font-size: 15px; color: var(--fg); }
+.daily-card .word { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--primary); }
+.streak { text-align: center; font-size: 11px; color: var(--muted); }
+.streak b { display: block; font-size: 20px; color: var(--amber); }
+.song .t2 .beat { display: inline-flex; align-items: center; gap: 3px; }
+.idea { font-size: 13.5px; padding: 9px 10px; border-radius: 14px; }
+.idea + .idea { border-top: 1px solid var(--line); border-radius: 0; }
+
+/* sheet */
+.sheet-h { padding: 4px 4px 8px; }
+.sheet-h b { font-size: 20px; letter-spacing: -.3px; display: block; }
+.sheet-h span { font-size: 12px; color: var(--muted); }
+.sec { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .5px; margin: 10px 4px 4px; }
+.ln { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 10px; }
+.ln.cur { background: var(--surface); }
+.ln .tm { width: 30px; font-size: 10px; color: var(--faint); }
+.ln .tm.on { color: var(--primary); }
+.ln .txt { flex: 1; font-size: 14.5px; line-height: 1.35; }
+.ln .txt u { text-decoration: none; border-bottom: 2px solid; padding-bottom: 0; }
+.ln .sch { width: 18px; height: 18px; border-radius: 6px; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; color: var(--bg); }
+.ln .syl { width: 18px; font-size: 11px; color: var(--muted); text-align: right; }
+.caret { display: inline-block; width: 2px; height: 16px; background: var(--primary); vertical-align: -3px; margin-left: 1px; }
+.rbar { position: absolute; left: 0; right: 0; bottom: 214px; background: var(--surface); padding: 8px 10px; display: flex; gap: 6px; overflow: hidden; border-top: 1px solid var(--line); }
+.rbar .chip { height: 30px; font-size: 13px; }
+.rbar .chip .k { font-size: 9.5px; color: var(--muted); font-weight: 700; margin-right: 2px; }
+.kbd { position: absolute; left: 0; right: 0; bottom: 0; height: 214px; background: var(--surface-2); padding: 8px 4px; display: grid; grid-template-rows: repeat(4, 1fr); gap: 7px; }
+.kbd div { display: flex; gap: 5px; justify-content: center; }
+.kbd span { flex: 1; max-width: 32px; border-radius: 7px; background: var(--surface-3); display: grid; place-items: center; font-size: 14px; }
+.kbd span.w { max-width: none; flex: 5; }
+
+/* rhymes panel */
+.word-h { display: flex; align-items: baseline; gap: 10px; margin: 2px 4px 12px; }
+.word-h b { font-size: 24px; letter-spacing: -.4px; }
+.word-h span { font-size: 12.5px; color: var(--muted); }
+.rtabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.rtabs .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.rgroup { margin-bottom: 12px; }
+.rgroup .lbl { font-size: 11px; color: var(--muted); margin: 0 4px 6px; }
+.rwords { display: flex; flex-wrap: wrap; gap: 6px; }
+.rwords span { font-size: 13.5px; padding: 6px 11px; border-radius: 12px; background: var(--surface); }
+.rwords span.y { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.rwords span small { font-size: 10px; color: var(--muted); margin-left: 4px; }
+
+/* beat */
+.wave { height: 120px; border-radius: 20px; background: var(--surface); position: relative; overflow: hidden; margin-bottom: 10px; }
+.wave .bars2 { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; padding: 0 8px; }
+.wave .bars2 i { flex: 1; border-radius: 2px; background: var(--muted); opacity: .45; }
+.wave .bar-l { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.wave .bar-n { position: absolute; top: 4px; font-size: 9px; color: var(--faint); }
+.wave .mk { position: absolute; bottom: 0; width: 2px; height: 22px; background: var(--primary); border-radius: 1px; }
+.wave .loop { position: absolute; top: 0; bottom: 0; background: rgba(134,177,255,.12); border-left: 2px solid var(--blue); border-right: 2px solid var(--blue); }
+.wave .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fg); }
+.btools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.btools div { background: var(--surface); border-radius: 18px; padding: 10px 6px; text-align: center; font-size: 11px; color: var(--muted); }
+.btools div b { display: block; font-size: 17px; color: var(--fg); margin-bottom: 2px; }
+.btools div.on { background: var(--primary-soft); }
+.btools div.on b { color: var(--primary); }
+.now-btn { height: 64px; width: 100%; border-radius: 22px; font-size: 16px; margin-top: 4px; }
+.transport { display: flex; justify-content: center; gap: 22px; align-items: center; margin: 12px 0; }
+.transport .i { font-size: 26px; }
+.transport .play { width: 60px; height: 60px; border-radius: 22px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; }
+
+/* record */
+.count { text-align: center; margin: 18px 0 6px; }
+.count b { font-size: 84px; font-weight: 200; color: var(--primary); line-height: 1; }
+.count span { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.meter { display: flex; gap: 3px; height: 10px; margin: 14px 4px; }
+.meter i { flex: 1; border-radius: 2px; background: var(--surface-3); }
+.meter i.on { background: var(--green); }
+.meter i.on.hot { background: var(--amber); }
+.rec-btn { width: 82px; height: 82px; border-radius: 50%; background: var(--red); margin: 12px auto; display: grid; place-items: center; box-shadow: 0 0 0 8px rgba(255,122,122,.15); color: #fff; font-size: 32px; }
+.take .t2 .bar { width: 60px; display: inline-block; }
+
+/* rap along */
+.rap { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 0 22px; gap: 22px; }
+.rap .prev, .rap .next { font-size: 17px; color: var(--faint); line-height: 1.35; }
+.rap .big { font-size: 30px; font-weight: 700; line-height: 1.25; letter-spacing: -.5px; }
+.rap .big .done { color: var(--primary); }
+.rap .tiny { position: absolute; left: 22px; right: 22px; bottom: 40px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+.rap .tiny .bar { flex: 1; }
+
+/* daily */
+.dhero { background: linear-gradient(150deg, rgba(255,153,113,.22), rgba(239,153,220,.12)); border-radius: 28px; padding: 16px; margin-bottom: 12px; }
+.dhero .cat { font-size: 12px; color: var(--muted); }
+.dhero .wd { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin: 4px 0; }
+.dhero .wd small { font-size: 13px; font-weight: 600; color: var(--green); margin-left: 6px; letter-spacing: 0; }
+.dhero .by { font-size: 12.5px; color: var(--muted); }
+.dhero .terms { margin-top: 10px; font-size: 11.5px; color: var(--muted); background: rgba(0,0,0,.18); border-radius: 12px; padding: 8px 10px; line-height: 1.4; }
+.dhero .acts { display: flex; gap: 8px; margin-top: 12px; }
+.dhero .acts .btn { flex: 1; height: 40px; font-size: 13px; }
+.cal7 { display: flex; gap: 6px; margin-bottom: 12px; }
+.cal7 span { flex: 1; height: 38px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+.cal7 span.k { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.cal7 span.w { background: rgba(132,212,135,.15); color: var(--green); }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Rhymes</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Songs ───────────── -->
+<div>
+<div class="cap">Songs</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Songs</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="daily-card">
+			<div class="disc"><i></i></div>
+			<div class="tx"><b>Today's beat</b>$uicideboy$ type · prod. Kxllr<br><span class="word">"lantern"</span></div>
+			<div class="streak"><b>12</b>days</div>
+		</div>
+		<div class="card tight">
+			<div class="li song"><div class="ic" style="color:var(--primary)"><i class="i" data-i="music_note"></i></div><div class="tx"><div class="t1">Cold Bricks</div><div class="t2"><span class="beat"><i class="i" data-i="waveform"></i>92 BPM</span> · 3 takes · today</div></div></div>
+			<div class="li song"><div class="ic" style="color:var(--blue)"><i class="i" data-i="music_note"></i></div><div class="tx"><div class="t1">Neon Psalm</div><div class="t2"><span class="beat"><i class="i" data-i="waveform"></i>140 BPM</span> · mixdown · Dec 2</div></div></div>
+			<div class="li song"><div class="ic" style="color:var(--faint)"><i class="i" data-i="text_box_outline"></i></div><div class="tx"><div class="t1">Untitled 7</div><div class="t2">No beat · 14 lines · Nov 28</div></div></div>
+		</div>
+		<div class="label">Ideas</div>
+		<div class="card tight">
+			<div class="idea">Moonlight on the dashboard, ghosts in the rearview</div>
+			<div class="idea">Paper planes don't land, they just fall slower</div>
+		</div>
+	</div>
+	<div class="fab" style="bottom:88px"><i class="i" data-i="plus"></i>Song</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="playlist_music"></i></span>Songs</div>
+		<div><span class="pill"><i class="i" data-i="fire"></i></span>Daily</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Ideas</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Sheet ───────────── -->
+<div>
+<div class="cap">Sheet (writing)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="padding-top:2px">
+		<div class="head" style="padding:4px 2px 4px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><span class="sp"></span><div class="iconbtn"><i class="i" data-i="undo"></i></div><div class="iconbtn"><i class="i" data-i="waveform"></i></div><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="sheet-h"><b>Cold Bricks</b><span>92 BPM · A minor · 8A</span></div>
+		<div class="sec">[VERSE]</div>
+		<div class="ln"><span class="tm on">0:12</span><span class="txt">Walking where the <u style="border-color:var(--r-a)">streetlights fade</u></span><span class="sch" style="background:var(--r-a)">A</span><span class="syl">7</span></div>
+		<div class="ln"><span class="tm on">0:15</span><span class="txt">Every promise that the <u style="border-color:var(--r-a)">cheap nights made</u></span><span class="sch" style="background:var(--r-a)">A</span><span class="syl">9</span></div>
+		<div class="ln"><span class="tm on">0:18</span><span class="txt">Cold <u style="border-color:var(--r-b)">bricks</u> and a pocket full of <u style="border-color:var(--r-b)">tricks</u></span><span class="sch" style="background:var(--r-b)">B</span><span class="syl">10</span></div>
+		<div class="ln cur"><span class="tm">—</span><span class="txt">Trying not to break where the <u style="border-color:var(--r-b)">mix</u><span class="caret"></span></span><span class="sch" style="background:var(--r-b)">B</span><span class="syl">9</span></div>
+		<div class="sec">[HOOK] · 2×</div>
+	</div>
+	<div class="rbar">
+		<span class="chip"><span class="k">M</span>fix it</span><span class="chip"><span class="k">P</span>sticks</span><span class="chip"><span class="k">P</span>bricks</span><span class="chip"><span class="k">N</span>this</span><span class="chip"><span class="k">Y</span>quick fix</span>
+	</div>
+	<div class="kbd">
+		<div><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div>
+		<div><span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span></div>
+		<div><span>⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span>⌫</span></div>
+		<div><span>123</span><span>,</span><span class="w"></span><span>.</span><span>↵</span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Rhymes & words ───────────── -->
+<div>
+<div class="cap">Rhymes &amp; words</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="opacity:.4">
+		<div class="sheet-h" style="margin-top:44px"><b>Cold Bricks</b></div>
+		<div class="ln"><span class="txt">Cold bricks and a pocket full of tricks</span></div>
+		<div class="ln"><span class="txt">Trying not to break where the mix</span></div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet" style="top:120px">
+		<div class="grab"></div>
+		<div class="word-h"><b>the mix</b><span>M IH1 K S · 2 syllables</span></div>
+		<div class="rtabs"><span class="chip on">Rhymes</span><span class="chip">Words</span></div>
+		<div class="rgroup"><div class="lbl">Multi</div><div class="rwords"><span>fix it</span><span>the kicks</span><span>big hits</span><span>predicts</span></div></div>
+		<div class="rgroup"><div class="lbl">Perfect</div><div class="rwords"><span>bricks</span><span>sticks</span><span>tricks</span><span>flicks</span><span>picks</span><span>six</span><span>politics<small>3</small></span></div></div>
+		<div class="rgroup"><div class="lbl">Near</div><div class="rwords"><span>this</span><span>lift</span><span>risk</span><span>ditch</span></div></div>
+		<div class="rgroup"><div class="lbl">Yours</div><div class="rwords"><span class="y">quick fix</span><span class="y">midnight drifts</span></div></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Beat ───────────── -->
+<div>
+<div class="cap">Beat · timing lines</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:20px">Beat</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="wave" id="wave"></div>
+		<div class="btools">
+			<div><b>92</b>BPM · tap</div>
+			<div class="on"><b><i class="i" data-i="metronome"></i></b>Click</div>
+			<div class="on"><b><i class="i" data-i="repeat"></i></b>Loop hook</div>
+			<div><b>0.9×</b>Speed</div>
+		</div>
+		<div class="transport"><i class="i" data-i="stop"></i><span class="play"><i class="i" data-i="pause"></i></span><i class="i" data-i="microphone_outline"></i></div>
+		<div class="card tight">
+			<div class="ln"><span class="tm on">0:15</span><span class="txt">Every promise that the cheap nights made</span></div>
+			<div class="ln"><span class="tm on">0:18</span><span class="txt">Cold bricks and a pocket full of tricks</span></div>
+			<div class="ln cur"><span class="tm">next</span><span class="txt">Trying not to break where the mix</span></div>
+		</div>
+		<button class="btn primary now-btn">Line starts now</button>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Record ───────────── -->
+<div>
+<div class="cap">Record a take</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:4px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:20px">Takes</h2><span class="sp"></span><span class="chip"><i class="i" data-i="headphones"></i>Monitor</span></div>
+		<div class="count"><b>3</b><span>from line 4 · one bar counted in</span></div>
+		<div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on hot"></i><i></i><i></i><i></i><i></i><i></i></div>
+		<div class="rec-btn"><i class="i" data-i="stop"></i></div>
+		<div class="label">Takes</div>
+		<div class="card tight">
+			<div class="li take"><div class="ic" style="color:var(--red)"><i class="i" data-i="microphone"></i></div><div class="tx"><div class="t1">Take 3 · Verse</div><div class="t2">0:12 – 0:41 · <span class="bar"><b style="width:80%"></b></span></div></div><i class="i end" data-i="check" style="color:var(--green)"></i></div>
+			<div class="li take"><div class="ic"><i class="i" data-i="microphone"></i></div><div class="tx"><div class="t1">Take 2 · Verse</div><div class="t2">0:12 – 0:38 · off</div></div></div>
+		</div>
+		<div style="display:flex;gap:8px;margin-top:4px"><button class="btn tonal" style="flex:1">Time lines from take</button><button class="btn tonal" style="flex:1">Mixdown</button></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Rap along ───────────── -->
+<div>
+<div class="cap">Rap along</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="rap">
+		<div class="prev">Every promise that the cheap nights made</div>
+		<div class="big"><span class="done">Cold bricks and a pocket</span> full of tricks</div>
+		<div class="next">Trying not to break where the mix</div>
+		<div class="tiny"><i class="i" data-i="pause" style="font-size:20px;color:var(--fg)"></i><span class="bar"><b style="width:38%"></b></span>0:20</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Daily ───────────── -->
+<div>
+<div class="cap">Daily beats</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Daily</h2><span class="sp"></span><span class="chip"><i class="i" data-i="fire"></i>12 days</span></div>
+		<div class="dhero">
+			<div class="cat">Tuesday, Dec 8 · $uicideboy$ type beat · 6 days left</div>
+			<div class="wd">lantern <small>✓ used</small></div>
+			<div class="by">prod. Kxllr · 92 BPM · A minor</div>
+			<div class="terms">Free for profit · credit "prod. Kxllr" · lease past 100k streams</div>
+			<div class="acts"><button class="btn tonal"><i class="i" data-i="play"></i>Beat</button><button class="btn tonal"><i class="i" data-i="pencil_outline"></i>Write</button><button class="btn primary"><i class="i" data-i="content_save_outline"></i>Keep</button></div>
+		</div>
+		<div class="cal7"><span class="w">M</span><span class="k">T</span><span class="w">W</span><span class="w">T</span><span>F</span><span class="w">S</span><span class="w">S</span></div>
+		<div class="label">Log</div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="content_save_outline"></i></div><div class="tx"><div class="t1">"orbit" · Lo-fi</div><div class="t2">Kept as Neon Psalm</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="text_box_outline"></i></div><div class="tx"><div class="t1">"velvet" · Boom bap</div><div class="t2">"I wear the night like velvet…" · 23 days left</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="playlist_music"></i></span>Songs</div>
+		<div class="on"><span class="pill"><i class="i" data-i="fire"></i></span>Daily</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Ideas</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · today, last song, quick idea</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>21:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">21:40</div>
+		<div class="date">Tuesday, December 8</div>
+		<div class="wgrid">
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="fire"></i>Today</div>
+				<div style="font-size:26px;font-weight:800;margin-top:8px;letter-spacing:-.6px">lantern</div>
+				<div style="font-size:11.5px;color:var(--muted);margin-top:2px">$uicideboy$ type</div>
+				<span style="position:absolute;right:12px;bottom:12px;width:36px;height:36px;border-radius:13px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center"><i class="i" data-i="play" style="font-size:20px"></i></span>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="music_note"></i>Cold Bricks</div>
+				<div style="font-size:12.5px;margin-top:10px;line-height:1.4;color:var(--muted)">Cold bricks and a pocket full of tricks</div>
+				<div style="font-size:12.5px;margin-top:4px;line-height:1.4">Trying not to break where the mix<span class="caret" style="height:12px"></span></div>
+			</div>
+			<div class="w s41" style="display:flex;align-items:center;gap:10px">
+				<i class="i" data-i="lightbulb_outline" style="font-size:20px;color:var(--amber)"></i>
+				<span style="color:var(--muted);font-size:13.5px;flex:1">Idea…</span>
+				<i class="i" data-i="microphone_outline" style="font-size:20px;color:var(--muted)"></i>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"undo": "f054c", "play": "f040a", "check": "f012c", "wifi": "f05a9", "stop": "f04db", "pencil_outline": "f0cb6", "metronome": "f07da", "text_box_outline": "f09ed", "lightbulb_outline": "f0336", "dots_vertical": "f01d9", "pause": "f03e4", "plus": "f0415", "fire": "f0238", "magnify": "f0349", "repeat": "f0456", "microphone_outline": "f036e", "waveform": "f147d", "playlist_music": "f0cb8", "chevron_left": "f0141", "music_note": "f0387", "content_save_outline": "f0818", "headphones": "f02cb", "microphone": "f036c"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+// the beat's wave with bars, line marks, a loop and the play head
+const wave = document.getElementById("wave");
+let html = '<div class="bars2">';
+for (let i = 0; i < 70; i++) html += `<i style="height:${20 + Math.abs(Math.sin(i * 0.7) * 50 + Math.sin(i * 2.3) * 22)}%"></i>`;
+html += "</div>";
+for (let b = 0; b < 8; b++) html += `<span class="bar-l" style="left:${8 + b * 12}%"></span><span class="bar-n" style="left:${9 + b * 12}%">${b + 1}</span>`;
+for (const m of [14, 26, 38, 50]) html += `<span class="mk" style="left:${m}%"></span>`;
+html += '<span class="loop" style="left:56%;width:24%"></span><span class="head" style="left:41%"></span>';
+wave.innerHTML = html;
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

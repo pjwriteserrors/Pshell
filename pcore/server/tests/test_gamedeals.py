@@ -89,6 +89,11 @@ async def main():
         return None
 
     deals.fetch = fake
+    # the fixture's offers end on a day long past: the list is asked at its time
+    real_free = deals.free
+    deals.free = lambda now=None: real_free(NOW if now is None else now)
+    real_check = deals.check
+    deals.check = lambda now=None: real_check(NOW if now is None else now)
     try:
         await lu.login("lu", "lu password 1")
         await anna.login("anna", "anna password 1")
@@ -156,6 +161,27 @@ async def main():
         answers["https://store.steampowered.com/api/appdetails"]["620"]["data"]["price_overview"].update(final=484, discount_percent=50)
         await deals.check(NOW)
         assert [m["wish"]["title"] for m in await drain(ws_lu) if m["type"] == "game_sale"] == ["Portal 2"]
+
+        # a target price: told once when it is reached, again after it rose above; the lowest price kept
+        status, data = await lu.call("PATCH", f"/api/games/wishes/{wish['id']}", {"target": 300})
+        assert status == 200 and data["wish"]["target"] == 300 and data["wish"]["low"] == 242, data
+        assert (await lu.call("PATCH", f"/api/games/wishes/{wish['id']}", {"target": "x"}))[0] == 400
+        assert (await lu.call("PATCH", f"/api/games/wishes/{wish['id']}", {}))[0] == 400
+        assert (await anna.call("PATCH", f"/api/games/wishes/{wish['id']}", {"target": 1}))[0] == 404
+        await drain(ws_lu)
+        steam_price = answers["https://store.steampowered.com/api/appdetails"]["620"]["data"]["price_overview"]
+        steam_price.update(final=299, discount_percent=69)
+        await deals.check(NOW)
+        sales = [m for m in await drain(ws_lu) if m["type"] == "game_sale"]
+        assert [(m["wish"]["title"], m.get("target")) for m in sales] == [("Portal 2", True)], sales
+        await deals.check(NOW)
+        assert not [m for m in await drain(ws_lu) if m["type"] == "game_sale"]
+        steam_price.update(final=969, discount_percent=0)
+        await deals.check(NOW)
+        steam_price.update(final=299, discount_percent=69)
+        await deals.check(NOW)
+        assert [m.get("target") for m in await drain(ws_lu) if m["type"] == "game_sale"] == [True]
+        assert deals.wishes("lu")[0]["low"] == 242
 
         # a check by hand wakes the loop, not more often than NUDGE
         status, data = await lu.post("/api/games/check")

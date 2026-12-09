@@ -1,7 +1,8 @@
 """Home Assistant through a fake one on 127.0.0.1 (its WebSocket API): a
 wrong token is not kept, the right one connects, the device list leaves out
 services, devices go onto the canvas and onto a plug's socket, state changes
-reach the node, the layout is kept, and the token never goes out."""
+reach the node, the layout is kept, and the token never goes out; a vacuum
+that gets stuck makes a notice."""
 import asyncio
 import json
 
@@ -46,6 +47,7 @@ class FakeHass:
         self.port = free_port()
         self.sockets = []
         self.subscriptions = []
+        self.calls = []
         self.runner = None
 
     async def ws(self, request):
@@ -70,6 +72,8 @@ class FakeHass:
                 result = ENTITIES
             elif data["type"] == "get_states":
                 result = [state(e) for e in STATES]
+            elif data["type"] == "call_service":
+                self.calls.append(data)
             elif data["type"] == "subscribe_events":
                 self.subscriptions.append((data["id"], data["event_type"]))
             await ws.send_json({"id": data["id"], "type": "result", "success": True, "result": result})
@@ -217,5 +221,49 @@ async def main():
     await ev.close()
 
 
+async def stuck():
+    ENTITIES.extend([
+        {"entity_id": "sensor.connor_error", "device_id": "dev_vac", "entity_category": None},
+    ])
+    STATES.update({
+        "sensor.connor_error": ("no_error", {}),
+    })
+    hass.FLUSH = 0.1
+    fake = FakeHass()
+    await fake.start()
+    core = Core()
+    await core.start()
+    home = core.app["smarthome"]
+    home.wled.port = free_port()           # the strip below answers nowhere
+    core.add_user("lu", "lu password 1", "admin")
+    core.add_user("ev", "ev password 1", "user")
+    lu, ev = Client(core.base), Client(core.base)
+    await lu.login("lu", "lu password 1")
+    await ev.login("ev", "ev password 1")
+    seen = []
+    core.app["hub"].listeners.append(lambda kind, d: seen.append((kind, d)))
+    status, data = await lu.call("PUT", "/api/smarthome/ha", {"url": fake.url, "token": TOKEN})
+    assert status == 200, data
+    status, data = await lu.post("/api/smarthome/nodes", {"device": "dev_vac", "at": [0, 0]})
+    vac = data["node"]
+
+    # the vacuum gets stuck: one notice, with what its error sensor says
+    STATES["sensor.connor_error"] = ("wheels_stuck", {})
+    await fake.change("sensor.connor_error", "wheels_stuck")
+    await fake.change("vacuum.connor", "error")
+    await fake.change("vacuum.connor", "error")
+    await wait_for(lambda: home.notices.items, 3)
+    status, data = await ev.get("/api/smarthome/notices")
+    assert [(n["kind"], n["title"], n["text"], n["node"]) for n in data["notices"]] == [("vacuum_stuck", "Connor is stuck", "wheels stuck", vac["id"])], data
+
+    await lu.close()
+    await ev.close()
+
+
+async def both():
+    await main()
+    await stuck()
+
+
 if __name__ == "__main__":
-    run(main)
+    run(both)

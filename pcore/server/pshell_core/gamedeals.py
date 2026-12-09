@@ -8,8 +8,10 @@ and the Epic Games Store, and each member's wish list with the stores' prices.
 - Wishes: a member's own list ({store, key, title, url}); Steam's prices from
   `appdetails`, GOG's from its products API, both for Germany in euros. A
   wish whose discount rose since it was last told goes to its member
-  (`game_sale`); back at the full price it may be told again later. Epic has
-  no public price API: an Epic wish is told only when it turns up free.
+  (`game_sale`); back at the full price it may be told again later. A wish
+  may have a target price (cents): reaching it is told once as well (again
+  after it rose above). `low` is the lowest price seen. Epic has no public
+  price API: an Epic wish is told only when it turns up free.
 
 State: `<state>/games.json` (0600). Nothing here is ever bought or claimed:
 the shell and the phone only open the store's page.
@@ -291,6 +293,7 @@ class GameDeals:
             raise ValueError("url is https")
         if image and not re.match(r"^https://", image):
             image = ""
+        target = self.target_of(data.get("target"))
         mine = self.data["wishes"].setdefault(user, [])
         for wish in mine:
             if wish["store"] == store and wish["key"] == key:
@@ -298,11 +301,33 @@ class GameDeals:
         if len(mine) >= MAX_WISHES:
             raise ValueError(f"At most {MAX_WISHES} wishes")
         wish = {"id": "gw_" + secrets.token_hex(5), "store": store, "key": key, "title": title, "url": url, "image": image,
-                "added": int(time.time()), "price": None, "told": 0, "checked": 0}
+                "added": int(time.time()), "price": None, "told": 0, "checked": 0, "target": target, "low": None}
         mine.append(wish)
         self.save()
         self.hub.emit("game_wishes", to={user})
         return wish, True
+
+    @staticmethod
+    def target_of(value):
+        """A target price in cents, None for none"""
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 10_000_000:
+            raise ValueError("target is cents")
+        return int(value)
+
+    def set_target(self, user, wish_id, value):
+        target = self.target_of(value)
+        wish = next((wish for wish in self.data["wishes"].get(user, []) if wish["id"] == wish_id), None)
+        if wish is None:
+            return None
+        wish["target"] = target
+        wish["toldTarget"] = False
+        if wish.get("price") and target is not None:
+            self.priced(user, wish, wish["price"])
+        self.save()
+        self.hub.emit("game_wishes", to={user})
+        return wish
 
     def unwish(self, user, wish_id):
         mine = self.data["wishes"].get(user, [])
@@ -315,17 +340,32 @@ class GameDeals:
         return True
 
     def priced(self, user, wish, price):
-        """A new price of a wish: told when the discount rose (once per height)"""
+        """A new price of a wish: told when the discount rose (once per height)
+        or it reached the wish's target (once until it rose above again)"""
         wish["price"] = price
         wish["checked"] = int(time.time())
+        told = False
+        if price:
+            final = int(price.get("final") or 0)
+            low = wish.get("low")
+            wish["low"] = final if low is None else min(int(low), final)
+            target = wish.get("target")
+            if target is not None and final <= int(target):
+                if not wish.get("toldTarget"):
+                    wish["toldTarget"] = True
+                    self.hub.emit("game_sale", to={user}, wish=dict(wish), target=True)
+                    told = True
+            elif target is not None:
+                wish["toldTarget"] = False
         discount = int(price.get("discount") or 0) if price else 0
         if discount <= 0:
             wish["told"] = 0
-            return False
+            return told
         if discount <= int(wish.get("told") or 0):
-            return False
+            return told
         wish["told"] = discount
-        self.hub.emit("game_sale", to={user}, wish=dict(wish))
+        if not told:
+            self.hub.emit("game_sale", to={user}, wish=dict(wish))
         return True
 
     async def check_prices(self, only=None):
@@ -398,6 +438,18 @@ async def add_wish(request):
     return {"wish": wish, "new": new}
 
 
+async def change_wish(request):
+    user = member(request)
+    from .auth import Refused
+    data = await body(request)
+    if "target" not in data:
+        raise Refused(400, "Nothing to change", "bad_request")
+    wish = request.app["games"].set_target(user, request.match_info["id"], data.get("target"))
+    if wish is None:
+        raise Refused(404, "No such wish", "not_found")
+    return {"wish": wish}
+
+
 async def delete_wish(request):
     user = member(request)
     from .auth import Refused
@@ -437,4 +489,5 @@ def routes(app):
     app.router.add_post("/api/games/check", check_now)
     app.router.add_get("/api/games/wishes", list_wishes)
     app.router.add_post("/api/games/wishes", add_wish)
+    app.router.add_patch("/api/games/wishes/{id}", change_wish)
     app.router.add_delete("/api/games/wishes/{id}", delete_wish)

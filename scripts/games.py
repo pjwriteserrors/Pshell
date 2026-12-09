@@ -37,6 +37,11 @@
     scripts/games.py genres               fetches the genres a game lacks and how it is played
                                           together (Steam's store); a JSON line per game that got them
     scripts/games.py shelves '<json>'     keeps the user's shelves: [{ id, name, games: [id …] }]
+    scripts/games.py export               what the Games app on the phone shows (docs/games-app.md):
+                                          the library, sessions and guides as sync records in
+                                          ~/.local/state/pshell/games/phone.json (also after list and
+                                          a session); the sync's `games` collection takes it to pcore
+    scripts/games.py streamed <id> <device>  notes that a start of the game was streamed to a phone
     scripts/games.py owned                what the user has, for the store pages (GameDeals.qml):
                                           Steam's apps the account ever played or has installed,
                                           every game of the library by its normal name
@@ -77,6 +82,12 @@ FOUND = CACHE / "search"
 RUNNING = CACHE / "running"
 LOG = CACHE / "launch.log"
 SESSIONS = STATE / "game-sessions.json"
+# what the phone's Games app gets through the sync (scripts/sync/adapters.py Games)
+EXPORT = STATE / "games" / "phone.json"
+STREAMED = STATE / "game-streamed.json"
+GUIDES = STATE / "game-guides.json"
+EXPORT_DAYS = 60
+EXPORT_SESSIONS = 80
 HLTB = CACHE / "hltb.json"
 HLTB_SITE = "https://howlongtobeat.com"
 # a time to beat is asked again after this, one that was not found sooner
@@ -889,7 +900,12 @@ def collect():
 
 
 def cmd_list(_args):
-    out(collect())
+    library = collect()
+    try:
+        write_export(library)
+    except Exception:  # noqa: BLE001 – the phone's copy is no reason to fail the list
+        pass
+    out(library)
 
 
 def cmd_art(args):
@@ -1179,7 +1195,11 @@ def cmd_play(args):
         own["playtime"] = int(own.get("playtime") or 0) + minutes
         own["lastPlayed"] = int(time.time())
     marker.unlink(missing_ok=True)
-    keep_session(game_id, started, int(time.time()))
+    if keep_session(game_id, started, int(time.time())):
+        try:
+            write_export()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def cmd_running(_args):
@@ -1378,7 +1398,108 @@ def keep_session(game_id, start, end):
 
 
 def cmd_session(args):
-    out({"kept": keep_session(args[0], int(float(args[1])), int(float(args[2])))})
+    kept = keep_session(args[0], int(float(args[1])), int(float(args[2])))
+    if kept:
+        export_later()
+    out({"kept": kept})
+
+
+# ── the phone's copy (docs/games-app.md) ───────────────────────────────────
+def export_later():
+    """A new export in a process of its own: the caller does not wait for collect()."""
+    try:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "export"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def load_json(path, default):
+    try:
+        data = json.loads(Path(path).read_text())
+        return data if isinstance(data, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def cdn_art(appid):
+    """The pictures Steam's CDN has of a store app, public, for the phone."""
+    if not str(appid or "").isdigit():
+        return {}
+    base = f"{ASSETS}steam/apps/{appid}/"
+    return {"cover": base + "library_600x900.jpg", "hero": base + "library_hero.jpg", "header": base + "header.jpg"}
+
+
+def export_records(library, sessions, streamed, guides, host_name, kind, now, partydeck=False, kept=None):
+    """The sync records of this PC's games: `pc:<host>` and `g:<host>:<id>`
+    (no binary: pictures as Steam's public addresses, the PC's own ones
+    through the link, `art` says which kinds it has)."""
+    kept = kept if kept is not None else {}
+    since = now - EXPORT_DAYS * 86400
+    marks = [(float(at), str(device)) for at, device in (streamed or []) if isinstance(at, (int, float))]
+    records = {}
+    count = 0
+    for game in library.get("games", []):
+        rid = f"g:{host_name}:{game['id']}"
+        if len(rid) > 80:
+            continue
+        played = [span for span in sessions_of(game, sessions) if span[1] >= since][-EXPORT_SESSIONS:]
+        spans = []
+        for start, end in played:
+            via = next((device for at, device in marks if start - 600 <= at <= end), "")
+            spans.append([int(start), int(end), via])
+        choice = game.get("artChoice") or ""
+        appid = store_appid(game, kept) if not choice or choice.startswith("steam:") else ""
+        urls = cdn_art(appid)
+        local = sorted(kind_ for kind_, path in (game.get("art") or {}).items() if kind_ in ("cover", "hero", "header") and path)
+        tabs = (guides.get(game["id"]) or {}).get("tabs") or []
+        records[rid] = {
+            "pc": host_name, "id": game["id"], "name": game.get("name") or "", "kind": game.get("kind") or "",
+            "runner": game.get("runner") or "", "appid": str(appid or ""),
+            "cover": urls.get("cover", ""), "hero": urls.get("hero", ""), "header": urls.get("header", ""), "art": local,
+            "playtime": int(game.get("playtime") or 0), "last": int(game.get("lastPlayed") or 0), "week": int(game.get("week") or 0),
+            "installed": not game.get("missing", False), "coop": game.get("coop"), "favorite": bool(game.get("favorite")),
+            "hidden": bool(game.get("hidden")), "genres": list(game.get("genres") or [])[:4], "sessions": spans,
+            "guides": [{"url": str(tab.get("url") or ""), "title": str(tab.get("title") or "")[:140], "host": str(tab.get("host") or "")}
+                       for tab in tabs[:8] if isinstance(tab, dict) and str(tab.get("url") or "").startswith(("http://", "https://"))],
+        }
+        count += 1
+    records[f"pc:{host_name}"] = {"name": host_name, "kind": kind, "at": int(now), "steam": bool(library.get("steam")),
+                                  "partydeck": bool(partydeck), "count": count}
+    return records
+
+
+def write_export(library=None):
+    library = library if library is not None else collect()
+    name = host.hostname().split(".")[0] or "pc"
+    kind = "laptop" if "laptop" in (host.profile_name() or "").lower() else "pc"
+    records = export_records(library, load_sessions(), load_json(STREAMED, []), load_json(GUIDES, {}), name, kind, time.time(),
+                             partydeck=bool(shutil.which("partydeck")), kept=load()["games"])
+    EXPORT.parent.mkdir(parents=True, exist_ok=True)
+    temporary = EXPORT.with_name(f".phone.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps({"host": name, "records": records}, ensure_ascii=False, separators=(",", ":")))
+    os.replace(temporary, EXPORT)
+    return records
+
+
+def cmd_export(_args):
+    records = write_export()
+    out({"export": str(EXPORT), "games": len(records) - 1})
+
+
+def cmd_streamed(args):
+    """A start of the game streamed to a phone ([at, device]), for its session."""
+    device = re.sub(r"\s+", " ", args[1] if len(args) > 1 else "").strip()[:64]
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / ".games.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        marks = [mark for mark in load_json(STREAMED, []) if isinstance(mark, list) and len(mark) == 2
+                 and time.time() - float(mark[0]) < EXPORT_DAYS * 86400]
+        marks.append([int(time.time()), device or "phone"])
+        temporary = STREAMED.with_suffix(".tmp")
+        temporary.write_text(json.dumps(marks[-200:]))
+        os.replace(temporary, STREAMED)
+    out({"kept": args[0]})
 
 
 def cmd_goal(args):
@@ -1591,6 +1712,7 @@ COMMANDS = {
     "steam-pads": cmd_steam_pads, "key": cmd_key, "stats": cmd_stats, "brief": cmd_brief, "session": cmd_session, "goal": cmd_goal,
     "genres": cmd_genres, "shelves": cmd_shelves, "tool": cmd_tool, "protondb": cmd_protondb,
     "tiers": cmd_tiers, "protondb-update": cmd_protondb_update, "owned": cmd_owned,
+    "export": cmd_export, "streamed": cmd_streamed,
 }
 
 

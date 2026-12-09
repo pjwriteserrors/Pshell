@@ -456,12 +456,14 @@ def edit_todo(text, req, now):
 
 
 def parse_vcard(text):
-    """→ {name, phones: [+49…/digits], emails, birthday: "MM-DD" or "YYYY-MM-DD" or ""}"""
-    name, phones, emails, birthday = "", [], [], ""
+    """→ {uid, name, phones: [+49…/digits], emails, birthday: "MM-DD" or "YYYY-MM-DD" or ""}"""
+    uid, name, phones, emails, birthday = "", "", [], [], ""
     for line in unfold(text):
         key, params, value = split(line)
         key = key.split(".")[-1]          # item1.TEL
-        if key == "FN":
+        if key == "UID":
+            uid = value.strip()
+        elif key == "FN":
             name = unescape(value).strip()
         elif key == "N" and not name:
             parts = [unescape(p) for p in value.split(";")]
@@ -476,7 +478,7 @@ def parse_vcard(text):
             m = re.match(r"(?:(\d{4})|--)-?(\d{2})-?(\d{2})", value.strip())
             if m:
                 birthday = f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m.group(1) and m.group(1) not in ("1604", "0000") else f"{m.group(2)}-{m.group(3)}"
-    return {"name": name, "phones": phones, "emails": emails, "birthday": birthday}
+    return {"uid": uid, "name": name, "phones": phones, "emails": emails, "birthday": birthday}
 
 
 def split_ics(text):

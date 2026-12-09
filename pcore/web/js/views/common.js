@@ -36,6 +36,7 @@ export const LOG_KINDS = {
 	device_added: ["devices", "accent", "Device added"],
 	device_revoked: ["link_variant_off", "warn", "Device revoked"],
 	token_rotated: ["key_variant", "accent", "Token rotated"],
+	device_token: ["key_variant", "accent", "App token added"],
 	password_changed: ["key_outline", "accent", "Password changed"],
 	totp_on: ["shield_check_outline", "good", "Two-step on"],
 	totp_off: ["shield_outline", "warn", "Two-step off"],

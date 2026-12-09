@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+	<application
+		android:name=".App"
+		android:label="@string/app_name"
+		android:icon="@mipmap/ic_launcher"
+		android:roundIcon="@mipmap/ic_launcher"
+		android:theme="@style/Theme.SmartHome"
+		android:networkSecurityConfig="@xml/network_security"
+		android:allowBackup="false"
+		android:enableOnBackInvokedCallback="true">
+		<activity
+			android:name=".MainActivity"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+
+		<receiver android:name=".widget.ScenesWidgetReceiver" android:exported="true" android:label="@string/widget_scenes">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scenes" />
+		</receiver>
+		<receiver android:name=".widget.LightWidgetReceiver" android:exported="true" android:label="@string/widget_light">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_light" />
+		</receiver>
+		<receiver android:name=".widget.PowerWidgetReceiver" android:exported="true" android:label="@string/widget_power">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_power" />
+		</receiver>
+		<receiver android:name=".widget.WasherWidgetReceiver" android:exported="true" android:label="@string/widget_washer">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_washer" />
+		</receiver>
+		<receiver android:name=".widget.AllOffWidgetReceiver" android:exported="true" android:label="@string/widget_all_off">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_all_off" />
+		</receiver>
+		<receiver android:name=".widget.VacuumWidgetReceiver" android:exported="true" android:label="@string/widget_vacuum">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_vacuum" />
+		</receiver>
+	</application>
+</manifest>

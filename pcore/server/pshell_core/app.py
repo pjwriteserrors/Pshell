@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import VERSION, account, auth, browse, calendar, canvas, devices, expenses, gamedeals, power, reminders, services as services_mod, smarthome, verify, watches
+from . import VERSION, account, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
 from .auth import Auth, Refused, need
 from .db import Db
 from .docker import Docker
@@ -164,6 +164,7 @@ def housekeeping_once(app):
     db.run("DELETE FROM sessions WHERE expires<?", now)
     db.run("DELETE FROM revoked WHERE at<?", now - 86400)
     db.run("DELETE FROM login_fails WHERE at<?", now - 86400)
+    app["sync"].purge(now)
 
 
 async def housekeeping(app):
@@ -200,10 +201,20 @@ def build(config):
     app["reminders"] = reminders.Reminders(db, hub)
     app["reminders"].app = app
     app["browse"] = browse.Browse(db, hub)
+    app["sync"] = sync.Sync(db, hub)
+    app["vault"] = vault.Vault(db, hub, app["sync"])
+    app["peers"] = peers.Peers(db, hub, a)
+    hub.listeners.append(vault.on_event(app))
+    hub.listeners.append(peers.on_event(app))
     app["games"] = gamedeals.GameDeals(state, hub, lambda: {user["name"] for user in a.users()})
     app["watches"] = watches.Watches(state, hub, app["reminders"], a)
+    app["words"] = words.Words(state)
+    app["contacts"] = contacts.Contacts(app)
+    app["calendar_changes"] = calendar.Changes(app)
     app["smarthome"].on_washer_done = app["reminders"].washer_done
     app["smarthome"].wled.app = app
+    app["scenes"] = scenes.Scenes(state, hub, app["smarthome"])
+    app["scenes"].auth = a
     hub.listeners.append(app["smarthome"].wled.on_event)
     app["index"] = index_handler(config.web)
     app["wake"] = asyncio.Event()
@@ -217,13 +228,20 @@ def build(config):
     services_mod.routes(app)
     calendar.routes(app)
     smarthome.routes(app)
+    scenes.routes(app)
     power.routes(app)
     canvas.routes(app)
     expenses.routes(app)
     reminders.routes(app)
     browse.routes(app)
+    sync.routes(app)
+    vault.routes(app)
+    peers.routes(app)
     gamedeals.routes(app)
     watches.routes(app)
+    contacts.routes(app)
+    streams.routes(app)
+    words.routes(app)
     app.router.add_get("/api/health", health_public)
     app.router.add_get("/api/health/now", health_now)
     app.router.add_get("/api/health/history", health_history)
@@ -232,9 +250,9 @@ def build(config):
     app.router.add_get("/{tail:.*}", static_handler(config.web))
 
     async def startup(app):
-        app["background"] = [asyncio.ensure_future(job) for job in (ticker(app), watcher(app), housekeeping(app), calendar.nightly(app),
+        app["background"] = [asyncio.ensure_future(job) for job in (ticker(app), watcher(app), housekeeping(app), calendar.nightly(app), calendar.follow(app),
                                                                     smarthome.poller(app), app["power"].run(), app["smarthome"].hass.run(),
-                                                                    app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), expenses.reminder(app),
+                                                                    app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), app["scenes"].run(), expenses.reminder(app),
                                                                     reminders.scheduler(app), gamedeals.poller(app), watches.scheduler(app))]
 
     async def cleanup(app):

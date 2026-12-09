@@ -1,7 +1,7 @@
 """WLED strips against a fake WLED on 127.0.0.1 (HTTP + /ws): scan, add, the
 live state over the WebSocket, control, presets, settings, the presets of
 the shell (signals, layers with priorities, the strip's own state coming
-back, taking over by hand), the shell's list."""
+back, taking over by hand), the shell's list, effect counts, a change made on the LAN (by the phone)."""
 import asyncio
 import json
 
@@ -108,6 +108,8 @@ class FakeWled:
 async def main():
     smarthome.private_host = lambda value: str(value)
     wled.TICK = 0.1
+    wled.OWN = 0.3
+    smarthome.SAVE_SOON = 0.2
     strip = FakeWled()
     await strip.start()
     core = Core()
@@ -164,6 +166,9 @@ async def main():
     status, data = await lu.post(f"/api/smarthome/nodes/{nid}/wled/state", {"bri": 42, "seg": [{"id": 0, "fx": 2, "evil": 1}], "nope": 1})
     assert status == 200, data
     assert strip.posts[-1] == {"bri": 42, "seg": [{"id": 0, "fx": 2}], "v": True}, strip.posts[-1]
+    await lu.post(f"/api/smarthome/nodes/{nid}/wled/state", {"seg": [{"id": 1, "fx": 5}, {"id": 0, "fx": 2}]})
+    status, data = await ev.get(f"/api/smarthome/nodes/{nid}/wled")
+    assert data["used"] == [{"fx": 2, "n": 2}], data["used"]
     strip.state["bri"] = 77
     await strip.push()
     await wait_for(lambda: home.wled.live[nid]["state"]["bri"] == 77, 3)
@@ -234,6 +239,31 @@ async def main():
     await wait_for(lambda: strip.state["on"] is False, 3)
     await lu.post("/api/smarthome/signals", {"source": "pc", "state": "on"})
     await wait_for(lambda: strip.state["on"] is True, 3)
+
+    # changed on the LAN (the phone talks to the strip itself): counted, by hand, the base ends
+    await lu.call("PUT", f"/api/smarthome/nodes/{nid}/wled/links", {"base": "wallpaper", "on": []})
+    await lu.post("/api/smarthome/signals", {"source": "wallpaper", "colors": ["#102030", "#405060", "#708090"]})
+    await wait_for(lambda: strip.state["seg"][0]["fx"] == EFFECTS.index("Palette"), 3)
+    await asyncio.sleep(0.5)
+    strip.state["seg"][0]["fx"] = EFFECTS.index("Wipe")
+    await strip.push()
+    await wait_for(lambda: home.find_node(nid)["links"]["base"] is None, 3)
+    status, data = await ev.get(f"/api/smarthome/nodes/{nid}/wled")
+    assert data["used"] == [{"fx": 2, "n": 2}, {"fx": 0, "n": 1}, {"fx": EFFECTS.index("Wipe"), "n": 1}], data["used"]
+    assert data["layer"] is None and data["links"]["base"] is None
+    await lu.post("/api/smarthome/signals", {"source": "wallpaper", "colors": ["#ff0000", "#00ff00", "#0000ff"]})
+    await asyncio.sleep(0.5)
+    assert strip.state["seg"][0]["fx"] == EFFECTS.index("Wipe"), strip.state["seg"][0]
+    # a change of brightness only is no new look
+    await lu.call("PUT", f"/api/smarthome/nodes/{nid}/wled/links", {"base": "wallpaper"})
+    await wait_for(lambda: strip.state["seg"][0]["fx"] == EFFECTS.index("Palette"), 3)
+    await asyncio.sleep(0.5)
+    strip.state["bri"] = 12
+    await strip.push()
+    await asyncio.sleep(0.3)
+    assert home.find_node(nid)["links"]["base"] == "wallpaper"
+    await wait_for(lambda: json.loads((core.state / "smarthome.json").read_text())["nodes"][0].get("fx_used") == {"2": 2, "0": 1, "3": 1}, 3)
+    await lu.call("PUT", f"/api/smarthome/nodes/{nid}/wled/links", {"base": None})
 
     # gone
     status, data = await lu.call("DELETE", f"/api/smarthome/nodes/{nid}")

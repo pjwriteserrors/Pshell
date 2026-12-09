@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import qs.core.services
 
-// session: locked or not, the power menu's actions, and finding the PC and
-// its pointer.
+// session: locked or not, the power menu's actions, finding the PC and its
+// pointer, the laser pointer and the PDF's running slides.
 Topic {
 	id: topic
 
@@ -14,7 +14,11 @@ Topic {
 		host: Host.hostname,
 		canLock: Plugins.on("lock-screen"),
 		canPower: Plugins.on("power-menu"),
-		canFindPointer: FindMouse.available
+		canFindPointer: FindMouse.available,
+		canLaser: Laser.available,
+		laser: Laser.active,
+		// the PDF's slides, while they run (the Remote app's Present)
+		slides: Pdf.presenting ? { title: Pdf.title, page: Pdf.page + 1, pages: Pdf.pageCount } : null
 	}) : null
 
 	Timer {
@@ -66,6 +70,12 @@ Topic {
 			if (!FindMouse.available) throw new Error("plugin-off");
 			FindMouse.show();
 			return {};
+		// the laser dot for presentations, on while the phone holds it
+		case "laser":
+			if (!Laser.available) throw new Error("plugin-off");
+			if (args.on === undefined ? !Laser.active : !!args.on) Laser.show();
+			else Laser.hide();
+			return { on: Laser.active };
 		case "lock":
 			if (!Plugins.on("lock-screen")) throw new Error("The lock screen is off");
 			Session.lock();

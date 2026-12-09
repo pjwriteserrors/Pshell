@@ -1,7 +1,7 @@
 {
 	"manifest_version": 2,
 	"name": "Pshell",
-	"version": "2.1",
+	"version": "2.2",
 	"description": "The browser as part of the Pshell: downloads and the accelerator, tabs in the launcher and Alt+Tab, the shell's colours live, its menu on pages, links and pictures, the new tab page, identities in sign-up forms, Bitwarden's logins, which tab uses camera or microphone, and the site in front for screen time.",
 	"browser_specific_settings": {
 		"gecko": { "id": "downloads@pshell", "strict_min_version": "139.0" }
@@ -22,6 +22,7 @@
 		"search",
 		"scripting",
 		"webNavigation",
+		"webRequest",
 		"contextualIdentities",
 		"<all_urls>"
 	],
@@ -45,7 +46,7 @@
 		{
 			"matches": ["http://*/*", "https://*/*"],
 			"js": ["content/vault.js"],
-			"run_at": "document_idle",
+			"run_at": "document_start",
 			"all_frames": true
 		},
 		{

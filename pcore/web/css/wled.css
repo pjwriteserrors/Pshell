@@ -101,7 +101,7 @@
 
 /* colour */
 .wl-colour { display: grid; grid-template-columns: minmax(150px, 196px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.wl-wheel { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff, transparent), conic-gradient(from 90deg, red, magenta, blue, cyan, lime, yellow, red); cursor: crosshair; touch-action: none; box-shadow: 0 0 0 1px var(--outline); }
+.wl-wheel { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff, transparent), conic-gradient(from 90deg, red, yellow, lime, cyan, blue, magenta, red); cursor: crosshair; touch-action: none; box-shadow: 0 0 0 1px var(--outline); }
 .wl-knob { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 0.6); pointer-events: none; transition: left 120ms, top 120ms; }
 .wl-colour-side { display: grid; gap: 12px; min-width: 0; }
 .wl-colour-side .wl-field { width: 130px; font-family: var(--mono); }

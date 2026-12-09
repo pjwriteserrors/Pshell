@@ -16,6 +16,9 @@ Singleton {
 
 	// window id → { since, agent, source: "title" | "hook" }
 	property var busy: ({})
+	// window id → { question, since, agent }: an agent that waits for an answer
+	// (scripts/agent_hook.py `waiting`: Claude Code's Notification and Stop hooks)
+	property var waiting: ({})
 
 	function titleState(title) {
 		const t = String(title || "");
@@ -28,8 +31,17 @@ Singleton {
 		return String(title || "").replace(/^[◐◑◒◓✳] /, "").trim();
 	}
 
+	function unwait(id) {
+		if (!root.waiting[id]) return;
+		const next = Object.assign({}, root.waiting);
+		delete next[id];
+		root.waiting = next;
+	}
+
 	function start(id, agent, source) {
 		if (root.busy[id]) return;
+		// works again: the question was answered
+		root.unwait(id);
 		const next = Object.assign({}, root.busy);
 		next[id] = { since: Date.now(), agent: agent, source: source };
 		root.busy = next;
@@ -62,13 +74,24 @@ Singleton {
 		});
 	}
 
-	// the hook of an agent that shows no spinner (Codex)
-	function report(windowId, state, agent) {
+	// the hook of an agent that shows no spinner (Codex), and the question an
+	// agent waits on ("waiting", from any agent's hook)
+	function report(windowId, state, agent, question) {
 		if (!Plugins.on("agents")) return;
 		const id = Number(windowId);
 		if (!Niri.windows.some(w => Number(w.id) === id)) return;
-		if (state === "busy") root.start(id, agent || "Agent", "hook");
-		else if (root.busy[id]?.source === "hook") root.finish(id);
+		if (state === "busy") {
+			root.start(id, agent || "Agent", "hook");
+			return;
+		}
+		if (root.busy[id]?.source === "hook") root.finish(id);
+		if (state === "waiting") {
+			const next = Object.assign({}, root.waiting);
+			next[id] = { question: String(question || "").slice(0, 600), since: root.waiting[id]?.since ?? Date.now(), agent: agent || "Agent" };
+			root.waiting = next;
+		} else {
+			root.unwait(id);
+		}
 	}
 
 	function sync() {
@@ -88,6 +111,14 @@ Singleton {
 			else gone = true;
 		}
 		if (gone) root.busy = next;
+		// a window that is gone waits no more
+		const waits = {};
+		let answered = false;
+		for (const id in root.waiting) {
+			if (seen[id]) waits[id] = root.waiting[id];
+			else answered = true;
+		}
+		if (answered) root.waiting = waits;
 	}
 
 	Connections {

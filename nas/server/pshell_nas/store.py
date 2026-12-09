@@ -62,7 +62,22 @@ class Store:
             out["note"] = meta["note"] or ""
         return out
 
-    def ls(self, path, hidden=False):
+    @staticmethod
+    def count(real, hidden=False):
+        """(items, folders) directly in a real folder, as ls would list them."""
+        items = folders = 0
+        try:
+            with os.scandir(real) as children:
+                for child in children:
+                    if TEMP_MARK in child.name or (not hidden and child.name.startswith(".")):
+                        continue
+                    items += 1
+                    folders += child.is_dir()
+        except OSError:
+            pass
+        return items, folders
+
+    def ls(self, path, hidden=False, counts=False):
         path = clean(path)
         real = self.real(path)
         if not os.path.isdir(real):
@@ -80,7 +95,10 @@ class Store:
                     self.real(child)  # symlinks out of the area are left out
                 except (OSError, PathError):
                     continue
-                entries.append(self.entry(child, item.path, st, metas.get(child, False)))
+                entry = self.entry(child, item.path, st, metas.get(child, False))
+                if counts and entry["dir"]:
+                    entry["items"], entry["folders"] = self.count(item.path, hidden)
+                entries.append(entry)
         names = {entry["name"] for entry in entries}
         for area in self.areas.children(path):
             name = area.rsplit("/", 1)[-1]

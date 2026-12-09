@@ -253,6 +253,16 @@ async def main():
     guard_levels()
     nas_import()
     ctl_commands()
+    home_cap()
+
+
+def home_cap():
+    """`home` steers the smart home; admin includes it, read does not."""
+    phone = auth.Who("device", "d1", "phone", core_caps=["read", "home"])
+    assert phone.can("home") and phone.can("read") and not phone.can("admin")
+    assert not auth.Who("device", "d2", "laptop", core_caps=["read"]).can("home")
+    assert auth.Who("user", "lu", "lu", role="admin", core_caps=["read", "admin"]).can("home")
+    assert "home" in auth.CORE_CAPS
 
 
 if __name__ == "__main__":

@@ -6,7 +6,10 @@
   assist.py write REQUEST   the whole answer from notes: {"done": true, "text": …}
   assist.py frame REQUEST   {"greeting", "thanks", "closing"} around what was written
 
-REQUEST is JSON (without "model" the fastest installed one is taken):
+REQUEST is JSON (without "model" `write` takes the default model for other
+apps of the AI Chat app where it runs here – an Ollama model of this PC, or
+Claude Code / Codex through scripts/ai_run.py –, else, like `frame`, the
+fastest installed one):
   {"model", "me", "to": [{"name", "email"}],
    "thread": [{"from", "email", "mine", "date", "text", "signature"}],
    "draft": what is written so far,
@@ -220,8 +223,34 @@ def clean(text):
     return re.sub(r"^```\w*\n|\n```\s*$", "", text.strip()).strip()
 
 
+def runner():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    import ai_run
+    return ai_run
+
+
+def shared_default():
+    """the AI Chat app's default as it runs here, or None"""
+    try:
+        ai_run = runner()
+    except ImportError:
+        return None
+    return ai_run.local_default(ai_run.ollama_installed(HOST) or [])
+
+
 def answer(request, messages, schema):
     quiet, tuned = options(request)
+    if request.get("provider") in ("claude", "codex"):
+        ai_run = runner()
+        try:
+            said = clean(ai_run.complete(request["provider"], request.get("model") or "", messages))
+        except ai_run.Failure as error:
+            raise Failure(str(error))
+        try:
+            found = json.loads(said[said.index("{"):said.rindex("}") + 1])
+        except ValueError:
+            raise Failure("The model did not answer in the form asked for")
+        return {key: str(found.get(key) or "").strip() for key in schema["required"]}
     if not request.get("model"):
         raise Failure("No model is installed (ollama pull …)")
     body = {"model": request["model"], "stream": False, "keep_alive": "5m", "format": schema, "options": tuned, "messages": messages}
@@ -285,8 +314,12 @@ def main(args):
             out(models=models())
         elif args[:1] in (["write"], ["frame"]):
             request = json.loads(args[1])
+            chosen = shared_default() if args[0] == "write" and not request.get("model") else None
+            if chosen:
+                request["provider"], request["model"] = chosen["provider"], chosen["model"]
             # unless one was picked, the smallest model that is installed: it answers soonest
-            request["model"] = request.get("model") or next((entry["name"] for entry in models()), "")
+            elif request.get("provider") not in ("claude", "codex"):
+                request["model"] = request.get("model") or next((entry["name"] for entry in models()), "")
             (write if args[0] == "write" else frame)(request)
         else:
             print(__doc__)

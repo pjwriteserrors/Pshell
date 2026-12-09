@@ -314,3 +314,13 @@ has none).
 
 Testing: `PSHELL_PARTY_TEST_PADS=1` lets uinput pads named "Pshell test pad …"
 count, `PSHELL_PARTY_ONLY_TEST_PADS=1` hides every real controller.
+
+## On the phone
+
+The Games app (`mobile/apps/games`, docs/games-app.md) shows the library of every PC, plays a game
+there or streamed to the phone, and has the stats, free games, the wish list and the party. What it
+needs of this PC: `games.py export` (also after `list` and a session) writes
+`~/.local/state/pshell/games/phone.json`, which the sync takes to pcore (collection `games`); the phone
+daemon's topic `games` says what runs, starts a game (`launch`, `stream` noted for its session in
+`game-streamed.json`), hands out the PC's own covers and runs a party lobby of its own
+(`party.py watch`/`info`/`launch`, one screen).

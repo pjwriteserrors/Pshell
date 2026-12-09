@@ -180,7 +180,8 @@ async def ls(request):
     need(request, "files")
     path = clean(request.query.get("path", "/"))
     hidden = request.query.get("hidden", "0") in ("1", "true")
-    entries = await asyncio.to_thread(nas.store.ls, path, hidden)
+    counts = request.query.get("counts", "0") in ("1", "true")
+    entries = await asyncio.to_thread(nas.store.ls, path, hidden, counts)
     return ok({"path": path, "entries": entries})
 
 
@@ -647,6 +648,8 @@ async def du(request):
     nas = nas_of(request)
     need(request, "files")
     tree = await asyncio.to_thread(nas.index.du, request.query.get("path", "/"), int(request.query.get("depth", "2")))
+    if request.query.get("kinds") in ("1", "true"):
+        tree["kinds"] = await asyncio.to_thread(nas.index.kinds, request.query.get("path", "/"))
     return ok(tree)
 
 

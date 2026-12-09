@@ -108,7 +108,7 @@ Item {
 		anchors.fill: parent
 		visible: root.shots.length > 0
 		clip: true
-		model: root.shots
+		model: root.active ? root.shots : []
 		cellWidth: Math.floor(width / root.columns)
 		cellHeight: Math.round(grid.cellWidth * 0.72)
 		currentIndex: root.currentIndex

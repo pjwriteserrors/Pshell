@@ -23,9 +23,11 @@ def setup(hub, daemon):
         """The app died last time: what it wrote down goes to a file here, since
         nobody reads a phone's log."""
         text = str(args.get("trace", ""))[:20000]
+        # a feature app (Remote, NAS, Calendar) reports through the base app and names itself
+        app = str(args.get("app") or "app")[:32]
         with (config.STATE / "crashes.log").open("a") as handle:
-            handle.write(f"── {time.strftime('%Y-%m-%d %H:%M:%S')} · {peer.name} · app {args.get('version', '?')}\n{text}\n\n")
-        print(f"phone: the app on {peer.name} crashed: {text.splitlines()[0] if text else '?'}", flush=True)
+            handle.write(f"── {time.strftime('%Y-%m-%d %H:%M:%S')} · {peer.name} · {app} {args.get('version', '?')}\n{text}\n\n")
+        print(f"phone: {app} on {peer.name} crashed: {text.splitlines()[0] if text else '?'}", flush=True)
         return {}
 
     # ── devices ────────────────────────────────────────────────────────────

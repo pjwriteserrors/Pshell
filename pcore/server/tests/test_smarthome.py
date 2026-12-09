@@ -1,9 +1,11 @@
 """Smart home against a fake Tasmota plug on 127.0.0.1: scan, add (with and
 without its web password), the poller's readings, rename, a plug gone
-quiet, remove."""
+quiet, remove; switching, the schedule (off after, off at), the power alert
+and its notice."""
 import asyncio
 import datetime
 import json
+import time
 
 from aiohttp import web
 
@@ -49,6 +51,11 @@ class FakePlug:
             field = {"VoltageSet": "Voltage", "PowerSet": "Power", "CurrentSet": "Current"}[key]
             energy[field] = float(arg) / (1000 if key == "CurrentSet" else 1)
             return web.json_response({key + "Cal": 1})
+        if key == "Power":
+            sts = STATUS["StatusSTS"]
+            now = sts["POWER"] == "ON"
+            sts["POWER"] = "ON" if (arg == "On" or (arg == "Toggle" and not now)) else "OFF"
+            return web.json_response({"POWER": sts["POWER"]})
         assert cmnd == "Status 0", cmnd
         # like a real plug: slow, and the JSON in several chunks
         response = web.StreamResponse(headers={"Content-Type": "application/json"})
@@ -142,6 +149,63 @@ async def main():
     status, data = await lu.call("PATCH", f"/api/smarthome/devices/{device['id']}", {"name": "Wäsche"})
     assert status == 200 and data["device"]["name"] == "Wäsche"
 
+    # switching: at once, and the event says so
+    seen = []
+    core.app["hub"].listeners.append(lambda kind, d: seen.append((kind, d)))
+    power = f"/api/smarthome/devices/{device['id']}/power"
+    status, data = await ev.post(power, {"on": False})
+    assert status == 403
+    status, data = await lu.post(power, {"on": "maybe"})
+    assert status == 400
+    assert home.find(device["id"])["on_since"], "on since its first reading"
+    status, data = await lu.post(power, {"on": False})
+    assert status == 200 and data["device"]["on"] is False and data["device"]["on_since"] is None, data
+    assert "Power Off" in plug.commands and STATUS["StatusSTS"]["POWER"] == "OFF"
+    assert any(k == "smarthome" and d.get("devices") and d["devices"][0]["on"] is False for k, d in seen)
+    status, data = await lu.post(power, {"on": "toggle"})
+    assert status == 200 and data["device"]["on"] is True and data["device"]["on_since"], data
+
+    # the schedule: off after a while
+    path = f"/api/smarthome/devices/{device['id']}/schedule"
+    status, data = await ev.call("PUT", path, {"off_after": 1})
+    assert status == 403
+    status, data = await lu.call("PUT", path, {"off_after": 0})
+    assert status == 400
+    status, data = await lu.call("PUT", path, {"off_at": "25:00"})
+    assert status == 400
+    status, data = await lu.call("PUT", path, {"off_after": 1, "off_at": "7:05"})
+    assert status == 200 and data["device"]["schedule"] == {"off_after": 1, "off_at": "07:05", "alert_above": None}, data
+    status, data = await lu.call("PUT", path, {"off_at": None})
+    assert status == 200 and data["device"]["schedule"]["off_at"] is None and data["device"]["schedule"]["off_after"] == 1
+    home.find(device["id"])["on_since"] = time.time() - 61
+    await wait_for(lambda: STATUS["StatusSTS"]["POWER"] == "OFF", 3)
+    await wait_for(lambda: home.live[device["id"]]["on"] is False, 3)
+    status, data = await lu.call("PUT", path, {"off_after": None})
+    await lu.post(power, {"on": True})
+
+    # the alert: two readings above the limit make one notice, until it drops below again
+    STATUS["StatusSNS"]["ENERGY"]["Power"] = 1900
+    status, data = await lu.call("PUT", path, {"alert_above": 1500})
+    assert status == 200 and data["device"]["schedule"]["alert_above"] == 1500
+    await wait_for(lambda: home.notices.items, 3)
+    await asyncio.sleep(0.6)
+    status, data = await ev.get("/api/smarthome/notices")
+    assert status == 200 and len(data["notices"]) == 1, data
+    notice = data["notices"][0]
+    assert notice["kind"] == "plug_alert" and notice["title"] == "Wäsche draws 1.9 kW" and notice["device"] == device["id"], notice
+    assert any(k == "smarthome_notice" and d["notice"]["id"] == notice["id"] for k, d in seen)
+    STATUS["StatusSNS"]["ENERGY"]["Power"] = 100
+    await wait_for(lambda: not home.alerts[device["id"]]["told"], 3)
+    STATUS["StatusSNS"]["ENERGY"]["Power"] = 2400
+    await wait_for(lambda: len(home.notices.items) == 2, 3)
+    status, data = await ev.get(f"/api/smarthome/notices?since={notice['at']}")
+    assert [n["title"] for n in data["notices"]] == ["Wäsche draws 2.4 kW"], data
+    assert json.loads((core.state / "smarthome-notices.json").read_text())["notices"][0]["id"] == notice["id"]
+    await lu.call("PUT", path, {"alert_above": None})
+    STATUS["StatusSNS"]["ENERGY"]["Power"] = 60
+    saved = json.loads((core.state / "smarthome.json").read_text())["devices"][0]
+    assert saved["schedule"] == {} and saved["on_since"]
+
     # calibration: voltage alone, then with a load; the plug's own values come back on reset
     path = f"/api/smarthome/devices/{device['id']}/calibrate"
     status, data = await ev.post(path, {"voltage": 230})
@@ -196,6 +260,21 @@ async def main():
     await ev.close()
 
 
+def schedule_math():
+    """off_after and off_at, as pure decisions."""
+    at = datetime.datetime(2026, 12, 9, 22, 30).timestamp()
+    assert smarthome.off_due({"off_after": 30}, True, at - 1801, at) == "after"
+    assert smarthome.off_due({"off_after": 30}, True, at - 1700, at) is None
+    assert smarthome.off_due({"off_after": 30}, False, at - 9000, at) is None
+    # off at 22:00: on since 21:00 → off; switched on at 22:10 → stays on; once a day
+    plan = {"off_at": "22:00"}
+    assert smarthome.off_due(plan, True, at - 5400, at) == "at"
+    assert smarthome.off_due(plan, True, at - 1200, at) is None
+    assert smarthome.off_due(plan, True, at - 5400, at, "2026-12-09") is None
+    assert smarthome.off_due(plan, True, at - 5400, at - 3600) is None      # 21:30: not yet
+    assert smarthome.watts(1834) == "1.8 kW" and smarthome.watts(640.4) == "640 W"
+
+
 def energy_math():
     """The bookkeeping and the month's cost at fixed times."""
     import tempfile
@@ -228,5 +307,6 @@ def energy_math():
 
 
 if __name__ == "__main__":
+    schedule_math()
     energy_math()
     run(main)

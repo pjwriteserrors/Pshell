@@ -16,7 +16,8 @@ presets of one's own.
   kept on the node in smarthome.json; event `washer` tells the other pages.
 
 When the washer's mode leaves running, the reminders waiting for the wash
-(`trigger: washer_done`) fire (`watch`, called by hass.py).
+(`trigger: washer_done`) fire and a notice `washer_done` is made (`watch`,
+called by hass.py).
 
 Runs come from Home Assistant's history of the program phase (hOn's
 prPhase: 1, 2, 14–16, 25–27 wash, 4–6, 17, 18 rinse, 3, 11 spin), kept until
@@ -74,11 +75,16 @@ def finished(hass, entity_id, old, new):
 
 
 def watch(hass, entity_id, old, new):
-    """hass.py's state_changed: a finished wash fires the reminders waiting for it (reminders.py)."""
+    """hass.py's state_changed: a finished wash fires the reminders waiting for it (reminders.py)
+    and makes a notice for the phone (smarthome.py)."""
     if finished(hass, entity_id, old, new):
-        hook = getattr(hass.home, "on_washer_done", None)
-        if hook:
-            hook(entity_id)
+        for name in ("on_washer_done", "washer_finished"):
+            hook = getattr(hass.home, name, None)
+            if hook:
+                try:
+                    hook(entity_id)
+                except Exception as error:  # noqa: BLE001 – Home Assistant's dispatch must go on
+                    print("washer:", repr(error), flush=True)
 
 
 def slug_of(hass, device_id):
@@ -276,7 +282,7 @@ async def send(home, domain, service, data, target=None):
 
 
 async def start(request):
-    need(request, "admin")
+    need(request, "home")
     home, node, slug, entities = node_washer(request)
     role = roles(home.hass, entities)
     data = await body(request)
@@ -304,14 +310,14 @@ async def start(request):
 
 
 async def stop(request):
-    need(request, "admin")
+    need(request, "home")
     home, node, slug, entities = node_washer(request)
     await send(home, "hon", "turn_off", {"device": node["device"]})
     return {"ok": True}
 
 
 async def call(request):
-    need(request, "admin")
+    need(request, "home")
     home, node, slug, entities = node_washer(request)
     data = await body(request)
     service = str(data.get("service") or "")
@@ -330,7 +336,7 @@ async def call(request):
 
 
 async def put_presets(request):
-    need(request, "admin")
+    need(request, "home")
     home, node, slug, entities = node_washer(request)
     data = await body(request)
     items = data.get("presets")

@@ -1,0 +1,1129 @@
+# Planung: eigene Apps pro Bereich, alles über pcore synchron
+
+Stand 2026-12-08. Planungsdokument, nichts davon ist gebaut. Offene
+Entscheidungen stehen am Ende; getroffene unter „Entschieden“.
+
+## Ziel
+
+1. Die eine Handy-App (`dev.pshell.app`, ~70 Features in 6 Gruppen) **und**
+   das pcore-Portal (`pcore/web`, eine Seite für alles) werden in **eigene Apps
+   pro Bereich** aufgeteilt: native Android-Apps mit eigenen Widgets und
+   gleich geschnittene Web-Apps für die Bereiche, die heute schon im Portal
+   sind.
+2. **Alle Nutzerdaten liegen auf pcore** (netcore, `:8097`). PC, Laptop und
+   Handy sind Clients mit lokalem Cache. Was auf einem Gerät geändert wird,
+   ist auf allen anderen da – ohne dass der PC laufen muss.
+3. **pcore ist die Basis-App**: Anmeldung, Geräte, Sync, Schlüssel und die
+   Verbindung zu den PCs stecken in einer App, auf die alle anderen bauen.
+4. **Rechenarbeit** (KI, Whisper, Fingerprints, Schnitt, Upscale, Mixdown)
+   läuft nie auf dem Handy, sondern auf dem PC (oder dem Pi, wo es leicht ist).
+5. **Geheimnisse sind Ende-zu-Ende verschlüsselt**; pcore sieht sie nie im
+   Klartext.
+
+## Entschieden
+
+- Basis-App ist **pcore** (heute `mobile/core`, WebView „netcore“), sie
+  übernimmt auch die Aufgaben der bisherigen Link-Verbindung zu den PCs.
+- **NAS** bekommt eine eigene App.
+- **Lyrics-Editor (Rhymes)** bekommt eine eigene App.
+- **Licht** (WLED, OpenRGB, Lampen, Szenen) gehört in die **Smart-Home**-App,
+  neben Steckdosen und Geräte (entschieden 2026-12-09; vorher zwei Apps).
+- Das **pcore-Portal** wird ebenso in Apps aufgeteilt.
+- **Geheimnisse Ende-zu-Ende verschlüsselt.**
+- **Pakete** (Sendungsverfolgung), Erinnerungen, Kontakte, Orte und
+  Meetings gehören in die **Kalender-App**.
+- Eigene Apps auch für **Spiele**, **Wörterbuch & Übersetzung** und
+  **KI-Chat**.
+- Bildschirm und Spiele über **Sunshine/Moonlight**; die Apps leiten an die
+  **Moonlight-App** weiter (kein eingebautes `moonlight-common-c`).
+- **Gratis-Spiele und Wunschliste** in die Spiele-App.
+- **Streams-Daemon auf netcore** (ohne KI, Analyse, Player-Proxy).
+- **Freitext über CRDT** (Automerge).
+- **Kopplung über pcore-Zertifikate**, QR-Code nur noch für fremde Geräte.
+- **Ausgaben** eigene App, mit der Kalender-App verbunden.
+- **Preis- und Seiten-Watches** in der Kalender-App.
+- **Look je Gerät** (übernehmbar von einem anderen Gerät).
+- **Web-Apps nur für das, was schon im Portal ist** (Basis, Kalender,
+  Smart Home mit Licht, Remote/Canvas, Ausgaben, NAS, Spiele-Seite). Neue Bereiche
+  (Streams, Musik, Rhymes, Arbeit, KI-Chat, …) nur nativ; Web später bei
+  Bedarf, die Logik liegt ohnehin in pcore.
+- **Spotify und Smart Shuffle** bleiben Randnotiz, erst wenn alles andere
+  fertig ist.
+- Video, Bildbetrachter und PDF kommen in **NAS** und **Dateien**.
+- **Kunden** in Nachrichten.
+- Raus: Bitwarden (auch nicht in pcore), WhatsApp, Unnützes Wissen, RPG
+  (auch aus der Shell), Browser-App.
+
+## Ausgangslage
+
+- Handy ↔ PC: TLS-WebSocket zum Phone-Daemon (`scripts/phone/pshell_phone`),
+  der fragt die Shell (`core/phone/*Topic.qml`). Daten leben fast alle **lokal
+  auf dem PC** in `~/.local/state/pshell/*.json` und einigen DBs.
+- Handy ↔ pcore direkt: nur NAS, Kalender (Baikal), Erinnerungen. Der Rest
+  von pcore (Smart Home, Saugroboter, Waschmaschine, WLED, Canvas, Ausgaben,
+  Pakete/Watches, Spiele, Lesen) ist nur im Portal oder in der Shell.
+- Laptop und PC haben **getrennte** Zustände (eigene `notes.json`,
+  `streams.db`, `shelf.json`, …). Ausnahmen über die NAS-`kv`
+  (`streams` Fortschritt, `shelf`, `backup`, `saves`) – das geht in den
+  pcore-Sync über.
+- Portal (`pcore/web`): eine SPA mit Home, Services, Devices, Sessions,
+  Calendar, Expenses, Reminders, Smart home (Vacuum, Washer, LED strips),
+  Canvas, Health, Security, Settings. NAS-Web (`nas/web`) ist eine eigene SPA
+  (Dateien, Fotos, Freigaben, Aufgaben, Speicher, Duplikate, Papierkorb,
+  Aktivität, Geräte, Einstellungen).
+
+---
+
+## Teil A: pcore als einzige Datenquelle
+
+### Prinzip
+
+```
+ PC (Shell)  ─┐                        ┌─ Rechenaufträge ─► PC-Worker (KI, ffmpeg, Whisper)
+ Laptop      ─┼─ HTTPS/WS ─► pcore ────┤
+ Handy-Apps  ─┤   (Cache + Outbox)     └─ Daten: core.db (+ Dateien auf der NAS)
+ Web-Apps    ─┘
+```
+
+- **pcore ist die Wahrheit.** Jeder Client hält einen lokalen Cache, liest
+  daraus (schnell, offline) und schreibt Änderungen in eine **Outbox**, die an
+  pcore geht, sobald es erreichbar ist (zuhause direkt, unterwegs über VPN).
+- **Änderungen kommen als Events** über `/api/events` an alle anderen Geräte.
+- **Offline geht alles weiter**: pcore nicht erreichbar → lokal arbeiten,
+  später abgleichen. Kein Feature darf ohne pcore kaputt sein.
+- Der PC-Daemon (`pshell_phone`) bleibt für das, was **wirklich am PC** ist:
+  Eingabe (Touchpad, Tastatur), Fenster, Bildschirm, Ton, Player, Prozesse,
+  Hardware. Er ist kein Datenspeicher mehr.
+
+### Generischer Sync-Dienst (`pshell_core/sync.py`)
+
+Ein gemeinsamer Mechanismus für alles ohne eigene Logik; Domänen mit eigener
+Logik (Kalender, Erinnerungen, Watches, Streams, Ausgaben) behalten eigene
+Endpunkte, melden Änderungen aber genauso.
+
+- **Sammlungen** (`notes`, `todos`, `shelves`, …) aus **Datensätzen**
+  `{id, rev, hlc, updated_by, deleted, data}`.
+- `GET /api/sync/<collection>?since=<cursor>` → Änderungen seit dem Cursor.
+- `POST /api/sync/<collection>` mit `{id, base_rev, data | deleted}` →
+  angenommen oder Konflikt.
+- Event `sync {collection, cursor}` über `/api/events`.
+- **Konflikte**: pro Feld zusammenführen, bei gleichem Feld gewinnt die
+  spätere Änderung (Hybrid Logical Clock, nicht die Gerätezeit).
+- **Freitext als CRDT** (Notizen, Todos, Lyrics, Mail-Entwürfe): Automerge
+  (ein Rust-Kern mit Bindungen für JVM/Android, Python und JS, also für App,
+  Shell-Helfer, pcore und Web gleich). Gleichzeitige Änderungen auf mehreren
+  Geräten werden Zeichen für Zeichen zusammengeführt, nichts geht verloren.
+  pcore speichert das Dokument und reicht Änderungen weiter; Verlauf wird
+  regelmäßig verdichtet (Pi-Speicher).
+- **Geltungsbereich** je Sammlung: `user` (folgt dem Nutzer über alle
+  Geräte) oder `device` (je Gerät, aber auf pcore gesichert; „Einstellungen
+  vom PC übernehmen“ liest die eines anderen Geräts).
+- **Rechte** über die Geräte-Scopes von pcore (`sync:notes:rw`, …).
+- **Dateien** liegen auf der NAS, der Datensatz verweist darauf.
+- **Pi-Grenzen**: SQLite, keine großen Blobs in der DB, Memory-Guard gilt,
+  Tombstones nach 30 Tagen weg.
+
+### Ende-zu-Ende-verschlüsselte Geheimnisse (`vault`)
+
+- Eine Sync-Sammlung `vault`, deren `data` nur Chiffretext ist
+  (XChaCha20-Poly1305, libsodium).
+- **Ein Tresorschlüssel pro Nutzer.** Er liegt auf jedem Gerät, verpackt
+  mit dessen eigenem Schlüsselpaar (X25519): Android Keystore auf dem
+  Handy, Keyring/TPM auf PC und Laptop. pcore speichert nur die verpackten
+  Kopien.
+- **Neues Gerät**: bekommt den Schlüssel nur, wenn ein vorhandenes Gerät es
+  bestätigt (Push in der Basis-App mit Fingerabdruck, oder QR-Code am PC).
+  Dazu ein **Wiederherstellungsschlüssel** zum Ausdrucken, falls alle
+  Geräte weg sind.
+- **Gerät entfernen** in pcore → neuer Tresorschlüssel, alles neu
+  verschlüsselt, verpackt nur für die übrigen Geräte.
+- **Was hinein gehört**: Identitäten, Mail- und Konto-Passwörter, API-Keys
+  der Clients (YouTube, Twitch), Microsoft-Token, Wiederherstellungs- und
+  Backup-Schlüssel (`nas-restic.key`), Teamwork-Zugang.
+- **Was nicht hinein kann**: Schlüssel, die pcore selbst benutzt, um für
+  einen zu arbeiten (17TRACK-Key der Watches, Baikal-Passwort, Tokens für
+  Smart Home). Die bleiben serverseitig, verschlüsselt im Ruhezustand, und
+  sind als solche gekennzeichnet.
+- **Bitwarden** kommt nicht in pcore und nicht in den Tresor.
+- Web-Apps: entsperren mit Passphrase oder WebAuthn (PRF), Schlüssel nur im
+  Speicher des Tabs.
+
+### Clients
+
+- **Shell (PC/Laptop)**: Dienst `Sync.qml` plus Helfer `scripts/sync/` (Cache
+  als SQLite unter `~/.local/state/pshell/sync/`, Outbox, Event-Abo,
+  Tresor). Die Dienste (`Notes.qml`, `Todos.qml`, …) lesen und schreiben
+  über ihn statt in ihre JSON-Dateien.
+- **Handy**: `:lib:sync` (Room-Cache, WorkManager-Outbox) und `:lib:vault`,
+  bereitgestellt von der Basis-App.
+- **Web**: `pcore/web/lib/sync.js` (IndexedDB-Cache, Outbox).
+- **Migration** je Domäne: der PC lädt seinen Stand hoch, der Laptop führt
+  seinen danach zusammen (Freitext über CRDT, sonst pro Feld). Alte JSON-Datei
+  bleibt eine Weile als Backup; die NAS-`kv` (`streams`, `shelf`) zieht um.
+
+### Was wohin gehört
+
+`user` = über alle Geräte gleich, `device` = je Gerät (auf pcore gesichert),
+`lokal` = bleibt auf dem Gerät, `vault` = Ende-zu-Ende verschlüsselt.
+
+| Daten (heute) | Bereich | Wohin |
+|---|---|---|
+| `notes.json`, Todos (`~/todo`, `todo-*.json`) | user | sync `notes`, `todos` |
+| `shelf.json` + `shelf/`, NAS-kv `shelf` | user | sync `shelves`, Dateien auf NAS |
+| `reminders.json` | user | gibt es auf pcore, Rest umstellen |
+| Kalender (Baikal, Microsoft) | user | Baikal über pcore (gibt es); Microsoft-Token in den vault bzw. pcore |
+| Pakete, Preis- und Seiten-Watches | user | gibt es auf pcore (`watches.py`) |
+| `streams/streams.db`, NAS-kv `streams` | user | Domäne `streams` auf pcore (Teil C) |
+| `video-progress.json`, `music-session.json`, `reader.json`, `pdf-files.json` | user | sync `progress` |
+| `lyrics.json`, `song.json`, Playlists | user | sync `music` |
+| `~/Music/Lyrics` (Rhymes-Bibliothek) | user | Dateien auf der NAS, `song.json`/`lyrics.txt`/`ideas.json` als sync `rhymes` |
+| `messages/`, `mail-kept.json`, `newsletters.json`, `mail-ai.json` | user | Mail bleibt IMAP; Snooze, gemerkt, Entwürfe, Outbox als sync `mail` |
+| `identities.json` | vault | |
+| `whatsapp/session.db` | lokal | bleibt am PC |
+| qtrack, `timer-guard.json` | user | sync `tracking` (Timer läuft geräteübergreifend) |
+| `breaks.json`, Wasser, Kopfschmerz | user | sync `health` |
+| `rpg-state.json` | – | entfällt mit dem RPG |
+| `world-*.json` (die gewachsene Welt) | user | sync `world` |
+| `screentime.json`, `launcher-usage.json`, `downloads-stats.json` | device | sync, Auswertung über alle Geräte |
+| `games.json`, `game-sessions.json`, `party.json`, NAS-kv `saves` | user | sync `games` (Deals/Wünsche gibt es) |
+| `places.json`, Kontakte | user | sync `contacts`, `places` (Kalender-App) |
+| `dictionary.json`, Übersetzungsverlauf | user | sync `dictionary` |
+| `customers.json`, Snippets | user | sync `customers`, `snippets` (Nachrichten) |
+| KI-Chat-Verläufe, `launcher-ai-state.json` | user | sync `chats` |
+| `browser-*.json` | user | sync `browser` (Lesen/Highlights gibt es) |
+| `palette.json`, Stile, Studio-Kombinationen, `sounds.json` | device | sync `look` je Gerät; „Look von Gerät X übernehmen“ |
+| `plugins.json` | device | sync je Gerät |
+| `bar.json`, `corners.json`, `app-tray.json`, `display-profiles`, `mouse.json`, `keyboard.json`, `touchpad.json`, `headset.json`, `apex*`, `hpcamera*` | device | sync je Gerät |
+| `commands.json` (Handy-Befehle) | user | sync `commands` |
+| `printer.json`, `lighting.json`, `vms.json` | device | an dem Gerät mit der Hardware |
+| `nas.json`, `keyring.cred`, `nas-restic.key`, `microsoft.json` | vault / Token je Gerät | |
+| `bitwarden.json` | lokal | nicht in pcore |
+| Caches (Thumbnails, Floorp-CSS, `.xpi`) | lokal | |
+
+---
+
+## Teil B: Die Apps
+
+### Übersicht
+
+| # | App | Kern | Widgets |
+|---|---|---|---|
+| 0 | pcore (Basis) | Konto, Sync, Tresor, PC-Verbindung, Verwaltung | Pi-Gesundheit, PC-Status, Zwischenablage |
+| 1 | Remote | PC steuern, Bildschirm über Sunshine/Moonlight | Media, Befehle, PC wecken/sperren, Canvas-Szenen |
+| 2 | Streams | alles wie am Desktop, eigener Player | Live, Nächste Folge, Wochenplan |
+| 3 | Kalender & Wetter | Kalender, Erinnerungen, Pakete, Kontakte, Orte, Meetings, Wetter | großer Kalender, Heute, Agenda, Monat, Wetter, Erinnerung, Pakete |
+| 4 | Musik | Bibliothek, Player, Lyrics, Erkennung | Player, Lyrics-Zeile, Erkennen |
+| 5 | Rhymes | Lyrics-Editor, Beat, Takes, Daily Beats | Wort/Beat des Tages, letzter Song, Schnell-Idee |
+| 6 | NAS | Dateien, Fotos, Viewer, Teilen an NAS, Backups | Upload, Speicher, „vor einem Jahr“, letzte Dateien |
+| 7 | Dateien (PC) | PC-Dateien, Regale, Downloads mit Download-Watcher, Torrents, Viewer | Regal, Downloads, Übertragungen |
+| 8 | Nachrichten | Mail, Newsletter, Identitäten, Kunden | Ungelesen, letzte Chats |
+| 9 | Arbeit | Zeiterfassung mit Teamwork, Todos, Notizen, Agenten, Pausen | Timer, Todos, Agenten, Pause/Wasser |
+| 10 | Smart Home | Licht (WLED, OpenRGB, HA-Lampen, Szenen), Steckdosen, Energie, HA-Geräte, Roboter, Waschmaschine, Drucker | Szenen, Streifen, alles aus, Steckdosen, Strom/Kosten, Geräte |
+| 11 | Ausgaben | Gruppen, Anteile, Fälligkeiten | Monat, nächste Fälligkeit |
+| 12 | System | Monitor, Task-Manager, Updates, SSH, VMs, Studio, VPN | CPU/RAM/Temperatur, Updates |
+| 13 | Uhr & Gesundheit | Amazfit, Gesundheit, Kopfschmerz, Wasser | Schritte/Schlaf, Wasser |
+| 14 | Spiele | Bibliothek wie am PC, Start über Sunshine/Moonlight, Gratis-Spiele, Wunschliste | Spielstatistik, Gratis-Spiele, Angebote |
+| 15 | Wörterbuch & Übersetzung | Wörterbuch und Übersetzer wie am PC | Suchleiste Wörterbuch, Suchleiste Übersetzung |
+| 16 | KI-Chat | lokale Modelle aller PCs, Modelle installieren | Schnellfrage |
+
+### 0. pcore (Basis-App)
+
+Aus `mobile/core` (heute WebView) wird die native **Basis-App „pcore“**. Sie ist
+die einzige App, die man einrichten muss; alle anderen setzen sie voraus.
+
+- **Konto**: Anmeldung bei pcore (Passwort, TOTP), Geräte-Token, Wechsel
+  zuhause/VPN (wie heute im WebView).
+- **Sync-Dienst** und **Tresor** für alle Apps (Cache, Outbox, Events,
+  Schlüssel im Keystore, Bestätigen neuer Geräte per Fingerabdruck).
+  Der Bitwarden-Tresor gehört **nicht** dazu.
+- **PC-Verbindung** (bisher Link in `dev.pshell.app`): Verbindung zu allen
+  PCs, Theme, Benachrichtigungen beider Richtungen, Zwischenablage, Teilen
+  („An PC“, „Weiter am PC“), Anrufe, Finden, Entsperren/sudo per
+  Fingerabdruck, Anwesenheit.
+- **Kopplung über pcore** (entschieden): PCs und Handy desselben Nutzers
+  kennen sich aus der Geräteliste von pcore; pcore stellt die Zertifikate
+  aus (eigene CA, Gerät entfernen = Zertifikat zurückgezogen), der QR-Code
+  am PC ist nur noch für fremde Geräte nötig. Der Datenweg
+  Handy ↔ PC bleibt direkt (Latenz).
+- **Verwaltung** (bisher Portal): Dienste, Geräte, Sitzungen, Sicherheit,
+  Pi-Gesundheit, Benutzer, Einstellungen.
+- **Suche über alle Apps** inkl. Umrechnen (`5 kg in lb`).
+- **App-Start**: Übersicht der installierten Pshell-Apps, Benachrichtigungen
+  und Events aus pcore.
+- Textauswahl- und Teilen-Einträge bringt jede App selbst mit („Übersetzen“
+  → Wörterbuch & Übersetzung, „KI fragen“ → KI-Chat, „Schnell lesen“ →
+  Arbeit, „Auf NAS speichern“ → NAS).
+- Feature-Apps binden sich über einen Bound Service (`signature`-Permission)
+  an pcore: eine Anmeldung, eine Verbindung pro PC, ein Akkuverbrauch. Ohne
+  Basis-App: Hinweis zum Installieren.
+- Gradle: `:lib:core` (pcore-Client, Konto), `:lib:link` (PC-Protokoll),
+  `:lib:sync`, `:lib:vault`, `:lib:ui` (Theme, Icons, Glance-Bausteine),
+  `:lib:viewer` (Bild/Video/PDF für NAS und Dateien), `:lib:stream`
+  (Sunshine starten, koppeln, an Moonlight weiterleiten – für Remote und Spiele) und `:apps:core`,
+  `:apps:remote`, …; alle mit demselben Schlüssel signiert.
+
+Widgets: Pi-Gesundheit, Status der PCs (wach, gesperrt), Zwischenablage an PC.
+
+### 1. Remote
+
+Heute: Touchpad, Tastatur, Befehle, Terminal, Fenster, Launcher, Radialmenü,
+Bildschirm (JPEG-Bilder), Schnelleinstellungen, Displays, Aufnahme, Sitzung,
+Media-Player; Canvas im Portal.
+
+Neu/besser:
+- **Bildschirm performant über Sunshine/Moonlight** statt JPEG-Bildern:
+  Hardware-Encoding am PC, Hardware-Decoding am Handy, niedrige Latenz, Ton,
+  Touch, Tastatur. Die Grundlagen gibt es schon: pcore `/api/power` startet
+  Sunshine beim Wecken (`stream`), koppelt mit PIN (`power_pair`,
+  `sunshine.json`), `Remote.qml`/`scripts/remote/remote.py`. Die App startet
+  Sunshine, koppelt automatisch und **leitet an die Moonlight-App weiter**
+  (Shortcut-Intent mit Host und App), die sofort verbindet. Ist Moonlight
+  nicht installiert, bietet die App die Installation an. Die JPEG-Ansicht
+  bleibt als Vorschau/Notlösung.
+- Medien-Fernbedienung als Vollbild (Player, Lautstärke pro App, Ausgabe).
+- Canvas (aus dem Portal): Monitore als Karte, Szenen, Verlauf.
+- Air-Mouse per Gyro, Präsentationsmodus (Laserpointer = `Laser.qml`),
+  Gamepad-Modus.
+- PC wecken/ausschalten über pcore `/api/power`, schneller PC-Wechsel.
+- Bluetooth, Helligkeit/DDC, Energieprofil, Nicht stören.
+
+Widgets: Mediensteuerung, Befehls-Kacheln, PC wecken/sperren, Canvas-Szenen.
+
+Stand 2026-12-08: native App `:apps:remote` (`dev.pshell.remote`) nach dem
+freigegebenen Entwurf gebaut (docs/remote-app.md, Testliste
+docs/testing/remote-app.md): PC-Start, Stream-Sheet (Sunshine starten/wecken,
+Koppeln per PIN aus Moonlight über `power_pair`, Übergabe an Moonlights
+`ShortcutTrampoline`), Touchpad ohne Scroll-Leiste (Gesten auf dem Handy,
+neuer Binär-Frame `0x04` im Phone-Daemon, Air-Mouse per Gyro), Tastatur,
+Medien, Befehle & Fenster, Canvas, Präsentieren (Laser über neue
+`session`-Aktion `laser`), vier Widgets. ICore Version 2 (`send`,
+`sendBytes`, `blob`) in der Basis-App. Offen: Gamepad-Modus,
+Auflösung/FPS an Moonlight (nimmt es nur aus den eigenen Einstellungen),
+Terminal und Radialmenü aus der alten App.
+
+### 2. Streams
+
+Heute: nur Weiterschauen und Live, Wiedergabe auf dem PC.
+
+Ziel: alles wie auf dem Desktop.
+- Plan/Woche (inkl. „Verpasst“, Ankündigungen, feste Zeiten), Heute Abend,
+  Entdecken (Vorschläge, Teile, Kanäle zusammenlegen), Abos, Kanäle,
+  Serien-Werkstatt (Regeln, „vielleicht“-Treffer entscheiden).
+- Eigener Player auf dem Handy: Fortschritt über pcore in beide Richtungen,
+  Intro/Outro/Stille überspringen (Marken aus `analysis.py`), SponsorBlock,
+  Ton/Untertitel/Qualität pro Serie, Recap-Clip vor der nächsten Folge.
+- Story/Recaps, Fragen (Q), Wer ist das (W), Charakterbögen, „Was gesagt
+  wurde“, Highlights (H), Clips (X).
+- Twitch-Chat, Together (auch über VPN).
+- Offline: was nachts geladen wurde, aufs Handy holen.
+- Benachrichtigungen: neue Folge einer Serie, Lieblingskanal live.
+
+Rechnen: KI (`ai.py`, `sheets.py`), `analysis.py`, `recapcut.py`, Nachtladen
+auf dem PC, über die pcore-Queue (Teil D).
+
+Widgets: Wer ist live, Nächste Folge, Wochenplan.
+
+Stand 2026-12-09 (docs/streams-app.md, Testliste docs/testing/streams-app.md):
+native App `:apps:streams` (`dev.pshell.streams`) mit allen acht Screens des
+Entwurfs. Die Daten kommen als Sync-Sammlung `streams` (Benutzer-Scope) auf
+pcore: der Streams-Daemon am PC exportiert (`scripts/streams/phone.py`,
+`phone.json`), `scripts/sync` (Adapter `Streams`) schickt es; Fortschritt
+(`w:<video>`, neueres `at` gewinnt) geht in beide Richtungen, Entscheidungen
+vom Handy (`do:<id>`: folgen, verwerfen, gehört dazu/nicht, gesehen,
+Glocke, Regeln, Kanal hinzufügen) führt der PC einmal aus. Abspielen: Adressen
+vom PC (verbunden, Topic `streams-pc`) oder von pcore (`/api/streams/play`,
+yt-dlp im Container), Bild und Originalton getrennt (Media3 führt zusammen),
+Twitch/live als HLS; SponsorBlock direkt vom Handy, Intro/Outro/Stille aus den
+Marken des PCs, Recap vom PC vor der Folge. Wer/Frage/Highlights/Clip/„Am PC“
+und Story/Wer ist wer/Gesagt nur mit verbundenem PC. Benachrichtigungen (neue
+Folge, Lieblingskanal live, notfalls pcores Blick auf Twitch) und drei
+Glance-Widgets. Offen: der Daemon selbst auf dem Pi (Feeds, Regeln, Entdecken
+laufen noch am PC; PC aus = letzter Stand + Abspielen + Fortschritt), yt-dlp
+auf dem Pi braucht für YouTube evtl. eine JS-Runtime/Anmeldung, Twitch-Chat,
+Together, Offline/Nachtladen, Ton/Untertitel/Qualität pro Serie, Teile und
+Kanäle zusammenlegen in Entdecken.
+
+### 3. Kalender & Wetter
+
+Heute: Baikal, Microsoft 365, Erinnerungen, Wetter, Asteroiden; Pakete,
+Watches, Kontakte, Orte und Meetings nur in pcore/Shell.
+
+Neu/besser:
+- **Hauptkalender auf Baikal direkt**: in beide Richtungen synchron, offline
+  im Cache, immer mit angezeigt. Zusätzlich in Androids Kalenderspeicher
+  (CalendarProvider bzw. Sync-Adapter), damit ihn auch der Samsung-Kalender
+  und andere Apps sehen.
+- **Großer Kalender**: Monatsansicht wie der Samsung-Kalender mit den
+  Terminen als Balken in den Tagen, Woche, Tag, Agenda; Wischen zwischen
+  Monaten, Tippen öffnet den Tag.
+- **Heute**: Termine, Wetter, Erinnerungen und Pakete auf einer Seite.
+- **Pakete**: Sendungsnummer eintippen, aus der Zwischenablage, per Teilen
+  (Versandmail, Link) oder Barcode scannen; Zusteller wird erkannt
+  (`/api/watches/detect`). Liste mit Stufe (angekündigt → zugestellt),
+  Verlauf, erwartetem Tag. Der erwartete Liefertag steht als Eintrag im
+  Kalender; „in Zustellung“, „Abholung“, „zugestellt“ und „Problem“ kommen
+  als Erinnerung (gibt es in pcore). Abholort mit Karte und Öffnungszeiten.
+  In Mails erkannte Sendungen werden vorgeschlagen.
+- **Beobachten**: Preis- und Seiten-Watches, Geschenkideen mit Erinnerung
+  14 und 3 Tage vor dem Geburtstag (gibt es in pcore).
+- **Erinnerungen** (gibt es): Satz → Erinnerung, Stufen bis Vollbild-Alarm,
+  „wenn zuhause/weg“, „am PC“.
+- **Kontakte** (`Contacts.qml`): Liste, Geburtstage im Kalender, Gäste und
+  Orte von Terminen.
+  pcore liefert sie jetzt selbst (`GET /api/contacts`, `/api/contacts/<uid>` mit
+  den Geschenkideen); Geschenkideen hängen per `for.contact` am Kontakt.
+- **Orte** (`Places.qml`): gespeicherte Orte für Termine, Fahrzeit,
+  Erinnerungen beim Ankommen/Gehen.
+- **Meetings** (`Meetings.qml`): beitreten hier oder am PC, Teilnehmer,
+  Notizen zum Meeting.
+- **Wetter**: zum Termin (Ort und Uhrzeit), Unwetterwarnungen,
+  Regenradar, Stunden/Woche; Asteroiden.
+- Termin aus einem Satz (gibt es), Fahrzeit zu Terminen mit Ort.
+
+Stand 2026-12-08: nativ gebaut (`mobile/apps/calendar`, docs/calendar-app.md).
+Dazu jetzt:
+- pcore meldet jede Änderung an einem Baikal-Kalender als Ereignis `calendar
+  {calendar}` an Besitzer und Geteilte – egal ob core, DAVx5 oder die Shell
+  geschrieben hat (Sync-Token in Baikals sqlite, alle 20 s und sofort nach
+  eigenen Schreibzugriffen); geänderte Adressbücher ebenso als `contacts`.
+  Die App lädt darauf neu statt alle 5 Minuten.
+- Gäste eines Termins (`attendees`, `organizer` in den Terminen von core):
+  Zeile „3 guests“ mit Initialen, Antippen zeigt die Liste mit Zusage.
+- Sync-Adapter: Schalter „Show in phone calendar“ im ☰-Menü (aus, fragt erst
+  dann nach Kalender-Rechten). Konto „Baikal“ (`dev.pshell.calendar`), ein
+  Android-Kalender pro sichtbarem Baikal-Kalender, in beide Richtungen
+  (`GET /api/calendar/objects` als Serien mit RRULE/EXDATE, zurück über
+  `POST|DELETE /api/calendar/event` mit `rrule`/`exdates`). Was DAVx5 schon
+  aufs Handy bringt, wird nicht doppelt angelegt.
+- Personen (Stand 2026-12-08): fünfter Reiter „People“ nach dem Entwurf
+  `docs/mockups/calendar-people.html` – Suche, nächste Geburtstage, A–Z,
+  Kontaktseite mit Anrufen/Nachricht/Mail, Geburtstag, Geschenkideen und
+  gemeinsamen Terminen, Anlegen/Bearbeiten/Löschen mit Geburtstags-Rädern
+  („Year unknown“). pcore schreibt dafür in Baikal (`POST|PATCH|DELETE
+  /api/contacts`): neue Karten als vCard 3.0, beim Bearbeiten nur die
+  geänderten Felder, alles Unbekannte der Karte (Foto, X-…) bleibt; Geburtstag
+  ohne Jahr wie DAVx5/Apple (`X-APPLE-OMIT-YEAR=1604`).
+- Ohne DAVx5: Schalter „Sync contacts to phone“ im ☰-Menü bringt die Kontakte
+  in Androids Kontaktspeicher (zweiter Sync-Adapter am Konto „Baikal“, in beide
+  Richtungen, Konflikt: Baikal gewinnt). Solange DAVx5 dasselbe Adressbuch oder
+  dieselben Kalender hat, legt die App nichts doppelt an; ist DAVx5 weg, kommt
+  beim nächsten Sync (sofort nach der Deinstallation) alles. „Move phone
+  contacts to Baikal“ kopiert die Kontakte des Handys einmalig nach Baikal.
+Offen davon: einzeln geänderte Termine einer Serie aus dem Samsung-Kalender
+(core kennt nur Serien), Kontaktfotos zwischen Handy und Baikal, Orte-Seite, Gäste einladen, Notizen
+zu Meetings, Regenradar als Animation, Öffnungszeiten der Abholstelle, in
+Mails erkannte Sendungen.
+
+Widgets:
+- **Voller Kalender** wie der Samsung-Standard-Kalender: Monatsraster mit
+  Terminen in den Tagen, frei skalierbar bis über den ganzen Bildschirm,
+  Monate blättern, Tag antippen, + für neuen Termin.
+- Heute, Agenda (gibt es), kleiner Monat, Wetter jetzt + Stunden, nächste
+  Erinnerung, Pakete (was heute kommt, Stufe als Balken), nächstes Meeting.
+
+### 4. Musik
+
+Heute: NAS-Musik, PC-Player, Lyrics, „Was läuft?“, Ton, Sounds.
+
+Neu/besser:
+- Bibliothek wie die Desktop-Musik-App (Alben, Künstler, Playlists über pcore).
+- Offline-Musik, mitlaufende Lyrics auf dem Handy.
+- Übergabe Handy ↔ PC an der gleichen Stelle.
+- Songerkennung mit dem Handy-Mikro, Erkennung auf PC/pcore.
+- Eigene Songs aus Rhymes (Mixdown mit `.lrc`) erscheinen mit Text.
+
+Randnotiz – erst wenn alles andere fertig ist:
+- **Spotify verbinden**: Bibliothek, Playlists und Wiedergabe (Spotify
+  Connect) neben der NAS-Musik.
+- **Eigenes Smart Shuffle**: ein eigener Algorithmus über NAS und Spotify
+  zusammen – Hörverlauf, Übersprungenes, Tageszeit, Stimmung/Tempo (aus
+  eigener Analyse der Songs auf dem PC), ähnliche Songs zwischendurch.
+
+Widgets: Player, Lyrics-Zeile, Erkennen-Knopf.
+
+Entwurf: `docs/mockups/music-app.html` (freigegeben 2026-12-09).
+
+Stand 2026-12-09: Native App `:apps:music` (`dev.pshell.music`) gebaut
+(docs/music-app.md, Testliste docs/testing/music-app.md). Bibliothek aus einem
+Tag-Index der NAS (`music.py`, Task `music` mit ffprobe, versteckte Ordner
+ausgenommen), Cover (eingebettet oder `cover.jpg` daneben), Wellenform und
+Lyrics (`.lrc` daneben, sonst LRCLIB über `scripts/lyrics.py` auf der NAS);
+Playlists und erkannte Songs als Sync-Sammlung `music`, am PC als
+`~/Music/Playlists/*.m3u8` (der Desktop-Player öffnet sie) und `song.json`;
+eigene Songs aus der Sammlung `rhymes` (Mixdown + `timed`). Abspielen mit
+Media3 (`MediaLibraryService`: Sperrbildschirm, Bluetooth, Android Auto),
+offline mit „hält sich aktuell“ für Playlists, Übergabe Handy ↔ PC über das
+`media`-Topic (`playNas`, `handoff` mit NAS-Pfad), PC wecken über pcore,
+Erkennen mit dem Handy-Mikro auf der NAS (`song_detect.py identify`; pcore
+hat kein numpy/ffmpeg und soll klein bleiben, die NAS läuft auf demselben Pi
+auch ohne PC und kennt die Bibliothek), drei Widgets. Offen: Wiedergabe-Stand
+(`music-session.json`) über `progress`, Playlist-Ansicht im Desktop-Player,
+Erkennen über den PC, wenn die NAS weg ist.
+
+### 5. Rhymes (Lyrics-Editor)
+
+Heute: nur am Desktop (`Rhymes.qml`, `scripts/rhymes/`, `docs/rhymes.md`).
+Kein Studio in der App.
+
+- **Blatt**: Zeilen mit Abschnitten (`[Verse]`, `[Hook]`), Reimschema in
+  Farben, Silben und Betonungen, wiederholte Hooks, Versionen (behalten,
+  automatisch, wiederherstellen), Ideen-Sammlung.
+- **Reime und Wörter**: Reime zur Zeile, Synonyme (Thesaurus), viel
+  benutzte Wörter – Wörterbücher auf pcore oder mit der App geladen, damit
+  es offline geht.
+- **Beat**: Wellenform mit Takten, Zeilen-Marken, Loop, Tempo tippen,
+  Metronom, Geschwindigkeit.
+- **Aufnehmen**: Takes mit dem Handy-Mikro (Einzählen, Kopfhörer-Monitor,
+  Latenz-Ausgleich), Zeilen beim Mitsingen timen („Zeile beginnt jetzt“),
+  „Mitrappen“ (große Zeile, füllt sich).
+- **Daily Beats**: Beat des Tages und Wort des Tages, Verlauf, behalten.
+- Bibliothek liegt auf der NAS, also am Handy, PC und Laptop dieselben Songs.
+
+Widgets: Wort/Beat des Tages, letzter Song (weiterschreiben), Schnell-Idee
+(eine Zeile in die Ideen).
+
+Stand 2026-12-09: gebaut nach dem freigegebenen Entwurf (docs/rhymes-app.md).
+Bibliothek als Sync-Sammlung `rhymes` (Text als CRDT, damit Handy und PC
+denselben Song bearbeiten), Tondateien auf der NAS, Versionen als Datensätze
+(jedes Gerät macht weiter seine automatischen), Wörterbuch in der App,
+Thesaurus (19 MB) wird beim ersten Öffnen von „Words“ geladen. Zeichnen des
+Tagesbeats und „Behalten“ macht ein PC; ohne PC zeigt die App den letzten Tag.
+
+### 6. NAS
+
+Heute: Tab NAS in `dev.pshell.app` (Dateien, Offline, Foto-Upload, Musik)
+plus die NAS-Web-Oberfläche.
+
+Neu/besser:
+- Dateien wie heute (Ordner, Suche, Video-Streaming, Offline, Hochladen,
+  Papierkorb) plus **Freigaben** (Download-/Upload-Links), **Speicher**,
+  **Duplikate**, **Aktivität**.
+- **Teilen an NAS**: In der Galerie, in Dateien oder jeder anderen App auf
+  Teilen → „NAS“. Ein Blatt fragt, wohin: zuletzt benutzte Ordner,
+  Favoriten, durchsuchen, neuer Ordner; optional umbenennen, nach Datum
+  einsortieren (`/Jahr/Monat`), Original danach löschen. Hochladen läuft im
+  Hintergrund weiter (fortsetzbar, wie der Foto-Upload).
+- **Viewer** (`:lib:viewer`, wie am Desktop):
+  - **Video**: Streaming, Untertitel (Whisper auf dem PC), Intro
+    überspringen, Bild-in-Bild, Fortschritt über Sync.
+  - **Bild**: Zoom, Wischen durch den Ordner, Bewertungen, einfache
+    Bearbeitung; Upscale und „Beschreiben“ über PC.
+  - **PDF**: lesen, suchen, markieren, unterschreiben, Fragen/Zusammenfassen
+    (Ollama auf dem PC), Vorlesen.
+- **Fotos**: Zeitleiste, Gesichter und Inhaltssuche (NAS-Tasks `faces`,
+  `embed`), Orte auf der Karte, Alben; automatischer Upload (gibt es).
+- **Aufgaben**: Bilder/PDF/Video an PC/NAS zum Bearbeiten (Upscale,
+  Untertitel, Zusammenfassen, Konvertieren, Beschreiben) mit Fortschritt.
+- **Backups und Sync**: Status je Gerät (Restic, Ordner-Sync, Spielstände),
+  „jetzt sichern“.
+- PC wecken (gibt es).
+
+Widgets: Foto-Upload-Status, Speicher, Foto des Tages / „vor einem Jahr“,
+letzte Dateien.
+
+Stand 2026-12-08: native App `:apps:nas` gebaut (docs/nas-app.md). Kein eigenes
+Anmelden: Aufrufe mit dem Geräte-Token der Basis-App, ohne `nas`-Scope holt sie
+sich wie die alte App einen NAS-Token vom PC. Drin: Dateien (Suche, Offline,
+Freigabe-Links, Umbenennen, Löschen, Am PC öffnen, Hochladen), Teilen an NAS
+(zuletzt benutzt, Favoriten, Durchsuchen, nach Datum, Umbenennen, Originale
+löschen, neuer Ordner; WorkManager, fortsetzbar), Fotos (Zeitleiste, „vor einem
+Jahr“, Personen, Orte, Alben, Videos, Suche nach Bedeutung), Viewer in
+`:lib:viewer` (Video mit Untertiteln, Bild-in-Bild, Fortschritt über Sync
+`progress`, Am PC; Bild; PDF mit Suche, Markieren, Vorlesen, Fragen/
+Zusammenfassen über den NAS-Task `describe`, Unterschreiben über den
+`pdf`-Task), Aktivität (Uploads, Kamera-Backup, NAS-Aufgaben, Backups je
+Gerät), Speicher (Arten, Duplikate, Links, Offline, Papierkorb, größte Ordner),
+vier Widgets. Offen: „Jetzt sichern“ braucht `nas backup` im Phone-Daemon,
+Intro-Marken auf dem NAS, Bewertungen/Bearbeiten/Upscale für Bilder,
+Upload-Links aus der App, Karte für Orte, PC wecken, Musik, Web-Teil.
+
+### 7. Dateien (PC)
+
+Heute: PC-Dateien, Dateimanager (Tags, Favoriten, Sammlungen), Regale,
+Downloads, Übertragungen, andere PCs.
+
+Neu/besser:
+- **Download-Watcher**: wie das Popup des Download-Managers am PC – laufende
+  Downloads des PCs als fortlaufende Benachrichtigung bzw. schwebende Karte
+  mit Fortschritt, Geschwindigkeit, Restzeit; Pause, Fortsetzen, Abbrechen;
+  fertig → am PC öffnen, im Ordner zeigen oder aufs Handy holen. Auf Wunsch
+  auch die eigenen Downloads des Handys.
+- **Viewer** für Video, Bild und PDF (`:lib:viewer`, wie bei NAS).
+- Regale als gemeinsame Ablage aller Geräte (über Sync).
+- Torrents (Liste, Magnet/Teilen).
+- Dateien zwischen allen PCs und dem Handy; am PC bearbeiten lassen.
+
+Widgets: Ein Regal, Downloads (live), letzte Übertragungen.
+
+### 8. Nachrichten
+
+Heute: Mail als Chats, Newsletter, Identitäten.
+
+Neu/besser: Mail-Assistent (Entwürfe, Zusammenfassen – auf dem PC),
+Ordner/Konten, Benachrichtigung nur für Wichtiges, Snooze/Entwürfe über
+Sync, Identitäten aus dem Tresor, **Kunden** (`Customers.qml`: Kunde zu
+Mails, Verlauf je Kunde), erkannte Sendungsnummern → Kalender-App.
+
+Widgets: Ungelesen, letzte Chats.
+
+Entwurf: `docs/mockups/messages-app.html` (wartet auf Freigabe).
+
+### 9. Arbeit
+
+Heute: Timer, Tage (qtrack), Todos, Notizen, Agenten, Pausen,
+Bildschirmzeit, Reader.
+
+Neu/besser:
+- **Nach Teamwork tracken vom Handy**: Timer starten/stoppen auf Projekt
+  und Ticket (Tickets suchen), Einträge bearbeiten, Tag prüfen und an
+  Teamwork senden – auch bei ausgeschaltetem PC (Zeiterfassung über Sync,
+  Teamwork-Zugang im Tresor, das sendende Gerät spricht Teamwork direkt an).
+- Timer geräteübergreifend (am Handy starten, am PC stoppen).
+- Fokus-Sitzungen, Todos mit KI-Kategorien, Agenten aus der Benachrichtigung
+  beantworten, Tagesrückblick, Bildschirmzeit aller Geräte zusammen.
+
+Widgets: Timer (Start/Stopp, aktuelles Ticket), Todos, wartende Agenten,
+Wasser/Pause.
+
+Entwurf: `docs/mockups/work-app.html` (freigegeben 2026-12-09).
+
+Gebaut 2026-12-09 (docs/work-app.md, Testliste docs/testing/work-app.md):
+- **Zeiterfassung über Sync**: Sammlung `qtrack` (Nutzer-Scope), Adapter
+  `Qtrack` im Sync-Daemon (`scripts/sync/qtrack_sync.py`): Sitzungen `s:<uid>`
+  (Lauf-Zustand und Segmente in einem Feld `run`), Tage `d:<Tag>` mit Haken,
+  Verschiebungen und Teamwork-Buchungen, Fokus-Sitzungen `f:<id>`. qtrack-local
+  und `tracker.db` bleiben die Quelle am PC; der Adapter gibt den Sitzungen
+  eine `uid` (alte `l<created_ts>`, gleich auf PCs mit gemergter Geschichte).
+  Am Handy gestartet → läuft am PC (QtrackTimer sieht die Datei), dort
+  gestoppt → am Handy gestoppt. Zwei Timer aus der Offline-Zeit: der zuletzt
+  gestartete läuft weiter, überall gleich.
+- **Nie doppelt an Teamwork**: wer einen Tag sendet (qtrack-local
+  `sync-teamwork`, solange der Daemon `qtrack` hat, und die App), nimmt zuerst
+  das Feld `lock` des Tages auf pcore, wartet 3 s, prüft, und bekommt dabei
+  die Buchungen des Tages frisch von pcore; danach Buchungen zurück, Lock weg.
+- **Rundung** wie qtrack-local, Zeile für Zeile nach Kotlin portiert, getestet
+  gegen qtrack-local selbst (60 zufällige Tage, 300 Rundungsfälle).
+- **Teamwork-Zugang im Tresor** (Eintrag `teamwork`): einmal am PC
+  `scripts/qtrack/qtrack-local vault-put`; netcore gibt ihn nur der Work-App
+  (ICore Version 3 `secret`, neue netcore-APK). Das Handy spricht Teamwork
+  direkt an (Tickets suchen, Zeiten anlegen/ändern).
+- „Looks like“: TimerGuards Vermutung im Topic `timer` (`guess`), sonst die
+  passendste letzte Sitzung zur Suche.
+- Todos aus der Sammlung `todo` (Tasks.md als Automerge, Regeln von
+  Todos.qml portiert und gegen sie getestet); KI-Kategorien gibt es schon in
+  der Shell (`todo-ai`, Ollama): neue Todos gehen bei verbundenem PC über
+  `todos add`, ohne PC landen sie ohne Kategorie.
+- Agenten: wartende mit ihrer letzten Frage (Hook `agent_hook.py waiting`,
+  Topic `agents` mit `question`), Antwort aus der Benachrichtigung (Antwortfeld,
+  Yes/No), alle 15 Minuten geprüft (noch kein Push).
+- Fokus: Ring, DND am PC (`focus.json` → Notifs) und am Handy (Prioritäts-
+  modus), Pause danach. Bildschirmzeit aller Geräte: Sammlung `screentime`
+  (PCs aus screentime.json, Handy aus UsageStats). Wasser und Augenpause aus
+  `breaks`. Fünf Widgets (Timer, Todos, Agenten, Wasser, Augenpause).
+- Offen: Push für wartende Agenten, KI-Kategorie ohne PC, Reader/Notizen
+  bearbeiten bleiben in der alten App.
+
+### 10. Smart Home (mit Licht)
+
+Eine App für das Zuhause: Licht und die übrigen Smart-Home-Geräte
+(entschieden 2026-12-09, Licht war vorher als eigene App geplant). Entwurf:
+`docs/mockups/smarthome-app.html` (Tabs Home, Light, Energy, Sockets; freigegeben
+2026-12-09), Einzelheiten zum Licht (Effekt, PC-Beleuchtung,
+Szenen-Editor) in `docs/mockups/light-app.html`.
+
+Heute (Licht): Lighting (OpenRGB) in `dev.pshell.app`, LED-Streifen (WLED,
+Effekte) im Portal unter Smart home.
+
+Licht (eigener Tab „Lights“, dazu „Scenes“):
+- **WLED-Streifen**: an/aus, Helligkeit, Farbe, Effekte und Paletten
+  (`wled.py`, `wled-fx`), Segmente, Presets.
+- **OpenRGB am PC**: je Gerät Wallpaper-Farben, live (gespiegelter Monitor,
+  FPS, Glättung) oder aus; Geräte neu suchen.
+- **Keine Lichter aus Home Assistant** (Entscheidung 2026-12-09): Home
+  Assistant sammelt nur die Smart-Geräte und stellt die API für pshell
+  bereit; Lichter gibt es nur auf ausdrücklichen Wunsch.
+- **Szenen über alles**: Streifen und PC-RGB zusammen
+  („Abend“, „Film“, „Aus“), auf Wunsch zur Uhrzeit oder wenn ein Stream
+  startet.
+- Farben aus dem Wallpaper/Look des jeweiligen PCs.
+- **Bedienung** (Entwurf 2): Lichter als Kacheln in ihren echten Farben
+  (Tippen an/aus, Wischen = Helligkeit), kein Schalter; Effekte nach
+  Häufigkeit (pcore zählt je Streifen, welche Effekte gesetzt werden), die
+  übrigen unter „All effects“.
+- **Farben stimmen**: Farbtest beim Einrichten (Streifen zeigt R, G, B, man
+  tippt, was man sieht → Farbreihenfolge). Im Portal war das Farbrad
+  gespiegelt (Rad zeigte Blau, gesendet wurde Grün; `wled.css` korrigiert
+  2026-12-09); der Streifen Kitchen steht auf Reihenfolge RGB, prüfen.
+- **Schnell**: zuhause spricht die App die Streifen direkt im LAN an (offene
+  WLED-WebSocket je Streifen, beim Wischen nur der letzte Wert, ~30 ms
+  Takt, Oberfläche sofort), unterwegs über pcore; pcore erfährt den Zustand
+  über seine eigene WebSocket zum Streifen.
+- **Szenen** anlegen, bearbeiten, löschen; „Take lights as they are now“;
+  Auslöser Zeitraum von–bis (Tage, auch „ab Sonnenuntergang“), bestimmte
+  Serien/Streams (aus Streams) oder Spiele (aus Spiele) bzw. jede; „Back
+  afterwards“ am Ende des Zeitraums bzw. wenn die Folge/das Spiel endet. Gespeichert auf pcore (neu).
+- Übersicht bleibt schlicht: Wichtiges groß und oben, alle übrigen
+  Einstellungen kompakt in Listen am Ende (Setup, Follows „15 more“).
+
+Heute (Geräte): im Portal (`smarthome.py`, `hass.py`): Tasmota-Steckdosen mit
+Messwerten und Energie, Stromanbieter-Karte, Home-Assistant-Geräte, die
+Geräte-Karte (`smarthome-canvas`), Saugroboter mit Karte, Waschmaschine;
+3D-Drucker in `dev.pshell.app`.
+
+Neu/besser:
+- **Steckdosen**: schalten, Leistung live, Verbrauch heute/gestern/Monat,
+  Kosten nach Anbieter-Tarif, Kalibrieren, Netzwerk suchen und hinzufügen;
+  Zeitpläne und „aus nach n Minuten“.
+- **Energie**: Monatsprognose, Verbrauch je Steckdose, Verlauf 30 Tage.
+- **Geräte aus Home Assistant** und die Geräte-Karte (Räume als Fläche).
+- **Saugroboter** mit Karte, **Waschmaschine**, **3D-Drucker** (Fortschritt,
+  Kamera, Jobs, Trockner).
+- Home zeigt nur Geräte, an denen man etwas einstellen kann (LED-Streifen,
+  Waschmaschine, Saugroboter, Drucker), nie Steckdosen-Schalter; der Tab Devices
+  heißt „Sockets“ (2026-12-09).
+- **Geräte nach Steckdose** statt nach Raum: jede Steckdose mit den
+  Geräten, die an ihr hängen (auch in Energy), dazu „Not on a plug“.
+- **Waschmaschine**: eigene Presets anlegen (aus den aktuellen Einstellungen
+  speichern), sie stehen vor den Programmen.
+- **Waschmaschine und Saugroboter mit allen Funktionen des Portals**:
+  Starten/Programm/Modus groß oben, alles Weitere (Stationspflege,
+  Hindernisse, Zeitplan, Wartung, Karte …) kompakt in Gruppen darunter.
+- **Drucker**: Kamera live (Vollbild) und Licht an/aus, Geschwindigkeit,
+  Trockner, Jobs.
+- Rechner an/aus (`/api/power`).
+- Benachrichtigungen: Wäsche fertig, Roboter steckt fest, Druck fertig,
+  Steckdose zieht ungewöhnlich viel.
+
+Widgets: Szenen, Helligkeit/Farbe eines Streifens, alles aus,
+Steckdosen-Schalter (eine oder mehrere), Strom jetzt/Kosten Monat,
+Waschmaschine, Drucker, Saugroboter.
+
+Gebaut 2026-12-09 als `:apps:smarthome` (`dev.pshell.smarthome`, docs/smarthome-app.md,
+Testliste docs/testing/smarthome-app.md), Licht inklusive: alle 16 Screens des
+Entwurfs plus Effektliste und PC-Beleuchtung aus `light-app.html`. Streifen
+zuhause direkt per WLED-WebSocket (je sichtbarem Streifen eine, 30 ms, neuester
+Wert gewinnt, Oberfläche sofort), unterwegs über pcore; pcore erkennt
+LAN-Änderungen über seine eigene Verbindung, zählt Effekte (`used`) und nimmt
+sie als „von Hand“. Ein Farbrad für alles (Tests prüfen die Lage von Rot/Grün/
+Blau), Farbtest beim Einrichten setzt die Farbreihenfolge. Neu auf pcore:
+Szenen (`scenes.py`, Event `scenes`, Auslöser Zeit/Sonnenuntergang/Serie/Spiel,
+„Back afterwards“), Steckdose schalten und Zeitplan (aus nach, aus um, Alarm
+über n W), Lampen aus Home Assistant (`/api/smarthome/lights`), Hinweise
+(`/api/smarthome/notices`: Wäsche fertig, Roboter steckt fest, Druck fertig,
+Steckdosen-Alarm), was der PC spielt (`/api/smarthome/activity`, Shell
+`HomeActivity.qml`, auch PC-Licht-Modus und Event `lighting` zurück). Drucker
+über das Shell-Topic `printer`, Kamera über `/stream/printer` durch netcore
+(ICore.blob, netcore neu installieren). Alte App `dev.pshell.app` bleibt
+unverändert (Lighting/Printer dort wie bei Games/Remote nicht entfernt).
+Offen: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne laufende App (die
+App fragt alle 15 min), Segmente einzeln bearbeiten, Raumkarte (bewusst nicht).
+
+### 11. Ausgaben
+
+Heute: nur im Portal (`expenses.py`): Gruppen, Anteile, Preise mit
+Verlauf, Fälligkeiten, Kündigungsfristen, Einkommen.
+
+Neu/besser: nativ, Abo aus einer Mail erkennen.
+
+**Mit der Kalender-App verbunden**: Fälligkeiten, Vertragsenden und
+Kündigungsfristen stehen als eigener Kalender in der Kalender-App (eigene
+Farbe, ein-/ausblendbar), Erinnerung vor Fälligkeit und vor Ablauf der
+Kündigungsfrist; ein Tippen auf so einen Eintrag öffnet ihn in Ausgaben.
+Die Heute-Seite zeigt, was diese Woche abgebucht wird.
+
+Widgets: Diesen Monat, nächste Fälligkeit.
+
+Entwurf: `docs/mockups/expenses-app.html` (freigegeben 2026-12-09).
+
+Gebaut 2026-12-09 als `:apps:expenses` (`dev.pshell.expenses`, docs/expenses-app.md,
+Testliste docs/testing/expenses-app.md): alle sieben Screens des Entwurfs, zwei
+Tabs (Overview, Due). Alles über `GET /api/expenses` (Cache für Kaltstart und
+Widgets, Event `expenses` solange offen, alle 15 min im Hintergrund); Gruppen
+anlegen/ändern/löschen (Name, Farbe, Icon wie im Portal), Einträge mit Preis-
+Verlauf und „New amount from“, Pausieren, Laufzeit/Kündigungsfrist/Verlängerung
+(„Too late“), eigener Anteil je Eintrag, Betrag aus dem Smart Home, Mitglieder
+lesen/schreiben mit Anteilen, Verlassen, Einkommen. Neuer Eintrag aus einer Mail:
+Teilen-Ziel für `text/plain` und `message/rfc822` (auch eine geöffnete `.eml`),
+Parser in reinem Kotlin (Anbieter, Betrag mit Komma/Punkt, Intervall deutsch und
+englisch, nächste Zahlung). Benachrichtigungen vor Fälligkeit (Erinnerung des
+Eintrags) und 14 Tage vor Ende der Kündigungsfrist macht nur diese App
+(Stufe der Quelle `expenses` aus den Erinnerungen zählt); die Kalender-App
+erinnert nicht, damit nichts doppelt kommt. Zwei Widgets (Diesen Monat mit
+gestapeltem Balken, Nächste Fälligkeit). Kalender-App: eigener Kalender
+„Expenses“ (Cyan, ein-/ausblendbar) mit Abbuchungen, letztem Kündigungstag und
+Vertragsende, Tippen öffnet den Eintrag in Ausgaben, Heute-Seite „Debited this
+week“. pcore unverändert. Offen: die Mail der Shell direkt ans Handy geben (heute
+nur `.eml` übers Teilen ans Handy), Abos in der Mailliste erkennen, Icon je
+Eintrag auf pcore.
+
+### 12. System
+
+Heute: Systemmonitor, Verbindungen, Updates, SSH, VMs, Studio.
+
+Neu/besser: Task-Manager mit Prozessen und Alarmen, VPN-Karte, Plugins je
+Gerät, Studio (Wallpaper, Stile – Look je Gerät, von einem anderen Gerät
+übernehmen; Bild des Tages aus allen Quellen von `studio.daily`, auch NASA
+und Wikimedia Commons, die die alte App noch nicht anbietet).
+
+Widgets: CPU/RAM/Temperatur je PC, Updates.
+
+### 13. Uhr & Gesundheit
+
+Heute: Amazfit, Gesundheit, Kopfschmerz-Log, Wasser.
+
+Neu/besser: Zusammenhänge (Schlaf ↔ Kopfschmerz ↔ Bildschirmzeit ↔
+Pausen), alles über Sync.
+
+Widgets: Schritte/Schlaf, Wasser.
+
+### 14. Spiele
+
+Heute: nur am Desktop (`Games.qml`, `GameMode.qml`, `Party.qml`,
+`game-sessions.json`).
+
+- **Bibliothek wie am PC**: alle Spiele (Steam, Lutris, …) mit Cover, zuletzt
+  gespielt, Spielzeit, Filter und Suche; Spiele aller PCs.
+- **Spielen**: Antippen → der PC wird bei Bedarf geweckt (`/api/power`),
+  das Spiel startet am PC, Sunshine startet mit, und die App leitet
+  automatisch an Moonlight weiter und verbindet (`:lib:stream`, wie bei
+  Remote). Game-Mode am PC an, beim Beenden wieder aus.
+- Alternativ nur am PC starten (für den Fernseher/Monitor).
+- PartyDeck (Split-Screen) starten.
+- **Gratis-Spiele** (pcore `/api/games/free`): was gerade und bald gratis
+  ist (Epic, Steam), Benachrichtigung bei neuen, Link zum Holen.
+- **Wunschliste** (`/api/games/wishes`): Spiele mit Preis und Rabatt,
+  Benachrichtigung bei Preissenkung, hinzufügen per Teilen aus dem Store.
+
+Widgets: **Spielstatistik** (Spielzeit heute/Woche, meistgespielt, zuletzt
+gespielt mit „weiterspielen“), Gratis-Spiele, Wunschliste im Angebot.
+
+Gebaut 2026-12-09 als `:apps:games` (`dev.pshell.games`, docs/games-app.md,
+Testliste docs/testing/games-app.md): Bibliothek aller PCs aus der
+Sync-Sammlung `games` (Export von `games.py`, Adapter `Games`, je PC eigene
+Datensätze; Cover als Steam-CDN-Adressen, eigene Bilder des PCs über den
+Link), Sitzungen mit „gestreamt an …“, Statistik daraus, „Hier spielen“
+(Wecken mit `stream`, Start über das Phone-Daemon-Topic `games`, Sunshine,
+Moonlight mit „Desktop“) und „Am PC“, Gratis-Spiele und Wunschliste mit
+Zielpreis (pcore `PATCH /api/games/wishes/<id>`, `low`), Teilen aus dem
+Store, Party-Lobby über den PC, Anleitungen, vier Widgets,
+Benachrichtigungen (stündlich in der App, pcore meldet dem Handy nichts).
+`:lib:stream` aus Remote herausgezogen (Remote nutzt es unverändert).
+
+### 15. Wörterbuch & Übersetzung
+
+Heute: am PC (`Dictionary.qml`, `Translator.qml`); Übersetzen in
+`dev.pshell.app` als Textauswahl-Eintrag.
+
+- **Wörterbuch wie am PC**: Bedeutungen, Aussprache, Beispiele, Synonyme,
+  Verlauf.
+- **Übersetzung wie am PC**: gleiche Quellen und Sprachen, Sprache erkennen,
+  Verlauf.
+- Textauswahl-Einträge „Nachschlagen“ und „Übersetzen“.
+
+Widgets: **Suchleiste Wörterbuch**, **Suchleiste Übersetzung**.
+
+Entwurf: `docs/mockups/words-app.html` (freigegeben 2026-12-09).
+
+Gebaut 2026-12-09 als `:apps:words` (`dev.pshell.words`, „Words“; docs/words-app.md):
+- **Eine Implementierung**: das Nachschlagen aus `scripts/dictionary.py` liegt jetzt in
+  `pcore/server/pshell_core/words.py`; das Skript importiert es aus dem Repo, pcore bietet es als
+  `GET /api/words/lookup` an (gleiche Quellen, gleiche Regeln, gleiche Ausgabe, Bilder nur als
+  Adressen). Kein Kotlin-Port: ~450 Zeilen Wikitext-Regeln doppelt zu pflegen wäre teurer als die
+  Abhängigkeit von pcore, das unterwegs über das VPN erreichbar ist; das Handy hält Antworten einen
+  Monat (Fehlschläge einen Tag).
+- **Übersetzen** direkt vom Handy (Google dict-chrome-ex, MyMemory), Regeln wie `Translator.qml`.
+- **Verlauf** als Sync-Sammlung `words` (Nutzer-Scope, `d:`/`t:`-Records, je 100), am PC über den
+  Adapter `Words` mit `dictionary.json`/`translations.json`; die Chips von `>d` zeigen auch die
+  Wörter vom Handy. `>t` zeigt (noch) keinen Verlauf – das wäre neue Oberfläche.
+- Textauswahl „Look up“/„Translate“ als Popup über der anderen App, zwei Such-Widgets.
+- Die alte App behält „Translate (AI)“ (nichts entfernt, wie bei den anderen Apps).
+
+### 16. KI-Chat
+
+Heute: KI-Chat in `dev.pshell.app` mit den Ollama-Modellen eines PCs
+(`features/chat.py`), „Ask AI“ über markiertem Text.
+
+- **Alle lokalen Modelle aller PCs** in einer Auswahl (Modell und PC,
+  Größe, kann Bilder sehen); ein PC, der aus ist, kann geweckt werden.
+- **Modell auf einem PC installieren** (`ollama pull` mit Fortschritt),
+  entfernen, Speicherplatz.
+- Verläufe über Sync auf allen Geräten (auch mit dem Launcher am PC),
+  Bilder und Textdateien, Nachricht ändern, neu fragen.
+- Textauswahl „KI fragen“ (erklären, zusammenfassen, verbessern, eigene
+  Frage).
+
+Widgets: Schnellfrage (Eingabefeld, Antwort in der App).
+
+- **Claude Code und Codex** (wo am PC installiert) stehen mit ihren Modellen
+  in derselben Auswahl wie die lokalen Modelle.
+- **Standard für andere Apps**: ein Modell (plus Ersatz, wenn dessen PC aus
+  ist), das genutzt wird, wenn eine andere App etwas mit KI macht
+  (Textauswahl „Ask AI“, Todos-Kategorien, Ausgaben aus Mails …).
+
+Entwurf: `docs/mockups/chat-app.html` (freigegeben 2026-12-09).
+
+Gebaut 2026-12-09 als `:apps:chat` (`dev.pshell.chat`, „AI Chat“, docs/chat-app.md):
+
+- Gerechnet wird am PC über den Phone-Daemon (Topic `chat`), nicht über die
+  pcore-Queue aus Teil D: Antworten müssen Wort für Wort ankommen, und die
+  Modelle liegen ohnehin auf dem PC (wie bei `rhymes-pc`). Ein PC, der aus
+  ist, wird über `/api/power` geweckt.
+- **Claude Code und Codex** laufen über `scripts/ai_run.py` ohne jedes
+  Werkzeug: Claude mit `--tools ""`, leerer strikter MCP-Konfiguration,
+  `--safe-mode` (keine Hooks, Plugins, Skills, CLAUDE.md) und `dontAsk`;
+  Codex mit Read-only-Sandbox, ohne Shell-Werkzeug, Hooks, Plugins, Apps,
+  ohne Freigaben und ohne die Nutzer-Konfiguration; beide in einem leeren
+  Ordner, ohne gespeicherte Sitzung. Codex-Modelle kommen aus Codex' eigenem
+  Modell-Cache, nichts fest eingetragen.
+- **Verläufe** als Sync-Sammlung `chats` (Adapter `Chats`, ein Datensatz je
+  Chat und je Nachricht), auch mit `>chats` im Launcher; `AiChat.qml`
+  beobachtet jetzt seine Datei und kann `claude/…`- und `codex/…`-Modelle.
+- **Standard für andere Apps** als Datensatz `default` in `chats`, am PC
+  `ai-default.json`: ihm folgen `>ai`/Regale/Web-Menü (`AiActions.qml`),
+  Todo-Kategorien (`classify.py`) und der Mail-Assistent (`assist.py`), wenn
+  dort nichts eigenes gewählt ist; andere Handy-Apps lesen ihn über den
+  Content-Provider `dev.pshell.chat.ai`.
+- Offen: Claude/Codex in der Modellauswahl des Launchers (nur über den
+  Standard und gesyncte Chats erreichbar), Stream-Recaps (`streams`-Daemon)
+  folgen dem Standard noch nicht, Bilder werden nicht gesynct (wie bisher am
+  PC), Rahmen des Mail-Assistenten bleibt beim schnellsten lokalen Modell.
+
+### Nicht geplant
+
+- **Browser** bekommt keine App (Lesen/Highlights bleiben auf pcore und im
+  Browser).
+- **Bitwarden**: weder App noch Tresor in pcore.
+- **WhatsApp** nicht in Nachrichten.
+- **Unnützes Wissen** fällt weg.
+- **RPG** fällt weg, auch komplett aus der Shell (eigene Aufgabe).
+- Gratis-Spiele nicht in System (sondern in Spiele).
+
+---
+
+## Teil C: Das Portal aufteilen (Web)
+
+Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
+
+- `pcore/web/lib/` gemeinsam: `api`, `store`, `theme`, `ui`, `motion`,
+  `icons`, `charts`, `confirm`, `when`, neu `sync.js` und `vault.js`.
+- `pcore/web/apps/<id>/`: je App `index.html`, eigenes
+  `manifest.webmanifest` (installierbar als PWA, eigenes Icon), eigene
+  Views. pcore liefert sie unter `/<id>/` aus.
+- Eine Anmeldung für alle (Session-Cookie gilt für den ganzen Host).
+- `/` wird die **Basis-App** im Web: App-Start, Konto, Verwaltung.
+- Die NAS-Web-Oberfläche (`nas/web`) wird die NAS-App im Web, mit denselben
+  `lib`-Bausteinen.
+- Die Logik liegt in pcore; native und Web-Oberflächen bleiben dünn.
+
+| Portal heute (`pcore/web/js/views`) | App |
+|---|---|
+| `home`, `login`, `services`, `devices`, `sessions`, `security`, `health`, `settings` | Basis-App (`/`) |
+| `calendar`, `reminders` (+ Pakete, Watches – neu im Web) | Kalender & Wetter (`/calendar`) |
+| `wled`, `wled-fx`, `smarthome`, `smarthome-canvas`, `vacuum`, `washer` | Smart Home (`/smarthome`, Licht unter `/smarthome/light`) |
+| `canvas` | Remote (`/remote`) |
+| (`/api/games/*` Gratis-Spiele, Wünsche – bisher ohne Seite) | Spiele (`/games`) |
+| `expenses` | Ausgaben (`/expenses`) |
+| `nas/web` (eigener Dienst) | NAS (`/nas` bzw. NAS-Port) |
+| neu | keine – Streams, Musik, Rhymes, Arbeit, KI-Chat usw. nur nativ |
+
+---
+
+## Teil D: Rechenarbeit
+
+- Das Handy (oder der Browser) fragt an, rechnen tut der PC: Ollama,
+  `claude`/`codex`, Whisper, Real-ESRGAN, Chromaprint, ffmpeg, LADSPA.
+- Aufträge gehen **über pcore** (eine Queue, wie die NAS-Tasks mit dem
+  Worker-Protokoll): PC an → sofort; PC aus → eingereiht, optional PC
+  wecken (`/api/power`). Ergebnis landet auf pcore/NAS und kommt per Event
+  zu allen Geräten.
+- Leichtes darf auf den Pi (Feeds lesen, Regeln, Zeitpläne, Pakete).
+- **Streams-Daemon auf netcore** (entschieden): Datenbank und leichte Teile
+  (Feeds, Twitch/YouTube abfragen, Regeln, Entdecken, Fortschritt, Plan,
+  Benachrichtigungen) laufen auf pcore, also auch bei ausgeschaltetem PC.
+  Auf dem PC bleiben Player-Proxy (HLS/DASH für den Desktop-Player), KI,
+  Analyse, Recap-Schnitt und Nachtladen – als Worker der Queue. Pi-Speicher
+  beobachten (yt-dlp-Aufrufe begrenzen, ein Video nach dem anderen).
+
+---
+
+## Reihenfolge
+
+1. **pcore-Grundlage** (Server erledigt 2026-12-08: `sync.py`, `vault.py`,
+   `peers.py`, `tests/test_sync.py`, docs/core.md; auf dem Pi seit 2026-12-08;
+   Shell-Client für Notizen, Todos, Regale und Fortschritt (Video, PDF)
+   erledigt, docs/sync.md; Tresor-Client (`scripts/sync/vault.py`) und Peers im
+   Phone-Daemon (`features/peers.py`) erledigt; offen: Bestätigen per UI,
+   Android-`:lib:sync`/`:lib:vault`): `sync.py`, Events, Scopes, `vault` (Schlüssel,
+   Geräte bestätigen, Wiederherstellung); Shell-Client `Sync.qml`.
+   Erste Domänen: Notizen, Todos, Regale, Fortschritt.
+2. **Basis-App pcore** nativ (Konto, Sync, Tresor, Verwaltung) und die
+   PC-Verbindung aus `dev.pshell.app` hineinziehen; Gradle-Module. Die alte
+   App bleibt als Übergang, bis alles umgezogen ist. Im Web: `lib/` und
+   Basis-App unter `/`.
+   Basis-App nativ (Konto, Geräte, Tresor, Server, Widgets) erledigt 2026-12-08;
+   PC-Verbindung über Peers (statt QR), Zwischenablage/Senden/Finden/Sperren,
+   Wallpaper-Farben, 1×1-Widgets und Teilen erledigt 2026-12-08;
+   `:lib:ui`, `:lib:core`, `:lib:link` und der Bound Service (`CoreService`,
+   Client `CoreConnection`: Konto, Adresse, Geräte-Token, Palette, PCs,
+   Link-Aufrufe und -Topics) erledigt 2026-12-08 (docs/core.md › App);
+   offen: Benachrichtigungen, `:lib:sync`, `:lib:vault`, Glance-Bausteine in
+   `:lib:ui`, `Format` (Texte) liegt noch in der Basis-App.
+3. **Kalender & Wetter** mit Paketen (Daten liegen schon auf pcore) –
+   nativ und Web. Entwurf: `docs/mockups/calendar-app.html`.
+   Native App `:apps:calendar` (`dev.pshell.calendar`) nach dem Entwurf
+   gebaut 2026-12-08 (docs/calendar-app.md, Testliste
+   docs/testing/calendar-app.md): Heute, Monat/Woche/Tag/Agenda, Termin
+   anlegen/bearbeiten/löschen, Termin aus einem Satz, Microsoft 365 über den
+   PC, Geburtstage aus Kontakten mit Geschenkideen, Pakete (Barcode,
+   Zwischenablage, Teilen), Preise, Seiten, Wetter mit DWD-Warnungen und
+   Radar, sechs Widgets inkl. vollem Monatskalender; offen: Android-
+   Kalenderspeicher (Sync-Adapter), Kontakte- und Orte-Seiten, Gäste,
+   Radar-Animation, Web-Teil, in core `state: delivered` für Pakete und ein
+   `calendar`-Event.
+4. **NAS** (Code gibt es zum großen Teil, plus NAS-Web). Entwurf:
+   `docs/mockups/nas-app.html`.
+   Native App `:apps:nas` (`dev.pshell.nas`) nach dem Entwurf gebaut 2026-12-08
+   (docs/nas-app.md, Testliste docs/testing/nas-app.md): Dateien, Teilen an NAS
+   mit Hintergrund-Upload, Fotos, Viewer in `:lib:viewer`, Aktivität, Speicher,
+   vier Widgets; NAS-Server: `ls?counts=1`, `du?kinds=1`, `pdf`-Task `sign` mit
+   NAS-Pfad (noch nicht deployt); offen: `nas backup` im Phone-Daemon, Web-Teil.
+5. **Remote** (vor allem Umzug, dann Videostream mit Touch). Entwurf:
+   `docs/mockups/remote-app.html` (freigegeben).
+   Native App `:apps:remote` (`dev.pshell.remote`) gebaut 2026-12-08
+   (docs/remote-app.md, Testliste docs/testing/remote-app.md): Stream über
+   Moonlight, Touchpad mit Gesten auf dem Handy (`0x04`), Air-Mouse, Tastatur,
+   Medien, Befehle & Fenster, Canvas, Präsentieren, vier Widgets; Phone-Daemon
+   (`0x04`) und Shell (`session` `laser`/`slides`) brauchen einen Neustart;
+   offen: Gamepad-Modus, Terminal, Radialmenü.
+6. **Streams**: Domäne `streams` auf pcore, dann die App. Entwurf:
+   `docs/mockups/streams-app.html` (freigegeben).
+   Native App `:apps:streams` (`dev.pshell.streams`) gebaut 2026-12-09
+   (docs/streams-app.md, Testliste docs/testing/streams-app.md): Sync-Sammlung
+   `streams` aus dem Export des Streams-Daemons (`phone.py`, Adapter `Streams`,
+   Teile beim Senden), Fortschritt und Entscheidungen zurück (`phoneApply`),
+   pcore `/api/streams/play` und `/api/streams/live` (`streams.py`, yt-dlp im
+   Image), Phone-Daemon-Topic `streams-pc`; braucht pcore-Deploy (Image neu
+   bauen), Neustart des Streams-Daemons und des Phone-Daemons, Shell-Reload
+   (Sync mit `--col streams`); offen: Daemon auf dem Pi, Twitch-Chat, Together,
+   Offline, Einstellungen pro Serie.
+7. **Rhymes**: Bibliothek auf NAS + Sync, dann die App, Rendern über Queue.
+   Entwurf: `docs/mockups/rhymes-app.html` (freigegeben).
+   Native App `:apps:rhymes` (`dev.pshell.rhymes`) gebaut 2026-12-09
+   (docs/rhymes-app.md, Testliste docs/testing/rhymes-app.md): Sync-Sammlung
+   `rhymes` (Adapter `Rhymes`: Songs, Tage, Versionen, Ideen, Log, Config;
+   Texte als Automerge, auf dem Handy über automerge-java), Beats/Takes/
+   Mixdowns auf der NAS unter `/Lyrics/.pshell/`, Reime offline (Engine nach
+   Kotlin portiert, Wörterbuch beim Bauen aus CMUdict + Wortliste, Thesaurus
+   einmal geladen), alle acht Screens, Teilen als Idee, drei Widgets;
+   Rechnen (Zeilen aus Take, Mixdown, Tagesbeat ziehen, Behalten) auf dem PC
+   über das Phone-Daemon-Topic `rhymes-pc` statt über die NAS-Queue (die
+   Queue rechnet auf dem Pi/PC ohne die Bibliothek; der PC hat sie ohnehin).
+   Braucht Shell-Reload (Sync mit `--col rhymes`, Rhymes-Fenster) und
+   Neustart des Phone-Daemons; offen: Wellenform vom PC statt am Handy,
+   Tempo/Tonart am Handy finden, Versions-Diff, Studio bleibt am Desktop.
+8. **Spiele** zusammen mit Remote-Streaming (`:lib:stream`).
+   Entwurf: `docs/mockups/games-app.html` (freigegeben 2026-12-09).
+   Native App `:apps:games` (`dev.pshell.games`) gebaut 2026-12-09
+   (docs/games-app.md, Testliste docs/testing/games-app.md): `:lib:stream`
+   (Power, Stream, Moonlight, StepRow/PairRow) aus Remote gezogen; Export
+   `games.py export` (auch nach `list` und jeder Sitzung) → Sync-Sammlung
+   `games`; Phone-Daemon-Topic `games` (laufende Spiele, Start, Cover,
+   Party-Lobby); pcore Zielpreis und Tiefstpreis für Wünsche. Braucht
+   Shell-Reload (Sync mit `--col games`), Neustart des Phone-Daemons und des
+   Sync-Daemons, pcore-Deploy (gamedeals.py); offen: Handy als Controller
+   (Schritt 12), Spiel am Handy beenden, Party über mehrere Bildschirme.
+9. Smart Home mit Licht (Entwurf
+   `docs/mockups/smarthome-app.html`, freigegeben 2026-12-09).
+   Native App `:apps:smarthome` (`dev.pshell.smarthome`) gebaut 2026-12-09
+   (docs/smarthome-app.md, Testliste docs/testing/smarthome-app.md): Licht
+   (Streifen direkt im LAN, Lampen, PC-Beleuchtung, Effekte nach Häufigkeit,
+   Farbtest), Szenen auf pcore, Steckdosen mit Zeitplan, Energie, Geräte nach
+   Steckdose, Waschmaschine, Saugroboter, Drucker mit Kamera, sechs Widgets,
+   Hinweise. Braucht pcore-Deploy (Code, Container neu starten), Shell-Reload
+   (`HomeActivity.qml`) und neue netcore-APK (Kamera); offen: Portal-Teil für
+   Szenen/Zeitpläne, echte Push-Hinweise.
+   Ausgaben (Entwurf `docs/mockups/expenses-app.html`, freigegeben
+   2026-12-09): Native App `:apps:expenses` (`dev.pshell.expenses`) gebaut
+   2026-12-09 (docs/expenses-app.md, Testliste docs/testing/expenses-app.md):
+   alles aus dem Portal (Gruppen, Einträge, Anteile, Mitglieder, Einkommen,
+   Preisverlauf, Pausieren, Kündigungsfristen), neuer Eintrag aus einer geteilten
+   Mail, zwei Widgets, Hinweise vor Fälligkeit und Kündigungsfrist; Kalender-App
+   mit eigenem Kalender „Expenses“ und „Debited this week“ auf Heute. Kein
+   pcore- oder Shell-Deploy nötig, nur die zwei APKs (Ausgaben neu, Kalender neu).
+   Offen: Mail aus der Shell direkt ans Handy, Icon je Eintrag auf pcore.
+   Arbeit (Entwurf `docs/mockups/work-app.html`, freigegeben 2026-12-09):
+   Native App `:apps:work` (`dev.pshell.work`) gebaut 2026-12-09
+   (docs/work-app.md, Testliste docs/testing/work-app.md): Timer über die
+   Sync-Sammlung `qtrack` (Adapter `Qtrack`, uid-Spalte in tracker.db, am
+   Handy starten/am PC stoppen und umgekehrt), Tage prüfen, bearbeiten und an
+   Teamwork senden vom Handy mit Zugang aus dem Tresor (netcore ICore v3
+   `secret`) und Tages-Lock auf pcore gegen Doppelbuchungen, Rundung gegen
+   qtrack-local getestet, Todos (`todo`), Agenten mit Frage und Antwort aus der
+   Benachrichtigung, Fokus mit DND auf PC und Handy, Bildschirmzeit aller
+   Geräte (`screentime`), fünf Widgets. Braucht Shell-Reload (Sync mit
+   `--col qtrack --col screentime`, Agenten/Notifs/Timer-Topic), damit
+   Neustart des Sync-Daemons, neue netcore-APK und einmal
+   `qtrack-local vault-put`; kein pcore-Deploy. Offen: Push für Agenten,
+   KI-Kategorie ohne PC.
+   Wörterbuch & Übersetzung (Entwurf `docs/mockups/words-app.html`,
+   freigegeben 2026-12-09): Native App `:apps:words` (`dev.pshell.words`)
+   gebaut 2026-12-09 (docs/words-app.md, Testliste docs/testing/words-app.md):
+   Wörterbuch über pcore `GET /api/words/lookup` (`words.py`, dieselbe
+   Implementierung wie `>d`: `scripts/dictionary.py` importiert sie), Übersetzen
+   direkt (Google, MyMemory, Regeln wie `>t`), Verlauf als Sync-Sammlung `words`
+   mit dem Launcher (Adapter `Words`, `dictionary.json`, `translations.json`),
+   Textauswahl „Look up“/„Translate“ als Popup, zwei Widgets. Braucht
+   pcore-Deploy (Code, Container neu starten), Shell-Reload (`Dictionary.qml`,
+   `Translator.qml`, Sync mit `--col words`), damit Neustart des Sync-Daemons;
+   `scripts/dictionary.py` wirkt sofort (pro Aufruf). Offen: Verlauf in `>t`
+   (UI), Wörterbuch ganz ohne pcore.
+   KI-Chat (Entwurf `docs/mockups/chat-app.html`, freigegeben 2026-12-09):
+   Native App `:apps:chat` (`dev.pshell.chat`) gebaut 2026-12-09
+   (docs/chat-app.md, Testliste docs/testing/chat-app.md): alle
+   Ollama-Modelle aller PCs plus Claude Code und Codex (ohne Werkzeuge,
+   `scripts/ai_run.py`) in einer Auswahl, PC wecken, Modelle installieren
+   (Fortschritt, Tempo, Restzeit), entfernen, Speicherplatz, zuletzt benutzt;
+   Chats als Sync-Sammlung `chats` mit dem Launcher (Adapter `Chats`), Bilder
+   und Textdateien, Nachricht ändern, neu fragen, Denken, kurze Antworten,
+   Stopp; Standardmodell plus Ersatz für andere Apps (Datensatz `default`,
+   `ai-default.json`), dem `>ai`, Todo-Kategorien und Mail-Assistent folgen;
+   „Ask AI“ über markiertem Text, Widget. Braucht Neustart des
+   Phone-Daemons auf beiden PCs (`chat.py`), Shell-Reload (`AiChat.qml`,
+   `AiActions.qml`, `Todos.qml`, `MailAssist.qml`, Sync mit `--col chats`),
+   damit Neustart des Sync-Daemons; `ai_run.py`, `classify.py`, `assist.py`
+   wirken sofort; kein pcore-Deploy. Offen: siehe Abschnitt 16.
+   Musik (Entwurf `docs/mockups/music-app.html`, freigegeben 2026-12-09):
+   Native App `:apps:music` (`dev.pshell.music`) gebaut 2026-12-09
+   (docs/music-app.md, Testliste docs/testing/music-app.md): Bibliothek
+   (Alben, Künstler, Playlists, Songs, Own) aus dem neuen Tag-Index der NAS
+   (`music.py`, Task `music`, Cover, Wellenform, Lyrics über
+   `scripts/lyrics.py`), Playlists und erkannte Songs als Sync-Sammlung
+   `music` (Adapter `Music`: `~/Music/Playlists/*.m3u8`, `song.json`), eigene
+   Songs aus `rhymes`, Media3 mit Sperrbildschirm/Bluetooth/Android Auto,
+   offline (Playlists halten sich aktuell), getimte Lyrics, Übergabe
+   Handy ↔ PC an derselben Stelle (`media` `playNas`/`handoff`), PC wecken,
+   Erkennen mit dem Mikro auf der NAS (`song_detect.py identify`), drei
+   Widgets. Braucht NAS-Deploy (Code, `lyrics.py`/`song_detect.py` nach
+   `files/`, Container-Neustart), Shell-Reload (`MediaTopic.qml`, Sync mit
+   `--col music`), damit Neustart des Sync-Daemons; kein pcore-Deploy, kein
+   Neustart des Phone-Daemons, netcore unverändert. Offen: siehe Abschnitt 4.
+   Danach: Nachrichten, Dateien, System, Uhr.
+10. Restliche Domänen auf Sync umstellen, alte JSON-Dateien und die
+   NAS-`kv`-Namensräume entfernen.
+11. Danach, als Randnotiz: Spotify in Musik und eigenes Smart Shuffle.
+12. Später: **Handy als Controller** – eine eigene kleine App (nicht in
+   der Spiele-App), die das Handy zum Gamepad macht und sich mit pshell am
+   PC verbindet; mehrere Handys gleichzeitig als Spieler 1–4 (passt zur
+   Party/PartyDeck-Lobby). Ohne Anmeldung und ohne netcore: gedacht für
+   Gäste, die nichts mit dem Ökosystem zu tun haben und nur mitspielen
+   wollen. Deshalb eigene Sicherheit statt Geräte-Token: z. B. ein
+   Kopplungscode/QR, den der PC für die Party zeigt, nur im Heimnetz, nur
+   Controller-Eingaben (virtuelles Gamepad über uinput), nichts sonst; die
+   Kopplung endet mit der Party.
+
+Jeder Schritt wird in einer Kopie und einem verschachtelten niri getestet
+(siehe `CLAUDE.md`), pcore gegen den Dev-Server (`--dev`, Port 8097).
+
+## Offene Entscheidungen
+
+Keine. Neue Fragen kommen hier dazu.

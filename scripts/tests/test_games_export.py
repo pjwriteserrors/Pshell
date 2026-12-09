@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""What scripts/games.py hands the phone's Games app through the sync
+(docs/games-app.md): records per PC, Steam's public pictures, sessions with
+where they were played, guides, the streamed marks; no desktop, no network.
+
+  python3 -m unittest scripts/tests/test_games_export.py
+"""
+
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+TEMP = tempfile.mkdtemp(prefix="games-export-test-")
+os.environ["XDG_CACHE_HOME"] = os.path.join(TEMP, "cache")
+os.environ["XDG_STATE_HOME"] = os.path.join(TEMP, "state")
+sys.path.insert(0, str(SCRIPTS))
+
+import games  # noqa: E402
+
+NOW = 1_800_000_000
+
+
+def library():
+    return {"steam": True, "games": [
+        {"id": "steam:1245620", "kind": "steam", "appid": "1245620", "name": "ELDEN RING", "playtime": 8880, "lastPlayed": NOW - 7200,
+         "week": 190, "art": {"cover": "/s/c.jpg", "hero": "/s/h.jpg", "logo": "/s/l.png"}, "coop": ["online"], "genres": ["RPG", "Action"]},
+        {"id": "custom:ab12", "kind": "custom", "name": "Tiny Glade", "playtime": 30, "lastPlayed": NOW - 86400 * 90,
+         "art": {"cover": "/c/cover.jpg"}, "artChoice": "sgdb:9", "coop": None, "hidden": True, "missing": True},
+        {"id": "shortcut:" + "9" * 80, "kind": "shortcut", "name": "Too long", "art": {}},
+    ]}
+
+
+class Export(unittest.TestCase):
+    def test_records(self):
+        sessions = {"steam:1245620": [[NOW - 86400 * 100, NOW - 86400 * 100 + 3600], [NOW - 7200 - 6600, NOW - 7200], [NOW - 600, NOW - 60]]}
+        streamed = [[NOW - 300, "PJ's A55"], ["bad", "x"]]
+        guides = {"steam:1245620": {"name": "ELDEN RING", "tabs": [{"url": "https://eldenring.wiki.fextralife.com/", "title": "Wiki", "host": "fextralife"},
+                                                                   {"url": "file:///etc/passwd", "title": "no"}]}}
+        with mock.patch.object(games, "load", return_value={"games": {}, "custom": []}):
+            records = games.export_records(library(), sessions, streamed, guides, "iseeu", "pc", NOW, partydeck=True, kept={})
+        self.assertEqual(set(records), {"pc:iseeu", "g:iseeu:steam:1245620", "g:iseeu:custom:ab12"})
+        self.assertEqual(records["pc:iseeu"], {"name": "iseeu", "kind": "pc", "at": NOW, "steam": True, "partydeck": True, "count": 2})
+        elden = records["g:iseeu:steam:1245620"]
+        self.assertEqual(elden["cover"], games.ASSETS + "steam/apps/1245620/library_600x900.jpg")
+        self.assertEqual(elden["header"], games.ASSETS + "steam/apps/1245620/header.jpg")
+        self.assertEqual(elden["art"], ["cover", "hero"])
+        # the session of 100 days ago is left out; the streamed one says where
+        self.assertEqual(elden["sessions"], [[NOW - 13800, NOW - 7200, ""], [NOW - 600, NOW - 60, "PJ's A55"]])
+        self.assertEqual(elden["guides"], [{"url": "https://eldenring.wiki.fextralife.com/", "title": "Wiki", "host": "fextralife"}])
+        self.assertEqual((elden["playtime"], elden["last"], elden["week"], elden["coop"]), (8880, NOW - 7200, 190, ["online"]))
+        glade = records["g:iseeu:custom:ab12"]
+        # its own cover from SteamGridDB: no store pictures, the PC's through the link
+        self.assertEqual((glade["cover"], glade["art"], glade["hidden"], glade["installed"]), ("", ["cover"], True, False))
+        self.assertTrue(all(len(rid) <= 80 for rid in records))
+        json.dumps(records)
+
+    def test_written_atomically_with_host(self):
+        with mock.patch.object(games, "collect", return_value=library()), \
+                mock.patch.object(games.host, "hostname", return_value="iseeu.lan"), \
+                mock.patch.object(games.host, "profile_name", return_value="pc"):
+            games.write_export()
+        data = json.loads(games.EXPORT.read_text())
+        self.assertEqual(data["host"], "iseeu")
+        self.assertIn("g:iseeu:steam:1245620", data["records"])
+        self.assertEqual([p.name for p in games.EXPORT.parent.iterdir()], ["phone.json"])
+
+    def test_streamed_marks(self):
+        with mock.patch("sys.stdout"):
+            games.cmd_streamed(["steam:1", "PJ's  A55"])
+        marks = json.loads(games.STREAMED.read_text())
+        self.assertEqual(marks[-1][1], "PJ's A55")
+        self.assertLess(abs(marks[-1][0] - time.time()), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

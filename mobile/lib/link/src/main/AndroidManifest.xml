@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<!-- only apps signed with the pshell key bind to the base app; every app
+	     declares it, so the order of installing does not matter -->
+	<permission
+		android:name="dev.pshell.permission.CORE"
+		android:protectionLevel="signature" />
+	<uses-permission android:name="dev.pshell.permission.CORE" />
+
+	<queries>
+		<package android:name="dev.pshell.core" />
+	</queries>
+</manifest>

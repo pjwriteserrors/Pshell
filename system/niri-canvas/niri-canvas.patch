@@ -310,7 +310,7 @@ index 308b312..0e1b635 100644
      Casts,
  }
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index f1ad493..9e0336d 100644
+index f1ad493..1c99dc2 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -2249,6 +2249,98 @@ impl State {
@@ -459,18 +459,67 @@ index f1ad493..9e0336d 100644
              if let Some(mapped) = self.niri.window_under_cursor() {
                  let window = mapped.window.clone();
  
-@@ -2882,7 +3014,9 @@ impl State {
+@@ -2882,7 +3014,34 @@ impl State {
                      if is_overview_open || mod_down {
                          let location = pointer.current_location();
  
 -                        if !is_overview_open {
++                        // Canvas: Mod+double-click brings the window to the middle of the screen.
++                        let on_canvas = !is_overview_open
++                            && self
++                                .niri
++                                .output_under(location)
++                                .is_some_and(|(output, _)| self.niri.layout.is_canvas(output));
++                        if on_canvas {
++                            let now = get_monotonic_time();
++                            let double = self.niri.canvas_last_click.take().is_some_and(
++                                |(last, time, at)| {
++                                    let d = location - at;
++                                    last == window
++                                        && now.saturating_sub(time) <= DOUBLE_CLICK_TIME
++                                        && d.x * d.x + d.y * d.y < 8. * 8.
++                                },
++                            );
++                            if double {
++                                self.niri.layout.activate_window(&window);
++                                self.niri.layout.center_column();
++                                self.niri.queue_redraw_all();
++                                return;
++                            }
++                            self.niri.canvas_last_click = Some((window.clone(), now, location));
++                        }
++
 +                        // On a canvas the camera stays put, or the drag would start shifted.
 +                        if !is_overview_open && !self.niri.layout.canvas_activate_in_place(&window)
 +                        {
                              self.niri.layout.activate_window(&window);
                          }
  
-@@ -3097,6 +3231,29 @@ impl State {
+@@ -2960,7 +3119,10 @@ impl State {
+                                 }
+                             }
+ 
+-                            self.niri.layout.activate_window(&window);
++                            // On a canvas a click doesn't move the camera.
++                            if !self.niri.layout.canvas_activate_in_place(&window) {
++                                self.niri.layout.activate_window(&window);
++                            }
+ 
+                             if self
+                                 .niri
+@@ -2983,7 +3145,10 @@ impl State {
+                 }
+ 
+                 if !is_overview_open {
+-                    self.niri.layout.activate_window(&window);
++                    // On a canvas a click doesn't move the camera.
++                    if !self.niri.layout.canvas_activate_in_place(&window) {
++                        self.niri.layout.activate_window(&window);
++                    }
+                 }
+ 
+                 // FIXME: granular.
+@@ -3097,6 +3262,29 @@ impl State {
  
          let is_mru_open = self.niri.window_mru_ui.is_open();
  
@@ -500,7 +549,19 @@ index f1ad493..9e0336d 100644
          // Handle wheel scroll bindings.
          if source == AxisSource::Wheel {
              // If we have a scroll bind with current modifiers, then accumulate and don't pass to
-@@ -3812,7 +3969,9 @@ impl State {
+@@ -3637,7 +3825,10 @@ impl State {
+                             }
+                         }
+ 
+-                        self.niri.layout.activate_window(&window);
++                        // On a canvas a click doesn't move the camera.
++                        if !self.niri.layout.canvas_activate_in_place(&window) {
++                            self.niri.layout.activate_window(&window);
++                        }
+ 
+                         // FIXME: granular.
+                         self.niri.queue_redraw_all();
+@@ -3812,7 +4003,9 @@ impl State {
                  self.niri.gesture_swipe_3f_cumulative = None;
  
                  if let Some(output) = self.niri.output_under_cursor() {
@@ -511,7 +572,7 @@ index f1ad493..9e0336d 100644
                          let output_ws = if is_overview_open {
                              self.niri.workspace_under_cursor(true)
                          } else {
-@@ -3841,6 +4000,14 @@ impl State {
+@@ -3841,6 +4034,14 @@ impl State {
  
          let timestamp = Duration::from_micros(event.time());
  
@@ -526,7 +587,7 @@ index f1ad493..9e0336d 100644
          let mut handled = false;
          let res = self
              .niri
-@@ -3898,6 +4065,11 @@ impl State {
+@@ -3898,6 +4099,11 @@ impl State {
      fn on_gesture_swipe_end<I: InputBackend>(&mut self, event: I::GestureSwipeEndEvent) {
          self.niri.gesture_swipe_3f_cumulative = None;
  
@@ -538,7 +599,7 @@ index f1ad493..9e0336d 100644
          let mut handled = false;
          let res = self.niri.layout.workspace_switch_gesture_end(Some(true));
          if let Some(output) = res {
-@@ -3943,6 +4115,25 @@ impl State {
+@@ -3943,6 +4149,25 @@ impl State {
          let serial = SERIAL_COUNTER.next_serial();
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -564,7 +625,7 @@ index f1ad493..9e0336d 100644
          if self.update_pointer_contents() {
              pointer.frame(self);
          }
-@@ -3960,6 +4151,28 @@ impl State {
+@@ -3960,6 +4185,28 @@ impl State {
      fn on_gesture_pinch_update<I: InputBackend>(&mut self, event: I::GesturePinchUpdateEvent) {
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -593,7 +654,7 @@ index f1ad493..9e0336d 100644
          if self.update_pointer_contents() {
              pointer.frame(self);
          }
-@@ -3979,6 +4192,16 @@ impl State {
+@@ -3979,6 +4226,16 @@ impl State {
          let serial = SERIAL_COUNTER.next_serial();
          let pointer = self.niri.seat.get_pointer().unwrap();
  
@@ -610,6 +671,34 @@ index f1ad493..9e0336d 100644
          if self.update_pointer_contents() {
              pointer.frame(self);
          }
+@@ -4146,7 +4403,10 @@ impl State {
+                 );
+                 handle.set_grab(self, grab, serial);
+             } else if let Some((window, _)) = under.window {
+-                self.niri.layout.activate_window(&window);
++                // On a canvas a click doesn't move the camera.
++                if !self.niri.layout.canvas_activate_in_place(&window) {
++                    self.niri.layout.activate_window(&window);
++                }
+ 
+                 // Check if we need to start a touch move grab.
+                 if mod_down {
+diff --git a/src/input/move_grab.rs b/src/input/move_grab.rs
+index 8834b10..b2d8c68 100644
+--- a/src/input/move_grab.rs
++++ b/src/input/move_grab.rs
+@@ -97,7 +97,10 @@ impl MoveGrab {
+                     }
+                 }
+ 
+-                layout.activate_window(&self.window);
++                // On a canvas a click doesn't move the camera (Mod+double-click does).
++                if layout.is_overview_open() || !layout.canvas_activate_in_place(&self.window) {
++                    layout.activate_window(&self.window);
++                }
+             }
+             GestureState::Move => layout.interactive_move_end(&self.window),
+             GestureState::ViewOffset => {
 diff --git a/src/input/spatial_movement_grab.rs b/src/input/spatial_movement_grab.rs
 index 546929a..d83b3fb 100644
 --- a/src/input/spatial_movement_grab.rs
@@ -3689,7 +3778,7 @@ index 0000000..e97a155
 +    }
 +}
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 5c4dd63..e7aeeda 100644
+index 5c4dd63..0ca6428 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
 @@ -75,6 +75,8 @@ use crate::utils::{
@@ -3931,30 +4020,73 @@ index 5c4dd63..e7aeeda 100644
  
                  self.interactive_move = Some(InteractiveMoveState::Moving(move_));
              }
-@@ -4161,7 +4249,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4161,9 +4249,20 @@ impl<W: LayoutElement> Layout<W> {
              } => {
                  let (mon, insert_ws, position, offset, zoom) =
                      if let Some(mon) = monitors.iter_mut().find(|mon| mon.output == move_.output) {
 -                        let zoom = mon.overview_zoom();
+-
+-                        let (insert_ws, geo) = mon.insert_position(move_.pointer_pos_within_output);
 +                        let zoom = mon.overview_zoom() * move_.canvas_zoom;
- 
-                         let (insert_ws, geo) = mon.insert_position(move_.pointer_pos_within_output);
++
++                        // A canvas has one workspace in use: the drop lands there, anywhere.
++                        let canvas_ws = (mon.is_canvas() && allow_to_activate_workspace)
++                            .then(|| {
++                                let id = mon.active_workspace_ref().id();
++                                mon.workspaces_with_render_geo()
++                                    .find(|(ws, _)| ws.id() == id)
++                                    .map(|(_, geo)| (InsertWorkspace::Existing(id), geo))
++                            })
++                            .flatten();
++                        let (insert_ws, geo) = canvas_ws.unwrap_or_else(|| {
++                            mon.insert_position(move_.pointer_pos_within_output)
++                        });
                          let (position, offset) = match insert_ws {
-@@ -4306,6 +4394,13 @@ impl<W: LayoutElement> Layout<W> {
+                             InsertWorkspace::Existing(ws_id) => {
+                                 let ws_idx = mon
+@@ -4294,6 +4393,10 @@ impl<W: LayoutElement> Layout<W> {
+                         }
+ 
+                         let ws_id = mon.workspaces[ws_idx].id();
++                        let canvas_view = mon
++                            .is_canvas()
++                            .then(|| mon.active_workspace_ref().floating().view_target())
++                            .flatten();
+                         mon.add_tile(
+                             tile,
+                             MonitorAddWindowTarget::Workspace {
+@@ -4306,6 +4409,16 @@ impl<W: LayoutElement> Layout<W> {
                              move_.is_full_width,
                              true,
                          );
 +
-+                        // Dropped on a canvas: dock onto nearby edges.
++                        // Dropped on a canvas: dock onto nearby edges; the camera stays put.
 +                        if mon.is_canvas() {
 +                            let floating = mon.active_workspace().floating_mut();
++                            if let Some(view) = canvas_view {
++                                floating.set_view(view);
++                            }
 +                            let threshold = floating::SNAP_DISTANCE / floating.zoom();
 +                            floating.canvas_snap(&win_id, threshold);
 +                        }
                      }
                  }
  
-@@ -4593,7 +4688,196 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4427,6 +4540,13 @@ impl<W: LayoutElement> Layout<W> {
+                 for mon in monitors {
+                     for ws in &mut mon.workspaces {
+                         if ws.has_window(window) {
++                            // On a canvas the cursor moves in screen pixels, the window in
++                            // canvas units.
++                            let delta = if ws.is_canvas() && !ws.floating().is_pinned(window) {
++                                delta.downscale(ws.floating().zoom())
++                            } else {
++                                delta
++                            };
+                             return ws.interactive_resize_update(window, delta);
+                         }
+                     }
+@@ -4593,7 +4713,196 @@ impl<W: LayoutElement> Layout<W> {
          }
      }
  
@@ -4151,7 +4283,7 @@ index 5c4dd63..e7aeeda 100644
          self.overview_open = !self.overview_open;
  
          let from = self.overview_progress.take().map_or(0., |p| p.value());
-@@ -4663,6 +4947,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4663,6 +4972,7 @@ impl<W: LayoutElement> Layout<W> {
  
          if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
              if move_.tile.window().id() == window {
@@ -4159,7 +4291,7 @@ index 5c4dd63..e7aeeda 100644
                  let pos_within_output = move_.tile_render_location(zoom);
  
                  // Computation matches update_render_elements().
-@@ -4760,6 +5045,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4760,6 +5070,7 @@ impl<W: LayoutElement> Layout<W> {
                  let Some(snapshot) = move_.tile.take_unmap_snapshot() else {
                      return;
                  };
@@ -4167,7 +4299,7 @@ index 5c4dd63..e7aeeda 100644
                  let tile_pos = move_.tile_render_location(zoom);
                  let tile_size = move_.tile.tile_size();
  
-@@ -4825,7 +5111,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -4825,7 +5136,7 @@ impl<W: LayoutElement> Layout<W> {
          }
  
          let scale = Scale::from(move_.output.current_scale().fractional_scale());
@@ -5577,7 +5709,7 @@ index 31265dd..c292d2a 100644
 +    }
 +}
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
-index 49548a8..d6b4707 100644
+index 49548a8..923f558 100644
 --- a/src/layout/workspace.rs
 +++ b/src/layout/workspace.rs
 @@ -17,7 +17,7 @@ use smithay::utils::{Logical, Point, Rectangle, Serial, Size, Transform};
@@ -5877,17 +6009,32 @@ index 49548a8..d6b4707 100644
          // This logic is consistent with tiles_with_render_positions().
          if self.is_floating_visible() {
              if let Some(rv) = self
-@@ -1769,6 +1893,9 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1769,6 +1893,24 @@ impl<W: LayoutElement> Workspace<W> {
      }
  
      pub fn resize_edges_under(&self, pos: Point<f64, Logical>) -> Option<ResizeEdge> {
-+        if self.floating.is_canvas() && (self.floating.zoom() - 1.).abs() > 1e-6 {
-+            return None;
++        // On a canvas: pinned windows on the screen first, then the canvas through its zoom.
++        if self.floating.is_canvas() {
++            let zoom = self.floating.zoom();
++            let pinned = self
++                .floating
++                .tiles_with_render_positions_pinned()
++                .filter(|(_, _, pinned)| *pinned)
++                .find_map(|(tile, tile_pos, _)| edges_within(tile, pos - tile_pos));
++            if pinned.is_some() {
++                return pinned;
++            }
++            let pos = pos.downscale(zoom);
++            return self
++                .floating
++                .tiles_with_render_positions_pinned()
++                .filter(|(_, _, pinned)| !*pinned)
++                .find_map(|(tile, tile_pos, _)| edges_within(tile, pos - tile_pos));
 +        }
          self.tiles_with_render_positions()
              .find_map(|(tile, tile_pos, visible)| {
                  // This logic should be consistent with window_under() in when it returns Some vs.
-@@ -1958,6 +2085,42 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1958,6 +2100,42 @@ impl<W: LayoutElement> Workspace<W> {
          }
      }
  
@@ -5930,7 +6077,7 @@ index 49548a8..d6b4707 100644
      pub fn floating_is_active(&self) -> bool {
          self.floating_is_active.get()
      }
-@@ -1977,12 +2140,10 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1977,12 +2155,10 @@ impl<W: LayoutElement> Workspace<W> {
          self.layout_config.as_ref()
      }
  
@@ -5943,11 +6090,53 @@ index 49548a8..d6b4707 100644
      pub fn floating(&self) -> &FloatingSpace<W> {
          &self.floating
      }
+@@ -2082,3 +2258,24 @@ fn compute_workspace_shadow_config(
+ 
+     config
+ }
++
++/// Which edges a press at `pos_within_tile` resizes: the outer thirds of the tile.
++fn edges_within<W: LayoutElement>(
++    tile: &Tile<W>,
++    pos_within_tile: Point<f64, Logical>,
++) -> Option<ResizeEdge> {
++    tile.hit(pos_within_tile)?;
++    let size = tile.tile_size().to_f64();
++    let mut edges = ResizeEdge::empty();
++    if pos_within_tile.x < size.w / 3. {
++        edges |= ResizeEdge::LEFT;
++    } else if 2. * size.w / 3. < pos_within_tile.x {
++        edges |= ResizeEdge::RIGHT;
++    }
++    if pos_within_tile.y < size.h / 3. {
++        edges |= ResizeEdge::TOP;
++    } else if 2. * size.h / 3. < pos_within_tile.y {
++        edges |= ResizeEdge::BOTTOM;
++    }
++    Some(edges)
++}
 diff --git a/src/niri.rs b/src/niri.rs
-index ec40e01..be4254d 100644
+index ec40e01..525ef0b 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -4390,8 +4390,11 @@ impl Niri {
+@@ -326,6 +326,8 @@ pub struct Niri {
+     pub suppressed_keys: HashSet<Keycode>,
+     /// Button codes of the mouse buttons to suppress.
+     pub suppressed_buttons: HashSet<u32>,
++    /// Last Mod+LMB press on a canvas window, for Mod+double-click.
++    pub canvas_last_click: Option<(Window, Duration, Point<f64, Logical>)>,
+     pub bind_cooldown_timers: HashMap<Key, RegistrationToken>,
+     pub bind_repeat_timer: Option<RegistrationToken>,
+     pub keyboard_focus: KeyboardFocus,
+@@ -2552,6 +2554,7 @@ impl Niri {
+             popup_grab: None,
+             suppressed_keys: HashSet::new(),
+             suppressed_buttons: HashSet::new(),
++            canvas_last_click: None,
+             bind_cooldown_timers: HashMap::new(),
+             bind_repeat_timer: Option::default(),
+             presentation_state,
+@@ -4390,8 +4393,11 @@ impl Niri {
              // Macro instead of closure to avoid borrowing push().
              macro_rules! process {
                  ($geo:expr) => {{
@@ -5960,7 +6149,7 @@ index ec40e01..be4254d 100644
                              push(elem.into());
                          }
                      }
-@@ -4419,7 +4422,19 @@ impl Niri {
+@@ -4419,7 +4425,19 @@ impl Niri {
                  let ns = Some(ws.id().get() as usize);
                  let xray_pos = XrayPos::new(geo.loc, zoom);
                  push_normal_from_layer!(Layer::Bottom, ns, xray_pos, process!(geo));
@@ -5981,6 +6170,453 @@ index ec40e01..be4254d 100644
  
                  process!(geo)(ws.render_background());
              }
+diff --git a/src/tests/canvas_input.rs b/src/tests/canvas_input.rs
+new file mode 100644
+index 0000000..64084b5
+--- /dev/null
++++ b/src/tests/canvas_input.rs
+@@ -0,0 +1,429 @@
++//! Canvas input through niri's real input path: a fake input backend feeds
++//! keys, buttons and pointer positions into `State::process_input_event`,
++//! with real Wayland test clients as windows.
++
++use smithay::backend::input::{
++    AbsolutePositionEvent, ButtonState, Device, DeviceCapability, Event, InputBackend,
++    InputEvent, KeyState, KeyboardKeyEvent, PointerButtonEvent, PointerMotionAbsoluteEvent,
++    UnusedEvent,
++};
++use smithay::input::keyboard::Keycode;
++use smithay::utils::{Logical, Point, Rectangle};
++use wayland_client::protocol::wl_surface::WlSurface;
++
++use super::client::ClientId;
++use super::*;
++use crate::input::backend_ext::NiriInputDevice;
++
++#[derive(Debug, Clone, PartialEq, Eq, Hash)]
++pub struct FakeDevice;
++
++impl Device for FakeDevice {
++    fn id(&self) -> String {
++        "fake".into()
++    }
++    fn name(&self) -> String {
++        "fake".into()
++    }
++    fn has_capability(&self, _: DeviceCapability) -> bool {
++        true
++    }
++    fn usb_id(&self) -> Option<(u32, u32)> {
++        None
++    }
++    fn syspath(&self) -> Option<std::path::PathBuf> {
++        None
++    }
++}
++
++impl NiriInputDevice for FakeDevice {
++    fn output(&self, _: &crate::niri::State) -> Option<smithay::output::Output> {
++        None
++    }
++}
++
++#[derive(Debug)]
++pub struct Fake;
++
++pub struct Key {
++    code: u32,
++    pressed: bool,
++    time: u64,
++}
++
++pub struct Button {
++    code: u32,
++    pressed: bool,
++    time: u64,
++}
++
++pub struct Abs {
++    pos: Point<f64, Logical>,
++    time: u64,
++}
++
++impl InputBackend for Fake {
++    type Device = FakeDevice;
++    type KeyboardKeyEvent = Key;
++    type PointerAxisEvent = UnusedEvent;
++    type PointerButtonEvent = Button;
++    type PointerMotionEvent = UnusedEvent;
++    type PointerMotionAbsoluteEvent = Abs;
++    type GestureSwipeBeginEvent = UnusedEvent;
++    type GestureSwipeUpdateEvent = UnusedEvent;
++    type GestureSwipeEndEvent = UnusedEvent;
++    type GesturePinchBeginEvent = UnusedEvent;
++    type GesturePinchUpdateEvent = UnusedEvent;
++    type GesturePinchEndEvent = UnusedEvent;
++    type GestureHoldBeginEvent = UnusedEvent;
++    type GestureHoldEndEvent = UnusedEvent;
++    type TouchDownEvent = UnusedEvent;
++    type TouchUpEvent = UnusedEvent;
++    type TouchMotionEvent = UnusedEvent;
++    type TouchCancelEvent = UnusedEvent;
++    type TouchFrameEvent = UnusedEvent;
++    type TabletToolAxisEvent = UnusedEvent;
++    type TabletToolProximityEvent = UnusedEvent;
++    type TabletToolTipEvent = UnusedEvent;
++    type TabletToolButtonEvent = UnusedEvent;
++    type SwitchToggleEvent = UnusedEvent;
++    type SpecialEvent = UnusedEvent;
++}
++
++macro_rules! event {
++    ($t:ty) => {
++        impl Event<Fake> for $t {
++            fn time(&self) -> u64 {
++                self.time
++            }
++            fn device(&self) -> FakeDevice {
++                FakeDevice
++            }
++        }
++    };
++}
++event!(Key);
++event!(Button);
++event!(Abs);
++
++impl KeyboardKeyEvent<Fake> for Key {
++    fn key_code(&self) -> Keycode {
++        Keycode::new(self.code + 8)
++    }
++    fn state(&self) -> KeyState {
++        if self.pressed {
++            KeyState::Pressed
++        } else {
++            KeyState::Released
++        }
++    }
++    fn count(&self) -> u32 {
++        u32::from(self.pressed)
++    }
++}
++
++impl PointerButtonEvent<Fake> for Button {
++    fn button_code(&self) -> u32 {
++        self.code
++    }
++    fn state(&self) -> ButtonState {
++        if self.pressed {
++            ButtonState::Pressed
++        } else {
++            ButtonState::Released
++        }
++    }
++}
++
++impl AbsolutePositionEvent<Fake> for Abs {
++    fn x(&self) -> f64 {
++        self.pos.x
++    }
++    fn y(&self) -> f64 {
++        self.pos.y
++    }
++    // The output is at 0,0 and the global space is its size: pass logical
++    // coordinates straight through.
++    fn x_transformed(&self, _: i32) -> f64 {
++        self.pos.x
++    }
++    fn y_transformed(&self, _: i32) -> f64 {
++        self.pos.y
++    }
++}
++impl PointerMotionAbsoluteEvent<Fake> for Abs {}
++
++pub const KEY_LEFTMETA: u32 = 125;
++pub const BTN_LEFT: u32 = 0x110;
++pub const BTN_RIGHT: u32 = 0x111;
++
++pub struct Sim {
++    pub f: Fixture,
++    pub time: u64,
++    pub clients: Vec<(ClientId, WlSurface)>,
++}
++
++impl Sim {
++    /// One 1920×1080 output, `n` windows of 400×300, then a canvas at 100 % with the camera
++    /// at (0, 0).
++    pub fn new(n: usize) -> Self {
++        // CANVAS_SIM_CONFIG: run with a real config.kdl (a copy of the user's).
++        let config = match std::env::var("CANVAS_SIM_CONFIG") {
++            Ok(path) => niri_config::Config::load(std::path::Path::new(&path))
++                .config
++                .expect("config parses"),
++            Err(_) => niri_config::Config::default(),
++        };
++        let mut f = Fixture::with_config(config);
++        f.add_output(1, (1920, 1080));
++        let mut clients = Vec::new();
++        for _ in 0..n {
++            let id = f.add_client();
++            let window = f.client(id).create_window();
++            let surface = window.surface.clone();
++            window.commit();
++            f.roundtrip(id);
++            let window = f.client(id).window(&surface);
++            window.attach_new_buffer();
++            window.set_size(400, 300);
++            window.ack_last_and_commit();
++            f.double_roundtrip(id);
++            clients.push((id, surface));
++        }
++        let mut sim = Self {
++            f,
++            time: 1_000_000,
++            clients,
++        };
++        sim.f.niri().layout.toggle_canvas();
++        sim.settle();
++        // apart from each other, in id order, 1100 apart
++        let mut ids: Vec<_> = sim.f.niri().layout.windows().map(|(_, m)| m.window.clone()).collect();
++        ids.sort_by_key(|w| sim.f.niri().layout.windows().find(|(_, m)| m.window == *w).unwrap().1.id().get());
++        for (i, w) in ids.iter().enumerate() {
++            sim.f
++                .niri()
++                .layout
++                .canvas_place_window(w, Point::from((i as f64 * 1100., 0.)), None);
++        }
++        sim.settle();
++        sim
++    }
++
++    /// Animations done; every window takes the size niri asked for, like a real app.
++    pub fn settle(&mut self) {
++        for _ in 0..3 {
++            self.f.niri_complete_animations();
++            let clients = self.clients.clone();
++            for (id, surface) in clients {
++                self.f.double_roundtrip(id);
++                let window = self.f.client(id).window(&surface);
++                let last = window.recent_configures().last().map(|c| c.size);
++                if let Some((w, h)) = last.filter(|(w, h)| *w > 0 && *h > 0) {
++                    window.set_size(w as u16, h as u16);
++                    window.ack_last_and_commit();
++                    self.f.double_roundtrip(id);
++                }
++            }
++        }
++    }
++
++    fn tick(&mut self) -> u64 {
++        self.time += 16_000;
++        self.time
++    }
++
++    pub fn camera(&mut self, x: f64, y: f64, zoom: f64) {
++        self.f
++            .niri()
++            .layout
++            .canvas_set_camera(None, Point::from((x, y)), Some(zoom));
++        self.settle();
++    }
++
++    pub fn key(&mut self, code: u32, pressed: bool) {
++        let time = self.tick();
++        let event = InputEvent::<Fake>::Keyboard {
++            event: Key {
++                code,
++                pressed,
++                time,
++            },
++        };
++        self.f.niri_state().process_input_event(event);
++        self.f.dispatch();
++    }
++
++    pub fn move_to(&mut self, x: f64, y: f64) {
++        let time = self.tick();
++        let event = InputEvent::<Fake>::PointerMotionAbsolute {
++            event: Abs {
++                pos: Point::from((x, y)),
++                time,
++            },
++        };
++        self.f.niri_state().process_input_event(event);
++        self.f.dispatch();
++    }
++
++    pub fn button(&mut self, code: u32, pressed: bool) {
++        let time = self.tick();
++        let event = InputEvent::<Fake>::PointerButton {
++            event: Button {
++                code,
++                pressed,
++                time,
++            },
++        };
++        self.f.niri_state().process_input_event(event);
++        self.f.dispatch();
++    }
++
++    /// Press at `from`, move in steps to `to`, release.
++    pub fn drag(&mut self, code: u32, from: (f64, f64), to: (f64, f64)) {
++        self.move_to(from.0, from.1);
++        self.button(code, true);
++        for i in 1..=10 {
++            let t = f64::from(i) / 10.;
++            self.move_to(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
++        }
++        self.button(code, false);
++        self.settle();
++    }
++
++    pub fn mod_drag(&mut self, code: u32, from: (f64, f64), to: (f64, f64)) {
++        self.key(KEY_LEFTMETA, true);
++        self.drag(code, from, to);
++        self.key(KEY_LEFTMETA, false);
++    }
++
++    /// (window id, world rect) of every canvas window, and (camera, zoom).
++    pub fn canvas(&mut self) -> (Vec<(u64, Rectangle<f64, Logical>)>, Point<f64, Logical>, f64) {
++        let layout = &self.f.niri().layout;
++        let mon = layout.monitors().next().unwrap();
++        let info = mon.canvas_info().expect("a canvas");
++        let wins = info
++            .windows
++            .iter()
++            .map(|(w, r, _)| (w.id().get(), *r))
++            .collect();
++        (wins, info.camera, info.zoom)
++    }
++
++    pub fn rect(&mut self, i: usize) -> Rectangle<f64, Logical> {
++        let (wins, ..) = self.canvas();
++        let mut wins = wins;
++        wins.sort_by_key(|(id, _)| *id);
++        wins[i].1
++    }
++
++    /// A world point as a screen point.
++    pub fn screen(&mut self, world: Point<f64, Logical>) -> (f64, f64) {
++        let (_, camera, zoom) = self.canvas();
++        let p = (world - camera).upscale(zoom);
++        (p.x, p.y)
++    }
++
++    pub fn focused(&mut self) -> Option<u64> {
++        let layout = &self.f.niri().layout;
++        layout.focus().map(|m| m.id().get())
++    }
++}
++
++fn center(r: Rectangle<f64, Logical>) -> Point<f64, Logical> {
++    r.loc + r.size.downscale(2.).to_point()
++}
++
++#[test]
++fn canvas_sim_mod_drag_moves_window() {
++    for zoom in [1.0, 0.5] {
++        let mut sim = Sim::new(2);
++        sim.camera(-100., -100., zoom);
++        let before = sim.rect(0);
++        let (_, cam0, _) = sim.canvas();
++        let from = sim.screen(center(before));
++        let to = (from.0 + 200., from.1 + 120.);
++        sim.mod_drag(BTN_LEFT, from, to);
++        let after = sim.rect(0);
++        let (_, cam1, _) = sim.canvas();
++        eprintln!(
++            "zoom {zoom}: window {:?} -> {:?}, camera {:?} -> {:?}",
++            before.loc, after.loc, cam0, cam1
++        );
++        assert_ne!(before.loc, after.loc, "zoom {zoom}: the window did not move");
++        assert_eq!(cam0, cam1, "zoom {zoom}: the camera moved instead");
++    }
++}
++
++#[test]
++fn canvas_sim_mod_drag_on_space_pans() {
++    let mut sim = Sim::new(2);
++    sim.camera(-100., -100., 0.5);
++    let (_, cam0, _) = sim.canvas();
++    sim.mod_drag(BTN_LEFT, (1800., 1000.), (1600., 900.));
++    let (_, cam1, _) = sim.canvas();
++    eprintln!("pan: camera {cam0:?} -> {cam1:?}");
++    assert_ne!(cam0, cam1);
++}
++
++#[test]
++fn canvas_sim_mod_right_drag_resizes() {
++    for zoom in [1.0, 0.5] {
++        let mut sim = Sim::new(2);
++        sim.camera(-100., -100., zoom);
++        let before = sim.rect(0);
++        // in the lower right third of the window, on screen
++        let corner = before.loc + Point::from((before.size.w * 0.9, before.size.h * 0.7));
++        let from = sim.screen(corner);
++        sim.mod_drag(BTN_RIGHT, from, (from.0 + 150., from.1 + 100.));
++        let after = sim.rect(0);
++        eprintln!("zoom {zoom}: resize {:?} -> {:?}", before.size, after.size);
++        assert!(after.size.w > before.size.w + 50., "zoom {zoom}: no resize");
++    }
++}
++
++#[test]
++fn canvas_sim_plain_click_focuses() {
++    let mut sim = Sim::new(2);
++    sim.camera(-100., -100., 0.5);
++    let r1 = sim.rect(1);
++    let p = sim.screen(center(r1));
++    let (wins, ..) = sim.canvas();
++    let mut ids: Vec<u64> = wins.iter().map(|(id, _)| *id).collect();
++    ids.sort();
++    sim.move_to(p.0, p.1);
++    sim.button(BTN_LEFT, true);
++    sim.button(BTN_LEFT, false);
++    sim.settle();
++    eprintln!("click: focused {:?}, wanted {}", sim.focused(), ids[1]);
++    assert_eq!(sim.focused(), Some(ids[1]));
++}
++
++#[test]
++fn canvas_sim_mod_click_keeps_camera_double_click_centers() {
++    let mut sim = Sim::new(2);
++    sim.camera(-100., -100., 0.5);
++    let r = sim.rect(1);
++    // a spot of window 1 that is on screen
++    let p = sim.screen(r.loc + Point::from((100., 100.)));
++    let (_, cam0, _) = sim.canvas();
++
++    sim.key(KEY_LEFTMETA, true);
++    sim.move_to(p.0, p.1);
++    sim.button(BTN_LEFT, true);
++    sim.button(BTN_LEFT, false);
++    sim.settle();
++    let (_, cam1, _) = sim.canvas();
++    eprintln!("mod click: camera {cam0:?} -> {cam1:?}");
++    assert_eq!(cam0, cam1, "a Mod click moved the camera");
++
++    sim.button(BTN_LEFT, true);
++    sim.button(BTN_LEFT, false);
++    sim.key(KEY_LEFTMETA, false);
++    sim.settle();
++    let (_, cam2, zoom) = sim.canvas();
++    let view_center = cam2 + Point::from((1920., 1080.)).downscale(zoom).downscale(2.);
++    let win_center = center(sim.rect(1));
++    eprintln!("double: view center {view_center:?}, window center {win_center:?}");
++    assert!((view_center.x - win_center.x).abs() < 1. && (view_center.y - win_center.y).abs() < 1.);
++}
+diff --git a/src/tests/mod.rs b/src/tests/mod.rs
+index 92a4056..2db0db2 100644
+--- a/src/tests/mod.rs
++++ b/src/tests/mod.rs
+@@ -5,6 +5,7 @@ mod fixture;
+ mod server;
+ 
+ mod animations;
++mod canvas_input;
+ mod floating;
+ mod fullscreen;
+ mod layer_shell;
 diff --git a/src/window/mapped.rs b/src/window/mapped.rs
 index 3db1f66..3c5f87a 100644
 --- a/src/window/mapped.rs

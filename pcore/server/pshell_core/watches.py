@@ -7,8 +7,12 @@ member, also while every PC is off.
 - `product`: a wish – a product page's price from its schema.org data
   (JSON-LD, microdata, `product:price` metas) or a watched element; a price
   history; told when the price drops (below `target`, when set). `for` names
-  a person (`{name, birthday}` from the shell's contacts): their wishes are
-  told 14 and 3 days before the birthday.
+  a person: a contact (`{contact: <vCard UID>, name, birthday}`, name and
+  birthday follow the address book, contacts.py; `missing` once it is gone)
+  or free text (`{name, birthday}`): their wishes are told 14 and 3 days
+  before the birthday. A wish for someone needs no page (`url` ""; status
+  `idea`, never checked); `price` can be written by hand while the page is
+  not watched (no url, or `paused`).
 - `parcel`: a tracking number of a carrier (parcels.py), checked until it is
   delivered; told when it is out for delivery, waits for pickup, has a
   problem or was delivered.
@@ -185,7 +189,8 @@ class Watches:
             w["every"] = every
         if kind in ("element", "product"):
             if "url" in data:
-                w["url"] = url_of(data["url"])
+                # a gift idea needs no page: then nothing is checked
+                w["url"] = "" if kind == "product" and not str(data["url"] or "").strip() else url_of(data["url"])
             if "selector" in data:
                 selector = str(data["selector"] or "").strip()
                 if selector:
@@ -208,6 +213,9 @@ class Watches:
             if w.get("when") == "contains" and not w.get("match"):
                 raise ValueError("contains needs a match")
         if kind == "product":
+            if "price" in data and (w.get("paused") or not w.get("url")):
+                # what it costs, written by hand while its page is not watched
+                w["price"] = number_or_none(data["price"], "price")
             if "target" in data:
                 w["target"] = number_or_none(data["target"], "target")
             if "for" in data:
@@ -216,8 +224,11 @@ class Watches:
                     w["for"] = None
                 elif isinstance(person, dict) and str(person.get("name") or "").strip():
                     w["for"] = {"name": text_of(person["name"], "for.name", 120), "birthday": birthday_of(person.get("birthday"))}
+                    contact = text_of(person.get("contact"), "for.contact", 200)
+                    if contact:
+                        w["for"] = {"contact": contact, **w["for"]}
                 else:
-                    raise ValueError("for is {name, birthday?}")
+                    raise ValueError("for is {contact} or {name, birthday?}")
         if kind == "parcel":
             if "label" in data:
                 w["label"] = text_of(data["label"], "label", 200)
@@ -261,11 +272,15 @@ class Watches:
         data = dict(data)
         for key in ("kind", "number", "hint"):
             data.pop(key, None)
-        if kind != "parcel" and "url" not in data:
+        if kind != "parcel" and "url" not in data and not (kind == "product" and data.get("for")):
             raise ValueError("A url is needed")
         if kind == "element" and not data.get("selector"):
             raise ValueError("A selector is needed")
         self.fields(w, data)
+        if kind == "product" and not w["url"]:
+            if not w.get("for"):
+                raise ValueError("A url is needed")
+            w.update(due=None, status="idea")
         if kind == "element" and data.get("seen") is not None:
             w["seen"] = text_of(data["seen"], "seen", 1000)
         if kind == "product" and data.get("seen") is not None:
@@ -282,13 +297,23 @@ class Watches:
     def change(self, w, data):
         data = {k: v for k, v in data.items() if k not in ("id", "owner", "kind", "number")}
         old = (w.get("url"), w.get("selector"), w.get("attr"))
+        if w["kind"] == "product":
+            url = str(data["url"] or "").strip() if "url" in data else w.get("url")
+            person = data["for"] if "for" in data else w.get("for")
+            if not url and person in (None, "", {}):
+                raise ValueError("A url is needed")
         self.fields(w, data)
         if (w.get("url"), w.get("selector"), w.get("attr")) != old:
             w["due"] = time.time()
             if w["kind"] == "element":
                 w["value"] = None
-        if "every" in data or "paused" in data:
+        if ("every" in data or "paused" in data) and w.get("state") != "delivered":
             w["due"] = time.time() if not w.get("paused") else w["due"]
+        if w["kind"] == "product" and not w.get("url"):
+            w.update(due=None, status="idea")
+        if w["kind"] == "parcel" and data.get("state") == "delivered" and w.get("state") != "delivered":
+            # picked up / taken in by hand: done, no more checks
+            w.update(state="delivered", status="delivered", delivered=time.time(), stage=5, due=None)
         w["updated"] = time.time()
         self.save()
         self.changed(w["owner"])
@@ -395,6 +420,8 @@ class Watches:
 
     # ── checking ──
     async def check(self, w, now=None):
+        if not w.get("url"):
+            return w        # a gift idea without a page
         if w["id"] in self.busy:
             return w
         self.busy.add(w["id"])
@@ -568,6 +595,40 @@ class Watches:
             print("watches: telling failed:", repr(error), flush=True)
 
     # ── birthdays: the wishes for someone ──
+    def link(self, owner, contacts):
+        """The owner's gift ideas after reading their contacts: linked ones take
+        the contact's name and birthday (or are `missing`), a free-text name
+        that is exactly one contact's gets linked."""
+        by_uid = {c["uid"]: c for c in contacts}
+        by_name = {}
+        for c in contacts:
+            by_name.setdefault(c["name"].casefold(), []).append(c)
+        touched = False
+        for w in self.of(owner):
+            person = w.get("for") if w["kind"] == "product" else None
+            if not person:
+                continue
+            old = dict(person)
+            if not person.get("contact"):
+                same = by_name.get(str(person.get("name") or "").casefold(), [])
+                if len(same) == 1:
+                    person["contact"] = same[0]["uid"]
+                else:
+                    continue
+            card = by_uid.get(person["contact"])
+            if card is None:
+                person["missing"] = True
+            else:
+                person.pop("missing", None)
+                person["name"] = text_of(card["name"], "for.name", 120)
+                person["birthday"] = birthday_of(card["birthday"])
+            if person != old:
+                touched = True
+        if touched:
+            self.save()
+            self.changed(owner)
+        return touched
+
     def gifts(self, now=None):
         now = now or time.time()
         today = dt.date.fromtimestamp(now)
@@ -575,9 +636,10 @@ class Watches:
         for w in self.items:
             person = w.get("for") if w["kind"] == "product" else None
             if person and person.get("birthday"):
-                people.setdefault((w["owner"], person["name"], person["birthday"]), []).append(w)
+                people.setdefault((w["owner"], person.get("contact") or person["name"], person["birthday"]), []).append(w)
         told = False
-        for (owner, name, birthday), wishes in people.items():
+        for (owner, _, birthday), wishes in people.items():
+            name = wishes[0]["for"]["name"]
             day = next_birthday(birthday, today)
             if day is None:
                 continue
@@ -605,7 +667,7 @@ class Watches:
                 continue
             day = next_birthday(person["birthday"], today)
             if day is not None and (day - today).days <= 14:
-                out.setdefault(person["name"], {"name": person["name"], "day": day, "wishes": []})["wishes"].append(w)
+                out.setdefault(person.get("contact") or person["name"], {"name": person["name"], "day": day, "wishes": []})["wishes"].append(w)
         return list(out.values())
 
     # ── for the reminders' list: what core watches besides ──
@@ -683,9 +745,13 @@ async def list_all(request):
 
 
 async def create(request):
+    from .contacts import resolve_for
     user = member(request)
     watches = request.app["watches"]
-    w = watches.create(user, await body(request))
+    w = watches.create(user, await resolve_for(request, user, await body(request)))
+    linked = request.app["contacts"].kept(user) if (w.get("for") or {}).get("contact") else None
+    if linked is not None:
+        watches.link(user, linked)
     try:
         await asyncio.wait_for(watches.check(w), 30)      # the first look now; the loop takes it from there
     except asyncio.TimeoutError:
@@ -694,9 +760,15 @@ async def create(request):
 
 
 async def change(request):
+    from .contacts import resolve_for
     user = member(request)
     watches = request.app["watches"]
-    return watches.view(watches.change(watches.find(request.match_info["id"], user), await body(request)))
+    w = watches.find(request.match_info["id"], user)
+    w = watches.change(w, await resolve_for(request, user, await body(request)))
+    linked = request.app["contacts"].kept(user) if (w.get("for") or {}).get("contact") else None
+    if linked is not None:
+        watches.link(user, linked)
+    return watches.view(w)
 
 
 async def delete(request):
@@ -739,6 +811,9 @@ async def scheduler(app):
             now = time.time()
             if now - gifts_at > 3600:
                 gifts_at = now
+                if "contacts" in app:
+                    from .contacts import gifts_check
+                    await gifts_check(app)
                 watches.gifts(now)
             w = watches.due_one(now)
             if w is not None:

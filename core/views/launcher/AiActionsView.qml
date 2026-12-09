@@ -22,7 +22,7 @@ ColumnLayout {
 	// the chat's model, and what is installed
 	property string model: ""
 	property var models: []
-	readonly property string actionModel: root.models.includes(AiActions.model) ? AiActions.model : root.model
+	readonly property string actionModel: AiActions.modelFor(root.models) || root.model
 	property bool busy: false
 	property string clipboard: ""
 	property bool reading: false

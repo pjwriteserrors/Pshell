@@ -32,6 +32,11 @@
 			"plugins": [],
 			"local": true
 		},
+		"peers": {
+			"owner": "daemon",
+			"plugins": [],
+			"local": true
+		},
 		"pcs": {
 			"owner": "daemon",
 			"plugins": [
@@ -409,6 +414,24 @@
 			"owner": "shell",
 			"plugins": [
 				"streams"
+			]
+		},
+		"streams-pc": {
+			"owner": "daemon",
+			"plugins": [
+				"streams"
+			]
+		},
+		"rhymes-pc": {
+			"owner": "daemon",
+			"plugins": [
+				"rhymes"
+			]
+		},
+		"games": {
+			"owner": "daemon",
+			"plugins": [
+				"games"
 			]
 		},
 		"lyrics": {

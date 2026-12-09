@@ -74,19 +74,54 @@ Singleton {
 	readonly property bool trackingNow: QtrackTimer.tracking && !QtrackTimer.paused
 	// a screencast of someone else than the shell's own live pins
 	readonly property bool sharing: Niri.casts.some(cast => cast.is_active && !Screenshot.liveNodes.includes(Number(cast.pw_node_id)))
-	readonly property bool dndAuto: (root.dndWhileTracking && root.trackingNow) || (root.dndFullscreen && Niri.focusedFullscreen) || (root.dndSharing && root.sharing) || (root.dndMeetings && MsCalendar.inMeeting) || (GameMode.active && GameMode.quietNotifications) || root.writingQuiet
+	// a focus session of the Work app (focus.json, written by the sync's qtrack
+	// adapter): quiet until it ends
+	property real focusUntil: 0
+	property bool focusDnd: false
+	property real focusNow: Date.now()
+	readonly property bool focusing: root.focusDnd && root.focusUntil > root.focusNow
+	readonly property bool dndAuto: root.focusing || (root.dndWhileTracking && root.trackingNow) || (root.dndFullscreen && Niri.focusedFullscreen) || (root.dndSharing && root.sharing) || (root.dndMeetings && MsCalendar.inMeeting) || (GameMode.active && GameMode.quietNotifications) || root.writingQuiet
 	// switched off by hand while a rule applied: stays off until the rule ends
 	property bool dndAutoSuppressed: false
 	readonly property bool dnd: Plugins.on("dnd") && (root.dndManual || (root.dndAuto && !root.dndAutoSuppressed))
 	readonly property string dndReason: {
 		if (root.dndManual) return "On";
 		if (!root.dnd) return "Off";
+		if (root.focusing) return "Focus";
 		if (root.dndSharing && root.sharing) return "Sharing";
 		if (root.dndMeetings && MsCalendar.inMeeting) return "Meeting";
 		return root.dndFullscreen && Niri.focusedFullscreen ? "Fullscreen" : "Tracking";
 	}
 
 	onDndAutoChanged: if (!root.dndAuto) root.dndAutoSuppressed = false
+
+	FileView {
+		path: Plugins.on("dnd") ? Paths.stateFile("focus.json") : ""
+		watchChanges: true
+		printErrors: false
+		onFileChanged: reload()
+		onLoaded: {
+			let data = {};
+			try {
+				data = JSON.parse(String(text() || "{}")) || {};
+			} catch (error) {}
+			root.focusUntil = Number(data.until) || 0;
+			root.focusDnd = data.dnd !== false && root.focusUntil > 0;
+			root.focusNow = Date.now();
+		}
+		onLoadFailed: {
+			root.focusUntil = 0;
+			root.focusDnd = false;
+		}
+	}
+
+	// ends the focus session's quiet when its time is up
+	Timer {
+		running: root.focusing
+		repeat: true
+		interval: Math.max(1000, Math.min(60000, root.focusUntil - root.focusNow + 500))
+		onTriggered: root.focusNow = Date.now()
+	}
 
 	function setDnd(on) {
 		if (!Plugins.on("dnd") || !!on === root.dnd) return;

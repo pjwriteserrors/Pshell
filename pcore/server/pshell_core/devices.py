@@ -61,6 +61,37 @@ async def add_device(request):
     return {"device": a.device_json(row), "token": token}
 
 
+async def add_own_device(request):
+    """POST /api/devices/self {name, kind[, adopt]}: a signed-in member (a confirmed
+    session: the app has just been given the password) makes a device of their
+    own – the base app on a phone – with core `read`. Its token is shown once.
+    With `adopt` (the id of one of their devices of that kind) no new device is
+    made: the app gets a token of its own for that one."""
+    who = request.get("who")
+    if who is None or who.kind != "user":
+        raise Refused(403, "Sign in with your password", "forbidden")
+    if not auth.is_confirmed(request, who):
+        raise Refused(403, "Confirm with your password first", "confirm")
+    data = await body(request)
+    kind = data.get("kind", "phone")
+    a = request.app["auth"]
+    adopt = str(data.get("adopt") or "")
+    if adopt:
+        # the same phone is in core already (an older app holds its token): this app gets one of its own for it
+        row = a.device(adopt)
+        if not row or row.get("owner") != who.id or row["kind"] != kind:
+            raise Refused(404, "No such device of yours", "missing")
+        token = a.app_token(adopt, data.get("app") or "core")
+        request.app["log"].add("device_token", who.label, auth.client_ip(request), {"id": row["id"], "name": row["name"], "by": "self"})
+        return {"device": a.device_json(row), "token": token}
+    row, token = a.add_device(data.get("name"), kind, {"core": ["read"]}, who.label, "")
+    a.db.run("UPDATE devices SET owner=? WHERE id=?", who.id, row["id"])
+    row = a.device(row["id"])
+    request.app["log"].add("device_added", who.label, auth.client_ip(request), {"id": row["id"], "name": row["name"], "by": "self"})
+    device_event(request.app, "added", row)
+    return {"device": a.device_json(row), "token": token}
+
+
 async def patch_device(request):
     data = await body(request)
     who = request.get("who")
@@ -110,6 +141,7 @@ async def rotate(request):
 
 
 def routes(app):
+    app.router.add_post("/api/devices/self", add_own_device)
     app.router.add_get("/api/devices", list_devices)
     app.router.add_post("/api/devices", add_device)
     app.router.add_patch("/api/devices/{id}", patch_device)

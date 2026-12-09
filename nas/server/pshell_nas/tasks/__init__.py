@@ -77,6 +77,7 @@ TYPES = {
     "translate": {"label": "Translate", "icon": "translate", "kinds": ["text", "pdf", "office", "code"],
                   "options": [opt("target", "Into", "choice", "en", LANGUAGES),
                               opt("engine", "Engine", "choice", "google", ["google", "local"]), CONFLICT]},
+    "music": {"label": "Music library", "icon": "library_music", "kinds": ["audio"], "options": []},
     "describe": {"label": "Describe (AI)", "icon": "chat", "kinds": ["image", "pdf", "text"],
                  "options": [opt("question", "Question", "text", "")]},
 }

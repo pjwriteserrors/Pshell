@@ -1,0 +1,85 @@
+{
+ "word": "Fernweh",
+ "lang": "de",
+ "pos": "Substantiv",
+ "gender": "neutrum",
+ "syllables": "Fern·weh",
+ "ipa": "[ˈfɛʁnˌveː]",
+ "audio": "https://upload.wikimedia.org/wikipedia/commons/2/27/De-Fernweh.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+ "senses": [
+  {
+   "n": "1",
+   "text": "Sehnsucht nach der Ferne, nach fernen Ländern",
+   "tags": [],
+   "sub": false
+  }
+ ],
+ "example": "Das beste Mittel gegen Fernweh ist eine Urlaubsreise.",
+ "synonyms": [
+  "Reisefieber",
+  "Reiselust",
+  "Wandertrieb",
+  "Wanderlust"
+ ],
+ "origin": "Determinativkompositum (Zusammensetzung) aus dem Adjektiv fern und dem Substantiv Weh",
+ "url": "https://de.wiktionary.org/wiki/Fernweh",
+ "langs": [
+  "de"
+ ],
+ "summary": "Fernweh beschreibt die menschliche Sehnsucht, vertraute Verhältnisse zu verlassen und sich die weite Welt zu erschließen.",
+ "description": "Sehnsucht nach der Ferne",
+ "wiki": "https://de.wikipedia.org/wiki/Fernweh",
+ "english": "",
+ "type": "entry",
+ "pictures": [
+  {
+   "index": 0,
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Cala_Fornels.JPG/500px-Cala_Fornels.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "caption": "der Gedanke ans Meer kann das Fernweh wecken",
+   "credit": "Guenter Wieschendahl · Wikimedia Commons",
+   "width": 500,
+   "height": 377
+  },
+  {
+   "index": 1,
+   "url": "https://api.openverse.org/v1/images/a789e838-7a46-409f-9696-39a5fb8d0190/thumb/",
+   "caption": "",
+   "credit": "Philipp Zieger - www.philippzieger-photographie.de · flickr",
+   "width": 1024,
+   "height": 682
+  },
+  {
+   "index": 2,
+   "url": "https://api.openverse.org/v1/images/2aa9929f-9f14-49f7-b871-55d33d28bb2f/thumb/",
+   "caption": "",
+   "credit": "mag3737 · flickr",
+   "width": 1024,
+   "height": 634
+  },
+  {
+   "index": 3,
+   "url": "https://api.openverse.org/v1/images/792593f0-d20c-495d-a58d-b654bb293235/thumb/",
+   "caption": "",
+   "credit": "a4gpa · flickr",
+   "width": 1024,
+   "height": 522
+  },
+  {
+   "index": 4,
+   "url": "https://api.openverse.org/v1/images/8ab2dc18-22ba-4845-ac3b-5e06ef6456fc/thumb/",
+   "caption": "",
+   "credit": "The Cosmopolitan of Las Vegas · flickr",
+   "width": 1024,
+   "height": 683
+  },
+  {
+   "index": 5,
+   "url": "https://api.openverse.org/v1/images/eb74b73c-7e14-4b6d-b3c0-7d231f209b35/thumb/",
+   "caption": "",
+   "credit": "The Cosmopolitan of Las Vegas · flickr",
+   "width": 1024,
+   "height": 683
+  }
+ ],
+ "cached": false
+}

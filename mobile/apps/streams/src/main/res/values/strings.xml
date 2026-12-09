@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Streams</string>
+	<string name="widget_live">Live</string>
+	<string name="widget_next">Next episode</string>
+	<string name="widget_week">This week</string>
+	<string name="channel_episodes">New episodes</string>
+	<string name="channel_live">Live</string>
+</resources>

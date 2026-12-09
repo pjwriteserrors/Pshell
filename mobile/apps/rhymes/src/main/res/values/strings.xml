@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Rhymes</string>
+	<string name="share_idea">Idea</string>
+	<string name="widget_today">Today\'s beat</string>
+	<string name="widget_song">Last song</string>
+	<string name="widget_idea">Quick idea</string>
+</resources>

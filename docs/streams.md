@@ -227,6 +227,18 @@ follows after a ten second countdown (`NextUpOverlay`).
 
 While game mode is on, notifications are held and come as one afterwards.
 
+## The phone
+
+The Streams app (docs/streams-app.md) reads what this daemon exports for it
+(`phone.py`, `<state>/streams/phone.json`, at most once a minute while the
+sync daemon keeps the collection `streams`) through pcore, and sends back
+progress and decisions (`phoneApply`). Ops for it: `phoneExport`, `phoneApply
+{records}`, `phoneStreams {video | source}` (addresses a phone's own player
+plays: picture and original sound, or HLS), `phoneRecap {video}` (the recap
+file before that episode). The phone daemon's topic `streams-pc` forwards
+these and `whoNow`, `askSeries`, `highlights`, `clipAdd`, `play`/`playLive`,
+`timeline`, `sheets`, `searchAll`. Tests: `test_phone.py`.
+
 ## Testing
 
 `STREAMS_TEST_BASE` points all YouTube and Twitch requests elsewhere,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- core speaks plain HTTP at home and through the VPN (docs/core.md), and
+     Sunshine's /serverinfo is plain HTTP on whatever address the PC has. -->
+<network-security-config>
+	<base-config cleartextTrafficPermitted="true" />
+</network-security-config>

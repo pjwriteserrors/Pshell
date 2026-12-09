@@ -48,6 +48,7 @@ import analysis  # noqa: E402
 import chat  # noqa: E402
 import player  # noqa: E402
 import together  # noqa: E402
+import phone  # noqa: E402
 import recapcut  # noqa: E402
 import rules  # noqa: E402
 import sheets  # noqa: E402
@@ -256,6 +257,10 @@ class Daemon(extras.Extras):
         self.player_seen = 0
         self.mpv_paused = False
         self.mpris = mpris.Mpris(self.mpris_command)
+        # what the Streams app on the phone needs, for pcore (phone.py)
+        self.phone_dirty = threading.Event()
+        self.phone_soon = 0
+        self.phone_resolved = {}
         # lists from before they came with rough dates
         if not self.store.get_meta("listed-with-dates"):
             self.store.run("UPDATE source SET backfilled = 0")
@@ -287,6 +292,76 @@ class Daemon(extras.Extras):
 
     def changed(self):
         self.dirty.set()
+        self.phone_dirty.set()
+
+    # ── the phone (phone.py, docs/streams-app.md) ──────────────────────────
+    def phone_loop(self):
+        """The export for pcore: at most once a minute while things change, soon
+        after something came from the phone."""
+        last = 0
+        while not self.stop:
+            self.phone_dirty.wait(5)
+            wait = (phone.SOON if self.phone_soon else phone.EVERY) / FAST
+            if not self.phone_dirty.is_set() or time.time() - last < wait:
+                continue
+            self.phone_dirty.clear()
+            self.phone_soon = 0
+            last = time.time()
+            if phone.wanted(RUNTIME):
+                self.phone_export({})
+
+    def phone_export(self, _args):
+        try:
+            return {"written": phone.write(self, os.path.join(STATE, "phone.json"))}
+        except Exception as error:  # noqa: BLE001 – the phone must not stop the shell's daemon
+            print("phone:", repr(error), file=sys.stderr, flush=True)
+            return {"written": False, "error": str(error)}
+
+    def phone_apply(self, args):
+        done = phone.apply(self, args.get("records") or {})
+        self.phone_soon = time.time()
+        self.phone_dirty.set()
+        return {"done": done}
+
+    def phone_streams(self, args):
+        """Addresses a phone's own player plays (phone.phone_streams), the same
+        for a while: YouTube's hold about six hours."""
+        quality = int(args.get("quality") or 1080)
+        if args.get("source"):
+            source = self.store.one("SELECT * FROM source WHERE id = ?", args["source"])
+            if not source:
+                raise net.Failure("That channel is not known any more")
+            url = (self.live.get(source["id"]) or {}).get("url") or source["url"]
+            key = ("live", source["id"], quality)
+        else:
+            video = self.store.one("SELECT url, kind FROM video WHERE id = ?", args.get("video") or "")
+            if not video:
+                raise net.Failure("That video is not known any more")
+            url = video["url"] or f"https://www.youtube.com/watch?v={args['video']}"
+            key = ("video", args["video"], quality)
+        known = self.phone_resolved.get(key)
+        if known and time.time() + (known.get("duration") or 600) + 600 < known.get("expires", 0):
+            return {**known, "cached": True}
+        answer = phone.phone_streams(net.ytdlp_json(["--skip-download", "--no-playlist", url], timeout=90), quality)
+        if not answer["live"]:
+            self.phone_resolved[key] = answer
+            if len(self.phone_resolved) > 40:
+                self.phone_resolved.pop(next(iter(self.phone_resolved)))
+        return answer
+
+    def phone_recap(self, args):
+        """The recap that plays before this episode, as a file: {} without one."""
+        member = self.store.one("SELECT series FROM member WHERE video = ? AND state = 'sure'", args.get("video") or "")
+        series = self.store.one("SELECT * FROM series WHERE id = ?", member["series"]) if member else None
+        if not series:
+            return {}
+        episodes, _ = self.episodes(series)
+        index = next((i for i, episode in enumerate(episodes) if episode["id"] == args["video"]), -1)
+        found = self.recap_for(episodes[index - 1]["id"]) if index > 0 else ""
+        path = self.recap_file(found) if found else ""
+        if not path or not os.path.exists(path):
+            return {}
+        return {"file": path, "bytes": os.path.getsize(path), "title": episodes[index - 1]["title"], "lines": self.recap_lines(found), **self.recap_video_info(found)}
 
     def state_loop(self):
         while not self.stop:
@@ -2986,6 +3061,7 @@ class Daemon(extras.Extras):
             "add": self.add_source, "removeSource": self.remove_source, "updateSource": self.update_source, "createSeries": self.create_series, "updateSeries": self.update_series,
             "deleteSeries": self.delete_series, "unfollowSeries": self.unfollow_series, "teach": self.teach, "series": self.series_detail, "preview": self.preview, "play": self.play, "playLive": self.play_live, "tonight": self.tonight,
             "mark": self.mark, "recap": self.recap, "review": self.review, "secrets": self.secrets, "signin": self.twitch_signin, "importFollows": self.import_follows, "settings": self.set_settings, "playlists": self.source_playlists, "followDiscovery": self.follow_discovery, "followPart": self.follow_part, "resolve": self.resolve, "sheets": self.sheets_view, "sheet": self.sheet_op, "aiStatus": self.ai_status, "aiTest": self.ai_test, "editNote": self.edit_note, "addNote": self.add_note, "notes": self.notes, "removeNote": self.remove_note, "subtitles": self.subtitles, "searchSeries": self.search_series, "indexSeries": self.index_series, "together": self.together_op, "pipFrom": self.pip_from, "playerPosition": self.player_position, "playerClosed": self.player_closed, "feed": self.feed, "videoSeries": self.video_series, "followPlaylist": self.follow_playlist, "seriesParts": self.series_parts, "soundLead": self.sound_lead, "recapVideo": self.recap_video, "mergeSources": self.merge_sources, "unmergeSource": self.unmerge_source,
+            "phoneExport": self.phone_export, "phoneApply": self.phone_apply, "phoneStreams": self.phone_streams, "phoneRecap": self.phone_recap,
             **self.extra_ops(),
         }
         if op == "hello":
@@ -3122,7 +3198,7 @@ class Daemon(extras.Extras):
         server.bind(path)
         server.listen(16)
         server.settimeout(1)
-        for target in (self.state_loop, self.schedule_loop, self.slow_loop, self.list_loop, self.scan_loop, self.sheet_loop, self.prefetch_loop, self.listen_loop, self.index_loop, self.chat_loop, self.serve_loop, self.twitch_free_loop, self.picture_loop, self.raid_loop, self.night_loop):
+        for target in (self.state_loop, self.schedule_loop, self.slow_loop, self.list_loop, self.scan_loop, self.sheet_loop, self.prefetch_loop, self.listen_loop, self.index_loop, self.chat_loop, self.serve_loop, self.twitch_free_loop, self.picture_loop, self.raid_loop, self.night_loop, self.phone_loop):
             threading.Thread(target=target, daemon=True).start()
         while not self.stop:
             try:

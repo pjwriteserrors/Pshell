@@ -44,12 +44,30 @@ Topic {
 			duration: String(task.duration_short || task.duration_label || task.total_label || ""),
 			current: QtrackTimer.taskKey(task.project, task.description) === QtrackTimer.taskKey(QtrackTimer.project, QtrackTimer.description) && (QtrackTimer.tracking || QtrackTimer.paused)
 		})),
+		// what the untracked work on this PC looks like (TimerGuard): the Work app's "Looks like"
+		guess: topic.guess(),
 		teamwork: QtrackTimer.teamworkTasks.slice(0, 150).map(task => ({
 			id: String(task.task_id || task.id || ""),
 			name: String(task.task_name || task.name || task.label || ""),
 			project: String(task.project_name || "")
 		}))
 	}) : null
+
+	function guess() {
+		if (!TimerGuard.enabled || QtrackTimer.tracking) return null;
+		const match = TimerGuard.guess();
+		if (!match) return null;
+		const task = match.task || {};
+		return {
+			project: String(match.project || ""),
+			description: String(match.description || ""),
+			taskId: Number(task.teamwork_task_id) || 0,
+			projectId: Number(task.teamwork_project_id) || 0,
+			taskName: String(task.teamwork_task_name || ""),
+			projectName: String(task.teamwork_project_name || ""),
+			url: String(task.teamwork_task_url || "")
+		};
+	}
 
 	onWantedChanged: if (topic.wanted) {
 		topic.anchor();

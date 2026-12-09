@@ -722,6 +722,9 @@ Singleton {
 
 		path: Paths.stateFile("video-progress.json")
 		printErrors: false
+		// another device's progress comes in by pcore sync (Sync.qml)
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
 			try {
 				root.progress_ = JSON.parse(String(progressFile.text() || "{}"));

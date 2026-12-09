@@ -66,7 +66,9 @@ Singleton {
 		root.put(key, entries);
 		root.error = "";
 		root.writing = key;
-		writer.command = ["python3", `${Paths.scripts}/messages/assist.py`, "write", JSON.stringify(Object.assign({}, context, { chat: entries, model: root.model }))];
+		// nothing picked: assist.py takes the AI Chat app's default model, else the fastest
+		const own = root.models.some(model => model.name === root.picked) ? root.picked : "";
+		writer.command = ["python3", `${Paths.scripts}/messages/assist.py`, "write", JSON.stringify(Object.assign({}, context, { chat: entries, model: own }))];
 		writer.running = true;
 	}
 

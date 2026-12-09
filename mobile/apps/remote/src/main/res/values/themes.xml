@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<color name="background">#151312</color>
+	<color name="tile">#1d1712</color>
+	<style name="Theme.Remote" parent="android:Theme.Material.NoActionBar">
+		<item name="android:windowBackground">@color/background</item>
+		<item name="android:colorBackground">@color/background</item>
+		<item name="android:colorAccent">#6F9FD8</item>
+		<item name="android:windowLightStatusBar">false</item>
+		<item name="android:windowLightNavigationBar">false</item>
+	</style>
+</resources>

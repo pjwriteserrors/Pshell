@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expenses – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 80px; }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* overview */
+.hero { background: var(--surface); border-radius: 28px; padding: 18px; margin-bottom: 12px; }
+.hero .k { font-size: 12.5px; color: var(--muted); }
+.hero .v { font-size: 40px; font-weight: 700; letter-spacing: -1.5px; margin: 2px 0 10px; }
+.hero .v small { font-size: 16px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin-bottom: 8px; }
+.stack i { display: block; height: 100%; }
+.legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.legend b { color: var(--fg); }
+.months { display: flex; align-items: flex-end; gap: 5px; height: 70px; margin: 2px 0 6px; }
+.months div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; font-size: 9.5px; color: var(--faint); }
+.months i { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--primary); opacity: .75; display: block; }
+.months div.now i { opacity: 1; background: var(--amber); }
+
+/* group rows */
+.grow { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.grow .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; flex: none; }
+.grow .tx { flex: 1; min-width: 0; }
+.grow .t1 { font-size: 15px; font-weight: 600; }
+.grow .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.grow .amt { text-align: right; font-size: 15px; font-weight: 700; }
+.grow .amt span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--surface-3); color: var(--muted); }
+.tag.warn { background: rgba(255,198,113,.16); color: var(--amber); }
+.tag.bad { background: rgba(255,122,122,.16); color: var(--red); }
+
+/* due */
+.day { font-size: 11.5px; font-weight: 700; color: var(--muted); margin: 12px 6px 4px; }
+
+/* entry */
+.big { text-align: center; padding: 10px 0 14px; }
+.big b { font-size: 46px; letter-spacing: -1.5px; }
+.big span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.mini { padding: 2px 12px; }
+.mini .m { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 13.5px; }
+.mini .m + .m { border-top: 1px solid var(--line); }
+.mini .m .k { flex: 1; }
+.mini .m .v { color: var(--muted); font-size: 13px; }
+.mini .m .i { color: var(--muted); font-size: 18px; }
+.mini .m .sw { transform: scale(.8); transform-origin: right center; }
+.hist { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 6px 0; }
+.hist .d { color: var(--muted); width: 74px; }
+.hist .bar { flex: 1; }
+
+/* members */
+.mem { display: flex; align-items: center; gap: 12px; padding: 9px 4px; }
+.mem .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #1d0f08; flex: none; }
+.mem .tx { flex: 1; font-size: 14.5px; font-weight: 600; }
+.mem .tx span { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.mem .pc { font-size: 15px; font-weight: 700; width: 48px; text-align: right; }
+
+/* mail */
+.mail { background: var(--surface-2); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; font-size: 12.5px; color: var(--muted); }
+.mail b { display: block; color: var(--fg); font-size: 14px; margin: 2px 0; }
+.field { background: var(--surface); border-radius: 16px; padding: 10px 14px; margin-bottom: 8px; }
+.field span { font-size: 11px; color: var(--muted); display: block; }
+.field b { font-size: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Expenses</h1>
+	<span style="font-size:13px;color:#8d847d">Approved</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Overview ───────────── -->
+<div>
+<div class="cap">Overview</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Expenses</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="plus"></i></div></div>
+		<div class="hero">
+			<div class="k">Your part · December</div>
+			<div class="v">1,184 € <small>of 2,900 €</small></div>
+			<div class="stack"><i style="width:52%;background:#86b1ff"></i><i style="width:6%;background:#ef99dc"></i><i style="width:10%;background:#84d487"></i><i style="flex:1;background:var(--surface-3)"></i></div>
+			<div class="legend"><span>Spent <b>1,184 €</b></span><span>Left <b>1,716 €</b></span></div>
+		</div>
+		<div class="card tight">
+			<div class="grow"><div class="ic" style="background:rgba(134,177,255,.16);color:#86b1ff"><i class="i" data-i="home_city_outline"></i></div><div class="tx"><div class="t1">Apartment</div><div class="t2">6 entries · shared with EV</div></div><div class="amt">905 €<span>of 1,510 €</span></div></div>
+			<div class="grow"><div class="ic" style="background:rgba(239,153,220,.16);color:#ef99dc"><i class="i" data-i="play_box_multiple_outline"></i></div><div class="tx"><div class="t1">Subs</div><div class="t2">4 entries</div></div><div class="amt">79 €</div></div>
+			<div class="grow"><div class="ic" style="background:rgba(132,212,135,.16);color:#84d487"><i class="i" data-i="piggy_bank_outline"></i></div><div class="tx"><div class="t1">Investment</div><div class="t2">1 entry</div></div><div class="amt">200 €</div></div>
+		</div>
+		<div class="label">Twelve months</div>
+		<div class="card" style="padding:12px 14px">
+			<div class="months">
+				<div><i style="height:70%"></i>J</div><div><i style="height:72%"></i>F</div><div><i style="height:72%"></i>M</div><div><i style="height:75%"></i>A</div><div><i style="height:75%"></i>M</div><div><i style="height:76%"></i>J</div><div><i style="height:76%"></i>J</div><div><i style="height:80%"></i>A</div><div><i style="height:80%"></i>S</div><div><i style="height:82%"></i>O</div><div><i style="height:82%"></i>N</div><div class="now"><i style="height:86%"></i>D</div>
+			</div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="wallet_outline"></i></span>Overview</div>
+		<div><span class="pill"><i class="i" data-i="calendar_clock"></i></span>Due</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Group ───────────── -->
+<div>
+<div class="cap">Group</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Apartment</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_multiple_outline"></i></div><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="two" style="margin-bottom:12px">
+			<div class="field"><span>Your part · 60 %</span><b>905 €</b></div>
+			<div class="field"><span>Whole group</span><b>1,510 €</b></div>
+		</div>
+		<div class="card tight">
+			<div class="grow"><div class="ic"><i class="i" data-i="home_outline"></i></div><div class="tx"><div class="t1">Rent</div><div class="t2">Monthly · 1st</div></div><div class="amt">1,150 €</div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="lightning_bolt"></i></div><div class="tx"><div class="t1">Power</div><div class="t2">From the smart home · 15th</div></div><div class="amt">52 €</div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="wifi"></i></div><div class="tx"><div class="t1">Internet</div><div class="t2">Monthly · <span class="tag warn">notice by Jan 31</span></div></div><div class="amt">45 €</div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="shield_check_outline"></i></div><div class="tx"><div class="t1">Insurance</div><div class="t2">Yearly · 180 €</div></div><div class="amt">15 €</div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="cellphone"></i></div><div class="tx"><div class="t1">Phone</div><div class="t2">Own split · 100 % me</div></div><div class="amt">28 €</div></div>
+			<div class="grow" style="opacity:.55"><div class="ic"><i class="i" data-i="dumbbell"></i></div><div class="tx"><div class="t1">Gym</div><div class="t2"><span class="tag">Paused</span></div></div><div class="amt">35 €</div></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="plus"></i>Entry</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Entry ───────────── -->
+<div>
+<div class="cap">Entry</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:4px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Internet</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="pencil_outline"></i></div></div>
+		<div class="big"><b>45 €</b><span>monthly · your part 27 €</span></div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="calendar_month"></i><span class="k">Due on</span><span class="v">3rd of the month</span></div>
+			<div class="m"><i class="i" data-i="bell_outline"></i><span class="k">Reminder</span><span class="v">1 day before</span></div>
+			<div class="m"><i class="i" data-i="file_document_outline"></i><span class="k">Term until</span><span class="v">Mar 31 · then monthly</span></div>
+			<div class="m"><i class="i" data-i="alert_circle_outline"></i><span class="k">Notice period</span><span class="v" style="color:var(--amber)">2 months · by Jan 31</span></div>
+			<div class="m"><i class="i" data-i="percent"></i><span class="k">Own split</span><div class="sw"></div></div>
+		</div>
+		<div class="label">Price history</div>
+		<div class="card" style="padding:8px 14px">
+			<div class="hist"><span class="d">since Jul</span><div class="bar"><b style="width:90%"></b></div><b>45 €</b></div>
+			<div class="hist"><span class="d">Jan – Jun</span><div class="bar"><b style="width:80%"></b></div><b>40 €</b></div>
+			<div class="hist"><span class="d">2024</span><div class="bar"><b style="width:70%"></b></div><b>35 €</b></div>
+		</div>
+		<div class="opt" style="justify-content:center;margin-top:4px"><span class="chip"><i class="i" data-i="pause_circle_outline"></i>Pause</span><span class="chip"><i class="i" data-i="history"></i>New amount from</span><span class="chip" style="color:var(--red)"><i class="i" data-i="delete_outline"></i>Delete</span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Due ───────────── -->
+<div>
+<div class="cap">Due · payments and notice periods</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Due</h2></div>
+		<div class="label" style="margin-top:0">Notice periods</div>
+		<div class="card tight">
+			<div class="grow"><div class="ic" style="background:rgba(255,198,113,.16);color:var(--amber)"><i class="i" data-i="wifi"></i></div><div class="tx"><div class="t1">Internet</div><div class="t2">Cancel by Jan 31 · ends Mar 31</div></div><span class="tag warn">53 days</span></div>
+			<div class="grow"><div class="ic" style="background:rgba(255,122,122,.16);color:var(--red)"><i class="i" data-i="dumbbell"></i></div><div class="tx"><div class="t1">Gym</div><div class="t2">Renews Feb 1 for 12 months</div></div><span class="tag bad">Too late</span></div>
+		</div>
+		<div class="day">THIS WEEK</div>
+		<div class="card tight">
+			<div class="grow"><div class="ic"><i class="i" data-i="play_box_multiple_outline"></i></div><div class="tx"><div class="t1">Netflix</div><div class="t2">Fri, Dec 11 · Subs</div></div><div class="amt">13.99 €</div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="lightning_bolt"></i></div><div class="tx"><div class="t1">Power</div><div class="t2">Tue, Dec 15 · Apartment</div></div><div class="amt">31 €<span>of 52 €</span></div></div>
+		</div>
+		<div class="day">LATER</div>
+		<div class="card tight">
+			<div class="grow"><div class="ic"><i class="i" data-i="home_outline"></i></div><div class="tx"><div class="t1">Rent</div><div class="t2">Fri, Jan 1 · Apartment</div></div><div class="amt">690 €<span>of 1,150 €</span></div></div>
+			<div class="grow"><div class="ic"><i class="i" data-i="wifi"></i></div><div class="tx"><div class="t1">Internet</div><div class="t2">Sun, Jan 3 · Apartment</div></div><div class="amt">27 €<span>of 45 €</span></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="wallet_outline"></i></span>Overview</div>
+		<div class="on"><span class="pill"><i class="i" data-i="calendar_clock"></i></span>Due</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Share & split ───────────── -->
+<div>
+<div class="cap">Members & split</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Members</h2><span class="sp"></span><button class="btn primary" style="height:38px">Save</button></div>
+		<div class="stack" style="height:14px;margin-bottom:14px"><i style="width:60%;background:var(--primary)"></i><i style="flex:1;background:var(--pink)"></i></div>
+		<div class="card" style="padding:6px 12px">
+			<div class="mem"><span class="av" style="background:var(--primary)">PJ</span><div class="tx">You<span>Owner</span></div><span class="pc">60 %</span></div>
+			<div class="mem"><span class="av" style="background:var(--pink)">EV</span><div class="tx">EV<span>Can write</span></div><span class="pc">40 %</span></div>
+		</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="account_plus_outline"></i><span class="k">Add member</span><i class="i" data-i="chevron_right"></i></div>
+		</div>
+		<div class="label">Your income</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="cash_multiple"></i><span class="k">Net income a month</span><span class="v" style="color:var(--fg);font-weight:600">2,900 €</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. From a mail ───────────── -->
+<div>
+<div class="cap">New entry from a mail (share to Expenses)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="close"></i></div><h2 style="font-size:22px">New entry</h2><span class="sp"></span><button class="btn primary" style="height:38px">Add</button></div>
+		<div class="mail"><i class="i" data-i="email_outline"></i> billing@spotify.com<b>Your Spotify Premium receipt</b>Dec 8 · 11.99 € · next payment Jan 8</div>
+		<div class="field"><span>Name</span><b>Spotify</b></div>
+		<div class="two">
+			<div class="field"><span>Amount</span><b>11.99 €</b></div>
+			<div class="field"><span>Every</span><b>Month</b></div>
+		</div>
+		<div class="two">
+			<div class="field"><span>Due on</span><b>8th</b></div>
+			<div class="field"><span>Reminder</span><b>1 day before</b></div>
+		</div>
+		<div class="label">Group</div>
+		<div class="opt"><span class="chip">Apartment</span><span class="chip on">Subs</span><span class="chip">Investment</span><span class="chip"><i class="i" data-i="plus"></i></span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · this month, next due</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="wallet_outline"></i>December</div>
+				<div class="big" style="text-align:left;padding:0">1,184 €</div>
+				<div class="stack" style="margin-top:10px"><i style="width:52%;background:#86b1ff"></i><i style="width:6%;background:#ef99dc"></i><i style="width:10%;background:#84d487"></i><i style="flex:1;background:var(--surface-3)"></i></div>
+				<div style="font-size:12px;color:var(--muted)">1,716 € left</div>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="calendar_clock"></i>Next</div>
+				<div style="font-size:16px;font-weight:700;margin-top:6px">Netflix</div>
+				<div style="font-size:12.5px;color:var(--muted)">Fri · 13.99 €</div>
+				<div style="font-size:16px;font-weight:700;margin-top:8px">Power</div>
+				<div style="font-size:12.5px;color:var(--muted)">Tue · 31 €</div>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"cash_multiple": "f0116", "bell_outline": "f009c", "plus": "f0415", "file_document_outline": "f09ee", "account_plus_outline": "f0801", "pause_circle_outline": "f03e6", "dumbbell": "f01e6", "home_city_outline": "f0d16", "close": "f0156", "cellphone": "f011c", "alert_circle_outline": "f05d6", "delete_outline": "f09e7", "chevron_right": "f0142", "lightning_bolt": "f140b", "percent": "f03f0", "wallet_outline": "f0bdd", "wifi": "f05a9", "dots_vertical": "f01d9", "shield_check_outline": "f0cc8", "history": "f02da", "play_box_multiple_outline": "f13e6", "calendar_clock": "f00f0", "home_outline": "f06a1", "email_outline": "f01f0", "piggy_bank_outline": "f1679", "account_multiple_outline": "f000f", "chevron_left": "f0141", "pencil_outline": "f0cb6", "calendar_month": "f0e17"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

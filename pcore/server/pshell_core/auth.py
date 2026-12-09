@@ -25,7 +25,7 @@ from aiohttp import web
 COOKIE = "pshell_session"
 KINDS = ("pc", "laptop", "phone", "other")
 ROLES = ("admin", "user")
-CORE_CAPS = ("read", "admin")
+CORE_CAPS = ("read", "home", "admin")  # home: steer the smart home (lights, plugs, devices, scenes)
 FAILS = 5
 FAIL_WINDOW = 600
 LOCK = 900
@@ -142,7 +142,7 @@ class Who:
         return "admin" in self.core_caps
 
     def can(self, cap):
-        return cap in self.core_caps or (cap == "read" and self.admin)
+        return cap in self.core_caps or (cap in ("read", "home") and self.admin)
 
 
 def safe_next(url, host, ports):
@@ -408,18 +408,33 @@ class Auth:
     def remove_device(self, ident):
         if not self.db.run("DELETE FROM devices WHERE id=?", ident).rowcount:
             raise Refused(404, "No such device", "missing")
+        self.db.run("DELETE FROM device_tokens WHERE device=?", ident)
         self.revoke("id", ident)
+
+    def app_token(self, ident, app):
+        """A further token for the same device, one per app on it (the base
+        app next to an older app that holds the device's first token). A new
+        one replaces that app's last."""
+        if not self.device(ident):
+            raise Refused(404, "No such device", "missing")
+        token = new_token()
+        self.db.run("INSERT OR REPLACE INTO device_tokens(token, device, app, created) VALUES (?, ?, ?, ?)",
+                    token_hash(token), ident, str(app)[:32], time.time())
+        return token
 
     def device_by_token(self, token):
         if not token or len(token) > 200:
             return None
-        return self.db.one("SELECT * FROM devices WHERE token=?", token_hash(token))
+        hashed = token_hash(token)
+        return (self.db.one("SELECT * FROM devices WHERE token=?", hashed)
+                or self.db.one("SELECT d.* FROM device_tokens t JOIN devices d ON d.id=t.device WHERE t.token=?", hashed))
 
     def device_by_basic(self, name, secret):
         """Basic auth with a device id or name as the user and its token as the password."""
         hashed = token_hash(secret)
         for row in self.db.all("SELECT * FROM devices WHERE id=? OR name=?", name, name):
-            if hmac.compare_digest(row["token"] or "", hashed):
+            extra = [r["token"] for r in self.db.all("SELECT token FROM device_tokens WHERE device=?", row["id"])]
+            if any(hmac.compare_digest(token or "", hashed) for token in [row["token"], *extra]):
                 return row
         return None
 

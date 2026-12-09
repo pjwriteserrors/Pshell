@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Home – app (draft 2)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+
+.nav div { width: 70px; }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+
+/* scenes row */
+.scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 6px; }
+.scn { background: var(--surface); border-radius: 20px; padding: 12px 4px 10px; text-align: center; font-size: 11.5px; font-weight: 600; }
+.scn .i { display: block; font-size: 24px; margin-bottom: 4px; }
+.scn.on { background: var(--primary-soft); color: var(--primary); }
+
+/* light rows */
+.lt { background: var(--surface); border-radius: 22px; padding: 12px 12px 12px 12px; margin-bottom: 8px; }
+.lt .r { display: flex; align-items: center; gap: 12px; }
+.lt .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; flex: none; color: #111; }
+.lt .ic.offc { background: var(--surface-2); color: var(--faint); }
+.lt .tx { flex: 1; min-width: 0; }
+.lt .t1 { font-size: 15px; font-weight: 600; }
+.lt .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.slider { height: 34px; border-radius: 12px; background: var(--surface-2); margin-top: 10px; position: relative; overflow: hidden; }
+.slider b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 12px; background: var(--fill, var(--primary)); opacity: .9; }
+.slider span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #111; }
+.slider .i { font-size: 16px; }
+.leds { height: 8px; border-radius: 4px; margin-top: 8px; }
+
+/* strip */
+.preview { height: 110px; border-radius: 26px; margin-bottom: 12px; position: relative; overflow: hidden; background: #0c0a09; }
+.preview .glow { position: absolute; left: 14px; right: 14px; top: 46px; height: 14px; border-radius: 7px; filter: blur(0); }
+.preview .halo { position: absolute; left: 0; right: 0; top: 20px; height: 70px; filter: blur(26px); opacity: .7; }
+.preview .tag { position: absolute; left: 14px; bottom: 10px; font-size: 11.5px; color: #fff; opacity: .85; display: flex; gap: 6px; align-items: center; }
+.preview .tag b { font-weight: 700; }
+.cols { display: flex; gap: 10px; align-items: center; margin: 4px 0 2px; }
+.cols .c { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; }
+.cols .c.on { border-color: var(--fg); }
+.cols .add { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; color: var(--muted); }
+.cols .sep { width: 1px; height: 28px; background: var(--line); margin: 0 2px; }
+.fx { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.kv { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.kv .bar { flex: 1; }
+.kv b { color: var(--fg); width: 30px; text-align: right; font-weight: 600; }
+.fol { display: flex; align-items: center; gap: 12px; padding: 9px 4px; font-size: 14px; }
+.fol .i { font-size: 20px; width: 24px; text-align: center; color: var(--muted); }
+.fol .tx { flex: 1; }
+.fol .tx span { display: block; font-size: 11.5px; color: var(--muted); }
+.fol.act .i { color: var(--primary); }
+
+/* effect sheet */
+.pal { height: 10px; border-radius: 5px; width: 74px; flex: none; }
+.li.on { background: var(--primary-soft); }
+.li.on .t1 { color: var(--primary); }
+
+/* pc rgb */
+.pcsw { display: flex; gap: 8px; margin-bottom: 12px; }
+.pcsw .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.mode { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 12px; padding: 3px; margin-top: 10px; }
+.mode span { text-align: center; font-size: 12px; font-weight: 600; padding: 7px 0; border-radius: 10px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.mode span .i { font-size: 14px; }
+.mode span.on { background: var(--surface-3); color: var(--fg); }
+.swatch { display: flex; gap: 3px; margin-top: 8px; }
+.swatch i { flex: 1; height: 6px; border-radius: 3px; display: block; }
+
+/* scene editor */
+.trig { display: flex; align-items: center; gap: 12px; padding: 10px 4px; font-size: 14px; }
+.trig .i { font-size: 20px; color: var(--muted); width: 24px; text-align: center; }
+.trig .tx { flex: 1; }
+.trig .v { font-size: 13px; color: var(--muted); }
+.inc { display: flex; align-items: center; gap: 12px; padding: 9px 4px; }
+.inc .dotc { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.inc .tx { flex: 1; font-size: 14px; font-weight: 600; }
+.inc .tx span { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+
+
+
+/* home */
+.now { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.now div { background: var(--surface); border-radius: 22px; padding: 14px; font-size: 12px; color: var(--muted); }
+.now b { display: block; font-size: 26px; color: var(--fg); letter-spacing: -.6px; }
+.now b small { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.run { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 22px; padding: 12px; margin-bottom: 8px; }
+.run .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; background: var(--primary-soft); color: var(--primary); flex: none; }
+.run .tx { flex: 1; min-width: 0; }
+.run .t1 { font-size: 14.5px; font-weight: 600; display: flex; justify-content: space-between; }
+.run .t1 span { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.run .t2 { font-size: 12px; color: var(--muted); margin: 2px 0 7px; }
+.plugs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.plug { background: var(--surface); border-radius: 20px; padding: 12px; }
+.plug .top3 { display: flex; align-items: center; justify-content: space-between; }
+.plug .top3 .i { font-size: 22px; color: var(--muted); }
+.plug.on .top3 .i { color: var(--amber); }
+.plug b { display: block; font-size: 14px; margin-top: 8px; }
+.plug span { font-size: 12px; color: var(--muted); }
+.plug .sw { transform: scale(.85); transform-origin: right center; }
+
+/* energy */
+.chart30 { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin: 4px 0 6px; }
+.chart30 i { flex: 1; border-radius: 3px 3px 1px 1px; background: var(--primary); opacity: .8; display: block; }
+.chart30 i.today { background: var(--amber); opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint); }
+.use { display: flex; align-items: center; gap: 12px; padding: 8px 4px; font-size: 14px; }
+.use .i { font-size: 20px; color: var(--muted); width: 24px; text-align: center; }
+.use .tx { flex: 1; }
+.use .tx .bar { margin-top: 5px; }
+.use .v { font-size: 13px; color: var(--muted); text-align: right; width: 64px; }
+.use .v b { display: block; color: var(--fg); font-size: 14px; }
+
+/* plug */
+.watt { text-align: center; padding: 16px 0 10px; }
+.watt b { font-size: 54px; letter-spacing: -2px; font-weight: 700; }
+.watt span { font-size: 18px; color: var(--muted); font-weight: 600; }
+.watt div { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.trio div { background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.trio b { display: block; font-size: 16px; color: var(--fg); }
+
+/* devices */
+.rooms { display: flex; gap: 6px; margin-bottom: 12px; overflow: hidden; }
+.mapc { height: 200px; border-radius: 24px; background: var(--surface); position: relative; margin-bottom: 12px; overflow: hidden; }
+.mapc .rm { position: absolute; border: 2px solid var(--surface-3); border-radius: 10px; font-size: 10px; color: var(--faint); padding: 4px 6px; }
+.mapc .nd { position: absolute; width: 30px; height: 30px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; font-size: 16px; color: var(--muted); }
+.mapc .nd.on { background: var(--primary-soft); color: var(--primary); }
+.mapc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* washer */
+.ring { width: 170px; height: 170px; margin: 6px auto 12px; border-radius: 50%; background: conic-gradient(var(--primary) 0 62%, var(--surface-3) 62% 100%); display: grid; place-items: center; }
+.ring div { width: 146px; height: 146px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; text-align: center; font-size: 12px; color: var(--muted); }
+.ring b { display: block; font-size: 32px; color: var(--fg); letter-spacing: -1px; }
+.phases { display: flex; gap: 4px; margin-bottom: 14px; }
+.phases div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+.phases i { display: block; height: 5px; border-radius: 3px; background: var(--surface-3); margin-bottom: 5px; }
+.phases .done i { background: var(--green); }
+.phases .cur i { background: var(--primary); }
+.phases .cur { color: var(--fg); font-weight: 600; }
+
+/* vacuum */
+.vmap { height: 220px; border-radius: 24px; background: #111; position: relative; overflow: hidden; margin-bottom: 12px; }
+.vmap .room { position: absolute; border-radius: 4px; opacity: .55; }
+.vmap .room.sel { opacity: .95; outline: 2px solid #fff; }
+.vmap .bot { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+.vmap .dock { position: absolute; width: 10px; height: 10px; background: var(--green); border-radius: 3px; }
+.vrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.vrow .btn { height: 48px; }
+
+/* printer */
+.cam { height: 170px; border-radius: 24px; background: linear-gradient(160deg, #2b2a2e, #121114); position: relative; overflow: hidden; margin-bottom: 12px; }
+.cam .part { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 80px; height: 54px; border-radius: 8px 8px 2px 2px; background: linear-gradient(180deg, #ff9971 0 62%, rgba(255,153,113,.18) 62%); }
+.cam .bed { position: absolute; left: 20px; right: 20px; bottom: 18px; height: 8px; border-radius: 3px; background: #3a3a40; }
+.cam .live { position: absolute; left: 12px; top: 12px; font-size: 10px; font-weight: 700; color: #fff; background: var(--red); padding: 2px 7px; border-radius: 6px; }
+.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.slots div { background: var(--surface); border-radius: 16px; padding: 10px 6px; text-align: center; font-size: 11px; color: var(--muted); }
+.slots i { display: block; width: 26px; height: 26px; border-radius: 50%; margin: 0 auto 6px; }
+.slots .on { outline: 2px solid var(--primary); }
+
+
+/* light tiles: tap = on/off, drag sideways = brightness, the tile shows the strip's real colours */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { height: 118px; border-radius: 24px; position: relative; overflow: hidden; background: var(--surface); padding: 12px; }
+.tile .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g); opacity: .9; }
+.tile .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.35)); }
+.tile .ti { position: relative; font-size: 24px; color: #fff; }
+.tile .tn { position: absolute; left: 12px; bottom: 26px; font-size: 14.5px; font-weight: 700; color: #fff; }
+.tile .tv { position: absolute; left: 12px; bottom: 9px; font-size: 11.5px; color: rgba(255,255,255,.85); display: flex; gap: 4px; align-items: center; }
+.tile .tv .i { font-size: 13px; }
+.tile .more { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; font-size: 17px; }
+.tile.off { background: var(--surface); }
+.tile.off .ti, .tile.off .tn { color: var(--muted); }
+.tile.off .tv { color: var(--faint); }
+.tile.off .more { background: var(--surface-2); color: var(--muted); }
+.tile.wide { grid-column: span 2; height: 84px; }
+.tile.wide .tn { bottom: 24px; }
+.hint-drag { position: absolute; right: 12px; bottom: 10px; font-size: 18px; color: rgba(255,255,255,.7); }
+
+/* effects: most used first */
+.fxg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fxc { background: var(--surface-2); border-radius: 16px; padding: 9px 10px; font-size: 12.5px; font-weight: 600; }
+.fxc i.p { display: block; height: 6px; border-radius: 3px; margin-top: 7px; }
+.fxc.on { background: var(--primary-soft); color: var(--primary); outline: 2px solid var(--primary); }
+.sec { font-size: 11.5px; font-weight: 700; color: var(--muted); margin: 12px 4px 6px; display: flex; align-items: center; gap: 6px; }
+.sec .i { font-size: 15px; }
+
+/* compact settings rows */
+.mini { padding: 2px 12px; }
+.mini .m { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; }
+.mini .m + .m { border-top: 1px solid var(--line); }
+.mini .m .k { flex: 1; }
+.mini .m .v { color: var(--muted); font-size: 12.5px; }
+.mini .m .sw { transform: scale(.75); transform-origin: right center; }
+.mini .m .bar { width: 70px; }
+.grp { font-size: 11px; font-weight: 700; color: var(--faint); letter-spacing: .4px; margin: 12px 6px 4px; text-transform: uppercase; }
+
+/* sockets tree */
+.sock { background: var(--surface); border-radius: 22px; padding: 10px 12px; margin-bottom: 8px; }
+.sock .h { display: flex; align-items: center; gap: 10px; }
+.sock .h .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); flex: none; }
+.sock.on .h .ic { background: rgba(255,198,113,.15); color: var(--amber); }
+.sock .h .tx { flex: 1; }
+.sock .h b { display: block; font-size: 14.5px; }
+.sock .h span { font-size: 12px; color: var(--muted); }
+.sock .w { font-size: 14px; font-weight: 700; }
+.sock .kids { margin: 8px 0 2px 18px; padding-left: 16px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.sock .kid { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.sock .kid .i { font-size: 17px; color: var(--muted); }
+.sock .kid span { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+/* washer start */
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.pick div { background: var(--surface); border-radius: 16px; padding: 9px 12px; font-size: 11px; color: var(--muted); }
+.pick b { display: block; font-size: 15px; color: var(--fg); }
+.station { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.station div { background: var(--surface); border-radius: 14px; padding: 8px 10px; font-size: 10.5px; color: var(--muted); }
+.station b { display: block; font-size: 13px; color: var(--fg); }
+.station .bar { margin-top: 5px; height: 4px; }
+.modeseg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 14px; padding: 3px; margin-bottom: 10px; }
+.modeseg span { text-align: center; font-size: 12.5px; font-weight: 600; padding: 8px 0; border-radius: 11px; color: var(--muted); }
+.modeseg span.on { background: var(--surface-3); color: var(--fg); }
+.camtools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+.camtools span { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center; font-size: 18px; }
+.camtools span.on { background: #ffd166; color: #222; }
+.maptools { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.maptools span { width: 32px; height: 32px; border-radius: 10px; background: rgba(0,0,0,.5); color: #fff; display: grid; place-items: center; font-size: 17px; }
+.vmap .lbl { position: absolute; font-size: 10px; font-weight: 700; color: #fff; }
+.colortest { display: flex; gap: 10px; justify-content: center; margin: 10px 0 4px; }
+.colortest span { width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; }
+.colortest span.on { border-color: var(--fg); }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Smart Home</h1>
+	<span style="font-size:13px;color:#8d847d">Approved</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Home ───────────── -->
+<div>
+<div class="cap">Home</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Home</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="lightbulb_off_outline"></i></div></div>
+		<div class="now">
+			<div><b>412 <small>W</small></b>now</div>
+			<div><b>38 € <small>/ 52</small></b>this month</div>
+		</div>
+		<div class="scenes">
+			<div class="scn on"><i class="i" data-i="weather_night"></i>Evening</div>
+			<div class="scn"><i class="i" data-i="movie_open_outline"></i>Movie</div>
+			<div class="scn"><i class="i" data-i="white_balance_sunny"></i>Bright</div>
+			<div class="scn"><i class="i" data-i="lightbulb_off_outline"></i>Off</div>
+		</div>
+		<div class="label">Running</div>
+		<div class="run"><div class="ic"><i class="i" data-i="washing_machine"></i></div><div class="tx"><div class="t1">Washing machine<span>42 min</span></div><div class="t2">Cotton 40° · rinse</div><div class="bar"><b style="width:62%"></b></div></div></div>
+		<div class="run"><div class="ic"><i class="i" data-i="printer_3d_nozzle"></i></div><div class="tx"><div class="t1">Printer<span>1 h 12</span></div><div class="t2">bracket_v3 · layer 88 / 140</div><div class="bar"><b style="width:63%"></b></div></div></div>
+		<div class="label">Plugs</div>
+		<div class="tiles">
+			<div class="tile" style="--g:linear-gradient(135deg,#d99a3a,#8a5a1a)"><div class="fill" style="width:100%"></div><div class="shade"></div><i class="i ti" data-i="desktop_tower"></i><div class="tn">iseeu</div><div class="tv">286 W</div></div>
+			<div class="tile off" style="height:118px"><i class="i ti" data-i="television"></i><div class="tn">TV</div><div class="tv">Off</div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Light</div>
+		<div><span class="pill"><i class="i" data-i="lightning_bolt"></i></span>Energy</div>
+		<div><span class="pill"><i class="i" data-i="power_socket_eu"></i></span>Devices</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Light ───────────── -->
+<div>
+<div class="cap">Light · tap = on/off, swipe = brightness</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Light</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="lightbulb_off_outline"></i></div></div>
+		<div class="fx" style="margin:-4px 0 12px"><span class="chip on">Lights</span><span class="chip">Scenes</span></div>
+		<div class="scenes">
+			<div class="scn on"><i class="i" data-i="weather_night"></i>Evening</div>
+			<div class="scn"><i class="i" data-i="movie_open_outline"></i>Movie</div>
+			<div class="scn"><i class="i" data-i="white_balance_sunny"></i>Bright</div>
+			<div class="scn"><i class="i" data-i="lightbulb_off_outline"></i>Off</div>
+		</div>
+		<div class="label">LED strips</div>
+		<div class="tiles">
+			<div class="tile" style="--g:linear-gradient(90deg,#e9f6ff,#e695c2,#aea309)"><div class="fill" style="width:70%"></div><div class="shade"></div><i class="i ti" data-i="led_strip_variant"></i><span class="more"><i class="i" data-i="tune_variant"></i></span><div class="tn">Kitchen</div><div class="tv">70 % · Colorwaves</div></div>
+			<div class="tile" style="--g:linear-gradient(90deg,#3f5cff,#9b5cff)"><div class="fill" style="width:45%"></div><div class="shade"></div><i class="i ti" data-i="led_strip_variant"></i><span class="more"><i class="i" data-i="tune_variant"></i></span><div class="tn">Bed</div><div class="tv"><i class="i" data-i="music_note"></i>45 % · Music</div></div>
+		</div>
+		<div class="label">Lamps</div>
+		<div class="tiles">
+			<div class="tile" style="--g:linear-gradient(90deg,#ffb46b,#ffd59a)"><div class="fill" style="width:40%"></div><div class="shade"></div><i class="i ti" data-i="floor_lamp"></i><span class="more"><i class="i" data-i="tune_variant"></i></span><div class="tn">Living room</div><div class="tv">40 % · 2700 K</div></div>
+			<div class="tile off"><i class="i ti" data-i="ceiling_light"></i><span class="more"><i class="i" data-i="tune_variant"></i></span><div class="tn">Ceiling</div><div class="tv">Off</div></div>
+			<div class="tile wide" style="--g:linear-gradient(90deg,#ff9971,#ef99dc,#86b1ff)"><div class="fill" style="width:100%"></div><div class="shade"></div><i class="i ti" data-i="monitor"></i><span class="more"><i class="i" data-i="tune_variant"></i></span><div class="tn">PC lighting · iseeu</div><div class="tv"><i class="i" data-i="television_ambient_light"></i>Live · 5 devices</div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div class="on"><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Light</div>
+		<div><span class="pill"><i class="i" data-i="lightning_bolt"></i></span>Energy</div>
+		<div><span class="pill"><i class="i" data-i="power_socket_eu"></i></span>Devices</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Strip ───────────── -->
+<div>
+<div class="cap">LED strip · most used effects first</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Kitchen</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div>
+		<div class="tile wide" style="--g:linear-gradient(90deg,#e9f6ff,#e695c2,#aea309);height:70px;margin-bottom:12px"><div class="fill" style="width:70%"></div><div class="shade"></div><div class="tn" style="bottom:24px">70 %</div><div class="tv">Colorwaves · tap to turn off</div><i class="i hint-drag" data-i="gesture_swipe_horizontal"></i></div>
+		<div class="card" style="padding:12px 14px">
+			<div class="cols">
+				<span class="c on" style="background:#e9f6ff"></span><span class="c" style="background:#e695c2"></span><span class="c" style="background:#aea309"></span>
+				<span class="sep"></span>
+				<span class="c" style="background:#ff9971"></span><span class="c" style="background:#86b1ff"></span><span class="add"><i class="i" data-i="palette_outline"></i></span>
+			</div>
+			<div class="sec"><i class="i" data-i="history"></i>Most used</div>
+			<div class="fxg">
+				<div class="fxc on">Colorwaves<i class="p" style="background:linear-gradient(90deg,#e9f6ff,#e695c2,#aea309)"></i></div>
+				<div class="fxc">Solid<i class="p" style="background:#e9f6ff"></i></div>
+				<div class="fxc">Breathe<i class="p" style="background:linear-gradient(90deg,#222,#e9f6ff,#222)"></i></div>
+				<div class="fxc">Aurora<i class="p" style="background:linear-gradient(90deg,#0a4,#0cf,#a4f)"></i></div>
+			</div>
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="chip">All effects · 187</span><span class="chip">Palettes</span><span class="chip">Presets</span></div>
+			<div class="kv">Speed<div class="bar"><b style="width:40%"></b></div><b>40</b></div>
+			<div class="kv">Intensity<div class="bar"><b style="width:65%"></b></div><b>65</b></div>
+		</div>
+		<div class="label">Follows</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="palette_swatch_outline"></i><span class="k">Wallpaper colours</span><div class="sw on"></div></div>
+			<div class="m"><i class="i" data-i="music_note"></i><span class="k">Music</span><div class="sw"></div></div>
+			<div class="m"><i class="i" data-i="bell_ring_outline"></i><span class="k">Notifications</span><div class="sw on"></div></div>
+			<div class="m"><i class="i" data-i="plus"></i><span class="k" style="color:var(--muted)">15 more</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Strip setup ───────────── -->
+<div>
+<div class="cap">Strip setup · colour check</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Kitchen · setup</h2></div>
+		<div class="card">
+			<div style="font-size:15px;font-weight:700">Check colours</div>
+			<div style="font-size:12.5px;color:var(--muted);margin-top:4px">The strip shows blue. Which colour do you see?</div>
+			<div class="colortest"><span style="background:#ff2a2a"></span><span style="background:#2aff4a"></span><span class="on" style="background:#3f5cff"></span><span style="background:#ffe02a"></span></div>
+			<div style="font-size:12px;color:var(--muted);text-align:center">Step 3 of 3 · colour order becomes GRB</div>
+		</div>
+		<div class="grp">Strip</div>
+		<div class="card mini">
+			<div class="m"><span class="k">LEDs</span><span class="v">154</span></div>
+			<div class="m"><span class="k">Colour order</span><span class="v">RGB</span></div>
+			<div class="m"><span class="k">Max power</span><span class="v">850 mA</span></div>
+			<div class="m"><span class="k">Transition</span><span class="v">0.7 s</span></div>
+			<div class="m"><span class="k">On at power-up</span><div class="sw on"></div></div>
+			<div class="m"><span class="k">Segments</span><span class="v">1</span></div>
+		</div>
+		<div class="grp">Device</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Name</span><span class="v">WLED-Kitchen</span></div>
+			<div class="m"><span class="k">Address</span><span class="v">192.168.178.59</span></div>
+			<div class="m"><span class="k">Identify</span><i class="i" data-i="crosshairs_gps" style="color:var(--muted)"></i></div>
+			<div class="m"><span class="k">Restart</span><i class="i" data-i="refresh" style="color:var(--muted)"></i></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Scenes ───────────── -->
+<div>
+<div class="cap">Light · scenes</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Light</h2></div>
+		<div class="fx" style="margin:-4px 0 12px"><span class="chip">Lights</span><span class="chip on">Scenes</span></div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="background:var(--primary-soft);color:var(--primary)"><i class="i" data-i="weather_night"></i></div><div class="tx"><div class="t1">Evening</div><div class="t2"><i class="i" data-i="weather_sunset_down"></i>Sunset · 4 lights</div></div><i class="i end" data-i="pencil_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="movie_open_outline"></i></div><div class="tx"><div class="t1">Movie</div><div class="t2"><i class="i" data-i="play_circle_outline"></i>Severance, The Bear · 5 lights</div></div><i class="i end" data-i="pencil_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="gamepad_variant"></i></div><div class="tx"><div class="t1">Gaming</div><div class="t2"><i class="i" data-i="gamepad_variant"></i>Elden Ring, It Takes Two · 3 lights</div></div><i class="i end" data-i="pencil_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="white_balance_sunny"></i></div><div class="tx"><div class="t1">Bright</div><div class="t2">6 lights</div></div><i class="i end" data-i="pencil_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="lightbulb_off_outline"></i></div><div class="tx"><div class="t1">Off</div><div class="t2"><i class="i" data-i="clock_outline"></i>01:00 – 07:00 · all lights</div></div><i class="i end" data-i="pencil_outline"></i></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="plus"></i>Scene</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div class="on"><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Light</div>
+		<div><span class="pill"><i class="i" data-i="lightning_bolt"></i></span>Energy</div>
+		<div><span class="pill"><i class="i" data-i="power_socket_eu"></i></span>Devices</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. New scene ───────────── -->
+<div>
+<div class="cap">New / edit scene</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="close"></i></div><h2 style="font-size:22px">New scene</h2><span class="sp"></span><button class="btn primary" style="height:38px">Save</button></div>
+		<div class="search" style="color:var(--fg)"><i class="i" data-i="weather_night" style="color:var(--primary)"></i>Reading</div>
+		<button class="btn tonal" style="width:100%;margin-bottom:12px"><i class="i" data-i="content_save_outline"></i>Take lights as they are now</button>
+		<div class="card" style="padding:6px 12px">
+			<div class="inc"><span class="dotc" style="background:#ffd59a"></span><div class="tx">Kitchen<span>Solid · warm white · 35 %</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:#ffb46b"></span><div class="tx">Living room<span>2700 K · 60 %</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:var(--surface-3)"></span><div class="tx">Bed<span>Off</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc" style="color:var(--muted)"><span class="dotc" style="background:var(--surface-2);display:grid;place-items:center"><i class="i" data-i="plus" style="font-size:16px"></i></span><div class="tx" style="color:var(--muted)">Add light<span>Ceiling, PC lighting</span></div></div>
+		</div>
+		<div class="label">Starts</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="clock_outline"></i><span class="k">Time</span><span class="v" style="color:var(--fg);font-weight:600">21:30 – 23:30</span><div class="sw on"></div></div>
+			<div class="m" style="padding-top:2px"><span style="width:20px"></span><div class="opt"><span class="chip on" style="height:24px;font-size:11.5px">Mo–Fr</span><span class="chip" style="height:24px;font-size:11.5px">Every day</span><span class="chip" style="height:24px;font-size:11.5px">From sunset</span></div></div>
+			<div class="m"><i class="i" data-i="television_play"></i><span class="k">Series</span><div class="sw on"></div></div>
+			<div class="m" style="padding-top:2px"><span style="width:20px"></span><div class="opt"><span class="chip on" style="height:24px;font-size:11.5px">Severance</span><span class="chip on" style="height:24px;font-size:11.5px">The Bear</span><span class="chip" style="height:24px;font-size:11.5px"><i class="i" data-i="plus"></i></span></div></div>
+			<div class="m"><i class="i" data-i="gamepad_variant"></i><span class="k">Games</span><span class="v">Any game</span><div class="sw"></div></div>
+			<div class="m"><i class="i" data-i="refresh"></i><span class="k">Back afterwards</span><div class="sw on"></div></div>
+		</div>
+		<div style="text-align:center;margin-top:6px"><span class="chip" style="color:var(--red)"><i class="i" data-i="delete_outline"></i>Delete</span></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6b. Pick series ───────────── -->
+<div>
+<div class="cap">Scene · pick series or games</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Series</h2><span class="sp"></span><button class="btn primary" style="height:38px">Done</button></div>
+		<div class="fx" style="margin:-2px 0 10px"><span class="chip on">Series</span><span class="chip">Games</span></div>
+		<div class="search"><i class="i" data-i="magnify"></i>Search your series</div>
+		<div class="card tight">
+			<div class="li on"><div class="ic" style="background:linear-gradient(160deg,#2a5a7a,#08141a)"></div><div class="tx"><div class="t1">Severance</div><div class="t2">Apple TV+ · S2</div></div><i class="i" data-i="check" style="color:var(--primary);font-size:20px"></i></div>
+			<div class="li on"><div class="ic" style="background:linear-gradient(160deg,#7a5a2a,#1a1208)"></div><div class="tx"><div class="t1">The Bear</div><div class="t2">Disney+ · S3</div></div><i class="i" data-i="check" style="color:var(--primary);font-size:20px"></i></div>
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#5a2a7a,#14081a)"></div><div class="tx"><div class="t1">Arcane</div><div class="t2">Netflix</div></div></div>
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#2a7a4a,#081a10)"></div><div class="tx"><div class="t1">Shōgun</div><div class="t2">Disney+</div></div></div>
+			<div class="li"><div class="ic" style="background:linear-gradient(160deg,#7a2a3a,#1a080c)"></div><div class="tx"><div class="t1">Twitch: any live stream</div><div class="t2">Streams</div></div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Energy ───────────── -->
+<div>
+<div class="cap">Energy · what hangs on which plug</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Energy</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="currency_eur"></i></div></div>
+		<div class="now">
+			<div><b>38 €</b>December · forecast 64 €</div>
+			<div><b>52 €</b>monthly payment</div>
+		</div>
+		<div class="card" style="padding:12px 14px">
+			<div class="chart30" style="height:70px">
+				<i style="height:40%"></i><i style="height:52%"></i><i style="height:38%"></i><i style="height:61%"></i><i style="height:70%"></i><i style="height:44%"></i><i style="height:35%"></i><i style="height:58%"></i><i style="height:66%"></i><i style="height:49%"></i><i style="height:42%"></i><i style="height:80%"></i><i style="height:92%"></i><i style="height:55%"></i><i style="height:47%"></i><i style="height:51%"></i><i style="height:63%"></i><i style="height:39%"></i><i style="height:45%"></i><i style="height:72%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:48%"></i><i style="height:53%"></i><i style="height:67%"></i><i style="height:41%"></i><i style="height:57%"></i><i style="height:74%"></i><i style="height:62%"></i><i class="today" style="height:30%"></i>
+			</div>
+			<div class="axis"><span>Nov 10</span><span>Today · 4.1 kWh</span></div>
+		</div>
+		<div class="label">This month by plug</div>
+		<div class="sock on"><div class="h"><div class="ic"><i class="i" data-i="power_socket_eu"></i></div><div class="tx"><b>Desk</b><span>48 kWh · 14.40 €</span></div><span class="w">286 W</span></div>
+			<div class="kids"><div class="kid"><i class="i" data-i="desktop_tower"></i>iseeu<span>271 W</span></div><div class="kid"><i class="i" data-i="monitor"></i>Monitor</div><div class="kid"><i class="i" data-i="led_strip_variant"></i>Kitchen strip</div></div></div>
+		<div class="sock on"><div class="h"><div class="ic"><i class="i" data-i="power_socket_eu"></i></div><div class="tx"><b>Bath</b><span>21 kWh · 6.30 €</span></div><span class="w">1.9 kW</span></div>
+			<div class="kids"><div class="kid"><i class="i" data-i="washing_machine"></i>Washing machine<span>Rinse</span></div></div></div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Light</div>
+		<div class="on"><span class="pill"><i class="i" data-i="lightning_bolt"></i></span>Energy</div>
+		<div><span class="pill"><i class="i" data-i="power_socket_eu"></i></span>Devices</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Devices ───────────── -->
+<div>
+<div class="cap">Devices · by plug</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Devices</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="radar"></i></div><div class="iconbtn"><i class="i" data-i="plus"></i></div></div>
+		<div class="sock on"><div class="h"><div class="ic"><i class="i" data-i="power_socket_eu"></i></div><div class="tx"><b>Desk</b><span>286 W</span></div><div class="sw on"></div></div>
+			<div class="kids"><div class="kid"><i class="i" data-i="desktop_tower"></i>iseeu<span>On</span></div><div class="kid"><i class="i" data-i="monitor"></i>Monitor</div><div class="kid"><i class="i" data-i="led_strip_variant"></i>Kitchen strip<span>70 %</span></div></div></div>
+		<div class="sock on"><div class="h"><div class="ic"><i class="i" data-i="power_socket_eu"></i></div><div class="tx"><b>Bath</b><span>1.9 kW</span></div><div class="sw on"></div></div>
+			<div class="kids"><div class="kid"><i class="i" data-i="washing_machine"></i>Washing machine<span>42 min</span></div></div></div>
+		<div class="sock"><div class="h"><div class="ic"><i class="i" data-i="power_socket_eu"></i></div><div class="tx"><b>TV</b><span>Off</span></div><div class="sw"></div></div>
+			<div class="kids"><div class="kid"><i class="i" data-i="television"></i>TV</div><div class="kid"><i class="i" data-i="led_strip_variant"></i>Bed strip</div></div></div>
+		<div class="label">Not on a plug</div>
+		<div class="card tight">
+			<div class="li"><div class="ic"><i class="i" data-i="robot_vacuum"></i></div><div class="tx"><div class="t1">Connor</div><div class="t2">Docked · 100 %</div></div><i class="i end" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="printer_3d"></i></div><div class="tx"><div class="t1">Printer</div><div class="t2">Printing · 63 %</div></div><i class="i end" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Light</div>
+		<div><span class="pill"><i class="i" data-i="lightning_bolt"></i></span>Energy</div>
+		<div class="on"><span class="pill"><i class="i" data-i="power_socket_eu"></i></span>Devices</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 9. Plug ───────────── -->
+<div>
+<div class="cap">Plug</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:4px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Desk</h2><span class="sp"></span><div class="sw on"></div></div>
+		<div class="watt"><b>286</b><span> W</span><div>231 V · 1.24 A</div></div>
+		<div class="trio"><div><b>1.6 kWh</b>today</div><div><b>2.3 kWh</b>yesterday</div><div><b>48 kWh</b>month</div></div>
+		<div class="label">On this plug</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="desktop_tower"></i><span class="k">iseeu</span><span class="v">271 W</span></div>
+			<div class="m"><i class="i" data-i="monitor"></i><span class="k">Monitor</span></div>
+			<div class="m"><i class="i" data-i="led_strip_variant"></i><span class="k">Kitchen strip</span></div>
+			<div class="m"><i class="i" data-i="plus"></i><span class="k" style="color:var(--muted)">Add device</span></div>
+		</div>
+		<div class="label">Schedule</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="timer_outline"></i><span class="k">Off after</span><span class="v">2 h</span></div>
+			<div class="m"><i class="i" data-i="clock_outline"></i><span class="k">Off at</span><span class="v">01:00</span><div class="sw on"></div></div>
+			<div class="m"><i class="i" data-i="alert_outline"></i><span class="k">Tell me above</span><span class="v">300 W</span><div class="sw"></div></div>
+		</div>
+		<div class="grp">Plug</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Calibrate</span><span class="v">Dec 2</span></div>
+			<div class="m"><span class="k">Address</span><span class="v">192.168.178.41</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 10. Washer ───────────── -->
+<div>
+<div class="cap">Washing machine · start</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Washing machine</h2><span class="sp"></span><span class="chip ok"><i class="i" data-i="check_circle_outline"></i>Ready</span></div>
+		<div class="sec" style="margin-top:0"><i class="i" data-i="star_outline"></i>My presets</div>
+		<div class="opt" style="margin-bottom:6px"><span class="chip on">Gym clothes</span><span class="chip">Bedding 60°</span><span class="chip">Dark jeans</span><span class="chip"><i class="i" data-i="plus"></i></span></div>
+		<div class="sec"><i class="i" data-i="washing_machine"></i>Programs</div>
+		<div class="opt" style="margin-bottom:12px"><span class="chip">Cotton</span><span class="chip">Quick</span><span class="chip">Synthetics</span><span class="chip">Wool</span><span class="chip">All · 32</span></div>
+		<div class="card" style="padding:12px">
+			<div class="pick" style="grid-template-columns:1fr auto;margin-bottom:8px"><div><b>Gym clothes</b>Sport · my preset</div><div style="display:grid;place-items:center;color:var(--fg)"><i class="i" data-i="content_save_outline" style="font-size:20px"></i></div></div>
+			<div class="pick"><div><b>30 °C</b>Temperature</div><div><b>800</b>Spin</div></div>
+			<div class="opt"><span class="chip on">Prewash</span><span class="chip">Extra rinse</span><span class="chip">Steam</span><span class="chip on">Anti-crease</span><span class="chip">Soil: normal</span><span class="chip">Water: auto</span></div>
+			<div style="font-size:12px;color:var(--muted);margin:10px 2px 0">2 h 51 · ends 23:21 · ~1.3 kWh</div>
+		</div>
+		<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px">
+			<button class="btn primary" style="height:50px"><i class="i" data-i="play"></i>Start</button>
+			<button class="btn tonal" style="height:50px"><i class="i" data-i="clock_outline"></i>Ends at</button>
+		</div>
+		<div class="grp">More</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Last runs</span><span class="v">Mon · Synthetics 30°</span></div>
+			<div class="m"><span class="k">Done alert</span><div class="sw on"></div></div>
+			<div class="m"><span class="k">Remote start</span><div class="sw on"></div></div>
+			<div class="m"><span class="k">Drum clean · check-up · settings</span><i class="i" data-i="chevron_right" style="color:var(--faint)"></i></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 11. Washer running ───────────── -->
+<div>
+<div class="cap">Washing machine · running</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:6px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Washing machine</h2></div>
+		<div class="ring"><div><span><b>42 min</b>ends 21:12</span></div></div>
+		<div class="phases"><div class="done"><i></i>Wash</div><div class="cur"><i></i>Rinse</div><div><i></i>Spin</div></div>
+		<div class="card mini" style="margin-bottom:10px">
+			<div class="m"><span class="k">Cotton · 40 °C · 1200</span><span class="v">Prewash, anti-crease</span></div>
+			<div class="m"><span class="k">Water · power</span><span class="v">38 l · 0.9 kWh</span></div>
+		</div>
+		<button class="btn tonal" style="width:100%"><i class="i" data-i="stop"></i>Hold to stop</button>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 12. Vacuum ───────────── -->
+<div>
+<div class="cap">Vacuum</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Connor</h2><span class="sp"></span><span class="chip"><i class="i" data-i="battery_80"></i>100 % · docked</span></div>
+		<div class="vmap" style="height:190px">
+			<div class="room sel" style="left:14px;top:14px;width:140px;height:86px;background:#4a6a9a"></div><span class="lbl" style="left:22px;top:20px">Living room</span>
+			<div class="room" style="left:160px;top:14px;width:90px;height:86px;background:#7a4a8a"></div><span class="lbl" style="left:166px;top:20px">Bedroom</span>
+			<div class="room sel" style="left:14px;top:106px;width:100px;height:70px;background:#4a8a5a"></div><span class="lbl" style="left:22px;top:112px">Kitchen</span>
+			<div class="room" style="left:120px;top:106px;width:130px;height:70px;background:#8a7a4a"></div><span class="lbl" style="left:126px;top:112px">Bath</span>
+			<div class="dock" style="left:24px;top:162px"></div><div class="bot" style="left:22px;top:146px"></div>
+			<div class="maptools"><span><i class="i" data-i="vector_square"></i></span><span><i class="i" data-i="map_marker_outline"></i></span><span><i class="i" data-i="crosshairs_gps"></i></span></div>
+		</div>
+		<div class="modeseg"><span>Vacuum</span><span class="on">Both</span><span>Mop</span></div>
+		<div class="pick" style="grid-template-columns:repeat(3,1fr)"><div><b>Strong</b>Suction</div><div><b>Medium</b>Water</div><div><b>1×</b>Passes</div></div>
+		<div class="vrow">
+			<button class="btn primary"><i class="i" data-i="play"></i>2 rooms</button>
+			<button class="btn tonal"><i class="i" data-i="pause"></i></button>
+			<button class="btn tonal"><i class="i" data-i="home_outline"></i></button>
+		</div>
+		<div class="station">
+			<div><b>80 %</b>Clean water<div class="bar"><b style="width:80%"></b></div></div>
+			<div><b>20 %</b>Dirty water<div class="bar"><b style="width:20%;background:var(--amber)"></b></div></div>
+			<div><b>45 %</b>Dust bag<div class="bar"><b style="width:45%"></b></div></div>
+		</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Last run</span><span class="v">Yesterday · 42 m² · 38 min</span></div>
+			<div class="m"><span class="k">Settings · care · schedule</span><i class="i" data-i="chevron_right" style="color:var(--faint)"></i></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 13. Vacuum settings ───────────── -->
+<div>
+<div class="cap">Vacuum · settings (all, compact)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="padding-top:0">
+		<div class="head" style="padding-bottom:4px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Connor · settings</h2></div>
+		<div class="grp">Cleaning</div>
+		<div class="card mini">
+			<div class="m"><span class="k">CleanGenius</span><span class="v">Deep</span></div>
+			<div class="m"><span class="k">Carpets</span><span class="v">Boost · avoid when mopping</span></div>
+			<div class="m"><span class="k">Mop extend · under furniture</span><div class="sw on"></div></div>
+			<div class="m"><span class="k">Re-clean dirty spots</span><div class="sw on"></div></div>
+			<div class="m"><span class="k">Resume after charging</span><div class="sw on"></div></div>
+		</div>
+		<div class="grp">Station</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Auto empty</span><span class="v">Smart</span></div>
+			<div class="m"><span class="k">Mop washing · drying</span><span class="v">Smart · 3 h</span></div>
+			<div class="m"><span class="k">Detergent · hot water</span><div class="sw on"></div></div>
+		</div>
+		<div class="grp">Care</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Main brush</span><div class="bar"><b style="width:82%"></b></div><span class="v">82 %</span></div>
+			<div class="m"><span class="k">Side brush</span><div class="bar"><b style="width:40%"></b></div><span class="v">40 %</span></div>
+			<div class="m"><span class="k">Filter · pads · sensors</span><i class="i" data-i="chevron_right" style="color:var(--faint)"></i></div>
+		</div>
+		<div class="grp">Robot · obstacles · map · schedule</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Schedule</span><span class="v">Mon, Thu · 10:00</span></div>
+			<div class="m"><span class="k">Do not disturb</span><span class="v">22:00–08:00</span></div>
+			<div class="m"><span class="k">Obstacles · pets · child lock · voice · map</span><i class="i" data-i="chevron_right" style="color:var(--faint)"></i></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 14. Printer ───────────── -->
+<div>
+<div class="cap">3D printer · camera stream, light</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Printer</h2></div>
+		<div class="cam" style="height:190px"><span class="live">LIVE</span><div class="camtools"><span class="on"><i class="i" data-i="lightbulb_on_outline"></i></span><span><i class="i" data-i="fullscreen"></i></span></div><div class="bed"></div><div class="part"></div></div>
+		<div class="run" style="padding:12px 14px"><div class="tx"><div class="t1">bracket_v3<span>1 h 12 left</span></div><div class="t2">Layer 88 / 140 · nozzle 220° · bed 60°</div><div class="bar"><b style="width:63%"></b></div></div></div>
+		<div class="vrow" style="grid-template-columns:1fr 1fr"><button class="btn tonal"><i class="i" data-i="pause"></i>Pause</button><button class="btn tonal"><i class="i" data-i="stop"></i>Stop</button></div>
+		<div class="slots">
+			<div class="on"><i style="background:#ff9971"></i>PLA</div>
+			<div><i style="background:#f2f2f2"></i>PLA</div>
+			<div><i style="background:#222;border:1px solid #444"></i>PETG</div>
+			<div><i style="background:var(--surface-3)"></i>Empty</div>
+		</div>
+		<div class="card mini">
+			<div class="m"><span class="k">Speed</span><span class="v">Standard</span></div>
+			<div class="m"><span class="k">Dryer</span><span class="v">Off</span></div>
+			<div class="m"><span class="k">Jobs</span><span class="v">1 new · hook_set</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 15. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · scenes, lights, power, running</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s41" style="display:flex;gap:8px;align-items:center">
+				<div class="scn on" style="flex:1;padding:8px 2px"><i class="i" data-i="weather_night" style="font-size:20px"></i>Evening</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="movie_open_outline" style="font-size:20px"></i>Movie</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="white_balance_sunny" style="font-size:20px"></i>Bright</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="lightbulb_off_outline" style="font-size:20px"></i>Off</div>
+			</div>
+			<div class="w s22" style="padding:0;overflow:hidden">
+				<div class="tile" style="--g:linear-gradient(90deg,#e9f6ff,#e695c2,#aea309);height:100%;border-radius:inherit"><div class="fill" style="width:70%"></div><div class="shade"></div><i class="i ti" data-i="led_strip_variant"></i><div class="tn">Kitchen</div><div class="tv">70 %</div></div>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="lightning_bolt"></i>Power</div>
+				<div class="big">412 W</div>
+				<div style="font-size:12px;color:var(--muted);margin-top:4px">38 € this month</div>
+				<div style="font-size:12px;color:var(--muted)">forecast 64 €</div>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="washing_machine"></i>Washer</div>
+				<div class="big">42 min</div>
+				<div class="bar" style="margin-top:10px"><b style="width:62%"></b></div>
+			</div>
+			<div class="w s11"><i class="i" data-i="lightbulb_off_outline"></i><div style="font-size:12px;margin-top:4px">All off</div></div>
+			<div class="w s11"><i class="i" data-i="robot_vacuum"></i><div style="font-size:12px;margin-top:4px">Clean</div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"content_save_outline": "f0818", "television": "f0502", "plus": "f0415", "bell_ring_outline": "f009f", "movie_open_outline": "f0fcf", "led_strip_variant": "f1051", "check": "f012c", "chevron_left": "f0141", "crosshairs_gps": "f01a4", "delete_outline": "f09e7", "gesture_swipe_horizontal": "f0abf", "white_balance_sunny": "f05a8", "currency_eur": "f01ad", "pencil_outline": "f0cb6", "fullscreen": "f0293", "clock_outline": "f0150", "lightning_bolt": "f140b", "close": "f0156", "wifi": "f05a9", "washing_machine": "f072a", "cog_outline": "f08bb", "radar": "f0437", "floor_lamp": "f08dd", "play_circle_outline": "f040d", "magnify": "f0349", "map_marker_outline": "f07d9", "alert_outline": "f002a", "printer_3d_nozzle": "f0e5b", "history": "f02da", "printer_3d": "f042b", "battery_80": "f0081", "lightbulb_off_outline": "f0e50", "tune_variant": "f1542", "star_outline": "f04d2", "check_circle_outline": "f05e1", "monitor": "f0379", "desktop_tower": "f01c5", "palette_outline": "f0e0c", "weather_sunset_down": "f059b", "lightbulb_on_outline": "f06e9", "home_outline": "f06a1", "lightbulb_outline": "f0336", "palette_swatch_outline": "f135c", "play": "f040a", "weather_night": "f0594", "pause": "f03e4", "television_play": "f0ecf", "television_ambient_light": "f1356", "gamepad_variant": "f0297", "timer_outline": "f051b", "ceiling_light": "f0769", "power_socket_eu": "f07e7", "refresh": "f0450", "music_note": "f0387", "vector_square": "f0001", "robot_vacuum": "f070d", "stop": "f04db", "chevron_right": "f0142"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

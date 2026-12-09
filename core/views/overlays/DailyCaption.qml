@@ -28,7 +28,7 @@ PanelWindow {
 		}
 	}
 	readonly property bool active: themeNameFile.text().trim() === "Wallpaper of the day"
-		&& (root.info.provider === "bing" || root.info.provider === "apod")
+		&& ["bing", "apod", "commons"].includes(root.info.provider)
 		&& !!(root.info.description || root.info.headline)
 	readonly property color ink: Qt.tint("#ffffff", Qt.alpha(Theme.primary, 0.08))
 	readonly property color accent: Qt.tint("#ffffff", Qt.alpha(Theme.primary, 0.6))
@@ -173,7 +173,7 @@ PanelWindow {
 		}
 
 		StyledText {
-			text: [root.info.provider === "apod" ? "NASA" : "Bing", root.info.date_label].filter(Boolean).join("   ·   ").toUpperCase()
+			text: [({ apod: "NASA", commons: "Wikimedia Commons" })[root.info.provider] || "Bing", root.info.date_label].filter(Boolean).join("   ·   ").toUpperCase()
 			tone: root.accent
 			surface: "transparent"
 			font.pixelSize: Theme.size.tiny

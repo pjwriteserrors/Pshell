@@ -219,6 +219,19 @@ async def server():
         watches.gifts(dt.datetime(2026, 11, 28, 10).timestamp())
         assert len([r for r in rems.of("lu", time.time()) if r.get("source") == "gifts"]) == 2
 
+        # a gift idea without a page: never checked; a price by hand; a watched one can stop being watched
+        status, idea = await lu.post("/api/watches", {"kind": "product", "title": "Pottery class", "price": 89, "for": {"name": "Anna", "birthday": "12-01"}})
+        assert status == 200 and idea["url"] == "" and idea["status"] == "idea" and idea["due"] is None and idea["price"] == 89, idea
+        assert (await lu.post("/api/watches", {"kind": "product", "title": "No one"}))[0] == 400
+        status, again = await lu.post(f"/api/watches/{idea['id']}/check", {})
+        assert status == 200 and again["status"] == "idea", again
+        status, plain = await lu.call("PATCH", f"/api/watches/{wish['id']}", {"paused": True, "price": 15})
+        assert plain["paused"] and plain["price"] == 15, plain
+        assert (await lu.call("PATCH", f"/api/watches/{idea['id']}", {"for": None}))[0] == 400     # then it would be nothing
+        assert watches.find(idea["id"], "lu")["for"]["name"] == "Anna"
+        await lu.call("DELETE", f"/api/watches/{idea['id']}")
+        await lu.call("PATCH", f"/api/watches/{wish['id']}", {"paused": False})
+
         # a parcel: DHL's answer, then delivered
         status, data = await lu.post("/api/watches/detect", {"number": "00340 4341 6109 4015902"})
         assert data["carrier"] == "dhl" and data["number"] == "003404341610940159020"[:20]
@@ -238,6 +251,11 @@ async def server():
         status, listing = await lu.get("/api/reminders")
         assert not [s for s in listing["sources"] if s["source"] == "parcels"]
 
+        # picked up by hand: delivered, no more checks
+        status, dpd = await lu.post("/api/watches", {"kind": "parcel", "number": "01505053571823"})
+        status, done = await lu.call("PATCH", f"/api/watches/{dpd['id']}", {"state": "delivered"})
+        assert status == 200 and done["state"] == "delivered" and done["due"] is None and done["stage"] == 5, done
+        await lu.call("DELETE", f"/api/watches/{dpd['id']}")
         # UPS without a key: listed, not checked; a key arms it
         status, ups = await lu.post("/api/watches", {"kind": "parcel", "number": "1Z999AA10123456784"})
         assert ups["state"] == "manual" and ups["due"] is None and ups["url"].startswith("https://www.ups.com/")

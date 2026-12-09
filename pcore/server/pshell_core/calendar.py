@@ -28,7 +28,9 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
+import urllib.parse
 from contextlib import closing
 from pathlib import Path
 
@@ -230,6 +232,95 @@ class Baikal:
         return found[0]["at"] if found else 0
 
 
+POLL = 20
+
+
+class Changes:
+    """Baikal's sync tokens (`calendars.synctoken` for every instance, own or
+    shared, and `addressbooks.synctoken`), looked at every POLL seconds and
+    after core's own writes: whatever wrote – core, DAVx5, the shell, any
+    CalDAV client – a changed calendar is an event to every member who has it
+    (docs/core.md "Calendar")."""
+
+    def __init__(self, app):
+        self.app = app
+        self.calendars = None      # (calendarid, principaluri, uri) → synctoken
+        self.books = None          # (id, principaluri) → synctoken
+        self.lock = threading.Lock()
+
+    def read(self):
+        baikal = self.app["baikal"]
+        if not baikal.present:
+            return None, None
+        with closing(baikal.connect()) as conn:
+            calendars = {(row[0], row[1], row[2]): row[3] for row in conn.execute(
+                "SELECT i.calendarid, i.principaluri, i.uri, c.synctoken FROM calendarinstances i JOIN calendars c ON c.id = i.calendarid")}
+            books = {(row[0], row[1]): row[2] for row in conn.execute("SELECT id, principaluri, synctoken FROM addressbooks")}
+        return calendars, books
+
+    def href(self, user, uri):
+        base = urllib.parse.urlparse(self.app["config"].baikal_url).path.rstrip("/")
+        return f"{base}/calendars/{urllib.parse.quote(user)}/{urllib.parse.quote(uri)}/"
+
+    def check(self):
+        """→ ({member: {calendar href}}, {members whose address books changed});
+        the first look only takes note"""
+        with self.lock:
+            calendars, books = self.read()
+            if calendars is None:
+                return {}, set()
+            seen_calendars, seen_books = self.calendars, self.books
+            self.calendars, self.books = calendars, books
+        if seen_calendars is None:
+            return {}, set()
+        changed = {}
+        for key in set(calendars) | set(seen_calendars):
+            if calendars.get(key) != seen_calendars.get(key) and str(key[1]).startswith("principals/"):
+                user = key[1].split("/", 1)[1]
+                changed.setdefault(user, set()).add(self.href(user, key[2]))
+        people = {key[1].split("/", 1)[1] for key in set(books) | set(seen_books or {})
+                  if books.get(key) != (seen_books or {}).get(key) and str(key[1]).startswith("principals/")}
+        return changed, people
+
+
+async def announce(app):
+    """the events for what changed in Baikal since the last look"""
+    changes = app.get("calendar_changes")
+    if changes is None:
+        return
+    calendars, people = await asyncio.to_thread(changes.check)
+    hub = app["hub"]
+    for user, hrefs in calendars.items():
+        for href in sorted(hrefs):
+            hub.emit("calendar", to={user}, calendar=href)
+    contacts = app.get("contacts")
+    for user in people:
+        if contacts is not None and contacts.kept(user) is not None:
+            try:
+                await contacts.of(user, fresh=True, make=False)      # `contacts` when the list differs
+                continue
+            except Exception:  # noqa: BLE001 – read again next time, say so now
+                contacts.forget(user)
+        hub.emit("contacts", to={user})
+
+
+async def follow(app):
+    while True:
+        try:
+            await announce(app)
+        except Exception as error:  # noqa: BLE001 – the loop must go on
+            print("baikal changes:", repr(error), flush=True)
+        await asyncio.sleep(POLL)
+
+
+async def after_write(request):
+    """core wrote to Baikal: the events now, not at the next look"""
+    try:
+        await announce(request.app)
+    except Exception as error:  # noqa: BLE001 – the write went through
+        print("baikal changes:", repr(error), flush=True)
+
+
 def signed_in(request):
     """Any user or device: the calendar of a member is for every device of theirs
     (the phone's token is minted by the NAS, with no core caps)."""
@@ -372,19 +463,23 @@ async def list_calendars(request):
 async def make_calendar(request):
     dav, _ = await dav_of(request)
     data = await body(request)
-    return {"href": await asyncio.to_thread(dav.make, data.get("name"), str(data.get("color") or ""))}
+    href = await asyncio.to_thread(dav.make, data.get("name"), str(data.get("color") or ""))
+    await after_write(request)
+    return {"href": href}
 
 
 async def change_calendar(request):
     dav, _ = await dav_of(request)
     data = await body(request)
     await asyncio.to_thread(dav.change, str(data["href"]), data.get("name"), data.get("color"))
+    await after_write(request)
     return {"ok": True}
 
 
 async def delete_calendar(request):
     dav, _ = await dav_of(request)
     await asyncio.to_thread(dav.delete, request.query["href"])
+    await after_write(request)
     return {"ok": True}
 
 
@@ -392,6 +487,7 @@ async def share_calendar(request):
     dav, _ = await dav_of(request)
     data = await body(request)
     await asyncio.to_thread(dav.share, str(data["href"]), str(data["email"]), str(data.get("name") or ""), str(data.get("mode") or ""))
+    await after_write(request)
     return {"ok": True}
 
 
@@ -426,16 +522,30 @@ async def get_event(request):
 async def save_event(request):
     dav, _ = await dav_of(request)
     data = await body(request)
-    return {"href": await asyncio.to_thread(dav.save, data, core_zone())}
+    href = await asyncio.to_thread(dav.save, data, core_zone())
+    await after_write(request)
+    return {"href": href}
 
 
 async def delete_event(request):
     dav, _ = await dav_of(request)
     await asyncio.to_thread(dav.remove, request.query["href"], request.query.get("etag", ""))
+    await after_write(request)
     return {"ok": True}
 
 
+async def list_objects(request):
+    """?calendar=<href>[&since=YYYY-MM-DD]: the calendar's events as series (a phone's calendar storage)"""
+    import datetime as dt
+    dav, _ = await dav_of(request)
+    since = request.query.get("since")
+    zone = core_zone()
+    objects = await asyncio.to_thread(dav.objects, request.query["calendar"], zone, dt.date.fromisoformat(since) if since else None)
+    return {"zone": zone.key, "objects": objects}
+
+
 def routes(app):
+    app.router.add_get("/api/calendar/objects", list_objects)
     app.router.add_get("/api/calendar/events", list_events)
     app.router.add_get("/api/calendar/event", get_event)
     app.router.add_post("/api/calendar/event", save_event)

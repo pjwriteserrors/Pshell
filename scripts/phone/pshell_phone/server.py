@@ -125,7 +125,8 @@ class Server:
                     if not isinstance(data, dict):
                         continue
                     if data.get("type") == "hello":
-                        name = str(data.get("name") or device["name"])[:64]
+                        # one that came through pshell-core keeps the name it has there
+                        name = device["name"] if device.get("via") == "core" else str(data.get("name") or device["name"])[:64]
                         self.hub.devices.touch(device["id"], name=name, model=str(data.get("model") or device.get("model", ""))[:64])
                         peer.name = name
                         peer.info = {key: data.get(key) for key in ("model", "app", "android")}
@@ -144,9 +145,14 @@ class Server:
         return socket
 
     async def blob(self, request):
-        self.require(request, ("phone", "pc"))
+        try:
+            self.require(request, ("phone", "pc"))
+        except web.HTTPForbidden:
+            print(f"phone: blob refused – {self.device(request) and 'device not allowed' or 'unknown certificate'}", flush=True)
+            raise
         path = self.hub.blobs.path(request.match_info["token"])
         if path is None:
+            print("phone: blob asked for that is not offered (the daemon restarted since?)", flush=True)
             raise web.HTTPNotFound()
         kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
         return web.FileResponse(path, headers={"Content-Type": kind, "Cache-Control": "private, max-age=31536000, immutable"})

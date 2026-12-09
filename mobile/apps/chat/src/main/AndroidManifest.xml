@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+	<application
+		android:name=".App"
+		android:label="@string/app_name"
+		android:icon="@mipmap/ic_launcher"
+		android:roundIcon="@mipmap/ic_launcher"
+		android:theme="@style/Theme.Chat"
+		android:networkSecurityConfig="@xml/network_security"
+		android:allowBackup="false"
+		android:enableOnBackInvokedCallback="true">
+		<activity
+			android:name=".MainActivity"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<!-- text or a picture shared to AI Chat: a new chat with it attached -->
+			<intent-filter android:label="@string/ask_ai">
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+				<data android:mimeType="image/*" />
+			</intent-filter>
+		</activity>
+
+		<!-- text selection in any app: Ask AI as a popup over it -->
+		<activity
+			android:name=".PopupActivity"
+			android:exported="false"
+			android:theme="@style/Theme.Chat.Popup"
+			android:taskAffinity=""
+			android:excludeFromRecents="true"
+			android:windowSoftInputMode="adjustResize|stateHidden"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+		<activity-alias
+			android:name=".AskAi"
+			android:targetActivity=".PopupActivity"
+			android:label="@string/ask_ai"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.PROCESS_TEXT" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+		</activity-alias>
+
+		<!-- the default model for the other pshell apps (docs/chat-app.md) -->
+		<provider
+			android:name=".AiProvider"
+			android:authorities="dev.pshell.chat.ai"
+			android:exported="true"
+			android:readPermission="dev.pshell.permission.CORE" />
+
+		<receiver android:name=".widget.AskWidgetReceiver" android:exported="true" android:label="@string/widget_ask">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ask" />
+		</receiver>
+	</application>
+</manifest>

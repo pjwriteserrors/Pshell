@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- do-not-disturb during a focus session (granted in the system settings) -->
+	<uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+	<!-- the phone's screen time for "all devices" (granted in the system settings) -->
+	<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+	<application
+		android:name=".App"
+		android:label="@string/app_name"
+		android:icon="@mipmap/ic_launcher"
+		android:roundIcon="@mipmap/ic_launcher"
+		android:theme="@style/Theme.Work"
+		android:networkSecurityConfig="@xml/network_security"
+		android:allowBackup="false"
+		android:enableOnBackInvokedCallback="true">
+		<activity
+			android:name=".MainActivity"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+
+		<receiver android:name=".widget.ReplyReceiver" android:exported="false" />
+		<receiver android:name=".widget.FocusReceiver" android:exported="false" />
+		<receiver android:name=".widget.TimerReceiver" android:exported="false" />
+
+		<receiver android:name=".widget.TimerWidgetReceiver" android:exported="true" android:label="@string/widget_timer">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timer" />
+		</receiver>
+		<receiver android:name=".widget.TodosWidgetReceiver" android:exported="true" android:label="@string/widget_todos">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_todos" />
+		</receiver>
+		<receiver android:name=".widget.AgentsWidgetReceiver" android:exported="true" android:label="@string/widget_agents">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_agents" />
+		</receiver>
+		<receiver android:name=".widget.WaterWidgetReceiver" android:exported="true" android:label="@string/widget_water">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_water" />
+		</receiver>
+		<receiver android:name=".widget.EyesWidgetReceiver" android:exported="true" android:label="@string/widget_eyes">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_eyes" />
+		</receiver>
+	</application>
+</manifest>

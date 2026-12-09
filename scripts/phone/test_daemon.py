@@ -185,6 +185,14 @@ class Pairing(DaemonTest):
         answer = await phone.call("link", "ping", {"echo": 7})
         self.assertEqual(answer["data"]["echo"], 7)
 
+    async def test_a_feature_app_crash_is_logged_under_its_name(self):
+        phone = await self.paired_phone()
+        trace = "java.lang.NullPointerException\n\tat dev.pshell.remote.ui.PartsKt.BlobImage"
+        self.assertTrue((await phone.call("link", "crash", {"trace": trace, "version": "1.0", "app": "remote"}))["ok"])
+        log = (self.tmp / "state" / "pshell" / "phone" / "crashes.log").read_text()
+        self.assertIn("· remote 1.0", log)
+        self.assertIn("BlobImage", log)
+
     async def test_two_phones_whose_certificates_carry_the_same_name(self):
         # every Android phone used to call itself "CN=pshell phone"; the second
         # one paired could then never connect
@@ -384,6 +392,55 @@ class Input(DaemonTest):
         await asyncio.sleep(0.5)
         self.assertEqual(len(keyboards()), before)
 
+    def test_relative_frames_scroll_in_fine_steps_and_whole_notches(self):
+        import struct
+        from pshell_phone.features import input as pad
+
+        events, left = pad.relative_events(struct.pack(">hhhh", 5, -3, 0, 0), [0, 0])
+        self.assertEqual(events, [("REL_X", 5), ("REL_Y", -3)])
+        self.assertEqual(left, [0, 0])
+        events, left = pad.relative_events(struct.pack(">hhhh", 0, 0, 90, 0), left)
+        self.assertNotIn("REL_WHEEL", [name for name, _ in events])
+        events, left = pad.relative_events(struct.pack(">hhhh", 0, 0, 60, -30), left)
+        self.assertIn(("REL_WHEEL", 1), events)
+        self.assertEqual(left, [30, -30])
+        if pad.HI_RES:
+            self.assertIn(("REL_WHEEL_HI_RES", 60), events)
+            self.assertIn(("REL_HWHEEL_HI_RES", -30), events)
+        # turning back starts the count afresh
+        events, left = pad.relative_events(struct.pack(">hhhh", 0, 0, -100, 0), left)
+        self.assertEqual(left[0], -100)
+        self.assertEqual(pad.relative_events(b"\x00\x01", [7, 7]), ([], [7, 7]))
+
+    async def test_open_says_relative_and_moves_the_buttons_mouse(self):
+        if not os.access("/dev/uinput", os.W_OK):
+            self.skipTest("/dev/uinput is not writable")
+        import struct
+        import evdev
+
+        phone = await self.paired_phone()
+        # the live daemon may have one of the same name: only the one made now
+        before = set(evdev.list_devices())
+        answer = await phone.call("touchpad", "open")
+        self.assertTrue(answer["data"]["relative"], answer)
+        await asyncio.sleep(0.2)
+        mice = [evdev.InputDevice(path) for path in set(evdev.list_devices()) - before if evdev.InputDevice(path).name == "pshell phone buttons"]
+        mouse = mice[-1]
+        mouse.grab()
+        try:
+            await phone.socket.send_bytes(bytes([4]) + struct.pack(">hhhh", 7, -2, 120, 0))
+            await asyncio.sleep(0.3)
+            seen = []
+            while (event := mouse.read_one()) is not None:
+                if event.type == evdev.ecodes.EV_REL:
+                    seen.append((event.code, event.value))
+            self.assertIn((evdev.ecodes.REL_X, 7), seen)
+            self.assertIn((evdev.ecodes.REL_Y, -2), seen)
+            self.assertIn((evdev.ecodes.REL_WHEEL, 1), seen)
+        finally:
+            mouse.ungrab()
+            await phone.close()
+
     async def test_unknown_key_is_refused(self):
         phone = await self.paired_phone()
         self.assertEqual((await phone.call("keyboard", "key", {"key": "; rm -rf"}))["error"]["code"], "unknown-key")
@@ -409,6 +466,32 @@ class Sharing(DaemonTest):
             self.assertEqual(Path(path).read_bytes(), b"hello")
             self.assertNotIn("..", Path(path).name)
             Path(path).unlink()
+
+    async def test_send_skips_a_phone_app_that_does_not_receive_files(self):
+        # one phone, two apps on the link: the first knows no phone.files
+        base = await self.paired_phone("base")
+        older = await self.paired_phone("older")
+        source = self.tmp / "send me.txt"
+        source.write_text("x")
+        cli = await self.local()
+        sending = asyncio.get_running_loop().create_task(cli.call("files", "send", {"paths": [str(source)]}, timeout=15))
+        # whichever is asked first does not know it, the other one takes it
+        getters = {asyncio.ensure_future(phone.calls.get()): phone for phone in (base, older)}
+        done, rest = await asyncio.wait(getters, timeout=5, return_when=asyncio.FIRST_COMPLETED)
+        task = done.pop()
+        first, first_call = getters[task], task.result()
+        second = older if first is base else base
+        for pending in rest:
+            pending.cancel()
+        for phone, answer in ((first, None), (second, {"accepted": True})):
+            call = first_call if phone is first else await asyncio.wait_for(phone.calls.get(), 5)
+            self.assertEqual((call["topic"], call["action"]), ("phone.files", "receive"))
+            # names this PC: a phone linked to several fetches it here, not from the one in front
+            self.assertRegex(call["args"]["url"], r"^https://[0-9a-f]{16}\.pc\.pshell/blob/[0-9a-f]+$")
+            reply = {"type": "result", "id": call["id"], "ok": answer is not None}
+            reply.update({"data": answer} if answer else {"error": {"code": "unknown-action", "message": ""}})
+            await phone.send(reply)
+        self.assertEqual((await sending)["data"], {"sent": 1})
 
     async def test_upload_by_ticket_lands_in_its_folder_once(self):
         phone = await self.paired_phone()
@@ -968,6 +1051,12 @@ class Nas(DaemonTest):
         self.assertIn("nas open /Songs/a b.mp3", (self.tmp / "quickshell.log").read_text())
         self.assertFalse((await phone.call("nas", "open", {"path": "../etc"}))["ok"])
 
+    async def test_backup_now_needs_the_nas_client(self):
+        phone = await self.paired_phone("A55")
+        answer = await phone.call("nas", "backup")
+        self.assertFalse(answer["ok"])
+        self.assertEqual(answer["error"]["code"], "unavailable", answer)
+
     async def test_laptop_asks_the_pc(self):
         _pc, laptop = await self.pair()
         answer = await laptop.call("pcs", "nas-token", {}, timeout=30)
@@ -977,6 +1066,664 @@ class Nas(DaemonTest):
         # a phone may not ask for the laptop's way
         phone = await self.paired_phone()
         self.assertFalse((await phone.call("pc", "nas-token"))["ok"])
+
+
+class PeersViaCore(DaemonTest):
+    """features/peers.py: a phone that pshell-core lists for the same member
+    connects without a code; removed in core, it is out here too."""
+
+    async def test_a_phone_known_to_core_connects_without_pairing(self):
+        import hashlib
+        sys.path.insert(0, str(ROOT / "pcore" / "server" / "tests"))
+        from common import Client as CoreClient, Core
+        core = await Core().start()
+        self.closers.append(core.stop)
+        core.add_user("lu", "lu password 1", "admin")
+        admin = CoreClient(core.base)
+        self.closers.append(admin.close)
+        await admin.login("lu", "lu password 1")
+        _, pc = await admin.post("/api/devices", {"name": "pc", "kind": "pc", "scopes": {"nas": ["files"]}})
+        _, handy = await admin.post("/api/devices", {"name": "handy", "kind": "phone", "scopes": {"nas": ["files"]}})
+        (self.tmp / "state" / "pshell" / "nas.json").write_text(json.dumps({
+            "device": pc["device"]["id"], "token": pc["token"], "server_id": "x",
+            "addresses": {"home": core.base}, "core_url": core.base}))
+
+        phone = self.phone("handy")
+        as_phone = CoreClient(core.base)
+        self.closers.append(as_phone.close)
+        as_phone.headers = {"Authorization": f"Bearer {handy['token']}", "X-Pshell": "1"}
+        pem = phone.cert.read_text()
+        mine = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+        status, _ = await as_phone.call("PUT", "/api/peers/self", {"cert": mine, "pem": pem, "port": 1, "addresses": []})
+        self.assertEqual(status, 200)
+        # a stranger's certificate under the phone's fingerprint is not taken
+        _, other = await admin.post("/api/devices", {"name": "liar", "kind": "phone", "scopes": {"nas": ["files"]}})
+        liar = CoreClient(core.base)
+        self.closers.append(liar.close)
+        liar.headers = {"Authorization": f"Bearer {other['token']}", "X-Pshell": "1"}
+        await liar.call("PUT", "/api/peers/self", {"cert": "ab" * 32, "pem": pem, "port": 1, "addresses": []})
+
+        cli = await self.local()
+        result = (await cli.call("peers", "sync"))["data"]
+        self.assertEqual(result["added"], [mine])
+        _, peers = await as_phone.get("/api/peers")
+        me = next(p for p in peers["peers"] if p["kind"] == "pc")
+        daemon_pem = (self.tmp / "state" / "pshell" / "phone" / "cert.pem").read_text()
+        self.assertEqual(me["cert"], hashlib.sha256(ssl.PEM_cert_to_DER_cert(daemon_pem)).hexdigest())
+        (phone.dir / "pc.json").write_text(json.dumps({"host": "127.0.0.1", "port": self.port, "fingerprint": me["cert"], "cert": me["pem"]}))
+        await phone.connect()
+        self.assertEqual((await phone.call("link", "ping", {"echo": 1}))["data"]["echo"], 1)
+        await phone.close()
+        devices = json.loads((self.tmp / "state" / "pshell" / "phone" / "devices.json").read_text())
+        mine_here = lambda: next(d for d in (devices["devices"] if isinstance(devices, dict) else devices) if d["id"] == mine)
+        self.assertEqual(mine_here()["name"], "handy")     # core's name, not the one in its hello
+
+        # renamed in the portal: renamed here on the next round
+        await admin.call("PATCH", f"/api/devices/{handy['device']['id']}", {"name": "Handy neu"})
+        await cli.call("peers", "sync")
+        devices = json.loads((self.tmp / "state" / "pshell" / "phone" / "devices.json").read_text())
+        self.assertEqual(mine_here()["name"], "Handy neu")
+
+        # removed in the portal: gone here as well
+        self.assertEqual((await admin.call("DELETE", f"/api/devices/{handy['device']['id']}"))[0], 200)
+        result = (await cli.call("peers", "sync"))["data"]
+        self.assertEqual(result["removed"], [mine])
+        again = self.phone("handy")
+        with self.assertRaises((aiohttp.ClientError, ssl.SSLError, ConnectionError, OSError)):
+            await again.connect()
+
+
+class StreamsPc(DaemonTest):
+    """features/streams_pc.py against a stand-in streams daemon on its socket:
+    the phone's requests go through, the answer is found among its events."""
+
+    plugins = {"phone": True, "streams": True}
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.asked = []
+        self.recap = self.tmp / "recap.mp4"
+        self.recap.write_bytes(b"\0" * 64)
+
+        async def serve(reader, writer):
+            while line := await reader.readline():
+                message = json.loads(line)
+                self.asked.append(message)
+                # somebody else's news first, as the daemon tells everybody
+                writer.write(b'{"event": "state", "state": {}}\n')
+                op = message["op"]
+                if op == "askSeries":
+                    reply = {"ok": False, "error": "That needs a question"}
+                elif op == "phoneRecap":
+                    reply = {"ok": True, "data": {"file": str(self.recap), "seconds": 100, "lines": []}}
+                else:
+                    reply = {"ok": True, "data": {"op": op}}
+                writer.write((json.dumps({"rid": message["rid"], **reply}) + "\n").encode())
+                await writer.drain()
+
+        path = self.tmp / "run" / "pshell" / "streams.sock"
+        self.server = await asyncio.start_unix_server(serve, str(path))
+        self.closers.append(self.close_server)
+
+    async def close_server(self):
+        self.server.close()
+
+    async def test_forwards_to_the_streams_daemon(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("streams-pc", "resolve", {"video": "abc"})
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["data"], {"op": "phoneStreams"})
+        self.assertEqual((self.asked[-1]["video"], self.asked[-1]["quality"]), ("abc", 1080))
+        await phone.call("streams-pc", "play", {"video": "abc", "at": 61.5})
+        self.assertEqual((self.asked[-1]["op"], self.asked[-1]["at"]), ("play", 61.5))
+        await phone.call("streams-pc", "play", {"source": "tw:x"})
+        self.assertEqual((self.asked[-1]["op"], self.asked[-1]["source"]), ("playLive", "tw:x"))
+        await phone.call("streams-pc", "who", {"series": "s1", "video": "abc", "at": 30})
+        self.assertEqual(self.asked[-1]["op"], "whoNow")
+        # the daemon's error reaches the phone
+        answer = await phone.call("streams-pc", "ask", {"series": "s1", "video": "abc", "question": "Who?"})
+        self.assertEqual(answer["error"]["code"], "streams", answer)
+        # arguments are checked here
+        answer = await phone.call("streams-pc", "who", {"video": "abc"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+
+    async def test_recap_is_offered_as_a_blob(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("streams-pc", "recap", {"video": "abc"})
+        self.assertTrue(answer["data"]["file"].startswith("/blob/"), answer)
+        self.assertEqual(answer["data"]["seconds"], 100)
+
+    async def test_without_the_daemon(self):
+        self.server.close()
+        await self.server.wait_closed()
+        (self.tmp / "run" / "pshell" / "streams.sock").unlink(missing_ok=True)
+        phone = await self.paired_phone()
+        answer = await phone.call("streams-pc", "highlights", {"video": "abc"})
+        self.assertEqual(answer["error"]["code"], "unavailable", answer)
+
+
+FAKE_RHYMES = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "asked.jsonl"), "a") as handle:
+    handle.write(json.dumps(args) + "\\n")
+if args[0] == "keep" and args[1] == "2000-01-01":
+    print(json.dumps({"error": "The day is gone"}))
+    sys.exit(1)
+print(json.dumps({"align": {"times": [1.5, None]}, "bounce": {"name": "Song.flac", "path": "/l/song/Song.flac"},
+                  "daily": {"id": ".daily/2026-12-09", "word": "ghost"}, "keep": {"date": args[-1], "id": "kept"}}[args[0]]))
+"""
+
+
+@unittest.skipUnless("rhymes-pc" in json.loads((ROOT / "mobile" / "protocol" / "protocol.json").read_text())["topics"],
+                     "rhymes-pc is not in protocol.json yet")
+class RhymesPc(DaemonTest):
+    """features/rhymes_pc.py with a stand-in rhymes.py: a take that is still on
+    its way is waited for, the CLI's answers and errors reach the phone."""
+
+    plugins = {"phone": True, "rhymes": True}
+
+    async def asyncSetUp(self):
+        self.lib = Path(tempfile.mkdtemp(prefix="pshell-rhymes-pc-"))
+        fake = self.lib / "bin" / "rhymes.py"
+        fake.parent.mkdir()
+        fake.write_text(FAKE_RHYMES)
+        wanted = {"PSHELL_RHYMES_PY": str(fake), "PSHELL_LYRICS_DIR": str(self.lib / "Lyrics"), "PSHELL_RHYMES_WAIT": "3",
+                  "XDG_DATA_HOME": str(self.lib / "data")}
+        saved = {key: os.environ.get(key) for key in wanted}
+        os.environ.update(wanted)
+        try:
+            await super().asyncSetUp()
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    async def asyncTearDown(self):
+        await super().asyncTearDown()
+        shutil.rmtree(self.lib, ignore_errors=True)
+
+    def asked(self):
+        path = self.lib / "bin" / "asked.jsonl"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    async def test_align_waits_for_the_take(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("rhymes-pc", "status")
+        self.assertEqual(answer["data"], {"whisper": False, "root": str(self.lib / "Lyrics")})
+        song = self.lib / "Lyrics" / "song"
+        waiting = asyncio.ensure_future(phone.call("rhymes-pc", "align", {"song": "song", "take": "t1.wav"}))
+        await asyncio.sleep(1)
+        self.assertFalse(waiting.done())
+        (song / "takes").mkdir(parents=True)
+        (song / "takes" / "t1.wav").write_bytes(b"take")
+        (song / "song.json").write_text(json.dumps({"takes": [{"file": "t1.wav", "on": True}]}))
+        answer = await waiting
+        self.assertEqual(answer["data"], {"times": [1.5, None]}, answer)
+        self.assertEqual(self.asked(), [["align", "song", "t1.wav"]])
+        # one that never comes
+        answer = await phone.call("rhymes-pc", "align", {"song": "song", "take": "t2.wav"})
+        self.assertEqual(answer["error"]["code"], "not-here", answer)
+        answer = await phone.call("rhymes-pc", "mixdown", {"song": "song"})
+        self.assertEqual(answer["data"], {"name": "Song.flac", "path": "/l/song/Song.flac"}, answer)
+        for bad in ("../etc", ".", "a/b", ""):
+            answer = await phone.call("rhymes-pc", "align", {"song": bad, "take": "t1.wav"})
+            self.assertEqual(answer["error"]["code"], "bad-args", (bad, answer))
+
+    async def test_daily_and_keep(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("rhymes-pc", "daily")
+        self.assertEqual(answer["data"]["word"], "ghost", answer)
+        answer = await phone.call("rhymes-pc", "keep", {"date": "2026-12-08"})
+        self.assertEqual(answer["data"], {"date": "2026-12-08", "id": "kept"}, answer)
+        answer = await phone.call("rhymes-pc", "keep", {"date": "2000-01-01"})
+        self.assertEqual((answer["error"]["code"], answer["error"]["message"]), ("rhymes", "The day is gone"), answer)
+        answer = await phone.call("rhymes-pc", "keep", {"date": "../x"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+        self.assertEqual(self.asked(), [["daily"], ["keep", "2026-12-08"], ["keep", "2000-01-01"]])
+
+    async def test_only_while_the_plugin_is_on(self):
+        phone = await self.paired_phone()
+        (self.tmp / "state" / "pshell" / "plugins.json").write_text(json.dumps({"watch": False, "phone": True, "rhymes": False}))
+        await asyncio.sleep(1.5)
+        answer = await phone.call("rhymes-pc", "status")
+        self.assertEqual(answer["error"]["code"], "plugin-off", answer)
+
+
+FAKE_GAMES = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "asked.jsonl"), "a") as handle:
+    handle.write(json.dumps(["games"] + args) + "\\n")
+cover = os.path.join(here, "cover.jpg")
+game = {"id": "steam:1", "kind": "steam", "appid": "1", "name": "It Takes Two", "dir": "/g/itt", "exe": "", "tool": "",
+        "art": {"cover": cover}, "coop": ["online"]}
+if args[0] == "list":
+    folder = os.path.join(os.environ["XDG_STATE_HOME"], "pshell", "games")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "phone.json"), "w") as handle:
+        json.dump({"host": "testpc", "records": {"pc:testpc": {"name": "testpc"}, "g:testpc:steam:1": {"name": "It Takes Two"}}}, handle)
+    print(json.dumps({"games": [game], "steam": True}))
+elif args[0] == "launch":
+    if args[1] == "steam:404":
+        print(json.dumps({"error": "No such game"}))
+        sys.exit(1)
+    print(json.dumps({"via": "Steam", "id": args[1], "pads": 1}))
+elif args[0] == "running":
+    print(json.dumps({"running": []}))
+else:
+    print(json.dumps({"kept": args[1]}))
+"""
+
+FAKE_PARTY = """#!/usr/bin/env python3
+import json, os, sys, time
+args = sys.argv[1:]
+here = os.path.dirname(os.path.abspath(__file__))
+def note(entry):
+    with open(os.path.join(here, "asked.jsonl"), "a") as handle:
+        handle.write(json.dumps(entry) + "\\n")
+if args[0] == "watch":
+    pads = [{"id": "aa:bb", "path": "/dev/input/event20", "name": "DualSense", "kind": "playstation"},
+            {"id": "cc:dd", "path": "/dev/input/event21", "name": "Xbox Controller", "kind": "xbox"}]
+    print(json.dumps({"pads": pads}), flush=True)
+    time.sleep(0.3)
+    print(json.dumps({"press": "cc:dd", "button": "a"}), flush=True)
+    for line in sys.stdin:
+        note(["party", "stdin", line.strip()])
+    sys.exit(0)
+note(["party"] + args[:1] + ([json.loads(args[1])] if len(args) > 1 else []))
+if args[0] == "info":
+    print(json.dumps({"exec": "itt.exe", "goldberg": True, "missing": [], "remembered": {"names": {"aa:bb": "Anna"}}}))
+elif args[0] == "launch":
+    print(json.dumps({"started": 4242}))
+elif args[0] == "status":
+    print(json.dumps({"party": None}))
+else:
+    print(json.dumps({"stopping": "x"}))
+"""
+
+
+class GamesPc(DaemonTest):
+    """features/games.py with stand-ins for games.py and party.py: the export,
+    a start (streamed to this phone), the PC's own cover as a blob, the
+    party lobby (a controller joins by its A and by a tap, the plan)."""
+
+    plugins = {"phone": True, "games": True}
+
+    async def asyncSetUp(self):
+        self.lib = Path(tempfile.mkdtemp(prefix="pshell-games-pc-"))
+        (self.lib / "bin").mkdir()
+        (self.lib / "bin" / "games.py").write_text(FAKE_GAMES)
+        (self.lib / "bin" / "party.py").write_text(FAKE_PARTY)
+        (self.lib / "bin" / "cover.jpg").write_bytes(b"jpeg")
+        wanted = {"PSHELL_GAMES_PY": str(self.lib / "bin" / "games.py"), "PSHELL_PARTY_PY": str(self.lib / "bin" / "party.py")}
+        saved = {key: os.environ.get(key) for key in wanted}
+        os.environ.update(wanted)
+        try:
+            await super().asyncSetUp()
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    async def asyncTearDown(self):
+        await super().asyncTearDown()
+        shutil.rmtree(self.lib, ignore_errors=True)
+
+    def asked(self, *kinds):
+        path = self.lib / "bin" / "asked.jsonl"
+        lines = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return [line for line in lines if line[1] not in ("running", "status")]
+
+    async def test_library_launch_and_art(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("games", "library")
+        self.assertEqual(answer["data"]["host"], "testpc", answer)
+        self.assertIn("g:testpc:steam:1", answer["data"]["records"])
+        # a second time the export is fresh: no list
+        await phone.call("games", "library")
+        self.assertEqual([a for a in self.asked() if a[1] == "list"], [["games", "list"]])
+        answer = await phone.call("games", "launch", {"id": "steam:1", "stream": True})
+        self.assertEqual(answer["data"]["via"], "Steam", answer)
+        self.assertIn(["games", "streamed", "steam:1", "one"], self.asked())
+        answer = await phone.call("games", "launch", {"id": "steam:404"})
+        self.assertEqual((answer["error"]["code"], answer["error"]["message"]), ("games", "No such game"), answer)
+        answer = await phone.call("games", "launch", {"id": "../x y"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+        answer = await phone.call("games", "art", {"id": "steam:1", "kind": "cover"})
+        url = answer["data"]["url"]
+        self.assertTrue(url.startswith("/blob/"), answer)
+        status, body = await phone.get(url)
+        self.assertEqual((status, body), (200, b"jpeg"))
+        answer = await phone.call("games", "art", {"id": "steam:1", "kind": "logo"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+
+    async def test_party_lobby(self):
+        phone = await self.paired_phone()
+        await phone.sub("games")
+        answer = await phone.call("games", "party", {"id": "steam:1"})
+        self.assertEqual(answer["data"]["game"], {"id": "steam:1", "name": "It Takes Two"}, answer)
+        # the Xbox pad pressed A at the PC; the DualSense joins by a tap, with the name it had
+        state = await phone.wait_state("games", where=lambda data: data and data["lobby"] and len(data["lobby"]["players"]) == 1)
+        self.assertEqual(state["lobby"]["players"][0]["name"], "Xbox Controller")
+        answer = await phone.call("games", "party-join", {"pad": "aa:bb"})
+        players = answer["data"]["players"]
+        self.assertEqual([p["profile"] for p in players], ["Player 1", "Anna"])
+        self.assertEqual(answer["data"]["layout"], "columns")
+        answer = await phone.call("games", "party-layout")
+        self.assertEqual(answer["data"]["layout"], "rows")
+        answer = await phone.call("games", "party-start")
+        self.assertEqual(answer["data"], {"started": 4242}, answer)
+        plan = next(a[2] for a in self.asked() if a[:2] == ["party", "launch"])
+        self.assertEqual([(p["pad"], p["profile"], p["rect"]) for p in plan["players"]],
+                         [("/dev/input/event21", "Player 1", [0, 0, 1, 0.5]), ("/dev/input/event20", "Anna", [0, 0.5, 1, 0.5])])
+        self.assertEqual((plan["exec"], plan["goldberg"], plan["game"]["dir"]), ("itt.exe", True, "/g/itt"))
+        # started: the lobby is closed
+        await phone.wait_state("games", where=lambda data: data and data["lobby"] is None)
+        answer = await phone.call("games", "party-join", {"pad": "aa:bb"})
+        self.assertEqual(answer["error"]["code"], "no-lobby", answer)
+
+    async def test_only_while_the_plugin_is_on(self):
+        phone = await self.paired_phone()
+        (self.tmp / "state" / "pshell" / "plugins.json").write_text(json.dumps({"watch": False, "phone": True, "games": False}))
+        await asyncio.sleep(1.5)
+        answer = await phone.call("games", "library")
+        self.assertEqual(answer["error"]["code"], "plugin-off", answer)
+
+
+
+FAKE_CLAUDE = """#!/usr/bin/env python3
+import json, os, sys
+given = sys.stdin.read()
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "claude-asked.jsonl"), "a") as handle:
+    handle.write(json.dumps({"argv": sys.argv[1:], "stdin": json.loads(given), "cwd": os.getcwd()}) + "\\n")
+def out(event):
+    print(json.dumps(event), flush=True)
+model = sys.argv[sys.argv.index("--model") + 1]
+out({"type": "system", "subtype": "init", "model": "claude-" + model + "-5-5", "tools": []})
+if "fail" in given:
+    out({"type": "result", "subtype": "error_during_execution", "is_error": True, "result": "Out of usage"})
+    sys.exit(1)
+out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "Hmm."}}})
+for part in ("Hello", " from Claude"):
+    out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": part}}})
+out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Hello from Claude"}]}})
+out({"type": "result", "subtype": "success", "is_error": False, "result": "Hello from Claude"})
+"""
+
+FAKE_CODEX = """#!/usr/bin/env python3
+import json, os, sys
+given = sys.stdin.read()
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "codex-asked.jsonl"), "a") as handle:
+    handle.write(json.dumps({"argv": sys.argv[1:], "stdin": given, "cwd": os.getcwd()}) + "\\n")
+def out(event):
+    print(json.dumps(event), flush=True)
+out({"type": "thread.started", "thread_id": "t"})
+out({"type": "item.completed", "item": {"id": "item_0", "type": "reasoning", "text": "Thinking it over"}})
+out({"type": "item.updated", "item": {"id": "item_1", "type": "agent_message", "text": "Hello"}})
+out({"type": "item.completed", "item": {"id": "item_1", "type": "agent_message", "text": "Hello from Codex"}})
+out({"type": "turn.completed", "usage": {}})
+"""
+
+
+class ChatPc(DaemonTest):
+    """features/chat.py against a stand-in Ollama (tags, ps, show, chat, pull,
+    delete) and stand-ins for the claude and codex CLIs: the models of all
+    three, answers as events, stop, an install with its progress, removing,
+    and the flags that keep the CLIs without tools."""
+
+    plugins = {"phone": True, "chat": True}
+
+    async def asyncSetUp(self):
+        from aiohttp import web
+        self.lib = Path(tempfile.mkdtemp(prefix="pshell-chat-pc-"))
+        (self.lib / "bin").mkdir()
+        for name, text in (("claude", FAKE_CLAUDE), ("codex", FAKE_CODEX)):
+            (self.lib / "bin" / name).write_text(text)
+            (self.lib / "bin" / name).chmod(0o755)
+        codex_home = self.lib / "codex"
+        codex_home.mkdir()
+        (codex_home / "config.toml").write_text('model = "gpt-test"\n[profiles.x]\nmodel = "other"\n')
+        (codex_home / "models_cache.json").write_text(json.dumps({"models": [
+            {"slug": "gpt-test", "display_name": "GPT Test", "visibility": "list"},
+            {"slug": "gpt-hidden", "display_name": "Hidden", "visibility": "hide"}]}))
+        self.chats = []
+        self.deleted = []
+        self.slow = asyncio.Event()
+
+        async def tags(_request):
+            return web.json_response({"models": [
+                {"name": "qwen2.5-coder:14b", "size": 9_000_000_000, "digest": "a", "details": {"parameter_size": "14.8B", "family": "qwen2"}},
+                {"name": "llava:7b", "size": 4_700_000_000, "digest": "b", "details": {"parameter_size": "7B", "families": ["llama", "clip"]}}]})
+
+        async def ps(_request):
+            return web.json_response({"models": [{"name": "qwen2.5-coder:14b"}]})
+
+        async def show(request):
+            body = await request.json()
+            caps = {"qwen2.5-coder:14b": ["completion", "thinking"], "llava:7b": ["completion", "vision"]}[body["model"]]
+            return web.json_response({"capabilities": caps})
+
+        async def chat(request):
+            body = await request.json()
+            self.chats.append(body)
+            if body.get("think") and body["model"] == "llava:7b":
+                return web.json_response({"error": "llava:7b does not support thinking"}, status=400)
+            response = web.StreamResponse()
+            await response.prepare(request)
+            if body["messages"][-1]["content"] == "slow":
+                await response.write(json.dumps({"message": {"content": "Wait"}, "done": False}).encode() + b"\n")
+                await self.slow.wait()
+                return response
+            if body.get("think"):
+                await response.write(json.dumps({"message": {"content": "", "thinking": "Let me see"}, "done": False}).encode() + b"\n")
+            for part in ("Hi", " there"):
+                await response.write(json.dumps({"message": {"content": part}, "done": False}).encode() + b"\n")
+            await response.write(json.dumps({"message": {"content": ""}, "done": True}).encode() + b"\n")
+            return response
+
+        async def pull(request):
+            body = await request.json()
+            response = web.StreamResponse()
+            await response.prepare(request)
+            if body["model"] == "nope:1b":
+                await response.write(b'{"error": "pull model manifest: file does not exist"}\n')
+                return response
+            await response.write(b'{"status": "pulling manifest"}\n')
+            for done in (0, 500, 1000):
+                await response.write(json.dumps({"status": "pulling x", "digest": "sha256:x", "total": 1000, "completed": done}).encode() + b"\n")
+                await asyncio.sleep(0.6)
+            await response.write(b'{"status": "success"}\n')
+            return response
+
+        async def delete(request):
+            body = await request.json()
+            self.deleted.append(body["model"])
+            return web.json_response({}) if body["model"] == "llava:7b" else web.json_response({"error": "not found"}, status=404)
+
+        app = web.Application()
+        app.add_routes([web.get("/api/tags", tags), web.get("/api/ps", ps), web.post("/api/show", show), web.post("/api/chat", chat),
+                        web.post("/api/pull", pull), web.delete("/api/delete", delete)])
+        self.runner = web.AppRunner(app)
+        await self.runner.setup()
+        port = free_port()
+        await web.TCPSite(self.runner, "127.0.0.1", port).start()
+        wanted = {"OLLAMA_HOST": f"http://127.0.0.1:{port}", "PSHELL_CLAUDE": str(self.lib / "bin" / "claude"),
+                  "PSHELL_CODEX": str(self.lib / "bin" / "codex"), "CODEX_HOME": str(codex_home)}
+        saved = {key: os.environ.get(key) for key in wanted}
+        os.environ.update(wanted)
+        try:
+            await super().asyncSetUp()
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    async def asyncTearDown(self):
+        self.slow.set()
+        await super().asyncTearDown()
+        await self.runner.cleanup()
+        shutil.rmtree(self.lib, ignore_errors=True)
+
+    async def answer(self, phone, chat_id, timeout=10):
+        """the events of one answer until its done: (thinking, text, done)"""
+        thinking, text = "", ""
+        while True:
+            event = await asyncio.wait_for(phone.events.get(), timeout)
+            if event["topic"] != "chat" or event["data"].get("id") != chat_id:
+                continue
+            if event["name"] == "thinking":
+                thinking += event["data"]["text"]
+            elif event["name"] == "delta":
+                text += event["data"]["text"]
+            elif event["name"] == "done":
+                return thinking, text, event["data"]
+
+    def asked(self, name):
+        path = self.lib / "bin" / f"{name}-asked.jsonl"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    async def test_models_of_ollama_and_the_clis(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("chat", "models")
+        data = answer["data"]
+        self.assertTrue(data["ollama"], answer)
+        self.assertTrue(data["host"])
+        qwen, llava = data["models"]
+        self.assertEqual((qwen["name"], qwen["loaded"], qwen["thinking"], qwen["vision"]), ("qwen2.5-coder:14b", True, True, False))
+        self.assertEqual((llava["loaded"], llava["vision"]), (False, True))
+        self.assertEqual(data["disk"]["used"], 13_700_000_000)
+        tools = {tool["provider"]: tool for tool in data["tools"]}
+        self.assertEqual([m["id"] for m in tools["claude"]["models"]], ["opus", "sonnet", "haiku"])
+        self.assertEqual(tools["claude"]["label"], "Claude Code")
+        self.assertEqual([(m["id"], m["name"]) for m in tools["codex"]["models"]], [("", "Default model"), ("gpt-test", "GPT Test")])
+        self.assertEqual(data["pulls"], [])
+
+    async def test_ollama_answers_thinks_and_is_short(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("chat", "send", {"id": "chat-1", "model": "qwen2.5-coder:14b", "think": True, "short": True,
+                                                   "messages": [{"role": "user", "content": "Hello?", "images": ["aGk="]}]})
+        self.assertTrue(answer["ok"], answer)
+        thinking, text, done = await self.answer(phone, "chat-1")
+        self.assertEqual((thinking, text, done), ("Let me see", "Hi there", {"id": "chat-1"}))
+        sent = self.chats[-1]
+        self.assertEqual(sent["messages"][0]["role"], "system")
+        self.assertIn("Answer briefly", sent["messages"][0]["content"])
+        self.assertEqual(sent["messages"][1]["images"], ["aGk="])
+        self.assertTrue(sent["think"])
+        # a model that cannot think is asked again without the switch
+        await phone.call("chat", "send", {"id": "chat-2", "model": "llava:7b", "think": True, "messages": [{"role": "user", "content": "Hi"}]})
+        _thinking, text, done = await self.answer(phone, "chat-2")
+        self.assertEqual((text, done), ("Hi there", {"id": "chat-2"}))
+        self.assertNotIn("think", self.chats[-1])
+        # last used is kept
+        models = (await phone.call("chat", "models"))["data"]["models"]
+        self.assertGreater(models[0]["used"], 0)
+
+    async def test_stop(self):
+        phone = await self.paired_phone()
+        await phone.call("chat", "send", {"id": "chat-3", "model": "qwen2.5-coder:14b", "messages": [{"role": "user", "content": "slow"}]})
+        event = await asyncio.wait_for(phone.events.get(), 10)
+        self.assertEqual(event["data"], {"id": "chat-3", "text": "Wait"})
+        await phone.call("chat", "stop", {"id": "chat-3"})
+        _thinking, _text, done = await self.answer(phone, "chat-3")
+        self.assertEqual(done, {"id": "chat-3", "stopped": True})
+
+    async def test_claude_streams_without_tools(self):
+        phone = await self.paired_phone()
+        messages = [{"role": "user", "content": "Name a colour"}, {"role": "assistant", "content": "Blue"},
+                    {"role": "user", "content": "And another?", "images": ["iVBORw0KGgo="]}]
+        await phone.call("chat", "send", {"id": "chat-4", "provider": "claude", "model": "sonnet", "short": True, "messages": messages})
+        thinking, text, done = await self.answer(phone, "chat-4")
+        self.assertEqual((thinking, text, done), ("Hmm.", "Hello from Claude", {"id": "chat-4"}))
+        asked = self.asked("claude")[-1]
+        argv = asked["argv"]
+        self.assertEqual(argv[argv.index("--tools") + 1], "")
+        self.assertEqual(argv[argv.index("--mcp-config") + 1], '{"mcpServers":{}}')
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
+        for flag in ("-p", "--strict-mcp-config", "--safe-mode", "--no-session-persistence", "--disable-slash-commands"):
+            self.assertIn(flag, argv)
+        self.assertNotIn("--dangerously-skip-permissions", argv)
+        self.assertIn("Answer briefly", argv[argv.index("--system-prompt") + 1])
+        content = asked["stdin"]["message"]["content"]
+        self.assertIn("<conversation>", content[0]["text"])
+        self.assertTrue(content[0]["text"].endswith("And another?"))
+        self.assertEqual(content[1]["source"]["media_type"], "image/png")
+        # an empty folder of its own, gone afterwards
+        self.assertIn("ai-run", asked["cwd"])
+        self.assertFalse(os.path.exists(asked["cwd"]))
+        # the alias' model is named after what the CLI said
+        tools = {t["provider"]: t for t in (await phone.call("chat", "models"))["data"]["tools"]}
+        self.assertIn({"id": "sonnet", "name": "Sonnet 5.5"}, tools["claude"]["models"])
+        # an error of the CLI ends the answer with it
+        await phone.call("chat", "send", {"id": "chat-5", "provider": "claude", "model": "opus", "messages": [{"role": "user", "content": "fail"}]})
+        _thinking, _text, done = await self.answer(phone, "chat-5")
+        self.assertEqual(done, {"id": "chat-5", "error": "Out of usage"})
+
+    async def test_codex_read_only_without_its_shell(self):
+        phone = await self.paired_phone()
+        await phone.call("chat", "send", {"id": "chat-6", "provider": "codex", "model": "", "think": True,
+                                          "messages": [{"role": "user", "content": "Hello?"}]})
+        thinking, text, done = await self.answer(phone, "chat-6")
+        self.assertEqual((thinking, text, done), ("Thinking it over", "Hello from Codex", {"id": "chat-6"}))
+        argv = self.asked("codex")[-1]["argv"]
+        self.assertEqual(argv[:2], ["exec", "--json"])
+        self.assertEqual(argv[argv.index("--sandbox") + 1], "read-only")
+        disabled = [argv[i + 1] for i, a in enumerate(argv) if a == "--disable"]
+        for feature in ("shell_tool", "hooks", "plugins", "apps", "computer_use", "browser_use"):
+            self.assertIn(feature, disabled)
+        for flag in ("--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check"):
+            self.assertIn(flag, argv)
+        self.assertIn('approval_policy="never"', argv)
+        self.assertIn('model_reasoning_effort="high"', argv)
+        # the config's model, read here since the config itself is not loaded
+        self.assertEqual(argv[argv.index("-m") + 1], "gpt-test")
+        self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", argv)
+
+    async def test_pull_with_progress_and_remove(self):
+        phone = await self.paired_phone()
+        await phone.call("chat", "pull", {"model": "gemma2:9b"})
+        models = (await phone.call("chat", "models"))["data"]
+        self.assertEqual([p["model"] for p in models["pulls"]], ["gemma2:9b"])
+        seen = []
+        while True:
+            event = await asyncio.wait_for(phone.events.get(), 10)
+            if event["name"] == "pull":
+                seen.append(event["data"])
+            elif event["name"] == "pulled":
+                self.assertEqual(event["data"], {"model": "gemma2:9b"})
+                break
+        self.assertTrue(any(s["total"] == 1000 and s["completed"] == 500 for s in seen), seen)
+        self.assertTrue(any(s["speed"] > 0 for s in seen), seen)
+        self.assertEqual((await phone.call("chat", "models"))["data"]["pulls"], [])
+        await phone.call("chat", "pull", {"model": "nope:1b"})
+        while True:
+            event = await asyncio.wait_for(phone.events.get(), 10)
+            if event["name"] == "pulled":
+                self.assertIn("does not exist", event["data"]["error"])
+                break
+        answer = await phone.call("chat", "remove", {"model": "llava:7b"})
+        self.assertTrue(answer["ok"], answer)
+        answer = await phone.call("chat", "remove", {"model": "gone:1b"})
+        self.assertEqual(answer["error"]["code"], "missing", answer)
+        answer = await phone.call("chat", "remove", {"model": "../x y"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+
+    async def test_bad_requests(self):
+        phone = await self.paired_phone()
+        answer = await phone.call("chat", "send", {"id": "chat-7", "provider": "gpt", "model": "x", "messages": [{"role": "user", "content": "x"}]})
+        self.assertEqual(answer["error"]["code"], "bad-request", answer)
+        answer = await phone.call("chat", "send", {"id": "chat-7", "model": "", "messages": [{"role": "user", "content": "x"}]})
+        self.assertEqual(answer["error"]["code"], "bad-request", answer)
 
 
 if __name__ == "__main__":

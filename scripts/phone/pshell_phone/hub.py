@@ -318,7 +318,22 @@ class Hub:
             if origin is not None and origin.kind not in kinds:
                 raise Refused("not-allowed", f"{topic}.{action}")
             return await function(origin, args)
-        target = self.shell() if owner == "shell" else self.phone(device_id)
+        if owner == "shell":
+            return await self._call_peer(self.shell(), owner, topic, action, args, timeout, origin)
+        if device_id:
+            return await self._call_peer(self.phone(device_id), owner, topic, action, args, timeout, origin)
+        # no phone named: the first that knows the action (one phone may run
+        # several apps on the link, e.g. the base app next to the older app)
+        phones = [peer for peer in self.phones() if not getattr(peer, "watch", False)]
+        for index, target in enumerate(phones):
+            try:
+                return await self._call_peer(target, owner, topic, action, args, timeout, origin)
+            except Refused as refused:
+                if refused.code not in ("unknown-action", "unknown-topic") or index == len(phones) - 1:
+                    raise
+        raise Refused("unreachable", owner)
+
+    async def _call_peer(self, target, owner, topic, action, args, timeout, origin):
         if target is None:
             raise Refused("unreachable", owner)
         call_id = f"h{next(self.ids)}"

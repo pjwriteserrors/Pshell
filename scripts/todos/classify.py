@@ -6,7 +6,9 @@ Nothing leaves the machine.
                                 picked, from the fastest to the best
   classify.py classify REQUEST  {"category": one of the categories, or ""}
 
-REQUEST is JSON (without "model" the fastest installed one is taken):
+REQUEST is JSON (without "model" the default model for other apps of the AI
+Chat app is taken where it runs here – an Ollama model of this PC, or Claude
+Code / Codex through scripts/ai_run.py –, else the fastest installed one):
   {"model", "group", "categories": [names], "title", "description",
    "notes": [{"name", "text"}]}
 
@@ -83,21 +85,41 @@ def task_text(request):
     return "\n\n".join(parts)
 
 
+def shared_default():
+    """scripts/ai_run.py and the AI Chat app's default as it runs here (None when there is none)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    try:
+        import ai_run
+    except ImportError:
+        return None, None
+    return ai_run, ai_run.local_default(ai_run.ollama_installed(HOST) or [])
+
+
 def classify(request):
     categories = [str(name) for name in request.get("categories") or [] if str(name).strip()]
     if not categories:
         return ""
-    model = request.get("model") or (models() or [{}])[0].get("name")
+    messages = [
+        {"role": "system", "content": PROMPT.format(group=request.get("group", ""), categories=", ".join(f"„{name}“" for name in categories), none=NONE)},
+        {"role": "user", "content": task_text(request)},
+    ]
+    model = request.get("model")
+    if not model:
+        runner, chosen = shared_default()
+        if chosen and chosen["provider"] != "ollama":
+            try:
+                said = runner.complete(chosen["provider"], chosen["model"], messages)
+            except runner.Failure as error:
+                raise Failure(str(error))
+            return pick(said, categories)
+        model = chosen["model"] if chosen else (models() or [{}])[0].get("name")
     if not model:
         raise Failure("No model is installed (ollama pull …)")
     schema = {"type": "object", "properties": {"category": {"type": "string", "enum": categories + [NONE]}}, "required": ["category"]}
     body = {
         "model": model, "stream": False, "keep_alive": "5m", "format": schema, "think": False,
         "options": {"temperature": 0},
-        "messages": [
-            {"role": "system", "content": PROMPT.format(group=request.get("group", ""), categories=", ".join(f"„{name}“" for name in categories), none=NONE)},
-            {"role": "user", "content": task_text(request)},
-        ],
+        "messages": messages,
     }
     try:
         said = (json.load(call("/api/chat", body)).get("message") or {}).get("content") or ""
@@ -107,6 +129,10 @@ def classify(request):
             raise
         del body["think"]
         said = (json.load(call("/api/chat", body)).get("message") or {}).get("content") or ""
+    return pick(said, categories)
+
+
+def pick(said, categories):
     said = re.sub(r"<think>.*?(?:</think>|$)", "", said, flags=re.S)
     try:
         found = str(json.loads(said[said.index("{"):said.rindex("}") + 1]).get("category") or "")

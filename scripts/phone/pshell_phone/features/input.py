@@ -10,6 +10,13 @@ Touch frames are binary, to keep JSON off the hot path:
     0x01  count  { slot  down  x:u16  y:u16 } × count      contacts that changed
     0x02  button down                                      0 left, 1 right, 2 middle
     0x03  modifier down                                    0 super, 1 ctrl, 2 alt, 3 shift
+    0x04  dx:i16  dy:i16  wheel:i16  hwheel:i16             relative motion and scrolling
+
+0x04 is for a phone that reads the gestures itself (the Remote app: one
+finger moves, two scroll, taps click through 0x02, the gyroscope as an air
+mouse): the pointer moves on the mouse below the pad, so libinput's mouse
+acceleration applies; the wheels are high resolution (120 a notch, as the
+kernel counts them), the classic notches follow every 120.
 
 A modifier is held on a uinput keyboard for as long as the phone says, so
 Super can be down while a finger drags on the pad (niri moves the window).
@@ -40,6 +47,43 @@ KEYS = {
     *(f"F{n}" for n in range(1, 13)),
 }
 MODIFIERS = {"shift", "ctrl", "alt", "logo", "altgr"}
+
+
+def _hi_res():
+    try:
+        from evdev import ecodes as e
+        return [e.REL_WHEEL_HI_RES, e.REL_HWHEEL_HI_RES]
+    except (ImportError, AttributeError):
+        return []
+
+
+HI_RES = _hi_res()
+
+
+def relative_events(payload, notches):
+    """A 0x04 frame as (REL code name, value) pairs, and the wheels' remainders
+    towards the next classic notch (120 high-resolution units each)."""
+    if len(payload) < 8:
+        return [], notches
+    dx, dy, wheel, hwheel = struct.unpack_from(">hhhh", payload, 0)
+    events = []
+    if dx:
+        events.append(("REL_X", dx))
+    if dy:
+        events.append(("REL_Y", dy))
+    left = list(notches)
+    for index, (value, fine, coarse) in enumerate(((wheel, "REL_WHEEL_HI_RES", "REL_WHEEL"), (hwheel, "REL_HWHEEL_HI_RES", "REL_HWHEEL"))):
+        if not value:
+            continue
+        if HI_RES:
+            events.append((fine, value))
+        # a turn of direction starts counting afresh
+        total = (left[index] if (left[index] >= 0) == (value >= 0) else 0) + value
+        steps = int(total / 120)
+        left[index] = total - steps * 120
+        if steps:
+            events.append((coarse, steps))
+    return events, left
 
 
 class Touchpad:
@@ -80,13 +124,14 @@ class Touchpad:
             input_props=[e.INPUT_PROP_POINTER, e.INPUT_PROP_BUTTONPAD],
         )
         self.mouse = UInput(
-            {e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE], e.EV_REL: [e.REL_X, e.REL_Y, e.REL_WHEEL, e.REL_HWHEEL]},
+            {e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE], e.EV_REL: [e.REL_X, e.REL_Y, e.REL_WHEEL, e.REL_HWHEEL, *HI_RES]},
             name="pshell phone buttons",
             vendor=0x7073,
             product=0x0002,
             bustype=e.BUS_USB,
         )
         self.tracking = [-1] * SLOTS
+        self.notches = [0, 0]
 
     def close(self):
         if self.pad is None:
@@ -133,6 +178,15 @@ class Touchpad:
                 pad.write(e.EV_ABS, e.ABS_X, max(0, min(WIDTH, x)))
                 pad.write(e.EV_ABS, e.ABS_Y, max(0, min(HEIGHT, y)))
         pad.syn()
+
+    def relative(self, payload):
+        if self.mouse is None:
+            return
+        events, self.notches = relative_events(payload, self.notches)
+        for code, value in events:
+            self.mouse.write(self.e.EV_REL, getattr(self.e, code), value)
+        if events:
+            self.mouse.syn()
 
     def button(self, index, down):
         if self.mouse is None:
@@ -261,7 +315,8 @@ def setup(hub, daemon):
             raise Refused("no-uinput", f"/dev/uinput is not writable ({error}); see docs/mobile.md") from None
         touchpad.users.add(peer)
         await publish()
-        return {"width": WIDTH, "height": HEIGHT, "unitsPerMm": UNITS_PER_MM, "slots": SLOTS}
+        # relative: this daemon takes 0x04 (an older one ignores it, the phone then sends contacts)
+        return {"width": WIDTH, "height": HEIGHT, "unitsPerMm": UNITS_PER_MM, "slots": SLOTS, "relative": True}
 
     @hub.action("touchpad", "close", kinds=("phone",))
     async def close_touchpad(peer, _args):
@@ -316,6 +371,11 @@ def setup(hub, daemon):
         if peer in touchpad.users and hub.allowed("touchpad") and len(payload) >= 2:
             touchpad.button(payload[0], bool(payload[1]))
 
+    @hub.on_binary(0x04)
+    async def relative(peer, payload):
+        if peer in touchpad.users and hub.allowed("touchpad"):
+            touchpad.relative(bytes(payload))
+
     # ── keyboard ───────────────────────────────────────────────────────────
     async def wtype(*args):
         if shutil.which("wtype") is None:
@@ -342,7 +402,10 @@ def setup(hub, daemon):
             raise Refused("unknown-key", name)
         # on the uinput keyboard, so it combines with modifiers that are held there
         if open_keyboard() and (keyboard.held or modifiers or name in KEY_CODES):
-            if keyboard.press(name, [MODIFIER_NAMES[m] for m in modifiers if m in MODIFIER_NAMES]):
+            # in line with the text before it: a BackSpace must not overtake a wtype still typing
+            async with typing:
+                pressed = keyboard.press(name, [MODIFIER_NAMES[m] for m in modifiers if m in MODIFIER_NAMES])
+            if pressed:
                 return {}
         command = []
         for modifier in modifiers:

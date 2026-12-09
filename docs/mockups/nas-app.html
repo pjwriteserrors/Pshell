@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS – app (draft)</title>
+<style>
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+/* photos as placeholders: gradients instead of pictures */
+.ph { border-radius: 6px; background: linear-gradient(var(--a, 135deg), var(--c1, #5b4636), var(--c2, #2c2620)); position: relative; overflow: hidden; }
+.ph.v::after { content: "1:24"; position: absolute; right: 5px; bottom: 4px; font-size: 10px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* files */
+.crumbs { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); margin: -4px 4px 12px; white-space: nowrap; overflow: hidden; }
+.crumbs b { color: var(--fg); font-weight: 600; }
+.crumbs .i { font-size: 15px; }
+.strip { display: flex; gap: 10px; margin-bottom: 12px; overflow: hidden; }
+.recent { width: 104px; flex: none; }
+.recent .ph { height: 74px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; color: rgba(255,255,255,.85); }
+.recent .n { font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent .m { font-size: 11px; color: var(--muted); }
+.li .ic.folder { color: var(--primary); background: var(--primary-soft); }
+.li .sz { font-size: 12px; color: var(--muted); }
+.off { color: var(--green); font-size: 15px; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
+.toolbar .sp { flex: 1; }
+
+/* share sheet */
+.gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0; }
+.gal .ph { height: 118px; border-radius: 0; }
+.gal .ph.sel::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--primary); }
+.dest { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.dest .li { padding: 9px 10px; background: var(--surface-2); border-radius: 16px; }
+.dest .li.on { background: var(--primary-soft); }
+.dest .li.on .t1 { color: var(--primary); }
+.dest .li .ic { width: 36px; height: 36px; border-radius: 12px; font-size: 19px; background: var(--surface-3); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.thumbs { display: flex; gap: 6px; margin: 2px 0 14px; }
+.thumbs .ph { width: 46px; height: 46px; border-radius: 12px; }
+.thumbs .more { width: 46px; height: 46px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* photos */
+.seg2 { display: flex; gap: 8px; margin-bottom: 12px; overflow: hidden; }
+.mem { height: 150px; border-radius: 26px; margin-bottom: 14px; position: relative; overflow: hidden; }
+.mem .ph { position: absolute; inset: 0; border-radius: 0; }
+.mem .tx { position: absolute; left: 16px; bottom: 14px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.mem .tx b { display: block; font-size: 18px; }
+.mem .tx span { font-size: 12.5px; opacity: .9; }
+.month-l { font-size: 13px; font-weight: 600; margin: 8px 4px 8px; display: flex; justify-content: space-between; }
+.month-l span { color: var(--muted); font-weight: 400; font-size: 12px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.grid4 .ph { aspect-ratio: 1; border-radius: 4px; }
+.up-dot { position: absolute; right: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center; font-size: 11px; color: #fff; }
+
+/* video */
+.player { background: #000; }
+.player .status { color: #fff; }
+.vid { height: 236px; margin-top: 10px; position: relative; background: linear-gradient(135deg, #1d3442, #0b1116 60%, #3b2a20); }
+.vid .sub { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000; }
+.vid .sub span { background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 6px; }
+.vid .skip { position: absolute; right: 12px; bottom: 50px; height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.9); color: #000; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.vid .skip .i { font-size: 16px; }
+.vinfo { padding: 16px 18px 0; color: #eee; }
+.vinfo h3 { font-size: 18px; }
+.vinfo .m { font-size: 12.5px; color: #aaa; margin-top: 4px; }
+.seek { margin: 18px 18px 6px; height: 4px; border-radius: 2px; background: #333; position: relative; }
+.seek b { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; background: var(--primary); border-radius: 2px; }
+.seek b::after { content: ""; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); }
+.seek .intro { position: absolute; left: 2%; width: 4%; top: 0; bottom: 0; background: rgba(255,255,255,.35); }
+.times { display: flex; justify-content: space-between; font-size: 11.5px; color: #999; margin: 0 18px; }
+.ctrl { display: flex; justify-content: center; align-items: center; gap: 34px; margin: 22px 0; color: #fff; }
+.ctrl .i { font-size: 30px; }
+.ctrl .play { width: 66px; height: 66px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center; }
+.ctrl .play .i { font-size: 34px; }
+.vacts { display: flex; justify-content: space-around; padding: 0 12px; }
+.vacts div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: #aaa; }
+.vacts .i { width: 50px; height: 42px; border-radius: 14px; background: #1b1b1b; display: grid; place-items: center; font-size: 20px; color: #fff; }
+.vacts .on .i { background: var(--primary-soft); color: var(--primary); }
+
+/* pdf */
+.page { background: #f4efe9; border-radius: 10px; height: 330px; padding: 22px 20px; color: #2a2420; font-size: 9.5px; line-height: 1.6; position: relative; overflow: hidden; }
+.page h4 { font-size: 13px; margin-bottom: 8px; }
+.page p { margin-bottom: 8px; }
+.page mark { background: rgba(255,198,113,.6); color: inherit; padding: 0 1px; }
+.page .sig { position: absolute; right: 22px; bottom: 26px; font-family: cursive; font-size: 20px; color: #1f3f8f; transform: rotate(-6deg); }
+.page .line { position: absolute; right: 18px; bottom: 22px; width: 120px; border-top: 1px solid #9a8f86; }
+.pbar { display: flex; justify-content: space-between; align-items: center; margin: 10px 2px; font-size: 12.5px; color: var(--muted); }
+.answer { background: var(--surface); border-radius: 22px; padding: 14px; font-size: 13px; line-height: 1.45; }
+.answer .q { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.answer .q .i { font-size: 15px; color: var(--blue); }
+.ptools { display: flex; gap: 8px; margin-top: 12px; }
+.ptools .chip { height: 34px; }
+
+/* activity */
+.prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.prog .bar { flex: 1; }
+.prog span { font-size: 11.5px; color: var(--muted); width: 38px; text-align: right; }
+.task-ic { color: var(--blue); }
+
+/* storage */
+.disk { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; margin: 14px 0 10px; }
+.disk b { display: block; height: 100%; }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 12.5px; }
+.legend div { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.legend b { margin-left: auto; font-weight: 600; }
+.big-num { font-size: 30px; font-weight: 700; letter-spacing: -.8px; }
+.big-num span { font-size: 14px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+
+/* widgets */
+.w .phw { position: absolute; inset: 0; border-radius: 26px; }
+.w .phw-t { position: absolute; left: 14px; bottom: 12px; color: #fff; font-size: 12.5px; text-shadow: 0 1px 5px rgba(0,0,0,.7); }
+.w .phw-t b { display: block; font-size: 15px; }
+.w .files-w div { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 8px; }
+.w .files-w .i { font-size: 16px; color: var(--muted); }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>NAS</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Files ───────────── -->
+<div>
+<div class="cap">Files</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Files</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+
+		<div class="label" style="margin-top:0">Recent</div>
+		<div class="strip">
+			<div class="recent"><div class="ph" style="--c1:#7a2f2f;--c2:#2a1414"><i class="i" data-i="file_pdf_box"></i></div><div class="n">Rechnung_1124.pdf</div><div class="m">Today</div></div>
+			<div class="recent"><div class="ph" style="--c1:#25465a;--c2:#0e1a22"><i class="i" data-i="play"></i></div><div class="n">Severance S02E04</div><div class="m">38 % watched</div></div>
+			<div class="recent"><div class="ph" style="--c1:#506a3a;--c2:#1d2716"><i class="i" data-i="image_outline"></i></div><div class="n">IMG_4410.jpg</div><div class="m">Yesterday</div></div>
+		</div>
+
+		<div class="crumbs"><i class="i" data-i="nas"></i>NAS<i class="i" data-i="chevron_right"></i><b>Documents</b></div>
+		<div class="card tight">
+			<div class="li"><div class="ic folder"><i class="i" data-i="folder_star_outline"></i></div><div class="tx"><div class="t1">Steuern</div><div class="t2">42 items</div></div><i class="i off" data-i="arrow_collapse_down"></i></div>
+			<div class="li"><div class="ic folder"><i class="i" data-i="folder_outline"></i></div><div class="tx"><div class="t1">Verträge</div><div class="t2">18 items</div></div></div>
+			<div class="li"><div class="ic folder"><i class="i" data-i="folder_outline"></i></div><div class="tx"><div class="t1">Kunden</div><div class="t2">7 folders</div></div></div>
+			<div class="li"><div class="ic" style="color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="tx"><div class="t1">Mietvertrag.pdf</div><div class="t2">2.4 MB · Mar 3</div></div><i class="i" data-i="link_variant" style="color:var(--blue);font-size:16px"></i></div>
+			<div class="li"><div class="ic" style="color:var(--blue)"><i class="i" data-i="file_document_outline"></i></div><div class="tx"><div class="t1">Notizen Umzug.md</div><div class="t2">4 KB · Nov 28</div></div></div>
+			<div class="li"><div class="ic" style="color:var(--amber)"><i class="i" data-i="image_outline"></i></div><div class="tx"><div class="t1">Ausweis_scan.jpg</div><div class="t2">1.1 MB · Jan 12</div></div></div>
+		</div>
+	</div>
+	<div class="fab" style="bottom:88px"><i class="i" data-i="upload"></i>Upload</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="folder_outline"></i></span>Files</div>
+		<div><span class="pill"><i class="i" data-i="image_multiple_outline"></i></span>Photos</div>
+		<div><span class="pill"><i class="i" data-i="progress_upload"></i></span>Activity</div>
+		<div><span class="pill"><i class="i" data-i="harddisk"></i></span>Storage</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Share to NAS ───────────── -->
+<div>
+<div class="cap">Share to NAS (from the gallery)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="padding:0;opacity:.45">
+		<div class="gal">
+			<div class="ph sel" style="--c1:#6b5a3a;--c2:#2a2216"></div><div class="ph sel" style="--c1:#3a5a6b;--c2:#16222a"></div><div class="ph sel" style="--c1:#5b3a6b;--c2:#22162a"></div>
+			<div class="ph" style="--c1:#3a6b4a;--c2:#162a1d"></div><div class="ph sel" style="--c1:#6b3a3a;--c2:#2a1616"></div><div class="ph" style="--c1:#6b6a3a;--c2:#2a2916"></div>
+		</div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>Save 14 photos</h3>
+		<div class="thumbs" style="margin-top:12px">
+			<div class="ph" style="--c1:#6b5a3a;--c2:#2a2216"></div><div class="ph" style="--c1:#3a5a6b;--c2:#16222a"></div><div class="ph" style="--c1:#5b3a6b;--c2:#22162a"></div><div class="ph" style="--c1:#6b3a3a;--c2:#2a1616"></div><div class="more">+10</div>
+		</div>
+		<div class="dest">
+			<div class="li on"><div class="ic"><i class="i" data-i="history"></i></div><div class="tx"><div class="t1">Photos / 2026 / 12</div><div class="t2">Last used</div></div><i class="i" data-i="check" style="color:var(--primary);font-size:20px"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="folder_star_outline"></i></div><div class="tx"><div class="t1">Shared / Familie</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="folder_star_outline"></i></div><div class="tx"><div class="t1">Documents / Scans</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="file_tree_outline"></i></div><div class="tx"><div class="t1">Browse…</div></div><i class="i end" data-i="chevron_right"></i></div>
+		</div>
+		<div class="opts">
+			<span class="chip on"><i class="i" data-i="calendar_month"></i>By date</span>
+			<span class="chip"><i class="i" data-i="pencil_outline"></i>Rename</span>
+			<span class="chip"><i class="i" data-i="delete_outline"></i>Delete originals</span>
+			<span class="chip"><i class="i" data-i="folder_plus_outline"></i>New folder</span>
+		</div>
+		<div class="acts">
+			<button class="btn primary" style="flex:1;height:52px;font-size:15px"><i class="i" data-i="cloud_upload_outline"></i>Save · 86 MB</button>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Photos ───────────── -->
+<div>
+<div class="cap">Photos</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="search"><i class="i" data-i="image_search_outline"></i>Dog on the beach, Anna, Hamburg…</div>
+		<div class="seg2"><span class="chip on">All</span><span class="chip"><i class="i" data-i="face_man_outline"></i>People</span><span class="chip"><i class="i" data-i="map_outline"></i>Places</span><span class="chip">Albums</span><span class="chip">Videos</span></div>
+		<div class="mem">
+			<div class="ph" style="--c1:#c98a4a;--c2:#3b2614;--a:160deg"></div>
+			<div class="tx"><b>A year ago</b><span>Dec 8, 2025 · Lisbon · 23 photos</span></div>
+		</div>
+		<div class="month-l">December 2026<span><i class="i" data-i="cloud_upload_outline" style="color:var(--green)"></i> all saved</span></div>
+		<div class="grid4">
+			<div class="ph" style="--c1:#6b5a3a;--c2:#2a2216"></div><div class="ph v" style="--c1:#3a5a6b;--c2:#16222a"></div><div class="ph" style="--c1:#5b3a6b;--c2:#22162a"></div><div class="ph" style="--c1:#6b3a3a;--c2:#2a1616"></div>
+			<div class="ph" style="--c1:#3a6b4a;--c2:#162a1d"></div><div class="ph" style="--c1:#6b6a3a;--c2:#2a2916"></div><div class="ph" style="--c1:#4a4a6b;--c2:#1a1a2a"></div><div class="ph" style="--c1:#6b4a3a;--c2:#2a1d16"><span class="up-dot"><i class="i" data-i="arrow_up_bold"></i></span></div>
+		</div>
+		<div class="month-l">November 2026<span>212</span></div>
+		<div class="grid4">
+			<div class="ph" style="--c1:#3a4a6b;--c2:#16192a"></div><div class="ph" style="--c1:#6b3a5a;--c2:#2a1622"></div><div class="ph v" style="--c1:#4a6b3a;--c2:#1d2a16"></div><div class="ph" style="--c1:#6b5a4a;--c2:#2a221d"></div>
+			<div class="ph" style="--c1:#5a6b3a;--c2:#222a16"></div><div class="ph" style="--c1:#3a6b6b;--c2:#162a2a"></div><div class="ph" style="--c1:#6b3a3a;--c2:#2a1616"></div><div class="ph" style="--c1:#5a3a6b;--c2:#22162a"></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="folder_outline"></i></span>Files</div>
+		<div class="on"><span class="pill"><i class="i" data-i="image_multiple_outline"></i></span>Photos</div>
+		<div><span class="pill"><i class="i" data-i="progress_upload"></i></span>Activity</div>
+		<div><span class="pill"><i class="i" data-i="harddisk"></i></span>Storage</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Video ───────────── -->
+<div>
+<div class="cap">Viewer · video</div>
+<div class="phone"><div class="screen player">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="vid">
+		<div class="skip"><i class="i" data-i="skip_next"></i>Skip intro</div>
+		<div class="sub"><span>Ich glaube nicht, dass das Zufall war.</span></div>
+	</div>
+	<div class="vinfo"><h3>Severance · S02E04</h3><div class="m">Woe's Hollow · 1080p · German subtitles (Whisper)</div></div>
+	<div class="seek"><span class="intro"></span><b></b></div>
+	<div class="times"><span>18:52</span><span>−30:11</span></div>
+	<div class="ctrl"><i class="i" data-i="rewind_10"></i><span class="play"><i class="i" data-i="pause"></i></span><i class="i" data-i="fast_forward_10"></i></div>
+	<div class="vacts">
+		<div class="on"><span class="i" data-i="subtitles_outline"></span>Subtitles</div>
+		<div><span class="i" data-i="picture_in_picture_bottom_right"></span>Picture</div>
+		<div><span class="i" data-i="monitor"></span>On PC</div>
+		<div><span class="i" data-i="arrow_collapse_down"></span>Offline</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. PDF ───────────── -->
+<div>
+<div class="cap">Viewer · PDF</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:8px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><b style="font-size:15px">Mietvertrag.pdf</b><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="page">
+			<h4>§ 4 Miete und Nebenkosten</h4>
+			<p>Die monatliche Grundmiete beträgt <mark>1.180,00 EUR</mark>. Daneben trägt der Mieter die Betriebskosten im Sinne der Betriebskostenverordnung als Vorauszahlung in Höhe von 210,00 EUR.</p>
+			<p>Die Miete ist monatlich im Voraus, spätestens am dritten Werktag des Monats, auf das Konto des Vermieters zu zahlen.</p>
+			<h4>§ 5 Kündigung</h4>
+			<p>Die <mark>Kündigungsfrist beträgt drei Monate</mark> zum Monatsende. Die Kündigung bedarf der Schriftform.</p>
+			<span class="line"></span><span class="sig">L. Jung</span>
+		</div>
+		<div class="pbar"><span>Page 3 / 9</span><span><i class="i" data-i="draw_pen"></i> 2 marks</span></div>
+		<div class="answer">
+			<div class="q"><i class="i" data-i="robot_outline"></i>How long is the notice period? · iseeu</div>
+			Three months to the end of a month, in writing (§ 5, page 3).
+		</div>
+		<div class="ptools">
+			<span class="chip"><i class="i" data-i="creation"></i>Ask</span>
+			<span class="chip"><i class="i" data-i="text_box_search_outline"></i>Summary</span>
+			<span class="chip"><i class="i" data-i="signature_freehand"></i>Sign</span>
+			<span class="chip"><i class="i" data-i="volume_high"></i>Read</span>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Activity ───────────── -->
+<div>
+<div class="cap">Activity</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Activity</h2></div>
+		<div class="label" style="margin-top:0">Uploads</div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="color:var(--primary)"><i class="i" data-i="cloud_upload_outline"></i></div><div class="tx"><div class="t1">14 photos → Photos / 2026 / 12</div><div class="prog"><span class="bar"><b style="width:64%"></b></span><span>9 / 14</span></div></div><i class="i end" data-i="pause"></i></div>
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="image_multiple_outline"></i></div><div class="tx"><div class="t1">Camera backup</div><div class="t2">Up to date · 2 min ago</div></div></div>
+		</div>
+		<div class="label">Tasks</div>
+		<div class="card tight">
+			<div class="li"><div class="ic task-ic"><i class="i" data-i="subtitles_outline"></i></div><div class="tx"><div class="t1">Subtitles · S02E05</div><div class="t2">iseeu · Whisper</div><div class="prog"><span class="bar"><b style="width:31%;background:var(--blue)"></b></span><span>31 %</span></div></div></div>
+			<div class="li"><div class="ic task-ic"><i class="i" data-i="auto_fix"></i></div><div class="tx"><div class="t1">Upscale · IMG_3982.jpg</div><div class="t2">Waiting for iseeu</div></div><i class="i end" data-i="close"></i></div>
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="progress_check"></i></div><div class="tx"><div class="t1">Faces · 212 new photos</div><div class="t2">Done · 9:12</div></div></div>
+		</div>
+		<div class="label">Backups</div>
+		<div class="card tight">
+			<div class="li"><div class="ic"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="t1">iseeu</div><div class="t2"><span class="dot"></span>Today 3:00 · 1.2 GB</div></div><button class="btn tonal" style="height:32px;font-size:12.5px;padding:0 12px">Now</button></div>
+			<div class="li"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="tx"><div class="t1">cogi</div><div class="t2"><span class="dot warn"></span>4 days ago</div></div><button class="btn tonal" style="height:32px;font-size:12.5px;padding:0 12px">Now</button></div>
+			<div class="li"><div class="ic"><i class="i" data-i="cellphone"></i></div><div class="tx"><div class="t1">PJ's A55</div><div class="t2"><span class="dot"></span>Photos · Signal · 2 min ago</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="folder_outline"></i></span>Files</div>
+		<div><span class="pill"><i class="i" data-i="image_multiple_outline"></i></span>Photos</div>
+		<div class="on"><span class="pill"><i class="i" data-i="progress_upload"></i></span>Activity</div>
+		<div><span class="pill"><i class="i" data-i="harddisk"></i></span>Storage</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Storage ───────────── -->
+<div>
+<div class="cap">Storage</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Storage</h2></div>
+		<div class="card">
+			<div class="big-num">2.71 TB <span>of 4 TB</span></div>
+			<div class="disk">
+				<b style="width:34%;background:var(--blue)"></b><b style="width:18%;background:var(--pink)"></b><b style="width:9%;background:var(--amber)"></b><b style="width:6%;background:var(--green)"></b><b style="width:1%;background:var(--muted)"></b>
+			</div>
+			<div class="legend">
+				<div><i style="background:var(--blue)"></i>Videos<b>1.36 TB</b></div>
+				<div><i style="background:var(--pink)"></i>Photos<b>720 GB</b></div>
+				<div><i style="background:var(--amber)"></i>Backups<b>360 GB</b></div>
+				<div><i style="background:var(--green)"></i>Music<b>240 GB</b></div>
+			</div>
+		</div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="color:var(--amber)"><i class="i" data-i="content_copy"></i></div><div class="tx"><div class="t1">Duplicates</div><div class="t2">318 files · 41 GB</div></div><i class="i end" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic" style="color:var(--blue)"><i class="i" data-i="link_variant"></i></div><div class="tx"><div class="t1">Shared links</div><div class="t2">3 active · 1 upload link</div></div><i class="i end" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="arrow_collapse_down"></i></div><div class="tx"><div class="t1">Offline on this phone</div><div class="t2">12 files · 3.4 GB</div></div><i class="i end" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="delete_outline"></i></div><div class="tx"><div class="t1">Trash</div><div class="t2">58 files · 6.2 GB</div></div><i class="i end" data-i="chevron_right"></i></div>
+		</div>
+		<div class="label">Largest folders</div>
+		<div class="card tight">
+			<div class="li"><div class="ic folder"><i class="i" data-i="folder_outline"></i></div><div class="tx"><div class="t1">Videos / Serien</div><div class="prog"><span class="bar"><b style="width:72%"></b></span><span>980 GB</span></div></div></div>
+			<div class="li"><div class="ic folder"><i class="i" data-i="folder_outline"></i></div><div class="tx"><div class="t1">Photos</div><div class="prog"><span class="bar"><b style="width:52%"></b></span><span>720 GB</span></div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="folder_outline"></i></span>Files</div>
+		<div><span class="pill"><i class="i" data-i="image_multiple_outline"></i></span>Photos</div>
+		<div><span class="pill"><i class="i" data-i="progress_upload"></i></span>Activity</div>
+		<div class="on"><span class="pill"><i class="i" data-i="harddisk"></i></span>Storage</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · a year ago, upload, storage, recent files</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">9:41</div>
+		<div class="date">Tuesday, December 8</div>
+		<div class="wgrid">
+			<div class="w s22" style="padding:0">
+				<div class="ph phw" style="--c1:#c98a4a;--c2:#3b2614;--a:160deg"></div>
+				<div class="phw-t"><b>A year ago</b>Lisbon</div>
+			</div>
+			<div class="w s21">
+				<div class="wt"><i class="i" data-i="cloud_upload_outline"></i>Uploading</div>
+				<div style="font-size:13.5px;font-weight:600;margin:7px 0 8px">9 of 14 photos</div>
+				<div class="bar"><b style="width:64%"></b></div>
+			</div>
+			<div class="w s21">
+				<div class="wt"><i class="i" data-i="harddisk"></i>NAS</div>
+				<div class="big" style="font-size:22px">68 % <span style="font-size:12.5px;color:var(--muted);font-weight:400">1.29 TB free</span></div>
+			</div>
+			<div class="w s42">
+				<div class="wt"><i class="i" data-i="history"></i>Recent files</div>
+				<div class="files-w">
+					<div><i class="i" data-i="file_pdf_box"></i>Rechnung_1124.pdf<span style="flex:1"></span><span style="color:var(--muted);font-size:11.5px">Today</span></div>
+					<div><i class="i" data-i="file_video_outline"></i>Severance S02E04<span style="flex:1"></span><span style="color:var(--muted);font-size:11.5px">38 %</span></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"folder": "f024b", "folder_outline": "f0256", "folder_star_outline": "f0b9f", "folder_plus_outline": "f0b9d", "image_outline": "f0976", "image_multiple_outline": "f02ef", "file_pdf_box": "f0226", "file_video_outline": "f0e2c", "file_music_outline": "f0e2a", "file_document_outline": "f09ee", "star_outline": "f04d2", "star": "f04ce", "share_variant_outline": "f1514", "link_variant": "f0339", "upload": "f0552", "cloud_upload_outline": "f0b7e", "delete_outline": "f09e7", "content_copy": "f018f", "harddisk": "f02ca", "backup_restore": "f006f", "play": "f040a", "pause": "f03e4", "subtitles_outline": "f0a17", "picture_in_picture_bottom_right": "f0e57", "skip_next": "f04ad", "skip_forward": "f04ac", "fast_forward_10": "f0d71", "rewind_10": "f0d2a", "face_man_outline": "f0b96", "image_search_outline": "f0978", "map_outline": "f0982", "map_marker_outline": "f07d9", "calendar_month": "f0e17", "sort_calendar_descending": "f1548", "calendar_blank_outline": "f0b66", "pencil_outline": "f0cb6", "chevron_left": "f0141", "chevron_right": "f0142", "chevron_down": "f0140", "dots_vertical": "f01d9", "magnify": "f0349", "check": "f012c", "close": "f0156", "plus": "f0415", "wifi": "f05a9", "nas": "f08f3", "monitor": "f0379", "laptop": "f0322", "cellphone": "f011c", "history": "f02da", "robot_outline": "f167a", "text_box_search_outline": "f0eaf", "volume_high": "f057e", "arrow_up_bold": "f0737", "arrow_expand_all": "f004c", "fullscreen": "f0293", "file_tree_outline": "f13d2", "view_grid_outline": "f11d9", "format_list_bulleted": "f0279", "sort": "f04ba", "download_outline": "f0b8f", "account_multiple_outline": "f000f", "lock_outline": "f0341", "image_filter_hdr": "f02f5", "arrow_collapse_down": "f0792", "sync": "f04e6", "music": "f075a", "apps": "f003b", "message_text_outline": "f036a", "cellphone_link": "f0121", "calendar_today": "f00f6", "gesture_tap": "f0741", "shield_check_outline": "f0cc8", "progress_upload": "f0998", "progress_check": "f0995", "auto_fix": "f0068", "draw_pen": "f19b9", "signature_freehand": "f0dfc", "creation": "f0674", "magnify_plus_outline": "f06ed", "brightness_6": "f00df", "timer_sand": "f051f"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

@@ -819,8 +819,9 @@ Singleton {
 				return { name: note.name, text };
 			});
 			aiRunner.key = task.key;
+			// nothing picked: classify.py takes the AI Chat app's default model, else the fastest
 			aiRunner.command = ["python3", `${Paths.scripts}/todos/classify.py`, "classify", JSON.stringify({
-				model: root.aiModel,
+				model: root.aiModels.some(model => model.name === root.aiPicked) ? root.aiPicked : "",
 				group: task.group,
 				categories: group.categories,
 				title: task.text,

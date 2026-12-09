@@ -391,9 +391,9 @@ Singleton {
 		Popups.withFocusedScreen(screen => Popups.open("watches", screen));
 	}
 
-	// people for a gift: the address book's names and birthdays
+	// people for a gift: the address book's names and birthdays (uid: core links the gift to the contact)
 	function people() {
-		return Contacts.list.filter(c => c.name).map(c => ({ name: String(c.name), birthday: String(c.birthday || "") })).sort((a, b) => a.name.localeCompare(b.name));
+		return Contacts.list.filter(c => c.name).map(c => ({ uid: String(c.uid || ""), name: String(c.name), birthday: String(c.birthday || "") })).sort((a, b) => a.name.localeCompare(b.name));
 	}
 
 	// ── events ─────────────────────────────────────────────────────────────

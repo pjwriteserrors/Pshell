@@ -16,8 +16,6 @@ import qs.style.widgets
 Item {
 	id: root
 
-	onImplicitHeightChanged: if (root.implicitHeight > 1500) console.warn("DBG-MSG tall", root.message.id, "h", root.implicitHeight, "inner", inner.width, "words", words.width, words.height, words.contentHeight)
-
 	required property var message
 	property var previous: null
 	// a group: who wrote stands above what they wrote
@@ -58,6 +56,10 @@ Item {
 	property bool reacting: false
 	// plays as soon as its file is here
 	property bool awaited: false
+	// Wrapped text only once the bubble is made: before that its width passes through 0 and
+	// the width of the name, and the text laid out there stays a frame thousands of pixels
+	// tall – the list threw the bubble away and made it again without end.
+	property bool made: false
 
 	signal reply
 	signal forward
@@ -141,6 +143,7 @@ Item {
 	}
 
 	implicitHeight: column.implicitHeight
+	Component.onCompleted: root.made = true
 	z: hover.hovered || toolsHover.hovered ? 2 : 0
 
 	ParallelAnimation {
@@ -758,7 +761,7 @@ Item {
 							Layout.fillWidth: true
 							Layout.preferredWidth: inner.width
 							Layout.preferredHeight: heard.contentHeight
-							text: root.message.transcript ?? ""
+							text: root.made ? (root.message.transcript ?? "") : ""
 							tone: Theme.textMuted
 							wrapMode: Text.Wrap
 							font.pixelSize: Theme.size.small
@@ -999,7 +1002,7 @@ Item {
 							readOnly: true
 							selectByMouse: true
 							textFormat: TextEdit.RichText
-							text: root.message.html.replace(/<a /g, `<a style="color:${Messages.accent}" `)
+							text: !root.made ? "" : root.message.html.replace(/<a /g, `<a style="color:${Messages.accent}" `)
 							color: Theme.text
 							selectionColor: Qt.alpha(Messages.accent, 0.4)
 							selectedTextColor: Theme.text

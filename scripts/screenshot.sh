@@ -25,7 +25,7 @@
 #   scroll-drop <tag>            drop the frames of an abandoned scroll capture
 set -u
 
-dir="${XDG_RUNTIME_DIR:-/tmp}/qs-screenshot"
+dir="${PSHELL_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/qs-screenshot"
 mkdir -p "$dir"
 chmod 700 "$dir" 2>/dev/null
 

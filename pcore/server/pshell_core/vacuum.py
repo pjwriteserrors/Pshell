@@ -263,7 +263,7 @@ def clean(value, depth=0):
 
 
 async def call(request):
-    need(request, "admin")
+    need(request, "home")
     home, node, vacuum, entities = node_vacuum(request)
     data = await body(request)
     service = str(data.get("service") or "")

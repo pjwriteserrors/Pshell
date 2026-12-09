@@ -13,6 +13,13 @@ import Quickshell.Io
 //
 // Nothing is asked of Ollama and the chats are not read until a chat view
 // is first opened (wake()).
+//
+// Models named claude/<alias> and codex/<model|default> are Claude Code and
+// Codex, run without tools by scripts/ai_run.py (docs/chat-app.md): the
+// shared default model of the AI Chat app may be one (AiActions). The chats
+// are synced with the phone and the other PCs (collection `chats`): the file
+// is watched, and what another device changed comes in, except the chat that
+// is answering here.
 Singleton {
 	id: root
 
@@ -109,6 +116,8 @@ Singleton {
 	property string aiPrimarySelectionMode: ""
 	property string aiLastPrimarySelectionContent: ""
 	property string aiRequestPayload: ""
+	// what this service last wrote to the state file: a change that is not it came from elsewhere
+	property string aiSavedText: ""
 	readonly property int activeChatIndex: root.findChatIndex(root.activeChatId)
 	readonly property var activeChat: root.aiTemporaryChatEnabled
 		? root.aiTemporaryChat
@@ -432,6 +441,52 @@ Singleton {
 		}
 		return -1;
 	}
+	function isCliModel(name) {
+		return /^(claude|codex)\//.test(String(name || ""));
+	}
+	function normalizeChat(candidate) {
+		if (!candidate || !candidate.id || !Array.isArray(candidate.messages)) return null;
+		const messages = candidate.messages.map(message => Object.assign({}, message, {
+			streaming: false,
+			thinking: Boolean(candidate.thinkingEnabled) ? String(message.thinking || "") : "",
+			attachments: root.messageAttachments(message).map(attachment => Object.assign({}, attachment, {
+				data: "",
+				status: attachment.kind === "image"
+					? "unavailable"
+					: (String(attachment.content || "") !== "" ? "ready" : "unavailable")
+			}))
+		}));
+		if (
+			messages.length > 0
+			&& messages[messages.length - 1].role === "assistant"
+			&& String(messages[messages.length - 1].content || "") === ""
+		) {
+			messages.pop();
+		}
+		return Object.assign({}, candidate, {
+			messages
+		});
+	}
+	// the file changed elsewhere (the sync): its chats, but the one answering here stays ours
+	function mergeExternalState(raw) {
+		let parsed;
+		try {
+			parsed = JSON.parse(raw);
+		} catch (error) {
+			return;
+		}
+		const answering = root.aiStreaming && !root.aiStreamingTemporary ? root.aiStreamingChatId : "";
+		const own = answering !== "" ? root.aiChats.find(chat => String(chat?.id || "") === answering) : null;
+		const chats = [];
+		for (const candidate of (Array.isArray(parsed?.chats) ? parsed.chats : [])) {
+			const chat = String(candidate?.id || "") === answering && own ? own : root.normalizeChat(candidate);
+			if (chat) chats.push(chat);
+		}
+		if (own && !chats.includes(own)) chats.unshift(own);
+		root.aiChats = chats.slice(0, 100);
+		if (root.activeChatId !== "" && root.findChatIndex(root.activeChatId) < 0) root.activeChatId = "";
+		root.messagesReplaced();
+	}
 	function parseAiState(raw) {
 		try {
 			const parsed = JSON.parse(raw);
@@ -441,27 +496,8 @@ Singleton {
 			root.aiThinkingExpandedMap = ({});
 			const chats = [];
 			for (const candidate of (Array.isArray(parsed?.chats) ? parsed.chats : [])) {
-				if (!candidate || !candidate.id || !Array.isArray(candidate.messages)) continue;
-				const messages = candidate.messages.map(message => Object.assign({}, message, {
-					streaming: false,
-					thinking: Boolean(candidate.thinkingEnabled) ? String(message.thinking || "") : "",
-					attachments: root.messageAttachments(message).map(attachment => Object.assign({}, attachment, {
-						data: "",
-						status: attachment.kind === "image"
-							? "unavailable"
-							: (String(attachment.content || "") !== "" ? "ready" : "unavailable")
-					}))
-				}));
-				if (
-					messages.length > 0
-					&& messages[messages.length - 1].role === "assistant"
-					&& String(messages[messages.length - 1].content || "") === ""
-				) {
-					messages.pop();
-				}
-				chats.push(Object.assign({}, candidate, {
-					messages
-				}));
+				const chat = root.normalizeChat(candidate);
+				if (chat) chats.push(chat);
 			}
 			root.aiChats = chats.slice(0, 100);
 		} catch (error) {
@@ -477,13 +513,14 @@ Singleton {
 	}
 	function saveAiState() {
 		if (!root.aiStateLoaded) return;
-		aiStateFile.setText(JSON.stringify({
+		root.aiSavedText = JSON.stringify({
 			version: 1,
 			selectedModel: root.selectedAiModel,
 			thinkingEnabled: root.aiThinkingEnabled,
 			shortResponseEnabled: root.aiShortResponseEnabled,
 			chats: root.aiChats.slice(0, 100).map(root.stateChat)
-		}, null, 2));
+		}, null, 2);
+		aiStateFile.setText(root.aiSavedText);
 	}
 	function ensureSelectedAiModel() {
 		if (root.aiModels.length === 0) {
@@ -492,7 +529,7 @@ Singleton {
 			return;
 		}
 		const exists = root.aiModels.some(model => String(model.name || model.model || "") === root.selectedAiModel);
-		if (exists) return;
+		if (exists || root.isCliModel(root.selectedAiModel)) return;
 		root.selectedAiModel = String(root.aiModels[0].name || root.aiModels[0].model || "");
 		root.saveAiState();
 	}
@@ -660,9 +697,10 @@ Singleton {
 		}
 	}
 	function refreshAiModelInfo() {
-		if (root.selectedAiModel === "") {
+		if (root.selectedAiModel === "" || root.isCliModel(root.selectedAiModel)) {
 			root.aiModelInfo = ({});
-			root.aiModelCapabilities = [];
+			// Claude and Codex see pictures and think when asked
+			root.aiModelCapabilities = root.isCliModel(root.selectedAiModel) ? ["completion", "vision", "thinking"] : [];
 			root.aiModelContextWindow = 0;
 			return;
 		}
@@ -915,6 +953,10 @@ Singleton {
 
 		root.aiRequestPayload = JSON.stringify(payload);
 		aiChatProcess.stdinEnabled = true;
+		if (root.isCliModel(requestModel)) {
+			aiChatProcess.exec(["python3", `${Paths.scripts}/ai_run.py`, "ollama-chat"]);
+			return;
+		}
 		aiChatProcess.exec([
 			"curl",
 			"-sS",
@@ -932,6 +974,7 @@ Singleton {
 		const modelName = String(root.aiStreamingModel || root.activeChat?.model || root.selectedAiModel || "");
 		root.finishAiStream("", true);
 		aiChatProcess.running = false;
+		if (root.isCliModel(modelName)) return;
 		root.aiPendingUnloadModel = modelName;
 		aiUnloadTimer.restart();
 	}
@@ -1270,7 +1313,13 @@ Singleton {
 		id: aiStateFile
 		path: root.awake ? root.aiStateFilePath : ""
 		printErrors: false
-		onLoaded: root.parseAiState(text())
+		watchChanges: true
+		onFileChanged: reload()
+		onLoaded: {
+			const raw = text();
+			if (!root.aiStateLoaded) root.parseAiState(raw);
+			else if (raw !== root.aiSavedText) root.mergeExternalState(raw);
+		}
 		onLoadFailed: {
 			root.aiStateLoaded = true;
 			root.ensureSelectedAiModel();

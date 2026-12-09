@@ -81,7 +81,7 @@ Drawer {
 		entries: [{ value: "", label: "Nobody", icon: "close" }].concat(Watches.people().map(p => ({ value: p.name, label: p.name, detail: p.birthday ? p.birthday.slice(-5).split("-").reverse().join(".") + "." : "", icon: "account_outline" })))
 		onPicked: value => {
 			const person = Watches.people().find(p => p.name === value);
-			Watches.update(root.forId, { for: person ? { name: person.name, birthday: person.birthday } : null });
+			Watches.update(root.forId, { for: person ? Object.assign({ name: person.name, birthday: person.birthday }, person.uid ? { contact: person.uid } : {}) : null });
 		}
 	}
 

@@ -982,6 +982,20 @@ Scope {
 		}
 	}
 
+	// pcore sync of notes and todos (Sync.qml): `sync status`, `sync restart`
+	IpcHandler {
+		target: "sync"
+		enabled: Sync.enabled
+
+		function status(): string {
+			return JSON.stringify(Object.assign({ enabled: Sync.enabled, collections: Sync.collections, installing: Sync.installing }, { daemon: Sync.status }));
+		}
+		function restart(): void {
+			Sync.stop();
+			Sync.wake();
+		}
+	}
+
 	// every HID device and who looks after it
 	IpcHandler {
 		target: "devices"
@@ -2177,7 +2191,12 @@ Scope {
 
 		// scripts/agent_hook.py: state is "busy" or "idle"
 		function report(window: int, state: string, agent: string): void {
-			Agents.report(window, state, agent);
+			Agents.report(window, state, agent, "");
+		}
+
+		// scripts/agent_hook.py: the agent waits for an answer to this question
+		function wait(window: int, agent: string, question: string): void {
+			Agents.report(window, "waiting", agent, question);
 		}
 	}
 

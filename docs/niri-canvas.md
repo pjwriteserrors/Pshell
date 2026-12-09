@@ -579,7 +579,17 @@ Gebaut und getestet nur gedrosselt (`systemd-run --user --scope -p MemoryMax=6G`
   eine neue ID; eine Workspace-Wischgeste auf der Canvas konnte die
   Workspace-Liste verbiegen (jetzt gesperrt); Karten verdeckten den
   Spotlight (sie dunkeln jetzt selbst ab). Offen: `Mod`+MMB kam nicht an
-  (Maus ohne mittlere Taste?), Fenster ziehen unter 100 % (heute: Kamera).
+  (Maus ohne mittlere Taste?).
+- **Maus auf der Canvas (2026-12-08, simuliert):** `src/tests/canvas_input.rs`
+  im Fork schickt Tasten, Knöpfe und Zeigerpositionen über ein falsches
+  Eingabe-Backend durch niris echten Eingabeweg, mit echten Wayland-
+  Testfenstern; `CANVAS_SIM_CONFIG=<config.kdl>` nimmt eine echte Config.
+  Behoben: ein Klick auf ein Fenster (mit oder ohne `Mod`) fuhr die Kamera
+  hin, beim Ziehen glitt sie deshalb weg; das Ablegen ging über „Zeile
+  zeigen“ und verschob Kamera und Fokus; `Mod`+Rechts-Ziehen (Größe) ging
+  unter 100 % gar nicht, jetzt bei jedem Zoom und die Kante folgt dem
+  Zeiger; `Mod`+Doppelklick auf ein Fenster holt es in die Bildmitte (Zoom
+  bleibt).
 - **Abweichung Phase 4:** kein App-Icon auf Karten (niri hat keine
   Icon-Theme-Suche), Karte = App-Farbe aus der App-ID; Parallax mit einer
   Ebene statt drei; Umbenennen per `Mod`+Doppelklick braucht einen Dialog in
@@ -588,9 +598,11 @@ Gebaut und getestet nur gedrosselt (`systemd-run --user --scope -p MemoryMax=6G`
   automatisch), Gruppe gemeinsam verschieben.
 - **Noch offen aus Phase 2:** versetzter Start der Fenster (Stagger) und ein
   Übergang, bei dem jedes Fenster seine Größe animiert statt sie zu tauschen.
-- **Abweichung:** Unter 100 % bekommen Fenster keine Eingaben, ein Klick
-  aktiviert nur (wie in der Übersicht). Skalierte Eingaben (`interact_min`
-  0.5) bräuchten Umrechnungen in Smithay; das kommt später, falls nötig.
+- **Abweichung:** Unter 100 % bekommt der Inhalt der Fenster keine
+  Eingaben, ein Klick aktiviert nur (wie in der Übersicht); Ziehen und
+  Größe ändern mit `Mod` gehen bei jedem Zoom. Skalierte Eingaben in den
+  Inhalt (`interact_min` 0.5) bräuchten Umrechnungen in Smithay; das kommt
+  später, falls nötig.
 
 ## Offene Fragen
 

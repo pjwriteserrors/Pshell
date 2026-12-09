@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-"""The pictures of the day of Bing, NASA (APOD), Wallhaven, MoeWalls and
-MotionBGs.
+"""The pictures of the day of Bing, NASA (APOD), Wikimedia Commons,
+Wallhaven, MoeWalls and MotionBGs.
 
 Every source's picture is kept in ~/.local/state/quickshell-theme/daily with
 its preview and its wallust colours, so the theme picker shows them at once:
@@ -46,11 +46,16 @@ from pathlib import Path
 
 USER_AGENT = "quickshell-wallpaper-of-the-day/1.0"
 SELECTION_VERSION = 9
-PROVIDERS = ("bing", "apod", "wallhaven", "moewalls", "motionbgs")
+PROVIDERS = ("bing", "apod", "commons", "wallhaven", "moewalls", "motionbgs")
 # Providers whose pick can change during the day and is rechecked on every run.
-CHANGING_PROVIDERS = ("bing", "apod")
+CHANGING_PROVIDERS = ("bing", "apod", "commons")
 APOD_FEED = "https://science.nasa.gov/feed/apod-basic/"
 APOD_NS = "{https://science.nasa.gov/apod/}"
+COMMONS_FEED = "https://api.wikimedia.org/feed/v1/wikipedia/en/featured/"
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+# Commons' pictures are often far bigger than any screen; its thumbnail of
+# this width is asked for instead (a smaller one is taken as it is)
+COMMONS_WIDTH = 3840
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 BING_MARKETS = ("de-DE", "en-GB", "en-US", "en-CA", "en-IN", "fr-FR", "ja-JP", "zh-CN")
 WALLHAVEN_PREFERENCES = ("fantasy landscape", "landscape", "minimal", "minimalistic")
@@ -306,6 +311,59 @@ def apod_candidate() -> dict[str, object]:
             "candidate_id": published.strftime("%Y-%m-%d"),
         }
     raise RuntimeError("NASA's feed has no picture")
+
+
+def commons_candidate() -> dict[str, object]:
+    # Commons' picture of the day changes at midnight UTC; a day whose
+    # picture is a video, a sound or an animation is passed over for the one before
+    today = datetime.now(timezone.utc).date()
+    for back in range(7):
+        day = today - timedelta(days=back)
+        try:
+            data = get_json(COMMONS_FEED + day.strftime("%Y/%m/%d"))
+        except Exception:
+            if back == 0:
+                continue
+            raise
+        image = data.get("image") if isinstance(data, dict) else None
+        if not isinstance(image, dict) or not image.get("title"):
+            continue
+        query = urllib.parse.urlencode({
+            "action": "query", "format": "json", "formatversion": "2", "prop": "imageinfo",
+            "iiprop": "url|size|mime", "iiurlwidth": str(COMMONS_WIDTH), "titles": image["title"],
+        })
+        pages = get_json(f"{COMMONS_API}?{query}").get("query", {}).get("pages", [])
+        info = ((pages[0].get("imageinfo") or [{}])[0]) if pages else {}
+        mime = str(info.get("mime") or "")
+        if not mime.startswith("image/") or mime == "image/gif":
+            continue
+        original = str(info.get("url") or "")
+        native = Path(urllib.parse.urlparse(original).path).suffix.lower() in IMAGE_SUFFIXES
+        if native and int(info.get("width") or 0) <= COMMONS_WIDTH:
+            url = original
+        else:
+            url = str(info.get("thumburl") or "")
+        if not url:
+            continue
+        description = plain_text((image.get("description") or {}).get("text"))
+        caption = plain_text((image.get("structured") or {}).get("captions", {}).get("en"))
+        name = re.sub(r"\.[A-Za-z0-9]+$", "", str(image["title"]).removeprefix("File:"))
+        artist = plain_text((image.get("artist") or {}).get("text"))
+        licence = str((image.get("license") or {}).get("type") or "")
+        return {
+            "provider": "commons",
+            "title": caption or description or name,
+            "headline": caption or name,
+            "image_title": name,
+            "credit": " · ".join(part for part in (artist, licence) if part),
+            "description": lead(description) if description != caption else "",
+            "date_label": f"{day:%B} {day.day}, {day.year}",
+            "source_url": str(image.get("file_page") or info.get("descriptionurl") or "https://commons.wikimedia.org/"),
+            "download_url": url,
+            "views": None,
+            "candidate_id": day.isoformat(),
+        }
+    raise RuntimeError("Wikimedia Commons has no picture of the day")
 
 
 def load_history() -> dict[str, list[dict[str, str]]]:
@@ -631,6 +689,8 @@ def resolve(provider: str) -> dict[str, object]:
         return bing_candidate()
     if provider == "apod":
         return apod_candidate()
+    if provider == "commons":
+        return commons_candidate()
     if provider == "wallhaven":
         return wallhaven_candidate()
     if provider == "motionbgs":

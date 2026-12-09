@@ -94,7 +94,9 @@ Item {
 		anchors.fill: parent
 		visible: root.pictures.length > 0
 		clip: true
-		model: root.pictures
+		// built only while shown: a hidden grid would reload every picture
+		// with each new screenshot
+		model: root.active ? root.pictures : []
 		cellWidth: Math.floor(width / root.columns)
 		cellHeight: Math.round(grid.cellWidth * 0.78)
 		currentIndex: root.currentIndex
@@ -143,6 +145,7 @@ Item {
 					cache: false
 					fillMode: Image.PreserveAspectCrop
 					smooth: true
+					onStatusChanged: if (status === Image.Error) Viewer.forgetRecent(cell.modelData)
 				}
 
 				StyledText {

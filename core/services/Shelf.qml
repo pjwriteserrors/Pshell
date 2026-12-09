@@ -47,6 +47,9 @@ Singleton {
 	property string seriesShelf: ""
 	property bool shakeAccess: true
 	property bool loaded: false
+	// what this shell last wrote to shelf.json: a change that is not that came
+	// from elsewhere (pcore sync, scripts/sync)
+	property string written: ""
 
 	readonly property var watchDirs: {
 		const configured = Host.profile.shelf?.watch;
@@ -624,13 +627,16 @@ Singleton {
 		id: saveDelay
 
 		interval: 800
-		onTriggered: store.setText(JSON.stringify({
-			shelves: root.shelves,
-			recent: root.recent,
-			shake: root.shake,
-			openOnNew: root.openOnNew,
-			collectShots: root.collectShots
-		}))
+		onTriggered: {
+			root.written = JSON.stringify({
+				shelves: root.shelves,
+				recent: root.recent,
+				shake: root.shake,
+				openOnNew: root.openOnNew,
+				collectShots: root.collectShots
+			});
+			store.setText(root.written);
+		}
 	}
 
 	FileView {
@@ -639,7 +645,15 @@ Singleton {
 		path: Paths.stateFile("shelf.json")
 		blockLoading: true
 		printErrors: false
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
+			const raw = String(text() || "");
+			if (root.loaded) {
+				if (raw === root.written) return;
+				root.takeSynced(raw);
+				return;
+			}
 			try {
 				const data = JSON.parse(String(text() || "{}"));
 				root.shelves = Array.isArray(data.shelves) ? data.shelves : [];
@@ -650,6 +664,7 @@ Singleton {
 			} catch (error) {}
 			root.loaded = true;
 			root.prune();
+			root.placeStrays();
 			// files may have moved while the shell was away; links from before
 			// there were previews get theirs
 			for (const shelf of root.shelves) {
@@ -659,6 +674,43 @@ Singleton {
 			}
 		}
 		onLoadFailed: root.loaded = true
+	}
+
+	// shelf.json as another device left it (scripts/sync): the shelves and
+	// their things; a shelf new here gets a place on the focused screen
+	function takeSynced(raw) {
+		try {
+			const data = JSON.parse(raw || "{}");
+			root.shelves = Array.isArray(data.shelves) ? data.shelves : [];
+			root.recent = Array.isArray(data.recent) ? data.recent : [];
+		} catch (error) {
+			return;
+		}
+		root.placeStrays();
+		for (const shelf of root.shelves)
+			root.previewLinks(shelf.id, shelf.items.filter(item => item.kind === "link" && item.preview === undefined));
+	}
+
+	function placeStrays() {
+		const names = Quickshell.screens.map(screen => String(screen.name));
+		const strays = root.shelves.filter(shelf => !names.includes(String(shelf.output ?? "")));
+		if (strays.length === 0) return;
+		Popups.withFocusedScreen(screen => {
+			const width = screen?.width ?? 1920;
+			const height = screen?.height ?? 1080;
+			let count = root.shelves.filter(s => s.output === String(screen?.name ?? "")).length;
+			root.shelves = root.shelves.map(shelf => {
+				if (names.includes(String(shelf.output ?? ""))) return shelf;
+				const placed = Object.assign({}, shelf, {
+					output: String(screen?.name ?? ""),
+					x: width - 300 - 24 - count * 28,
+					y: Math.round(height / 2 - 160 + count * 28)
+				});
+				count += 1;
+				return placed;
+			});
+			root.save();
+		});
 	}
 
 	// stash files that no shelf (open or recent) points at any more

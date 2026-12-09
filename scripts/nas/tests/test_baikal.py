@@ -111,8 +111,8 @@ class Baikal(unittest.TestCase):
         self.assertEqual((todo["title"], todo["status"], todo["priority"], todo["category"], todo["etag"]), ("Milch, Brot", "COMPLETED", 3, "Einkauf", '"e1"'))
 
     def test_vcard(self):
-        card = baikal.parse_vcard("BEGIN:VCARD\r\nN:Muster;Anna;;;\r\nitem1.TEL;TYPE=CELL:+49 170 123-4567\r\nEMAIL:A@B.org\r\nBDAY:--0314\r\nEND:VCARD")
-        self.assertEqual(card, {"name": "Anna Muster", "phones": ["+491701234567"], "emails": ["a@b.org"], "birthday": "03-14"})
+        card = baikal.parse_vcard("BEGIN:VCARD\r\nUID:u-1\r\nN:Muster;Anna;;;\r\nitem1.TEL;TYPE=CELL:+49 170 123-4567\r\nEMAIL:A@B.org\r\nBDAY:--0314\r\nEND:VCARD")
+        self.assertEqual(card, {"uid": "u-1", "name": "Anna Muster", "phones": ["+491701234567"], "emails": ["a@b.org"], "birthday": "03-14"})
 
     @unittest.skipIf(len(LIVE) != 3, "no throwaway Baikal")
     def test_live_round_trip(self):

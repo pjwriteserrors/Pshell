@@ -252,6 +252,13 @@ class Index:
             return node
         return finish(root)
 
+    def kinds(self, path="/"):
+        """Bytes and files per kind (image, video, audio, …) below a folder, from the index."""
+        prefix = clean(path).rstrip("/") + "/"
+        rows = self.db.all("SELECT kind, SUM(size) AS size, COUNT(*) AS n FROM files WHERE dir=0 AND path LIKE ? "
+                           "GROUP BY kind", prefix + "%")
+        return {row["kind"] or "other": {"size": row["size"] or 0, "count": row["n"]} for row in rows}
+
     def dupes(self, mode="exact", limit=500):
         groups = []
         if mode == "similar":

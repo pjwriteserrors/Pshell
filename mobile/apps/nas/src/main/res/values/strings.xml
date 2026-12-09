@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">NAS</string>
+	<string name="saving">Saving to the NAS</string>
+	<string name="widget_year_ago">A year ago</string>
+	<string name="widget_upload">Upload</string>
+	<string name="widget_storage">Storage</string>
+	<string name="widget_recent">Recent files</string>
+</resources>

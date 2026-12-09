@@ -195,6 +195,39 @@ def alarms(lines, begin, end):
     return out
 
 
+def people(lines, begin, end):
+    """the VEVENT's ATTENDEEs and ORGANIZER → ([{name, email, status}], {name, email} or None)"""
+    attendees, organizer = [], None
+    for i in own_properties(lines, begin, end):
+        name, params, value = split(lines[i])
+        if name not in ("ATTENDEE", "ORGANIZER"):
+            continue
+        email = re.sub(r"^mailto:", "", value.strip(), flags=re.I)
+        who = {"name": unescape(params.get("CN", "")).strip(), "email": email}
+        if name == "ORGANIZER":
+            organizer = organizer or who
+        elif email or who["name"]:
+            attendees.append(dict(who, status=params.get("PARTSTAT", "NEEDS-ACTION").lower()))
+    return attendees, organizer
+
+
+def stamps(lines, indexes, name, zone):
+    """the values of every `name` line (EXDATE, RDATE; comma lists) as wall times"""
+    out = []
+    for i in indexes:
+        key, params, value = split(lines[i])
+        if key != name:
+            continue
+        for part in value.split(","):
+            if part.strip():
+                try:
+                    when, all_day = parse_time(part.strip(), params, zone)
+                except ValueError:
+                    continue
+                out.append(when.isoformat() if all_day else when.strftime("%Y-%m-%dT%H:%M"))
+    return out
+
+
 def describe(text, zone):
     """The series of an event as the editor shows it."""
     lines = unfold(text)
@@ -227,6 +260,7 @@ def describe(text, zone):
                 if minutes >= 0 and reminder is None:
                     reminder = int(minutes)
     alarm_count = len(alarms(lines, begin, end))
+    attendees, organizer = people(lines, begin, end)
 
     def show(value):
         return value.isoformat() if all_day else value.strftime("%Y-%m-%dT%H:%M")
@@ -243,6 +277,8 @@ def describe(text, zone):
         # minutes before the start; -1 none; null: alarms the editor cannot show
         "reminder": -1 if alarm_count == 0 else (reminder if alarm_count == 1 else None),
         "overrides": overrides,
+        "attendees": attendees,
+        "organizer": organizer,
     }
 
 
@@ -277,6 +313,35 @@ def checked(req):
     return title, all_day, start, end, repeat, reminder
 
 
+RULE = re.compile(r"FREQ=(?:SECONDLY|MINUTELY|HOURLY|DAILY|WEEKLY|MONTHLY|YEARLY)(?:;[A-Z]+=[A-Za-z0-9,+:-]+)*")
+
+
+def rule_of(req):
+    """`rrule` (an RRULE value as a phone's calendar keeps it) → None not given, "" none, else the rule"""
+    if req.get("rrule") is None:
+        return None
+    rule = str(req["rrule"]).strip().removeprefix("RRULE:")
+    rule = ";".join(part for part in rule.split(";") if part)
+    if rule and not RULE.fullmatch(rule):
+        raise Failed("Not a repeat rule")
+    return rule
+
+
+def exdate_lines(req, all_day, start, zone):
+    """`exdates` (wall times or days of left-out repetitions) → EXDATE lines; None when not given"""
+    if req.get("exdates") is None:
+        return None
+    out = []
+    for value in list(req["exdates"])[:500]:
+        when = wall(value)
+        if all_day:
+            when = when.date() if isinstance(when, dt.datetime) else when
+        elif not isinstance(when, dt.datetime):
+            when = dt.datetime.combine(when, start.time())
+        out.append(time_lines("EXDATE", when, zone))
+    return out
+
+
 def alarm_block(minutes):
     trigger = "-PT0M" if minutes == 0 else (f"-P{minutes // 1440}D" if minutes % 1440 == 0 else f"-PT{minutes}M")
     return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", f"TRIGGER:{trigger}", "END:VALARM"]
@@ -293,8 +358,12 @@ def build(req, zone, now):
         event.append(f"LOCATION:{escape(req['location'])}")
     if req.get("notes"):
         event.append(f"DESCRIPTION:{escape(req['notes'])}")
-    if repeat in REPEATS:
+    rule = rule_of(req)
+    if rule:
+        event.append(f"RRULE:{rule}")
+    elif rule is None and repeat in REPEATS:
         event.append(f"RRULE:FREQ={REPEATS[repeat]}")
+    event += exdate_lines(req, all_day, start, zone) or []
     if reminder is not None and reminder >= 0:
         event += alarm_block(reminder)
     event.append("END:VEVENT")
@@ -308,6 +377,7 @@ def build(req, zone, now):
 def edit(text, req, zone, now):
     """The event's text with the editor's fields put into its series."""
     title, all_day, start, end, repeat, reminder = checked(req)
+    rule, excluded = rule_of(req), exdate_lines(req, all_day, start, zone)
     lines = unfold(text.rstrip("\r\n"))
     begin, stop, _ = master_range(lines)
     keep = []
@@ -322,7 +392,9 @@ def edit(text, req, zone, now):
             continue
         if name in ("SUMMARY", "LOCATION", "DESCRIPTION", "DTSTART", "DTEND", "DURATION", "DTSTAMP", "LAST-MODIFIED"):
             continue
-        if name == "RRULE" and repeat not in (None, "custom"):
+        if name == "RRULE" and (rule is not None or repeat not in (None, "custom")):
+            continue
+        if name == "EXDATE" and excluded is not None:
             continue
         keep.append(lines[i])
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
@@ -332,8 +404,11 @@ def edit(text, req, zone, now):
         event.append(f"LOCATION:{escape(req['location'])}")
     if req.get("notes"):
         event.append(f"DESCRIPTION:{escape(req['notes'])}")
-    if repeat in REPEATS:
+    if rule:
+        event.append(f"RRULE:{rule}")
+    elif rule is None and repeat in REPEATS:
         event.append(f"RRULE:FREQ={REPEATS[repeat]}")
+    event += excluded or []
     blocks = alarms(lines, begin, stop)
     if reminder is None:
         for a, b in blocks:
@@ -378,6 +453,8 @@ def expanded(text, zone):
                     if minutes >= 0:
                         reminder = int(minutes)
 
+        attendees, organizer = people(lines, begin, end)
+
         def show(value):
             return value.isoformat() if all_day else value.strftime("%Y-%m-%dT%H:%M")
 
@@ -393,5 +470,69 @@ def expanded(text, zone):
             "reminder": reminder,
             "cancelled": fields.get("STATUS", ({}, ""))[1].upper() == "CANCELLED",
             "recurring": "RECURRENCE-ID" in fields or "RRULE" in fields,
+            "attendees": attendees,
+            "organizer": organizer,
         })
     return out
+
+
+def objects(text, zone):
+    """one calendar object as a phone's calendar keeps it: the series (or the
+    single event) with its RRULE and EXDATEs, and its changed repetitions →
+    {uid, title, start, end, allDay, location, notes, reminder, cancelled,
+    attendees, organizer, rrule, exdates, overrides: [{recurrence, …}]}; None
+    without a VEVENT"""
+    lines = unfold(text)
+    master, overrides = None, []
+    for begin, end in components(lines):
+        own = own_properties(lines, begin, end)
+        fields = {}
+        for i in own:
+            name, params, value = split(lines[i])
+            fields.setdefault(name, (params, value))
+        if "DTSTART" not in fields:
+            continue
+        start, all_day = parse_time(fields["DTSTART"][1], fields["DTSTART"][0], zone)
+        if "DTEND" in fields:
+            stop, _ = parse_time(fields["DTEND"][1], fields["DTEND"][0], zone)
+        elif "DURATION" in fields:
+            stop = start + parse_duration(fields["DURATION"][1])
+        else:
+            stop = start + dt.timedelta(days=1) if all_day else start
+        reminder = -1
+        for a, b in alarms(lines, begin, end):
+            for line in lines[a + 1:b]:
+                name, params, value = split(line)
+                if name == "TRIGGER" and reminder < 0 and params.get("VALUE", "").upper() != "DATE-TIME" and params.get("RELATED", "START").upper() == "START":
+                    minutes = -parse_duration(value).total_seconds() / 60
+                    if minutes >= 0:
+                        reminder = int(minutes)
+        attendees, organizer = people(lines, begin, end)
+
+        def show(value, day=all_day):
+            return value.isoformat() if day else value.strftime("%Y-%m-%dT%H:%M")
+
+        item = {
+            "uid": fields.get("UID", ({}, ""))[1],
+            "title": unescape(fields.get("SUMMARY", ({}, ""))[1]),
+            "start": show(start),
+            "end": show(stop),
+            "allDay": all_day,
+            "location": unescape(fields.get("LOCATION", ({}, ""))[1]),
+            "notes": unescape(fields.get("DESCRIPTION", ({}, ""))[1])[:4000],
+            "reminder": reminder,
+            "cancelled": fields.get("STATUS", ({}, ""))[1].upper() == "CANCELLED",
+            "attendees": attendees,
+            "organizer": organizer,
+        }
+        if "RECURRENCE-ID" in fields:
+            params, value = fields["RECURRENCE-ID"]
+            when, day = parse_time(value, params, zone)
+            overrides.append(dict(item, recurrence=show(when, day)))
+        elif master is None:
+            master = dict(item, rrule=fields.get("RRULE", ({}, ""))[1], exdates=stamps(lines, own, "EXDATE", zone))
+    if master is None:
+        return None
+    master["overrides"] = overrides
+    return master
+

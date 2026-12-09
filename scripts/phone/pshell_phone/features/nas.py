@@ -180,6 +180,25 @@ class Feature:
                 raise Refused("failed", (err or out).decode(errors="replace").strip()[:300] or "The shell could not open it")
             return {}
 
+        @hub.action("nas", "backup", kinds=("phone", "shell", "cli"))
+        async def backup_now(_peer, args):
+            """This PC's backup now (`nas.py call backupnow`); `set` limits it to one backup set."""
+            script = nas_script()
+            if not script:
+                raise Refused("unavailable", "No NAS client on this PC")
+            request = {"set": str(args["set"])} if args.get("set") else {}
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, str(script), "call", "backupnow", json.dumps(request),
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            try:
+                out, err = await asyncio.wait_for(process.communicate(), 30)
+            except asyncio.TimeoutError:
+                process.kill()
+                raise Refused("timeout", "The NAS client did not answer") from None
+            if process.returncode != 0:
+                raise Refused("failed", (err or out).decode(errors="replace").strip()[:300] or "The backup did not start")
+            return {}
+
         @hub.action("nas", "tokens", kinds=("shell", "cli"))
         async def tokens(_peer, _args):
             """Which devices got a token from here (without the tokens)."""

@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 80px; }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+
+/* scenes row */
+.scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 6px; }
+.scn { background: var(--surface); border-radius: 20px; padding: 12px 4px 10px; text-align: center; font-size: 11.5px; font-weight: 600; }
+.scn .i { display: block; font-size: 24px; margin-bottom: 4px; }
+.scn.on { background: var(--primary-soft); color: var(--primary); }
+
+/* light rows */
+.lt { background: var(--surface); border-radius: 22px; padding: 12px 12px 12px 12px; margin-bottom: 8px; }
+.lt .r { display: flex; align-items: center; gap: 12px; }
+.lt .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; flex: none; color: #111; }
+.lt .ic.offc { background: var(--surface-2); color: var(--faint); }
+.lt .tx { flex: 1; min-width: 0; }
+.lt .t1 { font-size: 15px; font-weight: 600; }
+.lt .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.slider { height: 34px; border-radius: 12px; background: var(--surface-2); margin-top: 10px; position: relative; overflow: hidden; }
+.slider b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 12px; background: var(--fill, var(--primary)); opacity: .9; }
+.slider span { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #111; }
+.slider .i { font-size: 16px; }
+.leds { height: 8px; border-radius: 4px; margin-top: 8px; }
+
+/* strip */
+.preview { height: 110px; border-radius: 26px; margin-bottom: 12px; position: relative; overflow: hidden; background: #0c0a09; }
+.preview .glow { position: absolute; left: 14px; right: 14px; top: 46px; height: 14px; border-radius: 7px; filter: blur(0); }
+.preview .halo { position: absolute; left: 0; right: 0; top: 20px; height: 70px; filter: blur(26px); opacity: .7; }
+.preview .tag { position: absolute; left: 14px; bottom: 10px; font-size: 11.5px; color: #fff; opacity: .85; display: flex; gap: 6px; align-items: center; }
+.preview .tag b { font-weight: 700; }
+.cols { display: flex; gap: 10px; align-items: center; margin: 4px 0 2px; }
+.cols .c { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; }
+.cols .c.on { border-color: var(--fg); }
+.cols .add { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; color: var(--muted); }
+.cols .sep { width: 1px; height: 28px; background: var(--line); margin: 0 2px; }
+.fx { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.kv { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.kv .bar { flex: 1; }
+.kv b { color: var(--fg); width: 30px; text-align: right; font-weight: 600; }
+.fol { display: flex; align-items: center; gap: 12px; padding: 9px 4px; font-size: 14px; }
+.fol .i { font-size: 20px; width: 24px; text-align: center; color: var(--muted); }
+.fol .tx { flex: 1; }
+.fol .tx span { display: block; font-size: 11.5px; color: var(--muted); }
+.fol.act .i { color: var(--primary); }
+
+/* effect sheet */
+.pal { height: 10px; border-radius: 5px; width: 74px; flex: none; }
+.li.on { background: var(--primary-soft); }
+.li.on .t1 { color: var(--primary); }
+
+/* pc rgb */
+.pcsw { display: flex; gap: 8px; margin-bottom: 12px; }
+.pcsw .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.mode { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 12px; padding: 3px; margin-top: 10px; }
+.mode span { text-align: center; font-size: 12px; font-weight: 600; padding: 7px 0; border-radius: 10px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.mode span .i { font-size: 14px; }
+.mode span.on { background: var(--surface-3); color: var(--fg); }
+.swatch { display: flex; gap: 3px; margin-top: 8px; }
+.swatch i { flex: 1; height: 6px; border-radius: 3px; display: block; }
+
+/* scene editor */
+.trig { display: flex; align-items: center; gap: 12px; padding: 10px 4px; font-size: 14px; }
+.trig .i { font-size: 20px; color: var(--muted); width: 24px; text-align: center; }
+.trig .tx { flex: 1; }
+.trig .v { font-size: 13px; color: var(--muted); }
+.inc { display: flex; align-items: center; gap: 12px; padding: 9px 4px; }
+.inc .dotc { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.inc .tx { flex: 1; font-size: 14px; font-weight: 600; }
+.inc .tx span { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Light</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Lights ───────────── -->
+<div>
+<div class="cap">Lights</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Light</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="power"></i></div></div>
+		<div class="scenes">
+			<div class="scn on"><i class="i" data-i="weather_night"></i>Evening</div>
+			<div class="scn"><i class="i" data-i="movie_open_outline"></i>Movie</div>
+			<div class="scn"><i class="i" data-i="white_balance_sunny"></i>Bright</div>
+			<div class="scn"><i class="i" data-i="lightbulb_off_outline"></i>Off</div>
+		</div>
+		<div class="label">LED strips</div>
+		<div class="lt">
+			<div class="r"><div class="ic" style="background:#ffb36b"><i class="i" data-i="led_strip_variant"></i></div>
+				<div class="tx"><div class="t1">Desk</div><div class="t2">Wallpaper colours · 70 %</div></div><div class="sw on"></div></div>
+			<div class="slider" style="--fill:linear-gradient(90deg,#ff9971,#ef99dc)"><b style="width:70%"></b><span><i class="i" data-i="brightness_6"></i>70 %</span></div>
+		</div>
+		<div class="lt">
+			<div class="r"><div class="ic" style="background:#86b1ff"><i class="i" data-i="led_strip_variant"></i></div>
+				<div class="tx"><div class="t1">Bed</div><div class="t2"><i class="i" data-i="music_note"></i>Music · 45 %</div></div><div class="sw on"></div></div>
+		</div>
+		<div class="label">Lamps</div>
+		<div class="lt">
+			<div class="r"><div class="ic" style="background:#ffd59a"><i class="i" data-i="floor_lamp"></i></div>
+				<div class="tx"><div class="t1">Living room</div><div class="t2">Warm · 40 %</div></div><div class="sw on"></div></div>
+		</div>
+		<div class="lt">
+			<div class="r"><div class="ic offc"><i class="i" data-i="ceiling_light"></i></div>
+				<div class="tx"><div class="t1">Kitchen</div><div class="t2">Off</div></div><div class="sw"></div></div>
+		</div>
+		<div class="label">PC</div>
+		<div class="lt">
+			<div class="r"><div class="ic" style="background:linear-gradient(135deg,#ff9971,#86b1ff)"><i class="i" data-i="monitor"></i></div>
+				<div class="tx"><div class="t1">iseeu</div><div class="t2"><i class="i" data-i="television_ambient_light"></i>Live · 5 devices</div></div><i class="i end" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Lights</div>
+		<div><span class="pill"><i class="i" data-i="palette_swatch_outline"></i></span>Scenes</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Strip ───────────── -->
+<div>
+<div class="cap">LED strip</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Desk</h2><span class="sp"></span><div class="sw on"></div><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="preview">
+			<div class="halo" style="background:linear-gradient(90deg,#ff9971,#ef99dc,#86b1ff)"></div>
+			<div class="glow" style="background:linear-gradient(90deg,#ff9971,#ef99dc,#86b1ff)"></div>
+			<div class="tag"><i class="i" data-i="auto_fix"></i><b>Colorwaves</b>· Wallpaper colours</div>
+		</div>
+		<div class="slider" style="--fill:linear-gradient(90deg,#ff9971,#ef99dc);margin:0 0 12px;height:40px"><b style="width:70%"></b><span><i class="i" data-i="brightness_6"></i>70 %</span></div>
+		<div class="card">
+			<div class="cols">
+				<span class="c on" style="background:#ff9971"></span><span class="c" style="background:#ef99dc"></span><span class="c" style="background:#86b1ff"></span>
+				<span class="sep"></span>
+				<span class="c" style="background:#ffd59a"></span><span class="c" style="background:#84d487"></span><span class="add"><i class="i" data-i="eyedropper"></i></span>
+			</div>
+			<div class="label" style="margin:14px 0 8px">Effect</div>
+			<div class="fx"><span class="chip">Solid</span><span class="chip on">Colorwaves</span><span class="chip">Breathe</span><span class="chip">Fire</span><span class="chip">More…</span></div>
+			<div class="kv">Speed<div class="bar"><b style="width:40%"></b></div><b>40</b></div>
+			<div class="kv">Intensity<div class="bar"><b style="width:65%"></b></div><b>65</b></div>
+		</div>
+		<div class="label">Follows</div>
+		<div class="card" style="padding:6px 12px">
+			<div class="fol act"><i class="i" data-i="palette_swatch_outline"></i><div class="tx">Wallpaper colours</div><div class="sw on"></div></div>
+			<div class="fol"><i class="i" data-i="music_note"></i><div class="tx">Music</div><div class="sw"></div></div>
+			<div class="fol act"><i class="i" data-i="bell_ring_outline"></i><div class="tx">Notifications</div><div class="sw on"></div></div>
+			<div class="fol act"><i class="i" data-i="white_balance_sunny"></i><div class="tx">Sunrise<span>Mon–Fri · 07:00</span></div><div class="sw on"></div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Effect ───────────── -->
+<div>
+<div class="cap">Effect & palette</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Effect</h2></div>
+		<div class="search"><i class="i" data-i="magnify"></i>Search 187 effects</div>
+		<div class="fx" style="margin-bottom:10px"><span class="chip on">Effects</span><span class="chip">Palettes</span><span class="chip">Presets</span></div>
+		<div class="card tight">
+			<div class="li"><div class="tx"><div class="t1">Solid</div></div></div>
+			<div class="li on"><div class="tx"><div class="t1">Colorwaves</div></div><span class="pal" style="background:linear-gradient(90deg,#ff9971,#ef99dc,#86b1ff)"></span></div>
+			<div class="li"><div class="tx"><div class="t1">Breathe</div></div></div>
+			<div class="li"><div class="tx"><div class="t1">Fire 2012</div></div><span class="pal" style="background:linear-gradient(90deg,#300,#f40,#fd0)"></span></div>
+			<div class="li"><div class="tx"><div class="t1">Aurora</div></div><span class="pal" style="background:linear-gradient(90deg,#0a4,#0cf,#a4f)"></span></div>
+			<div class="li"><div class="tx"><div class="t1">Pacifica</div></div><span class="pal" style="background:linear-gradient(90deg,#013,#06a,#3cf)"></span></div>
+			<div class="li"><div class="tx"><div class="t1">Twinklefox</div></div></div>
+			<div class="li"><div class="tx"><div class="t1">Rainbow</div></div><span class="pal" style="background:linear-gradient(90deg,red,#fd0,#0c4,#08f,#a0f)"></span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. PC RGB ───────────── -->
+<div>
+<div class="cap">PC lighting (OpenRGB)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">PC lighting</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="refresh"></i></div></div>
+		<div class="pcsw"><span class="chip on"><i class="i" data-i="monitor"></i>iseeu</span><span class="chip"><i class="i" data-i="laptop"></i>cogi</span></div>
+		<div class="lt">
+			<div class="r"><div class="ic offc" style="color:var(--fg)"><i class="i" data-i="keyboard"></i></div><div class="tx"><div class="t1">Keyboard</div><div class="t2">104 LEDs</div></div></div>
+			<div class="mode"><span><i class="i" data-i="palette_swatch_outline"></i>Wallpaper</span><span class="on"><i class="i" data-i="television_ambient_light"></i>Live</span><span>Off</span></div>
+		</div>
+		<div class="lt">
+			<div class="r"><div class="ic offc" style="color:var(--fg)"><i class="i" data-i="mouse"></i></div><div class="tx"><div class="t1">Mouse</div><div class="t2">2 LEDs</div></div></div>
+			<div class="mode"><span class="on"><i class="i" data-i="palette_swatch_outline"></i>Wallpaper</span><span><i class="i" data-i="television_ambient_light"></i>Live</span><span>Off</span></div>
+			<div class="swatch"><i style="background:#ff9971"></i><i style="background:#ef99dc"></i><i style="background:#86b1ff"></i><i style="background:#ffc671"></i></div>
+		</div>
+		<div class="lt">
+			<div class="r"><div class="ic offc" style="color:var(--fg)"><i class="i" data-i="expansion_card"></i></div><div class="tx"><div class="t1">Graphics card</div><div class="t2">8 LEDs</div></div></div>
+			<div class="mode"><span><i class="i" data-i="palette_swatch_outline"></i>Wallpaper</span><span><i class="i" data-i="television_ambient_light"></i>Live</span><span class="on">Off</span></div>
+		</div>
+		<div class="label">Live</div>
+		<div class="card">
+			<div class="kv" style="margin-top:0">Screen<span class="sp" style="flex:1"></span><b style="width:auto">DP-1</b></div>
+			<div class="kv">FPS<div class="bar"><b style="width:50%"></b></div><b>15</b></div>
+			<div class="kv">Smoothing<div class="bar"><b style="width:50%"></b></div><b>0.5</b></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Scenes ───────────── -->
+<div>
+<div class="cap">Scenes</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Scenes</h2></div>
+		<div class="card tight">
+			<div class="li"><div class="ic" style="background:var(--primary-soft);color:var(--primary)"><i class="i" data-i="weather_night"></i></div><div class="tx"><div class="t1">Evening</div><div class="t2"><i class="i" data-i="clock_outline"></i>Sunset · 4 lights</div></div><i class="i end" data-i="play_circle_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="movie_open_outline"></i></div><div class="tx"><div class="t1">Movie</div><div class="t2"><i class="i" data-i="play_circle_outline"></i>When a stream starts · 5 lights</div></div><i class="i end" data-i="play_circle_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="gamepad_variant"></i></div><div class="tx"><div class="t1">Gaming</div><div class="t2"><i class="i" data-i="gamepad_variant"></i>When a game starts · 3 lights</div></div><i class="i end" data-i="play_circle_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="white_balance_sunny"></i></div><div class="tx"><div class="t1">Bright</div><div class="t2">6 lights</div></div><i class="i end" data-i="play_circle_outline"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="lightbulb_off_outline"></i></div><div class="tx"><div class="t1">Off</div><div class="t2"><i class="i" data-i="clock_outline"></i>01:00 · all lights</div></div><i class="i end" data-i="play_circle_outline"></i></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="plus"></i>Scene</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Lights</div>
+		<div class="on"><span class="pill"><i class="i" data-i="palette_swatch_outline"></i></span>Scenes</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Scene editor ───────────── -->
+<div>
+<div class="cap">Scene</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Movie</h2><span class="sp"></span><button class="btn tonal" style="height:38px"><i class="i" data-i="play"></i>Try</button></div>
+		<div class="card" style="padding:8px 12px">
+			<div class="inc"><span class="dotc" style="background:#3a2a6b"></span><div class="tx">Desk<span>Purple · 15 %</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:linear-gradient(135deg,#ff9971,#86b1ff)"></span><div class="tx">Bed<span>Screen colours</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:#ffd59a;opacity:.5"></span><div class="tx">Living room<span>Warm · 10 %</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:var(--surface-3)"></span><div class="tx">Kitchen<span>Off</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+			<div class="inc"><span class="dotc" style="background:linear-gradient(135deg,#ff9971,#86b1ff)"></span><div class="tx">iseeu<span>Live</span></div><i class="i" data-i="chevron_right" style="color:var(--faint);font-size:20px"></i></div>
+		</div>
+		<div class="label">Starts</div>
+		<div class="card" style="padding:4px 12px">
+			<div class="trig"><i class="i" data-i="play_circle_outline"></i><div class="tx">When a stream starts</div><div class="sw on"></div></div>
+			<div class="trig"><i class="i" data-i="clock_outline"></i><div class="tx">At a time</div><div class="sw"></div></div>
+			<div class="trig"><i class="i" data-i="weather_sunset_down"></i><div class="tx">At sunset</div><div class="sw"></div></div>
+		</div>
+		<div class="trig" style="padding:6px 16px"><i class="i" data-i="refresh"></i><div class="tx">Back afterwards</div><div class="sw on"></div></div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · scenes, strip, all off</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s41" style="display:flex;gap:8px;align-items:center">
+				<div class="scn on" style="flex:1;padding:8px 2px"><i class="i" data-i="weather_night" style="font-size:20px"></i>Evening</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="movie_open_outline" style="font-size:20px"></i>Movie</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="gamepad_variant" style="font-size:20px"></i>Gaming</div>
+				<div class="scn" style="flex:1;padding:8px 2px;background:var(--surface-2)"><i class="i" data-i="white_balance_sunny" style="font-size:20px"></i>Bright</div>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="led_strip_variant"></i>Desk</div>
+				<div class="big">70 %</div>
+				<div class="leds" style="background:linear-gradient(90deg,#ff9971,#ef99dc,#86b1ff)"></div>
+				<div style="display:flex;gap:6px;margin-top:10px">
+					<span class="chip" style="flex:1;justify-content:center"><i class="i" data-i="brightness_5"></i>−</span>
+					<span class="chip" style="flex:1;justify-content:center"><i class="i" data-i="brightness_6"></i>+</span>
+				</div>
+			</div>
+			<div class="w s11"><i class="i" data-i="lightbulb_off_outline"></i><div style="font-size:12px;margin-top:4px">All off</div></div>
+			<div class="w s11"><i class="i" data-i="led_strip_variant"></i><div style="font-size:12px;margin-top:4px">Bed</div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"keyboard": "f030c", "white_balance_sunny": "f05a8", "dots_vertical": "f01d9", "plus": "f0415", "lightbulb_outline": "f0336", "expansion_card": "f08ae", "play_circle_outline": "f040d", "brightness_6": "f00df", "monitor": "f0379", "lightbulb_off_outline": "f0e50", "floor_lamp": "f08dd", "play": "f040a", "chevron_right": "f0142", "bell_ring_outline": "f009f", "television_ambient_light": "f1356", "ceiling_light": "f0769", "mouse": "f037d", "led_strip_variant": "f1051", "power": "f0425", "chevron_left": "f0141", "palette_swatch_outline": "f135c", "eyedropper": "f020a", "weather_sunset_down": "f059b", "gamepad_variant": "f0297", "auto_fix": "f0068", "laptop": "f0322", "magnify": "f0349", "clock_outline": "f0150", "movie_open_outline": "f0fcf", "refresh": "f0450", "music_note": "f0387", "weather_night": "f0594", "brightness_5": "f00de", "wifi": "f05a9"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

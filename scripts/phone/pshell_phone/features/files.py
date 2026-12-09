@@ -10,7 +10,6 @@ import os
 import re
 import shutil
 from pathlib import Path
-from urllib.parse import unquote
 
 from aiohttp import web
 
@@ -80,7 +79,7 @@ def setup(hub, daemon):
                 raise web.HTTPForbidden()
             folder = entry[0]
             ticketed = request.query["ticket"]
-            name = re.sub(r"[/\\\0]", "_", unquote(request.match_info["name"])).strip().lstrip(".") or "file"
+            name = re.sub(r"[/\\\0]", "_", request.match_info["name"]).strip().lstrip(".") or "file"
             same = folder / name
             # the same file again (an import that ran before) is not made twice
             if same.is_file() and request.content_length is not None and same.stat().st_size == request.content_length:
@@ -99,7 +98,7 @@ def setup(hub, daemon):
             if not folder.is_dir():
                 raise web.HTTPNotFound()
         folder.mkdir(parents=True, exist_ok=True)
-        target = free_name(folder, unquote(request.match_info["name"]))
+        target = free_name(folder, request.match_info["name"])
         partial = target.with_name(target.name + ".part")
         try:
             with partial.open("wb") as handle:
@@ -129,7 +128,9 @@ def setup(hub, daemon):
             path = expand(str(raw or "").removeprefix("file://"))
             if not path.is_file():
                 raise Refused("no-file", str(path))
-            url = hub.blobs.offer(path)
+            # with this PC's id in it: a phone linked to several PCs fetches
+            # a relative /blob/… from the one in front, which knows nothing of it
+            url = f"https://{daemon.fingerprint[:16]}.pc.pshell{hub.blobs.offer(path)}"
             sent.append({"name": path.name, "size": path.stat().st_size, "url": url})
         if hub.phone(args.get("device")) is None:
             raise Refused("unreachable", "The phone is not connected")

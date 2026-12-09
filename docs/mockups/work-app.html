@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 70px; }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--surface-3); color: var(--muted); }
+.tag.ok { background: rgba(132,212,135,.16); color: var(--green); }
+.tag.warn { background: rgba(255,198,113,.16); color: var(--amber); }
+
+/* timer */
+.timer { background: var(--primary-soft); border-radius: 28px; padding: 16px; margin-bottom: 12px; }
+.timer .tk { font-size: 12px; color: var(--primary); font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.timer .tn { font-size: 17px; font-weight: 700; margin: 4px 0 2px; }
+.timer .tp { font-size: 12.5px; color: var(--muted); }
+.timer .clock2 { font-size: 46px; font-weight: 700; letter-spacing: -1.5px; margin: 8px 0 10px; font-variant-numeric: tabular-nums; }
+.timer .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.timer .btn { height: 46px; }
+.timer .where { font-size: 11.5px; color: var(--muted); margin-top: 8px; display: flex; gap: 6px; align-items: center; }
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.quick div { background: var(--surface); border-radius: 18px; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.quick b { display: block; font-size: 16px; color: var(--fg); margin-top: 2px; }
+.quick .i { font-size: 18px; color: var(--primary); }
+
+/* entries */
+.ent { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; }
+.ent .tx { flex: 1; min-width: 0; }
+.ent .t1 { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ent .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.ent .d { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ent .ck { font-size: 22px; color: var(--faint); }
+.ent .ck.on { color: var(--primary); }
+.ent .play { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; }
+
+/* days */
+.dayrow { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.dayrow .dd { width: 44px; text-align: center; font-size: 11px; color: var(--muted); }
+.dayrow .dd b { display: block; font-size: 19px; color: var(--fg); }
+.dayrow .tx { flex: 1; }
+.dayrow .bar { margin-top: 6px; }
+.dayrow .h { font-size: 15px; font-weight: 700; }
+.tl { position: relative; height: 34px; background: var(--surface-2); border-radius: 10px; margin: 6px 0 12px; overflow: hidden; }
+.tl i { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; display: block; }
+.tlx { display: flex; justify-content: space-between; font-size: 10px; color: var(--faint); margin-top: -8px; margin-bottom: 10px; }
+
+/* todos */
+.grp { font-size: 11px; font-weight: 700; color: var(--faint); letter-spacing: .4px; margin: 12px 6px 4px; text-transform: uppercase; display: flex; justify-content: space-between; }
+.task { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; }
+.task .ck { font-size: 21px; color: var(--faint); margin-top: -1px; }
+.task .ck.prog { color: var(--amber); }
+.task .tx { flex: 1; font-size: 14px; }
+.task .tx span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.task .pr { font-size: 15px; }
+.task.done .tx { color: var(--faint); text-decoration: line-through; }
+
+/* agents */
+.agent { background: var(--surface); border-radius: 22px; padding: 12px 14px; margin-bottom: 8px; }
+.agent .h { display: flex; align-items: center; gap: 10px; }
+.agent .h .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); flex: none; }
+.agent.wait .h .ic { background: rgba(255,198,113,.16); color: var(--amber); }
+.agent.busy .h .ic { background: var(--primary-soft); color: var(--primary); }
+.agent .h b { display: block; font-size: 14.5px; }
+.agent .h span { font-size: 12px; color: var(--muted); }
+.agent .msg { font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: 14px; padding: 9px 11px; margin-top: 10px; line-height: 1.4; }
+.agent .reply { display: flex; gap: 8px; margin-top: 8px; }
+.agent .reply .in { flex: 1; height: 40px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--faint); }
+.agent .reply .send { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 18px; }
+.agent .qa { display: flex; gap: 6px; margin-top: 8px; }
+
+/* focus */
+.ring { width: 200px; height: 200px; margin: 14px auto 16px; border-radius: 50%; background: conic-gradient(var(--primary) 0 64%, var(--surface-3) 64% 100%); display: grid; place-items: center; }
+.ring div { width: 176px; height: 176px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; text-align: center; font-size: 12.5px; color: var(--muted); }
+.ring b { display: block; font-size: 40px; color: var(--fg); letter-spacing: -1px; }
+.mini { padding: 2px 12px; }
+.mini .m { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 13.5px; }
+.mini .m + .m { border-top: 1px solid var(--line); }
+.mini .m .k { flex: 1; }
+.mini .m .v { color: var(--muted); font-size: 13px; }
+.mini .m .i { color: var(--muted); font-size: 18px; }
+.mini .m .sw { transform: scale(.8); transform-origin: right center; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Work</h1>
+	<span style="font-size:13px;color:#8d847d">Approved</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Track ───────────── -->
+<div>
+<div class="cap">Track · timer and today</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Work</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="target"></i></div></div>
+		<div class="timer">
+			<div class="tk"><i class="i" data-i="briefcase_outline"></i>Shop relaunch · #4812</div>
+			<div class="tn">Checkout: address validation</div>
+			<div class="tp">Bugfix for the postcode check</div>
+			<div class="clock2">1:24:10</div>
+			<div class="acts"><button class="btn tonal"><i class="i" data-i="pause"></i>Pause</button><button class="btn primary"><i class="i" data-i="stop"></i>Stop</button></div>
+			<div class="where"><i class="i" data-i="monitor"></i>Started on iseeu · runs on every device</div>
+		</div>
+		<div class="quick">
+			<div><i class="i" data-i="clock_outline"></i><b>5 h 45</b>today</div>
+			<div><i class="i" data-i="cup_water"></i><b>1.2 l</b>water</div>
+			<div><i class="i" data-i="eye_outline"></i><b>12 min</b>to eye break</div>
+		</div>
+		<div class="label">Today</div>
+		<div class="card tight">
+			<div class="ent"><div class="tx"><div class="t1">Daily stand-up</div><div class="t2">Internal · #4790</div></div><span class="d">0:15</span><span class="play"><i class="i" data-i="play"></i></span></div>
+			<div class="ent"><div class="tx"><div class="t1">Product import: price rounding</div><div class="t2">Shop relaunch · #4806</div></div><span class="d">2:30</span><span class="play"><i class="i" data-i="play"></i></span></div>
+			<div class="ent"><div class="tx"><div class="t1">Review shipping plugin</div><div class="t2"><span class="tag warn">no ticket</span></div></div><span class="d">1:15</span><span class="play"><i class="i" data-i="play"></i></span></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="timer_play_outline"></i>Start</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="timer_outline"></i></span>Track</div>
+		<div><span class="pill"><i class="i" data-i="calendar_today"></i></span>Days</div>
+		<div><span class="pill"><i class="i" data-i="format_list_checks"></i></span>Todos</div>
+		<div><span class="pill"><i class="i" data-i="robot_outline"></i></span>Agents</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Start ───────────── -->
+<div>
+<div class="cap">Start a timer · search tickets</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:10px"><div class="iconbtn"><i class="i" data-i="close"></i></div><h2 style="font-size:22px">Start</h2></div>
+		<div class="search" style="color:var(--fg)"><i class="i" data-i="magnify"></i>checkout</div>
+		<div class="label" style="margin-top:0">Looks like</div>
+		<div class="card tight">
+			<div class="ent"><div class="tx"><div class="t1">Checkout: address validation</div><div class="t2">Shop relaunch · #4812 · 1:24 today</div></div><span class="play" style="background:var(--primary);color:var(--on-primary)"><i class="i" data-i="play"></i></span></div>
+		</div>
+		<div class="label">Teamwork</div>
+		<div class="card tight">
+			<div class="ent"><div class="tx"><div class="t1">Checkout: PayPal Express button</div><div class="t2">Shop relaunch · #4815 · due Fri</div></div><span class="play"><i class="i" data-i="play"></i></span></div>
+			<div class="ent"><div class="tx"><div class="t1">Checkout: guest order mails</div><div class="t2">Shop relaunch · #4799</div></div><span class="play"><i class="i" data-i="play"></i></span></div>
+			<div class="ent"><div class="tx"><div class="t1">B2B checkout: cost centres</div><div class="t2">Wholesale portal · #3920</div></div><span class="play"><i class="i" data-i="play"></i></span></div>
+		</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="note_text_outline"></i><span class="k">Description</span><span class="v">optional</span></div>
+			<div class="m"><i class="i" data-i="plus"></i><span class="k">Without ticket</span><i class="i" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Days ───────────── -->
+<div>
+<div class="cap">Days</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Days</h2></div>
+		<div class="card tight">
+			<div class="dayrow"><div class="dd">Wed<b>9</b></div><div class="tx"><div style="display:flex;justify-content:space-between"><span class="h">5 h 45</span><span class="tag">3 to send</span></div><div class="bar"><b style="width:72%"></b></div></div></div>
+			<div class="dayrow"><div class="dd">Tue<b>8</b></div><div class="tx"><div style="display:flex;justify-content:space-between"><span class="h">8 h 15</span><span class="tag warn">1 open</span></div><div class="bar"><b style="width:100%"></b></div></div></div>
+			<div class="dayrow"><div class="dd">Mon<b>7</b></div><div class="tx"><div style="display:flex;justify-content:space-between"><span class="h">7 h 30</span><span class="tag ok">sent</span></div><div class="bar"><b style="width:94%"></b></div></div></div>
+			<div class="dayrow"><div class="dd">Fri<b>4</b></div><div class="tx"><div style="display:flex;justify-content:space-between"><span class="h">6 h 00</span><span class="tag ok">sent</span></div><div class="bar"><b style="width:75%"></b></div></div></div>
+		</div>
+		<div class="label">This week</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="clock_outline"></i><span class="k">Tracked</span><span class="v" style="color:var(--fg);font-weight:600">21 h 30</span></div>
+			<div class="m"><i class="i" data-i="monitor_screenshot"></i><span class="k">Screen time · all devices</span><span class="v">31 h 10</span></div>
+			<div class="m"><i class="i" data-i="target"></i><span class="k">Focus sessions</span><span class="v">7</span></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="timer_outline"></i></span>Track</div>
+		<div class="on"><span class="pill"><i class="i" data-i="calendar_today"></i></span>Days</div>
+		<div><span class="pill"><i class="i" data-i="format_list_checks"></i></span>Todos</div>
+		<div><span class="pill"><i class="i" data-i="robot_outline"></i></span>Agents</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Day ───────────── -->
+<div>
+<div class="cap">Day · check and send to Teamwork</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:6px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:22px">Wednesday, Dec 9</h2></div>
+		<div class="tl"><i style="left:4%;width:3%;background:var(--blue)"></i><i style="left:9%;width:24%;background:var(--pink)"></i><i style="left:38%;width:12%;background:var(--amber)"></i><i style="left:52%;width:16%;background:var(--primary)"></i></div>
+		<div class="tlx"><span>08:00</span><span>12:00</span><span>16:00</span></div>
+		<div class="card tight">
+			<div class="ent"><i class="i ck on" data-i="check_circle"></i><div class="tx"><div class="t1">Daily stand-up</div><div class="t2">08:30–08:45 · #4790</div></div><span class="d">0:15</span></div>
+			<div class="ent"><i class="i ck on" data-i="check_circle"></i><div class="tx"><div class="t1">Product import: price rounding</div><div class="t2">09:00–11:30 · #4806 · <i class="i" data-i="currency_eur"></i></div></div><span class="d">2:30</span></div>
+			<div class="ent"><i class="i ck" data-i="circle_outline"></i><div class="tx"><div class="t1">Review shipping plugin</div><div class="t2"><span class="tag warn">pick a ticket</span></div></div><span class="d">1:15</span></div>
+			<div class="ent"><i class="i ck on" data-i="check_circle"></i><div class="tx"><div class="t1">Checkout: address validation</div><div class="t2">12:30–14:00 · #4812 · running</div></div><span class="d">1:30</span></div>
+		</div>
+		<div class="opt" style="margin-bottom:12px"><span class="chip"><i class="i" data-i="pencil_outline"></i>Description</span><span class="chip"><i class="i" data-i="tag_outline"></i>Ticket</span><span class="chip"><i class="i" data-i="swap_horizontal"></i>Shift time</span><span class="chip"><i class="i" data-i="currency_eur"></i>Billable</span></div>
+		<button class="btn primary" style="width:100%;height:50px"><i class="i" data-i="cloud_upload_outline"></i>Send 3 to Teamwork · 4 h 15</button>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Todos ───────────── -->
+<div>
+<div class="cap">Todos · AI sorts new ones into categories</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Todos</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="opt" style="margin:-4px 0 6px"><span class="chip on">Work · 12</span><span class="chip">Home · 5</span><span class="chip">Notes</span></div>
+		<div class="grp"><span>Shop relaunch</span><span>4</span></div>
+		<div class="card tight">
+			<div class="task"><i class="i ck prog" data-i="progress_clock"></i><div class="tx">Checkout address validation<span>In progress · note: postcode rules</span></div><i class="i pr" data-i="arrow_up_bold" style="color:var(--red)"></i></div>
+			<div class="task"><i class="i ck" data-i="circle_outline"></i><div class="tx">PayPal Express button</div><i class="i pr" data-i="arrow_up_bold" style="color:var(--amber)"></i></div>
+			<div class="task"><i class="i ck" data-i="circle_outline"></i><div class="tx">Ask client about tax display</div></div>
+		</div>
+		<div class="grp"><span>Admin</span><span>2</span></div>
+		<div class="card tight">
+			<div class="task"><i class="i ck" data-i="circle_outline"></i><div class="tx">Send November invoice</div><i class="i pr" data-i="arrow_up_bold" style="color:var(--red)"></i></div>
+			<div class="task done"><i class="i ck" data-i="check_circle" style="color:var(--green)"></i><div class="tx">Renew SSL certificate</div></div>
+		</div>
+		<div class="search" style="margin-top:12px"><i class="i" data-i="plus"></i>New todo</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="timer_outline"></i></span>Track</div>
+		<div><span class="pill"><i class="i" data-i="calendar_today"></i></span>Days</div>
+		<div class="on"><span class="pill"><i class="i" data-i="format_list_checks"></i></span>Todos</div>
+		<div><span class="pill"><i class="i" data-i="robot_outline"></i></span>Agents</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Agents ───────────── -->
+<div>
+<div class="cap">Agents · answer from the phone</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Agents</h2></div>
+		<div class="agent wait">
+			<div class="h"><div class="ic"><i class="i" data-i="console"></i></div><div style="flex:1"><b>shell · Smart Home app</b><span>iseeu · waiting 4 min</span></div></div>
+			<div class="msg">Build passes. Should I deploy pcore now?</div>
+			<div class="qa"><span class="chip">Yes</span><span class="chip">No</span><span class="chip">Show diff</span></div>
+			<div class="reply"><div class="in">Reply</div><span class="send"><i class="i" data-i="send"></i></span></div>
+		</div>
+		<div class="agent busy">
+			<div class="h"><div class="ic"><i class="i" data-i="console"></i></div><div style="flex:1"><b>shop · import fix</b><span>cogi · working 12 min</span></div></div>
+		</div>
+		<div class="agent">
+			<div class="h"><div class="ic"><i class="i" data-i="console"></i></div><div style="flex:1"><b>docs · readme</b><span>iseeu · done 20 min ago</span></div><i class="i" data-i="check_circle_outline" style="color:var(--green);font-size:20px"></i></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="timer_outline"></i></span>Track</div>
+		<div><span class="pill"><i class="i" data-i="calendar_today"></i></span>Days</div>
+		<div><span class="pill"><i class="i" data-i="format_list_checks"></i></span>Todos</div>
+		<div class="on"><span class="pill"><i class="i" data-i="robot_outline"></i></span>Agents</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Focus ───────────── -->
+<div>
+<div class="cap">Focus session</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:6px"><div class="iconbtn"><i class="i" data-i="close"></i></div><h2 style="font-size:22px">Focus</h2></div>
+		<div class="ring"><div><span><b>16:02</b>of 25 min</span></div></div>
+		<div style="text-align:center;font-size:15px;font-weight:700">Checkout: address validation</div>
+		<div style="text-align:center;font-size:12.5px;color:var(--muted);margin:2px 0 14px">#4812 · timer runs</div>
+		<div class="card mini">
+			<div class="m"><i class="i" data-i="bell_sleep_outline"></i><span class="k">Do not disturb · PC and phone</span><div class="sw on"></div></div>
+			<div class="m"><i class="i" data-i="eye_outline"></i><span class="k">Break after</span><span class="v">5 min</span></div>
+		</div>
+		<button class="btn tonal" style="width:100%;margin-top:4px"><i class="i" data-i="stop"></i>End focus</button>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · timer, todos, agents, water/break</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>14:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">14:20</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s41" style="display:flex;align-items:center;gap:12px">
+				<div style="flex:1;min-width:0"><div style="font-size:11.5px;color:var(--muted)">#4812 · Shop relaunch</div><div style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Checkout: address validation</div></div>
+				<div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">1:24</div>
+				<span style="width:40px;height:40px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:grid;place-items:center"><i class="i" data-i="stop" style="font-size:20px"></i></span>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="format_list_checks"></i>Todos</div>
+				<div style="font-size:13px;margin-top:6px;line-height:1.7">○ PayPal Express<br>○ Send invoice<br>○ Tax display</div>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="robot_outline"></i>Agents</div>
+				<div class="big">1</div>
+				<div style="font-size:12px;color:var(--amber)">waiting · shell</div>
+				<div style="font-size:12px;color:var(--muted)">1 working</div>
+			</div>
+			<div class="w s11"><i class="i" data-i="cup_water"></i><div style="font-size:12px;margin-top:4px">1.2 l</div></div>
+			<div class="w s11"><i class="i" data-i="eye_outline"></i><div style="font-size:12px;margin-top:4px">12 min</div></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"target": "f04fe", "pencil_outline": "f0cb6", "currency_eur": "f01ad", "clock_outline": "f0150", "play": "f040a", "arrow_up_bold": "f0737", "calendar_today": "f00f6", "stop": "f04db", "swap_horizontal": "f04e1", "timer_outline": "f051b", "check_circle": "f05e0", "chevron_left": "f0141", "cloud_upload_outline": "f0b7e", "send": "f048a", "timer_play_outline": "f1ae1", "format_list_checks": "f0756", "tag_outline": "f04fc", "check_circle_outline": "f05e1", "wifi": "f05a9", "monitor_screenshot": "f0e51", "progress_clock": "f0996", "circle_outline": "f0766", "briefcase_outline": "f0814", "pause": "f03e4", "plus": "f0415", "cup_water": "f01ab", "chevron_right": "f0142", "bell_sleep_outline": "f0a93", "close": "f0156", "console": "f018d", "monitor": "f0379", "magnify": "f0349", "robot_outline": "f167a", "note_text_outline": "f11d7", "eye_outline": "f06d0"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

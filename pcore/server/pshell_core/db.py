@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS login_fails (key TEXT, at REAL);
 CREATE INDEX IF NOT EXISTS login_fails_key ON login_fails(key);
 CREATE TABLE IF NOT EXISTS addresses (user TEXT, ip TEXT, first REAL, PRIMARY KEY (user, ip));
 CREATE TABLE IF NOT EXISTS revoked (kind TEXT, ident TEXT, at REAL);
+CREATE TABLE IF NOT EXISTS device_tokens (token TEXT PRIMARY KEY, device TEXT, app TEXT, created REAL, UNIQUE (device, app));
 CREATE INDEX IF NOT EXISTS revoked_at ON revoked(at);
 CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY, at REAL, kind TEXT, who TEXT, ip TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS log_at ON log(at);

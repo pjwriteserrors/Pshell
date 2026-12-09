@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from http.cookiejar import CookieJar
@@ -149,6 +150,10 @@ def run(base, data, state):
     status, part, headers = c.call("GET", "/api/file?path=/t/a.bin", headers={"Range": "bytes=10-19"}, raw=True)
     assert status == 206 and part == body[10:20]
     assert (data / "t" / "a.bin").read_bytes() == body
+    (data / "t" / "sub").mkdir()
+    counted = {entry["name"]: entry for entry in c.get("/api/ls?path=/&counts=1")[1]["entries"]}
+    assert counted["t"]["items"] == 2 and counted["t"]["folders"] == 1, counted["t"]
+    assert "items" not in c.get("/api/ls?path=/")[1]["entries"][0]
 
     # overwrite keeps the old content as a version
     (data / "t" / "note.txt").write_text("one")
@@ -190,6 +195,8 @@ def run(base, data, state):
     assert any(e["path"] == "/Shelf/b.bin" for e in c.get("/api/search?q=b.b")[1]["entries"])
     tree = c.get("/api/du?path=/&depth=2")[1]
     assert tree["size"] >= len(body) * 2, tree["size"]
+    kinds = c.get("/api/du?path=/&depth=1&kinds=1")[1]["kinds"]
+    assert sum(kind["size"] for kind in kinds.values()) == tree["size"], kinds
 
     # zip
     status, packed, _ = c.call("GET", "/api/zip?path=/t", raw=True)
@@ -274,10 +281,89 @@ def run(base, data, state):
     task = wait_task(c, c.post("/api/tasks", {"type": "extract", "paths": ["/t/packed.zip"]})[1]["id"])
     assert task["state"] == "done" and (data / "t" / "packed" / "blue.jpg").exists(), task
     assert c.get("/api/photos")[1][0]["width"] == 640
+    # a phone backup's .thumbnails are no photos: in no list, though read like any picture
+    (data / "t" / ".thumbnails").mkdir()
+    Image.new("RGB", (96, 72), (200, 30, 30)).save(data / "t" / ".thumbnails" / "small.jpg")
+    task = wait_task(c, c.post("/api/tasks", {"type": "exif", "paths": ["/t/.thumbnails/small.jpg"]})[1]["id"])
+    assert task["state"] == "done", task
+    assert all("/." not in photo["path"] for photo in c.get("/api/photos")[1])
+    # a grid scrolled through: missing thumbs asked for one after another, with
+    # never a second of quiet – every one gets made, not only the first batch
+    burst = data / "t" / "burst"
+    burst.mkdir()
+    for index in range(30):
+        Image.new("RGB", (64, 48), (index * 8, 40, 90)).save(burst / f"p{index}.jpg")
+    (burst / "gone.jpg").write_bytes(b"x")
+    names = [f"p{index}.jpg" for index in range(30)]
+    for index, name in enumerate(names):
+        assert c.get(f"/api/thumb?path=/t/burst/{name}&size=256")[1]["code"] == "queued"
+        if index == 10:
+            assert c.get("/api/thumb?path=/t/burst/gone.jpg&size=256")[1]["code"] == "queued"
+            (burst / "gone.jpg").unlink()      # gone before its batch: the others still get theirs
+        time.sleep(0.15)
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        if all(c.call("GET", f"/api/thumb?path=/t/burst/{name}&size=256", raw=True)[0] == 200 for name in names):
+            break
+        time.sleep(0.5)
+    else:
+        missing = [name for name in names if c.call("GET", f"/api/thumb?path=/t/burst/{name}&size=256", raw=True)[0] != 200]
+        raise AssertionError(f"no thumbs for {missing}")
     (data / "t" / "song.mp3").write_bytes(os.urandom(5000))
     task = wait_task(c, c.post("/api/tasks", {"type": "thumb", "paths": ["/t/song.mp3"]})[1]["id"])
     assert task["state"] == "done" and task["result"]["failed"], task
     assert c.get("/api/thumb?path=/t/song.mp3")[1]["code"] == "none"
+    # the music library (music.py): the `music` task reads the tags, albums, a cover beside, lyrics, recognize
+    if shutil.which("ffmpeg"):
+        album = data / "Songs" / "Blue Hour"
+        album.mkdir(parents=True)
+        for number, title in ((1, "Morning Static"), (2, "Paper Moon")):
+            subprocess.run(["ffmpeg", "-v", "quiet", "-y", "-f", "lavfi", "-i", f"sine=frequency={300 + number * 100}:duration=3",
+                            "-metadata", f"title={title}", "-metadata", "artist=Aurora Lane", "-metadata", "album=Blue Hour",
+                            "-metadata", f"track={number}/2", "-metadata", "date=2024", str(album / f"0{number} {title}.mp3")], check=True)
+        (album / "02 Paper Moon.lrc").write_text("[00:01.00]a moon that you made\n[00:02.50]still glowing\n")
+        Image.new("RGB", (300, 300), (200, 50, 90)).save(album / "cover.jpg")
+        (data / "Songs" / ".pshell").mkdir()
+        shutil.copy(album / "01 Morning Static.mp3", data / "Songs" / ".pshell" / "take.mp3")
+        assert c.post("/api/index/rescan", {"path": "/Songs"})[0] == 200
+        for _ in range(100):
+            if len(c.get("/api/search?q=Paper&path=/Songs")[1]["entries"]) >= 2:
+                break
+            time.sleep(0.1)
+        paths = ["/Songs/Blue Hour/01 Morning Static.mp3", "/Songs/Blue Hour/02 Paper Moon.mp3"]
+        task = wait_task(c, c.post("/api/tasks", {"type": "music", "paths": paths})[1]["id"])
+        assert task["state"] == "done", task
+        listed = c.get("/api/music/songs")[1]
+        assert [s["title"] for s in listed["songs"]] == ["Morning Static", "Paper Moon"], listed
+        moon = listed["songs"][1]
+        assert moon["artist"] == "Aurora Lane" and moon["track"] == 2 and moon["year"] == 2024 and moon["lrc"], moon
+        assert 2.5 < moon["duration"] < 3.5
+        assert c.get(f"/api/music/songs?v={listed['version']}")[1]["same"] is True
+        albums = c.get("/api/music/albums")[1]["albums"]
+        assert len(albums) == 1 and albums[0]["title"] == "Blue Hour" and albums[0]["count"] == 2, albums
+        assert c.get(f"/api/music/songs?album={albums[0]['id']}")[1]["songs"][0]["track"] == 1
+        assert c.get("/api/music/artists")[1]["artists"][0]["name"] == "Aurora Lane"
+        assert c.get("/api/music/search?q=moon")[1]["songs"][0]["path"] == paths[1]
+        # no picture in the song: the cover.jpg beside it, once its thumbnail is made
+        cover = "/api/music/cover?path=" + urllib.parse.quote(paths[1])
+        for _ in range(100):
+            status, body, headers = c.call("GET", cover, raw=True)
+            if status == 200:
+                break
+            time.sleep(0.2)
+        assert status == 200 and headers["Content-Type"] == "image/webp", (status, body)
+        wave = c.get("/api/music/wave?path=" + urllib.parse.quote(paths[1]))[1]["points"]
+        assert len(wave) == 360 and max(wave) <= 1
+        words = c.get("/api/music/lyrics?path=" + urllib.parse.quote(paths[1]))[1]
+        assert words["state"] == "found" and words["synced"] and words["source"] == "lrc", words
+        assert words["lines"][1] == {"t": 2.5, "text": "still glowing"}, words
+        # a song not in the library, by name: a title alone is not asked for (lyrics.py), so no network here
+        assert c.get("/api/music/lyrics?title=Only%20a%20title")[1]["state"] == "none"
+        assert c.get("/api/music/lyrics")[0] == 400
+        heard = c.call("POST", "/api/music/recognize?pcm=16000", bytes(16000 * 2 * 4))[1]
+        assert heard == {"state": "none", "silent": True}, heard
+        assert c.get("/api/music/status")[1]["songs"] == 2
+
     # a public POST with a session cookie needs no X-Pshell
     c.headers = {}
     assert c.post(f"/api/public/{token}/unlock", {"password": "pw"})[0] == 200

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Calendar</string>
+	<string name="share_parcel">Track parcel</string>
+	<string name="widget_month">Calendar</string>
+	<string name="widget_today">Today</string>
+	<string name="widget_weather">Weather</string>
+	<string name="widget_parcels">Parcels</string>
+	<string name="widget_reminder">Next reminder</string>
+	<string name="widget_meeting">Next meeting</string>
+	<string name="account_label">Baikal (Calendar)</string>
+</resources>

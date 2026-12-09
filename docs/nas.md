@@ -178,6 +178,37 @@ Partial uploads older than 7 days are dropped.
   `PUT /api/people/{id} {name}`; `POST /api/people/merge {ids}`
 - `GET /api/places` → `[{ place, country, count, lat, lon }]`
 
+### Music (`music.py`, the Music app: docs/music-app.md)
+Every audio file of the index with its tags (table `music`, filled by the
+`music` task that the feeder starts for new and changed songs; hidden folders
+are left out like for photos; `music_folders`, default /Songs, makes the library, the rest is listed apart with `scope=other`). Untagged files
+are songs too: the file name is the title, the folder the album. Albums go by
+album artist and album, without an album artist by album and folder.
+
+- `GET /api/music/songs?v=&album=&artist=&q=` → `{ songs: [{ path, title,
+  artist, albumartist, album, track, disc, year, genre, duration, cover
+  (embedded picture), lrc (an .lrc beside it), size, mtime, albumId }],
+  version, pending }`; `v` = the version the client has → `{ same: true }`
+- `GET /api/music/albums` → `{ albums: [{ id, title, artist, year, count,
+  duration, cover (the song to ask the cover of), songs: [path] }] }`;
+  `GET /api/music/artists` → `{ artists: [{ name, songs, albums, albumIds,
+  cover }] }`; `GET /api/music/search?q=` → `{ songs, albums, artists }`
+- `GET /api/music/cover?path=&size=256|1024` → webp: the song's own picture,
+  else one beside it (cover.jpg, folder.jpg, …, else any); 404 while the
+  thumbnail is made, 410 when there is none
+- `GET /api/music/wave?path=` → `{ points: [360 × 0..1] }` (the desktop
+  player's `wave_of`, kept beside the thumbnails)
+- `GET /api/music/lyrics?path=` (or `?title=&artist=` for a song not in the
+  library) → `{ state: found|none|error, synced, lines: [{ t, text }],
+  source: lrc|lrclib }`: the `.lrc` beside the song, else LRCLIB through
+  `scripts/lyrics.py` (deployed into `files/`), kept in `results` (misses a week)
+- `POST /api/music/recognize?pcm=16000` (body: 16 kHz mono s16le, or any
+  file ffmpeg reads without `pcm`) → `{ state: found|none|error, title,
+  artist, album, cover, links, library: song|null }` – Shazam through
+  `scripts/song_detect.py` `identify` (deployed into `files/`), the song
+  found again in the library; `{ state: none, silent: true }` for silence
+- `GET /api/music/status` → `{ songs, pending, version }`
+
 ### Tasks (compute)
 - `GET /api/tasks/types` → `[{ type, label, icon, kinds, options:
   [{ key, label, type: choice|text|number|bool, choices?, default }],
@@ -212,6 +243,7 @@ reads, `tmp`):
 | `transcode` | stream-friendly H.264/AAC copy | pc_or_pi |
 | `translate` | `translate.py` | pc_or_pi |
 | `describe` | AI description / ask a question about a file | pc (waits) |
+| `music` | the music library's tags with ffprobe (title, artists, album, track, disc, year, genre, length, cover) | pc_or_pi |
 
 Policies (setting `policy.<type>`): `pc` (wait for the PC, state
 `waiting_pc`), `pc_or_pi` (PC when connected, else Pi), `pi`. Global
@@ -306,6 +338,7 @@ phone upload batch finished, SSD gone, undervoltage, temperature, task failed.
 | `faces` | true | face grouping of photos |
 | `index_hidden` | false | |
 | `photo_folders` | `["/Phone photos", "/"]` | where photos are looked for |
+| `music_folders` | `["/Songs"]` | the music library's folders; every other audio file is read too and listed apart (`/api/music/songs?scope=other`) |
 
 PC-side settings (shell, `~/.local/state/pshell/nas.json`): sync pairs with
 mode `mirror|upload|twoway` and `mirror_deletes` (off: a mirror never

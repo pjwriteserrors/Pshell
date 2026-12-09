@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Expenses</string>
+	<string name="share_label">New expense</string>
+	<string name="widget_month">This month</string>
+	<string name="widget_next">Next due</string>
+	<string name="channel_due">Due payments</string>
+	<string name="channel_notice">Notice periods</string>
+</resources>

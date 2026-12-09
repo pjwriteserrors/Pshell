@@ -957,6 +957,9 @@ Singleton {
 
 		path: Paths.stateFile("pdf-files.json")
 		printErrors: false
+		// another device's progress comes in by pcore sync (Sync.qml)
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
 			try {
 				root.files_ = JSON.parse(String(filesFile.text() || "{}"));

@@ -9,6 +9,7 @@ import math
 import os
 import re
 import shlex
+import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -1036,6 +1037,49 @@ def table_row(
     return "| " + " | ".join(padded) + " |"
 
 
+def shared_send_lock(day_label: str):
+    """The pcore lock of a day while the sync daemon keeps qtrack (scripts/sync/qtrack_sync.py), else None."""
+    sync_dir = SCRIPT_ROOT / "sync"
+    if not (sync_dir / "qtrack_sync.py").exists():
+        return None
+    if str(sync_dir) not in sys.path:
+        sys.path.insert(0, str(sync_dir))
+    try:
+        import qtrack_sync
+    except ImportError:
+        return None
+    return qtrack_sync.shared_lock(day_label)
+
+
+TEAMWORK_VAULT_FIELDS = {
+    "base_url": "QTRACK_TEAMWORK_BASE_URL",
+    "api_key": "QTRACK_TEAMWORK_API_KEY",
+    "bearer": "QTRACK_TEAMWORK_BEARER_TOKEN",
+    "user_id": "QTRACK_TEAMWORK_USER_ID",
+    "mention": "QTRACK_TEAMWORK_MENTION",
+}
+
+
+def put_teamwork_in_vault() -> dict[str, Any]:
+    """The Teamwork access of this PC (qtrack.env) into the vault (record
+    `teamwork`), for the Work app on the phone; end to end encrypted."""
+    values = {field: qtrack_env_value(name) for field, name in TEAMWORK_VAULT_FIELDS.items()}
+    values = {field: value for field, value in values.items() if value}
+    if not values.get("base_url") or not (values.get("api_key") or values.get("bearer")):
+        raise TrackerError("Set QTRACK_TEAMWORK_BASE_URL and QTRACK_TEAMWORK_API_KEY (or _BEARER_TOKEN) first.")
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    python = data_home / "pshell" / "sync-venv" / "bin" / "python"
+    vault = SCRIPT_ROOT / "sync" / "vault.py"
+    for field, value in values.items():
+        result = subprocess.run(
+            [str(python if python.exists() else sys.executable), str(vault), "set", "teamwork", field],
+            input=value, capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode != 0:
+            raise TrackerError(f"vault: {(result.stderr or result.stdout).strip() or 'failed'}")
+    return {"ok": True, "fields": sorted(values), "message": f"Teamwork access in the vault: {', '.join(sorted(values))}."}
+
+
 def sort_day_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
         entries,
@@ -1217,6 +1261,12 @@ class TrackerStore:
             if name not in existing:
                 self.connection.execute(f"ALTER TABLE day_entry_time_offsets ADD COLUMN {name} {definition}")
 
+    def has_uid_column(self) -> bool:
+        return any(
+            str(row["name"]) == "uid"
+            for row in self.connection.execute("PRAGMA table_info(sessions)").fetchall()
+        )
+
     def current_session_row(self) -> sqlite3.Row | None:
         return self.connection.execute(
             """
@@ -1372,6 +1422,13 @@ class TrackerStore:
                 ),
             )
             session_id = int(cursor.lastrowid)
+            # synced (scripts/sync/qtrack_sync.py added the column): every
+            # device knows the session by this
+            if self.has_uid_column():
+                self.connection.execute(
+                    "UPDATE sessions SET uid = ? WHERE id = ?",
+                    (secrets.token_hex(8), session_id),
+                )
             self.connection.execute(
                 """
                 INSERT INTO segments (session_id, started_ts)
@@ -1969,7 +2026,33 @@ class TrackerStore:
                 entry["tracking_label"] = "0m"
         return entries
 
-    def sync_checked_teamwork_entries(self, day_value: str | None, current_timestamp: int) -> dict[str, Any]:
+    def sync_checked_teamwork_entries(self, day_value: str | None, current_timestamp: int, *, shared: bool = True) -> dict[str, Any]:
+        """Books the checked entries of a day. While this device syncs qtrack
+        (the phone books too), the day's lock on pcore is taken first and its
+        bookings come fresh from there, so no range goes to Teamwork twice."""
+        _, _, target_day = day_bounds(day_value)
+        lock = shared_send_lock(format_date_label(target_day)) if shared else None
+        if lock is None:
+            return self.sync_checked_teamwork_entries_here(day_value, current_timestamp)
+        import qtrack_sync
+
+        try:
+            fields = lock.acquire()
+        except qtrack_sync.Busy as busy:
+            raise TrackerError(f"{busy} is sending this day to Teamwork right now.") from None
+        except Exception as error:  # noqa: BLE001 – pcore away: the phone's bookings are not known here
+            raise TrackerError(f"pcore is not reachable ({error}); sending could book twice. --force sends anyway.") from None
+        try:
+            with self.connection:
+                qtrack_sync.take_sync_fields(self.connection, format_date_label(target_day), fields)
+            return self.sync_checked_teamwork_entries_here(day_value, current_timestamp)
+        finally:
+            try:
+                lock.release(qtrack_sync.sync_fields_of(self.connection, format_date_label(target_day)))
+            except Exception:  # noqa: BLE001 – the lock runs out by itself; the daemon sends the bookings
+                pass
+
+    def sync_checked_teamwork_entries_here(self, day_value: str | None, current_timestamp: int) -> dict[str, Any]:
         day_payload = self.day_entries(day_value, current_timestamp)
         day_label = str(day_payload["day"])
         sync_entries = self.sync_ready_entries(day_payload, current_timestamp)
@@ -3461,6 +3544,10 @@ def parse_args() -> argparse.Namespace:
     sync_teamwork_parser = subparsers.add_parser("sync-teamwork", help="Create Teamwork timelogs for checked day entries.")
     sync_teamwork_parser.add_argument("--day", default="today")
     sync_teamwork_parser.add_argument("--json", action="store_true")
+    sync_teamwork_parser.add_argument("--force", action="store_true", help="Send without pcore's lock (when it cannot be reached).")
+
+    vault_parser = subparsers.add_parser("vault-put", help="Put the Teamwork access into the pcore vault for the Work app.")
+    vault_parser.add_argument("--json", action="store_true")
 
     assign_teamwork_parser = subparsers.add_parser("assign-teamwork", help="Assign a day entry to a Teamwork task before syncing.")
     assign_teamwork_parser.add_argument("entry", nargs="?", type=int, help="Entry number from `qtrack today` or `qtrack report`.")
@@ -3571,6 +3658,11 @@ def main() -> int:
             else:
                 for entry in entries:
                     print(entry["label"])
+            return 0
+
+        if args.command == "vault-put":
+            payload = put_teamwork_in_vault()
+            print(json.dumps(payload, ensure_ascii=True) if args.json else payload["message"])
             return 0
 
         store = TrackerStore(resolve_db_path())
@@ -3692,7 +3784,7 @@ def main() -> int:
             return 0
 
         if args.command == "sync-teamwork":
-            payload = store.sync_checked_teamwork_entries(args.day, current_timestamp)
+            payload = store.sync_checked_teamwork_entries(args.day, current_timestamp, shared=not args.force)
             try_export_obsidian_day(args.day)
             if args.json:
                 print(json.dumps(payload, ensure_ascii=True))

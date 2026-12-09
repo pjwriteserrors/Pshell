@@ -11,6 +11,7 @@ import { KIND_ICON, KIND_LABEL, serviceIcon } from "./common.js";
 
 const CORE_CAPS = [
 	{ cap: "read", label: "Read", hint: "State, health, services" },
+	{ cap: "home", label: "Smart home", hint: "Lights, plugs, devices and scenes" },
 	{ cap: "admin", label: "Admin", hint: "Everything here that needs an admin" }
 ];
 

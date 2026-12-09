@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- Moonlight takes over the stream; its store page when it is missing -->
+	<queries>
+		<package android:name="com.limelight" />
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="market" />
+		</intent>
+	</queries>
+</manifest>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Smart Home</string>
+	<string name="widget_scenes">Scenes</string>
+	<string name="widget_light">Light</string>
+	<string name="widget_power">Power</string>
+	<string name="widget_washer">Washer</string>
+	<string name="widget_all_off">All off</string>
+	<string name="widget_vacuum">Vacuum</string>
+	<string name="channel_devices">Devices</string>
+	<string name="channel_alerts">Plug alerts</string>
+</resources>

@@ -50,7 +50,7 @@ Parts (`part` tags as in docs/nas.md):
   (sha256 of the whole token), scopes `{"<service>": [caps]}` plus `"core": [caps]`,
   mac, created, by, last_seen, last_ip, last_service. Tokens look `psh_<43 chars>`;
   imported NAS tokens (`nas_…`) keep working, only their hash is known.
-  Core caps: `read` (state, health, services), `admin` (everything below that needs admin).
+  Core caps: `read` (state, health, services), `home` (steer the smart home: plugs on/off and their schedule, LED strips' state, follows and presets, washer, vacuum, scenes; an admin has it too), `admin` (everything below that needs admin).
 - **Basic auth** (WebDAV, restic, Windows): `user = device id or device name, password = token`,
   or `user name + password` when the user has no TOTP. Checked by core through verify.
 - **Login throttling**: 5 failures per (ip, name) in 10 min → locked 15 min (as the NAS).
@@ -99,6 +99,12 @@ user or a device with core `read`; changes need `admin` unless said.
   `device_added`, `device_revoked`, `token_rotated`, `password_changed`, `totp_on`, `totp_off`,
   `user_added`, `user_removed`, `confirm`, `container_action`, `pressure`, `service_down`, `service_up`
   (`{at, kind, who, ip, detail}`), kept 90 days
+
+- `POST /api/devices/self {name, kind}`: a signed-in member with a confirmed session (the base
+  app right after the password) makes a device of their own (owner: them, core `read`); the token
+  is shown once. A device cannot make another. With `adopt: <id>` (one of their own devices of that
+  kind, e.g. the phone an older app already holds) no device is made: the app gets a further token of
+  its own for that one (`device_tokens`, one per app; removing the device ends them all).
 
 ### Services
 `services.json` (seeded on first start, edited in the portal):
@@ -151,6 +157,9 @@ reached): the member of a socket is the user, for a device its owner as for the 
 (`calendar.member_of`). The expenses' and the reminders' events go that way.
 A device without `read` (the phone's NAS token) gets an empty hello and only the events `to` its
 member.
+A device may also connect with `?token=<its token>` instead of the header (a WebSocket from a
+browser or an app library that cannot set one). The sync, vault and peers events are `sync`,
+`vault` and `peers` (see there); `contacts` see Contacts; `calendar {calendar}` see Calendar.
 
 ### Settings (`settings.json`, `GET /api/settings`, `PATCH /api/settings` admin)
 | key | default | what |
@@ -194,7 +203,17 @@ their token alone.
   /api/calendar/events?from=&to=` (≤ 100 days, every calendar, repeating ones unrolled by
   Baikal; local wall times), `GET /api/calendar/event?href=` (the series for the editor),
   `POST /api/calendar/event {calendar | href+etag, title, allDay, start, end, location, notes,
-  repeat, reminder}` (an existing one edited in place), `DELETE /api/calendar/event?href=&etag=`;
+  repeat, reminder, rrule?, exdates?}` (an existing one edited in place; `rrule` an RRULE value
+  passed through as it is – `""` none – and then instead of `repeat`, `exdates` the left-out
+  repetitions as wall times or days, replacing the EXDATEs; both for a phone's calendar storage),
+  `DELETE /api/calendar/event?href=&etag=`; every event and the series also carry `attendees:
+  [{name, email, status}]` (ATTENDEE's CN, mailto, PARTSTAT in lower case: `accepted`,
+  `declined`, `tentative`, `needs-action`, …) and `organizer: {name, email} | null`;
+  `GET /api/calendar/objects?calendar=<href>[&since=YYYY-MM-DD]` → `{zone, objects: [{href,
+  etag, uid, title, start, end, allDay, location, notes, reminder, cancelled, attendees,
+  organizer, rrule, exdates, overrides: [{recurrence, …same fields}]}]}`: one calendar's events
+  not unrolled (own calendars and the ones shared with the member), for the phone app's sync
+  adapter;
   the page shows the month with every event, the picked day, a line of text as an event
   (`web/js/when.js`, the shell's parseText) and the editor
 - Baikal's admin page stores a calendar's time zone as a bare name, and Sabre then answers
@@ -203,8 +222,61 @@ their token alone.
   nightly). Main had it until 2026-11-17.
 - devices have an `owner` (`PATCH /api/devices/<id> {owner}`); a device's member is its owner,
   else the user named in `by`, else the only admin
+- changes (`calendar.Changes`, `calendar.follow`): Baikal's sync tokens (`calendars.synctoken`
+  for every instance in `calendarinstances`, `addressbooks.synctoken`) are read every 20 s and
+  right after core's own writes (event saved or deleted, calendar made, changed, deleted or
+  shared). A token that moved, a calendar that came or went is `calendar {calendar: <href>}` to
+  every member who has it – the owner and each sharee with the href of their own instance
+  (`/dav.php/calendars/<member>/<uri>/`) –, whoever wrote: core, DAVx5, the shell, any CalDAV
+  client. An address book that moved: the member's contacts are read again when core keeps them
+  (Contacts emits `contacts` if the list differs), else `contacts {}` at once. The first look
+  after start only takes note.
 - tests: `tests/test_calendar.py` (with `PSHELL_BAIKAL_TEST_DB/CONFIG/URL` against a
-  throwaway Baikal)
+  throwaway Baikal), `tests/test_calendar_sync.py` (guests, series with RRULE/EXDATE/changed
+  repetitions, `rrule`/`exdates` written, the `calendar` and `contacts` events; Baikal's sqlite
+  and a small CalDAV server faked)
+
+### Contacts (`pshell_core/contacts.py`)
+The member's address books in Baikal (CardDAV as the member, the DAV password core keeps;
+the phone fills them with DAVx5 or the Calendar app), every book merged, one entry per vCard UID, by name.
+Kept in memory for 10 minutes per member.
+- `GET /api/contacts[?fresh=1]` (user, or a device: its member) → `{contacts: [{uid, name,
+  birthday, phones: [], emails: [], org, gift_count}]}`; `uid` the vCard UID (the one DAVx5
+  keeps on the phone; the file name when a card has none), `birthday` `YYYY-MM-DD`, `--MM-DD`
+  (no year, also Apple's 1604) or `""`, `gift_count` the member's gift ideas for it
+  Also (additive) `given`, `family` (N; `given` with the middle names), `phone_types` beside
+  `phones` (`mobile`, `home`, `work`, `fax`, `pager`, `main`, `other` or `""`), `address` (the
+  first ADR as one line: street, postcode city, region, country), `note`, `etag` (the card's)
+- `GET /api/contacts/<uid>[?fresh=1]` → one contact plus `gifts: [watch]` (product watches
+  with `for.contact` = uid); an unknown uid reads again once, then 404 `missing`
+- `POST /api/contacts {given, family | name, birthday, phones, emails, org, address, note}` → the
+  new contact (with `etag`): a vCard 3.0 with a new UID, `PUT <book>/<uid>.vcf` with
+  `If-None-Match: *` into the member's `default` address book (else the first; none: 409
+  `no_book`). A name (given, family, name) or `org` is needed (400). `birthday` `YYYY-MM-DD`,
+  `--MM-DD` or `""` (anything else 400); `phones` strings or `{number, type}` (type `mobile`,
+  `home`, `work`, `fax`, `pager`; others keep/leave the type), `emails` strings.
+- `PATCH /api/contacts/<uid> {any of those, etag?}` → the contact: the card is read (GET), only
+  the fields sent are replaced and every other line stays as it was (PHOTO, X-…, item groups and
+  labels, other TELs; a number that stays keeps its line, a removed one takes its group's
+  `X-ABLabel` along; the address replaces the first ADR and Apple's `X-ABADR` of its group);
+  N keeps prefix and suffix, FN follows; REV is set. A year-less birthday is
+  `BDAY;X-APPLE-OMIT-YEAR=1604:1604-MM-DD` in 3.0 (what DAVx5/Android and Apple read), `--MMDD`
+  in a 4.0 card. `PUT` with `If-Match`; an `etag` sent that is no longer the card's, or Baikal's
+  412, is 409 `changed` (`{contact}` read again)
+- `DELETE /api/contacts/<uid>[?etag=]` (`If-Match`; 412 → 409 `changed`)
+- after every write the contacts are read again: `contacts {}` to the member, the gift ideas
+  follow (`Watches.link`; a deleted contact's ideas are `missing`)
+- no DAV password kept: 409 `no_account` (`{user, need: "password"}`, give it with `POST
+  /api/calendar/account`); Baikal not mounted 503 `baikal_missing`, DAV errors 502 `dav`
+- every read hands the list to the watches (`Watches.link`): gift ideas follow their contact's
+  name and birthday, and a free-text `for.name` that is exactly one contact's (any case) gets
+  its `contact`. The hourly gifts check reads the contacts of every member with gift ideas
+  first (cached; no Baikal account is made for that)
+- events to the member: `contacts {}` when the list changed since the last read, and when an
+  address book's sync token in Baikal moved (see Calendar › changes)
+- tests: `tests/test_contacts.py` (Baikal's sqlite and a small CardDAV server with etags,
+  If-Match/If-None-Match faked: create, edit keeping unknown lines, year-less birthday both ways,
+  vCard 4.0, folding, delete, conflicts)
 
 ### Smart home (`pshell_core/smarthome.py`, `pshell_core/hass.py`)
 The plain way to the smart home instead of Home Assistant's own UI: readings and devices,
@@ -231,6 +303,33 @@ plug passwords and the token never leave core.
   web password (not 401: that would send the portal to its login), 409 `exists`
 - `PATCH /api/smarthome/devices/<id> {name?, host?, user?, password?}` (`password: ""` drops
   it), `DELETE /api/smarthome/devices/<id>`; log kind `smarthome_changed`
+- `POST /api/smarthome/devices/<id>/power {on: true|false|"toggle"}` (admin) → `{device}`:
+  Tasmota's `Power On|Off|Toggle`, `live.on` at once, event `smarthome {devices, provider}`;
+  502 `unreachable`, 403 `password`
+- schedule, kept on the device: `PUT /api/smarthome/devices/<id>/schedule {off_after?:
+  minutes 1–1440 | null, off_at?: "HH:MM" | null, alert_above?: W 1–4000 | null}` (admin) →
+  `{device}`; a key left out stays, `null` clears it. The device view has `schedule:
+  {off_after, off_at, alert_above}` (nulls when unset) and `on_since` (epoch s it was seen
+  going on, kept in smarthome.json; the first reading that finds it on counts; null while
+  off). Checked after every reading: `off_after` switches it off n minutes after
+  `on_since`; `off_at` once a day at that local time, only when it was on through that
+  time (switched on after it, it stays on); `alert_above`: two readings in a row above n W
+  make one notice `plug_alert` until it drops below n again
+- notices for the phone (core has no push to it; the app polls or listens):
+  `<state>/smarthome-notices.json`, the last 7 days, at most 200.
+  `GET /api/smarthome/notices?since=<epoch>` (read) → `{notices: [{id: "nt_…", at, kind,
+  title, text, node?, device?}]}`, newest first, only those after `since`; event
+  `smarthome_notice {notice}`.
+
+  | kind | title | text | from |
+  |---|---|---|---|
+  | `washer_done` | Washing machine done | the program (else the device's name); `node` | washer.watch, the same hook as reminders' `washer_done` |
+  | `vacuum_stuck` | `<name>` is stuck | the vacuum's `error` attribute, else its `sensor.*_error`, else "Needs help"; `node` | a `vacuum.*` of a node going to `error` |
+  | `print_done`, `print_failed` | Print done / Print failed | the print's title | the activity's print (Scenes) |
+  | `plug_alert` | `<plug>` draws 1.9 kW | Above 1.5 kW; `device` | the plug's schedule |
+
+- no lights of Home Assistant (decision 2026-12-09): it only collects the smart devices and
+  serves the API; scenes hold strips and PCs only, `ha` entries of older scenes are dropped on load.
 - `POST /api/smarthome/devices/<id>/calibrate {voltage?, power?} | {reset: true}` (admin):
   Tasmota's `VoltageSet <V>`, and with `power` (a resistive load of known watts, plug on)
   `PowerSet <W>` + `CurrentSet <W/V·1000 mA>`; 409 `no_load` when nothing draws power. The
@@ -383,8 +482,9 @@ plug passwords and the token never leave core.
     favourite, the last 14 days; the device below (done alert, remote, night wash,
     fetch programs and settings)
 - tests: `tests/test_smarthome.py` (a fake plug on 127.0.0.1, slow and chunked like a
-  real one), `tests/test_hass.py` (a fake Home Assistant WebSocket: tokens, devices,
-  nodes, sockets, layout, a state change, reconnect), `tests/test_vacuum.py` (entities by
+  real one; switching, schedule, the alert and its notice), `tests/test_hass.py` (a fake
+  Home Assistant WebSocket: tokens, devices, nodes, sockets, layout, a state change,
+  reconnect; lights without strips, switching them, event `lights`, a stuck vacuum's notice), `tests/test_vacuum.py` (entities by
   short key, the map out of a PNG and its cache, allowed and refused services, event
   `hass`), `tests/test_washer.py` (roles, runs out of a history, start options, stop,
   settings, presets, busy and the helper live)
@@ -405,8 +505,8 @@ with `{node, state, info}`.
   | POST | `/api/smarthome/wled/identify` | blink a strip that is not added yet: `{host}` |
   | GET | `/api/smarthome/wled/shell` | the shell's list: `{strips: [{id, name, host, view, sources, socket}], sources}` |
   | POST | `/api/smarthome/signals` | a shell source's state: `{source, active?, state?, progress?, color?, colors?, ttl?}` (shell sources only) |
-  | GET | `/api/smarthome/nodes/{id}/wled` | state, info, effects, palettes, presets, links, sources, layer |
-  | POST | `…/wled/state` | partial WLED state; setting `fx`/`col`/`pal`/`ps` drops the base |
+  | GET | `/api/smarthome/nodes/{id}/wled` | state, info, effects, palettes, presets, links, sources, layer, used |
+  | POST | `…/wled/state` | partial WLED state; setting `fx`/`col`/`pal`/`ps` drops the base; a seg's `fx` is counted |
   | PUT | `…/wled/links` | `{base?, on?, opts?}` |
   | POST | `…/wled/presets` | `{save: {id?, name}}` or `{delete: id}` |
   | GET, PATCH | `…/wled/config` | settings by short key: count, maxpwr, ledma, type, order, pin, rev, boot_ps, boot_on, boot_bri, transition, gamma, name, send, recv |
@@ -425,6 +525,15 @@ with `{node, state, info}`.
   Core takes a snapshot of the strip's own state before the first layer and puts it
   back after the last. When someone changes the strip by hand, the shown source is held
   until its signal goes away.
+- By hand on the LAN: the phone talks to a strip itself at home (WLED's WebSocket and
+  JSON API); core still hears every change on its `/ws`. A change of the main segment's
+  `fx`, `col`, `pal` or a new preset (`ps` ≥ 1) that comes more than `OWN` (1.5 s) after
+  core's own last send to that strip is by hand: the same as `…/wled/state` (the shown
+  layer is held, the base ends). Brightness and on/off alone are no new look.
+- Effect counts: every `fx` set through `…/wled/state` (the main segment's first) and
+  every new `fx` by hand on the LAN counts; kept on the node as `fx_used: {fx: n}`
+  (smarthome.json, saved 5 s later). `used: [{fx, n}]` in the page's data, most first,
+  top 12.
 - Signals: core's own come from the hub (reminders, services and guard,
   power, hass states of washer and vacuum, plug watts). The shell's come through
   `/api/smarthome/signals`. Music and screen are only a claim (`{"realtime": true}`):
@@ -437,7 +546,78 @@ with `{node, state, info}`.
   and `/smarthome/<node>` (`js/views/wled.js`, `wled-fx.js`, `css/wled.css`).
 - tests: `tests/test_wled.py` (a fake WLED with HTTP, WebSocket and live colours:
   search, add, control, presets, config, layers and snapshot, holding by hand, the
-  shell list, off with the PC)
+  shell list, off with the PC, effect counts, a change pushed over the WebSocket as by hand)
+
+#### Scenes (`pshell_core/scenes.py`)
+
+A named set of lights applied at once: WLED strips, lights of Home Assistant, the
+OpenRGB lighting of a PC (its shell sets it). Household-wide; `<state>/scenes.json`
+`{scenes, layers, auto, seen}`.
+
+- scene: `{id: "sc_…", name (≤ 40), icon, lights: [light] (≤ 40, each light once), when:
+  {time: {from: "HH:MM"|"sunset", to: "HH:MM", days: [0–6, Monday 0]} | null, series: null
+  | "any" | [keys], games: null | "any" | [keys]}, back, created, changed}`; at most 60.
+  `days` left out or empty: every day.
+- light: `{kind: "wled", node, on, bri?, col?: [[r, g, b]] ≤ 3, fx?, sx?, ix?, pal?, ps?,
+  follow: base source | null}` | `{kind:
+  "pc", pc: core device id (kind pc/laptop), mode: "wallpaper"|"live"|"off"}`. Unknown
+  nodes and PCs are 404 `missing`.
+- API:
+
+  | Method | Path | Does |
+  |---|---|---|
+  | GET | `/api/smarthome/scenes` | `{scenes, active: [ids], sunset: "HH:MM"\|null}` (read) |
+  | POST | `/api/smarthome/scenes` | a new scene → `{scene}` (admin) |
+  | PUT | `/api/smarthome/scenes/{id}` | change some keys → `{scene}` |
+  | DELETE | `/api/smarthome/scenes/{id}` | ends it (going back) and deletes it |
+  | PUT | `/api/smarthome/scenes/order` | `{ids}` |
+  | POST | `/api/smarthome/scenes/{id}/apply` | `{}` applies, `{off: true}` ends it → `{ok}` |
+  | GET | `/api/smarthome/scenes/capture` | `{lights}`: every online strip, available light and reported PC lighting as now (read) |
+  | POST | `/api/smarthome/activity` | what this PC plays (read; below) |
+  | GET | `/api/smarthome/activity` | `{series, game, print, lighting: {pc: mode}}` (read) |
+
+  Event `scenes {scenes, active}` after every change and when one starts or ends; event
+  `lighting {pc, mode}` for a PC's lighting.
+- applying: a strip gets `on`, `bri` and seg 0's `col/fx/sx/ix/pal` (or `ps`) through
+  `Strips.send`, as by hand (the shown layer held, the base ends); `follow` sets
+  `links.base` like `PUT …/wled/links`; `on: false` only switches it off. A PC through
+  event `lighting`.
+- layers: every light keeps a stack of the scenes on it, oldest first, with what it was
+  before each (`snap`, only with `back`: a strip's `snapshot_of` and base, a PC's last reported mode). Ending the top one puts
+  its snapshot back; ending one further down hands its snapshot to the one above, which
+  then goes back to what was there before both. Applied again, a scene keeps its first
+  snapshot. A scene applied by hand stays active until it is ended or another one covers
+  all its lights.
+- triggers (a loop every 20 s and at once on activity): with neither series nor games a
+  scene starts when its time window begins and ends when it closes; with series and/or
+  games it starts when a matching episode or game begins to play (inside the window when
+  `time` is set) and ends when it stops (or the window closes). Starts and ends are
+  edges: a scene made or changed while its trigger holds waits for the next start; one
+  ended by hand does not start again until its trigger began anew. Only scenes their
+  trigger started end by it, going back with `back`. A window whose `to` is before its
+  `from` runs past midnight and belongs to the day it starts on. Matching: `"any"` every
+  series (live streams too) or game, a list its keys; the key `live` in `series` stands
+  for any live stream.
+- sunset: computed here (NOAA) for `zone.home`'s latitude/longitude of Home Assistant;
+  until that is known the middle of Germany (51.16, 10.45).
+- activity: `POST /api/smarthome/activity {series?: {key, name, title?, live?} | null, game?:
+  {key, name} | null, print?: {state: "printing"|"done"|"failed"|null, title}, lighting?:
+  {mode}}`, per PC (the device behind the request): a part given replaces that part,
+  null drops it; series, game and print expire 150 s after their last post (the shell
+  posts on every change and every minute while something plays), lighting stays. `GET`
+  gives the newest part of any PC with `pc`, and `lighting` per PC. A print that reaches
+  `done` or `failed` (not the same title and state as the last one told) makes a notice.
+  Keys are the record ids the phone sees: a series `se:<series id>` of the `streams`
+  collection (docs/streams-app.md; `live` for a live stream of no series), a game
+  `g:<host>:<game id>` of the `games` collection (scripts/games.py `export_records`).
+- shell: `core/services/HomeActivity.qml` posts the activity (Streams' player or mpv,
+  Games.running, Printer and its end, Lighting's mode: the one most OpenRGB devices
+  have) and sets every OpenRGB device to the mode of a `lighting` event for its own
+  device id (`Netcore.me.device.id`).
+- tests: `tests/test_scenes.py` (windows past midnight, days, sunset, matching, layers
+  and their order, activity; and through core with a fake WLED, Home Assistant and PC:
+  a scene with an episode and back, one by hand that follows a base, replacing, capture,
+  order, delete, print notices)
 
 ### Remote power (`pshell_core/power.py`)
 
@@ -546,7 +726,9 @@ split, prices: [{from, amount, interval}], created}]}], incomes: {user: €}, se
   entry with `remind` (1, 3, 7 or 14 days) and `expense_notice {… cancel_by, term, days}`
   14 days before the last day to give notice, each once per member who carries a part and
   only marked as told when it reached them (`sent`, kept 90 days). The portal shows them as
-  toasts, the shell as notifications (Netcore.qml, "Open" goes to the portal's page)
+  toasts, the shell as notifications (Netcore.qml, "Open" goes to the portal's page); the phone's
+  Expenses app tells the same from its overview (docs/expenses-app.md), the Calendar app shows
+  the due days, notice days and term ends as its calendar "Expenses" (docs/calendar-app.md)
 - the portal's page `/expenses` (`web/js/views/expenses.js`, `web/css/expenses.css`): your
   part, the income and what is left, notice periods, where it goes, twelve months, the
   groups, what is due soon; `/expenses/<group>` its entries (edit, pause, price history,
@@ -646,13 +828,39 @@ or device (a device counts as its owner). core.db `browse (owner, kind, id, page
   every 3 hours (first 90 s after the start)
 - `POST /api/games/check` → a check now (at most every 5 minutes)
 - `GET /api/games/wishes` → `{wishes: [{id, store, key, title, url, image, added, price: {discount, final, initial, currency, text} | null}]}`
-  of the member; `POST /api/games/wishes {store, key, title, url}`, `DELETE /api/games/wishes/<id>`.
+  of the member, also `target` (cents or null) and `low` (the lowest price seen); `POST /api/games/wishes
+  {store, key, title, url, target?}`, `PATCH /api/games/wishes/<id> {target}`, `DELETE /api/games/wishes/<id>`.
   Prices: Steam `appdetails` (50 a call), GOG's catalog, Epic when it turns free
 - events: `free_game {game}` to every member once per game and offer, `free_games {free}` after a
   check, `game_sale {wish}` to the member when a wish's discount grows (again after it was 0),
-  `game_wishes {wishes}` after a change
+  `game_wishes {wishes}` after a change; a wish that reaches its target: `game_sale {wish, target: true}` once (again after
+  it rose above)
 - state `games.json` (0600): free, seen, wishes per member, checked
 - tests: `tests/test_gamedeals.py` (fixture `tests/epic_free.json`)
+
+### Streams (`pshell_core/streams.py`)
+The light parts of streams the phone needs while every PC is off (docs/streams-app.md); what the user
+follows comes from the PC through the sync collection `streams`. Any signed-in member or device.
+- `GET /api/streams/play?video=<YouTube id>|twitch=<login>[&quality=360…2160]` → `{video, audio, hls,
+  height, duration, title, live, expires, cached}`: a picture file and the original sound beside it, or
+  HLS for live. yt-dlp in the container (`CORE_YTDLP`, else on the PATH), one at a time, answers kept while
+  their addresses hold. 503 `bot_check` (YouTube rests 30 min, Twitch goes on), 503 `no_ytdlp`, 502
+  `ytdlp`/`no_stream`
+- `GET /api/streams/live?twitch=a,b` (≤ 100) → `{streams: {login: {title, category, viewers, started}}}`
+  of those live, from Twitch's web GraphQL, kept a minute
+- tests: `tests/test_streams.py`
+
+### Words (`pshell_core/words.py`)
+The dictionary of the launcher's `>d` and the Words app – one implementation: `scripts/dictionary.py`
+imports this module from the repo (docs/words-app.md). Any signed-in member or device.
+- `GET /api/words/lookup?word=<1–80 chars>&lang=auto|de|en[&refresh=1]` → `{type: "entry", word, lang,
+  langs, pos, gender, syllables, ipa, audio, summary, description, senses: [{n, text, tags, sub}],
+  example, synonyms, origin, url, wiki, english, pictures: [{index, url, caption, credit, width, height}],
+  cached}` or `{type: "none", cached}`: de.wiktionary's wikitext, dictionaryapi.dev / en.wiktionary,
+  Wikipedia, Commons and Openverse; the pictures as addresses (not fetched here), at most six. Kept in
+  `<state>/words/` a month, a miss a day; one lookup at a time; 502 `upstream` when Wiktionary did not
+  answer
+- tests: `tests/test_words.py` (fixture `tests/words_fixtures.json`, recorded from the script)
 
 ### Watches (`pshell_core/watches.py`, `parcels.py`, `htmlsel.py`)
 What core looks at for a member while the PC is off: a part of a page, a wish's price, a parcel.
@@ -664,8 +872,15 @@ one-off reminder (at once, `url` the page, `ref` the watch) with the source `pag
   - element: `selector, attr` (empty: the text), `when: change|drop|rise|contains, match, value,
     history`; told on a change of the value (contains: once it holds `match`)
   - product: `selector?, attr?, price, currency, low, high, image, how: schema|microdata|meta|element,
-    target?, prices: [{at, price}], for: null|{name, birthday}`; told when the price falls (and is
-    ≤ `target` when one is set). Gift ideas: told 14 and 3 days before the person's birthday
+    target?, prices: [{at, price}], for: null|{name, birthday}|{contact, name, birthday, missing?}`;
+    told when the price falls (and is ≤ `target` when one is set). Gift ideas: told 14 and 3 days
+    before the person's birthday (`birthday` kept as `MM-DD`). `for: {contact: <uid>}` links a
+    contact (name and birthday optional, a fallback when the address book cannot be read; an
+    unknown uid without one is a 404); its name and birthday follow the contact at every read of
+    the contacts, `missing: true` once it is gone (last name and birthday kept)
+    A gift idea needs no page: with `for` set, `url` may be `""` (status `idea`, never checked).
+    `price` can be set by hand while the page is not watched (no url, or `paused`); an existing
+    price watch becomes a gift idea by giving it a `for` (the app's *Price watch* choice).
   - parcel: `number, carrier: dhl|dpd|hermes|gls|ups|other, label, state:
     unknown|info|transit|pickup|out|delivered|problem|manual, stage: 0–5|null (announced, handed
     over, in transit, depot, out for delivery/pickup, delivered; a problem keeps its stage), text,
@@ -689,6 +904,67 @@ one-off reminder (at once, `url` the page, `ref` the watch) with the source `pag
   page}`, `PUT /api/watches/keys {track17}` (empty forgets). Another member's id is a 404
 - events to the owner: `watches {}` after any change
 - tests: `tests/test_watches.py` (a local shop, DHL faked)
+
+### Sync (`pshell_core/sync.py`)
+Core holds every device's data; PCs, laptop, phone and portal keep a copy and send what changed
+(docs/mobile-apps.md, Teil A). Any signed-in member or device (a device counts as its owner).
+core.db `sync_records`, `sync_changes`, `sync_seq` (one counter for everything).
+- collections are named by the clients (`^[a-z][a-z0-9_-]{0,39}$`); `vault` only through the vault API
+- scope `user` (all devices of the member) or `device` (one device's own: without `device` the
+  caller itself; any device of the member reads another's with `device=<id>`, only users write it)
+- **records**: `{id, fields, clocks}`, every field with a hybrid logical clock
+  `"<ms 15 digits>-<counter 4 hex>-<node>"`; the higher clock wins each field, so changes merge in
+  any order and nothing is refused. Deleting is the field `_deleted: true`. ≤ 64 KB of JSON a record
+- **documents** (CRDT, Automerge on the devices): core keeps the binary changes in order and hands
+  them on without reading them (≤ 256 KB each). `PUT …/docs/<id> {snapshot, upto}` replaces the
+  changes up to `upto` with the whole document, which gets a new seq
+- `GET /api/sync` → `{collections: [{col, scope, device, count, seq, size}], cursor}`
+- `GET /api/sync/<col>?since=&limit=&scope=&device=` → `{records: [{id, seq, fields, clocks}],
+  changes: [{id, seq, kind: change|snapshot, data}], cursor, more, reset}`, oldest first, ≤ 500 or
+  2 MB a page
+- `POST /api/sync/<col> {scope?, device?, records?, changes?}` → `{cursor, records: [merged], seqs}`
+- `GET /api/sync/<col>/docs/<id>` → `{id, changes}` (snapshot and what came after)
+- deleted records go after 30 days (housekeeping); a cursor older than that gets `reset: true` and
+  everything from the start: the device drops what it holds that is not in it (not what it has
+  yet to send). A removed device takes its own scope along. 256 MB a member
+- event `sync {col, scope, device, cursor, by}` to the owner (`by`: the device id, `user:<name>`)
+- tests: `tests/test_sync.py`
+
+### Vault (`pshell_core/vault.py`)
+Secrets end to end encrypted: core stores and hands on, reads nothing. Devices only (a signed-in
+user sees the state). core.db `vault_devices`, meta `vault:<member>` `{epoch, recovery, rekey}`.
+- one vault key per member (32 bytes, made on a device); each device holds it sealed to its own
+  X25519 key (`wrapped`); the recovery blob is the key sealed to a recovery key pair whose public
+  half (`recovery_pub`) core keeps, so any device can seal a new key for it; the private half is
+  printed once
+- secrets are records of the sync collection `vault`, every field an envelope
+  `{v: 1, e: epoch, n, c}` (XChaCha20-Poly1305, base64); a plain value is refused, an old epoch is 409
+- `GET /api/vault` → `{exists, epoch, rekey, recovery, recovery_pub, created, me: {state, epoch, wrapped} | null,
+  devices: [{device, name, state: pending|active, epoch, pubkey, created, approved_by}]}`
+- `POST /api/vault/create {pubkey, wrapped, recovery, recovery_pub}` (the first device, epoch 1) ·
+  `POST /api/vault/register {pubkey}` (→ pending, event `request`) ·
+  `POST /api/vault/approve {device, wrapped, epoch}` / `deny {device}` (a device in the vault) ·
+  `GET /api/vault/recovery` and `POST /api/vault/recover {wrapped, epoch}` (a registered device lets
+  itself in; core cannot check it, a wrong key only locks that device out) ·
+  `POST /api/vault/items {records}` (write secrets) ·
+  `POST /api/vault/rekey {epoch: n+1, keys: {device: wrapped} for every active device, recovery,
+  records: every secret encrypted again}` – all or nothing
+- a device removed in core leaves the vault and sets `rekey`: writing waits (409 `rekey`) until a
+  device made the next key
+- not in it: what core must use itself (17TRACK key, plug passwords, the Home Assistant token) and
+  Bitwarden
+- events `vault {what: request|approved|denied|created|rekey|rekeyed, epoch, device}` to the owner
+
+### Peers (`pshell_core/peers.py`)
+The devices of a member trust each other through core instead of a QR code each.
+- `PUT /api/peers/self {cert: sha256 hex of its link certificate, pem: the certificate, port,
+  addresses}` (devices only; the others check that `pem` has that fingerprint before trusting it,
+  each its own; no loopback/multicast), `DELETE /api/peers/self`
+- `GET /api/peers` → `{peers: [{device, name, kind, cert, pem, addresses, port, updated, last_seen}]}` of
+  the member
+- a device removed in core drops out (event `peers {device, removed}`); a change is `peers {device}`
+- the phone daemon and the app pin these fingerprints for devices of the same member; strangers
+  still pair by QR code
 
 ## Import from the NAS (once, `python -m pshell_core.ctl import-nas /storage/pshell-nas/nas.db`)
 Copies users (name, hash, role, totp) and devices (id, name, kind, token hash, mac, created, by,
@@ -752,22 +1028,152 @@ headless Chromium at 360 and 412 px: no element wider than the page, no grid pus
 (grids without their own columns get `minmax(0, 1fr)`).
 
 ## App (`mobile/core`, netcore)
-The portal as an app of its own (`dev.pshell.core`, launcher name netcore): one WebView, full screen,
-no browser around it, a module of the phone app's Gradle project with no dependencies.
-- Build: `mobile/build.sh :core:assembleDebug` → `mobile/core/build/outputs/apk/debug/core-debug.apk`.
-- Where: `http://192.168.178.22:8097` (home), then `http://10.8.0.1:8097` (VPN); the one that answered
-  last goes first. `GET /api/health` decides (1.5 s); a network change or a failed page load looks again
-  and keeps the page. When none answers: an address field (`host[:port]`, 8097 by default; it is kept
-  until "Search again"). Plain HTTP only for those two and `10.0.2.2` (emulator → the PC's dev server).
-- Sign-in: core's own login and session cookie, kept by the WebView. Cookies are per host, so home and
-  VPN each want one sign-in.
-- Links on core's host (core, and services on other ports) stay in the app; others go to the browser.
-- Back: `window.coreBack()` (`web/js/app.js`) closes a menu, the top dialog or the drawer first, then
-  the WebView's history, then the app goes to the background.
-- The page knows the app by `pshell-core-app/<version>` in the user agent (`html.in-app`) and tells it
-  its background colour on every theme change (`PshellApp.setTheme(bg, dark)`), which colours the system
-  bars; the page itself sits between them.
-
+The base app of the ecosystem (`dev.pshell.core`, launcher name netcore), native Jetpack Compose after
+`docs/mockups/pcore-app.html` (layout, colours, radii and texts; English like the shell). A module of
+the phone app's Gradle project, its own code under `dev.pshell.core.*`.
+- Build: `mobile/build.sh :core:assembleDebug --max-workers=2` → `mobile/core/build/outputs/apk/debug/core-debug.apk`;
+  tests `mobile/build.sh :core:testDebugUnitTest --max-workers=2` (crypto against PyNaCl vectors, word list,
+  recovery key, address choice, parsing of the API's answers).
+- Where (`net/Addresses.kt`, `net/Core.kt`): `http://192.168.178.22:8097` (home), then `http://10.8.0.1:8097`
+  (VPN), on an emulator also `http://10.0.2.2:8097`; the one that answered last goes first, `GET /api/health`
+  decides (1.5 s). When none answers: an address field (`host[:port]`, 8097 by default; kept until "Search again").
+- Sign-in: `POST /api/auth/login` (a second step for the TOTP code on 401 `totp`); the session cookie is kept in
+  the preferences and sent to whichever address answers (one sign-in for home and VPN). Right after it the app
+  mints its own device (`POST /api/devices/self {name: the phone's device name, kind: "phone"}`, with `adopt`
+  when the member already has a phone of that name) unless its token still works (then it takes its device
+  id from `/api/auth/me`); the token sits in the preferences, AES-GCM-encrypted with an Android Keystore key (`net/Secrets.kt`).
+  Session cookie for everything a user does; `Authorization: Bearer` for the vault, the sync feed and the
+  widgets. A 403 `confirm` asks for the password (and code) and runs the action again (`POST /api/auth/confirm`).
+- **Home**: name, where (Home/VPN) and whether the event socket is up; search (filters the apps); a waiting
+  vault request; the PCs and laptops of `GET /api/power` (wake with `{login: true}`; clipboard, send and lock
+  over the PC link, lock via core's `command` without one; "Awake · locked/unlocked" from the link's `session`);
+  the launcher apps on the phone whose package starts `dev.pshell.`.
+- **Devices**: `GET /api/devices` merged with power, link and vault state; a tap opens the row's actions
+  (a PC: Clipboard, Send, Find – long press: Find or Pointer when `session.canFindPointer` – Lock or Wake), a long press
+  Rename (`PATCH`) / Remove (`DELETE`, confirm dialog); sessions (`GET /api/sessions`, a tap ends one); the menu
+  signs out; "Pair" scans a QR code (zxing) and only shows the text for now.
+- **Vault** (`vault/VaultOps.kt`, `crypto/Box.kt`): state, entries (live records of `GET /api/sync/vault`, paged),
+  create (shows the recovery key once), join (shows this device's six words), requests, the devices in it, the
+  recovery key screen (`GET /api/vault/recovery`, register if needed, `POST /api/vault/recover`). The approval
+  sheet shows the newcomer's six words; Allow asks for the fingerprint or screen lock (BiometricPrompt), opens the
+  vault key with this device's X25519 key and seals it to the newcomer. Crypto is libsodium's sealed box on
+  BouncyCastle (X25519, HSalsa20, XSalsa20-Poly1305, BLAKE2b nonce), byte for byte as PyNaCl; the device key's
+  private half is kept like the token. `scripts/sync/words.txt` is copied into the assets at build time. Secrets
+  are read for feature apps through ICore `secret` (version 3, see Feature apps); writing them and `rekey` are not done in the app yet.
+- **Server**: guard level (`GET /api/guard`), the last sample (memory, SSD, temperature, load), memory over 24 h
+  (`/api/health/history`), services with memory against the limit, the last sign-in and the security log.
+- Live: the event socket (`GET /api/events`, cookie) while the app is in front; `power`, `vault`, `device`,
+  `health`, `service`, `pressure` and `login` refresh what they concern. In the background a WorkManager job
+  (15 min) turns a new vault request into a notification (channel "Vault") that opens the approval sheet, and
+  refreshes the widgets.
+- Widgets (Glance): PCs (2×2, wake or lock per row) and netcore (2×1, RAM, temperature, SSD), from the app's last
+  numbers and a fresh look with the device token on every update.
+- **PC link** (`link/`): the app's own link to the phone daemon of each PC, paired through core ("Peers")
+  instead of a QR code. A P-256 key in the Android Keystore (alias `netcore-link`, apart from the phone app's)
+  with a self-signed certificate; after sign-in (and when the certificate is new) `PUT /api/peers/self {cert,
+  pem, port: 1, addresses: []}` with the device token – the phone does not listen. `GET /api/peers` (device
+  token, again on the event `peers`) gives the PCs and laptops; one whose PEM does not have the fingerprint it
+  claims is ignored; the list is kept for widgets and offline starts. Each PC: `wss://<address>:<port>/link`
+  on all its addresses at once, the first that opens wins, only its pinned certificate trusted (no name
+  check), the app's presented; while the daemon refuses (it takes the app from core within a minute,
+  `features/peers.py`) or the PC is off, again after 2 s doubling up to 60 s. `hello`, then `sub` to
+  `session`, `theme` and `plugins`; WebSocket pings every 30 s; calls answered by the PC with a timeout; a call
+  from the PC is answered `unknown-action`. Links are open while held – the app in front, a widget's or a
+  share's action – and close 20 s after the last lets go; no foreground service.
+  - Clipboard `clipboard set {text}` (plugin `phone-clipboard`), Send `PUT /upload/<name>` into the PC's
+    downloads (`phone-files`, system file picker), Find `session find` (`phone-find`) and `session pointer`,
+    Lock `session lock` when `session.canLock`; an action whose plugin is off is disabled.
+  - Widgets "Clipboard to PC" and "Send to PC" (1×1) open `ToPcActivity` (transparent): it reads the
+    clipboard once it has the focus (Android lets only the focused app read it) or opens the file picker,
+    hands it to the link and closes. Share target "Send to PC" (`ShareActivity`, ACTION_SEND/SEND_MULTIPLE):
+    text to the PC's clipboard, files to its downloads. Both go to the preferred PC: a linked one, the
+    most recently seen first.
+  - Tests: `link/Peers`, `Protocol`, the palette (`LinkLogicTest`), and `LinkTest` against the real daemon
+    (started like `scripts/phone/test_daemon.py`, the test certificate in its `devices.json`; skipped
+    without python3, aiohttp and cryptography).
+- Modules: the app's code under `dev.pshell.core.*` uses three libraries of the same Gradle project that
+  the feature apps share (docs/mobile-apps.md › pcore): `:lib:ui` (`mobile/lib/ui`, `dev.pshell.lib.ui`:
+  palette, theme, fonts, icons and the mockup's pieces – `Glyph`, `Dot`, `Card`, `Btn`, `ListRow`, `Field`,
+  `Ask`, …), `:lib:core` (`mobile/lib/core`, `dev.pshell.lib.core`: `Core`, `Addresses`, `Secrets`, the
+  API's models and `ApiError`, `DeviceApi`) and `:lib:link` (`mobile/lib/link`, `dev.pshell.lib.link`: the
+  bound service's AIDL, `CoreConnection`, `Wire`, `Topics`, `LinkError`). The link itself (`link/`), the
+  vault's crypto and the screens stay in the app. Tests per module: `mobile/build.sh
+  :lib:ui:testDebugUnitTest :lib:core:testDebugUnitTest :lib:link:testDebugUnitTest --max-workers=2`.
+- Theme (`:lib:ui`): Adwaita Sans, the Symbols font with `icons.json` generated from `style/theme/Icons.qml`
+  and `mobile/app/icons-md.json` (the lib's `iconAssets`, merged into every app that uses it); the palette
+  is the wallpaper's (`theme` topic of the preferred linked PC, derived like the shell, `Palette.fromTheme`),
+  kept in the preferences so the app and its widgets start in it; the mockup's "Standard" before any PC was
+  linked.
+- **Feature apps** (`CoreService`, exported, action `dev.pshell.core.BIND`): bound only with the
+  `signature` permission `dev.pshell.permission.CORE`, which `:lib:link`'s manifest declares and requests
+  in every app (so the order of installing does not matter), every call checked again. AIDL
+  (`ICore`, `ICoreListener`, `ICoreResult`; structured values as JSON text, `Wire`):
+  `version()`, `account()` (`{name, role, totp}`), `where()` (`{base, vpn}`), `deviceToken()` (the app's own
+  device token: a feature app calls core as the same device, one sign-in), `palette()` (`Palette.encode()`,
+  `{argb: [16], dark}`), `pcs()` (`[{id, name, kind, linked, locked, plugins, last_seen}]`),
+  `listen`/`forget` (account, where, palette and PCs pushed on change), `subscribe`/`unsubscribe(listener,
+  pc, topics)` (snapshots and events of further link topics, counted per PC so each is `sub`bed once and
+  `unsub`bed when the last app lets go; the base topics stay) and `call(pc, topic, action, args, timeout,
+  result)` (`pc` "" = the preferred PC; the answer or a `LinkError` code). A bound app holds the links open
+  like the app in front. Client: `CoreConnection(context)` binds (again after the base app restarts or is
+  updated), `status` (Connecting, Connected, Missing, Denied), `account`, `where`, `palette`, `pcs` as
+  StateFlows, `api` (`DeviceApi` with the lent token), `call(...)`, `topic(pc, name)` and `events(pc, topic)`
+  as Flows that subscribe while collected; `openOrInstall(context)` opens the base app or its store page.
+  Version 2 (`CoreConnection.VERSION`, `coreVersion`) adds, at the end of `ICore`: oneway `send(pc, topic,
+  action, args)` (a call nobody waits for: keys, the laser), oneway `sendBytes(pc, frame)` (the daemon's
+  binary touchpad frames, at most 4 KiB) and `blob(pc, path)` (a `/blob/…` file of a snapshot as a pipe);
+  `send`/`sendBytes` go to the link as it is now (not linked: dropped).
+  Version 3 adds `secret(id, result)`: one record of the vault, its fields decrypted by the base app
+  (`vault/VaultRead.kt`: the vault key opened with this device's key, XChaCha20-Poly1305 with
+  `"<id>|<field>|<epoch>"`, `crypto/XChaCha.kt`), only for the packages and ids of
+  `VaultRead.SECRETS` (today `dev.pshell.work` → `teamwork`); failures `denied`, `missing`, `vault`,
+  `offline`. Client: `CoreConnection.secret(id)` (null when the base app is older).
+- **Feature apps built on it**: Calendar & Weather (`mobile/apps/calendar`, `dev.pshell.calendar`,
+  `:apps:calendar`) – Baikal, Microsoft 365 through the PC's `calendar` topic, birthdays, reminders,
+  parcels/watches/gift ideas, weather and six widgets, all through `CoreConnection` (no sign-in of its
+  own); see `docs/calendar-app.md`. `CoreConnection.deviceToken()` is public for its event socket.
+  NAS (`mobile/apps/nas`, `dev.pshell.nas`, `:apps:nas`) – files, share to NAS with a background
+  resumable upload, photos, activity, storage, four widgets; the viewers in `:lib:viewer`; calls the NAS
+  with the base app's device token (a NAS token from a linked PC when that device has no `nas` scope) and
+  keeps video/PDF progress in the sync collection `progress`; see `docs/nas-app.md`.
+  Remote (`mobile/apps/remote`, `dev.pshell.remote`, `:apps:remote`) – the PC in front, streaming it
+  through Moonlight (Sunshine started and paired through `/api/power`), a touchpad read on the phone
+  (relative frames `0x04`, air mouse), keyboard, media, command tiles and windows, the canvas map with
+  scenes and history (`/api/canvas`), presenting with the shell's laser, four widgets; needs ICore
+  version 2; see `docs/remote-app.md`.
+  Streams (`mobile/apps/streams`, `dev.pshell.streams`, `:apps:streams`) – tonight, the week, explore,
+  series and the workshop, channels, its own player (Media3, progress both ways), three widgets; reads
+  the sync collection `streams` the PC's streams daemon fills, plays from `/api/streams/play` or the PC,
+  and asks the PC (`streams-pc`) for what needs it; see `docs/streams-app.md`.
+  Games (`mobile/apps/games`, `dev.pshell.games`, `:apps:games`) – the library of every PC from the sync
+  collection `games` (games.py's export), play here (wake through `/api/power` with `stream`, the game
+  started through the link's topic `games`, Sunshine, Moonlight with the desktop – `:lib:stream`, shared
+  with Remote) or on the PC, stats from the sessions, free games and the wish list (`/api/games/…`, targets),
+  the party lobby, four widgets; see `docs/games-app.md`.
+  Expenses (`mobile/apps/expenses`, `dev.pshell.expenses`, `:apps:expenses`) – your part against the income,
+  groups and entries, shares and members, due days and notice periods, price history, a new entry from a
+  shared mail, two widgets; everything from `/api/expenses`; see `docs/expenses-app.md`.
+  Rhymes (`mobile/apps/rhymes`, `dev.pshell.rhymes`, `:apps:rhymes`) – songs, the sheet with rhymes over the
+  keyboard (dictionary in the app), beat, takes, rap along, daily beats, three widgets; the sync collection
+  `rhymes` with the words as Automerge documents (automerge-java, the PCs' genesis), sound files on the NAS,
+  the daily beat streamed through `/api/streams/play`, the PC (`rhymes-pc`) for timing and mixdown; see
+  `docs/rhymes-app.md`.
+  Work (`mobile/apps/work`, `dev.pshell.work`, `:apps:work`) – the qtrack timer and its days through the
+  sync collection `qtrack` (started on the phone, stopped on a PC and back), checking and sending days
+  to Teamwork straight from the phone with the access from the vault (`secret("teamwork")`) and a
+  per-day lock on pcore against double bookings, todos (`todo`), waiting agents answered from a
+  notification, focus sessions, screen time of all devices (`screentime`), five widgets; see
+  `docs/work-app.md`.
+  Words (`mobile/apps/words`, `dev.pshell.words`, `:apps:words`) – the dictionary from
+  `/api/words/lookup` (kept on the phone a month) and translation straight from Google/MyMemory with the
+  launcher's rules, the history of both in the sync collection `words` (with the launcher's `>d`/`>t`),
+  *Look up* and *Translate* over marked text in any app, two widgets; see `docs/words-app.md`.
+  AI Chat (`mobile/apps/chat`, `dev.pshell.chat`, `:apps:chat`) – every PC's Ollama models and, where
+  installed, Claude Code and Codex in one picker (the link's topic `chat`, run on the PC without tools),
+  waking a PC that is off, installing and removing models, the chats in the sync collection `chats`
+  (with the launcher's `>chats`), *Ask AI* over marked text, a widget; the default model for other apps
+  as the record `default` in `chats`, read by the PCs' AI features and by other phone apps through the
+  provider `dev.pshell.chat.ai`; see `docs/chat-app.md`.
 ## Additions made while building
 
 ### nas

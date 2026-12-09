@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS files handed to other apps: the cache's copies and the offline ones -->
+<paths>
+	<cache-path name="cache" path="nas/" />
+	<files-path name="offline" path="offline/" />
+</paths>

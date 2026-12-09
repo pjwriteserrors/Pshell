@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the timer widget's running time (Glance has no ticking clock of its own) -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/clock"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:fontFeatureSettings="tnum"
+	android:textColor="#F5EDE7"
+	android:textSize="20sp"
+	android:textStyle="bold" />

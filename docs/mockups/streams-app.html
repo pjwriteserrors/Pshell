@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streams – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 62px; }
+/* thumbnails as placeholders */
+.th { border-radius: 14px; background: linear-gradient(var(--a, 135deg), var(--c1, #3a4f6b), var(--c2, #141c28)); position: relative; overflow: hidden; flex: none; }
+.th .dur { position: absolute; right: 6px; bottom: 5px; font-size: 10px; font-weight: 600; color: #fff; background: rgba(0,0,0,.6); padding: 1px 5px; border-radius: 5px; }
+.th .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.2); }
+.th .prog b { display: block; height: 100%; background: var(--red); }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+.tag-live { font-size: 10px; font-weight: 700; color: #fff; background: var(--red); padding: 1px 6px; border-radius: 5px; letter-spacing: .4px; }
+
+/* live strip */
+.lives { display: flex; gap: 12px; margin-bottom: 14px; overflow: hidden; }
+.lv { width: 66px; flex: none; text-align: center; font-size: 11.5px; }
+.lv .av { width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 6px; position: relative; box-shadow: 0 0 0 2.5px var(--red); border: 2px solid var(--bg); }
+.lv .av .src { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #9146ff; display: grid; place-items: center; font-size: 12px; color: #fff; border: 2px solid var(--bg); }
+.lv .av .src.yt { background: #e62117; }
+.lv .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv .v { color: var(--muted); font-size: 10.5px; }
+
+/* continue */
+.cont { display: flex; gap: 10px; overflow: hidden; margin-bottom: 4px; }
+.cont .c { width: 190px; flex: none; }
+.cont .th { height: 106px; }
+.cont .t1 { font-size: 13px; font-weight: 600; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cont .t2 { font-size: 11.5px; color: var(--muted); }
+
+/* rows with a thumb */
+.vr { display: flex; gap: 12px; align-items: center; padding: 8px 6px; }
+.vr .th { width: 104px; height: 58px; border-radius: 12px; }
+.vr .tx { flex: 1; min-width: 0; }
+.vr .t1 { font-size: 13.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vr .t2 { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; align-items: center; }
+.vr .n { font-size: 12px; font-weight: 700; color: var(--muted); width: 16px; text-align: center; }
+
+/* plan */
+.days { display: flex; gap: 6px; margin-bottom: 12px; }
+.days span { flex: 1; text-align: center; padding: 7px 0; border-radius: 14px; font-size: 11px; color: var(--muted); background: var(--surface); }
+.days span b { display: block; font-size: 15px; color: var(--fg); margin-top: 2px; }
+.days span.on { background: var(--primary); color: var(--on-primary); }
+.days span.on b { color: var(--on-primary); }
+.days span.past b { color: var(--muted); }
+.slot { display: flex; gap: 12px; align-items: center; padding: 9px 8px; }
+.slot .tm { width: 44px; font-size: 13px; font-weight: 600; text-align: right; }
+.slot .bar2 { width: 4px; align-self: stretch; border-radius: 2px; background: var(--primary); }
+.slot .tx { flex: 1; min-width: 0; }
+.slot .t1 { font-size: 14px; font-weight: 600; }
+.slot .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.slot.faint { opacity: .5; }
+.slot.faint .bar2 { background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 7px); }
+.slot.missed .bar2 { background: var(--amber); }
+.pill-s { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.pill-s.miss { background: rgba(255,198,113,.15); color: var(--amber); }
+
+/* explore */
+.sug { background: var(--surface); border-radius: 24px; padding: 12px; margin-bottom: 10px; }
+.sug .top4 { display: flex; gap: 12px; align-items: center; }
+.sug .stack { position: relative; width: 104px; height: 64px; flex: none; }
+.sug .stack .th { position: absolute; width: 92px; height: 52px; border-radius: 10px; }
+.sug .tx { flex: 1; min-width: 0; }
+.sug .t1 { font-size: 15px; font-weight: 700; }
+.sug .t2 { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.sug .why { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.sug .why span { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.sug .acts2 { display: flex; gap: 8px; margin-top: 10px; }
+.sug .acts2 .btn { height: 36px; font-size: 13px; flex: 1; }
+
+/* series */
+.hero-s { height: 170px; border-radius: 26px; margin-bottom: 12px; position: relative; overflow: hidden; background: linear-gradient(160deg, #2f6b5a, #0f2420 70%); }
+.hero-s .tx { position: absolute; left: 16px; bottom: 14px; right: 16px; color: #fff; }
+.hero-s .tx b { font-size: 22px; display: block; letter-spacing: -.4px; }
+.hero-s .tx span { font-size: 12.5px; opacity: .85; }
+.next-btn { display: flex; gap: 10px; margin-bottom: 12px; }
+.next-btn .btn { height: 48px; }
+.next-btn .btn.primary { flex: 1; }
+.tabs3 { display: flex; gap: 8px; margin-bottom: 10px; }
+.tabs3 .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.ep.watched .t1 { color: var(--muted); }
+.ep .chk { font-size: 18px; color: var(--green); }
+
+/* player */
+.player { background: #000; }
+.player .status { color: #fff; }
+.vid { height: 218px; position: relative; background: linear-gradient(135deg, #2b3d2a, #0c120b 60%, #3a2a18); margin-top: 6px; }
+.vid .skip { position: absolute; right: 12px; bottom: 14px; height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.92); color: #000; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.vid .who { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.6); color: #fff; border-radius: 14px; padding: 8px 10px; font-size: 11.5px; max-width: 60%; }
+.vid .who b { display: block; font-size: 12.5px; }
+.pinfo { padding: 14px 16px 0; color: #eee; }
+.pinfo h3 { font-size: 16.5px; }
+.pinfo .m { font-size: 12px; color: #999; margin-top: 3px; }
+.seek { margin: 16px 16px 6px; height: 4px; border-radius: 2px; background: #333; position: relative; }
+.seek b { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--red); border-radius: 2px; }
+.seek i { position: absolute; top: -3px; width: 3px; height: 10px; border-radius: 2px; background: var(--amber); }
+.seek s { position: absolute; top: 0; bottom: 0; background: rgba(132,212,135,.7); }
+.times { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin: 0 16px; }
+.ctrl { display: flex; justify-content: center; align-items: center; gap: 32px; margin: 16px 0; color: #fff; }
+.ctrl .i { font-size: 28px; }
+.ctrl .play { width: 62px; height: 62px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center; }
+.ctrl .play .i { font-size: 32px; }
+.ptools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px; }
+.ptools div { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: #999; }
+.ptools .i { width: 100%; height: 42px; border-radius: 14px; background: #1a1a1a; display: grid; place-items: center; font-size: 19px; color: #fff; }
+.ptools .on .i { background: var(--primary-soft); color: var(--primary); }
+.ask-card { margin: 12px 12px 0; background: #161616; border-radius: 18px; padding: 12px; color: #ddd; font-size: 12.5px; line-height: 1.45; }
+.ask-card .q { color: #999; font-size: 11.5px; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+.ask-card .q .i { color: var(--blue); font-size: 14px; }
+.ask-card .qt { margin-top: 6px; font-size: 11.5px; color: #8a8a8a; border-left: 2px solid #333; padding-left: 8px; }
+
+/* workshop */
+.maybe { background: var(--surface); border-radius: 26px; padding: 14px; margin-bottom: 12px; }
+.maybe .th { height: 150px; border-radius: 18px; margin-bottom: 12px; }
+.maybe .t1 { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.maybe .t2 { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.maybe .hit { margin-top: 10px; font-size: 12.5px; color: var(--muted); background: var(--surface-2); border-radius: 14px; padding: 8px 10px; line-height: 1.4; }
+.maybe .hit mark { background: rgba(255,153,113,.3); color: var(--fg); border-radius: 3px; padding: 0 2px; }
+.yn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.yn .btn { height: 52px; font-size: 15px; }
+.rules { display: flex; flex-wrap: wrap; gap: 6px; }
+.rules .chip { height: 28px; font-size: 12px; }
+.rules .chip.no { background: rgba(255,122,122,.12); color: var(--red); }
+
+/* channels */
+.chs { display: flex; gap: 8px; margin-bottom: 12px; overflow: hidden; }
+.chs .chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.av-s { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Streams</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Tonight ───────────── -->
+<div>
+<div class="cap">Tonight</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Tonight</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="magnify"></i></div></div>
+		<div class="label" style="margin-top:0"><span class="live-dot"></span> Live now</div>
+		<div class="lives">
+			<div class="lv"><div class="av" style="background:linear-gradient(135deg,#9146ff,#3a1d6e)"><span class="src"><i class="i" data-i="twitch"></i></span></div><div class="n">Gronkh</div><div class="v">12.4k</div></div>
+			<div class="lv"><div class="av" style="background:linear-gradient(135deg,#e6a23c,#5a3410)"><span class="src yt"><i class="i" data-i="youtube"></i></span></div><div class="n">Rewinside</div><div class="v">3.1k</div></div>
+			<div class="lv"><div class="av" style="background:linear-gradient(135deg,#3cb4e6,#103a5a)"><span class="src"><i class="i" data-i="twitch"></i></span></div><div class="n">PietSmiet</div><div class="v">8.0k</div></div>
+			<div class="lv"><div class="av" style="background:linear-gradient(135deg,#6fe63c,#1d5a10)"><span class="src"><i class="i" data-i="twitch"></i></span></div><div class="n">Papaplatte</div><div class="v">21k</div></div>
+		</div>
+		<div class="label">Continue</div>
+		<div class="cont">
+			<div class="c"><div class="th" style="--c1:#2f6b5a;--c2:#0f2420"><span class="dur">24:10</span><span class="prog"><b style="width:62%"></b></span></div><div class="t1">Horror Minecraft · Ep. 14</div><div class="t2">15 min left</div></div>
+			<div class="c"><div class="th" style="--c1:#6b2f4a;--c2:#240f1a"><span class="dur">1:02:44</span><span class="prog"><b style="width:20%"></b></span></div><div class="t1">Pen &amp; Paper · Ep. 3</div><div class="t2">50 min left</div></div>
+		</div>
+		<div class="label">Tonight's list</div>
+		<div class="card tight">
+			<div class="vr"><span class="n">1</span><div class="th" style="--c1:#2f6b5a;--c2:#0f2420"><span class="dur">31:02</span></div><div class="tx"><div class="t1">Horror Minecraft · Ep. 15</div><div class="t2">Rewinside · recap 1:40</div></div></div>
+			<div class="vr"><span class="n">2</span><div class="th" style="--c1:#4a3a6b;--c2:#181228"><span class="dur">22:15</span></div><div class="tx"><div class="t1">Das Ding aus dem Moor · Ep. 7</div><div class="t2">PietSmiet</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="television_play"></i></span>Tonight</div>
+		<div><span class="pill"><i class="i" data-i="calendar_week"></i></span>Plan</div>
+		<div><span class="pill"><i class="i" data-i="compass_outline"></i></span>Explore</div>
+		<div><span class="pill"><i class="i" data-i="playlist_play"></i></span>Series</div>
+		<div><span class="pill"><i class="i" data-i="rss"></i></span>Channels</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Plan ───────────── -->
+<div>
+<div class="cap">Plan · this week</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>This week</h2></div>
+		<div class="days">
+			<span class="past">Mon<b>7</b></span><span class="on">Tue<b>8</b></span><span>Wed<b>9</b></span><span>Thu<b>10</b></span><span>Fri<b>11</b></span><span>Sat<b>12</b></span><span>Sun<b>13</b></span>
+		</div>
+		<div class="card tight">
+			<div class="slot missed"><span class="tm">16:02</span><span class="bar2"></span><div class="tx"><div class="t1">Papaplatte</div><div class="t2">Just Chatting · 3 h 40 <span class="pill-s miss">Missed</span></div></div></div>
+			<div class="slot"><span class="tm">18:30</span><span class="bar2" style="background:var(--red)"></span><div class="tx"><div class="t1">Gronkh</div><div class="t2"><span class="tag-live">LIVE</span> Elden Ring Nightreign</div></div></div>
+			<div class="slot"><span class="tm">20:00</span><span class="bar2"></span><div class="tx"><div class="t1">PietSmiet</div><div class="t2">Announced · Pen &amp; Paper</div></div><div class="iconbtn" style="width:32px;height:32px;font-size:16px"><i class="i" data-i="bell_ring_outline"></i></div></div>
+			<div class="slot faint"><span class="tm">21:00</span><span class="bar2"></span><div class="tx"><div class="t1">Rewinside</div><div class="t2">Usually around now</div></div></div>
+		</div>
+		<div class="label">New episodes</div>
+		<div class="card tight">
+			<div class="vr"><div class="th" style="--c1:#2f6b5a;--c2:#0f2420"><span class="dur">31:02</span></div><div class="tx"><div class="t1">Horror Minecraft · Ep. 15</div><div class="t2">Today 17:00</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="television_play"></i></span>Tonight</div>
+		<div class="on"><span class="pill"><i class="i" data-i="calendar_week"></i></span>Plan</div>
+		<div><span class="pill"><i class="i" data-i="compass_outline"></i></span>Explore</div>
+		<div><span class="pill"><i class="i" data-i="playlist_play"></i></span>Series</div>
+		<div><span class="pill"><i class="i" data-i="rss"></i></span>Channels</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Explore ───────────── -->
+<div>
+<div class="cap">Explore</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Explore</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="filter_variant"></i></div></div>
+		<div class="sug">
+			<div class="top4">
+				<div class="stack"><div class="th" style="left:12px;top:0;--c1:#3a3a6b;--c2:#12122a;opacity:.6"></div><div class="th" style="left:6px;top:6px;--c1:#4a4a8b;--c2:#16163a;opacity:.8"></div><div class="th" style="left:0;top:12px;--c1:#5a5aab;--c2:#1a1a4a"></div></div>
+				<div class="tx"><div class="t1">Cave Horror Project</div><div class="t2">Rewinside · 9 videos · new Ep. today</div></div>
+			</div>
+			<div class="why"><span>Playlist</span><span>"Cave Horror" in 9 titles</span><span>Ep. numbers</span></div>
+			<div class="acts2"><button class="btn tonal">Not now</button><button class="btn primary"><i class="i" data-i="plus"></i>Follow</button></div>
+		</div>
+		<div class="sug">
+			<div class="top4">
+				<div class="stack"><div class="th" style="left:12px;top:0;--c1:#6b3a3a;--c2:#2a1212;opacity:.6"></div><div class="th" style="left:6px;top:6px;--c1:#8b4a4a;--c2:#3a1616;opacity:.8"></div><div class="th" style="left:0;top:12px;--c1:#ab5a5a;--c2:#4a1a1a"></div></div>
+				<div class="tx"><div class="t1">Mini-Podcast Jay &amp; Arya</div><div class="t2">2 channels · 24 videos</div></div>
+			</div>
+			<div class="why"><span>Title start</span><span>merged spellings</span></div>
+			<div class="acts2"><button class="btn tonal">Not now</button><button class="btn primary"><i class="i" data-i="plus"></i>Follow</button></div>
+		</div>
+		<div class="label">Your channels together</div>
+		<div class="card tight">
+			<div class="vr"><div class="th" style="--c1:#6b5a2f;--c2:#24200f"><span class="dur">48:20</span></div><div class="tx"><div class="t1">Gronkh &amp; PietSmiet spielen Lethal Company</div><div class="t2">PietSmiet · yesterday</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="television_play"></i></span>Tonight</div>
+		<div><span class="pill"><i class="i" data-i="calendar_week"></i></span>Plan</div>
+		<div class="on"><span class="pill"><i class="i" data-i="compass_outline"></i></span>Explore</div>
+		<div><span class="pill"><i class="i" data-i="playlist_play"></i></span>Series</div>
+		<div><span class="pill"><i class="i" data-i="rss"></i></span>Channels</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Series ───────────── -->
+<div>
+<div class="cap">Series</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:8px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><span class="sp"></span><div class="iconbtn"><i class="i" data-i="tune_variant"></i></div><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="hero-s"><div class="tx"><b>Horror Minecraft</b><span>Rewinside · 15 episodes · 14 watched</span></div></div>
+		<div class="next-btn"><button class="btn primary"><i class="i" data-i="play"></i>Ep. 15 · with recap</button><button class="btn tonal"><i class="i" data-i="monitor"></i></button><button class="btn tonal"><i class="i" data-i="download_outline"></i></button></div>
+		<div class="tabs3"><span class="chip on">Episodes</span><span class="chip">Story</span><span class="chip">Who's who</span><span class="chip">Said</span></div>
+		<div class="card tight">
+			<div class="vr ep"><div class="th" style="--c1:#2f6b5a;--c2:#0f2420"><span class="dur">31:02</span></div><div class="tx"><div class="t1">Ep. 15 · Das Ende der Höhle</div><div class="t2">Today · new</div></div></div>
+			<div class="vr ep"><div class="th" style="--c1:#2f6b5a;--c2:#0f2420"><span class="dur">24:10</span><span class="prog"><b style="width:62%"></b></span></div><div class="tx"><div class="t1">Ep. 14 · Etwas im Schacht</div><div class="t2">15 min left</div></div></div>
+			<div class="vr ep watched"><div class="th" style="--c1:#2f6b5a;--c2:#0f2420;opacity:.5"><span class="dur">27:44</span></div><div class="tx"><div class="t1">Ep. 13 · Stille</div><div class="t2">Watched</div></div><i class="i chk" data-i="check"></i></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="television_play"></i></span>Tonight</div>
+		<div><span class="pill"><i class="i" data-i="calendar_week"></i></span>Plan</div>
+		<div><span class="pill"><i class="i" data-i="compass_outline"></i></span>Explore</div>
+		<div class="on"><span class="pill"><i class="i" data-i="playlist_play"></i></span>Series</div>
+		<div><span class="pill"><i class="i" data-i="rss"></i></span>Channels</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Player ───────────── -->
+<div>
+<div class="cap">Player</div>
+<div class="phone"><div class="screen player">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="vid">
+		<div class="who"><b>Kevin</b>Found the second key · last named 2 min ago</div>
+		<div class="skip"><i class="i" data-i="skip_next"></i>Skip intro</div>
+	</div>
+	<div class="pinfo"><h3>Horror Minecraft · Ep. 15</h3><div class="m">Rewinside · progress synced</div></div>
+	<div class="seek"><s style="left:1%;width:3%"></s><b></b><i style="left:52%"></i><i style="left:71%"></i><s style="left:93%;width:5%"></s></div>
+	<div class="times"><span>10:33</span><span>−20:29</span></div>
+	<div class="ctrl"><i class="i" data-i="rewind_10"></i><span class="play"><i class="i" data-i="pause"></i></span><i class="i" data-i="fast_forward_10"></i></div>
+	<div class="ptools">
+		<div class="on"><span class="i" data-i="account_question_outline"></span>Who</div>
+		<div><span class="i" data-i="help_circle_outline"></span>Ask</div>
+		<div><span class="i" data-i="flash_outline"></span>Highlights</div>
+		<div><span class="i" data-i="content_cut"></span>Clip</div>
+		<div><span class="i" data-i="monitor"></span>On PC</div>
+	</div>
+	<div class="ask-card">
+		<div class="q"><i class="i" data-i="help_circle_outline"></i>Where did the second key come from?</div>
+		From the chest under the old mine, Ep. 14.
+		<div class="qt">"…lag unten in der Kiste, direkt unter der alten Mine…"</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Workshop ───────────── -->
+<div>
+<div class="cap">Series workshop · decide "maybe"</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:8px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><h2 style="font-size:20px">Horror Minecraft</h2><span class="sp"></span><span class="pill-s">3 to decide</span></div>
+		<div class="maybe">
+			<div class="th" style="--c1:#3a5a3a;--c2:#121c12"><span class="dur">18:40</span></div>
+			<div class="t1">Minecraft aber alles ist verflucht</div>
+			<div class="t2">Rewinside · Dec 2</div>
+			<div class="hit">…heute wieder ein bisschen <mark>Horror Minecraft</mark> mit neuen Mods, diesmal aber…</div>
+			<div class="yn"><button class="btn tonal"><i class="i" data-i="close"></i>Not in it</button><button class="btn primary"><i class="i" data-i="check"></i>Belongs</button></div>
+		</div>
+		<div class="label">Rules</div>
+		<div class="card">
+			<div class="rules">
+				<span class="chip">Title: Horror Minecraft</span><span class="chip">Description: Cave Horror</span><span class="chip no">Not: Shorts</span><span class="chip no">Not: Reaction</span><span class="chip">≥ 10 min</span><span class="chip"><i class="i" data-i="plus"></i>Rule</span>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 7. Channels ───────────── -->
+<div>
+<div class="cap">Channels · subscriptions</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Channels</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="plus"></i></div></div>
+		<div class="chs"><span class="chip on">All</span><span class="chip"><span class="av-s" style="background:linear-gradient(135deg,#e6a23c,#5a3410)"></span>Rewinside</span><span class="chip"><span class="av-s" style="background:linear-gradient(135deg,#3cb4e6,#103a5a)"></span>PietSmiet</span><span class="chip"><span class="av-s" style="background:linear-gradient(135deg,#9146ff,#3a1d6e)"></span>Gronkh</span></div>
+		<div class="card tight">
+			<div class="vr"><div class="th" style="--c1:#9146ff;--c2:#2a1250"><span class="dur" style="background:var(--red)">LIVE</span></div><div class="tx"><div class="t1">Elden Ring Nightreign mit Freunden</div><div class="t2"><span class="live-dot"></span>Gronkh · 12.4k</div></div></div>
+			<div class="vr"><div class="th" style="--c1:#6b5a2f;--c2:#24200f"><span class="dur">48:20</span></div><div class="tx"><div class="t1">Gronkh &amp; PietSmiet spielen Lethal Company</div><div class="t2">PietSmiet · yesterday</div></div></div>
+			<div class="vr"><div class="th" style="--c1:#3a5a3a;--c2:#121c12"><span class="dur">18:40</span></div><div class="tx"><div class="t1">Minecraft aber alles ist verflucht</div><div class="t2">Rewinside · Dec 2</div></div></div>
+			<div class="vr"><div class="th" style="--c1:#5a3a5a;--c2:#1c121c"><span class="dur">2:11:05</span></div><div class="tx"><div class="t1">Papaplatte reagiert auf…</div><div class="t2">Papaplatte · Dec 1 · was live</div></div></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="television_play"></i></span>Tonight</div>
+		<div><span class="pill"><i class="i" data-i="calendar_week"></i></span>Plan</div>
+		<div><span class="pill"><i class="i" data-i="compass_outline"></i></span>Explore</div>
+		<div><span class="pill"><i class="i" data-i="playlist_play"></i></span>Series</div>
+		<div class="on"><span class="pill"><i class="i" data-i="rss"></i></span>Channels</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 8. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · live, next episode, week</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:14</div>
+		<div class="date">Tuesday, December 8</div>
+		<div class="wgrid">
+			<div class="w s42" style="grid-column:span 4;grid-row:span 1;display:flex;align-items:center;gap:10px;padding:12px 14px">
+				<span class="live-dot"></span><span style="font-size:12.5px;color:var(--muted)">Live</span>
+				<span class="av-s" style="background:linear-gradient(135deg,#9146ff,#3a1d6e);width:34px;height:34px"></span>
+				<span class="av-s" style="background:linear-gradient(135deg,#e6a23c,#5a3410);width:34px;height:34px"></span>
+				<span class="av-s" style="background:linear-gradient(135deg,#3cb4e6,#103a5a);width:34px;height:34px"></span>
+				<span class="av-s" style="background:linear-gradient(135deg,#6fe63c,#1d5a10);width:34px;height:34px"></span>
+			</div>
+			<div class="w s22" style="padding:0">
+				<div class="th" style="position:absolute;inset:0;border-radius:26px;--c1:#2f6b5a;--c2:#0f2420"></div>
+				<div style="position:absolute;left:14px;bottom:12px;right:14px;color:#fff"><div style="font-size:11.5px;opacity:.8">Next episode</div><div style="font-size:14px;font-weight:700">Horror Minecraft · Ep. 15</div></div>
+				<span style="position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.9);color:#000;display:grid;place-items:center"><i class="i" data-i="play" style="font-size:20px"></i></span>
+			</div>
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="calendar_week"></i>This week</div>
+				<div style="font-size:12px;margin-top:8px;display:flex;gap:6px;align-items:center"><b style="width:36px">18:30</b>Gronkh <span class="tag-live" style="margin-left:auto">LIVE</span></div>
+				<div style="font-size:12px;margin-top:6px;display:flex;gap:6px"><b style="width:36px">20:00</b>PietSmiet</div>
+				<div style="font-size:12px;margin-top:6px;display:flex;gap:6px;color:var(--muted)"><b style="width:36px">Wed</b>Papaplatte</div>
+			</div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"help_circle_outline": "f0625", "content_cut": "f0190", "rewind_10": "f0d2a", "download_outline": "f0b8f", "tune_variant": "f1542", "youtube": "f05c3", "playlist_play": "f0411", "filter_variant": "f0236", "chevron_left": "f0141", "pause": "f03e4", "twitch": "f0543", "television_play": "f0ecf", "rss": "f046b", "flash_outline": "f06d5", "wifi": "f05a9", "play": "f040a", "magnify": "f0349", "calendar_week": "f0a33", "bell_ring_outline": "f009f", "skip_next": "f04ad", "compass_outline": "f018c", "check": "f012c", "account_question_outline": "f0b5a", "plus": "f0415", "close": "f0156", "dots_vertical": "f01d9", "monitor": "f0379", "fast_forward_10": "f0d71"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

@@ -148,10 +148,16 @@ state and answers its calls. Snapshots, not diffs, and only for subscribed
 topics: `Phone.qml` tells each topic whether anybody looks (`wanted`), and a
 topic computes nothing otherwise. A file in a snapshot is `{"$blob": path}`
 in QML; the daemon turns it into a URL the phone fetches (`/blob/<token>`).
+A file sent to the phone (`files send` → `phone.files receive`) carries the PC in its URL
+(`https://<first 16 of the PC's fingerprint>.pc.pshell/blob/<token>`): a phone linked to several
+PCs fetches it from this one, not from the PC in front. With two apps of one phone on the link,
+a call without a device goes to the first that knows the action.
 
 Other paths on the port: `PUT /upload/<name>` (a file for the downloads
 folder), `PUT /wallpaper/<name>`, `GET /stream/screen` (JPEG frames),
-`GET /stream/printer` (the printer's camera, passed through from the LAN).
+`GET /stream/printer` (the printer's camera, passed through from the LAN). A feature app
+gets the camera through the base app: `ICore.blob` also takes the path `/stream/printer` and
+pipes the stream as it comes (the Smart Home app, docs/smarthome-app.md, plays it).
 
 ## Plugins decide what the app offers
 
@@ -169,16 +175,18 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Keyboard | `phone-keyboard` | | typing, special keys, sticky modifiers |
 | Commands | `phone-commands` | a grid of tiles with state | run, with a form or output, or in the terminal; edit the grid |
 | Terminal | `phone-terminal` | your login shell on the PC, with what it loads (xterm.js, kitty's colours and font) | type, a line at a time or straight in; the update, to enter the password |
-| Timer | `qtrack` | running timer, today | pause, resume, switch, start |
+| Timer | `qtrack` | running timer, today; `guess`: what the untracked work looks like (TimerGuard, for the Work app's "Looks like") | pause, resume, switch, start |
 | Days | `qtrack` | the day board: every tracked day, its entries by project, what is queued for and sent to Teamwork | check an entry for Teamwork, change its description, billable, shift start or end, pick a ticket, delete, send the day |
 | Messages | `messages`, `mail` | mail as chats: who, subject, preview, unread; a chat's mails as bubbles with attachments; the outbox | open (marks it read on the PC too), reply to all or write a new mail (plain text, sent after the PC's grace period, with undo), snippets, flag, mark unread, snooze, archive, delete, search, older mails; an attachment opens on the PC or comes to the phone; the mail assistant (`mail-ai`) drafts and summarises |
 | Newsletters | `messages`, `mail`, `mail-unsubscribe` | who sends newsletters to the private mailboxes, how many and when last; who was left | scan the mailboxes, unsubscribe from the senders that are ticked, take one back |
 | Downloads | `downloads` | what the browser on the PC downloads, with progress and speed | pause, resume, cancel; a finished file opens on the PC, shows in its folder, or comes to the phone |
 | Streams | `streams` | what could go on and who is live | tap plays on the PC, the phone icon opens it here at the place it was left |
+| Streams app | `streams` (topic `streams-pc`) | what the Streams app (docs/streams-app.md) needs of the PC: addresses its player plays, the recap file, who was named, an answer, highlights, a clip, playing on the PC, the story, the sheets, what was said | forwarded to the streams daemon's socket |
+| Games app | `games` (topic `games`) | what the Games app (docs/games-app.md) needs of the PC: what runs, the party that runs, the phone's party lobby (controllers live, players, layout) | the export (`library`), the PC's own covers (`art`), start a game (`launch`, `stream` for its session), the lobby (`party`, `party-join`/`leave`/`layout`/`rumble`/`start`/`close`, `party-stop`) |
 | Lyrics | `lyrics`, `media` | the words of the song that plays, the sung line following the player | tap a line to seek there |
 | Reader | `fast-reader` | a text one word at a time, on the phone (pasted, or marked in another app → *Read fast*) | speed; the same text on the PC's reader, with play, pause and steps while it runs |
 | Converter | `converter` | | `5 kg in lb`, `72 f c`, `100 usd eur`, `0xff`: the launcher's converter, also from the home screen's search |
-| Agents | `agents` | agents working or waiting | answer, focus the window |
+| Agents | `agents` | agents working or waiting, with the waiting one's last question (`question`, `waitingSince`, `host`; the hook `scripts/agent_hook.py waiting`) | answer, focus the window |
 | Breaks | `breaks` (+ `eye-rest`, `stretch`, `water`, `headache-log`) | next breaks, water, the week | log water, a headache, a break |
 | System | `system-monitor` | CPU, memory, disks, graphs | |
 | Screen time | `screentime` | a day's time at the screen against the one before, its week, its top apps, windows, workspaces and pages | step to earlier days |
@@ -194,7 +202,7 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Capture | `screenshot`, `recording`, `screenshot-history` | a screenshot on the phone; the PC's recent shots | shoot, start the PC's capture modes (region, window, OCR, QR, pin, …), fetch or copy a shot, record an output |
 | Screen | `phone-screen` | an output, a few pictures a second | pinch to zoom |
 | Studio | `studio-wallpaper`, `studio-styles`, `studio-motion`, `studio-dress`, `studio-combinations` | the wallpaper library; the shell in miniature in each palette wallust makes of a wallpaper; animations, icon and cursor themes, saved combinations | apply a wallpaper with a palette; fetch the wallpaper of the day; a phone photo becomes the wallpaper; switch style, animation, icons, pointer, or a whole combination |
-| Lighting | `hook-openrgb` or `hook-openrgb-leds` | the OpenRGB devices and what each shows | wallpaper, live or off per device; the mirrored monitor, frames per second and smoothing of live; look for devices again |
+| Lighting | `hook-openrgb` or `hook-openrgb-leds` | the OpenRGB devices and what each shows (also used by the Smart Home app) | wallpaper, live or off per device; the mirrored monitor, frames per second and smoothing of live; look for devices again |
 | What plays? | `song-detection`, `media` | the song the PC heard, cover and links | listen |
 | Weather | `weather` | the Today panel's weather, hours and week | |
 | Asteroids | `asteroids` | the asteroids that pass the earth this week: when, how close, how big, and when one stands in the sky | |
@@ -204,8 +212,8 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Translate | `translate` | | the PC's translator, for a text of the phone |
 | Identities | `identities` | the made-up people to sign up with: every field of one, what its mailbox and number received, the code a message is about | copy a field or a code, read a mail and open its links, a new identity, save with a title, remove, a new mailbox or number for one that is gone |
 | Displays | `niri-settings` | the desk setups | switch |
-| Agents | `agents` | agents working or waiting; the last answer from the transcript | answer, focus the window, read or copy the last answer |
-| AI chat | `chat` | | chat with a model on the PC (Ollama), with pictures and text files; edit, ask again |
+| Agents | `agents` | agents working or waiting; the last answer from the transcript; the waiting one's question | answer, focus the window, read or copy the last answer |
+| AI chat | `chat` | the PC's Ollama models (size, loaded, sees images, thinks, last used), disk space, Claude Code and Codex where installed, installs running | chat with a model on the PC (Ollama, Claude Code, Codex – the CLIs without tools), with pictures and text files; edit, ask again, thinking, short answers, stop; install a model (progress), remove one (docs/chat-app.md) |
 | SSH | `ssh` | saved hosts; a host's folders, listed by the PC over SSH | open a session on the PC; files of the phone go to a folder of the host (up to the PC, then scp) |
 | 3D printer | `printer` | what prints: progress, layer, time left, the layer on the nozzle from above, nozzle and bed; the jobs from the slicer's inbox with the ACE slot of each filament; the ACE's spools, humidity and drying; statistics and the last prints; the camera | pause, resume, stop, speed, light; print a job (slots, levelling and calibration), forget one; dry with a preset or stop |
 | Virtual machines | `vm-launcher` | the machines of libvirt, running or off; a launch's three steps, and why one failed | start, shut down, force off, try again; Looking Glass on the PC for a machine that runs |
@@ -238,6 +246,8 @@ the menu over marked text: *Send to PC* (a link opens there, text lands in
 its clipboard), *Ask AI* (explain, summarise, translate, improve, or a
 question of your own), *Translate (AI)* and *Read fast* (the marked text,
 one word at a time, in the app).
+The Words app (`docs/words-app.md`) adds *Look up* and *Translate*, which
+need no PC.
 
 Several PCs can be paired; the app keeps a connection to each. What it
 shows is the PC in front: the preferred one while it is connected, otherwise
@@ -253,6 +263,11 @@ interprets nothing: libinput makes pointer motion, taps, two-finger scrolling
 and niri's three- and four-finger swipes out of them, with the `touchpad`
 settings of the niri config. That section must not say `off`, and `tap`
 should be on. `/dev/uinput` must be writable for the user.
+The Remote app (docs/remote-app.md) reads the gestures itself instead: when
+`touchpad open` answers `relative: true` it sends binary frames `0x04 dx:i16
+dy:i16 wheel:i16 hwheel:i16` (big-endian) to the mouse below the pad – pointer
+motion with libinput's mouse acceleration, high-resolution wheels (120 a
+notch, the classic notches follow) – and clicks with `0x02`.
 
 **Keyboard.** Text goes through `wtype`, which types any character. Keys
 and modifiers go through a uinput keyboard: a modifier stays down for as long
@@ -348,6 +363,14 @@ reach the phone as the shell's notifications do (mirroring).
 the shell's too. Entries are addressed by project and description, as
 `qtrack-local` does.
 
+**Music app.** The Music app (`dev.pshell.music`, docs/music-app.md) reads
+the `media` topic of every linked PC for its mini player and steers it with
+the same actions. A song of the shell's own player that lies below the NAS
+mount carries its NAS path (`nas`); `handoff` then answers `{ nas, position,
+queue, index }` (NAS paths) and pauses, and `playNas { path, start, list,
+paused }` plays a NAS song through the mount at that second with the phone's
+queue around it (the plugin `music` on, the NAS mounted).
+
 **Lyrics.** Looking from the phone counts as looking (`Lyrics.remote`), so
 the words are fetched although the media panel is closed. The phone works
 out the sung line from the media topic's position; nothing is sent per line.
@@ -432,6 +455,19 @@ phonectl send cogi ~/Photos/2026 notes.txt
 phonectl text cogi https://example.org
 ```
 
+## Devices known to pshell-core
+
+Besides pairing by code, the daemon trusts the devices pshell-core lists for
+its member (`features/peers.py`, docs/core.md "Peers"): every minute,
+while the NAS is set up (its token is the PC's core token), it tells core its
+certificate, port and addresses and pairs what core lists – a phone, or with
+`pc-link` a PC or laptop as kind `pc` – as `"via": "core"` in devices.json,
+after checking each certificate has the fingerprint it claims. A device
+removed in the portal is unpaired here at the next round and its connections
+close; devices paired by code are left alone. `phonectl call peers sync` runs
+a round now. The base app (`mobile/core`, docs/core.md "App") is the app's side:
+its certificate to core, the PCs from core, a link to each.
+
 ## Mouse across PCs
 
 One mouse and keyboard for two paired PCs, without a receiver on the other
@@ -496,9 +532,11 @@ one (plugin `pc-mouse`, needs `pc-link`; `scripts/phone/pshell_phone/features/kv
 - SMS as a list of threads: messages come as notifications and are answered
   there. A call can be silenced from the PC, not answered.
 - The screen view is a series of pictures, not a video, and takes no touch.
-- The AI chat does not share the launcher's conversations, only the models.
-  It takes pictures (for models that see) and text files, a message of yours
-  can be changed, the last answer asked for again.
+- The AI chat of this app does not share the launcher's conversations, only
+  the models; the AI Chat app (`dev.pshell.chat`, docs/chat-app.md) does,
+  through the sync collection `chats`. It takes pictures (for models that
+  see) and text files, a message of yours can be changed, the last answer
+  asked for again.
 
 ## Battery
 
@@ -580,7 +618,8 @@ with or without a PC: tab **NAS** (plugin `nas`; app 1.7), `mobile/app/…/nas/`
   a run a notification, then *Free up space* offers only the confirmed ones
   in Android's own delete request. With `ACCESS_MEDIA_LOCATION` the originals
   go up with their place.
-- **Music**: `/Songs` (or every audio file the index knows), search, a media
+- **Music** (the Music app `dev.pshell.music` replaces this, docs/music-app.md):
+  `/Songs` (or every audio file the index knows), search, a media
   session of its own (`MusicService`), so it plays on in the background with
   the shade's controls.
 
@@ -622,7 +661,8 @@ reminders of pshell-core (docs/core.md "Reminders") on the phone, with the
 NAS token like the calendar (`app/…/reminders/`).
 
 - **Screen**: what fires now (Done, 5 min / 1 h / Tomorrow / At PC), the
-  upcoming ones, what core knows besides (Baikal alarms, expenses; read only),
+  upcoming ones, what core knows besides (Baikal alarms, expenses; read only – the
+  Expenses app gives their notifications, docs/expenses-app.md),
   the done ones. A line of text becomes a reminder (`POST
   /api/reminders/parse`, the preview below the field while typing); the editor
   has title, note, trigger, time, repeat (every n days, weeks on weekdays,

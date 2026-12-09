@@ -23,6 +23,8 @@ import time
 import uuid
 from pathlib import Path
 
+from timed import align_times, pairs
+
 
 def music_dir() -> Path:
     try:
@@ -130,13 +132,22 @@ class Library:
             beat = streamed(((meta["daily"].get("video") or {}).get("id")) or "")
         return {"id": song_id, "text": text, **meta, "beatPath": beat, "folder": str(folder)}
 
-    def save(self, song_id: str, text: str, meta: dict) -> dict:
+    def save(self, song_id: str, text: str, meta: dict, base: str | None = None) -> dict:
+        """The window's words and fields. `base`: the words the window started from; when
+        the file says something else by now (the sync wrote words from elsewhere), both
+        are merged line by line and the answer carries the merged words and times."""
         folder = self.folder(song_id)
         old = read_json(folder / "song.json", {})
         try:
             before = (folder / "lyrics.txt").read_text(encoding="utf-8")
         except OSError:
             before = ""
+        merged_text = None
+        if base is not None and before not in (base, text):
+            merged_text = merge3(base, text, before)
+            times = meta.get("times") if "times" in meta else old.get("times")
+            meta = {**meta, "times": align_times(pairs(text, times), merged_text)}
+            text = merged_text
         keep = {k: v for k, v in meta.items() if k in ("title", "artist", "times", "bpm", "offset", "bar", "done", "loop", "cue", "latency")}
         merged = {**old, **keep, "modified": time.time() if text != before or keep != {k: old.get(k) for k in keep} else old.get("modified", time.time())}
         write(folder / "song.json", json.dumps(merged, indent=1))
@@ -146,6 +157,8 @@ class Library:
             if before.strip() and (not versions or time.time() - versions[0]["at"] > VERSION_EVERY):
                 self.keep_version(song_id, before, "auto")
         self.export(song_id)
+        if merged_text is not None:
+            return {"id": song_id, "modified": merged["modified"], "merged": merged_text, "times": meta["times"]}
         return {"id": song_id, "modified": merged["modified"]}
 
     def rename(self, song_id: str, title: str) -> dict:
@@ -387,6 +400,38 @@ class Library:
         except OSError:
             pass
         return str(path)
+
+
+def merge3(base: str, ours: str, theirs: str) -> str:
+    """Two edits of `base` line by line: what only one side changed is taken, where both
+    changed the same lines both are kept (ours, then theirs), nothing is lost."""
+    b, o, t = base.split("\n"), ours.split("\n"), theirs.split("\n")
+
+    def matched(other):
+        found = {}
+        for i, j, size in difflib.SequenceMatcher(None, b, other, autojunk=False).get_matching_blocks():
+            for k in range(size):
+                found[i + k] = j + k
+        return found
+    in_o, in_t = matched(o), matched(t)
+    out = []
+    ib = io = it = 0
+    while True:
+        # the next base line both kept: everything before it is one chunk
+        stable = next((i for i in range(ib, len(b)) if i in in_o and i in in_t and in_o[i] >= io and in_t[i] >= it), None)
+        eb, eo, et = (len(b), len(o), len(t)) if stable is None else (stable, in_o[stable], in_t[stable])
+        cb, co, ct = b[ib:eb], o[io:eo], t[it:et]
+        if co == cb:
+            out += ct
+        elif ct == cb or co == ct:
+            out += co
+        else:
+            out += co + ct
+        if stable is None:
+            break
+        out.append(b[stable])
+        ib, io, it = stable + 1, in_o[stable] + 1, in_t[stable] + 1
+    return "\n".join(out)
 
 
 def streamed(video_id: str) -> str:

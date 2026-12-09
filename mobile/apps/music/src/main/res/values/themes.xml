@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<color name="background">#110E0C</color>
+	<color name="tile">#1b1714</color>
+	<style name="Theme.Music" parent="android:Theme.Material.NoActionBar">
+		<item name="android:windowBackground">@color/background</item>
+		<item name="android:colorBackground">@color/background</item>
+		<item name="android:colorAccent">#FF9971</item>
+		<item name="android:windowLightStatusBar">false</item>
+		<item name="android:windowLightNavigationBar">false</item>
+	</style>
+</resources>

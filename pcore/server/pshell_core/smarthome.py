@@ -15,6 +15,12 @@ All plugs feed the provider card: what they used per day is kept in
 `<state>/energy.json` (Energy, from each plug's own Total counter, in core's
 local time), and with the price per kWh and the monthly payment the card
 says what this month costs.
+
+A plug switches on and off (`…/power`) and can have a schedule (`…/schedule`,
+kept on the device): off n minutes after it went on, off every day at a time,
+a notice when it draws more than n W. Notices (`Notices`, `<state>/smarthome-
+notices.json`) are what the phone shows of the home: the washer done, a vacuum
+stuck, a print done or failed, a plug drawing too much.
 """
 import asyncio
 import calendar as months
@@ -37,6 +43,10 @@ POLL = 10.0
 SCAN_PARALLEL = 254        # one wave: a plug takes ~2.5 s for Status 0
 OFFLINE_AFTER = 3          # missed polls
 TIMEOUT = 6.0
+SAVE_SOON = 5.0            # a debounced save (effect counts)
+NOTICE_DAYS = 7
+NOTICE_MAX = 200
+ALERT_POLLS = 2            # polls in a row above the limit before a notice
 
 
 class Energy:
@@ -121,6 +131,25 @@ def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def schedule_view(device):
+    schedule = device.get("schedule") or {}
+    return {key: schedule.get(key) for key in ("off_after", "off_at", "alert_above")}
+
+
+def vacuum_error(hass_, device, state):
+    """What a stuck vacuum says: its error attribute or its error sensor."""
+    quiet = ("", "none", "no_error", "unknown", "unavailable", "0", "ok")
+    said = ((state or {}).get("attributes") or {}).get("error")
+    if said and str(said).lower() not in quiet:
+        return str(said)
+    for entity in hass_.by_device.get(device, ()):
+        if entity.startswith("sensor.") and entity.endswith("_error"):
+            value = (hass_.states.get(entity) or {}).get("state")
+            if value and str(value).lower() not in quiet:
+                return str(value).replace("_", " ")
+    return "Needs help"
+
+
 def parse_status(data):
     """Tasmota's `Status 0` → what core keeps of it."""
     status = data.get("Status") or {}
@@ -147,6 +176,75 @@ def parse_status(data):
     }
 
 
+def watts(value):
+    return f"{value / 1000:.1f} kW" if value >= 1000 else f"{round(value)} W"
+
+
+class Notices:
+    """What happened at home, for the phone (it polls or listens): the last 7 days, at most 200."""
+
+    def __init__(self, path, hub):
+        self.path = Path(path)
+        self.hub = hub
+        self.items = []            # newest last
+        try:
+            data = json.loads(self.path.read_text())
+            self.items = [n for n in data.get("notices", []) if isinstance(n, dict) and n.get("id")]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, AttributeError):
+            print("smarthome-notices.json is broken; starting again", flush=True)
+        self.prune()
+
+    def prune(self, now=None):
+        since = (now or time.time()) - NOTICE_DAYS * 86400
+        self.items = [n for n in self.items if (n.get("at") or 0) >= since][-NOTICE_MAX:]
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(json.dumps({"notices": self.items}))
+        os.replace(temp, self.path)
+
+    def add(self, kind, title, text="", node=None, device=None, now=None):
+        notice = {"id": "nt_" + secrets.token_hex(5), "at": round(now or time.time(), 3), "kind": kind,
+                  "title": str(title)[:120], "text": str(text or "")[:300]}
+        if node:
+            notice["node"] = node
+        if device:
+            notice["device"] = device
+        self.items.append(notice)
+        self.prune()
+        try:
+            self.save()
+        except OSError as error:
+            print("notices:", repr(error), flush=True)
+        self.hub.emit("smarthome_notice", notice=notice)
+        return notice
+
+    def since(self, at=0.0):
+        self.prune()
+        return [n for n in reversed(self.items) if (n.get("at") or 0) > at]
+
+
+def off_due(schedule, on, on_since, now, done_day=None):
+    """→ "after" | "at" | None: whether a plug's schedule switches it off now. `off_at` fires once a day,
+    only when the plug was on through that time (switched on after it, it stays on)."""
+    if not on or not schedule:
+        return None
+    after = schedule.get("off_after")
+    if after and on_since and now - on_since >= after * 60:
+        return "after"
+    at = schedule.get("off_at")
+    if at:
+        when = datetime.datetime.fromtimestamp(now)
+        hour, minute = (int(x) for x in at.split(":"))
+        today_at = datetime.datetime.combine(when.date(), datetime.time(hour, minute)).timestamp()
+        if now >= today_at and done_day != when.date().isoformat() and (on_since is None or on_since < today_at):
+            return "at"
+    return None
+
+
 class SmartHome:
     def __init__(self, state, hub):
         self.path = Path(state) / "smarthome.json"
@@ -158,7 +256,11 @@ class SmartHome:
         self.session = None
         self.port = 80             # tests put a fake plug elsewhere
         self.provider = {}
+        self.alerts = {}           # plug id → {above: polls in a row, told: bool}
+        self.offs = {}             # plug id → the day off_at last switched it off
+        self.saving = None
         self.load()
+        self.notices = Notices(Path(state) / "smarthome-notices.json", hub)
         self.energy = Energy(Path(state) / "energy.json")
         self.hass = hass.Hass(self, hub)
         self.maps = vacuum.Maps(self)
@@ -186,6 +288,21 @@ class SmartHome:
             handle.write(json.dumps({"devices": self.devices, "nodes": self.nodes, "ha": self.ha, "provider": self.provider}, indent=1))
         os.replace(temp, self.path)
 
+    def save_soon(self):
+        """Saved a little later, once for many changes (effect counts)."""
+        if self.saving is not None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self.save()
+            return
+
+        def now():
+            self.saving = None
+            self.save()
+        self.saving = loop.call_later(SAVE_SOON, now)
+
     def find(self, device_id):
         device = next((d for d in self.devices if d["id"] == device_id), None)
         if device is None:
@@ -197,7 +314,8 @@ class SmartHome:
         return {key: device.get(key) for key in ("id", "kind", "host", "name", "mac", "added", "calibrated", "x", "y")} | {
             "locked": bool(device.get("password")),
             "online": bool(live.get("online")), "seen": live.get("seen"), "error": live.get("error"),
-            "on": live.get("on"), "energy": live.get("energy"), "reading": live.get("reading"), "info": live.get("info")}
+            "on": live.get("on"), "energy": live.get("energy"), "reading": live.get("reading"), "info": live.get("info"),
+            "schedule": schedule_view(device), "on_since": device.get("on_since") if live.get("on") else None}
 
     def all(self):
         return [self.view(d) for d in sorted(self.devices, key=lambda d: (d.get("name") or d["host"]).lower())]
@@ -313,11 +431,91 @@ class SmartHome:
             if found["mac"] and device.get("mac") != found["mac"]:
                 device["mac"] = found["mac"]
                 self.save()
+            self.switched(device, found["on"])
+            await self.scheduled(device)
             return
         live["misses"] = live.get("misses", 0) + 1
         live["error"] = "password" if found else "unreachable"
         if found or live["misses"] >= OFFLINE_AFTER:
             live["online"] = False
+
+    def switched(self, device, on, now=None):
+        """Keeps when the plug went on (smarthome.json, for off_after)."""
+        if on and not device.get("on_since"):
+            device["on_since"] = round(now or time.time())
+            self.save()
+        elif on is False and device.get("on_since"):
+            device["on_since"] = None
+            self.save()
+
+    async def power(self, device, on):
+        """on: True, False or "toggle" → the plug's new state; Refused when it does not answer."""
+        word = "Toggle" if on == "toggle" else ("On" if on else "Off")
+        status, data = await self.command(device["host"], f"Power {word}", device.get("user", ""), device.get("password", ""))
+        if status == 401:
+            raise Refused(403, "The plug wants its web password", "password")
+        state = (data or {}).get("POWER", (data or {}).get("POWER1"))
+        if status != 200 or state is None:
+            raise Refused(502, "The plug did not answer", "unreachable")
+        now_on = str(state).upper() == "ON"
+        self.live.setdefault(device["id"], {"online": True, "misses": 0})["on"] = now_on
+        self.switched(device, now_on)
+        self.hub.emit("smarthome", devices=self.all(), provider=self.provider_view())
+        return now_on
+
+    async def scheduled(self, device, now=None):
+        """The plug's schedule after a reading: off after a while or at a time, a notice above a limit."""
+        now = now or time.time()
+        live = self.live.get(device["id"]) or {}
+        schedule = device.get("schedule") or {}
+        due = off_due(schedule, live.get("on"), device.get("on_since"), now, self.offs.get(device["id"]))
+        if due:
+            if due == "at":
+                self.offs[device["id"]] = datetime.datetime.fromtimestamp(now).date().isoformat()
+            try:
+                await self.power(device, False)
+            except Refused as error:
+                print("smarthome: schedule:", device.get("name"), error, flush=True)
+        limit = schedule.get("alert_above")
+        power = number((live.get("reading") or {}).get("power"))
+        track = self.alerts.setdefault(device["id"], {"above": 0, "told": False})
+        if not limit or power is None:
+            track.update(above=0, told=False)
+            return
+        if power > limit:
+            track["above"] += 1
+            if track["above"] >= ALERT_POLLS and not track["told"]:
+                track["told"] = True
+                name = device.get("name") or device["host"]
+                self.notices.add("plug_alert", f"{name} draws {watts(power)}", f"Above {watts(limit)}", device=device["id"])
+        else:
+            track.update(above=0, told=False)
+
+    # ── what Home Assistant tells (hass.py) ──
+    def state_changed(self, entity_id, old, new):
+        """Every state_changed of Home Assistant: a vacuum on the canvas that gets stuck."""
+        if not entity_id or not entity_id.startswith("vacuum."):
+            return
+        if (new or {}).get("state") != "error" or (old or {}).get("state") == "error":
+            return
+        device = (self.hass.entities.get(entity_id) or {}).get("device_id")
+        node = next((n for n in self.nodes if device and n.get("device") == device), None)
+        if node is None:
+            return
+        name = hass.device_name(self.hass.devices.get(device) or {"id": device})
+        self.notices.add("vacuum_stuck", f"{name} is stuck", vacuum_error(self.hass, device, new), node=node["id"])
+
+    def washer_finished(self, entity_id):
+        """washer.watch: a run ended."""
+        device = (self.hass.entities.get(entity_id) or {}).get("device_id")
+        node = next((n for n in self.nodes if device and n.get("device") == device), None)
+        program = None
+        if device:
+            name = next((e for e in self.hass.by_device.get(device, ()) if e.endswith("_program_name")), None)
+            program = (self.hass.states.get(name) or {}).get("state") if name else None
+        if program in (None, "", "unknown", "unavailable", "No program"):
+            program = hass.device_name(self.hass.devices.get(device) or {"id": device or "Washing machine"})
+        self.notices.add("washer_done", "Washing machine done", program, node=node["id"] if node else None)
 
     async def round(self):
         if not self.devices:
@@ -454,6 +652,57 @@ async def change_device(request):
     await home.poll_one(device)
     request.app["log"].add("smarthome_changed", who.label, auth.client_ip(request), {"changed": device["name"]})
     return {"device": home.view(device)}
+
+
+async def power(request):
+    """{on: true | false | "toggle"} → Tasmota's Power On|Off|Toggle."""
+    who = need(request, "home")
+    home = request.app["smarthome"]
+    device = home.find(request.match_info["id"])
+    data = await body(request)
+    on = data.get("on")
+    if on not in (True, False, "toggle"):
+        raise ValueError('on is true, false or "toggle"')
+    await home.power(device, on)
+    request.app["log"].add("smarthome_changed", who.label, auth.client_ip(request), {"switched": device["name"], "on": on})
+    return {"device": home.view(device)}
+
+
+async def schedule(request):
+    """{off_after?: minutes | null, off_at?: "HH:MM" | null, alert_above?: watts | null}"""
+    need(request, "home")
+    home = request.app["smarthome"]
+    device = home.find(request.match_info["id"])
+    data = await body(request)
+    plan = dict(device.get("schedule") or {})
+    for key, low, high in (("off_after", 1, 1440), ("alert_above", 1, 4000)):
+        if key not in data:
+            continue
+        if data[key] in (None, ""):
+            plan.pop(key, None)
+            continue
+        value = float(data[key])
+        if not low <= value <= high:
+            raise ValueError(f"{key} is {low}–{high}")
+        plan[key] = int(value) if value == int(value) else round(value, 1)
+    if "off_at" in data:
+        if data["off_at"] in (None, ""):
+            plan.pop("off_at", None)
+        else:
+            plan["off_at"] = wled.hhmm(data["off_at"])
+            home.offs.pop(device["id"], None)
+    if "alert_above" in data:
+        home.alerts.pop(device["id"], None)
+    device["schedule"] = plan
+    home.save()
+    home.hub.emit("smarthome", devices=home.all(), provider=home.provider_view())
+    return {"device": home.view(device)}
+
+
+async def notices(request):
+    need(request, "read")
+    since = float(request.query.get("since") or 0)
+    return {"notices": request.app["smarthome"].notices.since(since)}
 
 
 CALS = ("VoltageCal", "PowerCal", "CurrentCal")
@@ -717,6 +966,9 @@ def routes(app):
     app.router.add_post("/api/smarthome/devices", add_device)
     app.router.add_patch("/api/smarthome/devices/{id}", change_device)
     app.router.add_post("/api/smarthome/devices/{id}/calibrate", calibrate)
+    app.router.add_post("/api/smarthome/devices/{id}/power", power)
+    app.router.add_put("/api/smarthome/devices/{id}/schedule", schedule)
+    app.router.add_get("/api/smarthome/notices", notices)
     app.router.add_delete("/api/smarthome/devices/{id}", delete_device)
     app.router.add_put("/api/smarthome/layout", layout)
     app.router.add_patch("/api/smarthome/provider", change_provider)

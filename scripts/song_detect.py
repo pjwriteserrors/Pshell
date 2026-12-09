@@ -3,6 +3,9 @@
 
   song_detect.py [--file audio] [--seconds n]
 
+`identify(samples)` names the song in a clip recorded elsewhere (the phone's
+microphone, through the NAS: nas/server/pshell_nas/music.py).
+
 Listens to what the default output plays (its monitor, not the microphone),
 turns it into a Shazam signature and asks Shazam for the track. Tries again
 with more of the song until it is found or the seconds are over. --file
@@ -175,6 +178,32 @@ def result(track):
     if track.get("url"):
         links.append({"name": "Shazam", "icon": "open_in_new", "url": track["url"]})
     return {"title": title, "artist": artist, "album": album, "cover": images.get("coverarthq") or images.get("coverart") or "", "links": links}
+
+
+def identify(samples, asker=None):
+    """The song in a recorded clip (16 kHz mono int16 samples), as `result`,
+    or None; also used by the NAS for the phone's microphone
+    (nas/server/pshell_nas/music.py). Tries the newest window first, then
+    earlier ones while the clip is longer than one. Raises URLError and
+    friends when Shazam cannot be asked; None also when it is silent
+    (`silent(samples)` tells)."""
+    asker = asker or ask
+    window = WINDOW * RATE
+    ends = [len(samples)]
+    while ends[-1] - window > STEP * RATE and len(ends) < 4:
+        ends.append(ends[-1] - STEP * RATE)
+    for end in ends:
+        part = samples[max(0, end - window):end]
+        if len(part) < 3 * RATE or silent(part):
+            continue
+        track = asker(part)
+        if track:
+            return result(track)
+    return None
+
+
+def silent(samples):
+    return len(samples) == 0 or float(np.sqrt(np.mean(samples.astype(np.float64) ** 2))) < SILENCE
 
 
 def source(path):

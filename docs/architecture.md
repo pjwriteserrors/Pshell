@@ -1105,7 +1105,10 @@ failures raise a notification; the log is
 `~/.local/state/quickshell-theme/apply-*.log`.
 
 The picker's second tab holds the pictures of the day of Bing, NASA (APOD,
-from the feed of science.nasa.gov; no key needed), Wallhaven, MoeWalls and
+from the feed of science.nasa.gov; no key needed), Wikimedia Commons (its
+picture of the day from the Wikimedia feed, at most 3840 px wide; a day whose
+picture is a video or an animation falls back to the day before), Wallhaven,
+MoeWalls and
 MotionBGs (its newest neutral 4K upload not shown lately).
 `core/services/Daily.qml` has `scripts/wallpaper_of_day.py --fetch-all` ask
 for them twenty seconds after the shell started, every two hours and when the

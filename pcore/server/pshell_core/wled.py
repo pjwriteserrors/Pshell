@@ -14,6 +14,13 @@ and comes back when the last one ends. `music` and `screen` are drawn by the
 shell itself (UDP to the strip, scripts/wled/wled_live.py); core only says
 which strips want them. The shell sends what it knows with
 `POST /api/smarthome/signals`.
+
+Changes made on the strip itself or by the phone over the LAN (WLED's own
+WebSocket or JSON API) reach core through its `/ws` too: a new effect,
+colour, palette or preset of the main segment that core did not send itself
+(`OWN` s after its own send) counts as by hand, like `…/wled/state`. The
+effects set are counted per strip (`fx_used` on the node, `used` in the page's
+data).
 """
 import asyncio
 import colorsys
@@ -31,6 +38,8 @@ POLL = 10.0
 TICK = 2.0
 TIMEOUT = 4.0
 RETRY = 15.0
+OWN = 1.5                  # what the strip tells this long after core's own send is core's
+USED = 12
 
 # id, kind, where it comes from, name, icon, priority. kind: base (the strip's
 # look while chosen, one at a time), show (over everything while it has
@@ -146,6 +155,7 @@ class Strips:
         self.washers = {}          # node id → {busy, top}
         self.reminders = {}        # reminder id → when it came
         self.pc_off = set()        # strips the PC turned off
+        self.sent_at = {}          # node id → when core last sent the strip a state
         self.app = None
         self.wake = asyncio.Event()
 
@@ -234,11 +244,14 @@ class Strips:
     def node(self, node_id):
         return next((n for n in self.nodes() if n["id"] == node_id), None)
 
-    def took(self, node_id, data):
-        """{state, info} from the strip (WebSocket or /json/si)."""
+    def took(self, node_id, data, own=False):
+        """{state, info} from the strip (WebSocket or /json/si); `own`: the answer to core's send."""
         live = self.live.setdefault(node_id, {})
         if isinstance(data.get("state"), dict):
+            before = live.get("state")
             live["state"] = data["state"]
+            if before and not own and time.time() - self.sent_at.get(node_id, 0) > OWN:
+                self.by_hand(node_id, before, data["state"])
         if isinstance(data.get("info"), dict):
             live["info"] = data["info"]
             node = self.node(node_id)
@@ -311,12 +324,56 @@ class Strips:
             await asyncio.sleep(RETRY)
 
     async def send(self, node, state):
+        self.sent_at[node["id"]] = time.time()
         got = await self.post(node["wled"], "/json/state", {**state, "v": True})
+        self.sent_at[node["id"]] = time.time()
         if got is None:
             raise Refused(502, "The strip did not answer", "unreachable")
         if isinstance(got, dict) and "on" in got:
-            self.took(node["id"], {"state": got})
+            self.took(node["id"], {"state": got}, own=True)
         return got
+
+    # ── by hand ──
+    @staticmethod
+    def main_seg(state):
+        segs = [s for s in (state or {}).get("seg") or [] if isinstance(s, dict)]
+        return next((s for s in segs if s.get("id", 0) == (state or {}).get("mainseg", 0)), segs[0] if segs else {})
+
+    def by_hand(self, node_id, before, after):
+        """A state core did not send: a new look of the main segment is the user's (on the strip, the phone)."""
+        old, new = self.main_seg(before), self.main_seg(after)
+        fx_changed = old.get("fx") != new.get("fx")
+        preset = after.get("ps") not in (None, -1, 0) and after.get("ps") != before.get("ps")
+        if not (fx_changed or old.get("col") != new.get("col") or old.get("pal") != new.get("pal") or preset):
+            return
+        node = self.node(node_id)
+        if node is None:
+            return
+        if fx_changed and isinstance(new.get("fx"), int):
+            self.count(node, new["fx"])
+        self.hand_change(node, look=True)
+
+    def hand_change(self, node, look):
+        """What set_state does for a change by hand: the shown layer is held, a look of its own ends the base."""
+        self.took_over(node["id"])
+        links = node.get("links") or {}
+        if look and links.get("base"):
+            links["base"] = None
+            node["links"] = links
+            self.home.save()
+            self.home.changed()
+
+    def count(self, node, fx):
+        used = node.get("fx_used") if isinstance(node.get("fx_used"), dict) else {}
+        used[str(fx)] = int(used.get(str(fx)) or 0) + 1
+        node["fx_used"] = used
+        self.home.save_soon()
+
+    @staticmethod
+    def used(node):
+        used = node.get("fx_used") if isinstance(node.get("fx_used"), dict) else {}
+        items = [(int(k), int(v)) for k, v in used.items() if str(k).lstrip("-").isdigit() and isinstance(v, (int, float))]
+        return [{"fx": fx, "n": n} for fx, n in sorted(items, key=lambda i: (-i[1], i[0]))[:USED]]
 
     # ── sources ──
     def signal(self, source, data):
@@ -662,23 +719,24 @@ async def get_strip(request):
     return {"node": home.node_view(node), "state": live.get("state"), "info": strips.info_view(live.get("info")),
             "online": bool(live.get("online")), "effects": live.get("effects") or [], "palettes": live.get("palettes") or [],
             "presets": presets if isinstance(presets, dict) else {}, "links": strips.links(node), "sources": strips.catalog(),
-            "layer": strips.shown.get(node["id"], "").split(":", 1)[0] or None}
+            "layer": strips.shown.get(node["id"], "").split(":", 1)[0] or None, "used": strips.used(node)}
 
 
 async def set_state(request):
-    need(request, "admin")
+    need(request, "home")
     home, node = strip_of(request)
     data = clean_state(await body(request))
     if not data:
         raise ValueError("nothing to change")
     strips = home.wled
-    strips.took_over(node["id"])
-    links = node.get("links") or {}
     # a look of its own chosen by hand ends the base preset of the shell
-    if (data.get("ps") not in (None, -1) or any(k in s for s in data.get("seg") or [] for k in ("fx", "col", "pal"))) and links.get("base"):
-        links["base"] = None
-        node["links"] = links
-        home.save()
+    look = data.get("ps") not in (None, -1) or any(k in s for s in data.get("seg") or [] for k in ("fx", "col", "pal"))
+    strips.hand_change(node, look)
+    segs = data.get("seg") or []
+    main = (strips.live.get(node["id"], {}).get("state") or {}).get("mainseg", 0)
+    fx = next((s["fx"] for s in sorted(segs, key=lambda s: s.get("id", 0) != main) if isinstance(s.get("fx"), int)), None)
+    if fx is not None:
+        strips.count(node, fx)
     got = await strips.send(node, data)
     home.changed()
     return {"state": got}
@@ -686,7 +744,7 @@ async def set_state(request):
 
 async def identify(request):
     """A short white blink so the strip shows itself; its state comes back after."""
-    need(request, "admin")
+    need(request, "home")
     home, node = strip_of(request)
     strips = home.wled
     live = strips.live.get(node["id"], {})
@@ -754,7 +812,7 @@ async def add_strip(request):
 
 async def set_links(request):
     """{base?: source|null, on?: [source], opts?: {source: {…}}} – the presets of the shell and core this strip follows."""
-    need(request, "admin")
+    need(request, "home")
     home, node = strip_of(request)
     data = await body(request)
     links = dict(node.get("links") or {})
@@ -799,7 +857,7 @@ async def set_links(request):
 
 async def presets(request):
     """{save: {id?, name}} keeps the strip's look as a WLED preset, {delete: id} drops one."""
-    need(request, "admin")
+    need(request, "home")
     home, node = strip_of(request)
     data = await body(request)
     strips = home.wled

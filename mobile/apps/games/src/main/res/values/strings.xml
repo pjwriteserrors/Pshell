@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Games</string>
+	<string name="share_wish">Add to wishlist</string>
+	<string name="widget_week">This week</string>
+	<string name="widget_continue">Continue</string>
+	<string name="widget_free">Free now</string>
+	<string name="widget_sale">On sale</string>
+	<string name="channel_free">Free games</string>
+	<string name="channel_sale">Wishlist sales</string>
+</resources>

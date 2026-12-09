@@ -5,7 +5,13 @@
 //   of this page; they show in a small list under the field. Locked, the list
 //   offers to unlock. A pick fills user name and password, nothing is sent.
 // - the star of an entry makes it the default of this site: the shell fills
-//   it in as soon as such a page loads (top frame only).
+//   it in as soon as the login form is parsed (top frame only) and the login
+//   is sent right away, without waiting for the rest of the page. A plain
+//   POST form goes while the page still loads, anything else once its
+//   scripts ran. Never with a captcha or another required field left empty,
+//   never twice per page; when the same login comes back (or the answer is
+//   an error) the background leaves that site alone for a while and the page
+//   loads as usual.
 // - the page never sees the list; it lives in a closed shadow root. A fill
 //   only lands while the frame still has the origin the shell matched.
 
@@ -105,6 +111,88 @@
 		if (login.user && username && (!auto || login.user.value === "")) put(login.user, username, auto);
 		if (login.password && password && (!auto || login.password.value === "")) put(login.password, password, auto);
 		if (!auto) (login.password || login.user).focus();
+	}
+
+	// ── sending a default right away ───────────────────────────────────────
+	const GO = /log.?in|sign.?in|anmeld|einlogg|weiter|next|continue|fortfahren|submit/i;
+	const CAPTCHA = "iframe[src*=captcha i], iframe[src*=turnstile i], iframe[title*=captcha i], .g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey]";
+	let sent = false; // a page sends its login once at most
+
+	const loading = () => document.readyState === "loading";
+
+	// the stylesheets are in: visible() means what the user will see
+	function styled() {
+		return [...document.querySelectorAll("link[rel~=stylesheet]")].every(link => link.sheet || link.disabled || link.media && !matchMedia(link.media).matches);
+	}
+
+	// the parser went on past the form, so all of it is there
+	function parsed(node) {
+		if (!loading()) return true;
+		for (let each = node; each && each !== document.documentElement; each = each.parentNode)
+			if (each.nextSibling) return true;
+		return false;
+	}
+
+	function scopeOf(login) {
+		return (login.password || login.user).form || login.scope;
+	}
+
+	function buttonOf(login) {
+		const label = each => `${each.textContent} ${each.value || ""} ${each.getAttribute("aria-label") || ""} ${each.id} ${each.getAttribute("name") || ""}`;
+		const all = [...scopeOf(login).querySelectorAll("button, input[type=submit], input[type=image], [role=button]")].filter(each => !each.disabled && visible(each));
+		const submits = all.filter(each => each.form && (each.type === "submit" || each.type === "image"));
+		return submits.find(each => GO.test(label(each))) || all.find(each => GO.test(label(each))) || submits[submits.length - 1] || null;
+	}
+
+	// a captcha or another required field: the user sends it
+	function waitsForUser(login) {
+		const scope = scopeOf(login);
+		if (scope.querySelector(CAPTCHA)) return true;
+		return [...scope.querySelectorAll("input, select, textarea")].some(each => {
+			if (each === login.user || each === login.password || !each.required || each.type === "hidden" || !visible(each)) return false;
+			return each.type === "checkbox" || each.type === "radio" ? !each.checked : each.value === "";
+		});
+	}
+
+	function submit(login, username, password, last) {
+		const kind = login.password ? "password" : "user";
+		if (last === kind) {
+			// the same login came back: it did not work
+			browser.runtime.sendMessage({ pshell: "vaultFailed" }).catch(() => {});
+			return;
+		}
+		if (sent) return;
+		const ours = () => (!login.user || login.user.value === username) && (!login.password || login.password.value === password);
+		if (!ours() || waitsForUser(login)) return;
+		sent = true;
+		const field = login.password || login.user;
+		const form = field.form;
+		const plain = !!form && form.method === "post" && (form.action.startsWith("https:") || form.action.startsWith(location.origin + "/"));
+		const go = () => {
+			if (!field.isConnected || !ours() || waitsForUser(login)) return;
+			const button = buttonOf(login);
+			browser.runtime.sendMessage({ pshell: "vaultSubmit", kind }).then(() => {
+				if (!field.isConnected || !ours()) return;
+				if (form && (!button || button.form === form && (button.type === "submit" || button.type === "image"))) form.requestSubmit(button || undefined);
+				else if (button) button.click();
+				else return;
+				// no new page: still the same login after a while means it failed
+				setTimeout(() => {
+					const again = kind === "password" ? isPassword(field) : isUser(field) && !(firstLogin() || {}).password;
+					if (again) browser.runtime.sendMessage({ pshell: "vaultFailed" }).catch(() => {});
+				}, 8000);
+			}).catch(() => {});
+		};
+		if (plain) {
+			// a plain form: sent as soon as it is whole, the page goes on loading only if it fails
+			const whole = () => (parsed(form) ? go() : setTimeout(whole, 25));
+			whole();
+		} else {
+			// the page's scripts handle the form: once they ran
+			const later = () => setTimeout(go, 300);
+			if (loading()) document.addEventListener("DOMContentLoaded", later, { once: true });
+			else later();
+		}
 	}
 
 	// ── the list under the field ───────────────────────────────────────────
@@ -268,6 +356,10 @@
 			const scan = () => {
 				due = null;
 				if (!config.on || !config.autofill) return;
+				if (loading() && !styled()) {
+					due = setTimeout(scan, 30);
+					return;
+				}
 				const login = firstLogin();
 				const key = login && (login.password || login.user);
 				if (!key || told.has(key)) return;
@@ -275,8 +367,12 @@
 				browser.runtime.sendMessage({ pshell: "vaultForm" }).catch(() => {});
 			};
 			scan();
+			if (loading()) document.addEventListener("DOMContentLoaded", () => {
+				clearTimeout(due);
+				scan();
+			}, { once: true });
 			new MutationObserver(() => {
-				if (!due) due = setTimeout(scan, 500);
+				if (!due) due = setTimeout(scan, loading() ? 30 : 500);
 			}).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "style", "class", "hidden"] });
 		}
 	}
@@ -291,6 +387,7 @@
 			const login = message.auto ? firstLogin() : (current && current.field.isConnected ? loginOf(current.field) : firstLogin());
 			if (!login) return Promise.resolve(false);
 			fill(login, message.username, message.password, message.auto);
+			if (message.auto && message.submit && window.top === window) submit(login, message.username, message.password, message.last || "");
 			return Promise.resolve(true);
 		}
 	});

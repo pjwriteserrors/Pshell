@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Remote</string>
+	<string name="widget_media">Media</string>
+	<string name="widget_commands">Commands</string>
+	<string name="widget_scenes">Scenes</string>
+	<string name="widget_pc">PC</string>
+</resources>

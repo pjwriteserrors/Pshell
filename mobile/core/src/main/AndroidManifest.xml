@@ -3,8 +3,20 @@
 
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+	<uses-permission android:name="android.permission.CAMERA" />
+
+	<!-- the pshell apps on the phone, for the home screen's app grid -->
+	<queries>
+		<intent>
+			<action android:name="android.intent.action.MAIN" />
+			<category android:name="android.intent.category.LAUNCHER" />
+		</intent>
+	</queries>
 
 	<application
+		android:name=".App"
 		android:label="@string/app_name"
 		android:icon="@mipmap/ic_launcher"
 		android:roundIcon="@mipmap/ic_launcher"
@@ -23,5 +35,58 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 		</activity>
+
+		<!-- the 1×1 widgets' actions: no screen, closes at once -->
+		<activity
+			android:name=".ToPcActivity"
+			android:exported="false"
+			android:theme="@style/Theme.Netcore.Invisible"
+			android:excludeFromRecents="true"
+			android:taskAffinity="" />
+		<activity
+			android:name=".ShareActivity"
+			android:exported="true"
+			android:label="@string/share_to_pc"
+			android:theme="@style/Theme.Netcore.Invisible"
+			android:excludeFromRecents="true"
+			android:taskAffinity="">
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="*/*" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.SEND_MULTIPLE" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="*/*" />
+			</intent-filter>
+		</activity>
+
+		<!-- the feature apps' line to the base app (lib/link CoreConnection), same key only -->
+		<service
+			android:name=".CoreService"
+			android:exported="true"
+			android:permission="dev.pshell.permission.CORE">
+			<intent-filter>
+				<action android:name="dev.pshell.core.BIND" />
+			</intent-filter>
+		</service>
+
+		<receiver android:name=".widget.PcsWidgetReceiver" android:exported="true" android:label="@string/widget_pcs">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pcs" />
+		</receiver>
+		<receiver android:name=".widget.NetcoreWidgetReceiver" android:exported="true" android:label="@string/widget_netcore">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_netcore" />
+		</receiver>
+		<receiver android:name=".widget.ClipboardWidgetReceiver" android:exported="true" android:label="@string/widget_clipboard">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clipboard" />
+		</receiver>
+		<receiver android:name=".widget.SendWidgetReceiver" android:exported="true" android:label="@string/widget_send">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_send" />
+		</receiver>
 	</application>
 </manifest>

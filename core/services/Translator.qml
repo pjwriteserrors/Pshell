@@ -10,6 +10,8 @@ import Quickshell.Io
 // everything else to German: the text is translated to German first and,
 // when the detected source already is German, again to English.
 // Requests are debounced; stale answers are dropped by sequence number.
+// A translation that stays 2.5 s goes into the history (translations.json),
+// the sync collection `words` with the phone's Words app (docs/words-app.md).
 Singleton {
 	id: root
 
@@ -52,6 +54,10 @@ Singleton {
 	property string _target: "auto"
 	property int _seq: 0
 	property string _lastKey: ""
+
+	// {text, result, source, target, at}, newest first, here and on the phone
+	property var history: []
+	readonly property int historyLimit: 100
 
 	signal finished
 
@@ -162,7 +168,51 @@ Singleton {
 		root.resultTarget = job.target;
 		root.loading = false;
 		root.error = "";
+		settle.restart();
 		root.finished();
+	}
+
+	// the shown translation, once it stayed; one typed on replaces the one before
+	function remember() {
+		const text = root.input.trim();
+		if (text === "" || root.result === "") return;
+		const cut = value => value.length > 500 ? value.slice(0, 499) + "…" : value;
+		const now = Date.now();
+		const item = { text: cut(text), result: cut(root.result), source: root.source, target: root.resultTarget, at: now };
+		const same = other => other.text.toLowerCase() === item.text.toLowerCase() && other.target === item.target;
+		const typedOn = other => now - other.at < 60000 && item.text.toLowerCase().startsWith(other.text.toLowerCase());
+		root.history = [item].concat(root.history.filter(other => !same(other) && !typedOn(other))).slice(0, root.historyLimit);
+		store.setText(JSON.stringify({ history: root.history }, null, 2));
+	}
+
+	Timer {
+		id: settle
+
+		interval: 2500
+		onTriggered: if (!root.pending) root.remember()
+	}
+
+	FileView {
+		id: store
+
+		path: Paths.stateFile("translations.json")
+		blockLoading: true
+		printErrors: false
+		// the sync daemon writes the phone's translations into it
+		watchChanges: true
+		onFileChanged: reload()
+		onLoaded: {
+			try {
+				const history = (JSON.parse(String(text() || "{}")) || {}).history;
+				root.history = (Array.isArray(history) ? history : []).filter(item => item && String(item.text || "") !== "").map(item => ({
+					text: String(item.text),
+					result: String(item.result || ""),
+					source: String(item.source || ""),
+					target: String(item.target || ""),
+					at: Number(item.at) || 0
+				})).sort((a, b) => b.at - a.at);
+			} catch (error) {}
+		}
 	}
 
 	Timer {

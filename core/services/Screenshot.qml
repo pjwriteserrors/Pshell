@@ -50,7 +50,7 @@ Singleton {
 	property color lastColor: "#ef4444"
 
 	readonly property string script: `${Quickshell.shellDir}/scripts/screenshot.sh`
-	readonly property string tmpDir: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/qs-screenshot`
+	readonly property string tmpDir: `${Quickshell.env("PSHELL_RUNTIME_DIR") || Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/qs-screenshot`
 
 	// ── session state ──────────────────────────────────────────────────────
 	// idle | countdown | freezing | select | scroll | edit

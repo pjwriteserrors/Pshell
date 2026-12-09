@@ -15,7 +15,7 @@ entries stays in Bitwarden's own apps.
 ```
 sudo pacman -S rbw
 scripts/ipc.sh plugins enable bitwarden
-scripts/ipc.sh plugins enable browser-vault      # with the browser extension 2.1+
+scripts/ipc.sh plugins enable browser-vault      # with the browser extension 2.2+
 ```
 
 Settings › Bitwarden: server and e-mail, Save, Sign in (the master password
@@ -79,12 +79,23 @@ the prompt and comes back with the search.
   gets entries whose address is `http:`.
 - A pick: vault.py checks again that the entry belongs to that address, the
   extension checks that the frame still has that origin, the page script
-  checks `location.origin`; then user name and password are filled. Nothing is
-  submitted.
+  checks `location.origin`; then user name and password are filled. A pick
+  submits nothing.
 - The star of an entry makes it the default of the site (host and port).
   A page of that site with a login form gets it filled in as it loads (top
   frame only, empty fields only, without moving the focus); locked, once
   unlocked. Settings › Bitwarden lists the defaults.
+- **A default is sent right away** (`content/vault.js` runs at
+  `document_start`): a `method=post` form to an `https:` or same-origin
+  address is submitted as soon as the parser is past it, while the rest of
+  the page still loads; any other form once `DOMContentLoaded` ran (its
+  scripts are in), by its submit button. Not with a captcha, an empty
+  required field or values the user changed, and once per page at most.
+  Failed: the same login of that site back in the tab within a minute, the
+  same login still there 8 s later, or an HTTP error / network error as the
+  answer (`webRequest`). The tab then sends nothing to that site for two
+  minutes; an error answer is replaced by the login page, otherwise the page
+  with the site's message just loads.
 - Private windows: nothing.
 
 Protocol: see the head of `background/vault.js` and `scripts/bitwarden/vault.py`.

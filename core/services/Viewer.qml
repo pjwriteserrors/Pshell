@@ -177,6 +177,14 @@ Singleton {
 		root.setSetting("recent", [path].concat(root.recent.filter(p => p !== path)).slice(0, 60));
 	}
 
+	// a picture that is gone: every Image looks a path up on the GUI thread
+	// (on ~/NAS a missing file stalls the shell for seconds), so it is
+	// looked up once and then dropped
+	function forgetRecent(path) {
+		if (root.recent.indexOf(path) < 0) return;
+		root.setSetting("recent", root.recent.filter(p => p !== path));
+	}
+
 	function entryFor(path) {
 		return { path: path, name: path.slice(path.lastIndexOf("/") + 1), mtime: 0, size: 0 };
 	}

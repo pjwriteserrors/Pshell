@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell
 import qs.core.services
 
-// agents: coding agents in terminals: which work, which wait for an answer.
+// agents: coding agents in terminals: which work, which wait for an answer
+// and on what question (scripts/agent_hook.py).
 Topic {
 	id: topic
 
@@ -11,15 +12,19 @@ Topic {
 	data: topic.wanted ? ({
 		agents: Niri.windows.map(window => {
 			const busy = Agents.busy[Number(window.id)];
-			const state = busy ? "busy" : (Agents.titleState(window.title) === "idle" ? "waiting" : "");
+			const wait = busy ? null : Agents.waiting[Number(window.id)];
+			const state = busy ? "busy" : (wait || Agents.titleState(window.title) === "idle" ? "waiting" : "");
 			if (state === "") return null;
 			return {
 				window: Number(window.id),
-				agent: busy?.agent ?? "Claude",
+				agent: busy?.agent ?? wait?.agent ?? "Claude",
 				state: state,
 				topic: Agents.topic(window.title),
 				app: window.app_id || "",
 				since: busy?.since ?? 0,
+				question: wait?.question ?? "",
+				waitingSince: wait?.since ?? 0,
+				host: Host.hostname,
 				focused: !!window.is_focused
 			};
 		}).filter(entry => entry !== null)

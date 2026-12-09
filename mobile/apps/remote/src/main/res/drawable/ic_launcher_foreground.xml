@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a screen and a touch on it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+	android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+	<path android:pathData="M34,32 h40 a7,7 0 0 1 7,7 v24 a7,7 0 0 1 -7,7 h-40 a7,7 0 0 1 -7,-7 v-24 a7,7 0 0 1 7,-7 Z" android:strokeWidth="5"><aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="28" android:startY="28" android:endX="80" android:endY="80" android:startColor="#86B1FF" android:endColor="#29DEE6" /></aapt:attr></path>
+	<path android:pathData="M44,78 h20" android:strokeWidth="5" android:strokeLineCap="round"><aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="28" android:startY="28" android:endX="80" android:endY="80" android:startColor="#86B1FF" android:endColor="#29DEE6" /></aapt:attr></path>
+	<path android:pathData="M58,51 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="28" android:startY="28" android:endX="80" android:endY="80" android:startColor="#86B1FF" android:endColor="#29DEE6" /></aapt:attr></path>
+</vector>

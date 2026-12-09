@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictionary & Translate – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 90px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* entry */
+.word { display: flex; align-items: flex-end; gap: 10px; margin: 2px 2px 2px; }
+.word b { font-size: 32px; letter-spacing: -.8px; }
+.word .say { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 20px; margin-left: auto; margin-bottom: 4px; }
+.meta { font-size: 13px; color: var(--muted); margin: 0 2px 12px; }
+.meta i { font-style: normal; color: var(--fg); }
+.pics { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; height: 96px; margin-bottom: 12px; }
+.pics div { border-radius: 16px; }
+.sum { font-size: 13.5px; line-height: 1.5; color: var(--fg); margin-bottom: 12px; }
+.sense { display: flex; gap: 10px; font-size: 14px; line-height: 1.45; padding: 6px 0; }
+.sense .n { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; margin-top: 1px; }
+.sense .tg { font-size: 11px; color: var(--muted); margin-right: 4px; }
+.ex { font-size: 13.5px; color: var(--muted); font-style: italic; border-left: 3px solid var(--primary); padding: 2px 0 2px 10px; margin: 8px 0 4px; }
+.src { font-size: 11.5px; color: var(--faint); display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+
+/* history */
+.hrow { display: flex; align-items: center; gap: 12px; padding: 10px; }
+.hrow .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: var(--surface-2); color: var(--muted); flex: none; }
+.hrow .tx { flex: 1; min-width: 0; }
+.hrow .t1 { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .t2 { font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .when { font-size: 11px; color: var(--faint); }
+
+/* translate */
+.langs { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 8px; align-items: center; margin-bottom: 12px; }
+.langs .l { height: 44px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.langs .l .i { font-size: 16px; color: var(--muted); }
+.langs .s { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 19px; }
+.pane { background: var(--surface); border-radius: 24px; padding: 14px 16px; margin-bottom: 8px; position: relative; }
+.pane .txt { font-size: 18px; line-height: 1.4; min-height: 60px; }
+.pane.out { background: var(--primary-soft); }
+.pane.out .txt { color: var(--fg); font-weight: 600; }
+.pane .foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.pane .foot .sp { flex: 1; }
+.pane .foot .b { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; color: var(--fg); }
+.pane.out .foot .b { background: rgba(0,0,0,.18); }
+
+/* language sheet */
+.sheet2 { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 28px 28px 0 0; padding: 10px 16px 24px; }
+.sheet2 .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 0 auto 12px; }
+.lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lgrid span { height: 42px; border-radius: 14px; background: var(--surface-2); display: flex; align-items: center; padding: 0 14px; font-size: 14px; }
+.lgrid span.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+
+/* selection */
+.other { padding: 18px 18px; font-size: 14.5px; line-height: 1.6; color: #cfc8c2; }
+.other h3 { font-size: 18px; color: #fff; margin-bottom: 8px; }
+.sel { background: rgba(255,153,113,.35); color: #fff; border-radius: 3px; padding: 0 2px; }
+.tb { display: inline-flex; background: #2b2724; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.5); overflow: hidden; font-size: 13px; position: absolute; left: 40px; top: 150px; }
+.tb span { padding: 10px 12px; color: #eee; }
+.tb span.me { color: var(--primary); font-weight: 700; }
+.pop { position: absolute; left: 10px; right: 10px; bottom: 16px; background: var(--surface); border-radius: 26px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.pop .h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.pop .h .sp { flex: 1; }
+.pop b { font-size: 20px; display: block; }
+.pop .ln { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Dictionary & Translate</h1>
+	<span style="font-size:13px;color:#8d847d">Approved</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Dictionary ───────────── -->
+<div>
+<div class="cap">Dictionary · search and history</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Dictionary</h2></div>
+		<div class="search"><i class="i" data-i="magnify"></i>Look up a word</div>
+		<div class="opt" style="margin:-4px 0 6px"><span class="chip on">Auto</span><span class="chip">German</span><span class="chip">English</span></div>
+		<div class="label">Recent</div>
+		<div class="card tight">
+			<div class="hrow"><div class="ic"><i class="i" data-i="book_open_variant"></i></div><div class="tx"><div class="t1">Fernweh</div><div class="t2">longing for far-off places</div></div><span class="when">now</span></div>
+			<div class="hrow"><div class="ic"><i class="i" data-i="book_open_variant"></i></div><div class="tx"><div class="t1">serendipity</div><div class="t2">finding good things by chance</div></div><span class="when">2 h</span></div>
+			<div class="hrow"><div class="ic"><i class="i" data-i="book_open_variant"></i></div><div class="tx"><div class="t1">Kladde</div><div class="t2">Notizbuch, Entwurf</div></div><span class="when">Mon</span></div>
+			<div class="hrow"><div class="ic"><i class="i" data-i="book_open_variant"></i></div><div class="tx"><div class="t1">ephemeral</div><div class="t2">lasting a very short time</div></div><span class="when">Sun</span></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="book_open_variant"></i></span>Dictionary</div>
+		<div><span class="pill"><i class="i" data-i="translate"></i></span>Translate</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Entry ───────────── -->
+<div>
+<div class="cap">Entry · like the launcher's >d</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head" style="padding-bottom:6px"><div class="iconbtn"><i class="i" data-i="chevron_left"></i></div><span class="sp"></span><span class="chip">German</span><div class="iconbtn"><i class="i" data-i="translate"></i></div></div>
+		<div class="word"><b>Fernweh</b><span class="say"><i class="i" data-i="volume_high"></i></span></div>
+		<div class="meta"><i>noun</i> · neuter · Fern·weh · /ˈfɛʁnˌveː/</div>
+		<div class="pics">
+			<div style="background:linear-gradient(160deg,#5a8ab0,#1e3a52 60%,#0d1a26)"></div>
+			<div style="background:linear-gradient(160deg,#c9a46a,#5a3f1e)"></div>
+			<div style="background:linear-gradient(160deg,#6aa07a,#1e4a2a)"></div>
+		</div>
+		<div class="card" style="padding:12px 14px">
+			<div class="sense"><span class="n">1</span><div><span class="tg">gehoben</span>Sehnsucht nach fernen Ländern, nach dem Reisen in die Ferne</div></div>
+			<div class="ex">„Jeden Herbst packt ihn das Fernweh.“</div>
+		</div>
+		<div class="label">Synonyms</div>
+		<div class="opt"><span class="chip">Reiselust</span><span class="chip">Wanderlust</span><span class="chip">Sehnsucht</span></div>
+		<div class="label">Origin</div>
+		<div class="sum" style="color:var(--muted)">Formed after Heimweh, from fern + Weh, 19th century.</div>
+		<div class="src"><i class="i" data-i="open_in_new"></i>de.wiktionary.org · Wikipedia · Commons</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Translate ───────────── -->
+<div>
+<div class="cap">Translate</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Translate</h2></div>
+		<div class="langs">
+			<div class="l">English<i class="i" data-i="chevron_down"></i></div>
+			<div class="s"><i class="i" data-i="swap_horizontal"></i></div>
+			<div class="l">German<i class="i" data-i="chevron_down"></i></div>
+		</div>
+		<div class="pane">
+			<div class="txt">The meeting has been moved to Thursday afternoon.</div>
+			<div class="foot">Detected: English<span class="sp"></span><span class="b"><i class="i" data-i="microphone_outline"></i></span><span class="b"><i class="i" data-i="close"></i></span></div>
+		</div>
+		<div class="pane out">
+			<div class="txt">Das Meeting wurde auf Donnerstagnachmittag verschoben.</div>
+			<div class="foot">Google<span class="sp"></span><span class="b"><i class="i" data-i="volume_high"></i></span><span class="b"><i class="i" data-i="content_copy"></i></span></div>
+		</div>
+		<div class="label">Recent</div>
+		<div class="card tight">
+			<div class="hrow"><div class="ic"><i class="i" data-i="translate"></i></div><div class="tx"><div class="t1">Kündigungsfrist</div><div class="t2">DE → EN · notice period</div></div><span class="when">1 h</span></div>
+			<div class="hrow"><div class="ic"><i class="i" data-i="translate"></i></div><div class="tx"><div class="t1">¿Dónde está la estación?</div><div class="t2">ES → DE · Wo ist der Bahnhof?</div></div><span class="when">Mon</span></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="book_open_variant"></i></span>Dictionary</div>
+		<div class="on"><span class="pill"><i class="i" data-i="translate"></i></span>Translate</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Languages ───────────── -->
+<div>
+<div class="cap">Language picker</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Translate</h2></div>
+		<div class="langs"><div class="l">English</div><div class="s"><i class="i" data-i="swap_horizontal"></i></div><div class="l">German</div></div>
+	</div>
+	<div class="dim"></div>
+	<div class="sheet2">
+		<div class="grab"></div>
+		<div style="font-size:16px;font-weight:700;margin-bottom:12px">Translate to</div>
+		<div class="lgrid">
+			<span>Auto</span><span class="on">German</span><span>English</span><span>French</span><span>Spanish</span><span>Italian</span><span>Portuguese</span><span>Dutch</span><span>Polish</span><span>Turkish</span><span>Russian</span><span>Japanese</span><span>Chinese</span>
+		</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Text selection ───────────── -->
+<div>
+<div class="cap">Text selection in any app · Look up / Translate</div>
+<div class="phone"><div class="screen" style="background:#171513">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="other">
+		<h3>Travel diary</h3>
+		Every autumn the same feeling comes back. Call it <span class="sel">wanderlust</span>, call it restlessness – the maps come out again and the evenings get longer.
+	</div>
+	<div class="tb"><span>Copy</span><span>Share</span><span class="me">Look up</span><span class="me">Translate</span></div>
+	<div class="pop">
+		<div class="h"><i class="i" data-i="book_open_variant"></i>Dictionary · English<span class="sp"></span><i class="i" data-i="volume_high" style="font-size:18px;color:var(--fg)"></i><i class="i" data-i="open_in_new" style="font-size:18px;color:var(--fg)"></i></div>
+		<b>wanderlust</b>
+		<div class="ln">noun · /ˈwɒndəlʌst/</div>
+		<div class="ln">A strong desire to travel and explore the world.</div>
+		<div class="ln" style="color:var(--fg)">DE: Fernweh, Reiselust</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets · search bars</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>20:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">20:30</div>
+		<div class="date">Wednesday, December 9</div>
+		<div class="wgrid">
+			<div class="w s41" style="display:flex;align-items:center;gap:12px;border-radius:999px;padding:0 18px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--primary)"></i><span style="color:var(--muted);font-size:15px">Look up a word</span></div>
+			<div class="w s41" style="display:flex;align-items:center;gap:12px;border-radius:999px;padding:0 18px"><i class="i" data-i="translate" style="font-size:22px;color:var(--primary)"></i><span style="color:var(--muted);font-size:15px;flex:1">Translate</span><span class="chip">EN → DE</span></div>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"close": "f0156", "translate": "f05ca", "swap_horizontal": "f04e1", "open_in_new": "f03cc", "microphone_outline": "f036e", "chevron_down": "f0140", "book_open_variant": "f14f7", "chevron_left": "f0141", "content_copy": "f018f", "volume_high": "f057e", "magnify": "f0349", "wifi": "f05a9"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

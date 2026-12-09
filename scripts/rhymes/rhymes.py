@@ -7,6 +7,13 @@ song's analysis, the library, the beat, takes and the speech model.
     rhymes.py idea <text>        a line into the ideas (the phone, the watch)
     rhymes.py search <query>     songs and ideas with the words
     rhymes.py daily              today's daily beat and word, drawn when they are not yet
+    rhymes.py keep <date>        a daily beat's day into the library as a song (Daily.keep)
+    rhymes.py align <song> <take>   each line's start from a take: {"times"} (progress on stderr)
+    rhymes.py bounce <song>      the mixdown: {"name", "path"}
+
+The last three are what the phone asks for through the phone daemon
+(features/rhymes_pc.py) and the sync (a day kept on the phone); they need
+no running helper. Song ids are the helper's: the folder, or `.daily/<date>`.
 
 Requests are {"req", "op", …}; answers {"req", "data"} or {"req", "error"};
 events (the beat, a job) come as {"type", …}. Rhymes and the analysis are
@@ -282,25 +289,10 @@ class Helper:
         return {"id": song_id, **found}
 
     def work_bounce(self, progress, song_id):
-        from studio import bounce
-        song = self.library.load(song_id)
-        if not song.get("beatPath"):
-            raise RuntimeError("No beat")
-        progress(0.1, "Mixing")
-        name = re.sub(r"[/\\:*?\"<>|]", "", song.get("title") or "Untitled").strip() or "Untitled"
-        out = Path(song["folder"]) / f"{name}.flac"
-        lyrics = "\n".join(l for l in song["text"].split("\n") if not re.fullmatch(r"\s*\[[^\]]+\]\s*", l))
-        bounce(song, out, song.get("title", ""), song.get("artist", ""), lyrics)
-        old = song.get("bounce")
-        if old and old != out.name:
-            (Path(song["folder"]) / old).unlink(missing_ok=True)
-            (Path(song["folder"]) / old).with_suffix(".lrc").unlink(missing_ok=True)
-        self.library.set_meta(song_id, {"bounce": out.name})
-        self.library.export(song_id)
-        return {"id": song_id, "path": str(out)}
+        return bounce_song(self.library, progress, song_id)
 
     def whisper_status(self):
-        return {"installed": MARK.exists() and (VENV / "bin" / "python").exists(), "installing": self.installing.is_set()}
+        return {"installed": whisper_ready(), "installing": self.installing.is_set()}
 
     def work_install(self, progress):
         if self.installing.is_set():
@@ -332,32 +324,7 @@ class Helper:
             self.installing.clear()
 
     def work_align(self, progress, song_id, take_name, lines):
-        if not self.whisper_status()["installed"]:
-            raise RuntimeError("Speech recognition is not installed")
-        song = self.library.load(song_id)
-        take = next((t for t in song.get("takes", []) if t["file"] == take_name), None)
-        if not take:
-            raise RuntimeError("No such take")
-        path = Path(song["folder"]) / "takes" / take["file"]
-        prompt = " ".join(l for l in lines if l.strip() and not l.strip().startswith("["))
-        process = subprocess.Popen([str(VENV / "bin" / "python"), os.path.join(HERE, "align_worker.py"), "--path", str(path), "--model", "small",
-                                    "--models", str(MODELS), "--prompt", prompt], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        words = None
-        for line in process.stdout:
-            try:
-                message = json.loads(line)
-            except ValueError:
-                continue
-            if "progress" in message:
-                progress(message["progress"], message.get("text", ""))
-            elif "words" in message:
-                words = message["words"]
-            elif "error" in message:
-                raise RuntimeError(message["error"])
-        process.wait()
-        if words is None:
-            raise RuntimeError("The speech model said nothing")
-        return {"id": song_id, "take": take_name, "times": align(lines, words, float(take.get("start", 0)))}
+        return align_take(self.library, progress, song_id, take_name, lines)
 
     # ── requests ─────────────────────────────────────────────────────────
     def handle(self, request):
@@ -395,7 +362,7 @@ class Helper:
         if op == "create":
             return lib.create(request.get("title", ""))
         if op == "save":
-            result = lib.save(request["id"], request.get("text", ""), request.get("meta") or {})
+            result = lib.save(request["id"], request.get("text", ""), request.get("meta") or {}, request.get("base"))
             self.relearn()
             return result
         if op == "rename":
@@ -734,6 +701,74 @@ class Helper:
             self.say({"req": request.get("req"), "op": request.get("op"), "error": str(error)[:300]})
 
 
+def whisper_ready() -> bool:
+    return MARK.exists() and (VENV / "bin" / "python").exists()
+
+
+def align_take(library, progress, song_id, take_name, lines):
+    """Each line's start from what the speech model hears in a take."""
+    if not whisper_ready():
+        raise RuntimeError("Speech recognition is not installed")
+    song = library.load(song_id)
+    take = next((t for t in song.get("takes", []) if t.get("file") == take_name), None)
+    if not take:
+        raise RuntimeError("No such take")
+    path = Path(song["folder"]) / "takes" / take["file"]
+    prompt = " ".join(l for l in lines if l.strip() and not l.strip().startswith("["))
+    process = subprocess.Popen([str(VENV / "bin" / "python"), os.path.join(HERE, "align_worker.py"), "--path", str(path), "--model", "small",
+                                "--models", str(MODELS), "--prompt", prompt], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    words = None
+    for line in process.stdout:
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if "progress" in message:
+            progress(message["progress"], message.get("text", ""))
+        elif "words" in message:
+            words = message["words"]
+        elif "error" in message:
+            raise RuntimeError(message["error"])
+    process.wait()
+    if words is None:
+        raise RuntimeError("The speech model said nothing")
+    return {"id": song_id, "take": take_name, "times": align(lines, words, float(take.get("start", 0)))}
+
+
+def bounce_song(library, progress, song_id):
+    """The mixdown (`<Title>.flac` in the song's folder), the old one replaced."""
+    from studio import bounce
+    song = library.load(song_id)
+    if not song.get("beatPath"):
+        raise RuntimeError("No beat")
+    progress(0.1, "Mixing")
+    name = re.sub(r"[/\\:*?\"<>|]", "", song.get("title") or "Untitled").strip() or "Untitled"
+    out = Path(song["folder"]) / f"{name}.flac"
+    lyrics = "\n".join(l for l in song["text"].split("\n") if not re.fullmatch(r"\s*\[[^\]]+\]\s*", l))
+    bounce(song, out, song.get("title", ""), song.get("artist", ""), lyrics)
+    old = song.get("bounce")
+    if old and old != out.name:
+        (Path(song["folder"]) / old).unlink(missing_ok=True)
+        (Path(song["folder"]) / old).with_suffix(".lrc").unlink(missing_ok=True)
+    library.set_meta(song_id, {"bounce": out.name})
+    library.export(song_id)
+    return {"id": song_id, "name": out.name, "path": str(out)}
+
+
+def keep_day(date: str) -> dict:
+    """Daily.keep once at a time: the sync and the phone may both ask."""
+    import fcntl
+    library = Library()
+    daily = Daily(library)
+    daily.root.mkdir(parents=True, exist_ok=True)
+    with open(daily.root / ".keep.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        kept = daily.log().get(date, {}).get("kept")
+        if kept and not (daily.folder(date) / "song.json").is_file():
+            return {"date": date, "id": kept}
+        return daily.keep(date)
+
+
 CLIP_KEYS = ("name", "on", "gain", "start", "track", "in", "length", "fadeIn", "fadeOut")
 
 
@@ -822,6 +857,25 @@ def main():
         print(json.dumps({**out, **{k: meta.get("daily", {}).get(k) for k in ("category", "word", "credit", "name")}}, ensure_ascii=False))
     elif args[0] == "search":
         print(json.dumps(Library().search(" ".join(args[1:])), ensure_ascii=False))
+    elif args[0] in ("keep", "align", "bounce") and len(args) == {"keep": 2, "align": 3, "bounce": 2}[args[0]]:
+        def progress(value, text=""):
+            print(json.dumps({"progress": value, "text": text}), file=sys.stderr, flush=True)
+        try:
+            if args[0] == "keep":
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args[1]):
+                    raise ValueError("not a date")
+                out = keep_day(args[1])
+            elif args[0] == "align":
+                library = Library()
+                song = library.load(args[1])
+                out = {"times": align_take(library, progress, args[1], args[2], song["text"].split("\n"))["times"]}
+            else:
+                made = bounce_song(Library(), progress, args[1])
+                out = {"name": made["name"], "path": made["path"]}
+        except Exception as error:  # noqa: BLE001
+            print(json.dumps({"error": str(error)[:300]}), flush=True)
+            sys.exit(1)
+        print(json.dumps(out, ensure_ascii=False), flush=True)
     else:
         print(__doc__)
         sys.exit(2)

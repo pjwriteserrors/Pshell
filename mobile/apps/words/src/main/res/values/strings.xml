@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Words</string>
+	<string name="look_up">Look up</string>
+	<string name="translate">Translate</string>
+	<string name="widget_dictionary">Look up a word</string>
+	<string name="widget_translate">Translate</string>
+</resources>

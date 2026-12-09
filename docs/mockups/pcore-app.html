@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pcore – base app (draft)</title>
+<style>
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>pcore · base app</h1>
+	<span style="font-size:13px;color:#8d847d">Draft 1</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="row">
+
+<!-- ───────────── 1. Start ───────────── -->
+<div>
+<div class="cap">Home</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="hello">
+			<div class="avatar">L</div>
+			<div class="who"><b>lu</b><span><span class="dot"></span>Home · all in sync</span></div>
+			<div class="iconbtn"><i class="i" data-i="bell_outline"></i></div>
+		</div>
+		<div class="search"><i class="i" data-i="magnify"></i>Search</div>
+
+		<div class="ask">
+			<i class="i big" data-i="shield_lock_outline"></i>
+			<div class="tx"><b>Pixel Tablet</b>wants into the vault</div>
+			<button class="btn primary">Review</button>
+		</div>
+
+		<div class="pcs">
+			<div class="pc">
+				<div class="top2"><i class="i" data-i="monitor"></i>iseeu</div>
+				<div class="st"><span class="dot"></span>Awake · unlocked</div>
+				<div class="acts"><span class="i" data-i="content_paste"></span><span class="i" data-i="file_send_outline"></span><span class="i" data-i="lock_outline"></span></div>
+			</div>
+			<div class="pc">
+				<div class="top2"><i class="i" data-i="laptop"></i>cogi</div>
+				<div class="st"><span class="dot off"></span>Asleep</div>
+				<div class="acts"><span class="i" data-i="power_plug"></span></div>
+			</div>
+		</div>
+
+		<div class="label">Apps</div>
+		<div class="apps">
+			<div class="app"><div class="ai" style="color:var(--blue)"><i class="i" data-i="gesture_tap"></i></div>Remote</div>
+			<div class="app"><div class="ai" style="color:var(--red)"><i class="i" data-i="television_play"></i></div>Streams</div>
+			<div class="app"><div class="ai" style="color:var(--amber)"><i class="i" data-i="calendar_month"></i></div>Calendar</div>
+			<div class="app"><div class="ai" style="color:var(--pink)"><i class="i" data-i="music"></i></div>Music</div>
+			<div class="app"><div class="ai" style="color:var(--cyan)"><i class="i" data-i="nas"></i></div>NAS</div>
+			<div class="app"><div class="ai" style="color:var(--green)"><i class="i" data-i="briefcase_outline"></i></div>Work</div>
+			<div class="app"><div class="ai" style="color:var(--amber)"><i class="i" data-i="lightbulb_group_outline"></i></div>Light</div>
+			<div class="app"><div class="ai" style="color:var(--blue)"><i class="i" data-i="robot_outline"></i></div>AI chat</div>
+		</div>
+	</div>
+	<div class="nav">
+		<div class="on"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div>
+		<div><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div>
+		<div><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 2. Geräte ───────────── -->
+<div>
+<div class="cap">Devices</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Devices</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+
+		<div class="expanded dev">
+			<div class="li">
+				<div class="ic"><i class="i" data-i="monitor"></i></div>
+				<div class="tx"><div class="t1">iseeu</div><div class="t2"><span class="dot"></span>Awake · 10.8.0.3 · LAN</div></div>
+				<span class="badge">PC</span>
+			</div>
+			<div class="quick">
+				<div><span class="i" data-i="content_paste"></span>Clipboard</div>
+				<div><span class="i" data-i="file_send_outline"></span>Send</div>
+				<div><span class="i" data-i="crosshairs_gps"></span>Find</div>
+				<div><span class="i" data-i="lock_outline"></span>Lock</div>
+			</div>
+		</div>
+
+		<div class="card tight dev">
+			<div class="li">
+				<div class="ic"><i class="i" data-i="laptop"></i></div>
+				<div class="tx"><div class="t1">cogi</div><div class="t2"><span class="dot off"></span>2 h ago</div></div>
+				<span class="badge">Laptop</span>
+			</div>
+			<div class="li">
+				<div class="ic"><i class="i" data-i="cellphone"></i></div>
+				<div class="tx"><div class="t1">Galaxy S25</div><div class="t2"><span class="dot"></span>This device</div></div>
+				<span class="badge">Phone</span>
+			</div>
+			<div class="li">
+				<div class="ic"><i class="i" data-i="watch_variant"></i></div>
+				<div class="tx"><div class="t1">Amazfit Balance</div><div class="t2"><span class="dot"></span>Through the phone</div></div>
+				<span class="badge">Watch</span>
+			</div>
+			<div class="li">
+				<div class="ic"><i class="i" data-i="cellphone"></i></div>
+				<div class="tx"><div class="t1">Pixel Tablet</div><div class="t2"><span class="dot warn"></span>Waiting for the vault</div></div>
+				<span class="badge">Tablet</span>
+			</div>
+		</div>
+
+		<div class="label">Sessions</div>
+		<div class="card tight">
+			<div class="li">
+				<div class="ic"><i class="i" data-i="account_circle_outline"></i></div>
+				<div class="tx"><div class="t1">Firefox · iseeu</div><div class="t2">Active now</div></div>
+				<i class="i end" data-i="chevron_right"></i>
+			</div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="qrcode_scan"></i>Pair</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div class="on"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div>
+		<div><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div>
+		<div><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 3. Tresor ───────────── -->
+<div>
+<div class="cap">Vault</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Vault</h2></div>
+		<div class="card">
+			<div class="vault-hero">
+				<div class="lock"><i class="i" data-i="shield_check_outline"></i></div>
+				<div><b>Encrypted</b><span>Key 3 · since Nov 12</span></div>
+			</div>
+			<div class="stats">
+				<div><b>24</b><span>Entries</span></div>
+				<div><b>3</b><span>Devices</span></div>
+				<div><b>1</b><span>Request</span></div>
+			</div>
+		</div>
+
+		<div class="label">Requests</div>
+		<div class="card tight">
+			<div class="li">
+				<div class="ic" style="color:var(--amber)"><i class="i" data-i="cellphone"></i></div>
+				<div class="tx"><div class="t1">Pixel Tablet</div><div class="t2">3 min ago</div></div>
+				<button class="btn primary" style="height:36px;font-size:13px">Review</button>
+			</div>
+		</div>
+
+		<div class="label">Devices in the vault</div>
+		<div class="card tight">
+			<div class="li"><div class="ic"><i class="i" data-i="cellphone"></i></div><div class="tx"><div class="t1">Galaxy S25</div><div class="t2">This device</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="t1">iseeu</div><div class="t2">Approved by Galaxy S25</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="tx"><div class="t1">cogi</div><div class="t2">Approved by iseeu</div></div></div>
+		</div>
+
+		<div class="card tight">
+			<div class="li">
+				<div class="ic"><i class="i" data-i="key_variant"></i></div>
+				<div class="tx"><div class="t1">Recovery key</div></div>
+				<i class="i end" data-i="chevron_right"></i>
+			</div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div>
+		<div class="on"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div>
+		<div><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 4. Anfrage bestätigen ───────────── -->
+<div>
+<div class="cap">Approve a request</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body" style="opacity:.5">
+		<div class="head"><h2>Vault</h2></div>
+		<div class="card" style="height:150px"></div>
+		<div class="card" style="height:90px"></div>
+		<div class="card" style="height:190px"></div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="who">
+			<div class="ic" style="color:var(--amber)"><i class="i" data-i="cellphone"></i></div>
+			<div><h3>Pixel Tablet</h3><div class="meta">New device · 192.168.178.41 · 3 min ago</div></div>
+		</div>
+		<div class="words">
+			<span>FALKE</span><span>NEBEL</span><span>KUPFER</span>
+			<span>ORBIT</span><span>WEIDE</span><span>SALZ</span>
+		</div>
+		<div class="acts">
+			<button class="btn tonal"><i class="i" data-i="close"></i>Deny</button>
+			<button class="btn primary"><i class="i" data-i="check"></i>Allow</button>
+		</div>
+		<div class="touch"><i class="i" data-i="fingerprint"></i>Fingerprint</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 5. Server ───────────── -->
+<div>
+<div class="cap">Server</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>netcore</h2><span class="sp"></span><span class="chip ok"><i class="i" data-i="check"></i>All good</span></div>
+		<div class="card">
+			<div class="pi">
+				<div class="gauge"><div class="k"><span>Memory</span><b>2.1 / 7.8 GB</b></div><div class="bar"><b style="width:27%"></b></div></div>
+				<div class="gauge"><div class="k"><span>SSD</span><b>61 %</b></div><div class="bar"><b style="width:61%"></b></div></div>
+			</div>
+			<div class="pi" style="margin-top:14px">
+				<div class="gauge"><div class="k"><span>Temperature</span><b>51 °C</b></div><div class="bar"><b style="width:51%;background:var(--amber)"></b></div></div>
+				<div class="gauge"><div class="k"><span>Load</span><b>0.52</b></div><div class="bar"><b style="width:13%"></b></div></div>
+			</div>
+			<svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none" width="100%">
+				<path d="M0 30 L20 28 L40 32 L60 26 L80 27 L100 22 L120 25 L140 20 L160 24 L180 18 L200 21 L220 16 L240 19 L260 14 L280 17 L300 15" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round"/>
+				<path d="M0 30 L20 28 L40 32 L60 26 L80 27 L100 22 L120 25 L140 20 L160 24 L180 18 L200 21 L220 16 L240 19 L260 14 L280 17 L300 15 L300 46 L0 46Z" fill="var(--primary-soft)"/>
+			</svg>
+		</div>
+
+		<div class="label">Services</div>
+		<div class="card tight svc">
+			<div class="li"><div class="ic" style="color:var(--cyan)"><i class="i" data-i="nas"></i></div><div class="tx"><div class="t1">NAS</div><div class="t2"><span class="bar"><b style="width:44%"></b></span>310 MB</div></div><span class="state up">running</span></div>
+			<div class="li"><div class="ic" style="color:var(--amber)"><i class="i" data-i="calendar_month"></i></div><div class="tx"><div class="t1">Baikal</div><div class="t2"><span class="bar"><b style="width:12%"></b></span>48 MB</div></div><span class="state up">running</span></div>
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="home_automation"></i></div><div class="tx"><div class="t1">Home Assistant</div><div class="t2"><span class="bar"><b style="width:71%;background:var(--amber)"></b></span>520 MB</div></div><span class="state warn">full</span></div>
+			<div class="li"><div class="ic" style="color:var(--blue)"><i class="i" data-i="vpn"></i></div><div class="tx"><div class="t1">WireGuard</div><div class="t2"><span class="bar"><b style="width:6%"></b></span>21 MB</div></div><span class="state up">running</span></div>
+		</div>
+
+		<div class="card tight">
+			<div class="li"><div class="ic"><i class="i" data-i="history"></i></div><div class="tx"><div class="t1">Security</div><div class="t2">Last sign-in · iseeu · 9:12</div></div><i class="i end" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+	<div class="nav">
+		<div><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div>
+		<div><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div>
+		<div><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div>
+		<div class="on"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div>
+	</div>
+</div></div>
+</div>
+
+<!-- ───────────── 6. Widgets ───────────── -->
+<div>
+<div class="cap">Widgets</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="vpn"></i><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="clock">9:41</div>
+		<div class="date">Tuesday, December 8</div>
+		<div class="wgrid">
+			<div class="w s22">
+				<div class="wt"><i class="i" data-i="devices"></i>PCs</div>
+				<div class="pcl"><i class="i" data-i="monitor"></i>iseeu<span class="sp"></span><span class="dot"></span><span class="lk"><i class="i" data-i="lock_outline"></i></span></div>
+				<div class="pcl"><i class="i" data-i="laptop"></i>cogi<span class="sp"></span><span class="dot off"></span><span class="lk"><i class="i" data-i="power_plug"></i></span></div>
+			</div>
+			<div class="w s21">
+				<div class="wt"><i class="i" data-i="server_network"></i>netcore</div>
+				<div class="twin"><div><b>27 %</b>RAM</div><div><b>51°</b>Temp</div><div><b>61 %</b>SSD</div></div>
+			</div>
+			<div class="w s11"><i class="i" data-i="content_paste"></i></div>
+			<div class="w s11"><i class="i" data-i="file_send_outline"></i></div>
+		</div>
+		<div class="dock">
+			<span class="i" data-i="cellphone_link"></span><span class="i" data-i="message_text_outline"></span><span class="i" data-i="calendar_month"></span><span class="i" data-i="apps"></span>
+		</div>
+	</div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const glyphs = {"home_outline":"f06a1","devices":"f0fb0","cellphone":"f011c","monitor":"f0379","laptop":"f0322","shield_lock_outline":"f0ccc","fingerprint":"f0237","server_network":"f048d","content_paste":"f0192","magnify":"f0349","bell_outline":"f009c","check":"f012c","close":"f0156","key_variant":"f030b","lock_outline":"f0341","vpn":"f0582","account_circle_outline":"f0b55","apps":"f003b","calendar_month":"f0e17","music":"f075a","gesture_tap":"f0741","robot_outline":"f167a","power_plug":"f06a5","nas":"f08f3","file_send_outline":"f1039","chevron_right":"f0142","qrcode_scan":"f0433","history":"f02da","watch_variant":"f0897","briefcase_outline":"f0814","message_text_outline":"f036a","television_play":"f0ecf","lightbulb_group_outline":"f1254","home_automation":"f07d1","dots_vertical":"f01d9","wifi":"f05a9","shield_check_outline":"f0cc8","cellphone_link":"f0121","crosshairs_gps":"f01a4"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+</body>
+</html>

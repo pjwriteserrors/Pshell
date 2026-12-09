@@ -12,9 +12,13 @@ def run(ctx, inputs, options):
     if tool is None:
         raise TaskError(f"Unknown PDF tool {op}")
     local = [ctx.fetch(item["path"]) for item in inputs]
+    options = dict(options)
+    if op == "sign" and options.get("image_path"):
+        # the signature as a NAS path (the phone draws one and puts it there)
+        options["image"] = ctx.fetch(str(options.pop("image_path")))
     pctx = PdfCtx(ctx)
     try:
-        created = tool(pctx, local, dict(options)) or []
+        created = tool(pctx, local, options) or []
     except pdftools.ToolError as error:
         raise TaskError(str(error))
     outputs = []
