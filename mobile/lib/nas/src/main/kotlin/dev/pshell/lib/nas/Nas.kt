@@ -1,4 +1,4 @@
-package dev.pshell.rhymes.data
+package dev.pshell.lib.nas
 
 import android.content.Context
 import dev.pshell.lib.core.Secrets
@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -30,8 +31,11 @@ import java.util.concurrent.TimeUnit
 
 class NasError(val status: Int, message: String) : IOException(message.ifEmpty { "HTTP $status" })
 
+/** A file or folder as `/api/ls` lists it (the fields a feature app needs). */
+data class NasEntry(val name: String, val path: String, val dir: Boolean, val size: Long, /** seconds */ val mtime: Long)
+
 /**
- * The NAS for the songs' sound files (docs/nas.md › HTTP API), as the NAS app
+ * pshell-nas for a feature app (docs/nas.md › HTTP API), as the NAS app
  * reaches it: the base app's device token, else a NAS token from a linked PC
  * (`nas token`), kept. Requests go to http://nas.pshell/… and reach the
  * address that answers: beside core (port 8096), the last one, home, VPN.
@@ -79,7 +83,7 @@ class Nas(context: Context, private val core: CoreConnection) {
 		if (now - lastAsk < if (fresh) 10 * 60_000 else 60_000) return false
 		lastAsk = now
 		val answer = try {
-			runBlocking { core.call("", "nas", "token", JsonObject(mapOf("fresh" to json(fresh))), timeoutSeconds = 20) }
+			runBlocking { core.call("", "nas", "token", JsonObject(mapOf("fresh" to JsonPrimitive(fresh))), timeoutSeconds = 20) }
 		} catch (error: LinkError) {
 			return false
 		} catch (error: Exception) {
@@ -126,6 +130,8 @@ class Nas(context: Context, private val core: CoreConnection) {
 
 	fun fileUrl(path: String) = url("/api/file", "path" to path)
 
+	fun thumbUrl(path: String, size: Int = 256) = url("/api/thumb", "path" to path, "size" to size)
+
 	private fun answer(response: Response): JsonElement {
 		val text = response.body.string()
 		val parsed = if (text.isBlank()) JsonNull else parseJson(text)
@@ -133,8 +139,22 @@ class Nas(context: Context, private val core: CoreConnection) {
 		return parsed
 	}
 
-	private suspend fun send(method: String, path: String, body: JsonObject): JsonElement = runInterruptible(Dispatchers.IO) {
-		client.newCall(Request.Builder().url(url(path)).header("X-Pshell", "1").method(method, body.toString().toRequestBody(JSON)).build()).execute().use { answer(it) }
+	suspend fun get(path: String, vararg query: Pair<String, Any?>): JsonElement = runInterruptible(Dispatchers.IO) {
+		client.newCall(Request.Builder().url(url(path, *query)).build()).execute().use { answer(it) }
+	}
+
+	private suspend fun send(method: String, path: String, body: Map<String, Any?>): JsonElement = runInterruptible(Dispatchers.IO) {
+		client.newCall(Request.Builder().url(url(path)).header("X-Pshell", "1").method(method, json(body).toString().toRequestBody(JSON)).build()).execute().use { answer(it) }
+	}
+
+	/** A folder's entries; an empty list when it is not there. */
+	suspend fun ls(path: String): List<NasEntry> = try {
+		val answer = get("/api/ls", "path" to path)
+		(answer["entries"] as? kotlinx.serialization.json.JsonArray).orEmpty().map { e ->
+			NasEntry(e["name"].str, e["path"].str, e["dir"].str == "true", e["size"].long, ((e["mtime"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0).toLong())
+		}
+	} catch (error: NasError) {
+		if (error.status == 404) emptyList() else throw error
 	}
 
 	suspend fun mkdirs(path: String) {
@@ -142,7 +162,7 @@ class Nas(context: Context, private val core: CoreConnection) {
 		for (part in path.split('/').filter { it.isNotEmpty() }) {
 			current += "/$part"
 			try {
-				send("POST", "/api/mkdir", json(mapOf("path" to current)) as JsonObject)
+				send("POST", "/api/mkdir", mapOf("path" to current))
 			} catch (error: NasError) {
 				if (error.status != 409 && error.status != 400) throw error
 			}
@@ -150,10 +170,10 @@ class Nas(context: Context, private val core: CoreConnection) {
 	}
 
 	/** A local file to [path] on the NAS (resumable: a 409 says where the NAS is). */
-	suspend fun upload(file: File, path: String) {
+	suspend fun upload(file: File, path: String, conflict: String = "overwrite") {
 		mkdirs(path.substringBeforeLast('/'))
 		val size = file.length()
-		val start = send("POST", "/api/upload", json(mapOf("path" to path, "size" to size, "mtime" to file.lastModified() / 1000.0, "conflict" to "overwrite")) as JsonObject)
+		val start = send("POST", "/api/upload", mapOf("path" to path, "size" to size, "mtime" to file.lastModified() / 1000.0, "conflict" to conflict))
 		val id = start["id"].str
 		if (id.isEmpty()) throw IOException("The NAS started no upload")
 		var offset = start["offset"].long
@@ -185,14 +205,16 @@ class Nas(context: Context, private val core: CoreConnection) {
 				}
 			}
 		}
-		send("POST", "/api/upload/$id/done", JsonObject(emptyMap()))
+		send("POST", "/api/upload/$id/done", emptyMap())
 	}
 
-	/** A NAS file to a local one, through a temporary file beside it. */
-	suspend fun download(path: String, target: File): File = runInterruptible(Dispatchers.IO) {
+	/** A NAS file (or any http://nas.pshell/… URL, e.g. a thumb) to a local one, through a temporary file beside it. */
+	suspend fun download(path: String, target: File): File = fetch(fileUrl(path), target)
+
+	suspend fun fetch(url: String, target: File): File = runInterruptible(Dispatchers.IO) {
 		target.parentFile?.mkdirs()
 		val partial = File(target.parentFile, ".${target.name}.part")
-		client.newCall(Request.Builder().url(fileUrl(path)).build()).execute().use { response ->
+		client.newCall(Request.Builder().url(url).build()).execute().use { response ->
 			if (!response.isSuccessful) answer(response)
 			response.body.byteStream().use { input -> partial.outputStream().use { input.copyTo(it, 256 * 1024) } }
 		}
@@ -208,5 +230,15 @@ class Nas(context: Context, private val core: CoreConnection) {
 		private const val CHUNK = 4 * 1024 * 1024
 		private val JSON = "application/json".toMediaType()
 		private val OCTETS = "application/offset+octet-stream".toMediaType()
+
+		private fun json(value: Any?): JsonElement = when (value) {
+			null -> JsonNull
+			is JsonElement -> value
+			is String -> JsonPrimitive(value)
+			is Number -> JsonPrimitive(value)
+			is Boolean -> JsonPrimitive(value)
+			is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to json(v) })
+			else -> JsonPrimitive(value.toString())
+		}
 	}
 }

@@ -144,6 +144,57 @@ async def sync_http(core, lu, anna):
     return phone, phone_id, pc, pc_id
 
 
+async def household_http(core, lu, anna, phone, phone_id):
+    """Scope household: one copy for every member, only for HOUSEHOLD_COLS;
+    the members' own data stays apart."""
+    now = int(time.time() * 1000)
+    wss = {}
+    for name, who in (("lu", lu), ("anna", anna)):
+        wss[name] = await who.session.ws_connect(f"{core.base.replace('http', 'ws')}/api/events")
+        assert (await wss[name].receive_json(timeout=5))["type"] == "hello"
+    ing = {"id": "ing:4000", "fields": {"name": "Oats", "per100": {"kcal": 370}}, "clocks": {"name": hlc(now, 0, "p"), "per100": hlc(now, 0, "p")}}
+    # only allowed collections; a private one cannot be moved there
+    assert (await phone.post("/api/sync/training", {"scope": "household", "records": [ing]}))[0] == 403
+    assert (await anna.get("/api/sync/notes?scope=household"))[0] == 403
+    assert (await phone.post("/api/sync/food", {"scope": "nope", "records": [ing]}))[0] == 400
+    status, out = await phone.post("/api/sync/food", {"scope": "household", "records": [ing]})
+    assert status == 200 and out["records"][0]["fields"]["name"] == "Oats", out
+    for name in ("lu", "anna"):
+        event = (await events(wss[name], "sync"))[0]
+        assert event["col"] == "food" and event["scope"] == "household" and event["device"] == "" and event["by"] == phone_id, event
+    # anna reads and writes the same record
+    status, feed = await anna.get("/api/sync/food?scope=household")
+    assert [r["id"] for r in feed["records"]] == ["ing:4000"], feed
+    await anna.post("/api/sync/food", {"scope": "household", "records": [
+        {"id": "ing:4000", "fields": {"brand": "Kölln"}, "clocks": {"brand": hlc(now + 1, 0, "a")}}]})
+    for name in ("lu", "anna"):
+        assert (await events(wss[name], "sync"))[0]["by"] == "user:anna"
+    status, feed = await phone.get("/api/sync/food?scope=household")
+    assert feed["records"][0]["fields"] == {"name": "Oats", "per100": {"kcal": 370}, "brand": "Kölln"}, feed
+    # the user scope of food stays each member's own
+    assert (await anna.get("/api/sync/food"))[1]["records"] == []
+    cols = {(c["col"], c["scope"]) for c in (await anna.get("/api/sync"))[1]["collections"]}
+    assert ("food", "household") in cols and not any(c == "notes" for c, _ in cols), cols
+    # lu's private write reaches only lu
+    await phone.post("/api/sync/training", {"records": [{"id": "plan", "fields": {"weeks": 6}, "clocks": {"weeks": hlc(now, 0, "p")}}]})
+    assert (await events(wss["lu"], "sync"))[0]["col"] == "training"
+    try:
+        found = await events(wss["anna"], "sync", seconds=0.5)
+    except asyncio.TimeoutError:
+        found = []
+    assert not found, found
+    assert (await anna.get("/api/sync/training"))[1]["records"] == []
+    # documents in the household scope too
+    blob = base64.b64encode(b"d1").decode()
+    status, out = await anna.post("/api/sync/food", {"scope": "household", "changes": [{"id": "doc", "data": blob}]})
+    assert status == 200
+    assert (await phone.get("/api/sync/food/docs/doc?scope=household"))[1]["changes"][0]["data"] == blob
+    assert (await phone.get("/api/sync/food/docs/doc"))[0] == 404
+    assert core.app["sync"].used(mod.HOUSEHOLD) > 0
+    for ws in wss.values():
+        await ws.close()
+
+
 async def vault_http(core, lu, phone, phone_id, pc, pc_id):
     key = lambda n: base64.b64encode(bytes([n]) * 32).decode()  # noqa: E731
     sealed = base64.b64encode(b"sealed" * 13).decode()
@@ -240,6 +291,7 @@ async def http():
         await lu.login("lu", "lu password 1")
         await anna.login("anna", "anna password 1")
         phone, phone_id, pc, pc_id = await sync_http(core, lu, anna)
+        await household_http(core, lu, anna, phone, phone_id)
         await vault_http(core, lu, phone, phone_id, pc, pc_id)
         await peers_http(core, lu, anna, phone, phone_id, pc, pc_id)
         # a member makes a device of their own (the base app), owned by them

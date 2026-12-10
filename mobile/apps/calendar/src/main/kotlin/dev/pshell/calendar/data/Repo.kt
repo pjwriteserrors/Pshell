@@ -9,6 +9,7 @@ import dev.pshell.calendar.sync.PhoneCalendar
 import dev.pshell.calendar.sync.PhoneContacts
 import dev.pshell.calendar.sync.PhoneEvents
 import dev.pshell.lib.core.ApiError
+import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
 import dev.pshell.lib.core.list
@@ -496,6 +497,102 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	} catch (error: Exception) {
 		if (error is kotlinx.coroutines.CancellationException) throw error
 		null
+	}
+
+	// ── the quick reminder (widget, quick/QuickActivity) ───────────────────
+	/** The sheet's preview: what core reads in the line, that it found no time, or that it is not reachable. */
+	suspend fun quickPreview(text: String): Quick.Preview {
+		if (text.isBlank()) return Quick.Preview.Empty
+		return try {
+			Quick.Preview.Found(Parsed.of(call("POST", "/api/reminders/parse", JsonObject(mapOf("text" to JsonPrimitive(text.trim()))))))
+		} catch (error: ApiError) {
+			when {
+				error.status == 400 && error.message == "When?" -> Quick.Preview.NoTime(Quick.title(text))
+				error.status == 400 -> Quick.Preview.NoTitle
+				else -> Quick.Preview.Offline
+			}
+		} catch (error: kotlinx.coroutines.CancellationException) {
+			throw error
+		} catch (error: Exception) {
+			Quick.Preview.Offline
+		}
+	}
+
+	/** What the quick sheet added: core's id, or the outbox's key while offline. */
+	data class QuickAdded(val id: String?, val key: String?, val title: String, val shown: String)
+
+	/**
+	 * A reminder of the line, always one (not an event as on Today): core
+	 * parses it like the quick-add; [at] is a time picked under it. Offline
+	 * it waits in the outbox (Alarms) and is parsed when core is back.
+	 * Null and [message] when core refused it.
+	 */
+	suspend fun quickReminder(text: String, at: LocalDateTime?, level: String?): QuickAdded? {
+		val body = Quick.body(text, at, level, System.currentTimeMillis() / 1000)
+		return try {
+			val made = sendQuick(body)
+			quiet { refreshReminders() }
+			changed()
+			QuickAdded(made["id"].str, null, made["title"].str, quickShown(made["at"].num, made["all_day"].bool, made["trigger"].str))
+		} catch (error: ApiError) {
+			if (error.status == 0 || error.status >= 500) {
+				val key = Alarms.queueQuick(body)
+				changed()
+				QuickAdded(null, key, Quick.title(text), at?.let { Text.dayTime(it, false) } ?: "Sent when online")
+			} else {
+				message.value = if (error.status == 401) "Sign in to netcore" else error.message
+				null
+			}
+		}
+	}
+
+	private fun quickShown(at: Double?, allDay: Boolean, trigger: String): String =
+		Reminder.triggerText(trigger).ifEmpty { at?.let { Text.dayTime(Times.ofEpoch(it), allDay).replaceFirstChar { c -> c.uppercase() } }.orEmpty() }
+
+	/**
+	 * `{text, at?, level?, made}` → `POST /api/reminders` (also from the
+	 * outbox): core parses the line; a picked time wins; a line core finds
+	 * no time in after all comes an hour after it was written.
+	 */
+	suspend fun sendQuick(body: JsonElement): JsonElement {
+		val text = body["text"].str
+		val picked = body["at"].num
+		val parsed = try {
+			Parsed.of(call("POST", "/api/reminders/parse", JsonObject(mapOf("text" to JsonPrimitive(text)))))
+		} catch (error: ApiError) {
+			if (error.status != 400) throw error
+			null
+		}
+		val level = body["level"].str.ifEmpty { null } ?: parsed?.level?.ifEmpty { null } ?: Quick.level(text)
+		val fields = buildMap<String, JsonElement> {
+			put("title", JsonPrimitive(parsed?.title ?: Quick.title(text).ifEmpty { text.trim() }))
+			level?.let { put("level", JsonPrimitive(it)) }
+			when {
+				picked != null -> put("at", JsonPrimitive(picked.toLong()))
+				parsed != null && parsed.trigger.isNotEmpty() && parsed.trigger != "time" -> put("trigger", JsonPrimitive(parsed.trigger))
+				parsed?.at != null -> {
+					put("at", JsonPrimitive(parsed.at))
+					put("all_day", JsonPrimitive(parsed.allDay))
+					parsed.repeat?.let { put("repeat", it) }
+				}
+				else -> put("at", JsonPrimitive((body["made"].num?.toLong() ?: (System.currentTimeMillis() / 1000)) + 3600))
+			}
+		}
+		return call("POST", "/api/reminders", JsonObject(fields))
+	}
+
+	/** Undo of the quick sheet: the reminder goes again (or never leaves the outbox). */
+	suspend fun undoQuick(added: QuickAdded) {
+		added.key?.let { if (Alarms.unqueue(it)) return }
+		val id = added.id ?: return
+		try {
+			call("DELETE", "/api/reminders/$id")
+		} catch (error: ApiError) {
+			if (error.status == 0 || error.status >= 500) Alarms.queueCall("DELETE", "/api/reminders/$id")
+		}
+		reminders.value = reminders.value.filter { it.id != id }
+		changed()
+		quiet { refreshReminders() }
 	}
 
 	suspend fun setReminderLevel(id: String, level: String) = act {

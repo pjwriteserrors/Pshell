@@ -311,6 +311,30 @@ object Alarms {
 		scope.launch { flush() }
 	}
 
+	/** A call that waits for core like Done and Snooze (the quick sheet's Undo). */
+	fun queueCall(method: String, path: String) {
+		if (installed) queue(method, path, JsonObject(emptyMap()))
+	}
+
+	/** The quick sheet's line while core is not reachable (Repo.sendQuick when it is back); its key for Undo. */
+	fun queueQuick(body: JsonObject): String {
+		val key = "quick:" + System.nanoTime()
+		queue(QUICK, key, body)
+		return key
+	}
+
+	/** Undo of a line that has not left yet; false when it has. */
+	fun unqueue(key: String): Boolean = synchronized(lock) {
+		val list = outbox()
+		val rest = list.filterNot { it["m"].str == QUICK && it["p"].str == key }
+		if (rest.size == list.size) return@synchronized false
+		store.edit().putString("outbox", JsonArray(rest).toString()).commit()
+		queued.value = rest.size
+		true
+	}
+
+	private const val QUICK = "QUICK"
+
 	/** core, once the base app said where it is (up to 8 s) */
 	private suspend fun call(method: String, path: String, body: JsonElement? = null): JsonElement {
 		val core = app.core
@@ -325,7 +349,8 @@ object Alarms {
 			while (true) {
 				val first = synchronized(lock) { outbox().firstOrNull() } ?: break
 				val drop = try {
-					call(first["m"].str, first["p"].str, first["b"] as? JsonObject)
+					if (first["m"].str == QUICK) app.repo.sendQuick(first["b"] ?: JsonObject(emptyMap()))
+					else call(first["m"].str, first["p"].str, first["b"] as? JsonObject)
 					true
 				} catch (error: ApiError) {
 					// refused for good (gone, done, invalid) or worth another try

@@ -218,6 +218,23 @@ The app takes over what DAVx5 did for Baikal, so DAVx5 can go.
 - **Weather** (2×1: now, high/low; taller: every third hour).
 - **Parcels** (2×1 to 2×2: the ones to come with their four-part stage bar; "Today" when one arrives).
 - **Next reminder** (2×1) and **Next meeting** (2×1, "in 18 min", join button).
+- **Quick reminder** (4×1, resizable; mockup `docs/mockups/calendar-quick-reminder.html`): a
+  "Remind me…" line with a mic; from 4×2 the next two open reminders under it (fired first, then
+  by time, then the place ones; the dot amber for important and fullscreen), from the `reminders`
+  cache. A tap opens only `quick/QuickActivity` over the home screen (own task, not in recents,
+  translucent with its own scrim, keyboard up; the app stays closed); the mic opens the system's
+  speech recognition (`RecognizerIntent`, the phone's language, German/English switch on
+  Android 13+) and writes into the same sheet. The line goes through `POST /api/reminders/parse`
+  350 ms after the last key and always becomes a reminder (not an event as on Today); the preview
+  shows title and time. Without a time: In 1 h, Tonight (20:00, tomorrow's after 20:00),
+  Tomorrow 9:00, Pick… (the system's time picker, today or tomorrow). The level row as on Today
+  (`!`/`?` in the line preselect it). Add (`Repo.quickReminder`) posts `POST /api/reminders`,
+  refreshes the list (alarms, widgets); then only a bar "Tomorrow 9:00 · title  Undo" stays at the
+  bottom for 3.5 s, the home screen usable around it (Undo: `DELETE /api/reminders/{id}`).
+  Offline the preview says "Sent when online" (the quick picks stay) and the line waits in the
+  alarms' outbox (`QUICK`, Undo takes it out again); when core is back it is parsed there
+  (`Repo.sendQuick`), a picked time wins, a line without a time after all comes an hour after it
+  was written. Unit-tested in `QuickTest` (picks, title and marks, the listed ones).
 
 ## Open
 - Phone calendar: a single repetition changed in the Samsung calendar (core's editor keeps

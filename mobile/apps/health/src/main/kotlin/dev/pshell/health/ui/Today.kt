@@ -59,6 +59,16 @@ fun TodayScreen(app: App, nav: Nav) {
 			Button("Glass", "cup_water", Modifier.weight(1f)) { repo.glass() }
 			Button("Headache", "head_flash_outline", Modifier.weight(1f), kind = "pink") { nav.headache() }
 		}
+		Row(
+			Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.green.copy(alpha = 0.14f))
+				.clickable { nav.go(TabId.Train); nav.push(Page.AddFood()) }.padding(horizontal = 14.dp, vertical = 10.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Glyph("silverware_fork_knife", 20f, Theme.colors.green)
+			Text("Ate something", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+			val kcal = remember(version) { repo.train.trainer().totals()["kcal"] }
+			if (kcal != null) Text("${kcalText(kcal)} kcal", color = Theme.colors.muted, style = Theme.text(12.5f))
+		}
 		val pc = live.values.maxByOrNull { it.at }
 		val change = pc?.change3h
 		if (change != null && change <= -3) {

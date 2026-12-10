@@ -65,10 +65,20 @@ interface Shell {
 
 	/** a file of the phone (Gadgetbridge's export), copied to the cache */
 	fun pickFile(done: (java.io.File) -> Unit)
+
+	/** a barcode from the camera */
+	fun scan(done: (String) -> Unit)
+
+	/** a photo from the camera, or one of the gallery */
+	fun photo(gallery: Boolean, done: (android.graphics.Bitmap) -> Unit)
+
+	/** the screen stays on (a workout) */
+	fun keepOn(on: Boolean)
 }
 
 enum class TabId(val label: String, val icon: String) {
 	Today("Today", "heart_pulse"),
+	Train("Train", "dumbbell"),
 	Sleep("Sleep", "sleep"),
 	Body("Body", "chart_line"),
 	Insights("Insights", "lightbulb_outline"),
@@ -83,6 +93,31 @@ sealed interface Page {
 	data object Settings : Page
 	data object Hidden : Page
 	data object Headaches : Page
+
+	// Train (docs/mockups/workout-planner.html): open within the tab, the bar stays
+	data object Feel : Page
+	data object Workout : Page
+	data class AddFood(val request: String? = null, val camera: Boolean = false) : Page
+	data object FindFood : Page
+	data object Nutrients : Page
+	data class NewDish(val dish: String? = null) : Page
+	data object AddIngredient : Page
+	data object Profile : Page
+	data object TrainSettings : Page
+	data class Levels(val ladder: String?, val group: String) : Page
+
+	// Body (docs/mockups/train-body-photos.html)
+	data object Measurements : Page
+	/** guided, from [start] (a measure's key) or the first */
+	data class Measure(val start: String? = null) : Page
+	data object MeasureHistory : Page
+	data object Photos : Page
+	data class Compare(val pose: String = "front", val b: String? = null) : Page
+	data object Camera : Page
+
+	// Fuel (docs/mockups/train-fuel.html)
+	data object FuelToday : Page
+	data object FuelWeek : Page
 }
 
 sealed interface Sheet {
@@ -91,12 +126,16 @@ sealed interface Sheet {
 
 	/** a new alarm at a free place, or one to change */
 	data class Alarm(val alarm: dev.pshell.zepp.Alarm) : Sheet
+
+	/** a saved dish or ingredient (`dish:…` / `ing:…` of `food`) eaten */
+	data class Eat(val ref: String) : Sheet
 }
 
 class Nav {
 	var tab by mutableStateOf(TabId.Today)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
+	val train = TrainNav()
 
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
@@ -183,6 +222,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				when (page) {
 					null -> when (nav.tab) {
 						TabId.Today -> TodayScreen(app, nav)
+						TabId.Train -> TrainScreen(app, shell, nav)
 						TabId.Sleep -> SleepScreen(app)
 						TabId.Body -> BodyScreen(app)
 						TabId.Insights -> InsightsScreen(app, nav)
@@ -195,12 +235,30 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Page.Settings -> SettingsPage(app, nav)
 					Page.Hidden -> HiddenPage(app, nav)
 					Page.Headaches -> HeadachesPage(app, nav)
+					Page.Feel -> FeelPage(app, nav)
+					Page.Workout -> WorkoutPage(app, shell, nav)
+					is Page.AddFood -> key(page) { AddFoodPage(app, shell, nav, page) }
+					Page.FindFood -> FindFoodPage(app, shell, nav)
+					Page.Nutrients -> NutrientsPage(app, nav)
+					is Page.NewDish -> key(page) { NewDishPage(app, nav, page.dish) }
+					Page.AddIngredient -> AddIngredientPage(app, shell, nav)
+					Page.Profile -> ProfilePage(app, nav)
+					Page.TrainSettings -> TrainSettingsPage(app, nav)
+					is Page.Levels -> key(page) { LevelsPage(app, nav, page) }
+					Page.Measurements -> MeasurementsPage(app, nav)
+					is Page.Measure -> key(page) { MeasurePage(app, nav, page) }
+					Page.MeasureHistory -> MeasureHistoryPage(app, nav)
+					Page.Photos -> PhotosPage(app, nav)
+					is Page.Compare -> key(page) { ComparePage(app, nav, page) }
+					Page.Camera -> CameraPage(app, shell, nav)
+					Page.FuelToday -> FuelTodayPage(app, nav)
+					Page.FuelWeek -> FuelWeekPage(app, nav)
 				}
 				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null) NavBar(nav.tab) { nav.go(it) }
+			if (page == null || nav.tab == TabId.Train && page != Page.Workout && page != Page.Camera) NavBar(nav.tab) { nav.go(it) }
 		}
 		Sheets(app, nav)
 	}
@@ -214,7 +272,7 @@ private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
 			for (tab in TabId.entries) {
 				val on = tab == selected
 				Column(
-					Modifier.width(66.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
+					Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
 					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
 				) {
 					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
@@ -246,6 +304,7 @@ private fun Sheets(app: App, nav: Nav) {
 				when (val shown = last) {
 					is Sheet.Headache -> key(shown) { HeadacheSheet(app, nav, shown.entry) }
 					is Sheet.Alarm -> key(shown) { AlarmSheet(app, nav, shown.alarm) }
+					is Sheet.Eat -> key(shown) { EatSheet(app, nav, shown.ref) }
 					null -> Unit
 				}
 			}

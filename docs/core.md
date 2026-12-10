@@ -94,8 +94,8 @@ route that is not). The classes:
 
 | class | what | who |
 |---|---|---|
-| user | reminders and their triggers; own calendars, events, contacts, birthdays, gift ideas; todos, notes, reader texts and progress, video/music progress; health (watch, sleep, headache, water, screen time, workouts); qtrack, Teamwork, agents; expenses, subscriptions, customers; parcels, watches; mail, messages, identities, vault; AI chats, dictionary/translate history, rhymes, music library, playlists; streams, games, shelves, file tags, looks; own settings, sessions, sign-in history | the member and their devices only |
-| household | the smart home (lights/WLED, vacuum, washer, scenes, Home Assistant), weather; the user list (names, roles), service status, health | every member |
+| user | reminders and their triggers; own calendars, events, contacts, birthdays, gift ideas; todos, notes, reader texts and progress, video/music progress; health (watch, sleep, headache, water, screen time, workouts), training (plan, sessions, food log, Claude requests); qtrack, Teamwork, agents; expenses, subscriptions, customers; parcels, watches; mail, messages, identities, vault; AI chats, dictionary/translate history, rhymes, music library, playlists; streams, games, shelves, file tags, looks; own settings, sessions, sign-in history | the member and their devices only |
+| household | the smart home (lights/WLED, vacuum, washer, scenes, Home Assistant), weather, the food database (ingredients, dishes; sync scope `household`); the user list (names, roles), service status, health | every member |
 | shared | shared calendars (Baikal), expense groups, device grants | only who it was shared with |
 | device | PCs, laptops, phones (status, wake, lock, remote, canvas, pairing), NAS access per device | the device's owner, and members it was granted to |
 | admin | users and roles, passwords, devices' tokens/scopes/owner, services, docker, server settings, the security log, smart plugs, admin reads | admins |
@@ -956,13 +956,16 @@ core.db `sync_records`, `sync_changes`, `sync_seq` (one counter for everything).
 - collections are named by the clients (`^[a-z][a-z0-9_-]{0,39}$`); `vault` only through the vault API
 - scope `user` (all devices of the member) or `device` (one device's own: without `device` the
   caller itself; any device of the member reads another's with `device=<id>`, only users write it)
+  or `household` (one copy for all members, owner `@household`; every member and their devices
+  read and write it; only the collections in `sync.HOUSEHOLD_COLS`, now `food`, else 403)
 - **records**: `{id, fields, clocks}`, every field with a hybrid logical clock
   `"<ms 15 digits>-<counter 4 hex>-<node>"`; the higher clock wins each field, so changes merge in
   any order and nothing is refused. Deleting is the field `_deleted: true`. ≤ 64 KB of JSON a record
 - **documents** (CRDT, Automerge on the devices): core keeps the binary changes in order and hands
   them on without reading them (≤ 256 KB each). `PUT …/docs/<id> {snapshot, upto}` replaces the
   changes up to `upto` with the whole document, which gets a new seq
-- `GET /api/sync` → `{collections: [{col, scope, device, count, seq, size}], cursor}`
+- `GET /api/sync` → `{collections: [{col, scope, device, count, seq, size}], cursor}` (the
+  household's collections included)
 - `GET /api/sync/<col>?since=&limit=&scope=&device=` → `{records: [{id, seq, fields, clocks}],
   changes: [{id, seq, kind: change|snapshot, data}], cursor, more, reset}`, oldest first, ≤ 500 or
   2 MB a page
@@ -970,8 +973,9 @@ core.db `sync_records`, `sync_changes`, `sync_seq` (one counter for everything).
 - `GET /api/sync/<col>/docs/<id>` → `{id, changes}` (snapshot and what came after)
 - deleted records go after 30 days (housekeeping); a cursor older than that gets `reset: true` and
   everything from the start: the device drops what it holds that is not in it (not what it has
-  yet to send). A removed device takes its own scope along. 256 MB a member
-- event `sync {col, scope, device, cursor, by}` to the owner (`by`: the device id, `user:<name>`)
+  yet to send). A removed device takes its own scope along. 256 MB a member (and the household)
+- event `sync {col, scope, device, cursor, by}` to the owner, for `household` to every member
+  (`by`: the device id, `user:<name>`)
 - tests: `tests/test_sync.py`
 
 ### Vault (`pshell_core/vault.py`)

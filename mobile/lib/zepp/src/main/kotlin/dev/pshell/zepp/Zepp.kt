@@ -404,6 +404,11 @@ class Zepp(private val catalog: Catalog, private val write: (String, ByteArray) 
 
 	fun foundPhone() = send(0x001a, byteArrayOf(0x14))
 
+	/** [HeartRate.START], [HeartRate.CONTINUE] or [HeartRate.STOP] */
+	fun realtimeHr(mode: Int) = send(HeartRate.ENDPOINT, HeartRate.command(mode))
+
+	fun buzz(kind: Buzz.Kind) = send(Buzz.ENDPOINT, Buzz.command(kind.onOff))
+
 	fun httpReply(id: Int, status: Int, body: String?) {
 		if (body == null) return send(0x0001, byteArrayOf(0x02, id.toByte(), 0x02, 0, 0, 0, 0))
 		val data = body.toByteArray()

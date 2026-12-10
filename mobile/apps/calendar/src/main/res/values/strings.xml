@@ -8,5 +8,6 @@
 	<string name="widget_parcels">Parcels</string>
 	<string name="widget_reminder">Next reminder</string>
 	<string name="widget_meeting">Next meeting</string>
+	<string name="widget_quick">Quick reminder</string>
 	<string name="account_label">Baikal (Calendar)</string>
 </resources>

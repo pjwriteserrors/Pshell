@@ -47,6 +47,10 @@ lost against pcore's (kept beside it, never dropped).
 - `Looks`: each PC's look (scripts/look.py: wallpaper, palette, motion, style,
   icons, cursor, colours) as `look:<host>`, for the phone's System app; each
   PC writes only its own.
+- `Mirror`: a collection kept only as a local copy (`<state>/sync/<col>.json`,
+  photos left out), nothing on the PC writes it through files: `training`
+  (the workout planner, docs/health-app.md; foodai.py answers its `aq:`
+  requests) and `food` (scope `household`).
 """
 import hashlib
 import importlib
@@ -1478,6 +1482,36 @@ class Looks:
         return rid, fields
 
 
+class Mirror:
+    """A collection this PC only keeps a copy of (`<state>/sync/<col>.json`,
+    written when it changed, `photo` fields left out). Nothing is read from
+    files: what this PC writes there goes straight to pcore (foodai.py)."""
+
+    paths = ()
+    watch_files = ()
+    deletes = False
+
+    def __init__(self, col, state, scope="user"):
+        self.col = col
+        self.scope = scope
+        self.path = os.path.join(state, "sync", f"{col}.json")
+
+    def read(self):
+        return None
+
+    def write(self, view, seen):
+        copy = {rid: {k: v for k, v in item["fields"].items() if k != "photo"} for rid, item in view.items()}
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        temp = self.path + ".tmp"
+        with open(temp, "w", encoding="utf-8") as handle:
+            json.dump(copy, handle, ensure_ascii=False)
+        os.replace(temp, self.path)
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
 def word_id(word):
     """`d:<hash>` of a word looked up, the same on the phone (Words app)"""
     return "d:" + hashlib.sha1(str(word).strip().lower().encode()).hexdigest()[:16]
@@ -2535,5 +2569,7 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "files": lambda: FileLibraryShared(state, home),
         "looks": lambda: Looks(store),
         "health": lambda: Health(state, store),
+        "training": lambda: Mirror("training", state),
+        "food": lambda: Mirror("food", state, scope="household"),
     }
     return [known[name]() for name in names if name in known]

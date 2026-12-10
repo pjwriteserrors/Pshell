@@ -62,6 +62,7 @@ import dev.pshell.calendar.MainActivity
 import dev.pshell.calendar.data.Event
 import dev.pshell.calendar.data.MonthGrid
 import dev.pshell.calendar.data.Parcels
+import dev.pshell.calendar.data.Quick
 import dev.pshell.calendar.data.Reminder
 import dev.pshell.calendar.data.Meetings
 import dev.pshell.calendar.data.Text as Say
@@ -100,7 +101,7 @@ object Widgets {
 		pending?.cancel()
 		pending = scope.launch {
 			delay(500)
-			for (widget in listOf(MonthWidget(), TodayWidget(), WeatherWidget(), ParcelsWidget(), ReminderWidget(), MeetingWidget())) {
+			for (widget in listOf(MonthWidget(), TodayWidget(), WeatherWidget(), ParcelsWidget(), ReminderWidget(), MeetingWidget(), QuickWidget())) {
 				runCatching { widget.updateAll(app) }
 			}
 		}
@@ -447,6 +448,55 @@ class ReminderWidget : GlanceAppWidget() {
 	}
 }
 
+// ── the quick reminder, 4×1 (4×2: the next two under it) ───────────────────
+class QuickWidget : GlanceAppWidget() {
+	override val sizeMode = SizeMode.Exact
+
+	override suspend fun provideGlance(context: Context, id: GlanceId) {
+		val app = context.applicationContext as App
+		provideContent {
+			app.repo.changes.collectAsState().value
+			val palette = app.palette.collectAsState().value
+			val size = LocalSize.current
+			// .wq: 10 around the 46 high line, then 6 + 20 a row
+			val rows = ((size.height.value - 66f - 10f) / 24f).toInt().coerceIn(0, 2)
+			val next = if (rows > 0) Quick.upcoming(app.repo.reminders.value, app.repo.active.value, rows) else emptyList()
+			val type = actionStartActivity(dev.pshell.calendar.quick.QuickActivity.intent(context, voice = false))
+			val speak = actionStartActivity(dev.pshell.calendar.quick.QuickActivity.intent(context, voice = true))
+			Surface(palette, padding = 10.dp) {
+				Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (next.isEmpty()) Alignment.CenterVertically else Alignment.Top) {
+					// .fld
+					Row(
+						GlanceModifier.fillMaxWidth().height(46.dp).background(provider(palette.surface2)).cornerRadius(23.dp).padding(start = 16.dp, end = 6.dp).clickable(type),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Image(glyph(context, "bell_plus_outline", 20.dp, palette.muted), null, GlanceModifier.size(20.dp))
+						Spacer(GlanceModifier.width(10.dp))
+						Text("Remind me…", GlanceModifier.defaultWeight(), style = style(palette.muted, 14.5f), maxLines = 1)
+						Box(GlanceModifier.size(34.dp).background(provider(palette.primarySoft)).cornerRadius(17.dp).clickable(speak), contentAlignment = Alignment.Center) {
+							Image(glyph(context, "microphone", 18.dp, palette.primary), null, GlanceModifier.size(18.dp))
+						}
+					}
+					// .nxt
+					if (next.isNotEmpty()) Spacer(GlanceModifier.height(6.dp))
+					for (reminder in next) {
+						Row(
+							GlanceModifier.fillMaxWidth().height(24.dp).padding(horizontal = 6.dp).clickable(actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Box(GlanceModifier.size(8.dp).background(provider(if (Quick.insists(reminder.level)) palette.amber else palette.primary)).cornerRadius(4.dp)) {}
+							Spacer(GlanceModifier.width(8.dp))
+							Text(reminder.title, GlanceModifier.defaultWeight(), style = style(palette.fg, 13f, bold = true), maxLines = 1)
+							Spacer(GlanceModifier.width(8.dp))
+							Text(Quick.whenText(reminder), style = style(palette.muted, 12f), maxLines = 1)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 // ── the next meeting with join, 2×1 ────────────────────────────────────────
 class MeetingWidget : GlanceAppWidget() {
 	override val sizeMode = SizeMode.Exact
@@ -495,6 +545,10 @@ class ParcelsWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class ReminderWidgetReceiver : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget: GlanceAppWidget = ReminderWidget()
+}
+
+class QuickWidgetReceiver : GlanceAppWidgetReceiver() {
+	override val glanceAppWidget: GlanceAppWidget = QuickWidget()
 }
 
 class MeetingWidgetReceiver : GlanceAppWidgetReceiver() {

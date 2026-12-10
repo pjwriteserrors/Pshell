@@ -14,9 +14,11 @@ changed. Two kinds of things share one feed per collection:
   device that holds the whole document may send it as a snapshot, which
   replaces every change up to the seq it names (compaction, the Pi's memory).
 
-Scope: `user` (the member's, on all of their devices) or `device` (one
+Scope: `user` (the member's, on all of their devices), `device` (one
 device's own, e.g. its bar layout; any device of the member may read it, to
-take it over). Every stored thing gets a `seq` from one counter; a device
+take it over) or `household` (one copy for every member, stored under the
+owner `@household`, which no user name can be; only the collections in
+`HOUSEHOLD_COLS`, so private data cannot be moved there by mistake). Every stored thing gets a `seq` from one counter; a device
 asks for what came after the last `cursor` it saw. Deleted records are
 dropped after 30 days; a device whose cursor is older than that gets
 `reset: true` and everything again, and drops what it holds that is not in
@@ -24,7 +26,8 @@ it (except what it has not sent yet).
 
 Any signed-in member or device (a device counts as its owner), as reading
 in the browser. Kept in core.db (`sync_records`, `sync_changes`); the
-event `sync {col, scope, device, cursor, by}` goes to the owner only.
+event `sync {col, scope, device, cursor, by}` goes to the owner only, for
+`household` to every member.
 """
 import base64
 import json
@@ -38,7 +41,9 @@ NAME = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
 ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 FIELD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
 HLC = re.compile(r"^(\d{15})-([0-9a-f]{4})-([A-Za-z0-9_.:-]{1,64})$")
-SCOPES = ("user", "device")
+SCOPES = ("user", "device", "household")
+HOUSEHOLD = "@household"       # the owner of scope household (a user name starts with a letter or digit)
+HOUSEHOLD_COLS = ("food",)     # the collections that may be shared that way
 RESERVED = ("vault",)          # written through vault.py's rules as well, see there
 MAX_RECORD = 64 * 1024         # JSON of one record's fields
 MAX_CHANGE = 256 * 1024        # one CRDT change or snapshot, decoded
@@ -223,7 +228,13 @@ class Sync:
         self.changed(owner, col, scope, cursor, by)
         return {"cursor": cursor, "seq": seq}
 
+    def members(self):
+        return {row["name"] for row in self.db.all("SELECT name FROM users")}
+
     def changed(self, owner, col, scope, cursor, by):
+        if scope == "household":
+            self.hub.emit("sync", to=self.members(), col=col, scope="household", device="", cursor=cursor, by=by)
+            return
         device = scope if scope != "user" else ""
         self.hub.emit("sync", to={owner}, col=col, scope="device" if device else "user", device=device, cursor=cursor, by=by)
 
@@ -277,9 +288,9 @@ class Sync:
                            " SELECT col, scope, seq, size FROM sync_records WHERE owner=? AND deleted=0"
                            " UNION ALL SELECT col, scope, seq, size FROM sync_changes WHERE owner=?)"
                            " GROUP BY col, scope ORDER BY col, scope", owner, owner)
-        return [{"col": row["col"], "scope": "user" if row["scope"] == "user" else "device",
-                 "device": "" if row["scope"] == "user" else row["scope"], "count": row["n"], "seq": row["seq"],
-                 "size": row["size"] or 0} for row in rows]
+        return [{"col": row["col"], "scope": row["scope"] if row["scope"] in ("user", "household") else "device",
+                 "device": "" if row["scope"] in ("user", "household") else row["scope"], "count": row["n"],
+                 "seq": row["seq"], "size": row["size"] or 0} for row in rows]
 
     # ── housekeeping ──
     def purge(self, now=None):
@@ -312,14 +323,26 @@ def by_of(request):
     return who.id if who.kind == "device" else f"user:{who.id}"
 
 
+def place(request, col, data=None, write=False):
+    """(owner, scope key) of a request: the member and their scope, or
+    (`@household`, "household") for a collection that may be shared."""
+    owner = member(request)
+    source = data if data is not None else request.query
+    if str(source.get("scope") or "") == "household":
+        if col not in HOUSEHOLD_COLS:
+            raise Refused(403, f"{col} is not shared with the household", "forbidden")
+        return HOUSEHOLD, "household"
+    return owner, scope_of(request, owner, data, write)
+
+
 def scope_of(request, owner, data=None, write=False):
     """The scope key: "user", or the id of a device of the owner. Without a
     `device`, scope "device" means the caller itself. Writing another device's
     scope is for signed-in users (the portal), not for other devices."""
     source = data if data is not None else request.query
     scope = str(source.get("scope") or "user")
-    if scope not in SCOPES:
-        raise ValueError("scope is user or device")
+    if scope not in SCOPES or scope == "household":
+        raise ValueError("scope is user, device or household")
     if scope == "user":
         return "user"
     who = request["who"]
@@ -340,18 +363,18 @@ def scope_of(request, owner, data=None, write=False):
 
 
 async def get_index(request):
-    return {"collections": request.app["sync"].collections(member(request)), "cursor": request.app["sync"].cursor()}
+    sync = request.app["sync"]
+    shared = [c for c in sync.collections(HOUSEHOLD) if c["col"] in HOUSEHOLD_COLS]
+    return {"collections": sync.collections(member(request)) + shared, "cursor": sync.cursor()}
 
 
 async def get_feed(request):
-    owner = member(request)
     col = collection(request.match_info["col"])
-    return request.app["sync"].pull(owner, col, scope_of(request, owner),
-                                    request.query.get("since", 0), request.query.get("limit", MAX_BATCH))
+    owner, scope = place(request, col)
+    return request.app["sync"].pull(owner, col, scope, request.query.get("since", 0), request.query.get("limit", MAX_BATCH))
 
 
 async def post_feed(request):
-    owner = member(request)
     col = collection(request.match_info["col"])
     data = await body(request)
     if col in RESERVED:
@@ -359,22 +382,23 @@ async def post_feed(request):
     records, changes = data.get("records") or [], data.get("changes") or []
     if not isinstance(records, list) or not isinstance(changes, list):
         raise ValueError("records and changes are lists")
-    return request.app["sync"].push(owner, col, scope_of(request, owner, data, write=True), records, changes, by_of(request))
+    owner, scope = place(request, col, data, write=True)
+    return request.app["sync"].push(owner, col, scope, records, changes, by_of(request))
 
 
 async def get_doc(request):
-    owner = member(request)
     col = collection(request.match_info["col"])
-    return request.app["sync"].document(owner, col, scope_of(request, owner), request.match_info["id"])
+    owner, scope = place(request, col)
+    return request.app["sync"].document(owner, col, scope, request.match_info["id"])
 
 
 async def put_doc(request):
-    owner = member(request)
     col = collection(request.match_info["col"])
     data = await body(request)
     if col in RESERVED:
         raise Refused(403, f"{col} is written through its own API", "forbidden")
-    return request.app["sync"].compact(owner, col, scope_of(request, owner, data, write=True), request.match_info["id"],
+    owner, scope = place(request, col, data, write=True)
+    return request.app["sync"].compact(owner, col, scope, request.match_info["id"],
                                        data.get("snapshot"), data.get("upto"), by_of(request))
 
 

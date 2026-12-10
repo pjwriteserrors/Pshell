@@ -50,6 +50,10 @@
 			<action android:name="android.intent.action.VIEW" />
 			<data android:scheme="https" />
 		</intent>
+		<!-- the quick reminder's mic -->
+		<intent>
+			<action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+		</intent>
 	</queries>
 
 	<application
@@ -119,6 +123,17 @@
 			android:taskAffinity=":reminder"
 			android:theme="@style/Theme.Calendar" />
 
+		<!-- the quick reminder widget's sheet: over the home screen, the app stays closed;
+		     exported so a launcher shortcut or adb can open it too (it adds nothing without Add) -->
+		<activity
+			android:name=".quick.QuickActivity"
+			android:exported="true"
+			android:excludeFromRecents="true"
+			android:launchMode="singleTask"
+			android:taskAffinity=":quick"
+			android:theme="@style/Theme.Calendar.Quick"
+			android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
 		<receiver android:name=".widget.MonthWidgetReceiver" android:exported="true" android:label="@string/widget_month">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month" />
@@ -138,6 +153,10 @@
 		<receiver android:name=".widget.ReminderWidgetReceiver" android:exported="true" android:label="@string/widget_reminder">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reminder" />
+		</receiver>
+		<receiver android:name=".widget.QuickWidgetReceiver" android:exported="true" android:label="@string/widget_quick">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick" />
 		</receiver>
 		<receiver android:name=".widget.MeetingWidgetReceiver" android:exported="true" android:label="@string/widget_meeting">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

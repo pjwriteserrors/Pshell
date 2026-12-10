@@ -16,6 +16,10 @@ import dev.pshell.health.ui.Page
 import dev.pshell.health.ui.Root
 import dev.pshell.health.ui.Shell
 import dev.pshell.health.ui.TabId
+import android.graphics.Bitmap
+import android.view.WindowManager
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import dev.pshell.lib.link.CoreConnection
 
 /** Health (docs/mockups/health-app.html). */
@@ -32,6 +36,35 @@ class MainActivity : ComponentActivity(), Shell {
 		runCatching { contentResolver.openInputStream(uri)!!.use { i -> copy.outputStream().use { i.copyTo(it) } } }.onSuccess { done(copy) }
 	}
 
+	private var scanned: ((String) -> Unit)? = null
+	private val scanner = registerForActivityResult(ScanContract()) { result ->
+		val done = scanned
+		scanned = null
+		result.contents?.takeIf { it.isNotBlank() }?.let { done?.invoke(it) }
+	}
+	private var shot: ((Bitmap) -> Unit)? = null
+	private val camera = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+		val done = shot
+		shot = null
+		if (bitmap != null) done?.invoke(bitmap)
+	}
+	private val cameraAllowed = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+		if (ok) runCatching { camera.launch(null) }.onFailure { shot = null } else shot = null
+	}
+	private val gallery = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+		val done = shot
+		shot = null
+		if (uri == null || done == null) return@registerForActivityResult
+		runCatching {
+			val source = android.graphics.ImageDecoder.createSource(contentResolver, uri)
+			android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+				decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+				val side = maxOf(info.size.width, info.size.height)
+				if (side > 1280) decoder.setTargetSampleSize(side / 1280)
+			}
+		}.onSuccess(done)
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
@@ -42,6 +75,12 @@ class MainActivity : ComponentActivity(), Shell {
 			permissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
 		}
 		setContent { Root(app, this, nav) }
+	}
+
+	override fun onDestroy() {
+		// a running workout ends with the app: saved when a set was logged, the watch's live heart rate let go
+		if (!isChangingConfigurations) nav.train.session?.let { nav.train.session = null; it.finish() }
+		super.onDestroy()
 	}
 
 	override fun onNewIntent(intent: Intent) {
@@ -62,6 +101,14 @@ class MainActivity : ComponentActivity(), Shell {
 				nav.headache()
 			}
 			OPEN_TODAY -> nav.go(TabId.Today)
+			OPEN_PHOTO -> {
+				nav.go(TabId.Train)
+				nav.push(Page.Camera)
+			}
+			OPEN_MEASURE -> {
+				nav.go(TabId.Train)
+				nav.push(Page.Measure())
+			}
 		}
 	}
 
@@ -83,6 +130,25 @@ class MainActivity : ComponentActivity(), Shell {
 		runCatching { picker.launch(arrayOf("*/*")) }.onFailure { picked = null }
 	}
 
+	override fun scan(done: (String) -> Unit) {
+		scanned = done
+		runCatching { scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.PRODUCT_CODE_TYPES).setPrompt("").setBeepEnabled(false).setOrientationLocked(false)) }
+			.onFailure { scanned = null }
+	}
+
+	override fun photo(gallery: Boolean, done: (Bitmap) -> Unit) {
+		shot = done
+		if (gallery) {
+			runCatching { this.gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.onFailure { shot = null }
+		} else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+			runCatching { camera.launch(null) }.onFailure { shot = null }
+		} else cameraAllowed.launch(Manifest.permission.CAMERA)
+	}
+
+	override fun keepOn(on: Boolean) {
+		if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+	}
+
 	override fun openUrl(url: String) {
 		runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 	}
@@ -90,6 +156,8 @@ class MainActivity : ComponentActivity(), Shell {
 	companion object {
 		const val EXTRA_OPEN = "open"
 		const val OPEN_TODAY = "today"
+		const val OPEN_PHOTO = "photo"
+		const val OPEN_MEASURE = "measure"
 		const val OPEN_SLEEP = "sleep"
 		const val OPEN_WATER = "water"
 		const val OPEN_HEADACHE = "headache"

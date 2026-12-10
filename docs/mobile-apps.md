@@ -1085,6 +1085,18 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
 
 ## Ideen & offen
 
+- **Kalender: Quick-Reminder-Widget** (2026-12-10, Mockup
+  `docs/mockups/calendar-quick-reminder.html`): auf dem Startbildschirm eine
+  Zeile „Remind me…“ (4×1, als 4×2 mit den nächsten Erinnerungen darunter);
+  ein Tipp öffnet nur ein kleines Blatt über dem Startbildschirm mit
+  Tastatur (die Kalender-App bleibt zu), die Zeile geht durch
+  `POST /api/reminders/parse` (Deutsch/Englisch) und zeigt live, was daraus
+  wird; ohne Zeit Schnellwahl (in 1 h, heute Abend, morgen 9:00, …), Stufe
+  (still/normal/wichtig/Vollbild), Mikrofon für Sprache; „Add“ legt die
+  Erinnerung an (offline später gesendet), Rückmeldung mit Undo.
+  Gebaut 2026-12-10 (`widget/Widgets.kt` `QuickWidget`, `quick/QuickActivity.kt`,
+  `docs/calendar-app.md` Widgets).
+
 Eine Stelle für alles, was noch fehlt. Die „Offen:“-Sätze in den Abschnitten
 bleiben als Kontext stehen.
 
@@ -1157,6 +1169,33 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
 - **Aufbau** (2026-12-10): Train ist ein Tab der Health-App; nur wenn er
   gewählt ist, erscheinen darunter die Bereiche **Plan · Food · Progress ·
   Album**; Profil und Einstellungen als Symbole oben.
+- **Körpermaße und Vorher-/Nachher-Fotos** (2026-12-10, Mockup
+  `docs/mockups/train-body-photos.html`): Maße nicht nur Brust/Arm/Taille,
+  sondern Nacken, Schultern, Brust, Taille, Hüfte, Po, Bizeps (links/rechts,
+  locker und angespannt), Unterarm, Handgelenk, Oberschenkel und Wade (je
+  links/rechts); „Measure now“ führt der Reihe nach durch, mit Figur, wo und
+  wie gemessen wird, Verlauf und Änderung seit dem ersten Mal; Erinnerung
+  wöchentlich/alle 2/alle 4 Wochen. Fotos wöchentlich oder monatlich (oder
+  aus), Posen vorn/seitlich/hinten, Umriss vom letzten Mal als Hilfe,
+  Selbstauslöser; Galerie nach Monaten, Vergleich zweier Tage mit Schieber
+  und den Maß-Änderungen. Die Fotos gehen nicht durch Sync, sondern auf die
+  **NAS in einen eigenen Ordner je Account** (`Health/<account>/Progress
+  photos`), nicht in die Handy-Galerie; Maße als sync `training`
+  (`measure:<datum>`), nutzergebunden. Gebaut 2026-12-10 (`ui/TrainBody.kt`,
+  `data/Progress.kt`, NAS-Client jetzt `:lib:nas`).
+- **Genug gegessen?** (2026-12-10, Mockup `docs/mockups/train-fuel.html`):
+  Food zeigt oben, wie der Tag steht (kcal und Eiweiß gegen das Ziel); das
+  Ziel folgt dem Trainingsziel (Muskelaufbau: Überschuss, Abnehmen:
+  Defizit) und dem Tag (Trainingstag mehr, Ruhetag weniger). „Today“:
+  Ring, Makros und Wasser gegen das Ziel, was noch fehlt mit passenden
+  üblichen Gerichten zum Antippen, Bezug zum heutigen Training. „This week“:
+  kcal und Eiweiß pro Tag (Trainingstage markiert) und darunter der Weg vom
+  Ziel bis zum Workout: Energie (mit Gewichtstrend), Eiweiß, Essen vor dem
+  Training, jeweils mit Status und was es für den Plan bedeutet (z. B.
+  Steigerung wartet, Volumen bleibt) – dieselben Schwellen wie der
+  Optimierer, keine neue Logik. Gebaut 2026-12-10 (`ui/TrainFuel.kt`,
+  `train/Fuel.kt`); die Ziele folgen dem aktuellen Gewicht aus den Maßen
+  und dem Training des Tages.
 - **Jeder Faktor optimiert den Plan, aber stabil** (2026-12-10): Essen
   (Kalorien-/Eiweiß-Bilanz über Tage), Schlaf, HRV/Ruhepuls, Feedback,
   Kopfschmerzen, Zyklus, eingehaltene Einheiten, Level und Ziel fließen in

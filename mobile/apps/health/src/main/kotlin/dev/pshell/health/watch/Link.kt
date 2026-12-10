@@ -12,9 +12,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import dev.pshell.zepp.Catalog
+import dev.pshell.zepp.Buzz
 import dev.pshell.zepp.Chunked
 import dev.pshell.zepp.Fetcher
 import dev.pshell.zepp.HealthStore
+import dev.pshell.zepp.HeartRate
 import dev.pshell.zepp.WatchState
 import dev.pshell.zepp.Zepp
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,8 +106,31 @@ object Link {
 
 	private fun shut() {
 		gatt?.close()
+		bpm.value = null
 		gatt = null
 		state.value = state.value.copy(link = "idle")
+	}
+
+	// ── live heart rate, for training sessions ────────────────────────────
+	private val bpm = MutableStateFlow<Int?>(null)
+
+	/** The watch's heart rate now while [liveHeartRate] is on; null when off or older than 5 s. */
+	val heartRate: StateFlow<Int?> = bpm
+	private var liveUsers = 0
+
+	/**
+	 * Counted: each `true` needs its `false`. While any is on the watch measures
+	 * continuously; it stops when the link drops and starts again when it is back.
+	 */
+	fun liveHeartRate(on: Boolean) {
+		val was = liveUsers > 0
+		liveUsers = if (on) liveUsers + 1 else maxOf(0, liveUsers - 1)
+		if (was != liveUsers > 0) gatt?.live(liveUsers > 0)
+	}
+
+	/** A short vibration on the watch. */
+	fun buzz(kind: Buzz.Kind) {
+		zepp?.buzz(kind)
 	}
 
 	/** whether a fetch may run (the setting); set by the app */
@@ -126,6 +151,16 @@ object Link {
 		private val fetcher = Fetcher({ zepp.sendFetch(it) }, { kind, samples -> dates += store(context).add(kind, samples) },
 			{ kind, since -> store(context).noData(kind, since) }, { kind, until -> store(context).reached(kind, until) },
 			{ android.util.Log.i("pshell-fetch", it) }) { fetched() }
+		private var liveOn = false
+		private var bpmAt = 0L
+		private val keepAlive = object : Runnable {
+			override fun run() {
+				if (!liveOn || state.value.link != "ready") return
+				zepp.realtimeHr(HeartRate.CONTINUE)
+				if (bpm.value != null && System.currentTimeMillis() - bpmAt > HeartRate.STALE_MS) bpm.value = null
+				main.postDelayed(this, HeartRate.KEEP_ALIVE_MS)
+			}
+		}
 		private val every = object : Runnable {
 			override fun run() {
 				fetch()
@@ -139,14 +174,35 @@ object Link {
 			zepp.events.fetchControl = { fetcher.onControl(it) }
 			zepp.events.ready = {
 				ready(zepp)
+				if (liveUsers > 0) live(true)
 				main.removeCallbacks(every)
 				main.postDelayed(every, 5_000)
 			}
 		}
 
+		/** Starts or stops the live heart rate; started again by [ZeppEvents.ready] after a reconnect. */
+		fun live(on: Boolean) {
+			main.removeCallbacks(keepAlive)
+			if (!on) {
+				bpm.value = null
+				if (liveOn && state.value.link == "ready") {
+					zepp.realtimeHr(HeartRate.STOP)
+					if (HeartRate.MEASUREMENT in chars) subscribe(HeartRate.MEASUREMENT, false)
+				}
+				liveOn = false
+				return
+			}
+			liveOn = true
+			if (state.value.link != "ready") return
+			if (HeartRate.MEASUREMENT in chars) subscribe(HeartRate.MEASUREMENT)
+			zepp.realtimeHr(HeartRate.START)
+			main.postDelayed(keepAlive, HeartRate.KEEP_ALIVE_MS)
+		}
+
 		fun close() {
 			closed = true
 			main.removeCallbacks(every)
+			main.removeCallbacks(keepAlive)
 			fetcher.cancel()
 			runCatching { gatt.disconnect(); gatt.close() }
 		}
@@ -199,13 +255,14 @@ object Link {
 			}
 		}
 
-		fun subscribe(uuid: String) = queue {
+		fun subscribe(uuid: String, on: Boolean = true) = queue {
 			val c = chars[uuid] ?: return@queue false
-			gatt.setCharacteristicNotification(c, true)
+			gatt.setCharacteristicNotification(c, on)
 			val d = c.getDescriptor(CCCD) ?: return@queue false
-			if (android.os.Build.VERSION.SDK_INT >= 33) gatt.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
+			val value = if (on) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+			if (android.os.Build.VERSION.SDK_INT >= 33) gatt.writeDescriptor(d, value) == BluetoothGatt.GATT_SUCCESS
 			else @Suppress("DEPRECATION") run {
-				d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+				d.value = value
 				gatt.writeDescriptor(d)
 			}
 		}
@@ -219,6 +276,8 @@ object Link {
 				} else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
 					zepp.gone()
 					main.removeCallbacks(every)
+					main.removeCallbacks(keepAlive)
+					bpm.value = null
 					if (fetcher.busy) {
 						fetcher.cancel()
 						zepp.fetching(false)
@@ -262,7 +321,13 @@ object Link {
 		override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
 			val uuid = c.uuid.toString().lowercase()
 			val copy = value.copyOf()
-			main.post { if (uuid == Fetcher.DATA) fetcher.onData(copy) else zepp.feed(uuid, copy) }
+			main.post {
+				when (uuid) {
+					Fetcher.DATA -> fetcher.onData(copy)
+					HeartRate.MEASUREMENT -> if (liveOn) HeartRate.parse(copy)?.let { bpmAt = System.currentTimeMillis(); bpm.value = it }
+					else -> zepp.feed(uuid, copy)
+				}
+			}
 		}
 	}
 }

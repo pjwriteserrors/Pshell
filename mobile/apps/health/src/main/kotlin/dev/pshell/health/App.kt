@@ -65,7 +65,9 @@ class App : Application() {
 				prefs.muted.value = shared.sorted().joinToString("\n")
 			}
 		}
+		scope.launch { runCatching { repo.train.library } }
 		RefreshWorker.schedule(this)
+		repo.progress.start()
 		WatchService.start(this)
 		ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
 			override fun onStart(owner: LifecycleOwner) {

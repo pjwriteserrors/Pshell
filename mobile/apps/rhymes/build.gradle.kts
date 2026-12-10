@@ -62,6 +62,7 @@ dependencies {
 	implementation(project(":lib:ui"))
 	implementation(project(":lib:core"))
 	implementation(project(":lib:link"))
+	implementation(project(":lib:nas"))
 	implementation(platform("androidx.compose:compose-bom:2026.09.00"))
 	implementation("androidx.compose.ui:ui")
 	implementation("androidx.compose.foundation:foundation")

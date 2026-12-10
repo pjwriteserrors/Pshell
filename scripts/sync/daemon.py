@@ -6,6 +6,9 @@
     daemon.py stop | status
     daemon.py install                      the venv with automerge and pynacl (~/.local/share/pshell/sync-venv)
 
+With `--col training` it also answers the Health app's food requests with
+Claude Code when this PC has it (foodai.py).
+
 pcore and the device token come from nas.json (the NAS's pairing, as for
 scripts/nas/core.py): the home address first, then the VPN. A round runs
 when a watched file changed (1.5 s settled), when pcore says another device
@@ -60,6 +63,15 @@ class Remote:
         self.token = token
         self.timeout = timeout
         self.base = None
+        self.scopes = {}      # col → its scope when not "user" (household)
+
+    def scoped(self, col, path, body=None):
+        scope = self.scopes.get(col)
+        if not scope:
+            return path, body
+        if body is not None:
+            return path, dict(body, scope=scope)
+        return path + ("&" if "?" in path else "?") + "scope=" + scope, None
 
     def pick(self):
         from engine import Offline
@@ -98,16 +110,16 @@ class Remote:
             raise Offline(str(error))
 
     def pull(self, col, since):
-        return self.call("GET", f"/api/sync/{col}?since={int(since)}")
+        return self.call("GET", *self.scoped(col, f"/api/sync/{col}?since={int(since)}"))
 
     def push(self, col, records, changes):
-        return self.call("POST", f"/api/sync/{col}", {"records": records, "changes": changes})
+        return self.call("POST", *self.scoped(col, f"/api/sync/{col}", {"records": records, "changes": changes}))
 
     def document(self, col, did):
-        return self.call("GET", f"/api/sync/{col}/docs/{urllib.parse.quote(did)}")
+        return self.call("GET", *self.scoped(col, f"/api/sync/{col}/docs/{urllib.parse.quote(did)}"))
 
     def compact(self, col, did, snapshot, upto):
-        return self.call("PUT", f"/api/sync/{col}/docs/{urllib.parse.quote(did)}", {"snapshot": snapshot, "upto": upto})
+        return self.call("PUT", *self.scoped(col, f"/api/sync/{col}/docs/{urllib.parse.quote(did)}", {"snapshot": snapshot, "upto": upto}))
 
 
 def remote_from_config():
@@ -128,7 +140,12 @@ def engines(names, remote):
     store = Store(DB)
     actor = store.actor()
     clock = hlc.Clock(actor.hex()[:12], store.meta("clock"))
-    return {a.col: Engine(store, a, remote, clock) for a in adapters.for_collections(names, store=store)}
+    found = {}
+    for adapter in adapters.for_collections(names, store=store):
+        if getattr(adapter, "scope", "user") != "user":
+            remote.scopes[adapter.col] = adapter.scope
+        found[adapter.col] = Engine(store, adapter, remote, clock)
+    return found
 
 
 def write_status(status):
@@ -140,10 +157,16 @@ def write_status(status):
 
 
 class Daemon:
-    def __init__(self, names):
+    def __init__(self, names, worker=False):
         self.names = names
         self.remote, self.device = remote_from_config()
         self.engines = engines(names, self.remote) if self.remote else {}
+        self.loop = None
+        # Claude Code answers the Health app's food requests (foodai.py), not in `once`
+        self.foodai = None
+        if worker and "training" in self.engines:
+            import foodai
+            self.foodai = foodai.FoodAi(self.remote, self.engines["training"].clock, log=log, written=self.food_written)
         self.status = {"pid": os.getpid(), "collections": {}, "online": False, "error": "" if self.remote else "no token in nas.json",
                        "started": time.time()}
         # the saved identities ↔ the vault (identities_vault.py), not a collection of its own
@@ -167,6 +190,8 @@ class Daemon:
                      "outbox": len(engine.store.outbox(col))}
             if result["local"] or result["wrote"] or result["sent"]:
                 log(col, json.dumps(result))
+            if col == "training" and self.foodai and result["online"]:
+                self.foodai.poke(engine.store.records(col))
         except Exception as error:  # noqa: BLE001 – one collection must not stop the others
             log(col, "error:", repr(error))
             entry = {"last": time.time(), "online": False, "error": str(error)}
@@ -188,6 +213,11 @@ class Daemon:
         if self.dirty:
             again, self.dirty = self.dirty, set()
             await self.run_rounds(sorted(again))
+
+    def food_written(self):
+        """foodai.py wrote a request (from its thread): fetch it back soon."""
+        if self.loop:
+            self.loop.call_soon_threadsafe(self.soon, ["training"], 0.3)
 
     def soon(self, cols, delay=1.5):
         """A round for each of `cols` once nothing changed for `delay` s."""
@@ -332,6 +362,7 @@ class Daemon:
             await asyncio.to_thread(self.identities_round, True)
 
     async def main(self):
+        self.loop = asyncio.get_running_loop()
         self.publish()
         if not self.engines and not self.identities:
             log("nothing to do:", self.status["error"] or "no collections")
@@ -415,7 +446,7 @@ def main():
         return
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     log("start", args.col)
-    asyncio.run(Daemon(args.col).main())
+    asyncio.run(Daemon(args.col, worker=True).main())
 
 
 if __name__ == "__main__":

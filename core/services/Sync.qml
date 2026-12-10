@@ -25,7 +25,9 @@ import Quickshell.Io
 // and the file manager's tags, favourites and collections (files.json;
 // docs/files-app.md), each PC's look (scripts/look.py) and the health
 // log with the watch's days and nights (breaks.json, the phone daemon's
-// watch-health.json; docs/health-app.md) in sync with
+// watch-health.json; docs/health-app.md) and the workout planner's
+// `training` and the household's `food` (a copy only; Claude Code answers
+// the food requests, scripts/sync/foodai.py) in sync with
 // every other device of the member. It runs while the NAS is set up (its
 // token is the device's core token) and one of those plugins is on; it
 // outlives a reload, like the NAS daemon. The services keep reading and
@@ -35,7 +37,9 @@ Singleton {
 
 	readonly property string daemon: `${Paths.scripts}/sync/daemon.py`
 	readonly property string python: `${Paths.data}/sync-venv/bin/python`
-	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") || Plugins.on("fast-reader") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : "", Plugins.on("messages") && Plugins.on("mail") ? "mail" : "", Plugins.on("messages") ? "customers" : "", Plugins.on("identities") ? "identities" : "", Plugins.on("filemanager") ? "files" : "", Plugins.on("studio-wallpaper") ? "looks" : "", Plugins.on("breaks") || Plugins.on("headache-log") || Plugins.on("amazfit") || Plugins.on("watch") ? "health" : ""].filter(col => col !== "")
+	// the workout planner's data; a PC with Claude Code answers its food requests (scripts/sync/foodai.py)
+	readonly property bool training: Plugins.on("breaks") || Plugins.on("headache-log") || Plugins.on("amazfit") || Plugins.on("watch") || Plugins.on("chat")
+	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") || Plugins.on("fast-reader") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : "", Plugins.on("messages") && Plugins.on("mail") ? "mail" : "", Plugins.on("messages") ? "customers" : "", Plugins.on("identities") ? "identities" : "", Plugins.on("filemanager") ? "files" : "", Plugins.on("studio-wallpaper") ? "looks" : "", Plugins.on("breaks") || Plugins.on("headache-log") || Plugins.on("amazfit") || Plugins.on("watch") ? "health" : "", root.training ? "training" : "", root.training ? "food" : ""].filter(col => col !== "")
 	readonly property bool enabled: Plugins.on("nas") && root.collections.length > 0
 	// what the daemon last said ($XDG_RUNTIME_DIR/pshell/sync.json)
 	property var status: ({})

@@ -17,6 +17,9 @@
 	<!-- the watch's weather for the phone's place -->
 	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 	<uses-permission android:name="android.permission.VIBRATE" />
+	<!-- food: a photo for Claude, barcodes -->
+	<uses-permission android:name="android.permission.CAMERA" />
+	<uses-feature android:name="android.hardware.camera" android:required="false" />
 
 	<application
 		android:name=".App"

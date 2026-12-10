@@ -8,7 +8,8 @@ route under one of its classes, and tests/test_access.py walks both:
   neither. An admin reads it only through `GET /api/admin/users/<name>/<area>`
   (logged `admin_read`) and never writes it.
 - household: the smart home (plugs excepted: admins only, switched
-  deliberately) and the weather – every member.
+  deliberately), the weather and the food database (sync scope
+  `household`) – every member.
 - shared: only what its owner shared explicitly (calendars in Baikal,
   expense groups, device grants).
 - device: PCs, laptops, phones belong to their owner (the `owner` column,
@@ -29,7 +30,7 @@ CLASSES = (USER, HOUSEHOLD, SHARED, DEVICE, ADMIN, PUBLIC)
 
 # What belongs to whom, as the household decided it (2026-12-10). `where`:
 # a core route, `sync` (records/documents in /api/sync, scope user, keyed by
-# member), `baikal` (CalDAV/CardDAV, per user), `nas`, or `pc` (kept on the
+# member; for a household area scope household, sync.HOUSEHOLD_COLS), `baikal` (CalDAV/CardDAV, per user), `nas`, or `pc` (kept on the
 # member's own PCs/phone, synced through /api/sync when it is).
 AREAS = {
     "reminders": (USER, "/api/reminders"),
@@ -42,6 +43,7 @@ AREAS = {
     "reader": (USER, "/api/browse"),
     "progress": (USER, "sync"),
     "health": (USER, "sync"),
+    "training": (USER, "sync"),
     "qtrack": (USER, "sync"),
     "teamwork": (USER, "sync"),
     "agents": (USER, "sync"),
@@ -71,6 +73,7 @@ AREAS = {
     "smarthome": (HOUSEHOLD, "/api/smarthome"),
     "plugs": (ADMIN, "/api/smarthome/devices"),
     "weather": (HOUSEHOLD, "pc"),
+    "food": (HOUSEHOLD, "sync"),
     "shared_calendars": (SHARED, "baikal"),
     "shared_expenses": (SHARED, "/api/expenses/groups"),
     "grants": (SHARED, "/api/devices/{id}/grants"),

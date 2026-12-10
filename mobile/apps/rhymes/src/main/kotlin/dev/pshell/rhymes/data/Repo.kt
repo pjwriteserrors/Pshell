@@ -7,6 +7,8 @@ import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import dev.pshell.lib.link.CoreConnection
+import dev.pshell.lib.nas.Nas
+import dev.pshell.lib.nas.NasError
 import dev.pshell.lib.link.LinkError
 import dev.pshell.lib.link.PcState
 import kotlinx.coroutines.CoroutineScope

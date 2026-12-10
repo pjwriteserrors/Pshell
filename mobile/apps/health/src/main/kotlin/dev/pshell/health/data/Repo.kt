@@ -39,6 +39,12 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 	private val dir = File(context.filesDir, "sync")
 	val health = Records(dir, CoreRemote(core.api, "health") { ready() }, node, "health")
 	val screentime = Records(dir, CoreRemote(core.api, "screentime") { ready() }, node, "screentime")
+	/** the workout planner's: the user's own, and the household's dishes and ingredients */
+	val training = Records(dir, CoreRemote(core.api, "training") { ready() }, node, "training")
+	val food = Records(dir, CoreRemote(core.api, "food", scope = "household") { ready() }, node, "food")
+	val train = Training(context, this)
+	/** progress photos (files, NAS) and the body reminders */
+	val progress = Progress(context, this)
 	val store: HealthStore get() = Link.store(context)
 	/** the store is the link's too, which works on the main thread: changed there only */
 	private suspend fun <T> onStore(block: () -> T): T = withContext(Dispatchers.Main) { block() }
@@ -52,6 +58,8 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 	init {
 		scope.launch { health.version.collect { bump() } }
 		scope.launch { screentime.version.collect { bump() } }
+		scope.launch { training.version.collect { bump() } }
+		scope.launch { food.version.collect { bump() } }
 	}
 
 	fun bump() {
@@ -71,6 +79,8 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 		runCatching { health.flush() }
 		runCatching { health.pull() }
 		runCatching { screentime.pull() }
+		train.sync()
+		runCatching { progress.schedule() }
 		takeSynced()
 		// what a PC fetched itself (its amazfit plugin) and the face handed over
 		for (pc in core.pcs.value.filter { it.linked }) runCatching {

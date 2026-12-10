@@ -69,20 +69,26 @@ interface Remote {
 	suspend fun push(records: List<Map<String, Any?>>): JsonElement?
 }
 
-class CoreRemote(private val api: DeviceApi, private val col: String, private val ready: suspend () -> Unit = {}) : Remote {
+/** [scope]: "user" (the member's) or "household" (shared by every member; pcore allows it only for some collections, e.g. food). */
+class CoreRemote(
+	private val api: DeviceApi,
+	private val col: String,
+	private val scope: String = "user",
+	private val ready: suspend () -> Unit = {},
+) : Remote {
 	override suspend fun pull(since: Long): JsonElement {
 		ready()
-		return api.call("GET", "/api/sync/$col?since=$since&limit=500")
+		return api.call("GET", "/api/sync/$col?since=$since&limit=500&scope=$scope")
 	}
 
 	override suspend fun push(records: List<Map<String, Any?>>): JsonElement {
 		ready()
-		return api.call("POST", "/api/sync/$col", json(mapOf("records" to records, "changes" to emptyList<Any>())))
+		return api.call("POST", "/api/sync/$col", json(mapOf("scope" to scope, "records" to records, "changes" to emptyList<Any>())))
 	}
 }
 
 /**
- * The phone's copy of a sync collection of plain records (user scope): the
+ * The phone's copy of a sync collection of plain records (the scope is the remote's): the
  * records, the cursor and what is still to be sent – each field with the clock
  * of the moment it was changed here, so a change made offline does not win
  * over a later one from a PC. Kept in a file, so the history is there without

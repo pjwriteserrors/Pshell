@@ -53,6 +53,7 @@ dependencies {
 	implementation(project(":lib:core"))
 	implementation(project(":lib:link"))
 	implementation(project(":lib:zepp"))
+	implementation(project(":lib:nas"))
 	implementation(platform("androidx.compose:compose-bom:2026.09.00"))
 	implementation("androidx.compose.ui:ui")
 	implementation("androidx.compose.foundation:foundation")
@@ -66,6 +67,12 @@ dependencies {
 	implementation("com.squareup.okhttp3:okhttp:5.5.0")
 	implementation("androidx.glance:glance-appwidget:1.2.0")
 	implementation("androidx.work:work-runtime-ktx:2.11.2")
+	// barcodes of food (Train › Food), as the base app and Calendar scan
+	implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+	// progress photos (Train › Progress › Photos): the preview with last time's photo over it
+	implementation("androidx.camera:camera-camera2:1.6.2")
+	implementation("androidx.camera:camera-lifecycle:1.6.2")
+	implementation("androidx.camera:camera-view:1.6.2")
 
 	testImplementation("junit:junit:4.13.2")
 	testImplementation("org.json:json:20240303")
