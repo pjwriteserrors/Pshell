@@ -260,6 +260,7 @@ Singleton {
 		"bed": "󰋣",
 		"bed_outline": "󰂙",
 		"alarm": "󰀠",
+		"alarm_snooze": "󰚎",
 		"meditation": "󱅻",
 		"head_heart_outline": "󱍃",
 		"power_sleep": "󰤄",

@@ -84,6 +84,11 @@ Both rules in one place: `:lib:zepp` `Away` (phone) and
 - A notification goes to the watch only while the user is at neither the
   phone (screen off or locked for 30 s) nor any PC (each linked PC is away:
   locked or a minute idle, from its `notifications` topic and its lock).
+- The PC itself shows no toast for a phone notification while the user is
+  at the phone: netcore's `phone.status` carries `inUse` and `since`
+  (`WatchAway.atPhone`, the same 30 s; the Health app's `health phone`
+  word stands in for a base app without them). It still lands in the
+  notification list.
 - **The phone owns the link** (Health app, *Keep connected*): it hands on
   its own notifications (rules of the old link: no ongoing, group summary,
   media, call; importance at least default; apps switched off on *Notify*
@@ -97,8 +102,16 @@ Both rules in one place: `:lib:zepp` `Away` (phone) and
   a minute (another path, a re-post) is not sent; removed at the source →
   removed on the watch; dismissed on the watch → dismissed at the source
   (phone, or the PC's `notifications dismiss`); replies go back the same way.
-- The old app's copies of PC notifications (tag `pc`) are left out – the
-  PC's come straight from its topic.
+- The copies of PC notifications that the base app (`dev.pshell.core`) or
+  the old app show on the phone (tag `pc`, `Away.pcCopy`) are left out –
+  the PC's come straight from its topic. Before 2026-12-10 only the old
+  app's were, so with netcore every PC notification reached the watch
+  twice (its two copies differ in the app label, so the same-text check
+  let both through).
+- A PC's presence (`Presence`): its topic's `away` and its session lock
+  each as last heard, away when either says so. It used to be
+  `last away || locked`, which an unlock never cleared without a word of
+  the topic – the watch then got notifications while the user sat at it.
 
 **Why it had stopped**: Gadgetbridge used to forward every phone
 notification – including the old app's copies of the PC's, which the PC

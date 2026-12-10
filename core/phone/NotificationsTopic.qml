@@ -113,7 +113,7 @@ Topic {
 
 		// the shell's own toasts
 		function onToastsChanged() {
-			const fresh = Notifs.toasts.filter(toast => toast.toastId > topic.lastToast && toast.internal);
+			const fresh = Notifs.toasts.filter(toast => toast.toastId > topic.lastToast && toast.internal && toast.phone !== false);
 			topic.lastToast = Notifs.nextToastId;
 			if (topic.mirroring) fresh.forEach(toast => topic.mirrorToast(toast));
 		}

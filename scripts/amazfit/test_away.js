@@ -9,7 +9,7 @@ const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "core", "lib", "WatchAway.js"), "utf8").replace(/^\.pragma library/m, "");
 const away = {};
-vm.runInNewContext(source + "\nthis.out = { phoneState, decide, pcId, phoneId, remember, forget, keyOf };", away);
+vm.runInNewContext(source + "\nthis.out = { phoneState, atPhone, decide, pcId, phoneId, remember, forget, keyOf };", away);
 const A = away.out;
 
 const now = 1796900000 * 1000;
@@ -56,5 +56,22 @@ test("one way per notification: unchanged not again, changed under the same id",
 	assert.strictEqual(gone.id, id);
 	assert.strictEqual(A.keyOf(gone.sent, id), "");
 	assert.strictEqual(A.forget(gone.sent, "k1").id, -1);
+});
+test("the base app's phone.status: in use, or put away within 30 s", () => {
+	assert.strictEqual(A.atPhone({ inUse: true, since: now - 3600000 }, null, now), true);
+	assert.strictEqual(A.atPhone({ inUse: false, since: now - 10000 }, null, now), true);
+	assert.strictEqual(A.atPhone({ inUse: false, since: now - 31000 }, null, now), false);
+	// it says so, so the Health app's older word does not count
+	assert.strictEqual(A.atPhone({ inUse: false, since: now - 60000 }, { inUse: true, at: t }, now), false);
+});
+test("a base app without inUse: the Health app's word", () => {
+	assert.strictEqual(A.atPhone({ battery: 80 }, { inUse: true, at: t - 30 }, now), true);
+	assert.strictEqual(A.atPhone(null, { inUse: true, at: t - 601 }, now), false);
+	assert.strictEqual(A.atPhone(null, null, now), false);
+});
+test("the phone in use by phone.status: nothing goes to the watch", () => {
+	assert.strictEqual(A.decide(true, null, now, { inUse: true, since: now - 1000 }), "at-phone");
+	assert.strictEqual(A.decide(true, null, now, { inUse: false, since: now - 5000 }), "at-phone");
+	assert.strictEqual(A.decide(true, null, now, { inUse: false, since: now - 60000 }), "deliver");
 });
 console.log(`${n} tests ok`);

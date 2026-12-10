@@ -15,12 +15,28 @@ function phoneState(phone, now) {
 	return { owner: fresh && phone.owner === true, inUse: fresh && phone.inUse === true };
 }
 
+// the phone counts as in use this long after it was put away (as Away.kt)
+const PHONE_GRACE_MS = 30000;
+
+// Whether the user is at the phone: its screen on and unlocked, or that
+// ended less than PHONE_GRACE_MS ago. `status` is the base app's
+// phone.status ({ inUse, since: epoch ms }, null when not reachable), `phone`
+// the Health app's word (phoneState) for a base app that does not say it.
+function atPhone(status, phone, now) {
+	if (status && typeof status.inUse === "boolean") {
+		if (status.inUse) return true;
+		const since = Number(status.since);
+		return since > 0 && now - since < PHONE_GRACE_MS;
+	}
+	return phoneState(phone, now).inUse;
+}
+
 // → "deliver", or why not: "phone-owns", "at-pc", "at-phone"
-function decide(pcAway, phone, now) {
+function decide(pcAway, phone, now, status) {
 	const side = phoneState(phone, now);
 	if (side.owner) return "phone-owns";
 	if (!pcAway) return "at-pc";
-	if (side.inUse) return "at-phone";
+	if (side.inUse || atPhone(status, null, now)) return "at-phone";
 	return "deliver";
 }
 

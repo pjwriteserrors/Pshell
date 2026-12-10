@@ -223,6 +223,8 @@ Singleton {
 				sound: "reminder",
 				app: "Reminders",
 				sticky: level === "important",
+				// core's own ones ring on the phone by themselves (the Calendar app)
+				phone: !entry.id,
 				duration: 30000,
 				actions: entry.actions.map(action => ({ label: action.label, icon: action.icon, run: () => {
 					action.run();

@@ -49,9 +49,18 @@ class MainActivity : ComponentActivity(), Shell {
 		contactsGranted = null
 	}
 
+	private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
+		// reminders ring as notifications: asked for once
+		val prefs = getSharedPreferences("calendar", MODE_PRIVATE)
+		if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+			!prefs.getBoolean("asked-notifications", false)) {
+			prefs.edit().putBoolean("asked-notifications", true).apply()
+			notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+		}
 		nav.openExpense = ::openExpense
 		handle(intent)
 		setContent { Root(app, this, nav) }

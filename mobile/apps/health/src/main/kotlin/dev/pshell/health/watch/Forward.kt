@@ -11,6 +11,7 @@ import dev.pshell.lib.core.long
 import dev.pshell.lib.core.str
 import dev.pshell.zepp.Away
 import dev.pshell.zepp.Forwarded
+import dev.pshell.zepp.Presence
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -22,8 +23,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * (docs/health-app.md › Notifications): the phone's own from the listener,
  * the PCs' as they mirror them to the phone (topic `notifications`, sent only
  * while nobody sits at that PC). One path for each: the PC's amazfit plugin
- * stands back while this phone owns the link (it hears so through `health
- * phone`), and the old app's copies of PC notifications are left out here.
+ * phone`), and the copies of PC notifications the base app (or the old app)
+ * shows on the phone are left out here.
  */
 object Forward {
 	private lateinit var app: App
@@ -34,6 +35,7 @@ object Forward {
 
 	/** each linked PC: away or not (its notifications topic, its lock) */
 	val pcs = MutableStateFlow<Map<String, Away.Pc>>(emptyMap())
+	private val presence = Presence()
 
 	/** what each watch id stands for: phone key, or pc id + notification id */
 	private val pcIds = HashMap<String, Pair<String, Long>>()
@@ -54,8 +56,8 @@ object Forward {
 	fun wanted(sbn: StatusBarNotification, ranking: NotificationListenerService.Ranking?): Boolean {
 		val n = sbn.notification
 		if (sbn.packageName == app.packageName) return false
-		// the old app's copies of PC notifications: those come straight from the PC here
-		if (sbn.packageName == OLD_APP && sbn.tag == "pc") return false
+		// the base app's copies of PC notifications: those come straight from the PC here
+		if (Away.pcCopy(sbn.packageName, sbn.tag)) return false
 		if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
 		if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0) return false
 		if (n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return false
@@ -93,15 +95,24 @@ object Forward {
 	}
 
 	// ── the PCs' ─────────────────────────────────────────────────────────────
-	fun pcAway(pc: String, linked: Boolean, away: Boolean) {
-		val next = HashMap(pcs.value)
-		next[pc] = Away.Pc(linked, away)
-		pcs.value = next
+	/** The PC's session lock, as the base app knows it. */
+	@Synchronized
+	fun pcLocked(pc: String, locked: Boolean?) {
+		presence.locked(pc, locked)
+		pcs.value = presence.pcs()
 	}
 
+	/** What the PC's notifications topic says: its user away (locked, or idle) or not. */
+	@Synchronized
+	fun pcSaid(pc: String, away: Boolean) {
+		presence.said(pc, away)
+		pcs.value = presence.pcs()
+	}
+
+	@Synchronized
 	fun pcGone(pc: String) {
-		if (pc !in pcs.value) return
-		pcs.value = pcs.value - pc
+		presence.gone(pc)
+		pcs.value = presence.pcs()
 	}
 
 	fun pcPosted(pc: String, data: JsonElement?) {
@@ -137,6 +148,4 @@ object Forward {
 		if (pc != null) app.scope.launch { runCatching { app.core.call(pc.first, "notifications", "reply", JsonObject(mapOf("id" to JsonPrimitive(pc.second), "text" to JsonPrimitive(text)))) } }
 		else runCatching { Listener.instance?.reply(key, text) }
 	}
-
-	const val OLD_APP = "dev.pshell.app"
 }

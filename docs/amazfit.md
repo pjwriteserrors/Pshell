@@ -207,6 +207,11 @@ nor the phone, and only by one way (`core/lib/WatchAway.js`):
   locked or idle for a minute and the phone is not in use; a dismissal on
   the watch dismisses the phone's notification on the phone.
 
+Whether the user is at the phone, on the PC: the base app's `phone.status`
+(`inUse`, `since`; in use, or put away less than 30 s ago), else the Health
+app's word (`WatchAway.atPhone`). While at the phone a phone notification
+makes no toast on the PC either; it only lands in the list.
+
 Each notification once: one posted again unchanged is not sent again, a
 changed one replaces itself under the same id (PC ids below 2³⁰, the
 phone's above), one removed at its source goes from the watch.

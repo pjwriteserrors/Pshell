@@ -26,9 +26,54 @@ object Away {
 	fun phoneNotification(owner: Boolean, phone: Phone, pcs: Collection<Pc>, now: Long): Boolean =
 		owner && phoneAway(phone, now) && pcsAway(pcs)
 
+	/**
+	 * A PC counts as away when its notifications topic says so (locked, or a
+	 * minute without input) or its session is locked; each as last heard, so
+	 * an unlock clears what the lock set.
+	 */
+	fun pcAway(said: Boolean?, locked: Boolean?): Boolean = said == true || locked == true
+
+	/** The packages that show the PCs' notifications on the phone (tag "pc"): the base app, and the old app. */
+	val PC_COPIES = setOf("dev.pshell.core", "dev.pshell.app")
+
+	/**
+	 * A PC's notification as the base app shows it on the phone: it reaches the
+	 * watch straight from the PC (pcNotification), never a second time as one
+	 * of the phone's.
+	 */
+	fun pcCopy(packageName: String, tag: String?): Boolean = tag == "pc" && packageName in PC_COPIES
+
 	/** A PC's notification, mirrored to the phone: that PC already found its user away. */
 	fun pcNotification(owner: Boolean, phone: Phone, from: Pc?, now: Long): Boolean =
 		owner && phoneAway(phone, now) && (from == null || from.away || !from.linked)
+}
+
+/**
+ * The linked PCs as the phone hears of them: what each one's notifications
+ * topic says (away or not) and its session lock, kept apart so that either
+ * one changing back counts. → [pcs] for [Away].
+ */
+class Presence {
+	private val said = HashMap<String, Boolean?>()
+	private val locked = HashMap<String, Boolean?>()
+
+	/** The PC's session lock (null: not known). */
+	fun locked(pc: String, value: Boolean?) {
+		locked[pc] = value
+		said.putIfAbsent(pc, null)
+	}
+
+	/** What the PC's notifications topic says about its user. */
+	fun said(pc: String, away: Boolean?) {
+		said[pc] = away
+		locked.putIfAbsent(pc, null)
+	}
+
+	fun gone(pc: String) {
+		said.remove(pc); locked.remove(pc)
+	}
+
+	fun pcs(): Map<String, Away.Pc> = said.keys.associateWith { Away.Pc(linked = true, away = Away.pcAway(said[it], locked[it])) }
 }
 
 /**

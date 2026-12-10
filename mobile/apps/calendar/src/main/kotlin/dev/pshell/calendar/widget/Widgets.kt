@@ -118,6 +118,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 		app.core.connect()
 		withTimeoutOrNull(10_000) { app.core.status.first { it == CoreConnection.Status.Connected || it == CoreConnection.Status.Missing } }
 		withTimeoutOrNull(60_000) { app.repo.refreshQuietly() }
+		// a missed leave or arrival (the network receiver only hears networks that come)
+		dev.pshell.calendar.alarm.Alarms.networks()
 		dev.pshell.calendar.sync.PhoneCalendar.sync(app)
 		Widgets.update(app)
 		return Result.success()

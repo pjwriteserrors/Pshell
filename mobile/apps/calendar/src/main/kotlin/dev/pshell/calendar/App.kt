@@ -41,6 +41,7 @@ class App : Application() {
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core)
+		dev.pshell.calendar.alarm.Alarms.install(this)
 		CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
 			core.palette.collect { text ->
 				val decoded = Palette.decode(text) ?: return@collect

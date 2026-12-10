@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -7,25 +8,43 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.os.PowerManager
 import dev.pshell.core.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/** `phone.status`: battery, charging and what network the phone is on, to every PC. */
+/**
+ * `phone.status`: battery, charging, what network the phone is on, and
+ * whether it is in use (screen on and unlocked; `since`: when that last
+ * changed, epoch ms), to every PC. A PC shows no toast for a phone
+ * notification while its user is at the phone (core/phone/Incoming.qml).
+ */
 class PhoneStatus(private val app: App, private val scope: CoroutineScope) {
 	private val battery = MutableStateFlow<Intent?>(null)
+	private val use = MutableStateFlow(inUse() to System.currentTimeMillis())
 	private val receiver = object : BroadcastReceiver() {
 		override fun onReceive(context: Context, intent: Intent) {
 			battery.value = intent
 		}
 	}
+	private val screen = object : BroadcastReceiver() {
+		override fun onReceive(context: Context, intent: Intent) {
+			val now = inUse()
+			if (now != use.value.first) use.value = now to System.currentTimeMillis()
+		}
+	}
 
 	fun start() {
 		battery.value = app.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+		app.registerReceiver(screen, IntentFilter().apply {
+			addAction(Intent.ACTION_SCREEN_ON)
+			addAction(Intent.ACTION_SCREEN_OFF)
+			addAction(Intent.ACTION_USER_PRESENT)
+		})
 		scope.launch {
-			combine(battery, Legacy.installed) { intent, legacy -> if (legacy) null else intent }.collect { intent ->
+			combine(battery, use, Legacy.installed) { intent, _, legacy -> if (legacy) null else intent }.collect { intent ->
 				if (intent != null) publish(intent)
 			}
 		}
@@ -33,6 +52,13 @@ class PhoneStatus(private val app: App, private val scope: CoroutineScope) {
 
 	fun stop() {
 		runCatching { app.unregisterReceiver(receiver) }
+		runCatching { app.unregisterReceiver(screen) }
+	}
+
+	private fun inUse(): Boolean {
+		val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+		val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+		return interactive && !locked
 	}
 
 	private fun publish(battery: Intent) {
@@ -43,6 +69,8 @@ class PhoneStatus(private val app: App, private val scope: CoroutineScope) {
 			"battery" to if (level >= 0) level * 100 / scale else -1,
 			"charging" to (state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL),
 			"network" to network(),
+			"inUse" to use.value.first,
+			"since" to use.value.second,
 		))
 	}
 

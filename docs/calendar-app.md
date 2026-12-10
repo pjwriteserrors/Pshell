@@ -127,6 +127,37 @@ weather (`dev.pshell.calendar`, launcher name "Calendar"), native Jetpack Compos
   Photon (kept in `places.json`), drive time by OSRM from the phone's last known place (only with
   the location permission).
 
+## Alarms (`alarm/`, from the old app's `reminders/`)
+Own reminders of core ring on the phone by themselves, on time and offline
+(mockup `docs/mockups/reminder-alarm.html`):
+- `Alarms` keeps its own copy of the list (prefs `alarms`; at first the `reminders` cache),
+  updated by every `Repo.refreshReminders` (start, pull, events, quick-add, level, the 30-min
+  worker) through `Alarms.listed(list, active)`. `Schedule` (pure, `AlarmsTest`) counts the next
+  occurrence like core (repeat, days, until, all day at 9, wall clock over DST) or takes the
+  snooze; one exact alarm per reminder (`setExactAndAllowWhileIdle`, fullscreen `setAlarmClock`),
+  set again on boot, update, time and time zone change and the exact-alarm permission. Missed
+  alarms (phone off) show up to 6 h late.
+- Levels: quiet nothing; normal a notification (channel "Reminders"); important heads-up with
+  sound (ongoing), after `escalate_min` fullscreen; fullscreen the "Reminder alarms" channel
+  (alarm sound, insistent, bypasses DnD) with a full-screen intent → `AlarmActivity` over the lock
+  screen: badge, title, "Today 09:00", note, 5 min / 1 h / Tomorrow / At PC, Done; the next
+  waiting fullscreen one follows. Notifications: Done, 5 min, 1 h; place ones say "when home".
+- Done/Snooze (also from Today's sheet) act here at once and go to core through an outbox
+  (`ack {occurrence}`, `snooze {until}` or `{pc: true}`), sent at once, else by WorkManager when
+  there is a network, and before every refresh. `Dedupe` shows one notification per
+  `id@occurrence` (the phone's alarm, core's `reminder` event, `/active`); `/active` and the
+  events `reminder_ack`/`reminder_snooze` take away what was done elsewhere (while something
+  shows: `/active` every 4 min, `ShowingWork`).
+- Place triggers as the old app: home = a default route through a gateway in core's home subnet
+  (`Addresses.HOME`, not over the VPN). A change fires the armed `arrive_home`/`leave_home`
+  reminders here and `POST /api/reminders/trigger`. Heard by a network callback while the process
+  lives, a `PendingIntent` network callback otherwise, and the 30-min worker.
+- Permissions: notifications (asked once at the first start), `USE_EXACT_ALARM`, full-screen
+  intent (Android 14+: Settings › Apps › Calendar › full screen notifications, if not granted).
+- Not twice: the shell does not mirror its toasts of core's reminders to the phone
+  (`Notifs.pushInternal {phone: false}`), and the PC skips the Calendar app's reminder
+  notifications that netcore mirrors to it (`Incoming.qml`, tag `reminder`).
+
 ## Phone calendar (`sync/`)
 Baikal in Android's calendar storage, so the Samsung calendar and other apps show it and can
 write to it. Off by default; "Show in phone calendar" in the calendars menu (☰) asks for
@@ -198,5 +229,5 @@ The app takes over what DAVx5 did for Baikal, so DAVx5 can go.
   opening hours of a pickup point (not in the carriers' data).
 - Microsoft 365 straight from pcore (today only through a linked PC; offline the last list).
 - core: `state: "delivered"` in `PATCH /api/watches/<id>` for parcels.
-- Mails with tracking numbers as suggestions; reminders as full-screen alarms on the phone.
+- Mails with tracking numbers as suggestions.
 - The web part of the plan (portal split).

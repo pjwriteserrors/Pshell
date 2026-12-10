@@ -1093,7 +1093,8 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
     needs the notification access), the PCs' `notifications` events as notifications with actions and reply,
     `phone.telephony call` and `silence`, `phone.files browse/thumbs/upload` and `receive` into Downloads when
     the Files app is not installed, the PC's clipboard into the phone's, `phone.handoff open` and the state
-    `phone.handoff` ("Continue on PC" share alias), `phone.status` (battery, charging, network), the PC's
+    `phone.handoff` ("Continue on PC" share alias), `phone.status` (battery, charging, network, `inUse`: screen on and unlocked, `since`: epoch ms of its last
+    change – the PC shows no toast for a phone notification while the phone is in use or for 30 s after), the PC's
     player as a media session with remote volume (next to the Music app's own session), headphones that
     follow the music, quick settings tiles Clipboard, Lock, Unlock, Play; "Send to PC" over marked text.
   - While the old app is installed (`phone/Legacy`) the base app is a second device on the PCs: it answers

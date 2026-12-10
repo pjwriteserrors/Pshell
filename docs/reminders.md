@@ -69,6 +69,14 @@ own reminder whose `next` passed (within a day) fires locally, triggers fire
 the armed ones locally, and Done is queued. Snoozes of the shell's own
 sources, and of own ones while core is away, are kept in memory.
 
+## Phone
+
+The Calendar app (`mobile/apps/calendar`, docs/calendar-app.md "Alarms") rings own reminders
+by itself, offline too: exact alarms from its cached list, notifications per level, fullscreen
+over the lock screen; Done/Snooze are queued for core. So the shell does not mirror its toasts of
+core's reminders to the phone (`phone: false`), and drops the Calendar app's reminder
+notifications that netcore mirrors to the PC.
+
 ## IPC
 
 `scripts/ipc.sh reminders toggle|list|add <text>|ack <id|uid>|snooze <id|uid>

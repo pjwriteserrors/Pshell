@@ -78,10 +78,10 @@ class WatchService : Service() {
 				}
 				for (pc in pcs) {
 					if (!pc.linked) continue
-					Forward.pcAway(pc.id, true, (Forward.pcs.value[pc.id]?.away ?: false) || pc.locked == true)
+					Forward.pcLocked(pc.id, pc.locked)
 					if (pc.id in pcJobs) continue
 					pcJobs[pc.id] = scope.launch {
-						launch { app.core.topic(pc.id, "notifications").collect { data -> if (data != null) Forward.pcAway(pc.id, true, data["away"].bool) } }
+						launch { app.core.topic(pc.id, "notifications").collect { data -> if (data != null) Forward.pcSaid(pc.id, data["away"].bool) } }
 						launch {
 							app.core.events(pc.id, "notifications").collect { event ->
 								when (event.name) {

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Services.Notifications
 import qs.core.services
+import "../lib/WatchAway.js" as WatchAway
 
 // What the phone tells the shell: its notifications land in the shell's
 // notification centre (with their actions and replies going back), a call
@@ -39,6 +40,8 @@ Scope {
 	function posted(data, device) {
 		const key = String(data.key || "");
 		if (key === "") return;
+		// the Calendar app's reminders (tag "reminder"): core's, which the PC shows itself
+		if (data.package === "dev.pshell.calendar" && key.split("|")[3] === "reminder") return;
 		// an app switched off in the settings does not show here
 		if (PhoneApps.saw(data)) {
 			Amazfit.phoneForgotten(key);
@@ -87,8 +90,10 @@ Scope {
 			act("dismiss");
 			notification.close();
 		});
-		// an update of something already seen, or a quiet one, makes no toast
+		// an update of something already seen, or a quiet one, makes no toast;
+		// nor does one the user sees on the phone in hand (in use, or within 30 s)
 		if (data.update || data.silent) return;
+		if (WatchAway.atPhone(root.link.of("phone.status", device) ?? root.link.status, root.link.watch?.phone ?? null, Date.now())) return;
 		if (Notifs.dnd) return;
 		Notifs.addToast(notification);
 	}

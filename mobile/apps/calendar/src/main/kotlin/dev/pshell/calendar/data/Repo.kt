@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import dev.pshell.calendar.alarm.Alarms
 import dev.pshell.calendar.sync.PhoneCalendar
 import dev.pshell.calendar.sync.PhoneContacts
 import dev.pshell.calendar.sync.PhoneEvents
@@ -455,26 +456,38 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	}
 
 	// ── reminders ──────────────────────────────────────────────────────────
+	/** The list and what fired, after what waits to go out (Done, Snooze offline); then the phone's alarms (alarm/Alarms). */
 	suspend fun refreshReminders() {
+		Alarms.flush()
 		val answer = call("GET", "/api/reminders")
 		cache.write("reminders", answer)
 		reminders.value = Reminder.list(answer)
-		runCatching {
-			val fired = call("GET", "/api/reminders/active")
-			cache.write("active", fired)
-			active.value = Reminder.active(fired)
-		}
+		val fired = runCatching {
+			call("GET", "/api/reminders/active").also {
+				cache.write("active", it)
+				active.value = Reminder.active(it)
+			}
+		}.getOrNull()
+		Alarms.listed(answer, fired)
 		changed()
 	}
 
-	suspend fun ackReminder(id: String) = act {
-		call("POST", "/api/reminders/$id/ack")
-		refreshReminders()
+	/** Done, Snooze, At PC: here at once (the notification goes), to core now or when it is back. */
+	private suspend fun afterReminder(id: String): Boolean {
+		active.value = active.value - id
+		changed()
+		quiet { refreshReminders() }
+		return true
 	}
 
-	suspend fun snoozeReminder(id: String, minutes: Int) = act {
-		call("POST", "/api/reminders/$id/snooze", JsonObject(mapOf("minutes" to JsonPrimitive(minutes))))
-		refreshReminders()
+	suspend fun ackReminder(id: String): Boolean {
+		Alarms.ack(id, null)
+		return afterReminder(id)
+	}
+
+	suspend fun snoozeReminder(id: String, minutes: Int): Boolean {
+		Alarms.snoozeUntil(id, Alarms.now() + minutes * 60L)
+		return afterReminder(id)
 	}
 
 	/** What the line would be (no message when it says nothing yet), for the quick-add's preview. */
@@ -490,9 +503,9 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		refreshReminders()
 	}
 
-	suspend fun reminderToPc(id: String) = act {
-		call("POST", "/api/reminders/$id/snooze", JsonObject(mapOf("pc" to JsonPrimitive(true))))
-		refreshReminders()
+	suspend fun reminderToPc(id: String): Boolean {
+		Alarms.snoozeUntil(id, null)
+		return afterReminder(id)
 	}
 
 	// ── expenses ───────────────────────────────────────────────────────────
@@ -825,6 +838,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 
 	private fun onEvent(text: String) {
 		val json = parseJson(text)
+		Alarms.event(json)
 		when (json["type"].str) {
 			"reminders", "reminder", "reminder_ack", "reminder_snooze" -> scope.launch { quiet { refreshReminders() } }
 			"watches" -> scope.launch { quiet { refreshWatches() } }

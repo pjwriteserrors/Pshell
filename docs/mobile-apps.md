@@ -367,7 +367,10 @@ Neu/besser:
 - **Beobachten**: Preis- und Seiten-Watches, Geschenkideen mit Erinnerung
   14 und 3 Tage vor dem Geburtstag (gibt es in pcore).
 - **Erinnerungen** (gibt es): Satz → Erinnerung, Stufen bis Vollbild-Alarm,
-  „wenn zuhause/weg“, „am PC“.
+  „wenn zuhause/weg“, „am PC“. Offline-Alarme der alten App sind in die
+  Kalender-App umgezogen (2026-12-10, `alarm/`, docs/calendar-app.md „Alarms“):
+  exakte Alarme aus dem Cache, Vollbild über dem Sperrbildschirm, Done/Snooze
+  in der Warteschlange, zuhause/weg über das Heimnetz.
 - **Kontakte** (`Contacts.qml`): Liste, Geburtstage im Kalender, Gäste und
   Orte von Terminen.
   pcore liefert sie jetzt selbst (`GET /api/contacts`, `/api/contacts/<uid>` mit
@@ -888,14 +891,7 @@ drei Widgets. Braucht Shell-Reload und Neustart des Phone-Daemons auf beiden
 PCs, kein pcore-Deploy. Offen: Workouts (Protobuf 0x05), SpO₂ im Schlaf
 (0x26), Benachrichtigungen der Basis-App selbst.
 
-Idee (2026-12-10, noch nicht entworfen): **Sport**. Wieder mit Sport
-anfangen: die Health-App zeigt dafür die passenden Werte (Trainings der Uhr,
-Puls-Zonen, Erholung, Ruhepuls und HRV über Wochen), verfolgt den
-Fortschritt (Gewichte, Wiederholungen, Zeiten, Strecken je Übung) und geht
-einen Trainingsplan durch – auch mit dem PC verbunden: Übungen anzeigen
-(Name, Bild/Video, Sätze × Wiederholungen), Zeiten mit Pausen-Countdown,
-weiter mit einem Tipp oder von der Uhr. Plan und Verlauf über Sync. Braucht
-einen eigenen Entwurf.
+Idee Sport: siehe „Ideen & offen“.
 
 ### 14. Spiele
 
@@ -1066,6 +1062,71 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
   beobachten (yt-dlp-Aufrufe begrenzen, ein Video nach dem anderen).
 
 ---
+
+## Ideen & offen
+
+Eine Stelle für alles, was noch fehlt. Die „Offen:“-Sätze in den Abschnitten
+bleiben als Kontext stehen.
+
+### Ideen
+
+Idee (2026-12-10, noch nicht entworfen): **Sport**. Wieder mit Sport
+anfangen: die Health-App zeigt dafür die passenden Werte (Trainings der Uhr,
+Puls-Zonen, Erholung, Ruhepuls und HRV über Wochen), verfolgt den
+Fortschritt (Gewichte, Wiederholungen, Zeiten, Strecken je Übung) und geht
+einen Trainingsplan durch – auch mit dem PC verbunden: Übungen anzeigen
+(Name, Bild/Video, Sätze × Wiederholungen), Zeiten mit Pausen-Countdown,
+weiter mit einem Tipp oder von der Uhr. Plan und Verlauf über Sync. Braucht
+einen eigenen Entwurf.
+
+### Offen
+
+- **Basis-App / netcore**: Bildschirme für stummgeschaltete Apps,
+  Zwischenablage-Verlauf, Formular für `phone.ask` mit mehreren Feldern, Seite
+  für Berechtigungen/Schalter (alle vier brauchen erst ein Mockup); Entsperren
+  einrichten/entfernen (Mockup); Bestätigen per UI; `:lib:sync`, `:lib:vault`,
+  Glance-Bausteine in `:lib:ui`, `Format` liegt noch in der Basis-App.
+- **Remote**: Gamepad-Modus, Auflösung/FPS an Moonlight, Terminal, Radialmenü
+  (aus der alten App).
+- **Streams**: Daemon auf dem Pi, yt-dlp auf dem Pi (JS-Runtime/Anmeldung),
+  Twitch-Chat, Together, Offline, Einstellungen pro Serie.
+- **Kalender & Wetter**: einzeln geänderte Serientermine aus dem
+  Samsung-Kalender, Kontaktfotos Handy ↔ Baikal, Orte-Seite, Gäste einladen,
+  Notizen zu Meetings, Regenradar als Animation, Öffnungszeiten der
+  Abholstelle, in Mails erkannte Sendungen, Android-Kalenderspeicher
+  (Sync-Adapter), Web-Teil, `state: delivered` und `calendar`-Event in core;
+  Asteroiden (alte App).
+- **Musik**: Wiedergabe-Stand (`music-session.json`) über `progress`,
+  Playlist-Ansicht im Desktop-Player, Erkennen über den PC, wenn die NAS weg
+  ist; Spotify in Musik und eigenes Smart Shuffle (Randnotiz, Schritt 11).
+- **Rhymes**: Wellenform vom PC statt am Handy, Tempo/Tonart am Handy finden,
+  Versions-Diff (Studio bleibt am Desktop).
+- **NAS**: „Jetzt sichern“ (`nas backup` im Phone-Daemon), Intro-Marken,
+  Bewertungen/Bearbeiten/Upscale für Bilder, Upload-Links aus der App, Karte
+  für Orte, PC wecken, Musik, Web-Teil; `pdf`-Task `sign` noch nicht
+  deployt.
+- **Dateien**: eigene Downloads des Handys, Tags ohne PC, NAS-Status,
+  Video-Streaming statt ganz laden.
+- **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
+  Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
+- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC, Reader,
+  Notizen bearbeiten, Agenten-Verlauf (bleiben in der alten App).
+- **Smart Home**: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne
+  laufende App, Segmente einzeln bearbeiten (Raumkarte bewusst nicht).
+- **Ausgaben**: Mail der Shell direkt ans Handy, Abos in der Mailliste
+  erkennen, Icon je Eintrag auf pcore.
+- **System**: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC
+  holen, Look des Handys; Display-Profile; Sound-Pakete.
+- **Uhr & Gesundheit**: Workouts (Protobuf 0x05), SpO₂ im Schlaf (0x26),
+  Benachrichtigungen der Basis-App selbst.
+- **Spiele**: Handy als Controller (Schritt 12), Spiel am Handy beenden,
+  Party über mehrere Bildschirme.
+- **Wörterbuch**: Verlauf in `>t` (UI), Wörterbuch ganz ohne pcore; Umrechner
+  (alte App).
+- **KI-Chat**: Claude/Codex in der Modellauswahl des Launchers, Stream-Recaps
+  folgen dem Standard nicht, Bilder werden nicht gesynct, Rahmen des
+  Mail-Assistenten bleibt beim schnellsten lokalen Modell.
+- **Portal**: Web-Teile (Kalender, NAS, Smart Home) offen, siehe Teil C.
 
 ## Reihenfolge
 

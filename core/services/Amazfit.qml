@@ -217,7 +217,7 @@ Singleton {
 	function deliverable(critical) {
 		if (!root.enabled || !root.zeppReady || !root.option("notify", true)) return false;
 		if (root.option("notifyDnd", true) && Notifs.dnd && !critical) return false;
-		return WatchAway.decide(root.pcAway, root.phoneSide, Date.now()) === "deliver";
+		return WatchAway.decide(root.pcAway, root.phoneSide, Date.now(), Phone.reachable ? Phone.status : null) === "deliver";
 	}
 
 	function notified(notification) {
