@@ -41,7 +41,7 @@ class App : Application() {
 		Forward.install(this)
 		Duties.install(this)
 		Link.fetchAllowed = { prefs.fetch.value }
-		Link.built = { days, nights -> repo.built(days, nights) }
+		Link.built = { days, nights, workouts -> repo.built(days, nights, workouts) }
 		scope.launch {
 			core.palette.collect { text ->
 				val decoded = Palette.decode(text) ?: return@collect

@@ -25,6 +25,10 @@ fun HealthStore.importGadgetbridge(path: String): Set<String> {
 		)) dates += add(kind, rows("$sql WHERE DEVICE_ID IN ($inIds)") { c -> o("t" to c.getLong(0) / 1000, "v" to c.getDouble(1)) })
 		dates += add("pai", rows("SELECT TIMESTAMP, PAI_LOW, PAI_MODERATE, PAI_HIGH, TIME_LOW, TIME_MODERATE, TIME_HIGH, PAI_TODAY, PAI_TOTAL FROM HUAMI_PAI_SAMPLE WHERE DEVICE_ID IN ($inIds)") { c ->
 			o("t" to c.getLong(0) / 1000, "low" to c.getDouble(1), "mod" to c.getDouble(2), "high" to c.getDouble(3), "minLow" to c.getInt(4), "minMod" to c.getInt(5), "minHigh" to c.getInt(6), "today" to c.getDouble(7), "total" to c.getDouble(8)) })
+		// workouts: the raw summary Gadgetbridge kept, its start in ms (no track: that is a file there)
+		dates += add("workout", rows("SELECT START_TIME, RAW_SUMMARY_DATA FROM BASE_ACTIVITY_SUMMARY WHERE DEVICE_ID IN ($inIds) AND RAW_SUMMARY_DATA IS NOT NULL") { c ->
+			Workouts.summary(c.getLong(0) / 1000, c.getBlob(0 + 1))
+		})
 		dates += add("sleep", rows("SELECT DATA FROM HUAMI_SLEEP_SESSION_SAMPLE WHERE DEVICE_ID IN ($inIds)") { c ->
 			c.getBlob(0).let { b -> if (b != null && b.size >= Fetcher.SLEEP_RECORD) Fetcher.sleepSession(b.copyOf(Fetcher.SLEEP_RECORD)) else JSONObject() }
 		}.filter { it.has("t") })

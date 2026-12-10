@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zlib
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
@@ -29,6 +30,43 @@ REAL = {"date": "2026-12-07", "bed": 1796598780, "wake": 1796626980, "total": 46
             ["deep", 236, 239], ["light", 239, 282], ["wake", 282, 283], ["light", 283, 320], ["rem", 320, 346],
             ["light", 346, 375], ["deep", 375, 394], ["light", 394, 410], ["rem", 410, 417], ["light", 417, 453],
             ["rem", 453, 463], ["light", 463, 469]]}
+
+
+# real-shaped bytes of the watch, the same in mobile/lib/zepp/src/test/.../WorkoutTest.kt
+RUN = bytes.fromhex(
+    "00800a02763112120890c8d4d80628a1e1e69501308098edd90f1a040801100022050d33e3bb453a0808981510da14183e52"
+    "0a0d8ab0e13e15ec51b83e5a0f0d14ae2740150000404018572092366a0c08a84610d83628e82030bc1e820103089c039a01"
+    "0808940110b001185caa010f259a9959402d9a99993f308001382fb2011a0801120a687c9101a501ba01cf011a0a3eac02bc"
+    "05cc08f40332d202050d6666663f")
+STRENGTH = bytes.fromhex(
+    "00801a04083410013a0608880e10880e82010308be019a010708701097011800aa010a250000f0402d66660640b2010f1800"
+    "18d80418840718ac0218001800")
+DETAIL = bytes.fromhex(
+    "010c000000008882b456a2010000040400000100080300005f08032003610803140563080334086508033011000803e01568"
+    "0803ac26fa0803e02e6e0803187980021400000000000000000000000000000000000000001f09066400393000003081c800"
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f"
+    "220000000000000000000000000000000c0000e100ffffffffffffffffffffffffffff010c00000000206cb556a201000008"
+    "0370fe830803b80b850f220000000000000000000000000000000a0000ffffffffffffffffffffffffffffffff080100")
+SPO2_SLEEP = bytes.fromhex(
+    "020cfa156b603c6161616161615a5a5a5a5a5a5050505050504000000000002c16166b5b3c6161616161615a5a5a5a5a5a50"
+    "50505050504000000000006a32166b613c6161616161615a5a5a5a5a5a5050505050504000000000005c40166bff3c616161"
+    "6161615a5a5a5a5a5a505050505050400000000000")
+# the Active 2 itself (2026-12-10, the first three records of the night of 2026-12-07): placeholders, no reading
+REAL_SPO2_SLEEP = bytes.fromhex(
+    "027cf3156b6440646464646464636363636363000000000000400000000000c0fa156b644064646464646463636363636300"
+    "00000000004000000000000402166b6440646464646464636363636363000000000000400000000000")
+# the run's start: 2026-12-06 10:00, the strength workout's 2026-12-08 18:30 (Berlin)
+RUN_START, STRENGTH_START = 1796547600, 1796751000
+RUN_WORKOUT = {"t": RUN_START, "end": RUN_START + 2712, "duration": 2712, "active": 2650, "pause": 62, "type": 1, "kind": "outdoor_running",
+               "avgHr": 148, "maxHr": 176, "minHr": 92, "distance": 6012, "calories": 412, "steps": 6930, "stride": 87, "cadence": 157,
+               "maxCadence": 180, "pace": 441, "bestPace": 360, "zones": [62, 300, 700, 1100, 500, 50],
+               "zoneMax": [104, 124, 145, 165, 186, 207], "aerobic": 3.4, "anaerobic": 1.2, "load": 128, "vo2max": 47, "ascent": 42, "descent": 39}
+STRENGTH_WORKOUT = {"t": STRENGTH_START, "end": STRENGTH_START + 1800, "duration": 1800, "active": 1800, "type": 0x34, "kind": "strength_training",
+                    "auto": True, "avgHr": 112, "maxHr": 151, "calories": 190, "zones": [0, 600, 900, 300, 0, 0], "anaerobic": 2.1}
+STRENGTH_TRACK = {"t": STRENGTH_START, "hr": [[2, 101], [6, 104], [12, 110], [31, 128], [63, 133]], "sets": [[12, 22.5], [10, 0]]}
 
 
 def midnight_before(t):
@@ -98,6 +136,7 @@ class Sleep(Base):
         unfinished = sleep_record(1796610000, REAL["bed"], REAL["wake"], REAL["stages"][:5], sums=(0, 0, 0, 0), end_minute=0xFFFF)
         sessions = fetch.parse("sleep", 0, unfinished)
         self.assertEqual(sessions, [{"t": 1796610000, "incomplete": True}])
+        self.store.now = lambda: 1796610000 + 3600
         self.store.since["sleep"] = 1796500000
         dates = self.store.add("sleep", sessions)
         self.assertEqual(dates, set())
@@ -111,11 +150,77 @@ class Sleep(Base):
 
     def test_a_batch_with_an_unfinished_record_keeps_since_before_it(self):
         data = self.real(ts=1796627000) + sleep_record(1796700000, REAL["bed"] + 86400, REAL["wake"] + 86400, [], end_minute=0xFFFF)
+        self.store.now = lambda: 1796800000 + 3600
         self.store.add("sleep", fetch.parse("sleep", 0, data))
         self.assertEqual(self.store.since["sleep"], 1796627060)
         later = sleep_record(1796800000, REAL["bed"] + 86400, REAL["wake"] + 86400, [], end_minute=0xFFFF)
         self.store.add("sleep", fetch.parse("sleep", 0, self.real(ts=1796627000) + later))
         self.assertEqual(self.store.since["sleep"], 1796627060)
+
+    def test_an_unfinished_record_the_watch_never_closes_is_given_up_after_36_hours(self):
+        # the phone, 2026-12-10: a record of 2026-11-13 17:21 still open, since stuck there for four weeks
+        zombie = sleep_record(1794586888, REAL["bed"] - 24 * 86400, REAL["wake"] - 24 * 86400, [], end_minute=0xFFFF)
+        self.store.since["sleep"] = 1794586888
+        self.store.now = lambda: 1796610000 + 30 * 3600
+        data = zombie + self.real(ts=1796627000)
+        self.store.add("sleep", fetch.parse("sleep", 0, data))
+        self.assertEqual(self.store.since["sleep"], 1796627060)
+        # only the zombie left (the night already stored): past it all the same
+        self.store.since["sleep"] = 1794586888
+        self.store.add("sleep", fetch.parse("sleep", 0, zombie))
+        self.assertEqual(self.store.since["sleep"], 1794586948)
+        # a night still open within 36 h still holds since back, the old one does not
+        tonight = sleep_record(1796700000, REAL["bed"] + 86400, REAL["wake"] + 86400, [], end_minute=0xFFFF)
+        self.store.since["sleep"] = 1794586888
+        self.store.add("sleep", fetch.parse("sleep", 0, zombie + tonight + self.real(ts=1796727000)))
+        self.assertEqual(self.store.since["sleep"], 1796700000)
+        # read again from there: the same night once
+        dates = self.store.add("sleep", fetch.parse("sleep", 0, self.real(ts=1796727000)))
+        self.assertEqual(list(self.store.kinds["sleep"]), [1796727000])
+        self.assertEqual([n["total"] for n in healthbuild.build(self.store, dates)["nights"]], [468])
+
+    def test_minutes_without_a_value_move_since_on_but_not_over_the_last_36_hours(self):
+        now = 1796610000
+        self.store.now = lambda: now
+        self.store.since["stress"] = now - 28 * 86400
+        # a few readings, then four weeks of "not measured"
+        data = bytes([30, 40]) + b"\xff" * (28 * 1440 - 2)
+        start = now - 28 * 86400
+        self.store.add("stress", fetch.parse("stress", start, data))
+        self.assertEqual(self.store.since["stress"], start + 120)
+        self.store.reached("stress", start + len(data) * 60)
+        self.assertEqual(self.store.since["stress"], now - 36 * 3600)
+        # never back
+        self.store.reached("stress", start)
+        self.assertEqual(self.store.since["stress"], now - 36 * 3600)
+        # read again over the window: the readings once each
+        self.store.add("stress", fetch.parse("stress", now - 36 * 3600, bytes([50]) + b"\xff" * 10))
+        self.store.add("stress", fetch.parse("stress", now - 36 * 3600, bytes([50]) + b"\xff" * 10))
+        self.assertEqual(sorted(self.store.kinds["stress"]), [start, start + 60, now - 36 * 3600])
+
+    def test_the_fetch_goes_on_past_minutes_without_a_value(self):
+        now = int(time.time()) // 60 * 60
+        sent, reached, got, finished = [], [], [], []
+        f = fetch.Fetcher(sent.append, lambda kind, samples, until: got.append(kind), lambda: finished.append(1),
+                          reached=lambda kind, until: reached.append((kind, until)))
+        f.start({k: now - 2 * 86400 for k in fetch.TYPES})
+        served = {0x13: [(now - 2 * 86400, b"\xff" * 600), (now - 2 * 86400 + 600 * 60, bytes([25]) * 10)]}
+        asked = []
+        for _ in range(100):
+            if finished:
+                break
+            p = sent[-1]
+            asked.append((p[1], fetch.parse_time(p[2:10])))
+            start, data = (served.get(p[1]) or [(0, b"")]).pop(0) if served.get(p[1]) else (0, b"")
+            f.on_control(b"\x10\x01\x01" + struct.pack("<I", len(data)) + fetch.time_bytes(start or now))
+            if data:
+                f.on_data(b"\x00" + data)
+                f.on_control(b"\x10\x02\x01" + struct.pack("<I", zlib.crc32(data)))
+            f.on_control(b"\x10\x03\x01")
+        stress = [t for c, t in asked if c == 0x13]
+        self.assertEqual(stress, [now - 2 * 86400, now - 2 * 86400 + 600 * 60, now - 2 * 86400 + 610 * 60])
+        self.assertEqual(reached[:2], [("stress", now - 2 * 86400 + 600 * 60), ("stress", now - 2 * 86400 + 610 * 60)])
+        self.assertEqual(got, ["stress"])
 
     def test_the_same_session_under_two_record_times_is_one_night(self):
         self.store.add("sleep", fetch.parse("sleep", 0, self.real(ts=1796627000)))
@@ -219,6 +324,149 @@ class Days(Base):
         dates = self.store.add("activity", fetch.parse("activity", start, minute_record(steps=5)))
         self.assertEqual(dates, set())
         self.assertIsNone(healthbuild.build_day(self.store, "2026-12-12"))
+
+
+class Workouts(Base):
+    def test_a_run_reads_as_gadgetbridge_reads_it(self):
+        self.assertEqual(fetch.parse("workout", RUN_START, RUN), [RUN_WORKOUT])
+
+    def test_a_strength_workout_with_its_track(self):
+        self.assertEqual(fetch.parse("workout", STRENGTH_START, STRENGTH), [STRENGTH_WORKOUT])
+        # heart rate: zero and 250 dropped, the last of each second, one every 5 s; sets with their kg (none: 0)
+        self.assertEqual(fetch.parse("workout_detail", STRENGTH_START, DETAIL), [STRENGTH_TRACK])
+        dates = self.store.add("workout", fetch.parse("workout", STRENGTH_START, STRENGTH))
+        dates |= self.store.add("workout_detail", fetch.parse("workout_detail", STRENGTH_START, DETAIL))
+        self.assertEqual(dates, {"2026-12-08"})
+        built = healthbuild.build(self.store, dates)["workouts"]
+        self.assertEqual(len(built), 1)
+        w = built[0]
+        self.assertEqual((w["start"], w["end"], w["date"], w["kind"]), (STRENGTH_START, STRENGTH_START + 1800, "2026-12-08", "strength_training"))
+        self.assertEqual((w["hr"], w["sets"]), (STRENGTH_TRACK["hr"], STRENGTH_TRACK["sets"]))
+        self.assertNotIn("t", w)
+        self.assertTrue(healthbuild.sane_workout(w, "2026-12-10"))
+        # the next summary is asked from its end
+        self.assertEqual(self.store.since["workout"], STRENGTH_START + 1800)
+
+    def test_what_cannot_be_read_is_passed_over(self):
+        self.assertEqual(fetch.parse("workout", RUN_START, b"\x00\x80\xff\xff"), [{"t": RUN_START, "broken": True}])
+        # no duration, a duration of 0, no time at all
+        for body in ("3a00", "3a020800", "1a020801"):
+            self.assertEqual(fetch.parse("workout", RUN_START, bytes.fromhex("0080" + body)), [{"t": RUN_START, "broken": True}], body)
+        self.store.since["workout"] = RUN_START - 3600
+        self.assertEqual(self.store.add("workout", fetch.parse("workout", RUN_START, b"\x00\x80\xff")), set())
+        self.assertEqual(self.store.kinds["workout"], {})
+        self.assertEqual(self.store.since["workout"], RUN_START + 60)
+        # heart rate before any time
+        self.assertEqual(fetch.parse("workout_detail", RUN_START, b"\x08\x03\x00\x00\x50"), [])
+
+    def test_a_workout_begun_and_ended_in_one_minute_moves_since_on(self):
+        w = {"t": RUN_START, "end": RUN_START + 40, "duration": 40}
+        self.assertEqual(fetch.next_since("workout", [w]), RUN_START + 100)
+        self.assertEqual(fetch.next_since("workout", [RUN_WORKOUT]), RUN_START + 2712)
+
+    def test_a_workout_still_going_is_fetched_again(self):
+        start = int(time.time()) - 600
+        self.store.since["workout"] = start - 86400
+        self.assertEqual(self.store.add("workout", fetch.parse("workout", start, RUN)), set())
+        self.assertEqual(self.store.kinds["workout"], {})
+        self.assertEqual(self.store.since["workout"], start - 86400)
+
+    def test_the_same_workout_twice_is_one(self):
+        self.store.add("workout", fetch.parse("workout", RUN_START, RUN))
+        dates = self.store.add("workout", fetch.parse("workout", RUN_START, RUN))
+        self.assertEqual(list(self.store.kinds["workout"]), [RUN_START])
+        self.assertEqual(len(healthbuild.build(self.store, dates)["workouts"]), 1)
+
+    def test_a_workout_late_on_the_day_the_clocks_go_back(self):
+        # 2026-10-25 23:30 (a 25 h day): midnight + 86 400 s would have put it on the 26th
+        start = int(datetime(2026, 10, 25, 23, 30).timestamp())
+        self.assertEqual(self.store.add("workout", fetch.parse("workout", start, RUN)), {"2026-10-25"})
+        w = healthbuild.build(self.store, {"2026-10-25"})["workouts"][0]
+        self.assertEqual((w["date"], w["start"]), ("2026-10-25", start))
+        self.assertEqual(healthbuild.build(self.store, {"2026-10-26"})["workouts"], [])
+
+    def test_the_fetch_asks_the_track_then_the_next_workout(self):
+        sent, got, finished, nothing = [], [], [], []
+        f = fetch.Fetcher(sent.append, lambda kind, samples, until: got.append((kind, samples)), lambda: finished.append(1),
+                          nothing=lambda kind, since: nothing.append((kind, since)))
+        f.start({k: RUN_START - 86400 for k in fetch.TYPES})
+        served = {0x05: (STRENGTH_START, STRENGTH), 0x06: (STRENGTH_START, DETAIL)}
+        asked = []
+        for _ in range(100):
+            if finished:
+                break
+            p = sent[-1]
+            self.assertEqual(p[0], 0x01)
+            code = p[1]
+            asked.append((code, fetch.parse_time(p[2:10])))
+            start, data = served.pop(code, (0, b""))
+            f.on_control(b"\x10\x01\x01" + struct.pack("<I", len(data)) + fetch.time_bytes(start or RUN_START))
+            if data:
+                self.assertEqual(sent[-1], b"\x02")
+                f.on_data(b"\x00" + data)
+                f.on_control(b"\x10\x02\x01" + struct.pack("<I", zlib.crc32(data)))
+            self.assertEqual(sent[-1], b"\x03\x09")
+            f.on_control(b"\x10\x03\x01")
+        self.assertTrue(finished)
+        self.assertEqual(asked[-3:], [(0x05, RUN_START - 86400), (0x06, STRENGTH_START), (0x05, STRENGTH_START + 1800)])
+        self.assertIn((0x26, RUN_START - 86400), asked)
+        self.assertEqual([k for k, _ in got], ["workout", "workout_detail"])
+        self.assertEqual(got[1][1], [STRENGTH_TRACK])
+        # a kind without data is told, with where it was asked from; the workout's later empty round is not
+        self.assertIn(("spo2", RUN_START - 86400), nothing)
+        self.assertNotIn("workout", [k for k, _ in nothing])
+
+    def test_no_workouts_still_get_a_since(self):
+        self.store.no_data("workout", RUN_START)
+        self.assertEqual(self.store.since["workout"], RUN_START)
+        self.store.no_data("workout", RUN_START + 3600)
+        self.assertEqual(self.store.since["workout"], RUN_START)
+
+
+class SleepSpo2(Base):
+    def night(self):
+        sums = (REAL["rem"], REAL["light"], REAL["deep"], REAL["awake"])
+        return self.store.add("sleep", fetch.parse("sleep", 0, sleep_record(1796627000, REAL["bed"], REAL["wake"], REAL["stages"], sums=sums)))
+
+    def test_the_readings_of_the_night(self):
+        samples = fetch.parse("spo2_sleep", 0, SPO2_SLEEP)
+        bed = REAL["bed"]
+        # 0xFF is no reading
+        self.assertEqual(samples, [{"t": bed + 3600, "v": 96}, {"t": bed + 3 * 3600, "v": 91}, {"t": bed + 5 * 3600 + 30, "v": 97}])
+        dates = self.night() | self.store.add("spo2_sleep", samples)
+        night = healthbuild.build(self.store, dates)["nights"][0]
+        self.assertEqual((night["spo2"], night["spo2Min"]), (95, 91))
+        self.assertEqual(night["spo2Samples"], [[60, 96], [180, 91], [301, 97]])
+        self.assertEqual(night["total"], 468)
+
+    def test_a_reading_before_midnight_rebuilds_the_night_after_it(self):
+        late = int(datetime(2026, 12, 6, 23, 30).timestamp())
+        self.assertEqual(self.store.add("spo2_sleep", [{"t": late, "v": 95}]), {"2026-12-06", "2026-12-07"})
+
+    def test_other_shapes_are_not_read(self):
+        self.assertEqual(fetch.parse("spo2_sleep", 0, SPO2_SLEEP[:-1]), [])
+        self.assertEqual(fetch.parse("spo2_sleep", 0, b"\x01" + SPO2_SLEEP[1:]), [])
+
+    def test_the_watchs_placeholders_are_no_readings(self):
+        # the real bytes: spo2 100, high 100 ×6, low 99 ×6, no signal in any window
+        self.assertEqual(len(REAL_SPO2_SLEEP), 91)
+        self.assertEqual(fetch.parse("spo2_sleep", 0, REAL_SPO2_SLEEP), [])
+        # readings that are all 100 make no SpO₂ of the night either
+        dates = self.night() | self.store.add("spo2_sleep", [{"t": REAL["bed"] + 600 * n, "v": 100} for n in range(1, 5)])
+        self.assertNotIn("spo2", healthbuild.build(self.store, dates)["nights"][0])
+
+    def test_the_placeholders_kept_before_are_dropped_on_load(self):
+        path = Path(self.folder.name) / "old.json"
+        path.write_text('{"kinds": {"spo2_sleep": {"1796602380": {"t": 1796602380, "v": 100}}, "pai": {}}, "since": {"spo2_sleep": 1796610000}}')
+        store = healthbuild.Store(path)
+        self.assertNotIn("spo2_sleep", store.kinds)
+        self.assertEqual(store.since["spo2_sleep"], 1796610000)
+        store.add("spo2_sleep", [{"t": 1796602380, "v": 95}])
+        store.save()
+        self.assertEqual(healthbuild.Store(path).kinds["spo2_sleep"], {1796602380: {"t": 1796602380, "v": 95}})
+
+    def test_no_readings_no_fields(self):
+        self.assertNotIn("spo2", healthbuild.build(self.store, self.night())["nights"][0])
 
 
 if __name__ == "__main__":

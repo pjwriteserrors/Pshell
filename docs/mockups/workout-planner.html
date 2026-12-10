@@ -1,0 +1,1316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health · workout planner – draft</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* devices */
+.dev .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.expanded { background: var(--surface-2); border-radius: 22px; padding: 6px 6px 12px; margin: 4px 0; }
+.expanded .li { padding-bottom: 6px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 8px 0; }
+.quick div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.quick span.i { width: 100%; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.fab { position: absolute; right: 18px; bottom: 90px; height: 56px; padding: 0 20px; border-radius: 20px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.fab .i { font-size: 22px; }
+
+/* vault */
+.vault-hero { display: flex; align-items: center; gap: 16px; }
+.vault-hero .lock { width: 64px; height: 64px; border-radius: 22px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 32px; }
+.vault-hero b { font-size: 18px; display: block; }
+.vault-hero span { font-size: 12.5px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; }
+.stats b { font-size: 20px; display: block; }
+.stats span { font-size: 11.5px; color: var(--muted); }
+
+/* server */
+.svc .t2 .bar { width: 70px; display: inline-block; vertical-align: middle; }
+.state { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; }
+.state.up { background: rgba(132,212,135,.14); color: var(--green); }
+.state.warn { background: rgba(255,198,113,.15); color: var(--amber); }
+.spark { height: 46px; margin-top: 10px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+.touch { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 12.5px; }
+.touch .i { font-size: 40px; color: var(--primary); }
+
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+.nav div { width: 70px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--surface-3); color: var(--muted); }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+
+/* health */
+.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.ring { background: var(--surface); border-radius: 24px; padding: 14px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ring svg { width: 70px; height: 70px; }
+.ring b { font-size: 16px; }
+.ring span { font-size: 11px; color: var(--muted); }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.quick .btn { height: 50px; border-radius: 18px; font-size: 14px; }
+.quick .btn.head { background: rgba(232,163,214,.16); color: var(--pink); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.facts div { background: var(--surface); border-radius: 18px; padding: 10px 12px; }
+.facts b { font-size: 17px; display: block; }
+.facts span { font-size: 11px; color: var(--muted); }
+.brk { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-size: 13.5px; }
+.brk .i { font-size: 19px; color: var(--muted); }
+.brk .tx { flex: 1; }
+.brk .tx span { display: block; font-size: 11.5px; color: var(--muted); }
+.brk .chip { background: var(--surface-3); }
+.note2 { display: flex; gap: 12px; align-items: center; background: rgba(132,177,255,.12); border-radius: 20px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px; }
+.note2 .i { font-size: 22px; color: var(--blue); }
+.note2 b { display: block; font-size: 14px; }
+.hyp { height: 92px; position: relative; margin: 10px 0 6px; }
+.hyp i { position: absolute; height: 16px; border-radius: 5px; font-style: normal; }
+.hyp .aw { top: 0; background: var(--amber); }
+.hyp .rem { top: 24px; background: var(--pink); }
+.hyp .li2 { top: 48px; background: var(--blue); opacity: .7; }
+.hyp .dp { top: 72px; background: #6a5acd; }
+.axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint); }
+.stg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.stg div { font-size: 11px; color: var(--muted); }
+.stg b { display: block; font-size: 15px; color: var(--fg); }
+.stg i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 4px; }
+.score { display: flex; align-items: baseline; gap: 10px; }
+.score b { font-size: 34px; letter-spacing: -1px; }
+.score span { font-size: 12.5px; color: var(--muted); }
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 70px; margin-top: 10px; }
+.bars i { flex: 1; border-radius: 5px 5px 2px 2px; background: var(--primary); opacity: .85; font-style: normal; }
+.bars i.lo { background: var(--surface-3); opacity: 1; }
+.bars i.hd { background: var(--pink); }
+.bars i.mk { position: relative; }
+.days { display: flex; gap: 5px; font-size: 9.5px; color: var(--faint); margin-top: 4px; }
+.days span { flex: 1; text-align: center; }
+.chart svg { display: block; width: 100%; height: 64px; margin-top: 8px; }
+.ctop { display: flex; align-items: baseline; gap: 8px; }
+.ctop b { font-size: 22px; }
+.ctop span { font-size: 12px; color: var(--muted); }
+.ctop .k { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.cmp { display: flex; align-items: center; gap: 10px; padding: 9px 4px; font-size: 13px; }
+.cmp + .cmp { border-top: 1px solid var(--line); }
+.cmp .k { flex: 1; color: var(--muted); }
+.cmp .a { width: 64px; text-align: right; color: var(--pink); font-weight: 700; }
+.cmp .b { width: 64px; text-align: right; }
+.cmph { display: flex; justify-content: flex-end; gap: 10px; font-size: 11px; color: var(--muted); padding: 0 4px 2px; }
+.cmph span { width: 64px; text-align: right; }
+.find { background: var(--surface); border-radius: 22px; padding: 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+.find .i { font-size: 22px; color: var(--primary); margin-top: 2px; }
+.find .tx { flex: 1; font-size: 13px; color: var(--muted); }
+.find .tx b { display: block; font-size: 14.5px; color: var(--fg); margin-bottom: 3px; }
+.find .bar { margin-top: 8px; }
+.watch { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; }
+.watch .face { width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle, #2b2b2b 55%, #111 56%); border: 3px solid var(--surface-3); display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+.watch .tx { flex: 1; }
+.watch .tx b { font-size: 16px; display: block; }
+.watch .tx span { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+.wbtn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.wbtn div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.wbtn .i { width: 100%; height: 48px; border-radius: 16px; background: var(--surface); display: grid; place-items: center; font-size: 21px; color: var(--fg); }
+.alarm { display: flex; align-items: center; gap: 12px; padding: 10px 8px; }
+.alarm .tx { flex: 1; }
+.alarm b { font-size: 24px; font-weight: 600; letter-spacing: -.5px; }
+.alarm .tx span { display: block; font-size: 12px; color: var(--muted); }
+.alarm.off b { color: var(--muted); }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--faint); }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 22px; background: var(--on-primary); }
+.lvl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0 14px; }
+.lvl span { height: 44px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 16px; font-weight: 700; color: var(--muted); }
+.lvl span.on { background: rgba(232,163,214,.2); color: var(--pink); }
+.sl { font-size: 12px; font-weight: 600; color: var(--muted); margin: 4px 2px 8px; }
+.opt { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.chip.pk { background: rgba(232,163,214,.18); color: var(--pink); font-weight: 600; }
+.snap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.snap div { background: var(--surface-2); border-radius: 14px; padding: 8px 8px; font-size: 10.5px; color: var(--muted); }
+.snap b { display: block; font-size: 13.5px; color: var(--fg); }
+.wd { display: flex; gap: 5px; margin: 10px 0 14px; }
+.wd span { flex: 1; height: 38px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 12.5px; color: var(--muted); }
+.wd span.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.bigtime { text-align: center; font-size: 54px; font-weight: 300; letter-spacing: -2px; margin: 4px 0; }
+.w .ringrow { display: flex; gap: 12px; margin-top: 8px; align-items: center; }
+.w .ringrow svg { width: 52px; height: 52px; }
+.w .ringrow b { font-size: 16px; display: block; }
+.w .ringrow span { font-size: 11px; color: var(--muted); }
+.w .glass { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 12px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 19px; }
+
+/* six tabs */
+.nav.six div { width: 58px; font-size: 10.5px; }
+.nav.six .pill { width: 48px; }
+/* train */
+.today-w { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.today-w .k { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.today-w h3 { font-size: 22px; letter-spacing: -.4px; margin: 6px 0 2px; }
+.today-w .s { font-size: 13px; color: var(--muted); }
+.today-w .ex { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 14px; }
+.today-w .row2 { display: flex; gap: 8px; }
+.today-w .row2 .btn { flex: 1; height: 46px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 12px; }
+.week div { background: var(--surface); border-radius: 14px; padding: 8px 0 7px; text-align: center; font-size: 11px; color: var(--muted); }
+.week div b { display: block; font-size: 12.5px; color: var(--fg); margin-top: 3px; font-weight: 600; }
+.week div.done { background: rgba(132,212,135,.13); }
+.week div.done b { color: var(--green); }
+.week div.now { background: var(--primary-soft); }
+.week div.now b { color: var(--primary); }
+.week div.rest b { color: var(--faint); font-weight: 400; }
+.streak { display: flex; gap: 10px; margin-bottom: 12px; }
+.streak div { flex: 1; background: var(--surface); border-radius: 18px; padding: 11px 12px; font-size: 11.5px; color: var(--muted); }
+.streak b { display: block; font-size: 18px; color: var(--fg); margin-bottom: 1px; }
+.chg { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 13px; }
+.chg + .chg { border-top: 1px solid var(--line); }
+.chg .i { font-size: 18px; color: var(--amber); }
+.chg .t { flex: 1; line-height: 1.35; }
+.chg .t span { display: block; font-size: 11.5px; color: var(--muted); }
+.chg .u { font-size: 12.5px; color: var(--primary); font-weight: 600; }
+/* feedback */
+.fb { display: flex; flex-wrap: wrap; gap: 7px; margin: 4px 0 14px; }
+.fb span { height: 34px; padding: 0 12px; border-radius: 999px; background: var(--surface-2); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.fb span .i { font-size: 16px; color: var(--muted); }
+.fb span.on { background: rgba(255,198,113,.16); color: var(--amber); }
+.fb span.on .i { color: var(--amber); }
+.musc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.musc span { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.musc span.on { background: rgba(255,122,122,.15); color: var(--red); }
+.res { background: var(--surface-2); border-radius: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.45; margin-bottom: 14px; }
+.res b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.when2 { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+.when2 span { flex: 1; text-align: center; font-size: 13px; padding: 8px 0; border-radius: 999px; color: var(--muted); }
+.when2 span.on { background: var(--surface-3); color: var(--fg); font-weight: 600; }
+/* session */
+.ses { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; padding: 40px 20px 24px; }
+.ses .top3 { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.ses .top3 .sp { flex: 1; }
+.ses .top3 .hr { color: var(--red); display: flex; align-items: center; gap: 4px; font-weight: 600; }
+.ses .prog { display: flex; gap: 4px; margin: 14px 0 22px; }
+.ses .prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
+.ses .prog i.d { background: var(--green); }
+.ses .prog i.n { background: var(--primary); }
+.ses .ex-n { font-size: 13px; color: var(--muted); }
+.ses h2 { font-size: 28px; letter-spacing: -.6px; margin: 4px 0 4px; }
+.ses .ex-s { font-size: 14px; color: var(--muted); }
+.ses .restc { margin: 26px auto 18px; width: 180px; height: 180px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+	background: conic-gradient(var(--primary) 0 62%, var(--surface-3) 62% 100%); position: relative; }
+.ses .restc::before { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--bg); }
+.ses .restc div { position: relative; }
+.ses .restc b { font-size: 44px; font-weight: 300; letter-spacing: -1.5px; display: block; }
+.ses .restc span { font-size: 12px; color: var(--muted); }
+.sets { background: var(--surface); border-radius: 20px; padding: 6px; }
+.setr { display: grid; grid-template-columns: 40px 1fr 1fr 34px; align-items: center; padding: 8px 10px; font-size: 14px; }
+.setr .n { color: var(--muted); font-size: 12.5px; }
+.setr .v { font-weight: 600; }
+.setr .v span { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 3px; }
+.setr .ok { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: var(--surface-3); color: var(--faint); }
+.setr.done .ok { background: rgba(132,212,135,.18); color: var(--green); }
+.setr.cur { background: var(--surface-2); border-radius: 14px; }
+.ses .bot { margin-top: auto; display: flex; gap: 10px; }
+.ses .bot .btn { height: 54px; }
+/* progress */
+.pr { display: flex; gap: 12px; align-items: center; background: linear-gradient(135deg, rgba(255,198,113,.18), rgba(255,153,113,.1)); border-radius: 22px; padding: 14px 16px; margin-bottom: 12px; }
+.pr .i { font-size: 30px; color: var(--amber); }
+.pr b { font-size: 15px; display: block; }
+.pr span { font-size: 12.5px; color: var(--muted); }
+.nums { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.nums div { background: var(--surface); border-radius: 18px; padding: 11px 12px; font-size: 11.5px; color: var(--muted); }
+.nums b { display: block; font-size: 17px; color: var(--green); margin-bottom: 1px; }
+.bodymap { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 22px; padding: 12px 14px; margin-bottom: 12px; }
+.fig { width: 74px; height: 150px; position: relative; flex: none; }
+.fig i { position: absolute; border-radius: 10px; display: block; font-style: normal; }
+.lvls { flex: 1; }
+.lv3 { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.lv3 .nm { width: 62px; color: var(--muted); }
+.lv3 .tr { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.lv3 .tr i { display: block; height: 100%; border-radius: 3px; }
+.lv3 b { width: 34px; text-align: right; font-size: 11.5px; }
+.spark { height: 64px; display: flex; align-items: flex-end; gap: 5px; padding: 0 4px; }
+.spark i { flex: 1; background: var(--primary-soft); border-radius: 5px 5px 2px 2px; }
+.spark i.last { background: var(--primary); }
+/* profile */
+.pf { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.pf div { background: var(--surface); border-radius: 16px; padding: 9px 11px; font-size: 11px; color: var(--muted); }
+.pf b { display: block; font-size: 15px; color: var(--fg); margin-top: 1px; }
+.eq { display: flex; flex-wrap: wrap; gap: 6px; }
+.eq span { font-size: 12.5px; height: 30px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.eq span.on { background: var(--primary-soft); color: var(--primary); }
+.eq span .i { font-size: 15px; }
+.kv2 { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; font-size: 13.5px; }
+.kv2 + .kv2 { border-top: 1px solid var(--line); }
+.kv2 span { color: var(--muted); }
+/* review */
+.rv h3 { font-size: 22px; letter-spacing: -.4px; margin: 4px 0 2px; }
+.rv .s { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+.why { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+/* pc coach */
+.desk { width: 960px; height: 540px; border-radius: 14px; background: var(--bg); overflow: hidden; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; display: grid; grid-template-columns: 1.3fr 1fr; }
+.coach-l { padding: 40px 44px; display: flex; flex-direction: column; }
+.coach-l .ex-n { font-size: 15px; color: var(--muted); }
+.coach-l h2 { font-size: 52px; letter-spacing: -1.5px; margin: 6px 0 6px; }
+.coach-l .ex-s { font-size: 20px; color: var(--muted); }
+.coach-l .next { margin-top: auto; font-size: 14px; color: var(--muted); }
+.coach-l .next b { color: var(--fg); }
+.coach-l .music { display: flex; align-items: center; gap: 12px; margin-top: 16px; background: var(--surface); border-radius: 18px; padding: 12px 14px; font-size: 13.5px; }
+.coach-l .music .art { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--pink), var(--primary)); }
+.coach-r { background: var(--surface); display: grid; place-items: center; position: relative; }
+.coach-r .big { width: 280px; height: 280px; border-radius: 50%; display: grid; place-items: center; text-align: center; background: conic-gradient(var(--primary) 0 62%, var(--surface-3) 62% 100%); position: relative; }
+.coach-r .big::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--surface); }
+.coach-r .big div { position: relative; }
+.coach-r .big b { font-size: 84px; font-weight: 200; letter-spacing: -3px; display: block; }
+.coach-r .big span { font-size: 16px; color: var(--muted); }
+.coach-r .hr { position: absolute; top: 24px; right: 28px; font-size: 20px; color: var(--red); display: flex; gap: 6px; align-items: center; font-weight: 600; }
+.coach-r .setn { position: absolute; bottom: 28px; font-size: 16px; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 34px; }
+.res.dec { position: relative; }
+.res .dk { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; margin-bottom: 6px; }
+.res .dk.chg2 { background: rgba(255,198,113,.18); color: var(--amber); }
+.res .dk.same { background: rgba(132,212,135,.16); color: var(--green); }
+.keep { text-align: center; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0 2px; }
+.tl { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, rgba(255,153,113,.16), rgba(197,139,255,.12)); border-radius: 24px; padding: 14px; margin-bottom: 10px; }
+.tl .ring { width: 86px; height: 86px; border-radius: 50%; flex: none; display: grid; place-items: center; text-align: center;
+	background: radial-gradient(var(--bg) 60%, transparent 61%), conic-gradient(from -90deg, var(--primary), #c58bff, var(--primary)); box-shadow: 0 0 24px rgba(255,153,113,.35); }
+.tl .ring b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+.tl .ring span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.tl .rank { font-size: 17px; font-weight: 700; }
+.tl .xp { font-size: 12.5px; color: var(--muted); margin: 2px 0 8px; }
+.tl .unl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #c58bff; background: rgba(197,139,255,.14); border-radius: 999px; padding: 5px 6px 5px 10px; }
+.tl .unl span { background: #c58bff; color: #1a0f22; border-radius: 999px; padding: 2px 9px; }
+.anatw { display: flex; align-items: flex-end; gap: 4px; background: var(--surface); border-radius: 22px; padding: 10px 12px; margin-bottom: 10px; position: relative; }
+.anat { width: 92px; height: 190px; }
+.anatw .leg { margin-left: auto; display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--muted); align-self: center; }
+.anatw .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.mbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mb { text-align: center; font-size: 10.5px; color: var(--muted); position: relative; }
+.mb .hex { width: 46px; height: 50px; margin: 0 auto 3px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); display: grid; place-items: center; }
+.mb .hex b { font-size: 18px; font-weight: 800; color: #1a1210; }
+.mb.t-gold .hex { background: linear-gradient(160deg, #ffe39a, #e0a03c); }
+.mb.t-silver .hex { background: linear-gradient(160deg, #eef0f4, #9aa3b0); }
+.mb.t-bronze .hex { background: linear-gradient(160deg, #f0b98a, #a8643a); }
+.mb em { position: absolute; top: 0; right: 8px; font-style: normal; color: var(--red); font-weight: 700; font-size: 12px; }
+.month { background: var(--surface); border-radius: 20px; padding: 12px 14px; margin-bottom: 4px; }
+.month .mh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 14px; }
+.month .mh span { font-size: 11.5px; color: var(--green); }
+.month .days { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+.month .days i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); }
+.month .days i.x { background: var(--primary); }
+.month .days i.r { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.photo { height: 170px; border-radius: 20px; background: radial-gradient(circle at 40% 45%, #c98d4a 0 18%, #e7d6a6 19% 30%, #6c8f3d 31% 36%, transparent 37%), radial-gradient(circle at 50% 50%, #f2efe9 0 46%, #2b2420 47%); display: grid; place-items: end start; padding: 10px; margin-bottom: 12px; }
+.photo span { font-size: 10px; color: rgba(255,255,255,.5); }
+.est b { font-size: 17px; display: block; }
+.est span { font-size: 12.5px; color: var(--muted); }
+.photo.sm { height: 120px; }
+.fin { background: var(--surface-2); border-radius: 16px; padding: 11px 14px; font-size: 14px; }
+.fin span { display: block; font-size: 11px; color: var(--faint); margin-top: 3px; }
+.ai { background: var(--surface); border-radius: 20px; padding: 12px 14px; margin-top: 10px; }
+.aih { font-size: 12px; color: #c58bff; display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 6px; }
+.ing { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; }
+.ing b { font-weight: 600; }
+.tot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; display: flex; align-items: baseline; gap: 10px; }
+.tot b { font-size: 18px; } .tot span { font-size: 12px; color: var(--muted); }
+.kcal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.kcal div { background: var(--surface); border-radius: 16px; padding: 9px 11px; }
+.kcal b { display: block; font-size: 18px; } .kcal span { font-size: 10.5px; color: var(--muted); }
+.fd { display: flex; align-items: center; gap: 12px; padding: 8px 8px; }
+.fd + .fd { border-top: 1px solid var(--line); }
+.fd .th { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--surface-2); font-size: 19px; color: var(--muted); }
+.fd .th.p1 { background: radial-gradient(circle at 45% 45%, #c98d4a 0 26%, #6c8f3d 27% 34%, #efe6d2 35%); }
+.fd .th.p2 { background: radial-gradient(circle at 50% 50%, #e8c9a0 0 30%, #d9553b 31% 40%, #efe6d2 41%); }
+.fd .th.p3 { background: radial-gradient(circle at 50% 50%, #d9c39c 0 30%, #7b3f8c 31% 38%, #efe6d2 39%); }
+.fd .th.p4 { background: linear-gradient(180deg, #e9dcc9, #b9a37f); }
+.fd .tx { flex: 1; min-width: 0; } .fd .t1 { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fd .t2 { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.fd .eat { font-size: 12.5px; font-weight: 600; color: var(--primary); background: var(--primary-soft); border-radius: 999px; padding: 6px 12px; }
+.fd .amt { font-size: 13px; font-weight: 600; background: var(--surface-2); border-radius: 10px; padding: 6px 10px; }
+.fd.add .t1 { color: var(--muted); font-weight: 400; }
+.tot2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.tot2 div { background: var(--surface); border-radius: 16px; padding: 9px 11px; }
+.tot2 b { display: block; font-size: 17px; } .tot2 span { font-size: 10.5px; color: var(--muted); }
+.queue { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--amber); background: rgba(255,198,113,.12); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; }
+.nut .nr { display: grid; grid-template-columns: 82px 1fr 70px; gap: 8px; align-items: center; padding: 6px 10px; font-size: 12.5px; }
+.nut .nr span:first-child { color: var(--muted); }
+.nut .nr .tr { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.nut .nr .tr i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+.nut .nr b { text-align: right; font-size: 12.5px; }
+.ate { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, rgba(132,212,135,.18), rgba(132,212,135,.06)); border-radius: 20px; padding: 12px 14px; margin-bottom: 12px; }
+.ate > .i { width: 44px; height: 44px; border-radius: 14px; background: var(--green); color: #0f1a10; display: grid; place-items: center; font-size: 22px; flex: none; }
+.ate b { display: block; font-size: 15.5px; } .ate span { font-size: 11.5px; color: var(--muted); }
+.th2 { padding-bottom: 6px; } .th2 .iconbtn { width: 34px; height: 34px; font-size: 17px; }
+.subnav { display: flex; gap: 4px; background: var(--surface); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
+.subnav span { flex: 1; text-align: center; font-size: 12.5px; padding: 7px 0; border-radius: 999px; color: var(--muted); }
+.subnav span.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.fq { display: flex; gap: 6px; margin-bottom: 10px; }
+.fq span { flex: 1; height: 38px; border-radius: 14px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; }
+.fq .i { font-size: 17px; color: var(--green); }
+.portion { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; margin: 12px 0 4px; }
+.portion span { flex: 1; text-align: center; font-size: 13px; padding: 8px 0; border-radius: 999px; color: var(--muted); }
+.portion span.on { background: var(--surface-3); color: var(--fg); font-weight: 600; }
+.lad { display: flex; align-items: center; gap: 12px; padding: 10px 10px; border-radius: 14px; font-size: 14px; }
+.lad .lvn { width: 30px; height: 30px; border-radius: 10px; background: var(--surface-3); display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.lad .tx { flex: 1; }
+.lad .tx span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.lad .i { font-size: 19px; color: var(--faint); }
+.lad.on { background: var(--primary-soft); }
+.lad.on .lvn { background: var(--primary); color: var(--on-primary); }
+.lad.on .i { color: var(--primary); }
+.lad.lock .tx { color: var(--faint); }
+.wcoach { width: 210px; height: 210px; border-radius: 50%; background: #000; box-shadow: 0 20px 50px rgba(0,0,0,.6), inset 0 0 0 6px #2a2522; display: grid; place-items: center; text-align: center; color: var(--fg); }
+.wcoach .in { width: 180px; }
+.wcoach .hr { color: var(--red); font-size: 13px; font-weight: 600; }
+.wcoach b { display: block; font-size: 40px; font-weight: 300; letter-spacing: -1px; }
+.wcoach .ex { font-size: 12px; color: var(--muted); }
+.wcoach .btn { height: 34px; font-size: 12.5px; margin-top: 8px; padding: 0 14px; }
+
+/* ── collection cards ── */
+:root { --c-common: #b8b0a8; --c-uncommon: #84D487; --c-rare: #86B1FF; --c-epic: #c58bff; --c-legendary: #FFC671; --c-mythic: #ff6fb5; }
+.tcard { --c: var(--c-common); width: 150px; height: 214px; border-radius: 16px; position: relative; overflow: hidden; flex: none;
+	background: linear-gradient(160deg, #2a2420, #15110f); box-shadow: 0 0 0 2px var(--c), 0 10px 30px rgba(0,0,0,.5); }
+.tcard .art { position: absolute; left: 10px; right: 10px; top: 28px; height: 96px; border-radius: 10px;
+	background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%), #1d1815; display: grid; place-items: center; }
+.tcard .art .pose { width: 88%; height: 88%; }
+.tcard .rar { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--c); font-weight: 700; }
+.tcard .nm { position: absolute; left: 10px; right: 10px; top: 132px; font-size: 14px; font-weight: 700; line-height: 1.15; }
+.tcard .sub { position: absolute; left: 10px; right: 10px; top: 168px; font-size: 10.5px; color: var(--muted); }
+.tcard .frame { position: absolute; left: 10px; bottom: 8px; font-size: 9.5px; color: var(--faint); }
+.tcard.uncommon { --c: var(--c-uncommon); } .tcard.rare { --c: var(--c-rare); } .tcard.epic { --c: var(--c-epic); }
+.tcard.legendary { --c: var(--c-legendary); } .tcard.mythic { --c: var(--c-mythic); }
+/* holo shimmer: rare and up */
+.tcard.rare::after, .tcard.epic::after, .tcard.legendary::after, .tcard.mythic::after { content: ""; position: absolute; inset: -40%;
+	background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.22) 45%, color-mix(in srgb, var(--c) 40%, transparent) 50%, rgba(255,255,255,.18) 55%, transparent 65%);
+	animation: holo 3.2s ease-in-out infinite; mix-blend-mode: screen; pointer-events: none; }
+.tcard.legendary::after, .tcard.mythic::after { animation-duration: 2.2s; }
+@keyframes holo { 0% { transform: translateX(-35%) translateY(-10%); } 100% { transform: translateX(35%) translateY(10%); } }
+.tcard.epic, .tcard.legendary, .tcard.mythic { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 40%, transparent); } 50% { box-shadow: 0 0 0 2px var(--c), 0 0 38px color-mix(in srgb, var(--c) 75%, transparent); } }
+.tcard.mythic { background: linear-gradient(160deg, #3a1630, #120a10); }
+.tcard.foil .nm::after { content: " ✦"; color: var(--c); }
+.tcard.locked { box-shadow: 0 0 0 1px var(--line); background: var(--surface); }
+.tcard.locked > * { opacity: .25; filter: grayscale(1); }
+.tcard.locked::before { content: "🔒"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; opacity: .6; z-index: 2; }
+.cards-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+/* reveal */
+.reveal { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c-legendary) 38%, transparent), #0a0807 62%); display: flex; flex-direction: column; align-items: center; padding: 70px 24px 30px; overflow: hidden; }
+.reveal .rays { position: absolute; left: 50%; top: 42%; width: 760px; height: 760px; margin: -380px 0 0 -380px;
+	background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c-legendary) 22%, transparent) 0 6deg, transparent 6deg 18deg); animation: spin 18s linear infinite; opacity: .7; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.reveal .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--c-legendary); box-shadow: 0 0 10px var(--c-legendary); animation: rise 2.6s ease-out infinite; }
+@keyframes rise { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-260px) scale(.3); opacity: 0; } }
+.reveal .kick { position: relative; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--c-legendary); font-weight: 700; margin-bottom: 16px; }
+.reveal .flip { position: relative; perspective: 900px; }
+.reveal .flip .tcard { width: 200px; height: 286px; animation: flipin 1.4s cubic-bezier(.2,.8,.2,1) both, pulse 2.4s ease-in-out 1.4s infinite; }
+.reveal .flip .tcard .art { height: 130px; top: 34px; }
+.reveal .flip .tcard .nm { top: 176px; font-size: 18px; } .reveal .flip .tcard .sub { top: 222px; font-size: 12px; }
+@keyframes flipin { 0% { transform: rotateY(180deg) scale(.6); filter: brightness(3); } 60% { transform: rotateY(-12deg) scale(1.06); filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1); filter: none; } }
+.reveal .t2r { position: relative; margin-top: 22px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.reveal .t2r b { color: var(--fg); }
+.reveal .bt { position: relative; margin-top: auto; width: 100%; display: flex; gap: 10px; }
+.reveal .bt .btn { flex: 1; height: 52px; }
+/* album */
+.album-h { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.album-h .big { font-size: 30px; font-weight: 700; letter-spacing: -1px; }
+.album-h .big span { font-size: 14px; color: var(--muted); font-weight: 400; }
+.rrings { display: flex; gap: 6px; margin-bottom: 12px; }
+.rrings div { flex: 1; text-align: center; font-size: 10px; color: var(--muted); }
+.rrings b { display: block; width: 36px; height: 36px; margin: 0 auto 3px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; color: var(--fg);
+	background: radial-gradient(var(--surface) 58%, transparent 60%), conic-gradient(var(--rc) var(--p), var(--surface-3) 0); }
+.agrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.agrid .tcard { width: auto; height: 104px; border-radius: 10px; }
+.agrid .tcard .rar, .agrid .tcard .sub, .agrid .tcard .frame { display: none; }
+.agrid .tcard .art { top: 7px; left: 6px; right: 6px; height: 54px; border-radius: 7px; }
+.agrid .tcard .nm { top: 66px; left: 6px; right: 6px; font-size: 9.5px; }
+.setbar { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 16px; padding: 10px 12px; font-size: 12.5px; margin: 0 0 10px; }
+.setbar .tr { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.setbar .tr i { display: block; height: 100%; width: 80%; background: var(--c-rare); }
+/* workouts */
+.wo { display: flex; align-items: center; gap: 12px; padding: 10px 10px; }
+.wo + .wo { border-top: 1px solid var(--line); }
+.wo .ic { width: 40px; height: 40px; border-radius: 13px; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; }
+.wo .tx { flex: 1; } .wo .t1 { font-size: 14.5px; font-weight: 600; } .wo .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.wo .src { font-size: 10.5px; color: var(--faint); }
+.zones { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0 4px; }
+.zones i { display: block; height: 100%; }
+.zl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+.hrline { height: 70px; position: relative; margin: 6px 0; }
+.hrline svg { width: 100%; height: 100%; }
+.stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.stat3 div { background: var(--surface); border-radius: 16px; padding: 9px 11px; font-size: 11px; color: var(--muted); }
+.stat3 b { display: block; font-size: 16px; color: var(--fg); margin-top: 1px; }
+/* settings */
+.tg { display: flex; align-items: center; gap: 12px; padding: 10px 10px; font-size: 14px; }
+.tg + .tg { border-top: 1px solid var(--line); }
+.tg .tx { flex: 1; } .tg .tx span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.tg .i { font-size: 19px; color: var(--muted); }
+
+.pmode .pscr{display:none}
+.pmode .pscr.cur{display:block}
+.pmode .row{justify-content:center;margin:0;gap:0}
+.pmode .stack{display:flex;flex-direction:column;align-items:center}
+.pbar{display:flex;gap:6px;flex-wrap:wrap;margin:-10px 0 22px}
+.pbar button{background:#2a2522;color:#d8d0c8;border:1px solid #3a332f;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
+.pbar button.on{background:#d8d0c8;color:#1d1a18}
+.pbar .gap{width:14px}
+.pmode .phone *{cursor:default}
+.pmode .phone .hot{cursor:pointer}
+.ptoast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#eee5dc;color:#1d1a18;padding:10px 18px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+.ptoast.show{opacity:1}
+.pmode .fb.nosore + * .chip, .pmode .musc.hide{display:none}
+</style>
+</head>
+<body data-palette="wall">
+
+<div class="top">
+	<h1>Health · workout planner</h1>
+	<span style="font-size:13px;color:#8d847d">Approved · click-through</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+
+<div class="stack">
+<div class="row">
+<div>
+<div class="cap">Train · today, food one tap away, what the plan changed (only past a threshold)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>7:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span class="on">Plan</span><span>Food</span><span>Progress</span><span>Album</span></div>
+		<div class="today-w">
+			<div class="k"><i class="i" data-i="calendar_today"></i>Today · Wednesday</div>
+			<h3>Legs and core</h3>
+			<div class="s">5 exercises · about 35 min · dumbbells, bench</div>
+			<div class="ex"><span class="chip">Goblet squat</span><span class="chip">Romanian deadlift</span><span class="chip">Lunges</span><span class="chip">+2</span></div>
+			<div class="row2"><span class="btn tonal"><i class="i" data-i="emoticon_outline"></i>How I feel</span><span class="btn primary"><i class="i" data-i="play"></i>Start</span></div>
+		</div>
+		<div class="ate"><i class="i" data-i="silverware_fork_knife"></i><div><b>Ate something</b><span>Photo, words, scan or a usual meal · 1 640 of 2 600 kcal today</span></div></div>
+		<div class="week">
+			<div class="done">Mo<b>Push</b></div><div class="rest">Tu<b>Rest</b></div><div class="now">We<b>Legs</b></div><div>Th<b>Pull</b></div><div class="rest">Fr<b>Rest</b></div><div>Sa<b>Full</b></div><div class="rest">Su<b>Rest</b></div>
+		</div>
+		<div class="label">The plan changed</div>
+		<div class="card tight">
+			<div class="chg"><i class="i" data-i="swap_horizontal"></i><div class="t">From now on Wednesdays: goblet squat instead of back squat<span>Knee felt bad twice</span></div><span class="u">Undo</span></div>
+			<div class="chg"><i class="i" data-i="silverware_fork_knife"></i><div class="t">Volume −10 % for 2 weeks<span>Under 1 800 kcal for 6 days in a row</span></div><span class="u">Undo</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">How I feel · it decides itself whether to change (muscles only after Sore)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>7:41</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body"><div class="head"><h2>Train</h2></div></div>
+	<div class="dim" style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>How do you feel?</h3>
+		<div class="meta">Sleep 5 h 10 · HRV 38 (low) · resting HR 61, from the watch</div>
+		<div class="fb" style="margin-top:12px">
+			<span class="on"><i class="i" data-i="arm_flex_outline"></i>Sore</span>
+			<span class="on"><i class="i" data-i="battery_low"></i>Tired</span>
+			<span><i class="i" data-i="head_alert_outline"></i>Headache</span>
+			<span><i class="i" data-i="sleep_off"></i>Slept badly</span>
+			<span><i class="i" data-i="weather_lightning"></i>Stressed</span>
+			<span><i class="i" data-i="emoticon_sick_outline"></i>Ill</span>
+			<span><i class="i" data-i="bone"></i>Joint pain</span>
+			<span><i class="i" data-i="timer_sand"></i>Little time</span>
+			<span><i class="i" data-i="emoticon_neutral_outline"></i>No drive</span>
+			<span><i class="i" data-i="emoticon_happy_outline"></i>Great</span>
+		</div>
+		<div class="musc"><span class="on">Legs</span><span class="on">Glutes</span><span>Back</span><span>Chest</span><span>Shoulders</span><span>Arms</span><span>Core</span></div>
+		<div class="res dec"><span class="dk chg2">Plan changed</span><b>Upper body today, legs on Thursday</b>Legs sore for the third session in a row and HRV is low. Pull day from Thursday, 3 sets, 25 min.</div>
+		<div class="keep">Keep my plan anyway</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Workout · set logging, rest countdown, heart rate from the watch</div>
+<div class="phone"><div class="screen">
+	<div class="ses">
+		<div class="top3"><i class="i" data-i="close" style="font-size:22px;color:var(--fg)"></i><span>18:24</span><span class="sp"></span><span class="hr"><i class="i" data-i="heart_pulse"></i>128</span><span class="chip"><i class="i" data-i="monitor"></i>On the PC</span></div>
+		<div class="prog"><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div>
+		<div class="ex-n">Exercise 2 of 5</div>
+		<h2>Romanian deadlift</h2>
+		<div class="ex-s">4 × 10 · 2 × 16 kg</div>
+		<div class="restc"><div><b>0:52</b><span>Rest · next set 3</span></div></div>
+		<div class="sets">
+			<div class="setr done"><span class="n">Set 1</span><span class="v">10<span>reps</span></span><span class="v">16<span>kg</span></span><span class="ok"><i class="i" data-i="check"></i></span></div>
+			<div class="setr done"><span class="n">Set 2</span><span class="v">10<span>reps</span></span><span class="v">16<span>kg</span></span><span class="ok"><i class="i" data-i="check"></i></span></div>
+			<div class="setr cur"><span class="n">Set 3</span><span class="v">10<span>reps</span></span><span class="v">16<span>kg</span></span><span class="ok"><i class="i" data-i="check"></i></span></div>
+		</div>
+		<div class="bot"><span class="btn tonal" style="flex:1">+30 s</span><span class="btn primary" style="flex:2"><i class="i" data-i="skip_next"></i>Set done</span></div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Progress · total level, body by this week's volume, muscle levels, unlocks</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:10</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span>Plan</span><span>Food</span><span class="on">Progress</span><span>Album</span></div>
+		<div class="tl">
+			<div class="ring"><div><b>24</b><span>Level</span></div></div>
+			<div class="tlx"><div class="rank">Iron Athlete II</div><div class="xp">+340 points this week</div>
+				<div class="unl"><i class="i" data-i="cards_outline"></i>3 unlocks ready<span>Open</span></div></div>
+		</div>
+		<div class="anatw"><svg viewBox="0 0 80 166" class="anat"><ellipse cx="40" cy="12" rx="8.5" ry="10" fill="var(--surface-2)"/><rect x="35" y="20" width="10" height="7" rx="3" fill="var(--surface-2)"/><path d="M22 30 Q40 24 58 30 L56 84 Q40 92 24 84 Z" fill="var(--surface-2)"/><path d="M24 84 Q40 92 56 84 L54 160 L44 160 L41 100 L39 100 L36 160 L26 160 Z" fill="var(--surface-2)"/><path d="M16 32 L10 96 L16 97 L24 44 Z" fill="var(--surface-2)"/><path d="M64 32 L70 96 L64 97 L56 44 Z" fill="var(--surface-2)"/><path d="M33 27 L40 30 L47 27 L44 24 L36 24 Z" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="22" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><ellipse cx="58" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><path d="M27 33 Q33 30 39.3 33 L39.3 47 Q32 50 27 45 Z" fill="color-mix(in srgb, var(--primary) 92%, var(--surface-3))"/><path d="M53 33 Q47 30 40.7 33 L40.7 47 Q48 50 53 45 Z" fill="color-mix(in srgb, var(--primary) 92%, var(--surface-3))"/><ellipse cx="18" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="62" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="14" cy="77" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="66" cy="77" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><rect x="34.2" y="51" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><rect x="40.4" y="51" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><rect x="34.2" y="58.5" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><rect x="40.4" y="58.5" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><rect x="34.2" y="66" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><rect x="40.4" y="66" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><path d="M28 52 L33 54 L33 76 L29 74 Z" fill="color-mix(in srgb, var(--primary) 55%, var(--surface-3))"/><path d="M52 52 L47 54 L47 76 L51 74 Z" fill="color-mix(in srgb, var(--primary) 55%, var(--surface-3))"/><ellipse cx="32.5" cy="108" rx="6" ry="17" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="47.5" cy="108" rx="6" ry="17" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="38" cy="100" rx="1.8" ry="8" fill="var(--surface-3)"/><ellipse cx="42" cy="100" rx="1.8" ry="8" fill="var(--surface-3)"/><ellipse cx="31" cy="143" rx="3.6" ry="12" fill="var(--surface-3)"/><ellipse cx="49" cy="143" rx="3.6" ry="12" fill="var(--surface-3)"/></svg><svg viewBox="0 0 80 166" class="anat"><ellipse cx="40" cy="12" rx="8.5" ry="10" fill="var(--surface-2)"/><rect x="35" y="20" width="10" height="7" rx="3" fill="var(--surface-2)"/><path d="M22 30 Q40 24 58 30 L56 84 Q40 92 24 84 Z" fill="var(--surface-2)"/><path d="M24 84 Q40 92 56 84 L54 160 L44 160 L41 100 L39 100 L36 160 L26 160 Z" fill="var(--surface-2)"/><path d="M16 32 L10 96 L16 97 L24 44 Z" fill="var(--surface-2)"/><path d="M64 32 L70 96 L64 97 L56 44 Z" fill="var(--surface-2)"/><path d="M30 28 L40 24 L50 28 L44 50 L40 52 L36 50 Z" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="22" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 58%, var(--surface-3))"/><ellipse cx="58" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 58%, var(--surface-3))"/><path d="M27 40 L35 50 L37 70 L29 66 Z" fill="color-mix(in srgb, var(--primary) 85%, var(--surface-3))"/><path d="M53 40 L45 50 L43 70 L51 66 Z" fill="color-mix(in srgb, var(--primary) 85%, var(--surface-3))"/><ellipse cx="18" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 77%, var(--surface-3))"/><ellipse cx="62" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 77%, var(--surface-3))"/><ellipse cx="14" cy="77" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="66" cy="77" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><rect x="36" y="64" width="8" height="18" rx="3" fill="color-mix(in srgb, var(--primary) 51%, var(--surface-3))"/><ellipse cx="34" cy="94" rx="7" ry="8" fill="color-mix(in srgb, var(--primary) 43%, var(--surface-3))"/><ellipse cx="46" cy="94" rx="7" ry="8" fill="color-mix(in srgb, var(--primary) 43%, var(--surface-3))"/><ellipse cx="32.5" cy="118" rx="5.6" ry="14" fill="color-mix(in srgb, var(--primary) 36%, var(--surface-3))"/><ellipse cx="47.5" cy="118" rx="5.6" ry="14" fill="color-mix(in srgb, var(--primary) 36%, var(--surface-3))"/><ellipse cx="31.5" cy="145" rx="4.6" ry="11" fill="var(--surface-3)"/><ellipse cx="48.5" cy="145" rx="4.6" ry="11" fill="var(--surface-3)"/></svg>
+			<div class="leg"><span><i style="background:color-mix(in srgb, var(--primary) 100%, var(--surface-3))"></i>a lot</span><span><i style="background:color-mix(in srgb, var(--primary) 40%, var(--surface-3))"></i>some</span><span><i style="background:var(--surface-3)"></i>none</span></div>
+		</div>
+		<div class="mbs">
+			<div class="mb t-gold"><div class="hex"><b>7</b></div><span>Chest</span></div><div class="mb t-gold"><div class="hex"><b>6</b></div><span>Back</span></div><div class="mb t-silver"><div class="hex"><b>5</b></div><span>Shoulders</span></div><div class="mb t-silver"><div class="hex"><b>5</b></div><span>Biceps</span></div>
+			<div class="mb t-gold"><div class="hex"><b>6</b></div><span>Triceps</span></div><div class="mb t-silver"><div class="hex"><b>4</b></div><span>Core</span></div><div class="mb t-bronze"><div class="hex"><b>3</b></div><span>Glutes</span><em>↓</em></div><div class="mb t-bronze"><div class="hex"><b>3</b></div><span>Legs</span><em>↓</em></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Progress (EV, body set to female) · the figure follows</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:10</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span>Plan</span><span>Food</span><span class="on">Progress</span><span>Album</span></div>
+		<div class="tl">
+			<div class="ring"><div><b>9</b><span>Level</span></div></div>
+			<div class="tlx"><div class="rank">Bronze Mover III</div><div class="xp">+180 points this week</div>
+				<div class="unl"><i class="i" data-i="cards_outline"></i>1 unlock ready<span>Open</span></div></div>
+		</div>
+		<div class="anatw"><svg viewBox="0 0 80 166" class="anat"><ellipse cx="40" cy="12" rx="8" ry="9.5" fill="var(--surface-2)"/><path d="M31 6 Q40 -2 49 6 L52 24 Q46 20 40 21 Q34 20 28 24 Z" fill="var(--surface-3)" opacity=".7"/><rect x="36" y="20" width="8" height="7" rx="3" fill="var(--surface-2)"/><path d="M25 30 Q40 25 55 30 L52 58 Q49 66 53 80 Q40 90 27 80 Q31 66 28 58 Z" fill="var(--surface-2)"/><path d="M27 80 Q40 90 53 80 Q57 88 55 100 L52 160 L43 160 L41 104 L39 104 L37 160 L28 160 L25 100 Q23 88 27 80 Z" fill="var(--surface-2)"/><path d="M19 32 L13 94 L18 95 L26 44 Z" fill="var(--surface-2)"/><path d="M61 32 L67 94 L62 95 L54 44 Z" fill="var(--surface-2)"/><path d="M33 27 L40 30 L47 27 L44 24 L36 24 Z" fill="var(--surface-3)"/><ellipse cx="25" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="55" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><path d="M29 35 Q34 33 39.3 36 L39.3 46 Q33 52 29 46 Z" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><path d="M51 35 Q46 33 40.7 36 L40.7 46 Q47 52 51 46 Z" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="21" cy="53" rx="4.2" ry="9.5" fill="var(--surface-3)"/><ellipse cx="59" cy="53" rx="4.2" ry="9.5" fill="var(--surface-3)"/><ellipse cx="16.5" cy="76" rx="3.6" ry="12" fill="var(--surface-3)"/><ellipse cx="63.5" cy="76" rx="3.6" ry="12" fill="var(--surface-3)"/><rect x="34.2" y="51" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><rect x="40.4" y="51" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><rect x="34.2" y="58.5" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><rect x="40.4" y="58.5" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><rect x="34.2" y="66" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><rect x="40.4" y="66" width="5.6" height="6.2" rx="1.6" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><path d="M28 52 L33 54 L33 76 L29 74 Z" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><path d="M52 52 L47 54 L47 76 L51 74 Z" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="32" cy="110" rx="6.6" ry="17" fill="color-mix(in srgb, var(--primary) 85%, var(--surface-3))"/><ellipse cx="48" cy="110" rx="6.6" ry="17" fill="color-mix(in srgb, var(--primary) 85%, var(--surface-3))"/><ellipse cx="38" cy="100" rx="1.8" ry="8" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><ellipse cx="42" cy="100" rx="1.8" ry="8" fill="color-mix(in srgb, var(--primary) 70%, var(--surface-3))"/><ellipse cx="31" cy="143" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="49" cy="143" rx="3.6" ry="12" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/></svg><svg viewBox="0 0 80 166" class="anat"><ellipse cx="40" cy="12" rx="8" ry="9.5" fill="var(--surface-2)"/><path d="M31 6 Q40 -2 49 6 L52 24 Q46 20 40 21 Q34 20 28 24 Z" fill="var(--surface-3)" opacity=".7"/><rect x="36" y="20" width="8" height="7" rx="3" fill="var(--surface-2)"/><path d="M25 30 Q40 25 55 30 L52 58 Q49 66 53 80 Q40 90 27 80 Q31 66 28 58 Z" fill="var(--surface-2)"/><path d="M27 80 Q40 90 53 80 Q57 88 55 100 L52 160 L43 160 L41 104 L39 104 L37 160 L28 160 L25 100 Q23 88 27 80 Z" fill="var(--surface-2)"/><path d="M19 32 L13 94 L18 95 L26 44 Z" fill="var(--surface-2)"/><path d="M61 32 L67 94 L62 95 L54 44 Z" fill="var(--surface-2)"/><path d="M30 28 L40 24 L50 28 L44 50 L40 52 L36 50 Z" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="25" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="55" cy="36" rx="6.5" ry="7.5" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><path d="M27 40 L35 50 L37 70 L29 66 Z" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><path d="M53 40 L45 50 L43 70 L51 66 Z" fill="color-mix(in srgb, var(--primary) 47%, var(--surface-3))"/><ellipse cx="21" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="59" cy="53" rx="4.2" ry="9.5" fill="color-mix(in srgb, var(--primary) 40%, var(--surface-3))"/><ellipse cx="16.5" cy="76" rx="3.6" ry="12" fill="var(--surface-3)"/><ellipse cx="63.5" cy="76" rx="3.6" ry="12" fill="var(--surface-3)"/><rect x="36" y="64" width="8" height="18" rx="3" fill="color-mix(in srgb, var(--primary) 62%, var(--surface-3))"/><ellipse cx="33" cy="94" rx="8.2" ry="9" fill="color-mix(in srgb, var(--primary) 92%, var(--surface-3))"/><ellipse cx="47" cy="94" rx="8.2" ry="9" fill="color-mix(in srgb, var(--primary) 92%, var(--surface-3))"/><ellipse cx="32.5" cy="118" rx="5.6" ry="14" fill="color-mix(in srgb, var(--primary) 77%, var(--surface-3))"/><ellipse cx="47.5" cy="118" rx="5.6" ry="14" fill="color-mix(in srgb, var(--primary) 77%, var(--surface-3))"/><ellipse cx="31.5" cy="145" rx="4.6" ry="11" fill="color-mix(in srgb, var(--primary) 55%, var(--surface-3))"/><ellipse cx="48.5" cy="145" rx="4.6" ry="11" fill="color-mix(in srgb, var(--primary) 55%, var(--surface-3))"/></svg>
+			<div class="leg"><span><i style="background:color-mix(in srgb, var(--primary) 100%, var(--surface-3))"></i>a lot</span><span><i style="background:color-mix(in srgb, var(--primary) 40%, var(--surface-3))"></i>some</span><span><i style="background:var(--surface-3)"></i>none</span></div>
+		</div>
+		<div class="mbs">
+			<div class="mb t-silver"><div class="hex"><b>4</b></div><span>Glutes</span></div><div class="mb t-silver"><div class="hex"><b>4</b></div><span>Legs</span></div><div class="mb t-bronze"><div class="hex"><b>3</b></div><span>Core</span></div><div class="mb t-bronze"><div class="hex"><b>2</b></div><span>Back</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Progress · records, best month, workouts (watch and plan)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:11</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span>Plan</span><span>Food</span><span class="on">Progress</span><span>Album</span></div>
+		<div class="pr"><i class="i" data-i="trophy_outline"></i><div><b>Record: goblet squat 24 kg × 10</b><span>Today · +4 kg in 3 weeks · 9 records this year</span></div></div>
+		<div class="nums"><div><b>+12 kg</b>bench press</div><div><b>−4</b>resting HR</div><div><b>46 ↑</b>VO₂max</div></div>
+		<div class="month"><div class="mh"><b>December</b><span>14 sessions · best month yet</span></div>
+			<div class="days"><i class="x"></i><i class="."></i><i class="x"></i><i class="x"></i><i class="."></i><i class="x"></i><i class="."></i><i class="x"></i><i class="x"></i><i class="."></i><i class="x"></i><i class="."></i><i class="x"></i><i class="x"></i><i class="r"></i><i class="."></i><i class="x"></i><i class="."></i><i class="x"></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i><i class="."></i></div></div>
+		<div class="label">Workouts</div>
+		<div class="card tight">
+			<div class="wo"><div class="ic"><i class="i" data-i="weight_lifter"></i></div><div class="tx"><div class="t1">Legs and core</div><div class="t2">Today · 38 min · 312 kcal · avg 118</div></div><span class="src">Plan</span></div>
+			<div class="wo"><div class="ic"><i class="i" data-i="run"></i></div><div class="tx"><div class="t1">Outdoor run</div><div class="t2">Mon · 5.2 km · 5:31 /km</div></div><span class="src">Watch</span></div>
+			<div class="wo"><div class="ic"><i class="i" data-i="weight_lifter"></i></div><div class="tx"><div class="t1">Push</div><div class="t2">Mon · 41 min · 296 kcal</div></div><span class="src">Plan</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Food · photo and/or words → Claude Code on a PC works it out; portions where they fit</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>13:05</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="close"></i></div><h2 style="margin-left:6px">Add food</h2></div>
+		<div class="photo sm" style="height:96px"><span>photo · optional with text</span></div>
+		<div class="fin">Pasta with chicken, pesto, parmesan · big plate<span>text · optional with a photo</span></div>
+		<div class="ai"><div class="aih"><i class="i" data-i="creation"></i>Claude · on cogi</div>
+			<div class="ing"><span>Penne, cooked</span><b>280 g</b></div>
+			<div class="ing"><span>Chicken breast</span><b>120 g</b></div>
+			<div class="ing"><span>Basil pesto</span><b>35 g</b></div>
+			<div class="ing"><span>Parmesan</span><b>15 g</b></div>
+			<div class="tot"><b>740 kcal</b><span>48 g protein · 78 g carbs · 26 g fat · 5 g fibre · 1.9 g salt</span></div>
+		</div>
+		<div class="portion"><span>Small plate</span><span>Normal</span><span class="on">Big plate</span></div>
+		<div style="display:flex;gap:8px;margin-top:12px"><span class="btn tonal" style="flex:1;height:48px">Save as dish</span><span class="btn primary" style="flex:1;height:48px">Ate it</span></div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Food library · dishes (photo or built) and ingredients (scanned)</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>18:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span>Plan</span><span class="on">Food</span><span>Progress</span><span>Album</span></div><div class="fq"><span><i class="i" data-i="camera_outline"></i>Photo</span><span><i class="i" data-i="barcode_scan"></i>Scan</span><span><i class="i" data-i="magnify"></i>Search</span></div>
+		<div class="queue"><i class="i" data-i="timer_sand"></i>1 photo waits for a PC with Claude</div>
+		<div class="kcal"><div><b>1 640</b><span>of 2 600 kcal</span></div><div><b>96</b><span>of 140 g protein</span></div><div><b>1.3</b><span>of 2.5 l · Work</span></div></div>
+		<div class="when2" style="margin-bottom:10px"><span class="on">Dishes · 12</span><span>Ingredients · 38</span></div>
+		<div class="card tight">
+			<div class="fd add"><span class="th"><i class="i" data-i="plus"></i></span><div class="tx"><div class="t1">New dish</div></div></div>
+			<div class="fd"><span class="th p1"></span><div class="tx"><div class="t1">Pasta chicken pesto</div><div class="t2">740 kcal · 48 g protein · photo</div></div><span class="eat">Eat</span></div>
+			<div class="fd"><span class="th p2"></span><div class="tx"><div class="t1">Penne alla panna</div><div class="t2">680 kcal · 19 g · built · shared by EV</div></div><span class="eat">Eat</span></div>
+			<div class="fd"><span class="th p3"></span><div class="tx"><div class="t1">Oats with berries</div><div class="t2">420 kcal · 22 g · usually 8:00</div></div><span class="eat">Eat</span></div>
+			<div class="fd"><span class="th p4"></span><div class="tx"><div class="t1">Protein shake</div><div class="t2">210 kcal · 32 g · after training</div></div><span class="eat">Eat</span></div>
+		</div>
+		<div class="label">Ingredients</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Wiener Würstchen</div><div class="t2">Meica · 1 piece · 140 kcal · shared</div></div><span class="eat">Eat</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Penne Rigate</div><div class="t2">Barilla · per 100 g 359 kcal</div></div><span class="eat">Eat</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Search · Open Food Facts by name, saved items shared in the household</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>18:32</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Find food</h2></div>
+		<div class="search"><i class="i" data-i="magnify"></i>tomato sauce<span class="sp" style="flex:1"></span><i class="i" data-i="barcode_scan"></i></div>
+		<div class="label">Saved</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Passata · Mutti</div><div class="t2">36 kcal / 100 g · saved by EV</div></div><span class="eat">Eat</span></div>
+		</div>
+		<div class="label">Open Food Facts</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="earth"></i></span><div class="tx"><div class="t1">Sugo Basilico · Barilla</div><div class="t2">58 kcal / 100 g · A</div></div><span class="eat">Save</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="earth"></i></span><div class="tx"><div class="t1">Tomatensauce · Ja!</div><div class="t2">44 kcal / 100 g · B</div></div><span class="eat">Save</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="earth"></i></span><div class="tx"><div class="t1">Arrabbiata · Mondo Italiano</div><div class="t2">71 kcal / 100 g · C</div></div><span class="eat">Save</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Today's nutrients · everything that's known, not only kcal and protein</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>21:00</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Today</h2></div>
+		<div class="card tight nut">
+			<div class="nr"><span>Calories</span><span class="tr"><i style="width:88%"></i></span><b>2 290 kcal</b></div>
+			<div class="nr"><span>Protein</span><span class="tr"><i style="width:84%"></i></span><b>118 g</b></div>
+			<div class="nr"><span>Carbs</span><span class="tr"><i style="width:76%"></i></span><b>248 g</b></div>
+			<div class="nr"><span>· sugar</span><span class="tr"><i style="width:60%;background:var(--amber)"></i></span><b>41 g</b></div>
+			<div class="nr"><span>Fat</span><span class="tr"><i style="width:80%"></i></span><b>79 g</b></div>
+			<div class="nr"><span>· saturated</span><span class="tr"><i style="width:96%;background:var(--red)"></i></span><b>29 g</b></div>
+			<div class="nr"><span>Fibre</span><span class="tr"><i style="width:56%;background:var(--amber)"></i></span><b>17 g</b></div>
+			<div class="nr"><span>Salt</span><span class="tr"><i style="width:70%"></i></span><b>4.2 g</b></div>
+			<div class="nr"><span>Water</span><span class="tr"><i style="width:52%;background:var(--blue)"></i></span><b>1.3 l</b></div>
+		</div>
+		<div class="label">Vitamins and minerals · known for 7 of 9 foods</div>
+		<div class="card tight nut">
+			<div class="nr"><span>Vitamin C</span><span class="tr"><i style="width:64%"></i></span><b>58 mg</b></div>
+			<div class="nr"><span>Calcium</span><span class="tr"><i style="width:72%"></i></span><b>720 mg</b></div>
+			<div class="nr"><span>Iron</span><span class="tr"><i style="width:46%;background:var(--amber)"></i></span><b>6.4 mg</b></div>
+			<div class="nr"><span>Magnesium</span><span class="tr"><i style="width:58%"></i></span><b>205 mg</b></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Build a dish · from saved, searched or scanned ingredients, amounts per portion</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>18:34</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">New dish</h2></div>
+		<div class="fin" style="margin-bottom:12px">Penne alla panna</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Penne Rigate · Barilla</div><div class="t2">359 kcal / 100 g</div></div><span class="amt">125 g</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Tomato sauce · Mutti</div><div class="t2">48 kcal / 100 g</div></div><span class="amt">150 g</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Cream 30 % · Weihenstephan</div><div class="t2">292 kcal / 100 ml</div></div><span class="amt">50 ml</span></div>
+			<div class="fd add"><span class="th"><i class="i" data-i="plus"></i></span><div class="tx"><div class="t1">Add ingredient</div></div></div>
+		</div>
+		<div class="tot2"><div><b>670 kcal</b><span>per portion</span></div><div><b>19 g</b><span>protein</span></div><div><b>1</b><span>portion</span></div></div>
+		<div style="margin-top:12px"><span class="btn primary" style="width:100%;height:50px">Save dish</span></div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Add ingredient · saved ones first, or search Open Food Facts, or scan</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>18:35</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Add ingredient</h2></div>
+		<div class="search"><i class="i" data-i="magnify"></i>Search ingredients<span class="sp" style="flex:1"></span><i class="i" data-i="barcode_scan"></i></div>
+		<div class="label">Recently used</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Parmesan · Zanetti</div><div class="t2">392 kcal / 100 g</div></div><span class="eat">Add</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Chicken breast</div><div class="t2">110 kcal / 100 g · from a dish</div></div><span class="eat">Add</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Passata · Mutti</div><div class="t2">36 kcal / 100 g · saved by EV</div></div><span class="eat">Add</span></div>
+		</div>
+		<div class="label">All saved · 38</div>
+		<div class="card tight">
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Basil pesto · Barilla</div><div class="t2">495 kcal / 100 g</div></div><span class="eat">Add</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Butter · Kerrygold</div><div class="t2">741 kcal / 100 g</div></div><span class="eat">Add</span></div>
+			<div class="fd"><span class="th bc"><i class="i" data-i="barcode"></i></span><div class="tx"><div class="t1">Eggs · size M</div><div class="t2">1 piece · 80 kcal</div></div><span class="eat">Add</span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Profile · body, equipment, goal; food is estimated, not typed</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:12</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Profile</h2></div>
+		<div class="pf"><div>Weight<b>78.4 kg</b></div><div>Height<b>182 cm</b></div><div>Body fat<b>17 %</b></div><div>Chest<b>101 cm</b></div><div>Arm<b>35 cm</b></div><div>Waist<b>84 cm</b></div></div>
+		<div class="label">Equipment</div>
+		<div class="eq"><span class="on"><i class="i" data-i="dumbbell"></i>Dumbbells 2–24 kg</span><span class="on">Bench</span><span class="on">Pull-up bar</span><span class="on">Bands</span><span>Kettlebell</span><span>Barbell</span><span>Gym</span></div>
+		<div class="label">Goal and time</div>
+		<div class="card tight">
+			<div class="kv2">Body<span>Male</span></div>
+			<div class="kv2">Goal<span>Build muscle</span></div>
+			<div class="kv2">Days<span>4 a week · 35–45 min</span></div>
+			<div class="kv2">Limits<span>Left knee</span></div>
+		</div>
+		<div class="label">Food today · estimated</div>
+		<div class="card tight">
+			<div class="kv2">Calories<span>≈ 2 300 of 2 600</span></div>
+			<div class="kv2">Protein<span>≈ 118 of 140 g</span></div>
+			<div class="kv2">Water<span>1.3 of 2.5 l · Work</span></div>
+		</div>
+		<div style="display:flex;gap:8px;margin-top:10px"><span class="btn tonal" style="flex:1;height:40px;font-size:13px"><i class="i" data-i="silverware_fork_knife"></i>Food</span></div>
+	</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Sunday · the week in review</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>Sun 18:00</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body rv">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div></div>
+		<h3>Your week</h3>
+		<div class="s">4 of 4 sessions · 2 h 38 · 7 weeks in a row</div>
+		<div class="nums"><div><b>+8 %</b>volume</div><div><b>2</b>records</div><div><b>58</b>avg rest HR</div></div>
+		<div class="label">Next week</div>
+		<div class="card tight">
+			<div class="chg"><i class="i" data-i="arrow_up_bold" style="color:var(--green)"></i><div class="t">Bench press 26 kg<div class="why">All sets clean twice</div></div></div>
+			<div class="chg"><i class="i" data-i="swap_horizontal"></i><div class="t">Lunges → step-ups<div class="why">Knee: 2 reports this week</div></div></div>
+			<div class="chg"><i class="i" data-i="plus"></i><div class="t">One more leg day set<div class="why">Legs are behind the rest</div></div></div>
+		</div>
+		<div style="margin-top:14px;display:flex;gap:10px"><span class="btn tonal" style="flex:1">Adjust</span><span class="btn primary" style="flex:1">Looks good</span></div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Without a watch (EV) · a one-off: the plan stays</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>7:40</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body"><div class="head"><h2>Train</h2></div></div>
+	<div class="dim" style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>How do you feel?</h3>
+		<div class="meta">No watch · tell it what it can't measure</div>
+		<div class="card tight" style="margin:12px 0 10px;background:var(--surface-2)">
+			<div class="kv2">Sleep last night<span>− 7 h 30 +</span></div>
+			<div class="kv2">Sleep quality<span>Okay</span></div>
+			<div class="kv2">Weight today<span>62.1 kg</span></div>
+		</div>
+		<div class="fb">
+			<span><i class="i" data-i="arm_flex_outline"></i>Sore</span>
+			<span><i class="i" data-i="battery_low"></i>Tired</span>
+			<span class="on"><i class="i" data-i="head_alert_outline"></i>Headache</span>
+			<span><i class="i" data-i="timer_sand"></i>Little time</span>
+			<span><i class="i" data-i="emoticon_happy_outline"></i>Great</span>
+			<span><i class="i" data-i="dots_horizontal"></i>More</span>
+		</div>
+		<div class="res dec"><span class="dk same">No change</span><b>Plan stays: full body, 30 min</b>A headache once is fine. Longer warm-up, drink first. If it comes back this week, the plan gets lighter.</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Levels · the variant follows the muscle group's level, easier stays a tap away</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>18:20</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Push-ups</h2></div>
+		<div class="pr" style="background:var(--surface)"><i class="i" data-i="arm_flex_outline" style="color:var(--primary)"></i><div><b>Chest · level 6</b><span>62 % to level 7 · 4 sessions in a row</span></div></div>
+		<div class="label">Variant for your level</div>
+		<div class="card tight">
+			<div class="lad"><span class="lvn">1</span><div class="tx">Knee push-ups</div></div>
+			<div class="lad"><span class="lvn">3</span><div class="tx">Push-ups</div></div>
+			<div class="lad on"><span class="lvn">5</span><div class="tx">Wide push-ups<span>Default now</span></div><i class="i" data-i="check_circle"></i></div>
+			<div class="lad lock"><span class="lvn">7</span><div class="tx">Decline push-ups<span>From level 7</span></div><i class="i" data-i="lock_outline"></i></div>
+			<div class="lad lock"><span class="lvn">10</span><div class="tx">Diamond push-ups<span>From level 10</span></div><i class="i" data-i="lock_outline"></i></div>
+		</div>
+		<div class="chg" style="background:rgba(255,122,122,.1);border-radius:16px;margin-top:12px"><i class="i" data-i="arrow_down_bold" style="color:var(--red)"></i><div class="t">Legs fell to level 3<span>Two leg days skipped · back with 2 sessions</span></div></div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+</div>
+
+<div class="row">
+<div>
+<div class="cap">New card · the reveal (Legendary: rays, sparks, flip, holo)</div>
+<div class="phone"><div class="screen">
+	<div class="reveal">
+		<div class="rays"></div>
+		<span class="spark" style="left:30%;top:60%;animation-delay:.2s"></span><span class="spark" style="left:66%;top:58%;animation-delay:.9s"></span>
+		<span class="spark" style="left:48%;top:66%;animation-delay:1.5s"></span><span class="spark" style="left:76%;top:50%;animation-delay:.5s"></span>
+		<span class="spark" style="left:22%;top:48%;animation-delay:1.9s"></span>
+		<div class="kick">Legendary unlocked</div>
+		<div class="flip"><div class="tcard legendary"><div class="rar"><span>Legendary</span><span>#769</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 40,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 28,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 58 L40 54 L46 58 L40 62 Z" fill="none" stroke="var(--c)" stroke-width="2"/></svg></div><div class="nm">Diamond push-ups</div><div class="sub">Chest · level 10 · 3 × 12</div><div class="frame">Bronze · 12 sets</div></div></div>
+		<div class="t2r">First clean set today<br><b>Chest set 5 of 5 complete</b> · bonus card waiting</div>
+		<div class="bt"><span class="btn tonal">Show on the PC</span><span class="btn primary">To the album</span></div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Album · by muscle group, locked cards as silhouettes</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:30</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head th2"><h2>Train</h2><span class="sp"></span><div class="iconbtn"><i class="i" data-i="account_outline"></i></div><div class="iconbtn"><i class="i" data-i="cog_outline"></i></div></div><div class="subnav"><span>Plan</span><span>Food</span><span>Progress</span><span class="on">Album</span></div>
+		<div class="album-h"><div class="big">214 <span>of 812</span></div><span class="sp" style="flex:1"></span><span class="chip">Chest</span></div>
+		<div class="rrings">
+			<div><b style="--rc:var(--c-common);--p:70%">96</b>Common</div><div><b style="--rc:var(--c-uncommon);--p:45%">61</b>Uncomm.</div>
+			<div><b style="--rc:var(--c-rare);--p:30%">38</b>Rare</div><div><b style="--rc:var(--c-epic);--p:15%">14</b>Epic</div>
+			<div><b style="--rc:var(--c-legendary);--p:8%">4</b>Legend.</div><div><b style="--rc:var(--c-mythic);--p:2%">1</b>Mythic</div>
+		</div>
+		<div class="setbar"><span>Push-up set</span><span class="tr"><i></i></span><b>4/5</b></div>
+		<div class="agrid">
+			<div class="tcard "><div class="rar"><span>Common</span><span>#456</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="22" cy="34" r="6" fill="var(--c)"/><polyline points="28,38 62,50 70,62 84,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 34,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Knee push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard uncommon"><div class="rar"><span>Uncommon</span><span>#005</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="32,38 32,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 20 L52 10 M48 15 L52 10 L56 15" stroke="var(--c)" stroke-width="2" fill="none" opacity=".7"/></svg></div><div class="nm">Push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+			<div class="tcard rare foil"><div class="rar"><span>Rare</span><span>#462</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 22,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 42,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Wide push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard epic"><div class="rar"><span>Epic</span><span>#761</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><rect x="74" y="44" width="20" height="18" rx="2" fill="var(--surface-3)"/><circle cx="16" cy="44" r="6" fill="var(--c)"/><polyline points="22,46 84,38" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,48 30,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Decline push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+			<div class="tcard legendary"><div class="rar"><span>Legendary</span><span>#769</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 40,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 28,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 58 L40 54 L46 58 L40 62 Z" fill="none" stroke="var(--c)" stroke-width="2"/></svg></div><div class="nm">Diamond push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard rare"><div class="rar"><span>Rare</span><span>#269</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><rect x="20" y="46" width="62" height="6" rx="3" fill="var(--surface-3)"/><line x1="30" y1="52" x2="30" y2="62" stroke="var(--surface-3)" stroke-width="4"/><line x1="72" y1="52" x2="72" y2="62" stroke="var(--surface-3)" stroke-width="4"/><circle cx="26" cy="40" r="6" fill="var(--c)"/><polyline points="32,42 80,42 88,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="46,42 46,18" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="30" y1="18" x2="62" y2="18" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/><rect x="26" y="12" width="6" height="12" rx="2" fill="var(--c)"/><rect x="60" y="12" width="6" height="12" rx="2" fill="var(--c)"/></svg></div><div class="nm">Bench press</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+			<div class="tcard uncommon"><div class="rar"><span>Uncommon</span><span>#370</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><rect x="20" y="46" width="62" height="6" rx="3" fill="var(--surface-3)"/><circle cx="26" cy="40" r="6" fill="var(--c)"/><polyline points="32,42 80,42 88,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="46,42 24,26" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="46,42 68,26" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 26 Q46 4 68 26" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-dasharray="3 3" opacity=".6"/></svg></div><div class="nm">Dumbbell fly</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard locked"><div class="rar"><span></span><span>#495</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><rect x="20" y="46" width="62" height="6" rx="3" fill="var(--surface-3)"/><line x1="30" y1="52" x2="30" y2="62" stroke="var(--surface-3)" stroke-width="4"/><line x1="72" y1="52" x2="72" y2="62" stroke="var(--surface-3)" stroke-width="4"/><circle cx="26" cy="40" r="6" fill="var(--c)"/><polyline points="32,42 80,42 88,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="46,42 46,18" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="30" y1="18" x2="62" y2="18" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/><rect x="26" y="12" width="6" height="12" rx="2" fill="var(--c)"/><rect x="60" y="12" width="6" height="12" rx="2" fill="var(--c)"/></svg></div><div class="nm">Incline press</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+			<div class="tcard locked"><div class="rar"><span></span><span>#666</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 22,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 42,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Archer push-ups</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard mythic"><div class="rar"><span>Mythic</span><span>#678</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><path d="M36 10 H64 V26 Q64 42 50 42 Q36 42 36 26 Z" fill="var(--c)"/><rect x="46" y="42" width="8" height="10" fill="var(--c)"/><rect x="38" y="52" width="24" height="6" rx="2" fill="var(--c)"/><path d="M36 14 H26 Q26 28 38 30 M64 14 H74 Q74 28 62 30" fill="none" stroke="var(--c)" stroke-width="3"/></svg></div><div class="nm">52 weeks</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+			<div class="tcard locked"><div class="rar"><span></span><span>#609</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="32,38 32,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="40,40 52,30" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">One-arm push-up</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div><div class="tcard locked"><div class="rar"><span></span><span>#400</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><line x1="22" y1="30" x2="22" y2="62" stroke="var(--surface-3)" stroke-width="4"/><line x1="78" y1="30" x2="78" y2="62" stroke="var(--surface-3)" stroke-width="4"/><circle cx="50" cy="18" r="6" fill="var(--c)"/><polyline points="50,24 50,46 44,58" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="50,30 28,30" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="50,30 72,30" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Dips</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Sleep · SpO₂ through the night</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>7:10</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><h2>Sleep</h2></div>
+		<div class="stat3"><div>Slept<b>7 h 48</b></div><div>SpO₂ avg<b>96 %</b></div><div>Lowest<b style="color:var(--amber)">91 %</b></div></div>
+		<div class="label">Blood oxygen</div>
+		<div class="card">
+			<div class="hrline" style="height:90px"><svg viewBox="0 0 300 90" preserveAspectRatio="none"><polyline fill="none" stroke="var(--cyan)" stroke-width="2" points="0,20 25,22 50,18 75,24 100,26 120,60 130,72 140,40 165,24 190,22 215,28 240,20 265,22 300,18"/><line x1="0" y1="62" x2="300" y2="62" stroke="var(--faint)" stroke-dasharray="3 4"/></svg></div>
+			<div class="zl"><span>23:12</span><span>2:00</span><span>4:30</span><span>7:00</span></div>
+		</div>
+		<div class="card tight" style="margin-top:4px"><div class="wo"><div class="ic"><i class="i" data-i="alert_circle_outline" style="color:var(--amber)"></i></div><div class="tx"><div class="t1">One dip below 92 %</div><div class="t2">2:14 · 6 min · plan stays normal</div></div></div></div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div class="on"><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+<div>
+<div class="cap">Train settings · every feature on or off</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>19:50</span><span><i class="i" data-i="wifi"></i></span></div>
+	<div class="body">
+		<div class="head"><div class="iconbtn"><i class="i" data-i="arrow_left"></i></div><h2 style="margin-left:6px">Train settings</h2></div>
+		<div class="card tight">
+			<div class="tg"><i class="i" data-i="cards_outline"></i><div class="tx">Collection cards</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="creation"></i><div class="tx">Reveal effects</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="stairs_up"></i><div class="tx">Levels and variants</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="arrow_down_bold"></i><div class="tx">Lose levels when skipping</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="fire"></i><div class="tx">Streak</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="calendar_today"></i><div class="tx">Sunday review</div><span class="sw on"></span></div>
+		</div>
+		<div class="label">Coach</div>
+		<div class="card tight">
+			<div class="tg"><i class="i" data-i="cellphone"></i><div class="tx">On the phone</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="monitor"></i><div class="tx">On the PC</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="watch"></i><div class="tx">Watch buzzes and counts</div><span class="sw on"></span></div>
+			<div class="tg"><i class="i" data-i="music"></i><div class="tx">Start the workout playlist</div><span class="sw"></span></div>
+		</div>
+	</div>
+	<div class="nav six">
+		<div><span class="pill"><i class="i" data-i="heart_pulse"></i></span>Today</div>
+		<div class="on"><span class="pill"><i class="i" data-i="dumbbell"></i></span>Train</div>
+		<div><span class="pill"><i class="i" data-i="sleep"></i></span>Sleep</div>
+		<div><span class="pill"><i class="i" data-i="chart_line"></i></span>Body</div>
+		<div><span class="pill"><i class="i" data-i="lightbulb_outline"></i></span>Insights</div>
+		<div><span class="pill"><i class="i" data-i="watch"></i></span>Watch</div>
+	</div>
+</div></div>
+</div>
+</div>
+
+<div>
+<div class="cap">Rarities · common to mythic (rare and up shimmer, epic and up glow; ✦ = foil after a record)</div>
+<div class="cards-row">
+<div class="tcard "><div class="rar"><span>Common</span><span>#456</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="22" cy="34" r="6" fill="var(--c)"/><polyline points="28,38 62,50 70,62 84,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 34,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Knee push-ups</div><div class="sub">Chest · level 1</div><div class="frame">Gold · 104 sets</div></div><div class="tcard uncommon"><div class="rar"><span>Uncommon</span><span>#005</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="32,38 32,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 20 L52 10 M48 15 L52 10 L56 15" stroke="var(--c)" stroke-width="2" fill="none" opacity=".7"/></svg></div><div class="nm">Push-ups</div><div class="sub">Chest · level 3</div><div class="frame">Silver · 61 sets</div></div><div class="tcard rare foil"><div class="rar"><span>Rare</span><span>#462</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 22,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,38 42,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Wide push-ups</div><div class="sub">Chest · level 5 · record 24</div><div class="frame">Bronze · 18 sets</div></div><div class="tcard epic"><div class="rar"><span>Epic</span><span>#761</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><rect x="74" y="44" width="20" height="18" rx="2" fill="var(--surface-3)"/><circle cx="16" cy="44" r="6" fill="var(--c)"/><polyline points="22,46 84,38" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,48 30,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">Decline push-ups</div><div class="sub">Chest · level 7</div><div class="frame">Bronze · 12 sets</div></div><div class="tcard legendary"><div class="rar"><span>Legendary</span><span>#769</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 40,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="34,40 28,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 58 L40 54 L46 58 L40 62 Z" fill="none" stroke="var(--c)" stroke-width="2"/></svg></div><div class="nm">Diamond push-ups</div><div class="sub">Chest · level 10</div><div class="frame">Bronze · 12 sets</div></div><div class="tcard mythic"><div class="rar"><span>Mythic</span><span>#630</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><path d="M36 10 H64 V26 Q64 42 50 42 Q36 42 36 26 Z" fill="var(--c)"/><rect x="46" y="42" width="8" height="10" fill="var(--c)"/><rect x="38" y="52" width="24" height="6" rx="2" fill="var(--c)"/><path d="M36 14 H26 Q26 28 38 30 M64 14 H74 Q74 28 62 30" fill="none" stroke="var(--c)" stroke-width="3"/></svg></div><div class="nm">52 weeks in a row</div><div class="sub">Achievement</div><div class="frame">1 of 1</div></div><div class="tcard locked"><div class="rar"><span></span><span>#609</span></div><div class="art"><svg viewBox="0 0 100 70" class="pose"><line x1="4" y1="63" x2="96" y2="63" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="18" cy="32" r="6" fill="var(--c)"/><polyline points="24,36 86,56" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="32,38 32,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="40,40 52,30" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="86,56 90,62" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="nm">One-arm push-up</div><div class="sub"></div><div class="frame">Bronze · 12 sets</div></div>
+</div>
+</div>
+
+<div class="row">
+<div>
+<div class="cap">Watch · rest buzzes, heart rate, set done by the button</div>
+<div class="wcoach"><div class="in"><div class="hr">♥ 128 · zone 3</div><b>0:52</b><div class="ex">Rest · Romanian deadlift 3/4</div><span class="btn primary">Set done</span></div></div>
+</div>
+</div>
+
+<div>
+<div class="cap">PC · coach during the workout, music starts with it (the phone does the same full screen, see "Workout")</div>
+<div class="desk">
+	<div class="coach-l">
+		<div class="ex-n">Exercise 2 of 5 · Legs and core</div>
+		<h2>Romanian deadlift</h2>
+		<div class="ex-s">4 × 10 · 2 × 16 kg · hips back, flat back</div>
+		<div class="next">Next: <b>Walking lunges</b> · 3 × 12</div>
+		<div class="music"><span class="art"></span><div style="flex:1"><b>Workout</b><div style="font-size:12px;color:var(--muted)">Playlist · 1 h 12</div></div><i class="i" data-i="pause" style="font-size:22px"></i></div>
+	</div>
+	<div class="coach-r">
+		<div class="hr"><i class="i" data-i="heart_pulse"></i>128</div>
+		<div class="big"><div><b>0:52</b><span>Rest</span></div></div>
+		<div class="setn">Set 3 of 4 next</div>
+	</div>
+</div>
+</div>
+
+</div>
+<script>
+const glyphs = {"account_outline": "f0013", "alert_circle_outline": "f05d6", "arm_flex_outline": "f0fd6", "arrow_down_bold": "f072e", "arrow_left": "f004d", "arrow_up_bold": "f0737", "barcode": "f0071", "barcode_scan": "f0072", "battery_low": "f12a1", "bone": "f00b9", "calendar_today": "f00f6", "camera_outline": "f0d5d", "cards_outline": "f0639", "cellphone": "f011c", "chart_line": "f012a", "check": "f012c", "check_circle": "f05e0", "close": "f0156", "cog_outline": "f08bb", "creation": "f0674", "dots_horizontal": "f01d8", "dumbbell": "f01e6", "earth": "f01e7", "emoticon_happy_outline": "f01f5", "emoticon_neutral_outline": "f01f6", "emoticon_outline": "f01f2", "emoticon_sick_outline": "f157d", "fire": "f0238", "head_alert_outline": "f1339", "heart_pulse": "f05f6", "lightbulb_outline": "f0336", "lock_outline": "f0341", "magnify": "f0349", "monitor": "f0379", "music": "f075a", "pause": "f03e4", "play": "f040a", "plus": "f0415", "run": "f070e", "silverware_fork_knife": "f0a70", "skip_next": "f04ad", "sleep": "f04b2", "sleep_off": "f04b3", "stairs_up": "f12bd", "swap_horizontal": "f04e1", "timer_sand": "f051f", "trophy_outline": "f053a", "watch": "f0589", "weather_lightning": "f0593", "weight_lifter": "f115d", "wifi": "f05a9"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => {
+		document.body.dataset.palette = button.dataset.p;
+		for (const other of document.querySelectorAll(".top .seg button")) other.classList.toggle("on", other === button);
+	});
+</script>
+<!--proto--><script>
+(() => {
+const rows = [...document.querySelectorAll('.cap')].map(c => c.parentElement); rows.forEach(d => d.classList.add('pscr'));
+const names = ['Train','How I feel','Workout','Progress','Progress EV','Records','Add food','Food','Search','Nutrients','New dish','Pick ingredient','Profile','Sunday','No watch','Levels','New card','Album','Sleep','Settings','Rarities','Watch','PC'];
+const by = {};
+rows.forEach((d,i) => { d.dataset.k = names[i] || ('S'+i); by[d.dataset.k] = d; });
+let cur = 'Train', hist = [], user = 'lu';
+const bar = document.createElement('div'); bar.className = 'pbar';
+const top = document.querySelector('.top'); top.after(bar);
+const mode = document.createElement('button'); mode.textContent = 'All screens';
+const who = document.createElement('button'); who.textContent = 'User: lu';
+bar.append(mode, who, Object.assign(document.createElement('span'),{className:'gap'}));
+const jump = {};
+['Train','Food','Progress','Album','Workout','Watch','PC','Sleep','Settings','Profile','Sunday','Rarities'].forEach(k => {
+  const b = document.createElement('button'); b.textContent = k; b.onclick = () => go(k, true); bar.append(b); jump[k] = b; });
+const toast = Object.assign(document.createElement('div'), {className:'ptoast'}); document.body.append(toast);
+let tt; const say = t => { toast.textContent = t; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 1600); };
+const alias = k => user === 'EV' ? ({'Progress':'Progress EV','How I feel':'No watch'}[k] || k) : k;
+function go(k, reset, nopush) {
+  k = alias(k); if (!by[k]) return;
+  if (reset) hist = []; else if (!nopush && k !== cur) hist.push(cur);
+  cur = k; rows.forEach(d => d.classList.toggle('cur', d.dataset.k === k));
+  Object.entries(jump).forEach(([n,b]) => b.classList.toggle('on', alias(n) === k));
+  window.scrollTo(0,0);
+}
+const back = () => hist.length ? go(hist.pop(), false, true) : go('Train', true);
+mode.onclick = () => { const on = document.body.classList.toggle('pmode'); mode.textContent = on ? 'All screens' : 'Click-through'; };
+who.onclick = () => { user = user === 'lu' ? 'EV' : 'lu'; who.textContent = 'User: ' + user; go(cur === 'Progress EV' ? 'Progress' : cur === 'No watch' ? 'How I feel' : cur, true); say(user === 'EV' ? 'EV · female · no watch' : 'lu · male · watch'); };
+const txt = e => (e.childNodes.length && [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()) || e.textContent.trim();
+let lastT; document.addEventListener('click', ev => { lastT = ev.target; }, true);
+const ev_icon = e => lastT && lastT.closest('[data-i="barcode_scan"]');
+const tog = (e, cls='on') => e.classList.toggle(cls);
+const one = e => { [...e.parentElement.children].forEach(c => c.classList.remove('on')); e.classList.add('on'); };
+let sets = 2;
+function setDone() {
+  const ss = [...by['Workout'].querySelectorAll('.setr')];
+  if (sets < ss.length) { ss[sets].classList.remove('cur'); ss[sets].classList.add('done'); sets++; if (ss[sets]) ss[sets].classList.add('cur'); say('Set ' + sets + ' done · rest 1:30, watch buzzes'); }
+  else { sets = 2; ss.forEach((r,i) => { r.className = 'setr' + (i < 2 ? ' done' : i === 2 ? ' cur' : ''); }); go('New card'); }
+}
+const rules = [
+  [e => e.matches('.subnav span'), e => go({Plan:'Train',Food:'Food',Progress: cur.startsWith('Progress') ? 'Records' : 'Progress',Album:'Album'}[txt(e)])],
+  [e => e.matches('.nav > div'), e => { const t = txt(e); if (t === 'Train') go('Train', true); else if (t === 'Sleep') go('Sleep', true); else say(t + ' · not part of this mockup'); }],
+  [e => e.matches('.iconbtn') && e.querySelector('[data-i="arrow_left"],[data-i="close"]'), back],
+  [e => e.matches('.iconbtn') && e.querySelector('[data-i="account_outline"]'), () => go('Profile')],
+  [e => e.matches('.iconbtn') && e.querySelector('[data-i="cog_outline"]'), () => go('Settings')],
+  [e => e.matches('.btn'), e => ({
+      'How I feel': () => go('How I feel'), 'Start': () => { go('Workout'); say('Workout started · heart rate from the watch'); },
+      'Set done': setDone, '+30 s': () => say('Rest +30 s'),
+      'Ate it': () => { say('Logged · 740 kcal'); go('Train', true); }, 'Save as dish': () => { say('Saved as dish'); go('Food'); },
+      'Save dish': () => { say('Dish saved · shared'); go('Food'); }, 'Food': () => go('Food'),
+      'Adjust': () => go('Levels'), 'Looks good': () => { say('Next week set'); go('Train', true); },
+      'Show on the PC': () => go('PC'), 'To the album': () => go('Album'),
+    }[txt(e)] || (() => say(txt(e))))()],
+  [e => e.matches('.eat') && cur === 'Pick ingredient', e => { say('Added · ' + e.parentElement.querySelector('.t1').textContent); back(); }],
+  [e => e.matches('.eat') && txt(e) === 'Save', e => { e.textContent = 'Saved'; say('Saved · shared in the household'); }],
+  [e => e.matches('.eat'), e => say('Logged · ' + e.parentElement.querySelector('.t1').textContent)],
+  [e => e.matches('.fd.add'), () => go(cur === 'Food' ? 'New dish' : 'Pick ingredient')],
+  [e => e.matches('.search') && cur === 'Pick ingredient', e => { if (ev_icon(e)) { say('Scanned · Penne Rigate'); back(); } else go('Search'); }],
+  [e => e.matches('.fq > *'), e => { const t = txt(e); if (t === 'Scan') say('Scanned · Penne Rigate · saved'); else go(t === 'Search' ? 'Search' : 'Add food'); }],
+  [e => e.matches('.sw'), e => tog(e)],
+  [e => e.matches('.fb span'), e => { tog(e); if (txt(e) === 'Sore') { const m = e.closest('.screen').querySelector('.musc'); if (m) m.style.display = e.classList.contains('on') ? '' : 'none'; } }],
+  [e => e.matches('.musc span, .opt span, .chip, .equip span'), e => tog(e)],
+  [e => e.matches('.portion span, .lad:not(.lock), .when2 span'), one],
+  [e => e.matches('.lad.lock'), e => say('From level ' + e.querySelector('.lvn').textContent.trim())],
+  [e => e.matches('.unl'), () => go('New card')],
+  [e => e.matches('.tcard') && cur === 'Album', () => go('New card')],
+  [e => e.matches('.rrings > div'), () => go('Rarities')],
+  [e => e.matches('.pscr') && (cur === 'Rarities' || cur === 'PC'), back],
+  [e => e.matches('.chg'), e => { e.style.opacity = .4; say('Change undone'); }],
+  [e => e.matches('.keep'), () => { say('Plan kept'); go('Train', true); }],
+  [e => e.matches('.res'), () => { say('Plan updated'); go('Train', true); }],
+  [e => e.matches('.ate'), () => go('Add food')],
+  [e => e.matches('.week'), () => go('Sunday')],
+  [e => e.matches('.kcal'), () => go('Nutrients')],
+  [e => e.matches('.fd') && cur === 'Food', () => go('Add food')],
+  [e => e.matches('.mb, .anatw'), () => go('Levels')],
+  [e => e.matches('.wo'), () => say('Workout details')],
+];
+document.addEventListener('click', ev => {
+  if (!document.body.classList.contains('pmode')) return;
+  const ph = ev.target.closest('.pscr'); if (!ph) return;
+  for (let e = ev.target; e && e !== ph.parentElement; e = e.parentElement)
+    for (const [m, f] of rules) if (e.nodeType === 1 && m(e)) { ev.preventDefault(); f(e); return; }
+});
+// mark clickable things
+setTimeout(() => document.querySelectorAll('.pscr *').forEach(e => { if (rules.some(([m]) => { try { return m(e); } catch { return false; } })) e.classList.add('hot'); }), 0);
+document.body.classList.add('pmode'); go('Train', true);
+})();
+</script><!--/proto-->
+</body>
+</html>

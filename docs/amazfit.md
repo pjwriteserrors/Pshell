@@ -160,7 +160,57 @@ bytes: bed, wake, score, average heart rate, the stages light 4 / deep 5 /
 REM 8 / awake 7, their sums), stress (a byte a minute; 0x12 the manual
 measurements, 5 bytes each), blood oxygen (70–100 kept), skin temperature,
 breathing rate in sleep (4–40), resting/manual/max heart rate (25–230), HRV
-(1–250), PAI.
+(1–250), PAI, SpO₂ in sleep (0x26: version 2, then 30 bytes each – time,
+SpO₂, duration, 6 highs, 6 lows, 6 signal qualities and 6 more bytes;
+time and SpO₂ are read, 70–100, and only when one of the six qualities is
+not 0 – without measurements the Active 2 writes placeholders: 100, highs
+100, lows 99, no signal, every 31 min of the night, seen on 2026-12-10;
+a night whose readings are all 100 gets no SpO₂ either), workouts (below).
+A kind the watch has nothing of gets its `since` kept where it was asked
+from (the Active 2 had no workouts in 60 days and no SpO₂ outside sleep
+on 2026-12-10). Stores from before (`version` < 2) drop their SpO₂-in-sleep
+samples on load, and nights with only placeholders lose `spo2` (the phone
+builds and syncs them again).
+
+**Re-read window (36 h, `REREAD`)**: an unfinished record (a night still
+going, a workout not yet ended) holds `since` at it only while it is less
+than 36 h old; an older one is passed over by a minute. On 2026-12-10 the
+phone's `since.sleep` stood at 2026-11-13 17:21 – a record the watch never
+closed – and every fetch read four weeks of sleep again. The kinds kept a
+minute at a time (activity, stress, temperature) move `since` to the end of
+what came, minutes without a value included (stress not measured: 0xFF),
+but no further than 36 h ago, and the next round is asked from there. The
+watch hands stress out in pieces (2026-12-10: 33 bytes of 0xFF from
+11-12 13:01, then 11-13 17:21 – 11-25, 11-26 – 12-08, 12-08 – now); before,
+the first piece without a value ended the kind's fetch and left `since`
+where it was, so the phone had no stress after 2026-11-12 (3 508 readings
+came with the first fetch after the fix). The same fetch showed three
+unfinished sleep records (11-13 17:21, 11-26 23:57, 12-09 22:53), each
+beside the finished night: the first two are passed over now, the last
+holds `since` until 36 h after it. Samples are keyed by time, so whatever
+is read again replaces itself. The Health app and the PC daemon log each round
+(`pshell-fetch` in logcat on the phone).
+
+**Workouts** (Gadgetbridge's `FetchSportsSummaryOperation.java`,
+`FetchSportsDetailsOperation.java`, `ZeppOsActivitySummaryParser.java`,
+`ZeppOsActivityDetailsParser.java`, `ZeppOsActivityType.java`, `huami.proto`)
+come one per round: 0x05 from `since` gives the first workout's summary –
+2 bytes version 0x8000, then the protobuf `WorkoutSummary` – with its start
+as the round's start time; 0x06 asked from that start gives its track (BER
+TLVs); the next summary is asked from the workout's end (a minute later
+when it began and ended in the same minute), at most 10 a fetch. Read:
+type (the code and Gadgetbridge's kind name, `auto` when the watch found
+it itself), duration, active and paused time, distance, calories, average,
+maximum and minimum heart rate, the seconds in the 6 heart rate zones and
+their upper bounds, aerobic and anaerobic training effect, load, VO₂max,
+steps, cadence, stride, pace (s/km; swimming s/100 m), ascent and descent,
+jumps, laps; from the track the heart rate (the last value of each second,
+one every 5 s, as `[s from start, bpm]`) and strength sets (`[reps, kg]`,
+0 without weight). Every value outside what a body or the watch can do is
+left out; a summary without a duration of 1 s – 24 h is passed over (the
+fetch goes on a minute after it), one that would end in the future is not
+kept and fetched again. GPS, speed, laps and swimming intervals of the
+track are skipped.
 
 A sleep session the watch has not finished carries 0xFFFF as its end and
 zeros for the sums. Read as it was, it made a night of 65 536 minutes
@@ -173,7 +223,12 @@ unfinished one is not kept, and the next fetch starts no later than it,
 so the finished one comes again. The same session under a second record
 time is kept once. The night of a date is its longest session ending
 between noon before and 18:00; short sleeps (under 3 h, begun 9:00–20:00)
-are its `naps`; a night has `breathing` (the mean while asleep) and `at`.
+are its `naps`; a night has `breathing` (the mean while asleep) and `at`,
+and with readings `spo2` (the mean), `spo2Min` and `spo2Samples` (`[minutes
+from bed, %]`); a reading before midnight rebuilds the night that ends the
+next day. A workout is kept by its start (epoch s), dated by the local day
+it began; the same one twice is one (another start within a minute and the
+same type counts as the same).
 Days run from local midnight to midnight (23 or 25 h when the clocks
 change); the day's maximum takes the watch's max heart rate too, `manual`
 lists the manual measurements, manual stress counts with the automatic.
@@ -187,8 +242,9 @@ and builds the days and nights of the watch's health history
 database export (Gadgetbridge → Settings → Export database) brings the
 history before that: *Import* on the page, read only. The days and nights
 also go through the sync collection `health` (`wd:<date>`, `wn:<date>`,
-docs/sync.md), so every PC and the Health app have what any of them
-fetched.
+`wo:<start>` for workouts, docs/sync.md), so every PC and the Health app
+have what any of them fetched. A Gadgetbridge export brings its workouts
+too (`BASE_ACTIVITY_SUMMARY.RAW_SUMMARY_DATA`, without the track).
 
 ## Notifications: one way
 
@@ -276,7 +332,7 @@ steering the phone's player (media sessions, read with the notification
 access), weather for the phone's place (coarse location, open-meteo), *find
 my phone* (rings until *Found*), and the health data every 30 min – kept in
 the app (`watch-health.json`, the same builder as the PC's), put into sync
-(`health`: `wd:<date>`, `wn:<date>`) and handed to each linked PC
+(`health`: `wd:<date>`, `wn:<date>`, `wo:<start>`) and handed to each linked PC
 (`health.add`); what a PC fetched comes back the other way (`health.get`,
 sync).
 

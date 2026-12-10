@@ -88,19 +88,22 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 		for ((id, fields) in health.all()) {
 			if (id.startsWith("wd:")) changed = store.takeDay(JSONObject(fields.toString())) || changed
 			else if (id.startsWith("wn:")) changed = store.takeNight(JSONObject(fields.toString())) || changed
+			else if (id.startsWith("wo:")) changed = store.takeWorkout(JSONObject(fields.toString())) || changed
 		}
 		if (changed) store.save()
 	}
 
 	/** After a fetch: into sync and on to the PCs (their >watch and history). */
-	fun built(days: List<JSONObject>, nights: List<JSONObject>) {
-		if (days.isEmpty() && nights.isEmpty()) return
+	fun built(days: List<JSONObject>, nights: List<JSONObject>, workouts: List<JSONObject> = emptyList()) {
+		if (days.isEmpty() && nights.isEmpty() && workouts.isEmpty()) return
 		bump()
 		scope.launch {
 			for (day in days) health.put("wd:${day.getString("date")}", parseJson(day.toString()) as JsonObject)
 			for (night in nights) health.put("wn:${night.getString("date")}", parseJson(night.toString()) as JsonObject)
+			for (workout in workouts) health.put("wo:${workout.getLong("start")}", parseJson(workout.toString()) as JsonObject)
 			runCatching { health.flush() }
-			val args = JSONObject().put("days", org.json.JSONArray(days)).put("nights", org.json.JSONArray(nights)).put("synced", System.currentTimeMillis() / 1000)
+			val args = JSONObject().put("days", org.json.JSONArray(days)).put("nights", org.json.JSONArray(nights)).put("workouts", org.json.JSONArray(workouts))
+				.put("synced", System.currentTimeMillis() / 1000)
 			Link.flow.value.battery?.let { args.put("battery", it) }
 			val payload = parseJson(args.toString()) as JsonObject
 			for (pc in core.pcs.value.filter { it.linked }) runCatching { core.call(pc.id, "health", "add", payload) }
@@ -109,7 +112,7 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 
 	/** Gadgetbridge's database export (read only): its history into the store, sync and the PCs. */
 	fun importGadgetbridge(file: File) = scope.launch {
-		val (days, nights) = runCatching {
+		val (days, nights, workouts) = runCatching {
 			withContext(Dispatchers.IO) {
 				val raw = HealthStore(null)
 				val dates = raw.importGadgetbridge(file.path)
@@ -119,6 +122,7 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 					val built = raw.build(dates)
 					built.first.forEach { store.takeDay(it) }
 					built.second.forEach { store.takeNight(it) }
+					built.third.forEach { store.takeWorkout(it) }
 					store.save()
 					built
 				}
@@ -128,8 +132,8 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 			return@launch
 		}
 		file.delete()
-		say("${days.size} days and ${nights.size} nights from Gadgetbridge")
-		built(days, nights)
+		say("${days.size} days, ${nights.size} nights and ${workouts.size} workouts from Gadgetbridge")
+		built(days, nights, workouts)
 	}
 
 	fun watchReady() {

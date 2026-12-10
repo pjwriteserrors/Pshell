@@ -15,7 +15,7 @@ def setup(hub, daemon):
 
     @hub.action("health", "add", kinds=("phone", "shell", "cli"))
     async def add(origin, args):
-        changed = health().merge(args.get("days"), args.get("nights"), args.get("synced"), args.get("battery"))
+        changed = health().merge(args.get("days"), args.get("nights"), args.get("synced"), args.get("battery"), args.get("workouts"))
         if changed:
             await publish()
         return {"changed": changed}

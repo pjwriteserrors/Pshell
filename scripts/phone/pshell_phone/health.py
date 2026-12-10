@@ -7,7 +7,8 @@ the half hour, the day's activity. The watch counts minutes from 0:00 of
 its day; `at` (ms) and `minute` (now, in that count) place them in time.
 
 Kept in watch-health.json: nights by the day they ended, days by their
-date, both for DAYS days. The topic "watch" (owner daemon, local) is what
+date, workouts by their start (epoch seconds, as a string), all for DAYS
+days. The topic "watch" (owner daemon, local) is what
 the shell sees: the last nights and days, today in full.
 """
 
@@ -61,6 +62,30 @@ def sane_night(night, today=None):
     return night["date"] <= today and night["date"] == _day(wake)
 
 
+def clean_spo2(night):
+    """SpO₂ in sleep that is only the watch's placeholder (every reading 100 %,
+    synced before 2026-12-10) is no reading: those fields go."""
+    samples = night.get("spo2Samples") if isinstance(night, dict) else None
+    if isinstance(night, dict) and "spo2" in night and (not isinstance(samples, list) or all(
+            isinstance(s, list) and len(s) > 1 and _number(s[1]) >= 100 for s in samples)):
+        return {k: v for k, v in night.items() if k not in ("spo2", "spo2Min", "spo2Samples")}
+    return night
+
+
+def sane_workout(workout, today=None):
+    """A workout that can be: it ends after it starts, within 24 h, dated by
+    the local day it started, not in the future (zepp/healthbuild.py)."""
+    if not isinstance(workout, dict) or not isinstance(workout.get("date"), str):
+        return False
+    try:
+        start, end = int(workout.get("start") or 0), int(workout.get("end") or 0)
+    except (TypeError, ValueError):
+        return False
+    if start <= 0 or not 0 < end - start <= 24 * 3600:
+        return False
+    return workout["date"] <= (today or date.today().isoformat()) and workout["date"] == _day(start)
+
+
 def sane_day(day, today=None):
     return isinstance(day, dict) and isinstance(day.get("date"), str) and day["date"] <= (today or date.today().isoformat())
 
@@ -70,14 +95,16 @@ class Health:
         self.path = path or FILE
         self.nights = {}
         self.days = {}
+        self.workouts = {}
         self.synced = 0
         self.battery = -1
         # who holds the watch's link on the phone side and whether the phone is in use (health.phone)
         self.phone = {}
         try:
             data = json.loads(self.path.read_text())
-            self.nights = {k: v for k, v in (data.get("nights") or {}).items() if sane_night(v)}
+            self.nights = {k: clean_spo2(v) for k, v in (data.get("nights") or {}).items() if sane_night(v)}
             self.days = {k: v for k, v in (data.get("days") or {}).items() if sane_day(v)}
+            self.workouts = {k: v for k, v in (data.get("workouts") or {}).items() if sane_workout(v) and k == str(v["start"])}
             self.synced = data.get("synced") or 0
             self.battery = data.get("battery", -1)
         except (OSError, ValueError, AttributeError):
@@ -88,7 +115,7 @@ class Health:
         temporary = self.path.with_suffix(".tmp")
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w") as handle:
-            json.dump({"nights": self.nights, "days": self.days, "synced": self.synced, "battery": self.battery}, handle, separators=(",", ":"))
+            json.dump({"nights": self.nights, "days": self.days, "workouts": self.workouts, "synced": self.synced, "battery": self.battery}, handle, separators=(",", ":"))
         temporary.replace(self.path)
 
     # ── taking it in ───────────────────────────────────────────────────────
@@ -230,18 +257,33 @@ class Health:
         oldest = (date.fromisoformat(today) - timedelta(days=DAYS)).isoformat()
         self.nights = {k: v for k, v in self.nights.items() if k >= oldest}
         self.days = {k: v for k, v in self.days.items() if k >= oldest}
+        self.workouts = {k: v for k, v in self.workouts.items() if v["date"] >= oldest}
 
-    def merge(self, days, nights, synced=None, battery=None):
+    def merge(self, days, nights, synced=None, battery=None, workouts=None):
         """Days and nights built from the watch's own data (scripts/amazfit or
         the phone app): each replaces the one of its date, keeping what the
-        face had sent that the fetch has not (calories, goals)."""
+        face had sent that the fetch has not (calories, goals). Workouts by
+        their start: the newer `at` wins; one within a minute of another of
+        the same type is that one."""
         changed = 0
+        for workout in workouts or []:
+            if not sane_workout(workout):
+                continue
+            key = str(int(workout["start"]))
+            old = self.workouts.get(key)
+            if old and (workout.get("at") or 0) < (old.get("at") or 0):
+                continue
+            if any(k != key and w.get("type") == workout.get("type") and abs(int(k) - int(key)) < 60 for k, w in self.workouts.items()):
+                continue
+            self.workouts[key] = workout
+            changed += 1
         for day in days or []:
             if sane_day(day):
                 old = self.days.get(day["date"]) or {}
                 self.days[day["date"]] = {**old, **day}
                 changed += 1
         for night in nights or []:
+            night = clean_spo2(night)
             if sane_night(night):
                 old = self.nights.get(night["date"])
                 # an estimate from the minutes never replaces the watch's own night
@@ -287,5 +329,6 @@ class Health:
             "phone": self.phone,
             "nights": [self.nights[k] for k in sorted(self.nights)[-60:]],
             "days": days,
+            "workouts": [self.workouts[k] for k in sorted(self.workouts)[-60:]],
             "today": latest,
         }

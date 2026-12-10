@@ -12,7 +12,7 @@ that speaks pcore's API like the Health app. Run with the venv's python:
 - a headache the shell wrote over is put back, never deleted everywhere
 - the watch's days and nights: the newer `at` wins, what comes in is handed
   to the phone daemon, an impossible night (an unfinished record) never goes
-  anywhere, and nothing goes back and forth
+  anywhere, and nothing goes back and forth; workouts (`wo:<start>`) the same
 - a quiet round leaves breaks.json alone
 """
 import asyncio
@@ -36,6 +36,8 @@ NIGHT = {"date": "2026-12-07", "bed": 1796598780, "wake": 1796626980, "total": 4
          "rem": 74, "awake": 1, "stages": [["light", 0, 469]], "naps": [], "avgHr": 57, "breathing": 13.4, "at": 1796630000}
 BOGUS = {"date": "2026-12-08", "bed": 1796685000, "wake": 1796685000 + 65536 * 60, "total": 65000, "score": 0, "deep": 0,
          "light": 0, "rem": 0, "awake": 0, "stages": [], "naps": [], "at": 1796700000}
+RUN = {"start": 1796547600, "end": 1796550312, "date": "2026-12-06", "duration": 2712, "type": 1, "kind": "outdoor_running",
+       "avgHr": 148, "maxHr": 176, "distance": 6012, "calories": 412, "hr": [[0, 120], [5, 131]], "at": 1796560000}
 HEADACHE = {"at": 1794233252360, "ml": 1850, "screen": 23100, "sinceMove": 42, "hPa": 1017.7, "change3h": -2.2}
 
 
@@ -44,15 +46,19 @@ class Pc:
         self.state = os.path.join(root, "state")
         os.makedirs(os.path.join(self.state, "phone"), exist_ok=True)
         self.handed = []
+        self.workouts = []
         self.remote = Remote([base], token, timeout=10)
         self.store = engine_mod.Store(os.path.join(root, "sync.db"))
         self.adapter = adapters.Health(self.state, self.store, name=name, add=self.add)
         self.engine = engine_mod.Engine(self.store, self.adapter, self.remote, hlc.Clock(name))
 
-    def add(self, days, nights):
+    def add(self, days, nights, workouts=None):
         # what the phone daemon does with `health add`: takes them in
         self.handed.append((days, nights))
+        self.workouts += workouts or []
         watch = self.file("phone/watch-health.json")
+        for workout in workouts or []:
+            watch.setdefault("workouts", {})[str(workout["start"])] = workout
         for day in days:
             watch.setdefault("days", {})[day["date"]] = dict(watch.get("days", {}).get(day["date"], {}), **day)
         for night in nights:
@@ -120,7 +126,8 @@ async def flow():
             "2026-11-09": {"ml": 1850, "glasses": 0, "screen": 29700, "breaks": 9, "headaches": [dict(HEADACHE)], "pressure": {"mean": 1019.3, "swing": 8}},
             "2026-11-10": {"ml": 900, "glasses": 2, "screen": 1000, "breaks": 3, "headaches": []}}})
         pc.put("phone/watch-health.json", {"nights": {"2026-12-07": NIGHT, "2026-12-08": BOGUS}, "days": {
-            "2026-12-07": {"date": "2026-12-07", "steps": 1884, "at": 1796653635}}})
+            "2026-12-07": {"date": "2026-12-07", "steps": 1884, "at": 1796653635}},
+            "workouts": {"1796547600": RUN, "1796600000": dict(RUN, start=1796600000, end=1796600000 - 5)}})
         lap.put("breaks.json", {"days": {"2026-11-10": {"ml": 250, "glasses": 1, "screen": 50, "breaks": 1, "headaches": []}}})
         lap.put("phone/watch-health.json", {"nights": {}, "days": {}})
         await pc.round()
@@ -131,11 +138,14 @@ async def flow():
         assert h["date"] == "2026-11-09" and h["device"] == "cogi" and h["strength"] == 0 and h["where"] == [] and h["ml"] == 1850, h
         assert records["wn:2026-12-07"]["total"] == 468 and records["wd:2026-12-07"]["steps"] == 1884
         assert "wn:2026-12-08" not in records, "an impossible night went out"
+        assert records["wo:1796547600"]["calories"] == 412 and records["wo:1796547600"]["hr"] == [[0, 120], [5, 131]]
+        assert "wo:1796600000" not in records, "an impossible workout went out"
 
         # ── the other PC gets the headache and the watch's history ──
         await lap.round()
         assert [x["id"] for x in lap.headaches()] == ["h:1794233252360"], lap.headaches()
         assert lap.file("phone/watch-health.json")["nights"]["2026-12-07"]["total"] == 468
+        assert lap.file("phone/watch-health.json")["workouts"]["1796547600"]["distance"] == 6012
         assert lap.file("breaks.json")["days"]["2026-11-10"]["ml"] == 250
 
         # ── the phone's own day and a headache from the phone ──
@@ -183,6 +193,16 @@ async def flow():
         await pc.round()
         assert pc.handed == [], pc.handed
         assert (await asyncio.to_thread(phone.all))["wn:2026-12-07"]["score"] == 80
+
+        # ── a workout the phone fetched later (with its track): newer, handed over once ──
+        await asyncio.to_thread(phone.put, "wo:1796547600", dict(RUN, calories=420, at=RUN["at"] + 50))
+        pc.workouts.clear()
+        await pc.round()
+        assert [w["calories"] for w in pc.workouts] == [420], pc.workouts
+        assert pc.file("phone/watch-health.json")["workouts"]["1796547600"]["calories"] == 420
+        pc.workouts.clear()
+        await pc.round()
+        assert pc.workouts == []
 
         # ── a quiet round leaves the file alone ──
         path = os.path.join(lap.state, "breaks.json")

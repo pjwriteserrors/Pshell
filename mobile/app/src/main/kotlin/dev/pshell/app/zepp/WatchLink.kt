@@ -121,7 +121,8 @@ object WatchLink {
 		// with autoConnect Android comes back to the watch whenever it is in reach
 		private val gatt: BluetoothGatt = device.connectGatt(context, stay, this, BluetoothDevice.TRANSPORT_LE)
 		private var closed = false
-		private val fetcher = Fetcher({ zepp.sendFetch(it) }, { kind, samples -> dates += store(context).add(kind, samples) }) { fetched() }
+		private val fetcher = Fetcher({ zepp.sendFetch(it) }, { kind, samples -> dates += store(context).add(kind, samples) },
+			reached = { kind, until -> store(context).reached(kind, until) }) { fetched() }
 		private val dates = HashSet<String>()
 		private val every = object : Runnable {
 			override fun run() {

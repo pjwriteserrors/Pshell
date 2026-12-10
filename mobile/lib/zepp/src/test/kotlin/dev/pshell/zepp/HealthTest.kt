@@ -86,6 +86,82 @@ class HealthTest {
 	}
 
 	@Test
+	fun anUnfinishedRecordTheWatchNeverClosesIsGivenUpAfter36Hours() {
+		// the phone, 2026-12-10: a record of 2026-11-13 17:21 still open, since stuck there for four weeks
+		val zombieAt = 1794586888L
+		val zombie = record(zombieAt, 1453, 0xFFFF, emptyList(), listOf(0, 0, 0, 0))
+		val store = store(1796627100L + 30 * 3600)
+		store.since["sleep"] = zombieAt
+		store.add("sleep", Fetcher.parse("sleep", 0, zombie + realRecord))
+		assertEquals(1796627160L, store.since["sleep"])
+		// only the zombie: past it all the same
+		store.since["sleep"] = zombieAt
+		store.add("sleep", Fetcher.parse("sleep", 0, zombie))
+		assertEquals(zombieAt + 60, store.since["sleep"])
+		// a night still open within 36 h holds since back, the old one does not
+		val tonight = record(1796700000, 1453 + 1440, 0xFFFF, emptyList(), listOf(0, 0, 0, 0))
+		val later = record(1796727100, 1453, 1922, real, listOf(74, 329, 65, 1))
+		store.since["sleep"] = zombieAt
+		store.add("sleep", Fetcher.parse("sleep", 0, zombie + tonight + later))
+		assertEquals(1796700000L, store.since["sleep"])
+		// read again from there: the same night once
+		val dates = store.add("sleep", Fetcher.parse("sleep", 0, later))
+		assertEquals(listOf(1796727100L), store.between("sleep", 0, Long.MAX_VALUE).map { it.getLong("t") })
+		assertEquals(468, store.build(dates).second.single().getInt("total"))
+	}
+
+	@Test
+	fun minutesWithoutAValueMoveSinceOnButNotOverTheLast36Hours() {
+		val now = 1796610000L
+		val store = store(now)
+		val start = now - 28 * 86400
+		store.since["stress"] = start
+		val data = byteArrayOf(30, 40) + ByteArray(28 * 1440 - 2) { -1 }
+		store.add("stress", Fetcher.parse("stress", start, data))
+		assertEquals(start + 120, store.since["stress"])
+		store.reached("stress", start + data.size * 60L)
+		assertEquals(now - Fetcher.REREAD, store.since["stress"])
+		store.reached("stress", start)
+		assertEquals(now - Fetcher.REREAD, store.since["stress"])
+		// read again over the window: each reading once
+		repeat(2) { store.add("stress", Fetcher.parse("stress", now - Fetcher.REREAD, byteArrayOf(50) + ByteArray(10) { -1 })) }
+		assertEquals(listOf(start, start + 60, now - Fetcher.REREAD), store.between("stress", 0, Long.MAX_VALUE).map { it.getLong("t") })
+	}
+
+	@Test
+	fun theFetchGoesOnPastMinutesWithoutAValue() {
+		val now = System.currentTimeMillis() / 1000 / 60 * 60
+		val sent = ArrayList<ByteArray>()
+		val got = ArrayList<String>()
+		val reached = ArrayList<Pair<String, Long>>()
+		var finished = false
+		val f = Fetcher({ sent.add(it) }, { kind, _ -> got.add(kind) }, reached = { kind, until -> reached.add(kind to until) }) { finished = true }
+		val from = now - 2 * 86400
+		f.start(Fetcher.TYPES.keys.associateWith { from })
+		val served = ArrayDeque(listOf(from to ByteArray(600) { -1 }, from + 600 * 60 to ByteArray(10) { 25 }))
+		val asked = ArrayList<Long>()
+		repeat(100) {
+			if (finished) return@repeat
+			val p = sent.last()
+			val stress = p[1].toInt() == 0x13
+			if (stress) asked.add(Fetcher.parseTime(p, 2))
+			val (start, data) = (if (stress) served.removeFirstOrNull() else null) ?: (now to ByteArray(0))
+			val len = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(data.size).array()
+			f.onControl(byteArrayOf(0x10, 0x01, 0x01) + len + Fetcher.timeBytes(start))
+			if (data.isNotEmpty()) {
+				f.onData(byteArrayOf(0) + data)
+				val crc = java.util.zip.CRC32().apply { update(data) }.value.toInt()
+				f.onControl(byteArrayOf(0x10, 0x02, 0x01) + ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(crc).array())
+			}
+			f.onControl(byteArrayOf(0x10, 0x03, 0x01))
+		}
+		assertTrue(finished)
+		assertEquals(listOf(from, from + 600 * 60, from + 610 * 60), asked)
+		assertEquals(listOf("stress" to from + 600 * 60, "stress" to from + 610 * 60), reached)
+		assertEquals(listOf("stress"), got)
+	}
+
+	@Test
 	fun aStoredBogusNightIsDroppedOnLoad() {
 		val file = java.io.File.createTempFile("health", ".json")
 		file.writeText(JSONObject().put("nights", JSONObject()

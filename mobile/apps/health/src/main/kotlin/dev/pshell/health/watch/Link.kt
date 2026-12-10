@@ -40,8 +40,8 @@ object Link {
 	val zepp: Zepp? get() = gatt?.zepp?.takeIf { state.value.link == "ready" }
 	private var store: HealthStore? = null
 
-	/** after each fetch: the days and nights built again */
-	var built: (List<JSONObject>, List<JSONObject>) -> Unit = { _, _ -> }
+	/** after each fetch: the days, nights and workouts built again */
+	var built: (List<JSONObject>, List<JSONObject>, List<JSONObject>) -> Unit = { _, _, _ -> }
 
 	/** the link is up (again): the service sets up what the phone does for the watch */
 	var ready: (Zepp) -> Unit = {}
@@ -123,7 +123,9 @@ object Link {
 		// some phones report the MTU twice: one discovery and one handshake per connection
 		private var discovering = false
 		private val dates = HashSet<String>()
-		private val fetcher = Fetcher({ zepp.sendFetch(it) }, { kind, samples -> dates += store(context).add(kind, samples) }) { fetched() }
+		private val fetcher = Fetcher({ zepp.sendFetch(it) }, { kind, samples -> dates += store(context).add(kind, samples) },
+			{ kind, since -> store(context).noData(kind, since) }, { kind, until -> store(context).reached(kind, until) },
+			{ android.util.Log.i("pshell-fetch", it) }) { fetched() }
 		private val every = object : Runnable {
 			override fun run() {
 				fetch()
@@ -153,6 +155,8 @@ object Link {
 			if (state.value.link != "ready" || fetcher.busy || !zepp.supports(Fetcher.ENDPOINT)) return
 			if (!force && !fetchAllowed()) return
 			dates.clear()
+			// nights cleaned on load go out again, rebuilt
+			dates += store(context).stale
 			zepp.fetching(true)
 			zepp.askSteps()
 			subscribe(Fetcher.DATA)
@@ -161,7 +165,8 @@ object Link {
 
 		private fun fetched() {
 			val store = store(context)
-			val (days, nights) = store.build(dates)
+			val (days, nights, workouts) = store.build(dates)
+			store.stale.clear()
 			// today's live numbers: distance and calories come only from there
 			val today = store.today()
 			store.days[today]?.let { day ->
@@ -170,7 +175,7 @@ object Link {
 			}
 			store.save()
 			zepp.fetching(false)
-			built(days, nights)
+			built(days, nights, workouts)
 		}
 
 		private fun next() {

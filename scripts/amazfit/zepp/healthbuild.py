@@ -3,8 +3,9 @@ Gadgetbridge database, kept raw, and turned into the days and nights the
 shell shows (the format of scripts/phone/pshell_phone/health.py: nights by
 the day they ended with their stages in minutes from going to bed; days with
 the heart in 10-minute means, stress and blood oxygen by the hour, skin
-temperature by the half hour, steps, PAI). The phone app builds the same
-from the same samples (mobile/.../zepp/HealthBuild.kt).
+temperature by the half hour, steps, PAI; workouts by their start). The
+phone app builds the same from the same samples (mobile/lib/zepp
+HealthStore.kt).
 """
 
 import json
@@ -15,32 +16,63 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 KEEP_DAYS = 120
+VERSION = 2
 NOT_WORN, CHARGING, SLEEP = 115, 118, 120
 
 
 class Store:
     """Raw samples by kind, each keyed by its time: {kind: {t: sample}}."""
 
-    def __init__(self, path):
+    def __init__(self, path, now=time.time):
         self.path = Path(path)
+        self.now = now
         self.kinds = {}
         self.since = {}
         try:
             data = json.loads(self.path.read_text())
             self.kinds = {k: {int(t): s for t, s in v.items()} for k, v in (data.get("kinds") or {}).items()}
             self.since = data.get("since") or {}
+            if (data.get("version") or 1) < VERSION:
+                # SpO₂ in sleep read before 2026-12-10: the watch's placeholders (100 %) as readings
+                self.kinds.pop("spo2_sleep", None)
         except (OSError, ValueError, AttributeError):
             pass
+
+    def no_data(self, kind, since):
+        """The watch has nothing of a kind from `since` on: kept, so the kind has
+        a since (the next fetch asks from there, not from 30 days back)."""
+        self.since.setdefault(kind, int(since))
+
+    def reached(self, kind, until):
+        """A kind kept a minute at a time has its data up to `until`, minutes
+        without a value included (stress not measured: 0xFF): `since` moves on
+        past them, except over the last 36 h – a minute may still be filled in."""
+        from .fetch import REREAD
+        to = min(int(until), int(self.now() - REREAD))
+        if to > self.since.get(kind, 0):
+            self.since[kind] = to
 
     def add(self, kind, samples):
         """→ the local dates the samples touch. A sleep record the watch has
         not finished (`incomplete`) is not kept, and the next fetch starts
-        no later than it, so the finished one comes again."""
+        no later than it, so the finished one comes again; the same for a
+        workout that would end in the future. A workout summary that could
+        not be read (`broken`) is passed over."""
+        from .fetch import REREAD, next_since
         part = self.kinds.setdefault(kind, {})
         dates = set()
+        now = self.now()
+        if kind == "workout":
+            samples = [{"t": s["t"], "incomplete": True} if s.get("end", 0) > now + 300 else s for s in samples]
         valid = [s for s in samples if not s.get("incomplete")]
-        unfinished = [int(s["t"]) for s in samples if s.get("incomplete")]
+        # never past an unfinished record of the last 36 h: it comes again once the watch closed it;
+        # one older than that the watch never closes (one from 2026-11-13 held the phone's sleep back for four weeks)
+        window = now - REREAD
+        unfinished = [int(s["t"]) for s in samples if s.get("incomplete") and s["t"] >= window]
+        given = [int(s["t"]) + 60 for s in samples if s.get("incomplete") and s["t"] < window]
         for s in valid:
+            if s.get("broken"):
+                continue
             t = int(s["t"])
             if kind == "sleep":
                 # the same session again under another record time: the newer one stays
@@ -53,8 +85,14 @@ class Store:
             dates.add(_day(s.get("wake", t)))
             if kind == "sleep":
                 dates.add(_day(s.get("bed", t)))
-        if valid:
-            self.since[kind] = max(self.since.get(kind, 0), max(int(s["t"]) for s in valid) + 60)
+            elif kind in ("spo2_sleep", "breathing"):
+                # in the night: it belongs to the night that ends that day or the next
+                dates.add(_day(t + 12 * 3600))
+        nxt = next_since(kind, valid)
+        if nxt is not None:
+            self.since[kind] = max(self.since.get(kind, 0), nxt)
+        if given:
+            self.since[kind] = max(self.since.get(kind, 0), max(given))
         if unfinished:
             self.since[kind] = min(self.since.get(kind, min(unfinished)), min(unfinished))
         today = date.today().isoformat()
@@ -71,7 +109,7 @@ class Store:
         tmp = self.path.with_suffix(".tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
-            json.dump({"kinds": self.kinds, "since": self.since}, f, separators=(",", ":"))
+            json.dump({"version": VERSION, "kinds": self.kinds, "since": self.since}, f, separators=(",", ":"))
         tmp.replace(self.path)
 
     def between(self, kind, start, end):
@@ -168,7 +206,19 @@ def _night_from_session(store, s, naps=()):
             "score": s["score"], "deep": s["deep"], "light": s["light"], "rem": s["rem"], "awake": s["awake"],
             "stages": stages, "naps": [list(n) for n in naps], "avgHr": s["avgHr"],
             "breathing": round(sum(b["v"] for b in breathing) / len(breathing), 1) if breathing else 0,
-            "at": int(time.time())}
+            "at": int(time.time()), **_night_spo2(store, bed, wake)}
+
+
+def _night_spo2(store, bed, wake):
+    """SpO₂ while asleep (0x26): the mean, the lowest and each reading as
+    [minutes from going to bed, %]; nothing when the watch measured none."""
+    spo2 = store.between("spo2_sleep", bed, wake)
+    # all 100: the watch's placeholder, not a night measured (see fetch.py)
+    if not spo2 or all(s["v"] >= 100 for s in spo2):
+        return {}
+    values = [s["v"] for s in spo2]
+    return {"spo2": int(sum(values) / len(values) + 0.5), "spo2Min": min(values),
+            "spo2Samples": [[(s["t"] - bed + 30) // 60, s["v"]] for s in spo2]}
 
 
 def _is_nap(s):
@@ -235,11 +285,48 @@ def build_nights(store, dates):
     return out
 
 
+def sane_workout(w, today=None):
+    """A workout that can be (the same rule as pshell_phone/health.py and
+    HealthStore.kt): it ends after it starts, within 24 h, dated by the
+    local day it started, not in the future."""
+    if not isinstance(w, dict) or not isinstance(w.get("date"), str):
+        return False
+    try:
+        start, end = int(w.get("start") or 0), int(w.get("end") or 0)
+    except (TypeError, ValueError):
+        return False
+    if start <= 0 or not 0 < end - start <= 24 * 3600:
+        return False
+    return w["date"] <= (today or date.today().isoformat()) and w["date"] == _day(start)
+
+
+def build_workouts(store, dates):
+    """The workouts begun on the given local dates, each its summary with its
+    track (heart rate, strength sets) when that came: keyed by `start`."""
+    out = []
+    details = store.kinds.get("workout_detail", {})
+    for t, s in sorted(store.kinds.get("workout", {}).items()):
+        if s.get("broken") or s.get("incomplete") or _day(t) not in dates:
+            continue
+        w = {k: v for k, v in s.items() if k != "t"}
+        w["start"] = int(t)
+        w["date"] = _day(t)
+        detail = details.get(t) or {}
+        if detail.get("hr"):
+            w["hr"] = detail["hr"]
+        if detail.get("sets"):
+            w["sets"] = detail["sets"]
+        w["at"] = int(time.time())
+        if sane_workout(w):
+            out.append(w)
+    return out
+
+
 def build(store, dates):
-    """→ {days: [day], nights: [night]} for the given local dates."""
+    """→ {days: [day], nights: [night], workouts: [workout]} for the given local dates."""
     days = [d for d in (build_day(store, k) for k in sorted(dates)) if d]
     nights = list(build_nights(store, dates).values())
-    return {"days": days, "nights": nights}
+    return {"days": days, "nights": nights, "workouts": build_workouts(store, dates)}
 
 
 # ── Gadgetbridge's database export ───────────────────────────────────────
@@ -275,6 +362,12 @@ def import_gadgetbridge(store, db_path, name_hint="Active 2"):
             except sqlite3.Error:
                 continue
             dates |= store.add(kind, [conv(r) for r in rows if r[1] is not None])
+        try:
+            # workouts: the raw summary Gadgetbridge kept, its start in ms (no track: that is a file there)
+            rows = con.execute(f"SELECT START_TIME, RAW_SUMMARY_DATA FROM BASE_ACTIVITY_SUMMARY WHERE DEVICE_ID IN ({marks})", ids).fetchall()
+            dates |= store.add("workout", [fetch.workout_summary(int(r[0]) // 1000, bytes(r[1])) for r in rows if r[0] and r[1]])
+        except sqlite3.Error:
+            pass
         try:
             rows = con.execute(f"SELECT TIMESTAMP, DATA FROM HUAMI_SLEEP_SESSION_SAMPLE WHERE DEVICE_ID IN ({marks})", ids).fetchall()
             sessions = []

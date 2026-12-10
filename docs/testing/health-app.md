@@ -81,6 +81,16 @@ Cue each step with notify-send and wait (docs: physical device tests).
 - [ ] Music: the watch's music app shows the phone's player and steers it.
 - [ ] Weather on the watch for the phone's place.
 
+## Workouts and SpO₂ in sleep (data only, no screen yet)
+
+- [ ] After a workout on the watch (with *Sleep breathing quality* on for
+      SpO₂): *Fetch*; `watch-health.json` (app files) has `workouts` with
+      the right type, start, duration, distance, calories, heart rate and
+      zones as Zepp shows them; a strength workout its sets.
+- [ ] The night after: `nights[date].spo2` / `spo2Min` near what Zepp shows.
+- [ ] The same workout comes once in sync (`wo:<start>`) and on the PC
+      (`watch-health.json` of the phone daemon), whoever fetched it first.
+
 ## Water, breaks, headaches
 
 - [ ] Glass on Today → the PC's breaks count +250 ml (Breaks panel); without

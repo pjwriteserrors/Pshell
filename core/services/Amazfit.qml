@@ -717,7 +717,7 @@ Singleton {
 			break;
 		case "health":
 			// into the watch's health history, which the phone app and >watch both see
-			Phone.call("health", "add", { days: data.days ?? [], nights: data.nights ?? [], battery: root.battery, synced: Math.floor(Date.now() / 1000) }, result => root.healthAt = Date.now());
+			Phone.call("health", "add", { days: data.days ?? [], nights: data.nights ?? [], workouts: data.workouts ?? [], battery: root.battery, synced: Math.floor(Date.now() / 1000) }, result => root.healthAt = Date.now());
 			break;
 		case "fetching":
 			root.fetching = data.on === true;

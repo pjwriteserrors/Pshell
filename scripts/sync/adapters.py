@@ -2153,9 +2153,22 @@ def _sane_night(night, today):
     return night["date"] <= today and night["date"] == time.strftime("%Y-%m-%d", time.localtime(wake))
 
 
-def phone_health_add(days, nights):
-    """Hands days and nights to the phone daemon (`health add`), which keeps the
-    watch's history for >watch; quietly nothing when it does not run."""
+def _sane_workout(workout, today):
+    """the phone daemon's rule (pshell_phone/health.py sane_workout)"""
+    if not isinstance(workout, dict) or not isinstance(workout.get("date"), str):
+        return False
+    try:
+        start, end = int(workout.get("start") or 0), int(workout.get("end") or 0)
+    except (TypeError, ValueError):
+        return False
+    if start <= 0 or not 0 < end - start <= 24 * 3600:
+        return False
+    return workout["date"] <= today and workout["date"] == time.strftime("%Y-%m-%d", time.localtime(start))
+
+
+def phone_health_add(days, nights, workouts=None):
+    """Hands days, nights and workouts to the phone daemon (`health add`), which
+    keeps the watch's history for >watch; quietly nothing when it does not run."""
     import socket as _socket
     path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "pshell", "phone.sock")
     try:
@@ -2165,7 +2178,7 @@ def phone_health_add(days, nights):
             handle = sock.makefile("rw")
             handle.write(json.dumps({"type": "hello", "role": "cli"}) + "\n")
             handle.write(json.dumps({"type": "call", "id": "h1", "topic": "health", "action": "add",
-                                     "args": {"days": days, "nights": nights}, "timeout": 10}) + "\n")
+                                     "args": {"days": days, "nights": nights, "workouts": workouts or []}, "timeout": 10}) + "\n")
             handle.flush()
             for line in handle:
                 message = json.loads(line)
@@ -2188,6 +2201,8 @@ class Health:
     - `wd:<date>`, `wn:<date>`: the watch's days and nights as the phone
       daemon keeps them (phone/watch-health.json); whichever device fetched
       them, the newer `at` wins, and what comes in goes to the daemon.
+    - `wo:<start>`: the watch's workouts by their start (epoch seconds), the
+      same way.
     """
 
     col = "health"
@@ -2261,7 +2276,7 @@ class Health:
                     found[fields["id"]] = {"fields": fields, "text": None}
         lost = []
         for rid, (fields, _) in seen.items():
-            if rid in found or rid.startswith(("wd:", "wn:")):
+            if rid in found or rid.startswith(("wd:", "wn:", "wo:")):
                 continue
             clean = {k: v for k, v in fields.items() if not k.startswith("_")}
             if rid.startswith("h:"):
@@ -2271,10 +2286,13 @@ class Health:
             # written here before and overwritten by the shell meanwhile: back in
             self.put_headaches(data, lost, [])
         today = time.strftime("%Y-%m-%d")
-        for kind, prefix, night in (("days", "wd:", False), ("nights", "wn:", True)):
+        for kind, prefix, night in (("days", "wd:", False), ("nights", "wn:", True), ("workouts", "wo:", False)):
             items = watch.get(kind) if isinstance(watch.get(kind), dict) else {}
             for key, item in items.items():
-                if not isinstance(item, dict) or str(key) > today or (night and not _sane_night(item, today)):
+                if kind == "workouts":
+                    if not _sane_workout(item, today) or str(key) != str(item.get("start")):
+                        continue
+                elif not isinstance(item, dict) or str(key) > today or (night and not _sane_night(item, today)):
                     continue
                 rid = prefix + str(key)
                 before = seen.get(rid)
@@ -2337,19 +2355,24 @@ class Health:
                 self.put_headaches(data, upserts, removed)
         watch = self.load(self.watch) or {}
         today = time.strftime("%Y-%m-%d")
-        days, nights = [], []
-        for kind, prefix, night, out in (("days", "wd:", False, days), ("nights", "wn:", True, nights)):
+        days, nights, workouts = [], [], []
+        for kind, prefix, night, out in (("days", "wd:", False, days), ("nights", "wn:", True, nights), ("workouts", "wo:", False, workouts)):
             local = watch.get(kind) if isinstance(watch.get(kind), dict) else {}
             for rid, item in view.items():
                 if not rid.startswith(prefix) or item["fields"].get("_deleted"):
                     continue
                 fields = {k: v for k, v in item["fields"].items() if not k.startswith("_")}
                 key = rid[len(prefix):]
-                if key > today or (night and not _sane_night(fields, today)) or fields.get("date") != key:
+                if kind == "workouts":
+                    if not _sane_workout(fields, today) or str(fields.get("start")) != key:
+                        continue
+                elif key > today or (night and not _sane_night(fields, today)) or fields.get("date") != key:
                     continue
                 if key not in local or self.at_of(fields, night) > self.at_of(local[key], night):
                     out.append(fields)
-        if days or nights:
+        if workouts:
+            self.add(days, nights, workouts)
+        elif days or nights:
             self.add(days, nights)
         return set()
 

@@ -70,11 +70,26 @@ Every 30 min (and on *Fetch*): activity by the minute (steps, heart rate,
 kind: not worn, charging, asleep), sleep sessions (stages, score, average
 heart rate, naps: under 3 h and begun 9:00–20:00), stress (automatic and by
 hand), SpO₂, skin temperature (only while worn), breathing in sleep,
-resting, maximum and manual heart rate, HRV, PAI; live steps with distance
-and calories while connected. Days hold the heart in 10-minute means,
-stress and SpO₂ by the hour, skin by the half hour, their day values, max
-with its time, the last beat with its time. Workouts are not decoded (Zepp
-OS sends them as protobuf summaries, 0x05) – open.
+resting, maximum and manual heart rate, HRV, PAI, SpO₂ in sleep (0x26),
+workouts (0x05 summary, 0x06 track); live steps with distance and calories
+while connected. Days hold the heart in 10-minute means, stress and SpO₂
+by the hour, skin by the half hour, their day values, max with its time,
+the last beat with its time. Nights have their SpO₂ (`spo2` mean,
+`spo2Min`, `spo2Samples`) – only from readings with a signal: without
+measurements (as on the Active 2 on 2026-12-10) the watch sends 100 %
+placeholders, which are dropped. Workouts are kept by their start: type, times,
+distance, calories, heart rate (avg/max/min, zones, the track every 5 s),
+training effect, load, VO₂max, steps, cadence, pace, ascent, strength sets
+– the fields and rules in docs/amazfit.md › *Health data*; parsed in
+`:lib:zepp` `Workouts.kt` = `scripts/amazfit/zepp/fetch.py`.
+
+Not shown yet: the approved mockup has no place for workouts or for SpO₂
+in sleep (Sleep shows heart, breathing, naps; Body's SpO₂ is the day's), so
+they are stored and synced only. What a screen would need – for the
+Workout Planner's mockup: a workout list (type, date, duration, distance,
+calories), one workout (heart rate curve with zones, training effect,
+load, sets × reps × kg), weekly load/minutes per type, VO₂max over time;
+on Sleep a SpO₂ line or the night's lowest value.
 
 ## Notifications while away
 
@@ -134,7 +149,8 @@ Collection of the user (adapter `Health`, docs/sync.md):
 counted without a PC); `h:<at ms>` headaches {strength 1–5 (0 from the
 widget), where, taken, and the snapshot: ml, screen, sinceMove, hPa,
 change3h}, written into `breaks.json` by the PC; `wd:<date>` / `wn:<date>`
-the watch's days and nights (newer `at` wins; whoever fetched them). Screen
+the watch's days and nights, `wo:<start>` its workouts (newer `at` wins;
+whoever fetched them). Screen
 time of all devices comes from `screentime`.
 
 A glass goes to a linked PC's breaks (its reminders start again), else into

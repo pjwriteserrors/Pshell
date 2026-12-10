@@ -151,8 +151,9 @@ class Daemon:
         self.connect_at = 0.0
         self.connecting = False
         self.published = None
-        self.fetcher = fetch.Fetcher(lambda p: self.zepp_send(fetch.ENDPOINT, p), self.on_fetched, self.on_fetch_done, log)
         self.store = healthbuild.Store(Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "pshell/amazfit-health.json")
+        self.fetcher = fetch.Fetcher(lambda p: self.zepp_send(fetch.ENDPOINT, p), self.on_fetched, self.on_fetch_done, log,
+                                     nothing=self.store.no_data, reached=self.store.reached)
         self.fetched_dates = set()
         self.fetch_at = 0.0
 
@@ -400,9 +401,9 @@ class Daemon:
         self.gatt.notify(fetch.DATA, False)
         self.store.save()
         built = healthbuild.build(self.store, self.fetched_dates)
-        log(f"health: {len(built['days'])} days, {len(built['nights'])} nights")
+        log(f"health: {len(built['days'])} days, {len(built['nights'])} nights, {len(built['workouts'])} workouts")
         emit("fetching", on=False)
-        if built["days"] or built["nights"]:
+        if built["days"] or built["nights"] or built["workouts"]:
             emit("health", **built)
 
     def after_services(self):
@@ -706,7 +707,7 @@ class Daemon:
             dates = healthbuild.import_gadgetbridge(self.store, str(c.get("path", "")))
             self.store.save()
             built = healthbuild.build(self.store, dates)
-            emit("imported", days=len(built["days"]), nights=len(built["nights"]))
+            emit("imported", days=len(built["days"]), nights=len(built["nights"]), workouts=len(built["workouts"]))
             emit("health", **built)
         elif op == "snapshot":
             # what changed on the watch between this and "compare": names a hidden setting

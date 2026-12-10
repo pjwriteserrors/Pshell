@@ -12,21 +12,42 @@ import java.util.zip.CRC32
  * What the watch measured, over Zepp OS (endpoint 0x004B controls, characteristic
  * 0x0005 carries the data) – the same as scripts/amazfit/zepp/fetch.py. The data
  * is acked with 0x09: it stays on the watch, so the PC gets it as well.
+ * Workouts come one at a time (Workouts.kt): the summary of the first from
+ * `since` on, its track asked from its start, the next asked from its end.
  */
-class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, List<JSONObject>) -> Unit, private val finished: () -> Unit) {
+/**
+ * [nothing]: the watch has nothing of a kind from `since` on (its first round answered with no data).
+ * [reached]: a kind kept a minute at a time has its data up to there, minutes without a value included.
+ */
+class Fetcher(
+	private val send: (ByteArray) -> Unit, private val done: (String, List<JSONObject>) -> Unit,
+	private val nothing: (String, Long) -> Unit = { _, _ -> }, private val reached: (String, Long) -> Unit = { _, _ -> },
+	private val log: (String) -> Unit = {}, private val finished: () -> Unit,
+) {
 	companion object {
 		const val DATA = "00000005-0000-3512-2118-0009af100700"
 		const val ENDPOINT = 0x004B
 		val TYPES = linkedMapOf(
 			"activity" to 0x01, "heart_manual" to 0x02, "pai" to 0x0D, "stress_manual" to 0x12, "stress" to 0x13, "spo2" to 0x25,
 			"temperature" to 0x2E, "breathing" to 0x38, "resting" to 0x3A, "heart_max" to 0x3D, "sleep" to 0x48, "hrv" to 0x49,
+			"spo2_sleep" to 0x26, "workout" to 0x05,
 		)
+		/** asked only right after a workout's summary, from its start (HuamiFetchDataType.java SPORTS_DETAILS) */
+		val CODES = TYPES + ("workout_detail" to 0x06)
 
 		/** a sleep record: 594 bytes, at most 100 stages of 5 bytes from 0x56, the sums at 0x24A */
 		const val SLEEP_RECORD = 594
 		const val MAX_STAGES = 100
 		/** the longest a session may be (minutes) */
 		const val MAX_SPAN = 1200
+		/** the kinds kept a minute at a time: their bytes a minute */
+		val PER_MINUTE = mapOf("activity" to 8, "stress" to 1, "temperature" to 8)
+		/**
+		 * What is fetched again every time (s): a record still open (a night, a
+		 * workout going on) holds `since` back only this long, minutes without a
+		 * value are asked again only this far back.
+		 */
+		const val REREAD = 36 * 3600L
 
 		fun timeBytes(epoch: Long): ByteArray {
 			val c = Calendar.getInstance().apply { timeInMillis = epoch * 1000 }
@@ -88,8 +109,35 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 						"today" to round1(b.getFloat(i + 55)), "total" to round1(b.getFloat(i + 59))))
 				}
 				"sleep" -> for (i in 0 until d.size - (SLEEP_RECORD - 1) step SLEEP_RECORD) out.add(sleepSession(d.copyOfRange(i, i + SLEEP_RECORD)))
+				// FetchSpo2SleepOperation.java: version 2, then 30 bytes each – time(4) spo2 duration
+				// high(6) low(6) signal quality(8) extend(4); anything else is not read at all.
+				// The Active 2 without measurements (2026-12-10, every record of three nights):
+				// spo2 100, high 100 ×6, low 99 ×6, the six quality bytes 0 – no reading: a record
+				// counts only when one of the six windows has a signal.
+				"spo2_sleep" -> if (d.isNotEmpty() && d[0].toInt() == 2 && (d.size - 1) % 30 == 0) for (i in 1 until d.size step 30) {
+					val v = u(i + 4)
+					if (v in 70..100 && (18 until 24).any { u(i + it) != 0 }) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
+				}
+				"workout" -> if (start != 0L) out.add(Workouts.summary(start, d))
+				"workout_detail" -> Workouts.detail(start, d)?.let(out::add)
 			}
 			return out
+		}
+
+		/**
+		 * Where the next fetch of a kind starts after these samples; null when none
+		 * of them is finished. A workout's next summary is asked from its end, one
+		 * minute later when it began and ended in the same minute
+		 * (FetchSportsDetailsOperation.java), past an unreadable one by a minute.
+		 */
+		fun nextSince(kind: String, samples: List<JSONObject>): Long? {
+			val done = samples.filter { !it.optBoolean("incomplete") }
+			if (done.isEmpty()) return null
+			if (kind == "workout") return done.maxOf {
+				val t = it.getLong("t")
+				if (it.optBoolean("broken")) t + 60 else it.getLong("end").let { end -> end + if (end / 60 == t / 60) 60 else 0 }
+			}
+			return done.maxOf { it.getLong("t") } + 60
 		}
 
 		private fun round1(f: Float) = Math.round(f.toDouble() * 10) / 10.0
@@ -134,6 +182,8 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 		}
 	}
 
+	private fun stamp(t: Long) = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(t * 1000))
+
 	private class Current(val kind: String, val since: Long) {
 		val buf = java.io.ByteArrayOutputStream()
 		var counter = -1
@@ -162,7 +212,7 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 	private fun next() {
 		val (kind, since) = queue.removeFirstOrNull() ?: run { current = null; finished(); return }
 		current = Current(kind, since)
-		send(byteArrayOf(0x01, TYPES[kind]!!.toByte()) + timeBytes(since))
+		send(byteArrayOf(0x01, CODES[kind]!!.toByte()) + timeBytes(since))
 	}
 
 	fun onData(v: ByteArray) {
@@ -182,18 +232,39 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 				if (p[2].toInt() != 1) return next()
 				val length = ByteBuffer.wrap(p, 3, 4).order(ByteOrder.LITTLE_ENDIAN).int
 				c.start = parseTime(p, 7)
+				if (length == 0) log("${c.kind}: nothing since ${stamp(c.since)}")
+				if (length == 0 && (rounds[c.kind] ?: 0) == 0) nothing(c.kind, c.since)
 				send(if (length == 0) byteArrayOf(0x03, 0x09) else byteArrayOf(0x02))
 			}
 			0x02 -> {
 				val data = c.buf.toByteArray()
 				val crcOk = p.size < 7 || ByteBuffer.wrap(p, 3, 4).order(ByteOrder.LITTLE_ENDIAN).int == CRC32().apply { update(data) }.value.toInt()
-				val samples = if (c.ok && crcOk) parse(c.kind, c.start, data) else emptyList()
+				// a workout's track belongs to the start it was asked from
+				val samples = if (c.ok && crcOk) parse(c.kind, if (c.kind == "workout_detail") c.since else c.start, data) else emptyList()
 				send(byteArrayOf(0x03, 0x09))
+				// a kind kept a minute at a time covers its minutes whether they hold a value or not
+				val per = PER_MINUTE[c.kind]
+				val reach = if (per != null && c.ok && crcOk && data.size >= per) c.start + data.size / per * 60L else null
+				val open = samples.filter { it.optBoolean("incomplete") }.map { it.getLong("t") }
+				log("${c.kind}: ${data.size} bytes, ${samples.size - open.size} samples" + (if (open.isEmpty()) "" else ", unfinished ${open.joinToString { stamp(it) }}") +
+					" from ${stamp(c.start)}" + (if (reach != null) " to ${stamp(reach)}" else "") + (if (c.ok && crcOk) "" else " (broken)"))
 				if (samples.isNotEmpty()) done(c.kind, samples)
+				if (reach != null) reached(c.kind, reach)
 				val until = samples.filter { !it.optBoolean("incomplete") }.maxOfOrNull { it.getLong("t") } ?: 0
 				val n = (rounds[c.kind] ?: 0) + 1
 				rounds[c.kind] = n
-				if (samples.isNotEmpty() && until + 60 < System.currentTimeMillis() / 1000 - 120 && n < 10 && until > c.since) queue.addFirst(c.kind to until + 60)
+				val now = System.currentTimeMillis() / 1000
+				if (c.kind == "workout") {
+					// one workout a round: its track, then the next from its end
+					val next = nextSince(c.kind, samples)
+					if (next != null && next < now - 120 && n < 10 && next > c.since) queue.addFirst(c.kind to next)
+					val w = samples.firstOrNull()
+					if (w != null && w.has("end") && w.getLong("end") <= now) queue.addFirst("workout_detail" to w.getLong("t"))
+				} else if (c.kind != "workout_detail") {
+					// more than one batch: on from where this one ended
+					val from = maxOf(if (until > 0) until + 60 else 0, reach ?: 0)
+					if (from > c.since && from < now - 120 && n < 10) queue.addFirst(c.kind to from)
+				}
 			}
 			0x03 -> next()
 		}

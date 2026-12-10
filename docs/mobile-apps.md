@@ -899,8 +899,15 @@ eigenen Kopien der PC-Benachrichtigungen, auf cogi fehlt der Uhr-Schlüssel.
 Sync-Sammlung `health` (Adapter `Health`: `day:`, `h:`, `wd:`, `wn:`),
 Kopfschmerz mit Stärke/Ort/Mittel, Insights aus Sync (30/90/365 Tage, Sätze),
 drei Widgets. Braucht Shell-Reload und Neustart des Phone-Daemons auf beiden
-PCs, kein pcore-Deploy. Offen: Workouts (Protobuf 0x05), SpO₂ im Schlaf
-(0x26), Benachrichtigungen der Basis-App selbst.
+PCs, kein pcore-Deploy. Offen: Benachrichtigungen der Basis-App selbst.
+
+Ergänzt 2026-12-10: Workouts (0x05 Zusammenfassung als Protobuf, 0x06
+Verlauf: Puls alle 5 s, Kraft-Sätze) und SpO₂ im Schlaf (0x26) werden auf
+Handy und PC gleich gelesen (Regeln von Gadgetbridge), gespeichert und
+gesynct (`wo:<start>`, Nächte mit `spo2`); gehören in die Health-App (keine
+eigene App: dieselbe Uhr-Verbindung, derselbe Speicher), dort aber noch ohne
+Anzeige – der Entwurf hat keinen Platz dafür; das kommt mit dem Entwurf des
+Workout Planners (Liste, ein Workout mit Pulszonen und Sätzen, Wochenlast).
 
 Idee Sport: siehe „Ideen & offen“.
 
@@ -1115,6 +1122,115 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
 - **Training**: Übung für Übung mit Satz-Logging, Pausen-Countdown, weiter
   per Tipp oder Uhr, am PC großes Bild; Fortschritt je Übung und
   Muskelgruppe.
+- **Level pro Muskelgruppe mit Übungs-Varianten** (2026-12-10): jede Übung
+  hat eine Leiter von Varianten nach Level (z. B. Liegestütze: L1 auf den
+  Knien, L3 normal, L5 weit, L7 erhöht, L10 Diamond; Plank: L1 normal, L5
+  weiter zurückgelehnt …). Mit steigendem Level der Muskelgruppe wird die
+  schwerere Variante vorausgewählt (Standard), die leichtere bleibt einen
+  Tipp entfernt. Level steigen mit echtem Volumen/sauberen Sätzen und
+  **sinken**, wenn der Plan nicht eingehalten wird (ausgelassene Einheiten
+  einer Muskelgruppe); Krankheit/Kopfschmerz-Pausen zählen nicht dagegen.
+- **Uhr tief integriert** (wenn gekoppelt): Trainings der Uhr automatisch im
+  Verlauf, Puls und Zonen pro Satz, Erholung/HRV/Schlaf steuern die
+  Tagesbelastung, die Uhr vibriert am Pausenende, „Satz fertig“ per
+  Uhr-Knopf, Puls live am Handy/PC.
+- **Übungen**: die ganze free-exercise-db (gemeinfrei, gut 800 Übungen mit
+  Bildern, offline in der App), daraus kuratierte Level-Leitern (anfangs
+  ~40, mehr später), dazu Aufwärmen/Mobility/Dehnen; eigene Übungen
+  möglich. Mehr ist besser.
+- **Körper männlich/weiblich** im Profil (2026-12-10, auch „keine Angabe“):
+  die App wählt danach automatisch passend – Startgewichte und
+  Start-Level, Kalorien- und Eiweißbedarf (Grundumsatz-Formel),
+  Körperfett-Bereiche, Standard-Schwerpunkte; weiblich optional
+  zyklusbewusst (Belastung nach Zyklusphase). Alles bleibt per Hand
+  änderbar; die Übungen selbst stehen allen offen.
+- **Sammelkarten** (2026-12-10): jede Übungsvariante ist eine Karte, frei
+  beim ersten sauberen Satz auf ihrem Level; Seltenheit nach Schwierigkeit
+  (Common L1–2, Uncommon 3–4, Rare 5–6, Epic 7–8, Legendary 9–10, Mythic für
+  Außergewöhnliches); Rahmen Bronze/Silber/Gold nach 10/50/100 sauberen
+  Sätzen; Foil nach einem Rekord. Enthüllung mit Effekten nach Seltenheit
+  (Flip, Lichtblitz, Holo-Schimmer per Gyro, Partikel, Strahlen, Ton, Uhr
+  vibriert, Legendary groß am PC). Album pro Muskelgruppe mit Silhouetten,
+  Sets mit Bonus-Karte, Erfolgskarten (Serien, erster Klimmzug, 1000
+  Liegestütze …), sonntags ein verdienter Booster. Kein Kauf, kein Tausch,
+  kein Zeitdruck.
+- **Aufbau** (2026-12-10): Train ist ein Tab der Health-App; nur wenn er
+  gewählt ist, erscheinen darunter die Bereiche **Plan · Food · Progress ·
+  Album**; Profil und Einstellungen als Symbole oben.
+- **Jeder Faktor optimiert den Plan, aber stabil** (2026-12-10): Essen
+  (Kalorien-/Eiweiß-Bilanz über Tage), Schlaf, HRV/Ruhepuls, Feedback,
+  Kopfschmerzen, Zyklus, eingehaltene Einheiten, Level und Ziel fließen in
+  den Plan. Damit er sich nicht jede Woche ändert: Schwellen mit Hysterese
+  (eine Änderung erst, wenn ein Wert über mehrere Tage außerhalb liegt, und
+  zurück erst deutlich später), gleitende Durchschnitte statt Tageswerte,
+  Mindestdauer pro Plan-Block (z. B. 3–4 Wochen) außer bei Warnsignalen
+  (krank, Schmerzen), Tagesanpassungen („nur heute“) getrennt von
+  Plan-Änderungen. Jede Änderung mit Grund und Undo.
+- **Essen eintragen mit einem Tipp, gut sichtbar** (2026-12-10): „Ate
+  something“ ganz oben im Train-Tab (und auf Today), dazu Widget, Kachel in
+  den Schnelleinstellungen und Teilen-Ziel (Foto aus der Kamera teilen);
+  Standard-Mahlzeiten zur Uhrzeit oben.
+- **Figur nach Körper** (2026-12-10): bei „weiblich“ eine weibliche Figur
+  (Silhouette, Proportionen) mit denselben Muskeln.
+- **Kein Workout-Tracking der Uhr** (2026-12-10): Zepp OS lässt sich ein
+  Training nicht vom Handy aus starten (kein Befehl bekannt, Gadgetbridge
+  #6477). Die App zeichnet die Session selbst auf und nimmt dafür den
+  Live-Puls der Uhr (Heart-Rate-Service 0x001d); kein Trainingsplan auf
+  die Uhr, kein Start auf der Uhr nötig.
+- **Feedback entscheidet selbst** (2026-12-10): die App rechnet, ob eine
+  Änderung nötig ist – normale oder einmalige Beschwerden lassen den Plan
+  stehen, wiederholte oder unpassende ändern ihn automatisch (nur heute oder
+  dauerhaft, mit Grund). Man kann den Plan trotz Empfehlung behalten
+  („Keep my plan anyway“). Muskelgruppen werden nur nach „Sore“ abgefragt.
+- **Progress** (2026-12-10): Gesamtlevel aus den Muskel-Levels (mit Rang,
+  Punkten der Woche), detaillierte Anatomie vorn/hinten mit den echten
+  Muskeln (Bizeps-Curls färben nur den Bizeps), Muskel-Level als Abzeichen
+  (Bronze/Silber/Gold, ↓ bei Verlust), „Unlocks ready“: Punkte werden zu
+  Freischaltungen – man sieht, wie viele bereit sind, aber nicht, wie weit
+  es bis zur nächsten ist. Dazu Rekorde, Monat als Trainings-Kalender,
+  Workouts (Uhr und Plan) im Progress-Bereich.
+- **Essen** (2026-12-10):
+  - **Gerichte**: aus Foto und/oder Text (Name, Zutaten) – mit Text ist das
+    Foto optional, mit Foto der Text. Ausgewertet mit **Claude Code auf
+    einem PC** (wie die Shell es schon nutzt, `scripts/ai_run.py`, kein
+    API-Schlüssel): Zutaten mit Mengen und alle Nährwerte möglichst genau;
+    ist kein PC mit Claude erreichbar, wartet die Anfrage in einer
+    Warteschlange, bis einer an ist. Das Gericht wird gespeichert.
+  - **Portionen**, wo sie passen (kleine/normale/große Schüssel, Teller …;
+    bei einem Sandwich z. B. nicht) – die Auswertung schlägt sie vor.
+  - **Zutaten**: eingescannt (Barcode) oder per **Suche** nach Name (Open
+    Food Facts), gespeichert, einzeln als gegessen eintragbar (z. B. eine
+    Wurst).
+  - **Alle Nährwerte, die bekannt sind**: neben kcal/Eiweiß/Wasser auch
+    Kohlenhydrate, Zucker, Fett, gesättigte Fette, Ballaststoffe, Salz,
+    Vitamine und Mineralstoffe (mit Angabe, für wie viel vom Tag sie
+    bekannt sind).
+  - **Gerichte- und Zutaten-Datenbank im Haushalt geteilt** (gespeicherte
+    Artikel und Gerichte sehen alle; was jemand gegessen hat, bleibt
+    privat).
+  - **Food-Planer**: Gerichte aus Zutaten mit Mengen zusammenstellen
+    (Nudeln + Tomatensoße + Sahne), Werte pro Portion. Zutaten kommen aus
+    den schon gespeicherten (zuletzt benutzte oben, Suche darin), per Suche
+    in Open Food Facts oder per Scan.
+  - Bibliothek mit Gerichten und Zutaten, „Eat“ mit einem Tipp; gelernte
+    Standard-Mahlzeiten zur passenden Uhrzeit; ohne Eintrag rechnet die
+    App mit dem üblichen Tag („geschätzt“). Wasser aus der Work-App.
+    Das Gegessene ist nutzergebunden.
+- **Karten-Bilder**: jede Übung hat ein eigenes Piktogramm, das die
+  Bewegung zeigt (kein gemeinsames Icon).
+- **Jede Funktion einzeln an/aus** (Train-Einstellungen): Sammelkarten,
+  Effekte, Level und Varianten, Level-Verlust, Serie, Wochenrückblick,
+  Coach am Handy/PC, Uhr, Playlist.
+- **Uhr-Daten im Planner**: Workout-Liste (Uhr und Plan) im
+  Progress-Bereich, Detail mit Pulskurve und Zonen, Wochenlast, VO₂max;
+  SpO₂ im Schlaf (Kurve, Tiefstwert) auf dem Schlaf-Screen.
+- **Coach wählbar**: PC (großes Bild, Playlist) oder Handy im Vollbild –
+  oder beide; die Uhr ergänzt.
+- **Ohne Uhr nutzbar** (2026-12-10): jeder Nutzer (z. B. EV) kann Health
+  installieren, eigene Werte eintragen (Schlaf, Gewicht, Maße, Essen,
+  Trinken, Kopfschmerzen …) und den Planner voll nutzen; die Uhr liefert nur
+  zusätzlich Werte und Funktionen (Puls, HRV, Pausen-Vibration). Alles ist
+  nutzergebunden (pcore-Nutzerverwaltung), nichts davon sieht ein anderer.
 - Plan, Profil, Feedback und Verlauf über Sync (pcore). Die Logik zur
   Anpassung: Regeln zuerst, KI (Ollama am PC) nur als Ergänzung, damit es
   auch ohne PC geht.
@@ -1168,8 +1284,8 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   erkennen, Icon je Eintrag auf pcore.
 - **System**: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC
   holen, Look des Handys.
-- **Uhr & Gesundheit**: Workouts (Protobuf 0x05), SpO₂ im Schlaf (0x26),
-  Benachrichtigungen der Basis-App selbst.
+- **Uhr & Gesundheit**: Anzeige von Workouts und SpO₂ im Schlaf (Daten da,
+  Entwurf fehlt), Benachrichtigungen der Basis-App selbst.
 - **Spiele**: Handy als Controller (Schritt 12), Spiel am Handy beenden,
   Party über mehrere Bildschirme.
 - **Wörterbuch**: Verlauf in `>t` (UI), Wörterbuch ganz ohne pcore.
