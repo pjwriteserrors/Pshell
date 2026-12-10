@@ -29,8 +29,7 @@
 		},
 		"vpn": {
 			"owner": "daemon",
-			"plugins": [],
-			"local": true
+			"plugins": []
 		},
 		"peers": {
 			"owner": "daemon",

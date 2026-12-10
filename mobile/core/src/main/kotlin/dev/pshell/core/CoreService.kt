@@ -16,6 +16,8 @@ import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.link.ICore
 import dev.pshell.lib.link.ICoreListener
 import dev.pshell.lib.link.ICoreResult
+import dev.pshell.lib.link.ITerminal
+import dev.pshell.lib.link.ITerminalListener
 import dev.pshell.lib.link.LinkError
 import dev.pshell.lib.link.PcState
 import dev.pshell.lib.link.Topics
@@ -33,6 +35,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import okio.source
 import java.util.concurrent.ConcurrentHashMap
 
@@ -316,6 +323,44 @@ class CoreService : Service() {
 				} finally {
 					// the app's end learns it is over (a failure before anything was read)
 					runCatching { data.close() }
+				}
+			}
+		}
+
+		override fun terminal(pc: String, query: String?, listener: ITerminalListener): ITerminal? {
+			enforce()
+			val path = "stream/terminal?" + (query ?: "cols=80&rows=24")
+			val link = now(pc) ?: return null
+			val socket = link.socket(path, object : WebSocketListener() {
+				override fun onOpen(webSocket: WebSocket, response: Response) {
+					runCatching { listener.opened() }
+				}
+
+				override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+					runCatching { listener.output(bytes.toByteArray()) }.onFailure { webSocket.cancel() }
+				}
+
+				override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+					runCatching { listener.closed(code, reason) }
+				}
+
+				override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+					runCatching { listener.closed(response?.code ?: 0, t.message ?: "") }
+				}
+			}) ?: return null
+			// the app's process dies: its shell on the PC ends with it
+			runCatching { listener.asBinder().linkToDeath({ socket.cancel() }, 0) }
+			return object : ITerminal.Stub() {
+				override fun write(data: ByteArray?) {
+					if (data != null && data.isNotEmpty()) socket.send(data.toByteString())
+				}
+
+				override fun resize(columns: Int, rows: Int) {
+					socket.send("{\"resize\":[${columns.coerceIn(2, 1000)},${rows.coerceIn(2, 1000)}]}")
+				}
+
+				override fun close() {
+					socket.close(1000, null)
 				}
 			}
 		}

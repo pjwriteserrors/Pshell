@@ -100,5 +100,56 @@ class Grouping(unittest.TestCase):
         self.assertNotIn("pipewire", names)
 
 
+class Listing(unittest.TestCase):
+    """What the phone's task manager gets (op list / task)."""
+
+    def setUp(self):
+        self.procs = P.Procs()
+        self.procs.cores = 4
+        t = self.procs.table
+        proc(t, 100, 1, "kitty", ["kitty"], "app-niri-kitty-100.scope", cpu=0.02, private=50 << 20)
+        proc(t, 102, 100, "make", ["make", "-j8"], "kitty-100-0.scope", cpu=0.5, private=20 << 20)
+        proc(t, 400, 1, "firefox", ["firefox"], "app-niri-firefox-400.scope", cpu=0.01, private=900 << 20)
+        proc(t, 300, 1, "pipewire", ["/usr/bin/pipewire"], "pipewire.service")
+        proc(t, 500, 1, "sleeper", ["sleeper", "--long"], "sleeper.service")
+        t[500].state = "T"
+        t[102].state = "T"
+        self.procs.set_windows([{"id": 7, "pid": 100, "appId": "kitty", "title": "zsh"}, {"id": 9, "pid": 400, "appId": "firefox"}])
+        self.procs.build_groups()
+
+    def test_apps_sorted_and_in_cores(self):
+        data = P.listing(self.procs, "apps", "cpu", 200)
+        self.assertEqual([i["key"] for i in data["items"]], ["app:kitty", "app:firefox"])
+        kitty = data["items"][0]
+        self.assertAlmostEqual(kitty["cpu"], 2.08)
+        self.assertEqual(kitty["count"], 2)
+        self.assertTrue(kitty["window"])
+        self.assertFalse(kitty["paused"])
+        self.assertEqual(data["counts"], {"apps": 2, "all": 5, "paused": 2})
+        by_mem = P.listing(self.procs, "apps", "mem", 1)
+        self.assertEqual([i["key"] for i in by_mem["items"]], ["app:firefox"])
+
+    def test_all_is_per_process(self):
+        items = P.listing(self.procs, "all", "cpu", 200)["items"]
+        self.assertEqual(len(items), 5)
+        self.assertEqual(items[0]["key"], "p:102")
+        self.assertEqual(items[0]["kind"], "proc")
+        self.assertTrue(next(i for i in items if i["key"] == "p:100")["window"])
+
+    def test_paused_takes_whole_groups_and_lone_processes(self):
+        keys = {i["key"] for i in P.listing(self.procs, "paused")["items"]}
+        self.assertEqual(keys, {"svc:sleeper.service", "p:102"})
+
+    def test_task(self):
+        found = P.task(self.procs, "app:kitty", 100.0)
+        self.assertEqual(found["pid"], 100)
+        self.assertEqual(found["windows"], [7])
+        self.assertEqual(found["command"], "kitty")
+        self.assertEqual(found["uptime"], max(0, round(100.0 - 1000 / P.HZ)))
+        self.assertEqual(P.task(self.procs, "p:102", 100.0)["command"], "make -j8")
+        self.assertIsNone(P.task(self.procs, "app:gone", 100.0))
+        self.assertIsNone(P.task(self.procs, "p:99999", 100.0))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -131,5 +131,91 @@ class Keep(unittest.TestCase):
         self.assertEqual(vpn.server_of("10.8.0.4/24"), "10.8.0.1")
 
 
+class FakeHub:
+    def __init__(self, plugins):
+        self.actions = {}
+        self.plugins = plugins
+
+    def action(self, topic, name, kinds=("phone", "shell", "cli")):
+        def register(function):
+            self.actions[(topic, name)] = (function, kinds)
+            return function
+        return register
+
+    def on(self, plugin):
+        return plugin in self.plugins
+
+
+class Peer:
+    def __init__(self, kind):
+        self.kind = kind
+
+
+class Switch(unittest.TestCase):
+    """vpn up / down / autoconnect: nmcli is scripted, the status stubbed."""
+
+    def setUp(self):
+        self.commands = []
+        self.configured = True
+        self.code = 0
+
+        async def run(*command, **_):
+            self.commands.append(command)
+            return self.code, "", "Error: no such thing"
+
+        self.saved = vpn.run
+        vpn.run = run
+
+    def tearDown(self):
+        vpn.run = self.saved
+
+    def call(self, action, args=None, kind="phone", plugins=("phone-vpn",)):
+        hub = FakeHub(set(plugins))
+        daemon = type("Daemon", (), {"background": []})()
+        feature = vpn.Feature(hub, daemon)
+
+        async def tunnel():
+            return {"configured": self.configured, "active": True, "autoconnect": True, "address": "10.8.0.4", "network": "10.8.0.0/24"}
+
+        async def status(fresh=False):
+            return {"tunnel": await tunnel(), "fresh": fresh}
+
+        feature.tunnel, feature.status = tunnel, status
+        function, kinds = hub.actions[("vpn", action)]
+        self.assertIn(kind, kinds)
+        return asyncio.run(function(Peer(kind), args or {}))
+
+    def test_up_down(self):
+        self.assertTrue(self.call("up")["fresh"])
+        self.call("down")
+        self.assertEqual(self.commands, [("nmcli", "connection", "up", "pshell-vpn"), ("nmcli", "connection", "down", "pshell-vpn")])
+
+    def test_autoconnect(self):
+        self.call("autoconnect", {"on": True})
+        self.call("autoconnect", {"on": False}, kind="shell")
+        self.assertEqual(self.commands, [("nmcli", "connection", "modify", "pshell-vpn", "connection.autoconnect", "yes"),
+                                         ("nmcli", "connection", "modify", "pshell-vpn", "connection.autoconnect", "no")])
+
+    def test_not_configured(self):
+        self.configured = False
+        with self.assertRaises(vpn.Refused) as caught:
+            self.call("up")
+        self.assertEqual(caught.exception.code, "not-configured")
+        self.assertEqual(self.commands, [])
+
+    def test_failure_is_told(self):
+        self.code = 4
+        with self.assertRaises(vpn.Refused) as caught:
+            self.call("down")
+        self.assertEqual(caught.exception.code, "failed")
+
+    def test_phone_needs_its_plugin_the_shell_not(self):
+        with self.assertRaises(vpn.Refused) as caught:
+            self.call("status", kind="phone", plugins=())
+        self.assertEqual(caught.exception.code, "plugin-off")
+        self.assertEqual(self.call("status", kind="shell", plugins=())["fresh"], False)
+        self.assertEqual(self.call("status", kind="phone")["fresh"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

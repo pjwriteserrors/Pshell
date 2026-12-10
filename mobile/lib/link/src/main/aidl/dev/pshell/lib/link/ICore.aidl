@@ -3,6 +3,8 @@ package dev.pshell.lib.link;
 import android.os.ParcelFileDescriptor;
 import dev.pshell.lib.link.ICoreListener;
 import dev.pshell.lib.link.ICoreResult;
+import dev.pshell.lib.link.ITerminal;
+import dev.pshell.lib.link.ITerminalListener;
 
 // The base app's bound service (dev.pshell.core CoreService, docs/core.md ›
 // App, "Feature apps"). Structured values are JSON text (lib/link Wire.kt).
@@ -58,4 +60,9 @@ interface ICore {
 	// upload's query string ("ticket=…" a folder the PC handed out, "shelf=…", "" the downloads folder);
 	// size -1 when unknown. The daemon's answer {path, name} through result
 	void upload(String pc, String name, String query, in ParcelFileDescriptor data, long size, String type, ICoreResult result);
+
+	// ── version 5 ──
+	// the login shell of a PC (its phone daemon's `/stream/terminal`, query "cols=…&rows=…[&run=…|&cmd=…]"),
+	// printed to listener; null while the PC is not linked
+	ITerminal terminal(String pc, String query, ITerminalListener listener);
 }

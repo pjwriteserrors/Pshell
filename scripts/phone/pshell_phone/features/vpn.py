@@ -11,6 +11,9 @@ server, this machine in it as the NetworkManager connection `pshell-vpn`
   (over SSH, from the home network only: the host profile's
   `"phone": { "vpn": { "server": "user@host" } }`), who answers a ping, the
   links of the phones and PCs and the way each takes, and what is wrong.
+- `vpn up` / `down` / `autoconnect {on}`: switches the tunnel, from the
+  shell or a phone; each answers with the fresh status. The topic itself
+  needs no plugin (the shell's panel uses it); a phone needs `phone-vpn`.
 """
 
 import asyncio
@@ -20,6 +23,7 @@ import re
 import time
 
 from .. import config
+from ..hub import Refused
 
 NAME = "pshell-vpn"
 STALE = 180  # WireGuard handshakes every two minutes while there is traffic or keepalive
@@ -100,9 +104,35 @@ class Feature:
         self.server_cache = (0, None, "")  # when, table, error
         daemon.background.append(self.keep)
 
-        @hub.action("vpn", "status", kinds=("shell", "cli"))
-        async def status(_peer, args):
+        @hub.action("vpn", "status", kinds=("phone", "shell", "cli"))
+        async def status(peer, args):
+            self.allow(peer)
             return await self.status(bool(args.get("fresh")))
+
+        @hub.action("vpn", "up", kinds=("phone", "shell", "cli"))
+        async def up(peer, _args):
+            return await self.switch(peer, "up", NAME)
+
+        @hub.action("vpn", "down", kinds=("phone", "shell", "cli"))
+        async def down(peer, _args):
+            return await self.switch(peer, "down", NAME)
+
+        @hub.action("vpn", "autoconnect", kinds=("phone", "shell", "cli"))
+        async def autoconnect(peer, args):
+            return await self.switch(peer, "modify", NAME, "connection.autoconnect", "yes" if args.get("on") else "no")
+
+    def allow(self, peer):
+        if getattr(peer, "kind", "") == "phone" and not self.hub.on("phone-vpn"):
+            raise Refused("plugin-off", "phone-vpn")
+
+    async def switch(self, peer, *command):
+        self.allow(peer)
+        if not (await self.tunnel())["configured"]:
+            raise Refused("not-configured", f"{NAME} is not set up here")
+        code, _, err = await run("nmcli", "connection", *command, timeout=30)
+        if code != 0:
+            raise Refused("failed", (err.strip().splitlines() or [f"nmcli {command[0]} failed"])[-1][:160])
+        return await self.status(True)
 
     # ── the tunnel follows the network ─────────────────────────────────────
     async def uplink(self):

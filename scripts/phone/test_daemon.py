@@ -848,6 +848,47 @@ class OtherPCsWithoutTheirFiles(OtherPCs):
     test_pair_by_code_and_link_both_ways = None
 
 
+class PluginsPerDevice(DaemonTest):
+    """plugins list / set: the switches of this PC from the phone."""
+
+    plugins = {"phone": True, "pc-link": False}
+
+    def switches(self):
+        return json.loads((self.tmp / "state" / "pshell" / "plugins.json").read_text())
+
+    async def test_list_in_registry_order(self):
+        phone = await self.paired_phone()
+        data = (await phone.call("plugins", "list"))["data"]
+        registry = json.loads((ROOT / "core" / "plugins.json").read_text())
+        self.assertEqual([p["id"] for p in data["plugins"]], [p["id"] for p in registry])
+        self.assertEqual(data["categories"][0], registry[0]["category"])
+        self.assertTrue(data["host"])
+        mouse = next(p for p in data["plugins"] if p["id"] == "pc-mouse")
+        self.assertEqual((mouse["requires"], mouse["on"], mouse["missing"]), (["pc-link"], False, ["Other PCs"]))
+        link = next(p for p in data["plugins"] if p["id"] == "pc-link")
+        self.assertEqual((link["wanted"], link["switched"]), (False, True))
+        self.assertEqual(next(p for p in data["plugins"] if p["id"] == "hook-sddm")["group"], "Theme hooks")
+
+    async def test_set_writes_like_the_shell_and_pulls_requirements_in(self):
+        phone = await self.paired_phone()
+        data = (await phone.call("plugins", "set", {"id": "pc-mouse", "on": True}))["data"]
+        self.assertTrue(next(p for p in data["plugins"] if p["id"] == "pc-mouse")["on"])
+        # pc-link is on again; equal to its fallback, its switch is dropped
+        self.assertNotIn("pc-link", self.switches())
+        self.assertTrue((self.tmp / "state" / "pshell" / "plugins.json").read_text().startswith("{\n\t"))
+        self.assertTrue((self.tmp / "state" / "pshell" / "plugins.json").read_text().endswith("}\n"))
+        await phone.call("plugins", "set", {"id": "phone-terminal", "on": False})
+        self.assertIs(self.switches()["phone-terminal"], False)
+        await phone.call("plugins", "set", {"id": "phone-terminal", "on": True})
+        self.assertNotIn("phone-terminal", self.switches())
+        self.assertEqual((await phone.call("plugins", "set", {"id": "nonsense", "on": True}))["error"]["code"], "unknown-plugin")
+
+    async def test_the_phone_cannot_switch_itself_off(self):
+        phone = await self.paired_phone()
+        self.assertEqual((await phone.call("plugins", "set", {"id": "phone", "on": False}))["error"]["code"], "not-here")
+        self.assertIs(self.switches()["phone"], True)
+
+
 class WhatAnotherPCMayDo(DaemonTest):
     """A paired PC is the other end of a transfer, not a remote control."""
 
@@ -877,6 +918,11 @@ class WhatAnotherPCMayDo(DaemonTest):
         (phone.dir / "pc.json").write_text(json.dumps({"host": "127.0.0.1", "port": self.port, "fingerprint": theirs, "cert": answer["cert"]}))
         await phone.connect()
         return phone
+
+    async def test_plugins_are_not_switched_from_another_pc(self):
+        laptop = await self.paired_pc()
+        for action in ("list", "set"):
+            self.assertEqual((await laptop.call("plugins", action, {"id": "pc-fs", "on": True}))["error"]["code"], "not-allowed")
 
     async def test_only_its_own_topics(self):
         laptop = await self.paired_pc()

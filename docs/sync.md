@@ -22,6 +22,7 @@ as before and watch them.
 | `mail` | `~/.local/state/pshell/mail-shared.json` (Mail.qml) | `z:<hash>` {kind: snooze, chat, until}, `d:<hash>` {kind: draft, key, account, to, cc, bcc, subject, text, html, at}, `n:<hash>` {kind: notify, account, level}; hash = sha1 of chat/key/mailbox, 20 hex; attached files stay on their PC (docs/messages-app.md) | – | `messages` and `mail` |
 | `customers` | `~/.local/state/pshell/customers.json` (Customers.qml) | `c:<id>` {id, name, account, people, declined} (docs/messages-app.md) | – | `messages` |
 | `files` | `~/.local/state/pshell/files.json` (FileLibrary.qml) | `t:<id>` {kind: tag, id, name, color}, `c:<id>` {kind: collection, id, name, icon, paths}, `f:<hash>` {kind: favorite, path, order}, `g:<hash>` {kind: tagged, path, tags}; paths below the home as `~/…` (docs/files-app.md) | – | `filemanager` |
+| `looks` | `scripts/look.py current` (wal colors.json, theme state, palette.json, combinations, niri config, dconf, git HEAD) | `look:<host>` {device, wallpaper, wallpaperName, theme, themeName, backend, palette, style, combination, motion, branch, icons, cursor, cursorSize, background, foreground, colors, at}; each PC its own, `at` moves only when the look changed | – | `studio-wallpaper` |
 
 - **Runs** while `nas` is on (its token in nas.json is the device's core
   token) and one of the plugins above: `core/services/Sync.qml` starts it,

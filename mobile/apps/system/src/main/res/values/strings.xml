@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">System</string>
+	<string name="widget_pc">PC</string>
+	<string name="widget_updates">Updates</string>
+	<string name="channel_alarms">Alarms of the PCs</string>
+</resources>

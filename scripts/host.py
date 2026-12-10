@@ -47,38 +47,98 @@ def state_dir():
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "pshell"
 
 
-def plugins():
-    """Every plugin's state, resolved exactly like core/services/Plugins.qml."""
-    registry = load(ROOT / "core" / "plugins.json") or []
-    by_id = {plugin["id"]: plugin for plugin in registry}
+def registry():
+    """core/plugins.json: every plugin, in the order the settings list them."""
+    data = load(ROOT / "core" / "plugins.json") or []
+    return data if isinstance(data, list) else []
+
+
+def switches():
+    """What was switched on this setup (state plugins.json): { id: bool }."""
+    data = load(state_dir() / "plugins.json")
+    return data if isinstance(data, dict) else {}
+
+
+def fallback(plugin, defaults=None, hooks_of_profile=None):
+    """A plugin's state until it is switched: the profile's, a theme hook's, the registry's."""
+    if defaults is None:
+        defaults = profile().get("plugins", {})
+        hooks_of_profile = profile().get("themeHooks")
+    if plugin["id"] in defaults:
+        return defaults[plugin["id"]] is True
+    # a theme hook starts on when the profile lists it under themeHooks
+    if "hook" in plugin and isinstance(hooks_of_profile, list):
+        return plugin["hook"] in hooks_of_profile
+    return plugin.get("default") is not False
+
+
+def resolve(listing=None, switched=None):
+    """(wanted, state): each plugin's own switch and whether it is on, its
+    requirements counted, exactly like core/services/Plugins.qml."""
+    listing = registry() if listing is None else listing
+    switched = switches() if switched is None else switched
+    by_id = {plugin["id"]: plugin for plugin in listing}
     defaults = profile().get("plugins", {})
-    switches = load(state_dir() / "plugins.json")
-    if not isinstance(switches, dict):
-        switches = {}
+    hooks_of_profile = profile().get("themeHooks")
+    wanted = {}
+    for plugin in listing:
+        wanted[plugin["id"]] = switched[plugin["id"]] is True if plugin["id"] in switched else fallback(plugin, defaults, hooks_of_profile)
     state = {}
 
-    hooks_of_profile = profile().get("themeHooks")
-
-    def wanted(plugin):
-        for source in (switches, defaults):
-            if plugin["id"] in source:
-                return source[plugin["id"]] is True
-        # a theme hook starts on when the profile lists it under themeHooks
-        if "hook" in plugin and isinstance(hooks_of_profile, list):
-            return plugin["hook"] in hooks_of_profile
-        return plugin.get("default") is not False
-
-    def resolve(name):
+    def on(name):
         if name not in state:
             plugin = by_id.get(name)
+            # a cycle in `requires` reads as off
             state[name] = False
             if plugin:
-                state[name] = wanted(plugin) and all(resolve(required) for required in plugin.get("requires", []))
+                state[name] = wanted[name] and all(on(required) for required in plugin.get("requires", []))
         return state[name]
 
     for name in by_id:
-        resolve(name)
-    return state
+        on(name)
+    return wanted, state
+
+
+def plugins():
+    """Every plugin's state, resolved exactly like core/services/Plugins.qml."""
+    return resolve()[1]
+
+
+def switch(plugin_id, on):
+    """Switches a plugin like Plugins.qml set(): the switch is dropped when it
+    equals the fallback. Switching on also switches on what it requires."""
+    listing = registry()
+    by_id = {plugin["id"]: plugin for plugin in listing}
+    if plugin_id not in by_id:
+        return False
+    switched = dict(switches())
+    _, state = resolve(listing, switched)
+
+    def put(name, value):
+        if value == fallback(by_id[name]):
+            switched.pop(name, None)
+        else:
+            switched[name] = value
+
+    def turn_on(name, seen):
+        if name in seen or name not in by_id:
+            return
+        seen.add(name)
+        put(name, True)
+        for required in by_id[name].get("requires", []):
+            if not state.get(required):
+                turn_on(required, seen)
+
+    if on:
+        turn_on(plugin_id, set())
+    else:
+        put(plugin_id, False)
+    path = state_dir() / "plugins.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # written in place: the shell watches this file
+    with open(path, "w") as handle:
+        handle.write(json.dumps(switched, indent="\t", ensure_ascii=False) + "\n")
+    return True
 
 
 def hooks():
@@ -89,9 +149,8 @@ def hooks():
     fresh setup starts with. The profile's order is kept, hooks switched on
     beyond it follow in registry order.
     """
-    registry = load(ROOT / "core" / "plugins.json") or []
     state = plugins()
-    on = [plugin["hook"] for plugin in registry if "hook" in plugin and state.get(plugin["id"]) is True]
+    on = [plugin["hook"] for plugin in registry() if "hook" in plugin and state.get(plugin["id"]) is True]
     listed = [hook for hook in profile().get("themeHooks", []) if hook in on]
     return listed + [hook for hook in on if hook not in listed]
 

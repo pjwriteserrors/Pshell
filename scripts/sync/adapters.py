@@ -40,6 +40,9 @@ lost against pcore's (kept beside it, never dropped).
 - `FileLibraryShared`: the file manager's tags, favourites and collections
   (files.json, FileLibrary.qml), shared by the PCs and the Files app
   (docs/files-app.md); views, history and notes stay on the PC.
+- `Looks`: each PC's look (scripts/look.py: wallpaper, palette, motion, style,
+  icons, cursor, colours) as `look:<host>`, for the phone's System app; each
+  PC writes only its own.
 """
 import hashlib
 import importlib
@@ -1385,6 +1388,65 @@ class ScreenTime:
         return rid, fields
 
 
+class Looks:
+    """The collection `looks`: each PC's look (`look:<host>`, scripts/look.py
+    current: wallpaper, theme, palette, motion, style branch, icons, cursor,
+    colours) and `at`, when it last changed, for the phone's System app to
+    show and to take over to another PC. The other devices' records are
+    theirs and stay as they are."""
+
+    col = "looks"
+    settle = 10
+    LOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "look.py")
+
+    def __init__(self, store, name=None, source=None, files=None):
+        self.store = store
+        self.name = name or host()
+        self.source = source or self.current
+        self.watch_files = files if files is not None else self.files()
+        self.paths = sorted({os.path.dirname(path) for path in self.watch_files if os.path.isdir(os.path.dirname(path))})
+
+    def rid(self):
+        return f"look:{self.name}"
+
+    def files(self):
+        try:
+            out = subprocess.run([sys.executable, self.LOOK, "files"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return [line for line in out.splitlines() if line]
+
+    def current(self):
+        try:
+            out = subprocess.run([sys.executable, self.LOOK, "current"], capture_output=True, text=True, timeout=20).stdout
+            data = json.loads(out)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def read(self):
+        look = self.source()
+        if not look:
+            return None
+        seen = self.store.seen(self.col) if self.store else {}
+        found = {}
+        for rid, (fields, _) in seen.items():
+            found[rid] = {"fields": {k: v for k, v in fields.items() if not k.startswith("_")}, "text": None}
+        fields = dict(look, device=self.name)
+        before = found.get(self.rid(), {}).get("fields", {})
+        same = {k: v for k, v in before.items() if k != "at"} == fields
+        # only a change of the look moves `at`
+        fields["at"] = before.get("at") if same and before.get("at") else int(time.time() * 1000)
+        found[self.rid()] = {"fields": fields, "text": None}
+        return found
+
+    def write(self, view, seen):
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
 def word_id(word):
     """`d:<hash>` of a word looked up, the same on the phone (Words app)"""
     return "d:" + hashlib.sha1(str(word).strip().lower().encode()).hexdigest()[:16]
@@ -2198,5 +2260,6 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "mail": lambda: MailShared(state),
         "customers": lambda: Customers(state),
         "files": lambda: FileLibraryShared(state, home),
+        "looks": lambda: Looks(store),
     }
     return [known[name]() for name in names if name in known]

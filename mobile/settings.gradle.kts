@@ -47,5 +47,9 @@ include(":apps:remote")
 include(":apps:rhymes")
 include(":apps:smarthome")
 include(":apps:streams")
+// System: the PCs and the server live, tasks with alarms, updates, VPN, SSH, VMs,
+// a terminal, Studio with the look of each device and the picture of the day,
+// plugins per PC (docs/system-app.md, docs/mockups/system-app.html)
+include(":apps:system")
 include(":apps:work")
 include(":apps:words")

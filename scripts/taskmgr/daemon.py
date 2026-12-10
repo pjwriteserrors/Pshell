@@ -760,6 +760,16 @@ class Daemon:
                 proc = self.procs.table[int(needle)]
                 out.insert(0, {"key": f"p:{proc.pid}", "name": proc.name, "icon": "", "kind": "proc", "count": 1, "group": proc.group})
             return {"found": out}
+        if op == "list":
+            with self.lock:
+                return procs_module.listing(self.procs, str(request.get("view") or "apps"), str(request.get("sort") or "cpu"),
+                                            int(request.get("limit") or 200))
+        if op == "task":
+            with self.lock:
+                found = procs_module.task(self.procs, str(request.get("key") or ""), system.uptime())
+            if found is None:
+                raise ValueError("gone")
+            return found
         if op == "keyOfPid":
             proc = self.procs.table.get(int(request.get("pid") or 0))
             return {"key": proc.group if proc else "", "proc": f"p:{proc.pid}" if proc else ""}

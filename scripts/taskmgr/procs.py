@@ -603,6 +603,89 @@ class Procs:
         return self.names.get(proc.uid, str(proc.uid))
 
 
+# ── a short list for elsewhere (the phone) ─────────────────────────────────
+def listing(procs, view="apps", sort="cpu", limit=200):
+    """The apps, every process or what is paused, as items of their own:
+    cpu is a share of one core (a six-core encode is 6.12), mem bytes."""
+    table = procs.table
+    cores = procs.cores
+    window_pids = {int(w["pid"]) for w in procs.windows}
+
+    def of_group(entry, members):
+        return {"key": entry.key, "name": entry.name, "kind": entry.kind, "icon": entry.icon,
+                "cpu": round(sum(p.ema for p in members) * cores, 3), "mem": sum(p.private for p in members),
+                "threads": sum(p.threads for p in members), "count": len(members),
+                "paused": all(p.state == "T" for p in members), "window": bool(entry.windows)}
+
+    def of_proc(proc):
+        entry = procs.groups.get(proc.group)
+        return {"key": f"p:{proc.pid}", "name": proc.name or proc.comm, "kind": "proc", "icon": entry.icon if entry else "",
+                "cpu": round(proc.ema * cores, 3), "mem": proc.private, "threads": proc.threads, "count": 1,
+                "paused": proc.state == "T", "window": proc.pid in window_pids}
+
+    apps, paused = [], []
+    for entry in procs.groups.values():
+        if entry.kind == "kernel":
+            continue
+        members = [table[pid] for pid in entry.members if pid in table]
+        if not members:
+            continue
+        item = of_group(entry, members)
+        if entry.kind == "app":
+            apps.append(item)
+        if item["paused"]:
+            paused.append(item)
+    whole = {item["key"] for item in paused}
+    alive = [proc for proc in table.values() if not proc.kthread]
+    # a stopped process of a group that is not stopped as a whole
+    paused.extend(of_proc(proc) for proc in alive if proc.state == "T" and proc.group not in whole)
+    counts = {"apps": len(apps), "all": len(alive), "paused": len(paused)}
+    if view == "all":
+        items = [of_proc(proc) for proc in alive]
+    elif view == "paused":
+        items = paused
+    else:
+        items = apps
+    field = "mem" if sort == "mem" else "cpu"
+    items.sort(key=lambda item: (item[field], item["mem"] if field == "cpu" else item["cpu"]), reverse=True)
+    return {"counts": counts, "items": items[:max(0, int(limit))]}
+
+
+def task(procs, key, uptime):
+    """One app, group or process (`p:<pid>`) at a glance; None when it is gone.
+    uptime: the machine's, in seconds, to tell how long it runs."""
+    table = procs.table
+    cores = procs.cores
+    if key.startswith("p:"):
+        try:
+            pid = int(key[2:])
+        except ValueError:
+            return None
+        proc = table.get(pid)
+        if proc is None:
+            return None
+        entry = procs.groups.get(proc.group)
+        members = [proc]
+        name, kind, icon = proc.name or proc.comm, "proc", entry.icon if entry else ""
+        windows = [int(w.get("id") or 0) for w in procs.windows if int(w["pid"]) == pid]
+    else:
+        entry = procs.groups.get(key)
+        if entry is None:
+            return None
+        members = [table[pid] for pid in entry.members if pid in table]
+        if not members:
+            return None
+        name, kind, icon = entry.name, entry.kind, entry.icon
+        windows = [int(w.get("id") or 0) for w in entry.windows]
+    main = min(members, key=lambda p: p.start)
+    command = " ".join(main.cmd) if main.cmd else f"[{main.comm}]"
+    return {"key": key, "name": name, "kind": kind, "icon": icon, "pid": main.pid,
+            "threads": sum(p.threads for p in members), "uptime": max(0, round(uptime - main.start / HZ)),
+            "cpu": round(sum(p.ema for p in members) * cores, 3), "mem": sum(p.private for p in members),
+            "count": len(members), "paused": all(p.state == "T" for p in members), "windows": windows,
+            "command": command[:300]}
+
+
 # ── the list the window shows ──────────────────────────────────────────────
 def sort_key(sort):
     return {

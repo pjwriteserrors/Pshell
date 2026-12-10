@@ -380,6 +380,52 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 	}
 
 	/**
+	 * The login shell of a PC through the base app (its phone daemon's
+	 * `/stream/terminal`): [query] "cols=…&rows=…", optionally "&run=<tile>"
+	 * or "&cmd=<command>". What it prints reaches [listener] on a binder
+	 * thread. Null when the base app is older than 5 or the PC is not linked.
+	 */
+	fun terminal(pc: String, query: String, listener: TerminalListener): Terminal? {
+		val core = remote.value ?: return null
+		if (coreVersion.value < 5) return null
+		val stub = object : ITerminalListener.Stub() {
+			override fun opened() = listener.opened()
+			override fun output(data: ByteArray?) {
+				if (data != null) listener.output(data)
+			}
+			override fun closed(code: Int, reason: String?) = listener.closed(code, reason.orEmpty())
+		}
+		val remoteTerminal = try {
+			core.terminal(pc, query, stub)
+		} catch (error: RemoteException) {
+			null
+		} ?: return null
+		return Terminal(remoteTerminal)
+	}
+
+	/** What [terminal] prints, and when it opens and ends (code 403: switched off on the PC, 0: no link). */
+	interface TerminalListener {
+		fun opened()
+		fun output(data: ByteArray)
+		fun closed(code: Int, reason: String)
+	}
+
+	/** An open [terminal]: oneway, in order. */
+	class Terminal internal constructor(private val remote: ITerminal) {
+		fun write(data: ByteArray) {
+			runCatching { remote.write(data) }
+		}
+
+		fun resize(columns: Int, rows: Int) {
+			runCatching { remote.resize(columns, rows) }
+		}
+
+		fun close() {
+			runCatching { remote.close() }
+		}
+	}
+
+	/**
 	 * A topic of a PC while collected: its snapshots, null while the PC is not
 	 * linked. The base app keeps the link open as long as somebody collects.
 	 */
@@ -441,8 +487,8 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 			else -> Delivery.Ok
 		}
 
-		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret; 4: upload) */
-		const val VERSION = 4
+		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret; 4: upload; 5: terminal) */
+		const val VERSION = 5
 		const val PACKAGE = "dev.pshell.core"
 		const val ACTION = "dev.pshell.core.BIND"
 		const val PERMISSION = "dev.pshell.permission.CORE"

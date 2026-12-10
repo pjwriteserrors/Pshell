@@ -600,6 +600,11 @@ Singleton {
 	}
 
 	// ── notifications ──────────────────────────────────────────────────────
+	// the last alerts, newest first (the phone shows them)
+	property var recentAlerts: []
+
+	signal alerted(var alert)
+
 	function announce(message) {
 		const kind = String(message.kind);
 		if (!root.alertOn(kind)) return;
@@ -607,47 +612,55 @@ Singleton {
 		const ignore = { label: "Not again", icon: "bell_off_outline", run: () => root.setSetting("ignore", (root.settings.ignore ?? []).concat([key])) };
 		const show = { label: "Show", icon: "format_list_bulleted", run: () => root.showKey(key) };
 		const name = root.nameOf({ t: "group", kind: message.kind === "leak" ? "app" : "", i: message.icon, n: message.name }) || message.name;
+		let note = null;
 		switch (kind) {
 		case "leak":
-			Notifs.post({
+			note = {
 				app: "Task Manager", icon: "memory", summary: `${name} keeps taking memory`,
 				body: `${Format.bytes(message.from)} → ${Format.bytes(message.to)} in ${message.minutes} min`,
 				actions: [{ text: "Restart", invoke: () => root.restartApp({ key: key, kind: message.kind === "leak" && key.startsWith("app:") ? "app" : "proc", icon: message.icon, unit: "" }) },
 					{ text: "Show", invoke: show.run }, { text: "Not again", invoke: ignore.run }]
-			});
+			};
 			break;
 		case "busy":
-			Notifs.post({
+			note = {
 				app: "Task Manager", icon: "cpu_64_bit", summary: `${name} is busy in the background`,
 				body: `${Math.round(message.cores * 100)}% of a core for ${message.minutes} min`,
 				actions: [{ text: "Pause", invoke: () => root.pause(key) }, { text: "End", invoke: () => root.end(key) }, { text: "Not again", invoke: ignore.run }]
-			});
+			};
 			break;
 		case "heat":
-			Notifs.post({
+			note = {
 				app: "Task Manager", icon: "thermometer_alert", summary: `The processor is at ${Math.round(message.temp)} °C`,
 				body: (message.top ?? []).map(item => `${root.nameOf({ t: "group", kind: item.kind, i: item.icon, n: item.name })} ${root.percent(item.c, 0)}`).join(" · "),
 				urgency: 2,
 				actions: [{ text: "Show", invoke: () => root.open("performance") }]
-			});
+			};
 			break;
 		case "memory":
-			Notifs.post({
+			note = {
 				app: "Task Manager", icon: "memory", summary: "Memory is running out",
 				body: `${Format.bytes(message.available)} free · ` + (message.top ?? []).map(item => `${root.nameOf({ t: "group", kind: item.kind, i: item.icon, n: item.name })} ${Format.bytes(item.m)}`).join(" · "),
 				urgency: 2,
 				actions: (message.top ?? []).slice(0, 1).map(item => ({ text: `End ${root.nameOf({ t: "group", kind: item.kind, i: item.icon, n: item.name })}`, invoke: () => root.end(item.key) }))
 					.concat([{ text: "Show", invoke: () => root.open("apps") }])
-			});
+			};
 			break;
 		case "oom":
-			Notifs.post({
+			note = {
 				app: "Task Manager", icon: "skull_outline", summary: `${message.name} was ended`,
 				body: message.by === "kernel" ? "The memory had run out" : `${message.by}: ${message.why ?? "memory pressure"}`,
 				urgency: 2
-			});
+			};
 			break;
 		}
+		if (!note) return;
+		Notifs.post(note);
+		const at = Date.now();
+		const taken = root.recentAlerts.filter(alert => alert.id.startsWith(`${kind}-${at}`)).length;
+		const alert = { id: taken > 0 ? `${kind}-${at}-${taken}` : `${kind}-${at}`, kind: kind, key: key, name: name, text: note.summary, detail: note.body, at: at };
+		root.recentAlerts = [alert].concat(root.recentAlerts).slice(0, 10);
+		root.alerted(alert);
 	}
 
 	function finished(message) {

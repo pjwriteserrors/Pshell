@@ -815,6 +815,37 @@ und Wikimedia Commons, die die alte App noch nicht anbietet).
 
 Widgets: CPU/RAM/Temperatur je PC, Updates.
 
+Entwurf: `docs/mockups/system-app.html` (freigegeben 2026-12-10). Tabs Monitor
+(je PC und Server: CPU, RAM, Temperatur, GPU, Netz, Platten, Alarme oben,
+Verbindungen), Tasks (alle Prozesse, Sortierung, Pause/Beenden/Kill/Zeigen;
+Alarme Hitze, Speicher, Leck, Last aufs Handy), Updates (je PC, Arch-News,
+alles/einzeln, Terminal), Access (VPN-Karte und -Seite mit allen Geräten,
+SSH, VMs, Terminal), Studio (Look je Gerät, von einem anderen übernehmen,
+Paletten, Stile, Bewegung, Cursor, Icons, Bild des Tages aus allen Quellen
+auf PC oder Handy); Plugins je Gerät mit markierten Unterschieden. Fehlt
+dafür: volle Prozessliste und Alarme fürs Handy (`system`/TaskManager),
+`vpn status` für Handys, Plugins lesen/schalten je Gerät, Looks je Gerät auf
+pcore (Übernehmen).
+
+Gebaut 2026-12-10 als `:apps:system` (`dev.pshell.system`, docs/system-app.md,
+Testliste docs/testing/system-app.md), alle zehn Screens des Entwurfs. Eigene
+App, weil Monitor, Tasks, Updates, Zugang und Studio zusammen zu groß für
+netcore sind; netcore behält Server-Verwaltung und Geräte, die App liest für
+den Server-Chip nur `/api/health/now`. Alles von den PCs über netcores Link:
+`system` mit Alarmen (`alarms`, letzte `alerts`, Netz, GPU-Temperatur) und den
+Aufrufen `tasks`/`task`/`show`/`alarms` (Taskmgr-Daemon `list`/`task`);
+`vpn status`/`up`/`down`/`autoconnect` für Handys (Plugin `phone-vpn`);
+`plugins list`/`set` je PC (Unterschiede über den Link des anderen PCs, nicht
+über Sync: der Schalter gilt nur, wo er liegt); Studio `look`, `take`,
+`dailies`, `dailyAuto`, `adopt`. Looks je Gerät als Sync-Sammlung `looks`
+(Adapter `Looks`, Datensatz `look:<host>`, Geltungsbereich `user`, weil der
+Sync-Daemon nur den kennt; jeder PC schreibt nur seinen). Terminal über
+netcore ICore 5 (`terminal`). Alarme als Benachrichtigung, sobald die App
+oder ihr 15-Minuten-Job `system` liest (kein Push). Bild des Tages aufs Handy
+über WallpaperManager, täglich per WorkManager. Zwei Widgets (PC, Updates).
+Offen: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC holen, Look
+des Handys.
+
 ### 13. Uhr & Gesundheit
 
 Heute: Amazfit, Gesundheit, Kopfschmerz-Log, Wasser.
@@ -1185,7 +1216,23 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
    `FileLibrary.qml`, `Files.qml`, Sync mit `--col files`, damit Neustart des
    Sync-Daemons), Neustart des Phone-Daemons (`pcs.py`), neue netcore-APK; kein
    pcore-Deploy. Offen: siehe Abschnitt 7.
-   Danach: System, Uhr.
+   System (Entwurf `docs/mockups/system-app.html`, freigegeben 2026-12-10):
+   Native App `:apps:system` (`dev.pshell.system`) gebaut 2026-12-10
+   (docs/system-app.md, Testliste docs/testing/system-app.md): Monitor je PC
+   und Server, Alarm oben, Verbindungen; Tasks mit allen Prozessen
+   (Apps/Alle/Pausiert, CPU/RAM), Sheet mit Pause/Ende/Kill/Zeigen, Alarme an
+   PC und Handy; Updates je PC mit Arch-News, Terminal; Zugang mit VPN-Karte
+   und -Seite, SSH (Dateien, Terminal), VMs; Studio mit Look je Gerät
+   (Sync-Sammlung `looks`, „Take“), Paletten, Kombinationen, Stile,
+   Bewegung, Cursor, Icons, Bild des Tages aus allen Quellen auf PC oder
+   Handy, täglich je Gerät; Plugins je PC mit Unterschieden; zwei Widgets.
+   netcore ICore v5 (`terminal`). Braucht Shell-Reload auf beiden PCs
+   (`SystemTopic.qml`, `TaskManager.qml`, `Sync.qml` mit `looks`, damit
+   Neustart des Sync-Daemons), Neustart des Phone-Daemons (`vpn.py`,
+   `studio.py`, `plugins.py`), neue netcore-APK; der Taskmgr-Daemon nimmt
+   den neuen Code nach 30 s ohne Clients; kein pcore-Deploy. Offen: siehe
+   Abschnitt 12.
+   Danach: Uhr.
 10. Restliche Domänen auf Sync umstellen, alte JSON-Dateien und die
    NAS-`kv`-Namensräume entfernen.
 11. Danach, als Randnotiz: Spotify in Musik und eigenes Smart Shuffle.

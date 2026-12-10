@@ -184,6 +184,13 @@ class PcLink(
 		}
 	}
 
+	/** A WebSocket to [path] (with its query, e.g. `stream/terminal?cols=80&rows=24`) of the PC; null while not linked. */
+	fun socket(path: String, listener: WebSocketListener): WebSocket? {
+		val where = mutableAddress.value ?: return null
+		val url = Protocol.base(where, peer.port).resolve(path) ?: return null
+		return client().newBuilder().pingInterval(20, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url(url).build(), listener)
+	}
+
 	/** `PUT /upload/<name>` into the PC's downloads folder; the daemon's answer (`{path, name}`). */
 	suspend fun upload(name: String, body: RequestBody, query: Map<String, String> = emptyMap()): JsonElement = withContext(Dispatchers.IO) {
 		val where = mutableAddress.value ?: throw LinkError("offline", "Not connected")

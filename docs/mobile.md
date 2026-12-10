@@ -412,6 +412,51 @@ original would be gone by then. A YouTube link on a shelf gets the video's
 thumbnail and title (`shelf.py linkpreview`, the picture lands in the same
 folder) and shows it as its preview, on the desktop and in the app.
 
+## System app: the PC's side
+
+What the System app (`mobile/apps/`, plan in docs/mobile-apps.md) calls on
+each PC. Every answer is JSON; errors as `{code, message}`.
+
+- **Task manager** (topic `system`, owner shell, `SystemTopic.qml`; plugin
+  `task-manager` and its daemon connected, else `plugin-off`).
+  `tasks {view: apps|all|paused, sort: cpu|mem, limit=200}` →
+  `{counts: {apps, all, paused}, items: [{key, name, kind, icon, cpu, mem,
+  threads, count, paused, window}]}` (`cpu` in cores: 1.0 is one core full,
+  `mem` bytes; `all` is per process, key `p:<pid>`, kernel threads left out;
+  `paused`: groups whose processes are all stopped, and stopped processes of
+  groups that are not). `task {key}` → `{key, name, kind, icon, pid,
+  threads, uptime (s), cpu, mem, count, paused, windows: [ids], command}`,
+  error `gone`. `show {key}` focuses its first window (`no-window`).
+  `alarms {kind: heat|memory|leak|busy|oom, on}` → the new `alarms`.
+  `end`/`kill`/`pause`/`resume {key}` as before. The snapshot's `tasks`
+  carries `alarms {plugin, heat, memory, leak, busy, oom}`, `alerts` (the
+  last 10, newest first: `{id, kind, key, name, text, detail, at}`), `net
+  {down, up}` (bytes/s, virtual interfaces left out), `gpuTemp`, `uptime`;
+  each new alert is also the event `system` `alert` with the same object.
+  The daemon ops behind them: `list`, `task` (scripts/taskmgr, level light
+  is enough; tests in scripts/tests/test_taskmgr.py).
+- **VPN** (topic `vpn`, daemon): `status`, `up`, `down`, `autoconnect {on}`;
+  the three switches answer with the fresh status, `not-configured` without
+  `pshell-vpn`. The topic needs no plugin (the shell's VPN panel uses it); a
+  phone needs `phone-vpn`.
+- **Plugins** (topic `plugins`, daemon; not for other PCs): `list` →
+  `{host, categories, plugins: [{id, name, category, icon, group?, requires,
+  wanted, on, missing, switched}]}` in registry order; `set {id, on}` writes
+  `plugins.json` like the settings do (switching on also switches on what it
+  requires) and answers with the new list; a phone cannot switch `phone`
+  off (`not-here`).
+- **Looks** (topic `studio`): `look` → `scripts/look.py current` + `preview`
+  (blob); `take {look}` wears another PC's look (sync collection `looks`)
+  as far as its parts are here → `{applied, missing}` (parts: combination,
+  wallpaper, palette, motion, icons, cursor, branch; `busy` while a theme is
+  applied); `dailies {fetch}` → `{providers: [{provider, name, title,
+  detail, credit, date, kind, preview, picture, current}], auto}`;
+  `dailyAuto {provider}` ("" is off; `~/.local/state/pshell/daily-auto.json`)
+  puts that source's picture on once a day; `adopt {path}` moves a picture
+  the phone sent with `PUT /upload/<name>` (downloads folder only, else
+  `bad-path`) into the wallpaper library and applies it → `{path}`. Tests:
+  `scripts/phone/test_studio.py`.
+
 ## Other PCs
 
 The daemon also pairs with other PCs that run Pshell (a laptop, say), for
