@@ -2,8 +2,9 @@
 
 The feature app for the dictionary and translation (`dev.pshell.words`, launcher name "Words"),
 native Jetpack Compose after `docs/mockups/words-app.html` (all six screens: Dictionary, Entry,
-Translate, Language picker, Text selection popup, Widgets; English like the shell). Two tabs:
-Dictionary and Translate. Plan: `docs/mobile-apps.md` › "15. Wörterbuch & Übersetzung" and
+Translate, Language picker, Text selection popup, Widgets; English like the shell). Three tabs:
+Dictionary, Translate and Convert (after `docs/mockups/old-app-rest.html`, the old app's
+converter). Plan: `docs/mobile-apps.md` › "15. Wörterbuch & Übersetzung" and
 "Reihenfolge" step 9. On the PC: the launcher's `>d` (`core/services/Dictionary.qml`,
 `scripts/dictionary.py`) and `>t` (`core/services/Translator.qml`).
 
@@ -14,7 +15,11 @@ Dictionary and Translate. Plan: `docs/mobile-apps.md` › "15. Wörterbuch & Üb
   English; `TranslatorTest`: Google's and MyMemory's answers, Google's dictionary part, the "auto"
   rule, an explicit target, the fallback, the URLs, language names; `HistoryTest`: the PC's ids,
   newest first and one per word, the limit, a translation typed on replacing the one before, merging
-  with pcore offline and back, deletions from the PC, a change made here winning). Checklist:
+  with pcore offline and back, deletions from the PC, a change made here winning; `ConvertTest`:
+  every answer of `convert-cases.json` – the PC's own `core/lib/Convert.js` run by node over 70
+  queries, `node mobile/apps/words/tools/convert_cases.js > mobile/apps/words/src/test/resources/convert-cases.json`
+  after a change there – the wait for rates, the spelled-out source, decimal marks, the rate
+  tables). Checklist:
   `docs/testing/words-app.md`.
 - No sign-in of its own: the base app (`:lib:link` `CoreConnection`) says where core is, lends its
   device token and the palette. Signed like `:core`.
@@ -84,6 +89,20 @@ must find the same).
   more than three words (or no entry) the translation with the text below it. Speak; open in the
   app (the entry, or Translate with the text). Both go into the history. Text shared to Words
   (`SEND text/plain`) opens Translate with it.
+- **Convert** (old-app-rest mockup): the launcher's `>conv` on the phone. `data/Convert.kt` is
+  `core/lib/Convert.js` rule for rule (units, temperatures, number bases, clock times, money; no
+  `(?U)`-style flags, a JavaScript `\s` class instead), so both answer alike; units and bases need
+  nothing. The big line is the first row in the phone's decimal mark with €/$/£/¥… for the code,
+  the source spelled out above it ("100 US dollars", "72 °F", "Decimal 255"); below it up to
+  three more rows with copy (the PC's plain number, as the launcher copies it); a tap on the big
+  line copies it too. Money: "Rate of today 14:00" (when the table came) or "Rate of 8 Dec".
+  Rates: the table the PC keeps (`Converter.qml`, fawazahmed0/currency-api, daily) through the
+  link (`convert` `rates` → `{date, rates: {code: per euro}}`), asked of the first linked PC when
+  money is typed and the kept one is not of today and older than an hour (the PC's rule); kept in
+  the prefs `words-app` › `rates` (`{date, at, rates}`), so money converts offline at the last
+  rates. A shell from before `rates` answers `unknown-action`; then "1 eur" through `convert`
+  gives the listed currencies. Without any table: "Asking for rates" / "No rates yet". "Try":
+  the mockup's five examples. What is typed stays while the app runs (`Nav.convert`).
 - **Widgets** (screen 6, Glance, 4×1): "Look up a word" and "Translate" with the last direction
   ("EN → DE"); a tap opens the app at that field with the keyboard up.
 

@@ -191,6 +191,7 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 			Pill("Picture of the day", icon = "white_balance_sunny") { nav.push(Page.Daily) }
 			if (pc.on("studio-styles")) Pill("Styles", icon = StudioKind.Styles.icon) { nav.push(Page.Studio(StudioKind.Styles)) }
 			if (pc.on("studio-motion")) Pill("Motion", icon = StudioKind.Motion.icon) { nav.push(Page.Studio(StudioKind.Motion)) }
+			if (pc.on("sounds")) Pill("Sounds", icon = "volume_high") { nav.push(Page.Sounds) }
 			if (pc.on("studio-dress")) {
 				Pill("Cursor", icon = StudioKind.Cursor.icon) { nav.push(Page.Studio(StudioKind.Cursor)) }
 				Pill("Icons", icon = StudioKind.Icons.icon) { nav.push(Page.Studio(StudioKind.Icons)) }

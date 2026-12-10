@@ -21,7 +21,7 @@ Vorher (in dieser Reihenfolge):
 
 ## 2. Installieren und Start
 - [ ] APK installiert, „Words“ im Launcher (offenes Buch), kein Anmelden
-- [ ] Tabs Dictionary und Translate unten, Farben wie die anderen Apps (Wallpaper)
+- [ ] Tabs Dictionary, Translate und Convert unten, Farben wie die anderen Apps (Wallpaper)
 
 ## 3. Dictionary
 - [ ] „Recent“ zeigt die Wörter vom PC (aus `>d`) mit erster Bedeutung und Zeit („2 h“, „Mon“)
@@ -58,6 +58,16 @@ Vorher (in dieser Reihenfolge):
 - [ ] „Translate“ auf einem Satz: „Translate · EN → DE“, Übersetzung groß, Original darunter; Öffnen → Translate mit dem Text
 - [ ] Antippen außerhalb schließt das Popup, die andere App bleibt wie sie war
 - [ ] Text an Words teilen → Translate mit dem Text
+
+## 6a. Convert (Shell vorher neu geladen: `convert` kann `rates`)
+- [ ] Ohne PC-Verbindung (Flugmodus): `10 km mi` → „10 kilometres“, „6,213712 mi“, darunter m, yd, ft mit Kopieren
+- [ ] `72 f c` → „72 °F“, „22,22222 °C“; `1/2 cup ml` → „118,2941 ml“; `3 h in min` → „180 min“; `255 in hex` → „ff hex“ (Chips unter „Try“)
+- [ ] Gleiche Anfragen in `>conv` am PC: gleiche Zahlen
+- [ ] Mit PC: `100 usd eur` → „100 US dollars“, „… €“, „Rate of today HH:MM“, darunter GBP, CHF, JPY; Wert wie `>conv 100 usd eur`
+- [ ] Kopieren-Knopf einer Zeile / Tipp auf die große Zahl → Zahl in der Zwischenablage
+- [ ] Danach Flugmodus, App neu starten: `100 usd eur` rechnet weiter mit den gemerkten Kursen
+- [ ] Frische Installation ohne PC: `100 usd eur` → „No rates yet“; PC verbinden → Kurse kommen
+- [ ] Shell noch nicht neu geladen: Kurse kommen trotzdem (über „1 eur“), Zeile „Rate of today …“
 
 ## 7. Widgets
 - [ ] „Look up a word“ (4×1): Antippen öffnet Dictionary mit Tastatur im Suchfeld

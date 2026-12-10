@@ -4,13 +4,14 @@ import qs.core.services
 import "../lib/Convert.js" as Convert
 
 // convert: the launcher's converter (>conv) for a query typed on the phone:
-// units, temperatures, number bases, money at the PC's cached rates.
+// units, temperatures, number bases, money at the PC's cached rates. `rates`
+// hands the table itself to the phone's Words app, which converts offline.
 Topic {
 	id: topic
 
 	name: "convert"
 
-	// money questions that wait for the rates: [{ query, done }]
+	// questions that wait for the rates: [{ query, done }], query null for `rates`
 	property var waiting: []
 
 	data: topic.wanted ? ({ rates: Converter.rates !== null, date: Converter.date, failed: Converter.failed }) : null
@@ -26,7 +27,13 @@ Topic {
 	function settle() {
 		const pending = topic.waiting;
 		topic.waiting = [];
-		for (const entry of pending) entry.done(topic.answer(entry.query, Converter.rates));
+		for (const entry of pending) entry.done(entry.query === null ? topic.table() : topic.answer(entry.query, Converter.rates));
+	}
+
+	// { date, rates: { code: units per euro } }
+	function table() {
+		if (Converter.rates === null) return { ok: false, message: "No rates" };
+		return { date: Converter.date, rates: Converter.rates };
 	}
 
 	Connections {
@@ -40,6 +47,15 @@ Topic {
 	}
 
 	function call(action, args, done) {
+		if (action === "rates") {
+			if (Converter.rates === null && !Converter.failed) {
+				Converter.refresh();
+				topic.waiting = topic.waiting.concat([{ query: null, done: done }]);
+				return topic.link.later;
+			}
+			Converter.refresh();
+			return topic.table();
+		}
 		if (action !== "convert") throw new Error("unknown-action");
 		const query = String(args.query || "").trim();
 		if (query === "") throw new Error("Nothing to convert");

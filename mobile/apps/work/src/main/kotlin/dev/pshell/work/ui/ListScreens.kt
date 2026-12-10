@@ -169,14 +169,14 @@ const val READING = "\u0000reading"
 
 // ── 6. Agents ─────────────────────────────────────────────────────────────
 @Composable
-fun AgentsScreen(app: App) {
+fun AgentsScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val agents by repo.agents.collectAsState()
 	val now = nowSeconds(true) * 1000
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
 		item { Head("Agents") }
 		if (agents.isEmpty()) item { Text("No agents", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
-		for (agent in agents) item(key = "${agent.pc}:${agent.window}") { AgentCard(app, agent, now) }
+		for (agent in agents) item(key = "${agent.pc}:${agent.window}") { AgentCard(app, agent, now) { nav.push(Page.Agent(agent)) } }
 	}
 }
 
@@ -185,13 +185,23 @@ private fun ago(ms: Long, now: Long): String {
 	return if (minutes < 60) "$minutes min" else "${minutes / 60} h"
 }
 
+/** "iseeu · waiting 4 min" */
+fun agentLine(agent: Agent, now: Long): String {
+	val what = when (agent.state) {
+		"waiting" -> "waiting ${ago(agent.waitingSince.takeIf { it > 0 } ?: agent.since, now)}"
+		"busy" -> "working ${ago(agent.since, now)}"
+		else -> "done ${ago(agent.since, now)} ago"
+	}
+	return "${agent.pcName} · $what"
+}
+
 @Composable
-private fun AgentCard(app: App, agent: Agent, now: Long) {
+private fun AgentCard(app: App, agent: Agent, now: Long, onOpen: () -> Unit) {
 	val repo = app.repo
 	var reply by remember(agent.pc, agent.window) { mutableStateOf("") }
 	val waiting = agent.state == "waiting"
 	val busy = agent.state == "busy"
-	Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+	Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			val (tile, ink) = when {
 				waiting -> Theme.colors.amber.copy(alpha = 0.16f) to Theme.colors.amber
@@ -201,12 +211,7 @@ private fun AgentCard(app: App, agent: Agent, now: Long) {
 			Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tile), contentAlignment = Alignment.Center) { Glyph("console", 19f, ink) }
 			Column(Modifier.weight(1f)) {
 				Text(agent.topic.ifEmpty { agent.agent }, color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				val what = when {
-					waiting -> "waiting ${ago(agent.waitingSince.takeIf { it > 0 } ?: agent.since, now)}"
-					busy -> "working ${ago(agent.since, now)}"
-					else -> "done ${ago(agent.since, now)} ago"
-				}
-				Text("${agent.pcName} · $what", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+				Text(agentLine(agent, now), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
 			}
 			if (!waiting && !busy) Glyph("check_circle_outline", 20f, Theme.colors.green)
 		}

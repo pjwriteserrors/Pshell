@@ -24,6 +24,8 @@ phone ── topics `ssh` (browse / send / connect), `machines`, `connections` �
 phone ── plugins list / set {id, on} ──▶ phone daemon features/plugins.py ── ~/.local/state/pshell/plugins.json
 phone ── studio look / take / themes / palettes / apply / combinations / combination / styles / style /
          motions / motion / dress / wear / dailies / daily / dailyAuto / adopt ──▶ features/studio.py
+phone ── topic `sounds` (mode / volume / quietDnd / pack / previewPack / moment / reset / preview)
+         ──▶ SoundsTopic.qml ── Sounds.qml (sounds.json, scripts/sound_packs.py)
 phone ── CoreConnection.terminal (ICore 5) ── netcore ── WebSocket /stream/terminal ──▶ features/terminal.py
 phone ── GET /api/health/now ──▶ pcore (Server chip)
 phone ── GET /api/sync/looks ──▶ pcore ◀── sync `looks` (adapter Looks, scripts/look.py) ◀── every PC
@@ -61,6 +63,16 @@ Wire formats of the PC's side: `docs/mobile.md` › "System app: the PC's side".
   WebSocket with the link's pinned client certificate and hands the bytes over binder; the shell on
   the PC ends when the app's process dies. Updates' "Terminal" runs `yay -Syu`, SSH's runs
   `ssh user@host` (needs `editCommands` on the PC, as before).
+- **Sounds** (Studio › "Sounds" chip, while the PC's plugin `sounds` is on; mockup
+  `docs/mockups/old-app-rest.html`): the PC's own sounds, not the mixer. Mode Off / Buttons / All
+  (the PC's fourth mode, only the automatic ones, shows no segment chosen), volume (sent when the
+  finger lets go), "Quiet during do not disturb", "Single sounds" with how many are on, the packs
+  (play: `previewPack` plays a click, a switch and a notification of that pack with `pw-play`
+  without choosing it; a tap chooses it, the PC then plays its demo itself). Single sounds: every
+  moment (buttons first, then the automatic ones), play (`preview`, heard whatever the settings
+  say), the pack its sound comes from now (`pack` per moment: the chosen pack, or the shell's own
+  where it lacks the file; `core/lib/SoundPick.js`), on/off, reset in the header while something
+  differs. Switches show at once and are corrected by the topic.
 - **Server chip**: pcore's `/api/health/now` every 5 s (CPU, load, memory, temperature, storage);
   services, guard and devices stay in netcore.
 
@@ -86,6 +98,8 @@ runs and by `CheckWorker`.
   none in the mockup); the VPN page follows the chosen PC.
 - Updates show "repo"/"AUR" per package (the PC does not say which repository).
 - Busy alarm's line says "3 min" (the daemon's real limit), heat "near the CPU's limit".
+- Sounds: the mode segment has the PC's three main modes; the "automatic only" mode exists on the
+  PC but has no segment. The number after "Single sounds" counts the ones switched on.
 - Studio's palette row shows the palettes of the current wallpaper (one dot per palette and style);
   the looks row is the saved combinations.
 

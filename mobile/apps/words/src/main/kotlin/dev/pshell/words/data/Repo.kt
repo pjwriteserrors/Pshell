@@ -7,6 +7,7 @@ import dev.pshell.lib.core.get
 import dev.pshell.lib.core.parseJson
 import dev.pshell.lib.core.str
 import dev.pshell.lib.link.CoreConnection
+import dev.pshell.lib.link.LinkError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -18,6 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -28,6 +32,8 @@ import java.security.SecureRandom
  * code as the launcher's >d) kept here a month (a miss a day), so a word
  * once looked up is there without pcore; translations straight from Google
  * or MyMemory (no pcore needed); the history as the sync collection `words`.
+ * The converter needs nothing but money: the PC's table of rates (link
+ * topic `convert`, action `rates`), kept here for when no PC is there.
  */
 @OptIn(FlowPreview::class)
 class Repo(private val context: Context, val core: CoreConnection, val scope: CoroutineScope) {
@@ -50,6 +56,10 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	/** the last translation's direction for the widget: "EN → DE" */
 	val lastDirection = MutableStateFlow(prefs.getString("direction", "Auto → DE") ?: "Auto → DE")
+
+	/** the converter's last table of rates, null until a PC gave one */
+	val rates = MutableStateFlow(loadRates())
+	private var asking: Job? = null
 
 	init {
 		recompute()
@@ -202,6 +212,39 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	private fun prune() {
 		History.beyond(records.all()).forEach(records::delete)
+	}
+
+	// ── the converter's rates ──────────────────────────────────────────────
+	private fun loadRates(): Rates? = runCatching {
+		val json = parseJson(prefs.getString("rates", null) ?: return null)
+		ConvertView.rates(json)?.copy(at = ((json as JsonObject)["at"] as? JsonPrimitive)?.longOrNull ?: 0L)
+	}.getOrNull()
+
+	/**
+	 * Fresh rates from a linked PC, as the PC fetches them itself: not when
+	 * the table is of today, no more than once an hour.
+	 */
+	fun refreshRates(force: Boolean = false) {
+		val have = rates.value
+		val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+		if (!force && have != null && (have.date == today || System.currentTimeMillis() - have.at < 3_600_000)) return
+		if (asking?.isActive == true) return
+		asking = scope.launch {
+			for (pc in core.pcs.value.filter { it.linked }) {
+				val got = try {
+					ConvertView.rates(core.call(pc.id, "convert", "rates", JsonObject(emptyMap()), 30))
+				} catch (error: LinkError) {
+					// a shell from before `rates`: what one euro is in every listed currency
+					if (error.code == "unknown-action") runCatching {
+						ConvertView.fromRows(core.call(pc.id, "convert", "convert", JsonObject(mapOf("query" to JsonPrimitive("1 eur"))), 30))
+					}.getOrNull() else null
+				} ?: continue
+				rates.value = got
+				val table = JsonObject(got.rates.mapValues { JsonPrimitive(it.value) })
+				prefs.edit().putString("rates", JsonObject(mapOf("date" to JsonPrimitive(got.date), "at" to JsonPrimitive(got.at), "rates" to table)).toString()).apply()
+				return@launch
+			}
+		}
 	}
 
 	companion object {

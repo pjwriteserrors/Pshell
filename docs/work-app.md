@@ -136,6 +136,17 @@ logic: `TZ=Europe/Berlin python3 mobile/apps/work/tools/qtrack_fixtures.py`.
 - **Agents**: per linked PC the `agents` topic: waiting with the agent's last question (the hook
   `scripts/agent_hook.py waiting`), quick replies Yes / No / Show diff, a reply field (typed into
   the terminal by the shell), working, done (kept an hour).
+- **Agent transcript** (tap on an agent; mockup `docs/mockups/old-app-rest.html`): project · name,
+  PC and state, Copy (the last answer), Show on the PC (`agents` `focus`, brings the window to the
+  front), then the conversation: your messages, the agent's tool steps as one muted line each with
+  an icon (a run of reads or of edits as one: "Read A.kt, B.kt", "Edited A.kt (+48 −2)"), its
+  answers with `inline code` and fenced blocks; the reply field at the bottom goes the Agents card's
+  way (`agents` `reply`). Read from the agent's session on the PC by the phone daemon
+  (`transcript` `turns`, `scripts/phone/pshell_phone/features/transcripts.py`: the session named
+  like the window, else the newest; Claude Code's `~/.claude/projects/*/*.jsonl` and Codex's
+  sessions; the last 2 MB, at most 40 turns, texts cut at 4000 characters; no thinking, no tool
+  output, no reminders or slash commands, no subagents). Once known the file is asked for by name.
+  Read again every 6 s while open (30 s once the agent is done) and after a reply.
 - **Focus**: the ring, the task, do-not-disturb on the PC (focus.json) and the phone (priority only,
   needs notification-policy access; only what the app switched on is switched off), the break
   length; End focus. An alarm ends the phone's quiet and says the break is due.
@@ -195,7 +206,10 @@ wait in the outbox and merge later (the text by Automerge, fields by their clock
   `todo_parity.json`), `OpsTest` (the timer through a day, two timers from two devices, the day's
   edits), `SyncTest` (fields merged by their own clocks, an offline edit losing to a later one, the
   lock's answer, Teamwork's tickets and access), `ReadingTest` (the reader's rules against values
-  of Reader.qml, the notes' grid).
+  of Reader.qml, the notes' grid), `TranscriptTest` (the turns from the PC, tool icons, times,
+  inline code and fenced blocks).
+- Python: `scripts/phone/test_transcripts.py` (the turns of a Claude Code session and a Codex
+  one, merging of reads/edits, the bounds, finding the window's session, refusing other files).
 - Python (`~/.local/share/pshell/sync-venv/bin/python scripts/sync/test_qtrack.py`): two PCs and a
   phone against pcore in-process – legacy uids, the phone's timer on the PC and stopped there, two
   timers, checks/shifts/bookings both ways, deletes, the send lock (refused, then nothing twice),

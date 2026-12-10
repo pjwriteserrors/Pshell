@@ -41,6 +41,15 @@ Needs: the shell reloaded on both PCs, the phone daemon restarted, the new netco
 - [ ] Picture of the day: six sources, refresh fetches, cogi / iseeu / Phone buttons; the phone's wallpaper changes.
 - [ ] "Every day on cogi" survives a daemon restart and applies the next day; "Every day on the phone" sets it once per day.
 
+## Studio › Sounds (Shell vorher neu geladen)
+- [ ] Studio zeigt den Chip „Sounds“ (Plugin `sounds` am PC an)
+- [ ] Off / Buttons / All schaltet den Modus am PC (Einstellungen › Sounds zeigt dasselbe)
+- [ ] Lautstärke ziehen und loslassen → am PC gleiche Lautstärke; „Quiet during do not disturb“ schaltet
+- [ ] Play bei einem Paket: am PC klingen Klick, Schalter, Benachrichtigung dieses Pakets, das aktive bleibt
+- [ ] Tipp auf ein Paket → wird aktiv (Haken), PC spielt die Demo
+- [ ] Single sounds: Anzahl stimmt; Play spielt den Ton am PC; Zeile darunter nennt das Paket (bei fehlender Datei das eigene der Shell)
+- [ ] Schalter aus → Zeile blass, am PC aus; Reset oben erscheint und stellt alles zurück
+
 ## Plugins
 - [ ] cogi's plugins by category, sub-rows (Task manager › alerts); differences "off on iseeu".
 - [ ] Switching one changes it on the PC at once (the shell follows); one with requirements switches them on; "phone" off is refused.

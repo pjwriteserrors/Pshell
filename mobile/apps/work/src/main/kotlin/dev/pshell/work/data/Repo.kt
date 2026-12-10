@@ -612,6 +612,23 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		false
 	}
 
+	/** The agent's recent turns from its session on the PC; [file] once known keeps to that session. Throws [LinkError]. */
+	suspend fun transcript(agent: Agent, file: String): Transcript? = Transcript.of(
+		core.call(agent.pc, "transcript", "turns", JsonObject(mapOf(
+			"topic" to kotlinx.serialization.json.JsonPrimitive(agent.topic), "agent" to kotlinx.serialization.json.JsonPrimitive(agent.agent),
+			"file" to kotlinx.serialization.json.JsonPrimitive(file),
+		)), 30),
+	)
+
+	/** The agent's window to the front on its PC. */
+	fun showOnPc(agent: Agent) = launch {
+		try {
+			core.call(agent.pc, "agents", "focus", JsonObject(mapOf("window" to kotlinx.serialization.json.JsonPrimitive(agent.window))))
+		} catch (error: LinkError) {
+			say(error.message ?: "The PC is not reachable")
+		}
+	}
+
 	fun takeBreaks(data: JsonElement?) {
 		data ?: return
 		val water = data["water"]

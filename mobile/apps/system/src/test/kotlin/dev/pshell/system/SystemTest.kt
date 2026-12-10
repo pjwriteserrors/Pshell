@@ -5,6 +5,7 @@ import dev.pshell.system.data.Daily
 import dev.pshell.system.data.Format
 import dev.pshell.system.data.Look
 import dev.pshell.system.data.Plugins
+import dev.pshell.system.data.Sounds
 import dev.pshell.system.data.Stats
 import dev.pshell.system.data.TaskList
 import dev.pshell.system.data.Updates
@@ -97,5 +98,24 @@ class SystemTest {
 		assertEquals("780 M", Format.short(780L * 1024 * 1024))
 		assertEquals("1 h 12 min", Format.duration(4320))
 		assertEquals("40 s", Format.duration(40))
+	}
+
+	@Test
+	fun soundsOfThePc() {
+		val sounds = Sounds.of(parseJson("""{"mode":"all","volume":0.6,"quietDnd":true,"pack":"gibson",
+			"packs":[{"id":"gibson","name":"Universal UI","author":"Nathan Gibson","description":"Soft sine pops"},{"id":"glass","name":"Glass","author":"Someone","description":""}],
+			"moments":[{"id":"click","kind":"buttons","title":"Buttons","pack":"Universal UI","on":true},{"id":"workspace","kind":"buttons","title":"Workspaces","pack":"Universal UI","on":false}],
+			"modified":false}"""))!!
+		assertEquals("all", sounds.mode)
+		assertEquals(0.6f, sounds.volume, 0.001f)
+		assertEquals(1, sounds.on)
+		assertEquals("Soft sine pops", sounds.packs[0].line)
+		assertEquals("Someone", sounds.packs[1].line)
+		assertEquals("Universal UI", sounds.moments[0].pack)
+		val switched = sounds.switched("workspace", true)
+		assertEquals(2, switched.on)
+		assertTrue(switched.modified)
+		assertNull(Sounds.of(parseJson("null")))
+		assertEquals(listOf("off", "buttons", "all"), Sounds.MODES.map { it.first })
 	}
 }

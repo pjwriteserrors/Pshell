@@ -62,6 +62,9 @@ sealed interface Page {
 	data object Focus : Page
 	data class Note(val id: String) : Page
 	data class Reader(val read: dev.pshell.work.data.ReadText) : Page
+
+	/** an agent's transcript; [agent] as it was when opened */
+	data class Agent(val agent: dev.pshell.work.data.Agent) : Page
 }
 
 class Nav {
@@ -151,11 +154,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				Page.Focus -> FocusScreen(app, shell, nav)
 				is Page.Note -> NoteScreen(app, nav, page.id)
 				is Page.Reader -> ReaderScreen(app, nav, page.read)
+				is Page.Agent -> TranscriptScreen(app, nav, page.agent)
 				null -> when (nav.tab) {
 					TabId.Track -> TrackScreen(app, nav)
 					TabId.Days -> DaysScreen(app, shell, nav)
 					TabId.Todos -> TodosScreen(app, nav)
-					TabId.Agents -> AgentsScreen(app)
+					TabId.Agents -> AgentsScreen(app, nav)
 				}
 			}
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {

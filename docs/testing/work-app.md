@@ -80,6 +80,10 @@ Vorher (am Laptop cogi, in dieser Reihenfolge):
 - [ ] Wartender Claude am PC: Karte gelb, „waiting n min“, letzte Frage
 - [ ] Yes / No / Show diff und Antwortfeld: Text erscheint im Terminal am PC, Karte wird „working“
 - [ ] Arbeitender Agent: „working n min“; fertig: „done … ago“ mit Haken
+- [ ] Tipp auf einen Agenten (Phone-Daemon vorher neu gestartet): Verlauf mit „project · Name“, PC und Zustand; deine Nachrichten rechts, Werkzeugschritte als graue Zeilen mit Symbol („Read …“, „Edited … (+n)“), Antworten mit `Code`
+- [ ] Copy → letzte Antwort in der Zwischenablage; „Show on the PC“ holt das Terminal am PC nach vorn
+- [ ] Antwort unten tippen → erscheint im Terminal, der Verlauf zeigt sie nach ein paar Sekunden
+- [ ] Zwei Agenten in verschiedenen Projekten: jeder zeigt seine eigene Sitzung
 - [ ] App im Hintergrund, Agent wartet: binnen 15 min Benachrichtigung mit Frage; „Reply“ direkt aus der Benachrichtigung tippt am PC
 
 ## 7. Focus

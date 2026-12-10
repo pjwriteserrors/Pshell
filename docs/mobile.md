@@ -186,14 +186,14 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Games app | `games` (topic `games`) | what the Games app (docs/games-app.md) needs of the PC: what runs, the party that runs, the phone's party lobby (controllers live, players, layout) | the export (`library`), the PC's own covers (`art`), start a game (`launch`, `stream` for its session), the lobby (`party`, `party-join`/`leave`/`layout`/`rumble`/`start`/`close`, `party-stop`) |
 | Lyrics | `lyrics`, `media` | the words of the song that plays, the sung line following the player | tap a line to seek there |
 | Reader | `fast-reader` | a text one word at a time, on the phone (pasted, or marked in another app → *Read fast*) | speed; the same text on the PC's reader, with play, pause and steps while it runs |
-| Converter | `converter` | | `5 kg in lb`, `72 f c`, `100 usd eur`, `0xff`: the launcher's converter, also from the home screen's search |
+| Converter | `converter` | | `5 kg in lb`, `72 f c`, `100 usd eur`, `0xff`: the launcher's converter, also from the home screen's search; `rates`: the table of rates itself (`{date, rates}`) for the Words app |
 | Agents | `agents` | agents working or waiting, with the waiting one's last question (`question`, `waitingSince`, `host`; the hook `scripts/agent_hook.py waiting`) | answer, focus the window |
 | Breaks | `breaks` (+ `eye-rest`, `stretch`, `water`, `headache-log`) | next breaks, water, the week | log water, a headache, a break |
 | System | `system-monitor` | CPU, memory, disks, graphs | |
 | Screen time | `screentime` | a day's time at the screen against the one before, its week, its top apps, windows, workspaces and pages | step to earlier days |
 | Connections | `connections` | where the PC's connections go, by app and by place, with what moves; sampled only while the screen is open | |
 | Sound | `sound` | outputs, a volume per app | volume, mute, switch output |
-| Sounds | `sounds` | the shell's own sounds: the pack, which kind plays, how loud, every sound on its own | pick a pack, all / buttons / automatic / off, volume, quiet during do not disturb, single sounds on or off; play one on the PC |
+| Sounds | `sounds` | the shell's own sounds: the pack, which kind plays, how loud, every sound on its own | pick a pack, all / buttons / automatic / off, volume, quiet during do not disturb, single sounds on or off; play one on the PC, play a pack without choosing it (`previewPack`); each sound says which pack it comes from (`pack`) |
 | Updates | `updates` | packages, progress, news | check, update |
 | Todos | `todos` | the groups of Tasks.md, each task's state, priority, category, description and linked notes | tick, set state or priority, edit, move to another group or category, delete, add (`!`–`!!!` priority, `#group`), a new group; read a linked note; show the task on the PC |
 | Notes | `notes` | notes | add, edit |
@@ -213,7 +213,7 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Translate | `translate` | | the PC's translator, for a text of the phone |
 | Identities | `identities` | the made-up people to sign up with: every field of one, what its mailbox and number received, the code a message is about | copy a field or a code, read a mail and open its links, a new identity, save with a title, remove, a new mailbox or number for one that is gone |
 | Displays | `niri-settings` | the desk setups | switch |
-| Agents | `agents` | agents working or waiting; the last answer from the transcript; the waiting one's question | answer, focus the window, read or copy the last answer |
+| Agents | `agents` | agents working or waiting; the last answer from the transcript; the waiting one's question | answer, focus the window, read or copy the last answer; the recent turns (`transcript` `turns`: you, tool steps, answers; at most 40) |
 | AI chat | `chat` | the PC's Ollama models (size, loaded, sees images, thinks, last used), disk space, Claude Code and Codex where installed, installs running | chat with a model on the PC (Ollama, Claude Code, Codex – the CLIs without tools), with pictures and text files; edit, ask again, thinking, short answers, stop; install a model (progress), remove one (docs/chat-app.md) |
 | SSH | `ssh` | saved hosts; a host's folders, listed by the PC over SSH | open a session on the PC; files of the phone go to a folder of the host (up to the PC, then scp) |
 | 3D printer | `printer` | what prints: progress, layer, time left, the layer on the nozzle from above, nozzle and bed; the jobs from the slicer's inbox with the ACE slot of each filament; the ACE's spools, humidity and drying; statistics and the last prints; the camera | pause, resume, stop, speed, light; print a job (slots, levelling and calibration), forget one; dry with a preset or stop |

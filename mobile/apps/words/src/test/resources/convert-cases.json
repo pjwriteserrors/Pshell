@@ -1,0 +1,3965 @@
+{
+ "rates": {
+  "eur": 1,
+  "usd": 1.0831,
+  "gbp": 0.85124,
+  "chf": 0.95352,
+  "jpy": 167.663,
+  "cad": 1.4712,
+  "aud": 1.6234,
+  "cny": 7.8123,
+  "sek": 11.234,
+  "nok": 11.612,
+  "dkk": 7.4601,
+  "pln": 4.3012,
+  "czk": 25.123,
+  "try": 35.21,
+  "inr": 90.123,
+  "btc": 0.0000105321,
+  "eth": 0.000312,
+  "xau": 0.000341,
+  "abcdef": 2,
+  "huf": 401.2
+ },
+ "cases": [
+  {
+   "query": "5 kg in lb",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "5",
+    "from": {
+     "symbol": "kg",
+     "name": "kilogram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 11.023113109243878,
+      "plain": "11.02311",
+      "text": "11.02311",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 0.7873652220888484,
+      "plain": "0.7873652",
+      "text": "0.7873652",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 176.36980974790205,
+      "plain": "176.3698",
+      "text": "176.3698",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 5000,
+      "plain": "5000",
+      "text": "5000",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 0.005,
+      "plain": "0.005",
+      "text": "0.005",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 5000000,
+      "plain": "5000000",
+      "text": "5 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": "1 kg = 2.204623 lb"
+   }
+  },
+  {
+   "query": "100 usd in eur",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "USD",
+     "name": "US dollar"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 92.32757824762257,
+      "plain": "92.33",
+      "text": "92.33",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 78.59292770750623,
+      "plain": "78.59",
+      "text": "78.59",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 88.03619241067307,
+      "plain": "88.04",
+      "text": "88.04",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 15479.918751731144,
+      "plain": "15479.92",
+      "text": "15 479.92",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 135.83233311790232,
+      "plain": "135.83",
+      "text": "135.83",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 149.88459052719048,
+      "plain": "149.88",
+      "text": "149.88",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 721.2907395439017,
+      "plain": "721.29",
+      "text": "721.29",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1037.2080140337919,
+      "plain": "1037.21",
+      "text": "1037.21",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1072.1078386113934,
+      "plain": "1072.11",
+      "text": "1072.11",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 688.7729664850891,
+      "plain": "688.77",
+      "text": "688.77",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 397.11937955867415,
+      "plain": "397.12",
+      "text": "397.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2319.545748315022,
+      "plain": "2319.55",
+      "text": "2319.55",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3250.8540300987906,
+      "plain": "3250.85",
+      "text": "3250.85",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 8320.838334410488,
+      "plain": "8320.84",
+      "text": "8320.84",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.0009724032868617857,
+      "plain": "0.0009724",
+      "text": "0.0009724",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": "1 USD = 0.9232758 EUR"
+   }
+  },
+  {
+   "query": "72 f in c",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Temperature",
+    "money": false,
+    "input": "72",
+    "from": {
+     "symbol": "°F",
+     "name": "Fahrenheit"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 22.222222222222285,
+      "plain": "22.22222",
+      "text": "22.22222",
+      "symbol": "°C",
+      "name": "Celsius"
+     },
+     {
+      "value": 295.37222222222226,
+      "plain": "295.3722",
+      "text": "295.3722",
+      "symbol": "K",
+      "name": "Kelvin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "1/2 cup in ml",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Volume",
+    "money": false,
+    "input": "0.5",
+    "from": {
+     "symbol": "cup",
+     "name": "US cup"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 118.29411825,
+      "plain": "118.2941",
+      "text": "118.2941",
+      "symbol": "ml",
+      "name": "millilitre"
+     },
+     {
+      "value": 8,
+      "plain": "8",
+      "text": "8",
+      "symbol": "tbsp",
+      "name": "tablespoon"
+     },
+     {
+      "value": 24,
+      "plain": "24",
+      "text": "24",
+      "symbol": "tsp",
+      "name": "teaspoon"
+     },
+     {
+      "value": 4,
+      "plain": "4",
+      "text": "4",
+      "symbol": "fl oz",
+      "name": "US fluid ounce"
+     },
+     {
+      "value": 0.25,
+      "plain": "0.25",
+      "text": "0.25",
+      "symbol": "pt",
+      "name": "US pint"
+     },
+     {
+      "value": 0.11829411825,
+      "plain": "0.1182941",
+      "text": "0.1182941",
+      "symbol": "l",
+      "name": "litre"
+     },
+     {
+      "value": 0.03125,
+      "plain": "0.03125",
+      "text": "0.03125",
+      "symbol": "gal",
+      "name": "US gallon"
+     },
+     {
+      "value": 0.00011829411824999999,
+      "plain": "0.0001182941",
+      "text": "0.0001182941",
+      "symbol": "m³",
+      "name": "cubic metre"
+     }
+    ],
+    "note": "1 cup = 236.5882 ml"
+   }
+  },
+  {
+   "query": "3 h in min",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "money": false,
+    "input": "3",
+    "from": {
+     "symbol": "h",
+     "name": "hour"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 180,
+      "plain": "180",
+      "text": "180",
+      "symbol": "min",
+      "name": "minute"
+     },
+     {
+      "value": 0.125,
+      "plain": "0.125",
+      "text": "0.125",
+      "symbol": "d",
+      "name": "day"
+     },
+     {
+      "value": 0.017857142857142856,
+      "plain": "0.01785714",
+      "text": "0.01785714",
+      "symbol": "wk",
+      "name": "week"
+     },
+     {
+      "value": 10800,
+      "plain": "10800",
+      "text": "10 800",
+      "symbol": "s",
+      "name": "second"
+     },
+     {
+      "value": 0.0041068605104827615,
+      "plain": "0.004106861",
+      "text": "0.004106861",
+      "symbol": "mo",
+      "name": "month"
+     },
+     {
+      "value": 0.0003422383758735635,
+      "plain": "0.0003422384",
+      "text": "0.0003422384",
+      "symbol": "yr",
+      "name": "year"
+     },
+     {
+      "value": 10800000,
+      "plain": "10800000",
+      "text": "10 800 000",
+      "symbol": "ms",
+      "name": "millisecond"
+     }
+    ],
+    "note": "1 h = 60 min"
+   }
+  },
+  {
+   "query": "500 mb in gib",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Data",
+    "money": false,
+    "input": "500",
+    "from": {
+     "symbol": "MB",
+     "name": "megabyte"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 0.46566128730773926,
+      "plain": "0.4656613",
+      "text": "0.4656613",
+      "symbol": "GiB",
+      "name": "gibibyte"
+     },
+     {
+      "value": 0.5,
+      "plain": "0.5",
+      "text": "0.5",
+      "symbol": "GB",
+      "name": "gigabyte"
+     },
+     {
+      "value": 476.837158203125,
+      "plain": "476.8372",
+      "text": "476.8372",
+      "symbol": "MiB",
+      "name": "mebibyte"
+     },
+     {
+      "value": 4000,
+      "plain": "4000",
+      "text": "4000",
+      "symbol": "Mbit",
+      "name": "megabit"
+     },
+     {
+      "value": 0.0005,
+      "plain": "0.0005",
+      "text": "0.0005",
+      "symbol": "TB",
+      "name": "terabyte"
+     },
+     {
+      "value": 488281.25,
+      "plain": "488281.3",
+      "text": "488 281.3",
+      "symbol": "KiB",
+      "name": "kibibyte"
+     },
+     {
+      "value": 500000,
+      "plain": "500000",
+      "text": "500 000",
+      "symbol": "kB",
+      "name": "kilobyte"
+     },
+     {
+      "value": 500000000,
+      "plain": "500000000",
+      "text": "500 000 000",
+      "symbol": "B",
+      "name": "byte"
+     }
+    ],
+    "note": "1 MB = 0.0009313226 GiB"
+   }
+  },
+  {
+   "query": "8 l/100km in mpg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Fuel",
+    "money": false,
+    "input": "8",
+    "from": {
+     "symbol": "l/100km",
+     "name": "litres per 100 km"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 29.40182294642315,
+      "plain": "29.40182",
+      "text": "29.40182",
+      "symbol": "mpg",
+      "name": "miles per US gallon"
+     },
+     {
+      "value": 12.5,
+      "plain": "12.5",
+      "text": "12.5",
+      "symbol": "km/l",
+      "name": "kilometres per litre"
+     },
+     {
+      "value": 35.31011703495919,
+      "plain": "35.31012",
+      "text": "35.31012",
+      "symbol": "UK mpg",
+      "name": "miles per imperial gallon"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "255 in hex",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "255",
+    "from": {
+     "symbol": "dec",
+     "name": "Decimal"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 255,
+      "plain": "ff",
+      "text": "ff",
+      "symbol": "hex",
+      "name": "Hexadecimal"
+     },
+     {
+      "value": 255,
+      "plain": "11111111",
+      "text": "11111111",
+      "symbol": "bin",
+      "name": "Binary"
+     },
+     {
+      "value": 255,
+      "plain": "377",
+      "text": "377",
+      "symbol": "oct",
+      "name": "Octal"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "0xff",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "ff",
+    "from": {
+     "symbol": "hex",
+     "name": "Hexadecimal"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 255,
+      "plain": "255",
+      "text": "255",
+      "symbol": "dec",
+      "name": "Decimal"
+     },
+     {
+      "value": 255,
+      "plain": "11111111",
+      "text": "11111111",
+      "symbol": "bin",
+      "name": "Binary"
+     },
+     {
+      "value": 255,
+      "plain": "377",
+      "text": "377",
+      "symbol": "oct",
+      "name": "Octal"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "10 km mi",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "10",
+    "from": {
+     "symbol": "km",
+     "name": "kilometre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 6.2137119223733395,
+      "plain": "6.213712",
+      "text": "6.213712",
+      "symbol": "mi",
+      "name": "mile"
+     },
+     {
+      "value": 10000,
+      "plain": "10000",
+      "text": "10 000",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 10936.132983377078,
+      "plain": "10936.13",
+      "text": "10 936.13",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 32808.39895013123,
+      "plain": "32808.4",
+      "text": "32 808.4",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 393700.78740157484,
+      "plain": "393700.8",
+      "text": "393 700.8",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 1000000,
+      "plain": "1000000",
+      "text": "1 000 000",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 10000000,
+      "plain": "10000000",
+      "text": "10 000 000",
+      "symbol": "mm",
+      "name": "millimetre"
+     }
+    ],
+    "note": "1 km = 0.6213712 mi"
+   }
+  },
+  {
+   "query": "72 f c",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Temperature",
+    "money": false,
+    "input": "72",
+    "from": {
+     "symbol": "°F",
+     "name": "Fahrenheit"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 22.222222222222285,
+      "plain": "22.22222",
+      "text": "22.22222",
+      "symbol": "°C",
+      "name": "Celsius"
+     },
+     {
+      "value": 295.37222222222226,
+      "plain": "295.3722",
+      "text": "295.3722",
+      "symbol": "K",
+      "name": "Kelvin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "100 usd eur",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "USD",
+     "name": "US dollar"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 92.32757824762257,
+      "plain": "92.33",
+      "text": "92.33",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 78.59292770750623,
+      "plain": "78.59",
+      "text": "78.59",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 88.03619241067307,
+      "plain": "88.04",
+      "text": "88.04",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 15479.918751731144,
+      "plain": "15479.92",
+      "text": "15 479.92",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 135.83233311790232,
+      "plain": "135.83",
+      "text": "135.83",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 149.88459052719048,
+      "plain": "149.88",
+      "text": "149.88",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 721.2907395439017,
+      "plain": "721.29",
+      "text": "721.29",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1037.2080140337919,
+      "plain": "1037.21",
+      "text": "1037.21",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1072.1078386113934,
+      "plain": "1072.11",
+      "text": "1072.11",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 688.7729664850891,
+      "plain": "688.77",
+      "text": "688.77",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 397.11937955867415,
+      "plain": "397.12",
+      "text": "397.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2319.545748315022,
+      "plain": "2319.55",
+      "text": "2319.55",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3250.8540300987906,
+      "plain": "3250.85",
+      "text": "3250.85",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 8320.838334410488,
+      "plain": "8320.84",
+      "text": "8320.84",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.0009724032868617857,
+      "plain": "0.0009724",
+      "text": "0.0009724",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": "1 USD = 0.9232758 EUR"
+   }
+  },
+  {
+   "query": "1/2 cup ml",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Volume",
+    "money": false,
+    "input": "0.5",
+    "from": {
+     "symbol": "cup",
+     "name": "US cup"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 118.29411825,
+      "plain": "118.2941",
+      "text": "118.2941",
+      "symbol": "ml",
+      "name": "millilitre"
+     },
+     {
+      "value": 8,
+      "plain": "8",
+      "text": "8",
+      "symbol": "tbsp",
+      "name": "tablespoon"
+     },
+     {
+      "value": 24,
+      "plain": "24",
+      "text": "24",
+      "symbol": "tsp",
+      "name": "teaspoon"
+     },
+     {
+      "value": 4,
+      "plain": "4",
+      "text": "4",
+      "symbol": "fl oz",
+      "name": "US fluid ounce"
+     },
+     {
+      "value": 0.25,
+      "plain": "0.25",
+      "text": "0.25",
+      "symbol": "pt",
+      "name": "US pint"
+     },
+     {
+      "value": 0.11829411825,
+      "plain": "0.1182941",
+      "text": "0.1182941",
+      "symbol": "l",
+      "name": "litre"
+     },
+     {
+      "value": 0.03125,
+      "plain": "0.03125",
+      "text": "0.03125",
+      "symbol": "gal",
+      "name": "US gallon"
+     },
+     {
+      "value": 0.00011829411824999999,
+      "plain": "0.0001182941",
+      "text": "0.0001182941",
+      "symbol": "m³",
+      "name": "cubic metre"
+     }
+    ],
+    "note": "1 cup = 236.5882 ml"
+   }
+  },
+  {
+   "query": "1010 bin dec",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "1010",
+    "from": {
+     "symbol": "bin",
+     "name": "Binary"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 10,
+      "plain": "10",
+      "text": "10",
+      "symbol": "dec",
+      "name": "Decimal"
+     },
+     {
+      "value": 10,
+      "plain": "a",
+      "text": "a",
+      "symbol": "hex",
+      "name": "Hexadecimal"
+     },
+     {
+      "value": 10,
+      "plain": "12",
+      "text": "12",
+      "symbol": "oct",
+      "name": "Octal"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "ff hex",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "ff",
+    "from": {
+     "symbol": "hex",
+     "name": "Hexadecimal"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 255,
+      "plain": "255",
+      "text": "255",
+      "symbol": "dec",
+      "name": "Decimal"
+     },
+     {
+      "value": 255,
+      "plain": "11111111",
+      "text": "11111111",
+      "symbol": "bin",
+      "name": "Binary"
+     },
+     {
+      "value": 255,
+      "plain": "377",
+      "text": "377",
+      "symbol": "oct",
+      "name": "Octal"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "0b1010",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "1010",
+    "from": {
+     "symbol": "bin",
+     "name": "Binary"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 10,
+      "plain": "10",
+      "text": "10",
+      "symbol": "dec",
+      "name": "Decimal"
+     },
+     {
+      "value": 10,
+      "plain": "a",
+      "text": "a",
+      "symbol": "hex",
+      "name": "Hexadecimal"
+     },
+     {
+      "value": 10,
+      "plain": "12",
+      "text": "12",
+      "symbol": "oct",
+      "name": "Octal"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "0o17 dec",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Number",
+    "input": "17",
+    "from": {
+     "symbol": "oct",
+     "name": "Octal"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 15,
+      "plain": "15",
+      "text": "15",
+      "symbol": "dec",
+      "name": "Decimal"
+     },
+     {
+      "value": 15,
+      "plain": "f",
+      "text": "f",
+      "symbol": "hex",
+      "name": "Hexadecimal"
+     },
+     {
+      "value": 15,
+      "plain": "1111",
+      "text": "1111",
+      "symbol": "bin",
+      "name": "Binary"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "zz hex",
+   "rates": true,
+   "result": {
+    "ok": false,
+    "message": "Unknown unit: zz"
+   }
+  },
+  {
+   "query": "99999999999999999999 in hex",
+   "rates": true,
+   "result": {
+    "ok": false,
+    "message": "99999999999999999999 is no dec number"
+   }
+  },
+  {
+   "query": "14:30+2h",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "14:30 + 2 h",
+    "from": {
+     "symbol": "",
+     "name": "Clock"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 59400,
+      "plain": "16:30",
+      "text": "16:30",
+      "symbol": "",
+      "name": "Time"
+     },
+     {
+      "value": 59400,
+      "plain": "4:30 PM",
+      "text": "4:30 PM",
+      "symbol": "",
+      "name": "12-hour"
+     },
+     {
+      "value": 600,
+      "plain": "10 min",
+      "text": "in 10 min",
+      "symbol": "",
+      "name": "From now"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "17:00-8:30",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "17:00 − 08:30",
+    "from": {
+     "symbol": "",
+     "name": "Between"
+    },
+    "exact": true,
+    "note": "",
+    "rows": [
+     {
+      "value": 30600,
+      "plain": "8 h 30 min",
+      "text": "8 h 30 min",
+      "symbol": "",
+      "name": "Duration"
+     },
+     {
+      "value": 8.5,
+      "plain": "8.5",
+      "text": "8.5",
+      "symbol": "h",
+      "name": "hours"
+     },
+     {
+      "value": 510,
+      "plain": "510",
+      "text": "510",
+      "symbol": "min",
+      "name": "minutes"
+     }
+    ]
+   }
+  },
+  {
+   "query": "9:00 + 1h30 - 15min",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "09:00 + 1 h 30 min − 15 min",
+    "from": {
+     "symbol": "",
+     "name": "Clock"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 36900,
+      "plain": "10:15",
+      "text": "10:15",
+      "symbol": "",
+      "name": "Time"
+     },
+     {
+      "value": 36900,
+      "plain": "10:15 AM",
+      "text": "10:15 AM",
+      "symbol": "",
+      "name": "12-hour"
+     },
+     {
+      "value": -21900,
+      "plain": "6 h 5 min",
+      "text": "6 h 5 min ago",
+      "symbol": "",
+      "name": "From now"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "4pm+3h",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "16:00 + 3 h",
+    "from": {
+     "symbol": "",
+     "name": "Clock"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 68400,
+      "plain": "19:00",
+      "text": "19:00",
+      "symbol": "",
+      "name": "Time"
+     },
+     {
+      "value": 68400,
+      "plain": "7:00 PM",
+      "text": "7:00 PM",
+      "symbol": "",
+      "name": "12-hour"
+     },
+     {
+      "value": 9600,
+      "plain": "2 h 40 min",
+      "text": "in 2 h 40 min",
+      "symbol": "",
+      "name": "From now"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "23:00 + 2h",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "23:00 + 2 h",
+    "from": {
+     "symbol": "",
+     "name": "Clock"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 3600,
+      "plain": "01:00",
+      "text": "01:00",
+      "symbol": "tomorrow",
+      "name": "Time"
+     },
+     {
+      "value": 3600,
+      "plain": "1:00 AM",
+      "text": "1:00 AM",
+      "symbol": "",
+      "name": "12-hour"
+     },
+     {
+      "value": 31200,
+      "plain": "8 h 40 min",
+      "text": "in 8 h 40 min",
+      "symbol": "",
+      "name": "From now"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "14:30",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "input": "14:30",
+    "from": {
+     "symbol": "",
+     "name": "Time"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 52200,
+      "plain": "14:30",
+      "text": "14:30",
+      "symbol": "",
+      "name": "Time"
+     },
+     {
+      "value": 52200,
+      "plain": "2:30 PM",
+      "text": "2:30 PM",
+      "symbol": "",
+      "name": "12-hour"
+     },
+     {
+      "value": -6600,
+      "plain": "1 h 50 min",
+      "text": "1 h 50 min ago",
+      "symbol": "",
+      "name": "From now"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "$100",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "USD",
+     "name": "US dollar"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 92.32757824762257,
+      "plain": "92.33",
+      "text": "92.33",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 78.59292770750623,
+      "plain": "78.59",
+      "text": "78.59",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 88.03619241067307,
+      "plain": "88.04",
+      "text": "88.04",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 15479.918751731144,
+      "plain": "15479.92",
+      "text": "15 479.92",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 135.83233311790232,
+      "plain": "135.83",
+      "text": "135.83",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 149.88459052719048,
+      "plain": "149.88",
+      "text": "149.88",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 721.2907395439017,
+      "plain": "721.29",
+      "text": "721.29",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1037.2080140337919,
+      "plain": "1037.21",
+      "text": "1037.21",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1072.1078386113934,
+      "plain": "1072.11",
+      "text": "1072.11",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 688.7729664850891,
+      "plain": "688.77",
+      "text": "688.77",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 397.11937955867415,
+      "plain": "397.12",
+      "text": "397.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2319.545748315022,
+      "plain": "2319.55",
+      "text": "2319.55",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3250.8540300987906,
+      "plain": "3250.85",
+      "text": "3250.85",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 8320.838334410488,
+      "plain": "8320.84",
+      "text": "8320.84",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.0009724032868617857,
+      "plain": "0.0009724",
+      "text": "0.0009724",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "100€ in usd",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "EUR",
+     "name": "Euro"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 108.31,
+      "plain": "108.31",
+      "text": "108.31",
+      "symbol": "USD",
+      "name": "US dollar"
+     },
+     {
+      "value": 85.124,
+      "plain": "85.12",
+      "text": "85.12",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 95.35199999999999,
+      "plain": "95.35",
+      "text": "95.35",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 16766.3,
+      "plain": "16766.30",
+      "text": "16 766.30",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 147.12,
+      "plain": "147.12",
+      "text": "147.12",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 162.34,
+      "plain": "162.34",
+      "text": "162.34",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 781.2299999999999,
+      "plain": "781.23",
+      "text": "781.23",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1123.3999999999999,
+      "plain": "1123.40",
+      "text": "1123.40",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1161.2,
+      "plain": "1161.20",
+      "text": "1161.20",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 746.01,
+      "plain": "746.01",
+      "text": "746.01",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 430.12,
+      "plain": "430.12",
+      "text": "430.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2512.3,
+      "plain": "2512.30",
+      "text": "2512.30",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3521,
+      "plain": "3521.00",
+      "text": "3521.00",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 9012.3,
+      "plain": "9012.30",
+      "text": "9012.30",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.00105321,
+      "plain": "0.001053",
+      "text": "0.001053",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": "1 EUR = 1.0831 USD"
+   }
+  },
+  {
+   "query": "5 kg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "5",
+    "from": {
+     "symbol": "kg",
+     "name": "kilogram"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 11.023113109243878,
+      "plain": "11.02311",
+      "text": "11.02311",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 0.7873652220888484,
+      "plain": "0.7873652",
+      "text": "0.7873652",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 176.36980974790205,
+      "plain": "176.3698",
+      "text": "176.3698",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 5000,
+      "plain": "5000",
+      "text": "5000",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 0.005,
+      "plain": "0.005",
+      "text": "0.005",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 5000000,
+      "plain": "5000000",
+      "text": "5 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "5 kg g",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "5",
+    "from": {
+     "symbol": "kg",
+     "name": "kilogram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 5000,
+      "plain": "5000",
+      "text": "5000",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 11.023113109243878,
+      "plain": "11.02311",
+      "text": "11.02311",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 0.7873652220888484,
+      "plain": "0.7873652",
+      "text": "0.7873652",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 176.36980974790205,
+      "plain": "176.3698",
+      "text": "176.3698",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 0.005,
+      "plain": "0.005",
+      "text": "0.005",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 5000000,
+      "plain": "5000000",
+      "text": "5 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": "1 kg = 1000 g"
+   }
+  },
+  {
+   "query": "1,5 km in m",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "1.5",
+    "from": {
+     "symbol": "km",
+     "name": "kilometre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1500,
+      "plain": "1500",
+      "text": "1500",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 0.9320567883560009,
+      "plain": "0.9320568",
+      "text": "0.9320568",
+      "symbol": "mi",
+      "name": "mile"
+     },
+     {
+      "value": 1640.4199475065616,
+      "plain": "1640.42",
+      "text": "1640.42",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 4921.259842519685,
+      "plain": "4921.26",
+      "text": "4921.26",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 59055.118110236224,
+      "plain": "59055.12",
+      "text": "59 055.12",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 150000,
+      "plain": "150000",
+      "text": "150 000",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 1500000,
+      "plain": "1500000",
+      "text": "1 500 000",
+      "symbol": "mm",
+      "name": "millimetre"
+     }
+    ],
+    "note": "1 km = 1000 m"
+   }
+  },
+  {
+   "query": "1.234,5 m in km",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "1234.5",
+    "from": {
+     "symbol": "m",
+     "name": "metre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1.2345,
+      "plain": "1.2345",
+      "text": "1.2345",
+      "symbol": "km",
+      "name": "kilometre"
+     },
+     {
+      "value": 0.7670827368169888,
+      "plain": "0.7670827",
+      "text": "0.7670827",
+      "symbol": "mi",
+      "name": "mile"
+     },
+     {
+      "value": 1350.0656167979002,
+      "plain": "1350.066",
+      "text": "1350.066",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 4050.1968503937005,
+      "plain": "4050.197",
+      "text": "4050.197",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 48602.36220472441,
+      "plain": "48602.36",
+      "text": "48 602.36",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 123450,
+      "plain": "123450",
+      "text": "123 450",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 1234500,
+      "plain": "1234500",
+      "text": "1 234 500",
+      "symbol": "mm",
+      "name": "millimetre"
+     }
+    ],
+    "note": "1 m = 0.001 km"
+   }
+  },
+  {
+   "query": "10 m^2 in ft2",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Area",
+    "money": false,
+    "input": "10",
+    "from": {
+     "symbol": "m²",
+     "name": "square metre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 107.63910416709722,
+      "plain": "107.6391",
+      "text": "107.6391",
+      "symbol": "ft²",
+      "name": "square foot"
+     },
+     {
+      "value": 0.0024710538146716535,
+      "plain": "0.002471054",
+      "text": "0.002471054",
+      "symbol": "ac",
+      "name": "acre"
+     },
+     {
+      "value": 0.001,
+      "plain": "0.001",
+      "text": "0.001",
+      "symbol": "ha",
+      "name": "hectare"
+     },
+     {
+      "value": 100000,
+      "plain": "100000",
+      "text": "100 000",
+      "symbol": "cm²",
+      "name": "square centimetre"
+     },
+     {
+      "value": 0.00001,
+      "plain": "0.00001",
+      "text": "0.00001",
+      "symbol": "km²",
+      "name": "square kilometre"
+     },
+     {
+      "value": 0.000003861021585424458,
+      "plain": "0.000003861022",
+      "text": "0.000003861022",
+      "symbol": "mi²",
+      "name": "square mile"
+     }
+    ],
+    "note": "1 m² = 10.76391 ft²"
+   }
+  },
+  {
+   "query": "1e3 g kg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "1000",
+    "from": {
+     "symbol": "g",
+     "name": "gram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1,
+      "plain": "1",
+      "text": "1",
+      "symbol": "kg",
+      "name": "kilogram"
+     },
+     {
+      "value": 35.27396194958041,
+      "plain": "35.27396",
+      "text": "35.27396",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 2.2046226218487757,
+      "plain": "2.204623",
+      "text": "2.204623",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 0.1574730444177697,
+      "plain": "0.157473",
+      "text": "0.157473",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 0.001,
+      "plain": "0.001",
+      "text": "0.001",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 1000000,
+      "plain": "1000000",
+      "text": "1 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": "1 g = 0.001 kg"
+   }
+  },
+  {
+   "query": "3 stunden in minuten",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "money": false,
+    "input": "3",
+    "from": {
+     "symbol": "h",
+     "name": "hour"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 180,
+      "plain": "180",
+      "text": "180",
+      "symbol": "min",
+      "name": "minute"
+     },
+     {
+      "value": 0.125,
+      "plain": "0.125",
+      "text": "0.125",
+      "symbol": "d",
+      "name": "day"
+     },
+     {
+      "value": 0.017857142857142856,
+      "plain": "0.01785714",
+      "text": "0.01785714",
+      "symbol": "wk",
+      "name": "week"
+     },
+     {
+      "value": 10800,
+      "plain": "10800",
+      "text": "10 800",
+      "symbol": "s",
+      "name": "second"
+     },
+     {
+      "value": 0.0041068605104827615,
+      "plain": "0.004106861",
+      "text": "0.004106861",
+      "symbol": "mo",
+      "name": "month"
+     },
+     {
+      "value": 0.0003422383758735635,
+      "plain": "0.0003422384",
+      "text": "0.0003422384",
+      "symbol": "yr",
+      "name": "year"
+     },
+     {
+      "value": 10800000,
+      "plain": "10800000",
+      "text": "10 800 000",
+      "symbol": "ms",
+      "name": "millisecond"
+     }
+    ],
+    "note": "1 h = 60 min"
+   }
+  },
+  {
+   "query": "2 tassen in ml",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Volume",
+    "money": false,
+    "input": "2",
+    "from": {
+     "symbol": "cup",
+     "name": "US cup"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 473.176473,
+      "plain": "473.1765",
+      "text": "473.1765",
+      "symbol": "ml",
+      "name": "millilitre"
+     },
+     {
+      "value": 16,
+      "plain": "16",
+      "text": "16",
+      "symbol": "fl oz",
+      "name": "US fluid ounce"
+     },
+     {
+      "value": 32,
+      "plain": "32",
+      "text": "32",
+      "symbol": "tbsp",
+      "name": "tablespoon"
+     },
+     {
+      "value": 96,
+      "plain": "96",
+      "text": "96",
+      "symbol": "tsp",
+      "name": "teaspoon"
+     },
+     {
+      "value": 1,
+      "plain": "1",
+      "text": "1",
+      "symbol": "pt",
+      "name": "US pint"
+     },
+     {
+      "value": 0.473176473,
+      "plain": "0.4731765",
+      "text": "0.4731765",
+      "symbol": "l",
+      "name": "litre"
+     },
+     {
+      "value": 0.125,
+      "plain": "0.125",
+      "text": "0.125",
+      "symbol": "gal",
+      "name": "US gallon"
+     },
+     {
+      "value": 0.00047317647299999996,
+      "plain": "0.0004731765",
+      "text": "0.0004731765",
+      "symbol": "m³",
+      "name": "cubic metre"
+     }
+    ],
+    "note": "1 cup = 236.5882 ml"
+   }
+  },
+  {
+   "query": "100 kmh in mph",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Speed",
+    "money": false,
+    "input": "100",
+    "from": {
+     "symbol": "km/h",
+     "name": "kilometres per hour"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 62.1371192237334,
+      "plain": "62.13712",
+      "text": "62.13712",
+      "symbol": "mph",
+      "name": "miles per hour"
+     },
+     {
+      "value": 27.77777777777778,
+      "plain": "27.77778",
+      "text": "27.77778",
+      "symbol": "m/s",
+      "name": "metres per second"
+     },
+     {
+      "value": 53.99568034557235,
+      "plain": "53.99568",
+      "text": "53.99568",
+      "symbol": "kn",
+      "name": "knot"
+     }
+    ],
+    "note": "1 km/h = 0.6213712 mph"
+   }
+  },
+  {
+   "query": "1 gb in mb",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Data",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "GB",
+     "name": "gigabyte"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "MB",
+      "name": "megabyte"
+     },
+     {
+      "value": 0.9313225746154785,
+      "plain": "0.9313226",
+      "text": "0.9313226",
+      "symbol": "GiB",
+      "name": "gibibyte"
+     },
+     {
+      "value": 953.67431640625,
+      "plain": "953.6743",
+      "text": "953.6743",
+      "symbol": "MiB",
+      "name": "mebibyte"
+     },
+     {
+      "value": 8000,
+      "plain": "8000",
+      "text": "8000",
+      "symbol": "Mbit",
+      "name": "megabit"
+     },
+     {
+      "value": 0.001,
+      "plain": "0.001",
+      "text": "0.001",
+      "symbol": "TB",
+      "name": "terabyte"
+     },
+     {
+      "value": 976562.5,
+      "plain": "976562.5",
+      "text": "976 562.5",
+      "symbol": "KiB",
+      "name": "kibibyte"
+     },
+     {
+      "value": 1000000,
+      "plain": "1000000",
+      "text": "1 000 000",
+      "symbol": "kB",
+      "name": "kilobyte"
+     },
+     {
+      "value": 1000000000,
+      "plain": "1000000000",
+      "text": "1 000 000 000",
+      "symbol": "B",
+      "name": "byte"
+     }
+    ],
+    "note": "1 GB = 1000 MB"
+   }
+  },
+  {
+   "query": "30 mpg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Fuel",
+    "money": false,
+    "input": "30",
+    "from": {
+     "symbol": "mpg",
+     "name": "miles per US gallon"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 12.75431121,
+      "plain": "12.75431",
+      "text": "12.75431",
+      "symbol": "km/l",
+      "name": "kilometres per litre"
+     },
+     {
+      "value": 7.840486119046173,
+      "plain": "7.840486",
+      "text": "7.840486",
+      "symbol": "l/100km",
+      "name": "litres per 100 km"
+     },
+     {
+      "value": 36.028497722031354,
+      "plain": "36.0285",
+      "text": "36.0285",
+      "symbol": "UK mpg",
+      "name": "miles per imperial gallon"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "1 ly in km",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "ly",
+     "name": "light year"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 9460730472580.8,
+      "plain": "9460730000000",
+      "text": "9 460 730 000 000",
+      "symbol": "km",
+      "name": "kilometre"
+     },
+     {
+      "value": 5878625373183.607,
+      "plain": "5878625000000",
+      "text": "5 878 625 000 000",
+      "symbol": "mi",
+      "name": "mile"
+     },
+     {
+      "value": 9460730472580800,
+      "plain": "9460730000000000",
+      "text": "9 460 730 000 000 000",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 10346380656803150,
+      "plain": "10346380000000000",
+      "text": "10 346 380 000 000 000",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 31039141970409450,
+      "plain": "31039140000000000",
+      "text": "31 039 140 000 000 000",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 372469703644913400,
+      "plain": "372469700000000000",
+      "text": "372 469 700 000 000 000",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 946073047258080000,
+      "plain": "946073000000000000",
+      "text": "946 073 000 000 000 000",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 9460730472580800000,
+      "plain": "9460730000000000000",
+      "text": "9 460 730 000 000 000 000",
+      "symbol": "mm",
+      "name": "millimetre"
+     }
+    ],
+    "note": "1 ly = 9 460 730 000 000 km"
+   }
+  },
+  {
+   "query": "abc",
+   "rates": true,
+   "result": {
+    "ok": false,
+    "message": "Unknown unit: abc"
+   }
+  },
+  {
+   "query": "5 foo",
+   "rates": true,
+   "result": {
+    "ok": false,
+    "message": "Unknown unit: foo"
+   }
+  },
+  {
+   "query": "100 eur",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "EUR",
+     "name": "Euro"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 108.31,
+      "plain": "108.31",
+      "text": "108.31",
+      "symbol": "USD",
+      "name": "US dollar"
+     },
+     {
+      "value": 85.124,
+      "plain": "85.12",
+      "text": "85.12",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 95.35199999999999,
+      "plain": "95.35",
+      "text": "95.35",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 16766.3,
+      "plain": "16766.30",
+      "text": "16 766.30",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 147.12,
+      "plain": "147.12",
+      "text": "147.12",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 162.34,
+      "plain": "162.34",
+      "text": "162.34",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 781.2299999999999,
+      "plain": "781.23",
+      "text": "781.23",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1123.3999999999999,
+      "plain": "1123.40",
+      "text": "1123.40",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1161.2,
+      "plain": "1161.20",
+      "text": "1161.20",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 746.01,
+      "plain": "746.01",
+      "text": "746.01",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 430.12,
+      "plain": "430.12",
+      "text": "430.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2512.3,
+      "plain": "2512.30",
+      "text": "2512.30",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3521,
+      "plain": "3521.00",
+      "text": "3521.00",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 9012.3,
+      "plain": "9012.30",
+      "text": "9012.30",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.00105321,
+      "plain": "0.001053",
+      "text": "0.001053",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "1 btc in usd",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "1",
+    "from": {
+     "symbol": "BTC",
+     "name": "Bitcoin"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 102837.99052420694,
+      "plain": "102837.99",
+      "text": "102 837.99",
+      "symbol": "USD",
+      "name": "US dollar"
+     },
+     {
+      "value": 94947.82616951985,
+      "plain": "94947.83",
+      "text": "94 947.83",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 80823.38754854207,
+      "plain": "80823.39",
+      "text": "80 823.39",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 90534.65120916055,
+      "plain": "90534.65",
+      "text": "90 534.65",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 15919237.379060207,
+      "plain": "15919237.38",
+      "text": "15 919 237.38",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 139687.2418605976,
+      "plain": "139687.24",
+      "text": "139 687.24",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 154138.30100359852,
+      "plain": "154138.30",
+      "text": "154 138.30",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 741760.9023841398,
+      "plain": "741760.90",
+      "text": "741 760.90",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1066643.879188386,
+      "plain": "1066643.88",
+      "text": "1 066 643.88",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1102534.1574804645,
+      "plain": "1102534.16",
+      "text": "1 102 534.16",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 708320.2780072349,
+      "plain": "708320.28",
+      "text": "708 320.28",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 408389.58992033877,
+      "plain": "408389.59",
+      "text": "408 389.59",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2385374.236856847,
+      "plain": "2385374.24",
+      "text": "2 385 374.24",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3343112.9594287938,
+      "plain": "3343112.96",
+      "text": "3 343 112.96",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 8556982.937875636,
+      "plain": "8556982.94",
+      "text": "8 556 982.94",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     }
+    ],
+    "note": "1 BTC = 102 838 USD"
+   }
+  },
+  {
+   "query": "100 usd → chf",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "USD",
+     "name": "US dollar"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 88.03619241067307,
+      "plain": "88.04",
+      "text": "88.04",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 92.32757824762257,
+      "plain": "92.33",
+      "text": "92.33",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 78.59292770750623,
+      "plain": "78.59",
+      "text": "78.59",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 15479.918751731144,
+      "plain": "15479.92",
+      "text": "15 479.92",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 135.83233311790232,
+      "plain": "135.83",
+      "text": "135.83",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 149.88459052719048,
+      "plain": "149.88",
+      "text": "149.88",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 721.2907395439017,
+      "plain": "721.29",
+      "text": "721.29",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 1037.2080140337919,
+      "plain": "1037.21",
+      "text": "1037.21",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 1072.1078386113934,
+      "plain": "1072.11",
+      "text": "1072.11",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 688.7729664850891,
+      "plain": "688.77",
+      "text": "688.77",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 397.11937955867415,
+      "plain": "397.12",
+      "text": "397.12",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 2319.545748315022,
+      "plain": "2319.55",
+      "text": "2319.55",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 3250.8540300987906,
+      "plain": "3250.85",
+      "text": "3250.85",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 8320.838334410488,
+      "plain": "8320.84",
+      "text": "8320.84",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.0009724032868617857,
+      "plain": "0.0009724",
+      "text": "0.0009724",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": "1 USD = 0.8803619 CHF"
+   }
+  },
+  {
+   "query": "12 xyz in m",
+   "rates": true,
+   "result": {
+    "ok": false,
+    "message": "Unknown unit: xyz"
+   }
+  },
+  {
+   "query": "-40 c f",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Temperature",
+    "money": false,
+    "input": "-40",
+    "from": {
+     "symbol": "°C",
+     "name": "Celsius"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": -40.00000000000006,
+      "plain": "-40",
+      "text": "-40",
+      "symbol": "°F",
+      "name": "Fahrenheit"
+     },
+     {
+      "value": 233.14999999999998,
+      "plain": "233.15",
+      "text": "233.15",
+      "symbol": "K",
+      "name": "Kelvin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "0 k in c",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Temperature",
+    "money": false,
+    "input": "0",
+    "from": {
+     "symbol": "K",
+     "name": "Kelvin"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": -273.15,
+      "plain": "-273.15",
+      "text": "-273.15",
+      "symbol": "°C",
+      "name": "Celsius"
+     },
+     {
+      "value": -459.67,
+      "plain": "-459.67",
+      "text": "-459.67",
+      "symbol": "°F",
+      "name": "Fahrenheit"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "1 kg to lb",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "kg",
+     "name": "kilogram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 2.2046226218487757,
+      "plain": "2.204623",
+      "text": "2.204623",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 35.27396194958041,
+      "plain": "35.27396",
+      "text": "35.27396",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 0.1574730444177697,
+      "plain": "0.157473",
+      "text": "0.157473",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 0.001,
+      "plain": "0.001",
+      "text": "0.001",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 1000000,
+      "plain": "1000000",
+      "text": "1 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": "1 kg = 2.204623 lb"
+   }
+  },
+  {
+   "query": "5 l/100km mpg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Fuel",
+    "money": false,
+    "input": "5",
+    "from": {
+     "symbol": "l/100km",
+     "name": "litres per 100 km"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 47.04291671427704,
+      "plain": "47.04292",
+      "text": "47.04292",
+      "symbol": "mpg",
+      "name": "miles per US gallon"
+     },
+     {
+      "value": 20,
+      "plain": "20",
+      "text": "20",
+      "symbol": "km/l",
+      "name": "kilometres per litre"
+     },
+     {
+      "value": 56.49618725593471,
+      "plain": "56.49619",
+      "text": "56.49619",
+      "symbol": "UK mpg",
+      "name": "miles per imperial gallon"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "1 xau eur",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "1",
+    "from": {
+     "symbol": "XAU",
+     "name": "XAU"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 2932.551319648094,
+      "plain": "2932.55",
+      "text": "2932.55",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 3176.24633431085,
+      "plain": "3176.25",
+      "text": "3176.25",
+      "symbol": "USD",
+      "name": "US dollar"
+     },
+     {
+      "value": 2496.3049853372436,
+      "plain": "2496.30",
+      "text": "2496.30",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 2796.24633431085,
+      "plain": "2796.25",
+      "text": "2796.25",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 491680.3519061584,
+      "plain": "491680.35",
+      "text": "491 680.35",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 4314.369501466275,
+      "plain": "4314.37",
+      "text": "4314.37",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 4760.703812316715,
+      "plain": "4760.70",
+      "text": "4760.70",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 22909.9706744868,
+      "plain": "22909.97",
+      "text": "22 909.97",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 32944.281524926686,
+      "plain": "32944.28",
+      "text": "32 944.28",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 34052.78592375367,
+      "plain": "34052.79",
+      "text": "34 052.79",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 21877.126099706744,
+      "plain": "21877.13",
+      "text": "21 877.13",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 12613.48973607038,
+      "plain": "12613.49",
+      "text": "12 613.49",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 73674.48680351906,
+      "plain": "73674.49",
+      "text": "73 674.49",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 103255.13196480939,
+      "plain": "103255.13",
+      "text": "103 255.13",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 264290.32258064515,
+      "plain": "264290.32",
+      "text": "264 290.32",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.03088592375366569,
+      "plain": "0.03089",
+      "text": "0.03089",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": "1 XAU = 2932.551 EUR"
+   }
+  },
+  {
+   "query": "1000 huf",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "1000",
+    "from": {
+     "symbol": "HUF",
+     "name": "Hungarian forint"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 2.4925224327018944,
+      "plain": "2.49",
+      "text": "2.49",
+      "symbol": "EUR",
+      "name": "Euro"
+     },
+     {
+      "value": 2.699651046859422,
+      "plain": "2.70",
+      "text": "2.70",
+      "symbol": "USD",
+      "name": "US dollar"
+     },
+     {
+      "value": 2.1217347956131607,
+      "plain": "2.12",
+      "text": "2.12",
+      "symbol": "GBP",
+      "name": "Pound sterling"
+     },
+     {
+      "value": 2.37666999002991,
+      "plain": "2.38",
+      "text": "2.38",
+      "symbol": "CHF",
+      "name": "Swiss franc"
+     },
+     {
+      "value": 417.90378863409774,
+      "plain": "417.90",
+      "text": "417.90",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     },
+     {
+      "value": 3.666999002991027,
+      "plain": "3.67",
+      "text": "3.67",
+      "symbol": "CAD",
+      "name": "Canadian dollar"
+     },
+     {
+      "value": 4.046360917248255,
+      "plain": "4.05",
+      "text": "4.05",
+      "symbol": "AUD",
+      "name": "Australian dollar"
+     },
+     {
+      "value": 19.472333000997008,
+      "plain": "19.47",
+      "text": "19.47",
+      "symbol": "CNY",
+      "name": "Chinese yuan"
+     },
+     {
+      "value": 28.00099700897308,
+      "plain": "28.00",
+      "text": "28.00",
+      "symbol": "SEK",
+      "name": "Swedish krona"
+     },
+     {
+      "value": 28.9431704885344,
+      "plain": "28.94",
+      "text": "28.94",
+      "symbol": "NOK",
+      "name": "Norwegian krone"
+     },
+     {
+      "value": 18.5944666001994,
+      "plain": "18.59",
+      "text": "18.59",
+      "symbol": "DKK",
+      "name": "Danish krone"
+     },
+     {
+      "value": 10.720837487537388,
+      "plain": "10.72",
+      "text": "10.72",
+      "symbol": "PLN",
+      "name": "Polish złoty"
+     },
+     {
+      "value": 62.619641076769696,
+      "plain": "62.62",
+      "text": "62.62",
+      "symbol": "CZK",
+      "name": "Czech koruna"
+     },
+     {
+      "value": 87.76171485543371,
+      "plain": "87.76",
+      "text": "87.76",
+      "symbol": "TRY",
+      "name": "Turkish lira"
+     },
+     {
+      "value": 224.63359920239282,
+      "plain": "224.63",
+      "text": "224.63",
+      "symbol": "INR",
+      "name": "Indian rupee"
+     },
+     {
+      "value": 0.000026251495513459623,
+      "plain": "0.00002625",
+      "text": "0.00002625",
+      "symbol": "BTC",
+      "name": "Bitcoin"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "2 fl oz ml",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Volume",
+    "money": false,
+    "input": "2",
+    "from": {
+     "symbol": "fl oz",
+     "name": "US fluid ounce"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 59.147059125,
+      "plain": "59.14706",
+      "text": "59.14706",
+      "symbol": "ml",
+      "name": "millilitre"
+     },
+     {
+      "value": 12,
+      "plain": "12",
+      "text": "12",
+      "symbol": "tsp",
+      "name": "teaspoon"
+     },
+     {
+      "value": 4,
+      "plain": "4",
+      "text": "4",
+      "symbol": "tbsp",
+      "name": "tablespoon"
+     },
+     {
+      "value": 0.25,
+      "plain": "0.25",
+      "text": "0.25",
+      "symbol": "cup",
+      "name": "US cup"
+     },
+     {
+      "value": 0.125,
+      "plain": "0.125",
+      "text": "0.125",
+      "symbol": "pt",
+      "name": "US pint"
+     },
+     {
+      "value": 0.059147059125,
+      "plain": "0.05914706",
+      "text": "0.05914706",
+      "symbol": "l",
+      "name": "litre"
+     },
+     {
+      "value": 0.015625,
+      "plain": "0.015625",
+      "text": "0.015625",
+      "symbol": "gal",
+      "name": "US gallon"
+     },
+     {
+      "value": 0.000059147059124999996,
+      "plain": "0.00005914706",
+      "text": "0.00005914706",
+      "symbol": "m³",
+      "name": "cubic metre"
+     }
+    ],
+    "note": "1 fl oz = 29.57353 ml"
+   }
+  },
+  {
+   "query": "1 m³ l",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Volume",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "m³",
+     "name": "cubic metre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "l",
+      "name": "litre"
+     },
+     {
+      "value": 264.17205235814845,
+      "plain": "264.1721",
+      "text": "264.1721",
+      "symbol": "gal",
+      "name": "US gallon"
+     },
+     {
+      "value": 2113.3764188651876,
+      "plain": "2113.376",
+      "text": "2113.376",
+      "symbol": "pt",
+      "name": "US pint"
+     },
+     {
+      "value": 4226.752837730375,
+      "plain": "4226.753",
+      "text": "4226.753",
+      "symbol": "cup",
+      "name": "US cup"
+     },
+     {
+      "value": 33814.022701843,
+      "plain": "33814.02",
+      "text": "33 814.02",
+      "symbol": "fl oz",
+      "name": "US fluid ounce"
+     },
+     {
+      "value": 67628.045403686,
+      "plain": "67628.05",
+      "text": "67 628.05",
+      "symbol": "tbsp",
+      "name": "tablespoon"
+     },
+     {
+      "value": 202884.13621105798,
+      "plain": "202884.1",
+      "text": "202 884.1",
+      "symbol": "tsp",
+      "name": "teaspoon"
+     },
+     {
+      "value": 1000000,
+      "plain": "1000000",
+      "text": "1 000 000",
+      "symbol": "ml",
+      "name": "millilitre"
+     }
+    ],
+    "note": "1 m³ = 1000 l"
+   }
+  },
+  {
+   "query": "90 deg rad",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Angle",
+    "money": false,
+    "input": "90",
+    "from": {
+     "symbol": "°",
+     "name": "degree"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1.5707963267948966,
+      "plain": "1.570796",
+      "text": "1.570796",
+      "symbol": "rad",
+      "name": "radian"
+     },
+     {
+      "value": 99.99999999999999,
+      "plain": "100",
+      "text": "100",
+      "symbol": "gon",
+      "name": "gradian"
+     },
+     {
+      "value": 0.25,
+      "plain": "0.25",
+      "text": "0.25",
+      "symbol": "turn",
+      "name": "turn"
+     }
+    ],
+    "note": "1 ° = 0.01745329 rad"
+   }
+  },
+  {
+   "query": "1 kwh kj",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Energy",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "kWh",
+     "name": "kilowatt hour"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 3600,
+      "plain": "3600",
+      "text": "3600",
+      "symbol": "kJ",
+      "name": "kilojoule"
+     },
+     {
+      "value": 860.4206500956022,
+      "plain": "860.4207",
+      "text": "860.4207",
+      "symbol": "kcal",
+      "name": "kilocalorie"
+     },
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "Wh",
+      "name": "watt hour"
+     },
+     {
+      "value": 860420.6500956023,
+      "plain": "860420.7",
+      "text": "860 420.7",
+      "symbol": "cal",
+      "name": "calorie"
+     },
+     {
+      "value": 3600000,
+      "plain": "3600000",
+      "text": "3 600 000",
+      "symbol": "J",
+      "name": "joule"
+     }
+    ],
+    "note": "1 kWh = 3600 kJ"
+   }
+  },
+  {
+   "query": "100 ps kw",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Power",
+    "money": false,
+    "input": "100",
+    "from": {
+     "symbol": "PS",
+     "name": "metric horsepower"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 73.549875,
+      "plain": "73.54988",
+      "text": "73.54988",
+      "symbol": "kW",
+      "name": "kilowatt"
+     },
+     {
+      "value": 98.63200706195313,
+      "plain": "98.63201",
+      "text": "98.63201",
+      "symbol": "hp",
+      "name": "horsepower"
+     },
+     {
+      "value": 73549.875,
+      "plain": "73549.88",
+      "text": "73 549.88",
+      "symbol": "W",
+      "name": "watt"
+     }
+    ],
+    "note": "1 PS = 0.7354987 kW"
+   }
+  },
+  {
+   "query": "1 bar psi",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Pressure",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "bar",
+     "name": "bar"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 14.503773773021683,
+      "plain": "14.50377",
+      "text": "14.50377",
+      "symbol": "psi",
+      "name": "pounds per square inch"
+     },
+     {
+      "value": 100,
+      "plain": "100",
+      "text": "100",
+      "symbol": "kPa",
+      "name": "kilopascal"
+     },
+     {
+      "value": 0.9869232667160128,
+      "plain": "0.9869233",
+      "text": "0.9869233",
+      "symbol": "atm",
+      "name": "atmosphere"
+     },
+     {
+      "value": 750.0615758456563,
+      "plain": "750.0616",
+      "text": "750.0616",
+      "symbol": "mmHg",
+      "name": "millimetre of mercury"
+     },
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "hPa",
+      "name": "hectopascal"
+     }
+    ],
+    "note": "1 bar = 14.50377 psi"
+   }
+  },
+  {
+   "query": "1'000'000 mm km",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "1 000 000",
+    "from": {
+     "symbol": "mm",
+     "name": "millimetre"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1,
+      "plain": "1",
+      "text": "1",
+      "symbol": "km",
+      "name": "kilometre"
+     },
+     {
+      "value": 0.621371192237334,
+      "plain": "0.6213712",
+      "text": "0.6213712",
+      "symbol": "mi",
+      "name": "mile"
+     },
+     {
+      "value": 1000,
+      "plain": "1000",
+      "text": "1000",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 1093.6132983377079,
+      "plain": "1093.613",
+      "text": "1093.613",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 3280.839895013123,
+      "plain": "3280.84",
+      "text": "3280.84",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 39370.078740157485,
+      "plain": "39370.08",
+      "text": "39 370.08",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 100000,
+      "plain": "100000",
+      "text": "100 000",
+      "symbol": "cm",
+      "name": "centimetre"
+     }
+    ],
+    "note": "1 mm = 0.000001 km"
+   }
+  },
+  {
+   "query": "12 in cm",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "12",
+    "from": {
+     "symbol": "in",
+     "name": "inch"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 30.479999999999997,
+      "plain": "30.48",
+      "text": "30.48",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 0.9999999999999998,
+      "plain": "1",
+      "text": "1",
+      "symbol": "ft",
+      "name": "foot"
+     },
+     {
+      "value": 0.3333333333333333,
+      "plain": "0.3333333",
+      "text": "0.3333333",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 304.79999999999995,
+      "plain": "304.8",
+      "text": "304.8",
+      "symbol": "mm",
+      "name": "millimetre"
+     },
+     {
+      "value": 0.30479999999999996,
+      "plain": "0.3048",
+      "text": "0.3048",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 0.0003048,
+      "plain": "0.0003048",
+      "text": "0.0003048",
+      "symbol": "km",
+      "name": "kilometre"
+     },
+     {
+      "value": 0.00018939393939393937,
+      "plain": "0.0001893939",
+      "text": "0.0001893939",
+      "symbol": "mi",
+      "name": "mile"
+     }
+    ],
+    "note": "1 in = 2.54 cm"
+   }
+  },
+  {
+   "query": "6 ft in m",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Length",
+    "money": false,
+    "input": "6",
+    "from": {
+     "symbol": "ft",
+     "name": "foot"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1.8288000000000002,
+      "plain": "1.8288",
+      "text": "1.8288",
+      "symbol": "m",
+      "name": "metre"
+     },
+     {
+      "value": 2.0000000000000004,
+      "plain": "2",
+      "text": "2",
+      "symbol": "yd",
+      "name": "yard"
+     },
+     {
+      "value": 72.00000000000001,
+      "plain": "72",
+      "text": "72",
+      "symbol": "in",
+      "name": "inch"
+     },
+     {
+      "value": 182.88000000000002,
+      "plain": "182.88",
+      "text": "182.88",
+      "symbol": "cm",
+      "name": "centimetre"
+     },
+     {
+      "value": 1828.8000000000002,
+      "plain": "1828.8",
+      "text": "1828.8",
+      "symbol": "mm",
+      "name": "millimetre"
+     },
+     {
+      "value": 0.0018288000000000002,
+      "plain": "0.0018288",
+      "text": "0.0018288",
+      "symbol": "km",
+      "name": "kilometre"
+     },
+     {
+      "value": 0.0011363636363636365,
+      "plain": "0.001136364",
+      "text": "0.001136364",
+      "symbol": "mi",
+      "name": "mile"
+     }
+    ],
+    "note": "1 ft = 0.3048 m"
+   }
+  },
+  {
+   "query": "1 lb",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "lb",
+     "name": "pound"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 16,
+      "plain": "16",
+      "text": "16",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 0.45359237,
+      "plain": "0.4535924",
+      "text": "0.4535924",
+      "symbol": "kg",
+      "name": "kilogram"
+     },
+     {
+      "value": 453.59237,
+      "plain": "453.5924",
+      "text": "453.5924",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 0.07142857142857142,
+      "plain": "0.07142857",
+      "text": "0.07142857",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 0.00045359237000000004,
+      "plain": "0.0004535924",
+      "text": "0.0004535924",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 453592.37000000005,
+      "plain": "453592.4",
+      "text": "453 592.4",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "0.001 mg kg",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "0.001",
+    "from": {
+     "symbol": "mg",
+     "name": "milligram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 1e-9,
+      "plain": "1e-9",
+      "text": "1e-9",
+      "symbol": "kg",
+      "name": "kilogram"
+     },
+     {
+      "value": 0.000001,
+      "plain": "0.000001",
+      "text": "0.000001",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 3.5273961949580413e-8,
+      "plain": "3.527396e-8",
+      "text": "3.527396e-8",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 2.204622621848776e-9,
+      "plain": "2.204623e-9",
+      "text": "2.204623e-9",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 1.574730444177697e-10,
+      "plain": "1.57473e-10",
+      "text": "1.57473e-10",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 1e-12,
+      "plain": "1e-12",
+      "text": "1e-12",
+      "symbol": "t",
+      "name": "tonne"
+     }
+    ],
+    "note": "1 mg = 0.000001 kg"
+   }
+  },
+  {
+   "query": "1 yr s",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "money": false,
+    "input": "1",
+    "from": {
+     "symbol": "yr",
+     "name": "year"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 31556952,
+      "plain": "31556950",
+      "text": "31 556 950",
+      "symbol": "s",
+      "name": "second"
+     },
+     {
+      "value": 12,
+      "plain": "12",
+      "text": "12",
+      "symbol": "mo",
+      "name": "month"
+     },
+     {
+      "value": 52.1775,
+      "plain": "52.1775",
+      "text": "52.1775",
+      "symbol": "wk",
+      "name": "week"
+     },
+     {
+      "value": 365.2425,
+      "plain": "365.2425",
+      "text": "365.2425",
+      "symbol": "d",
+      "name": "day"
+     },
+     {
+      "value": 8765.82,
+      "plain": "8765.82",
+      "text": "8765.82",
+      "symbol": "h",
+      "name": "hour"
+     },
+     {
+      "value": 525949.2,
+      "plain": "525949.2",
+      "text": "525 949.2",
+      "symbol": "min",
+      "name": "minute"
+     },
+     {
+      "value": 31556952000,
+      "plain": "31556950000",
+      "text": "31 556 950 000",
+      "symbol": "ms",
+      "name": "millisecond"
+     }
+    ],
+    "note": "1 yr = 31 556 950 s"
+   }
+  },
+  {
+   "query": "3 weeks in days",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Time",
+    "money": false,
+    "input": "3",
+    "from": {
+     "symbol": "wk",
+     "name": "week"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 21,
+      "plain": "21",
+      "text": "21",
+      "symbol": "d",
+      "name": "day"
+     },
+     {
+      "value": 0.689952565761104,
+      "plain": "0.6899526",
+      "text": "0.6899526",
+      "symbol": "mo",
+      "name": "month"
+     },
+     {
+      "value": 504,
+      "plain": "504",
+      "text": "504",
+      "symbol": "h",
+      "name": "hour"
+     },
+     {
+      "value": 0.05749604714675866,
+      "plain": "0.05749605",
+      "text": "0.05749605",
+      "symbol": "yr",
+      "name": "year"
+     },
+     {
+      "value": 30240,
+      "plain": "30240",
+      "text": "30 240",
+      "symbol": "min",
+      "name": "minute"
+     },
+     {
+      "value": 1814400,
+      "plain": "1814400",
+      "text": "1 814 400",
+      "symbol": "s",
+      "name": "second"
+     },
+     {
+      "value": 1814400000,
+      "plain": "1814400000",
+      "text": "1 814 400 000",
+      "symbol": "ms",
+      "name": "millisecond"
+     }
+    ],
+    "note": "1 wk = 7 d"
+   }
+  },
+  {
+   "query": "100 usd jp",
+   "rates": true,
+   "result": {
+    "ok": true,
+    "kind": "Currency",
+    "money": true,
+    "input": "100",
+    "from": {
+     "symbol": "USD",
+     "name": "US dollar"
+    },
+    "exact": false,
+    "rows": [
+     {
+      "value": 15479.918751731144,
+      "plain": "15479.92",
+      "text": "15 479.92",
+      "symbol": "JPY",
+      "name": "Japanese yen"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "query": "100 usd eur",
+   "rates": false,
+   "result": {
+    "ok": false,
+    "message": "",
+    "money": true
+   }
+  },
+  {
+   "query": "5 kg in lb",
+   "rates": false,
+   "result": {
+    "ok": true,
+    "kind": "Weight",
+    "money": false,
+    "input": "5",
+    "from": {
+     "symbol": "kg",
+     "name": "kilogram"
+    },
+    "exact": true,
+    "rows": [
+     {
+      "value": 11.023113109243878,
+      "plain": "11.02311",
+      "text": "11.02311",
+      "symbol": "lb",
+      "name": "pound"
+     },
+     {
+      "value": 0.7873652220888484,
+      "plain": "0.7873652",
+      "text": "0.7873652",
+      "symbol": "st",
+      "name": "stone"
+     },
+     {
+      "value": 176.36980974790205,
+      "plain": "176.3698",
+      "text": "176.3698",
+      "symbol": "oz",
+      "name": "ounce"
+     },
+     {
+      "value": 5000,
+      "plain": "5000",
+      "text": "5000",
+      "symbol": "g",
+      "name": "gram"
+     },
+     {
+      "value": 0.005,
+      "plain": "0.005",
+      "text": "0.005",
+      "symbol": "t",
+      "name": "tonne"
+     },
+     {
+      "value": 5000000,
+      "plain": "5000000",
+      "text": "5 000 000",
+      "symbol": "mg",
+      "name": "milligram"
+     }
+    ],
+    "note": "1 kg = 2.204623 lb"
+   }
+  },
+  {
+   "query": "100 eur",
+   "rates": false,
+   "result": {
+    "ok": false,
+    "message": "",
+    "money": true
+   }
+  },
+  {
+   "query": "100 usd jpy",
+   "rates": false,
+   "result": {
+    "ok": false,
+    "message": "",
+    "money": true
+   }
+  }
+ ]
+}

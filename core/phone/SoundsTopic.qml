@@ -20,13 +20,18 @@ Topic {
 		packs: Sounds.packs.map(entry => ({
 			id: String(entry.id),
 			name: String(entry.name || entry.id),
-			author: String(entry.author || "")
+			author: String(entry.author || ""),
+			description: String(entry.description || ""),
+			builtin: entry.builtin === true
 		})),
 		moments: Sounds.moments.map(moment => ({
 			id: moment.id,
 			kind: moment.kind,
 			title: moment.title,
 			icon: moment.icon,
+			subtitle: moment.subtitle ?? "",
+			// the pack its sound comes from
+			pack: Sounds.sourceOf(moment.id)?.name ?? "",
 			on: Sounds.enabled(moment.id)
 		})),
 		modified: Sounds.modified
@@ -55,6 +60,10 @@ Topic {
 			return {};
 		case "reset":
 			Sounds.resetSwitches();
+			return {};
+		// a pack heard at the PC without choosing it
+		case "previewPack":
+			if (!Sounds.previewPack(String(args.id))) throw new Error("No such pack");
 			return {};
 		// heard at the PC, whatever the settings say
 		case "preview":

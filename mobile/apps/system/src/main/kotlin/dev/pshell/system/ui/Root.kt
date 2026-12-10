@@ -82,6 +82,8 @@ sealed interface Page {
 	data object Vpn : Page
 	data object Connections : Page
 	data object Daily : Page
+	data object Sounds : Page
+	data object SingleSounds : Page
 	data class Studio(val kind: StudioKind) : Page
 	data class SshFiles(val pc: String, val id: String, val name: String) : Page
 
@@ -164,6 +166,9 @@ private fun Topics(app: App, nav: Nav) {
 	if (pc != null && wantsSystem) key(pc) {
 		LaunchedEffect(pc) { app.core.topic(pc, "system").collect { if (it != null) repo.takeStats(pc, it) } }
 	}
+	if (pc != null && (page == Page.Sounds || page == Page.SingleSounds)) key(pc) {
+		LaunchedEffect(pc) { app.core.topic(pc, "sounds").collect { repo.sounds.value = dev.pshell.system.data.Sounds.of(it) } }
+	}
 	if (nav.tab == TabId.Updates && page == null) for (one in pcs.filter { it.linked }) key(one.id) {
 		LaunchedEffect(one.id) { app.core.topic(one.id, "updates").collect { if (it != null) repo.takeUpdates(one.id, it) } }
 	}
@@ -200,6 +205,8 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Page.Vpn -> VpnPage(app, nav)
 					Page.Connections -> ConnectionsPage(app, nav)
 					Page.Daily -> DailyPage(app, nav)
+					Page.Sounds -> SoundsPage(app, nav)
+					Page.SingleSounds -> SingleSoundsPage(app, nav)
 					is Page.Studio -> StudioListPage(app, nav, page.kind)
 					is Page.SshFiles -> SshFilesPage(app, shell, nav, page)
 					is Page.Terminal -> TerminalPage(app, nav, page)

@@ -1017,6 +1017,8 @@ Gebaut 2026-12-09 als `:apps:chat` (`dev.pshell.chat`, „AI Chat“, docs/chat-
 - **Unnützes Wissen** fällt weg.
 - **RPG** fällt weg, auch komplett aus der Shell (eigene Aufgabe).
 - Gratis-Spiele nicht in System (sondern in Spiele).
+- **Asteroiden**, **Radialmenü** und **Display-Profile** aus der alten App
+  kommen in keine neue App (Entscheidung des Nutzers, 2026-12-10).
 
 ---
 
@@ -1082,20 +1084,62 @@ einen Trainingsplan durch – auch mit dem PC verbunden: Übungen anzeigen
 weiter mit einem Tipp oder von der Uhr. Plan und Verlauf über Sync. Braucht
 einen eigenen Entwurf.
 
+Erweitert (2026-12-10): **Smart Workout Planner** in der Health-App (sie
+heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
+- **Profil**: vorhandene Geräte (Hanteln mit Gewichten, Bank, Klimmzugstange,
+  Bänder, Studio …), Körpergewicht, Größe, Alter, Umfänge/Muskelmaße,
+  Körperfett, Ziel (Kraft, Muskelaufbau, Ausdauer, Abnehmen), Erfahrung,
+  verfügbare Tage und Zeit pro Einheit, Verletzungen/Einschränkungen.
+  Dazu Essen und Trinken (Kalorien, Eiweiß, Wasser; Wasser gibt es schon aus
+  `breaks`) und alles, was die Genauigkeit verbessert – Schlaf, Ruhepuls,
+  HRV, Schritte und Trainings kommen von der Uhr.
+- **Dynamischer Plan**: die App baut daraus einen Wochenplan (Split,
+  Übungen passend zu den Geräten, Sätze × Wiederholungen, Gewicht,
+  Pausen) und steigert ihn selbst (progressive Überlastung nach den
+  geloggten Sätzen).
+- **Tägliches Feedback**: Muskelkater (pro Muskelgruppe), erschöpft,
+  Kopfschmerzen, schlecht geschlafen, Stress, krank, Gelenkschmerzen, wenig
+  Zeit, Motivation … – der Plan passt sich sofort an, dauerhaft („ab jetzt
+  mittwochs diese Übung statt der vorherigen“) oder nur für heute („heute
+  eine andere Muskelgruppe“, leichter, kürzer, Pause). Änderungen sind
+  sichtbar und zurücknehmbar. Die Uhr-Werte (Schlaf, HRV, Erholung)
+  fließen mit ein; Kopfschmerzen auch aus dem Kopfschmerz-Log.
+- **Training**: Übung für Übung mit Satz-Logging, Pausen-Countdown, weiter
+  per Tipp oder Uhr, am PC großes Bild; Fortschritt je Übung und
+  Muskelgruppe.
+- Plan, Profil, Feedback und Verlauf über Sync (pcore). Die Logik zur
+  Anpassung: Regeln zuerst, KI (Ollama am PC) nur als Ergänzung, damit es
+  auch ohne PC geht.
+- **Motivation**:
+  - Fortschritt in Zahlen („seit 1. Januar: Bankdrücken +12 kg, Ruhepuls −4,
+    Schlaf-Score +6“), wöchentlich als Karte in Health und am PC.
+  - Persönliche Rekorde: kurzer Moment an PC, Uhr und Handy.
+  - Körperkarte: Muskelgruppen nach Wochenvolumen eingefärbt, man sieht,
+    was zu kurz kommt.
+  - Streak in Trainingswochen statt Tagen, mit Puffer: krank/Kopfschmerzen
+    melden pausiert die Serie, statt sie zu brechen.
+  - Minimum-Training: an schlechten Tagen „nur 10 Minuten“, zählt trotzdem.
+  - Fester Termin im Kalender, Erinnerung dort, wo man gerade ist, mit
+    Vorschau („Heute Beine, 35 min“).
+  - PC als Coach: Übung, Satz und Countdown groß, Workout-Playlist startet.
+  - Uhr: vibriert am Ende der Pause, Puls live, „Satz fertig“ per Knopf.
+  - Level pro Muskelgruppe, die mit echtem Volumen steigen.
+  - Wochenrückblick am Sonntag: geschafft, was der Plan nächste Woche ändert
+    und warum.
+
 ### Offen
 
 - **Basis-App / netcore**: Bestätigen per UI; `:lib:sync`, `:lib:vault`,
   Glance-Bausteine in `:lib:ui`, `Format` liegt noch in der Basis-App.
-- **Remote**: Gamepad-Modus, Auflösung/FPS an Moonlight, Terminal, Radialmenü
-  (aus der alten App).
+- **Remote**: Gamepad-Modus, Auflösung/FPS an Moonlight, Terminal (aus der
+  alten App).
 - **Streams**: Daemon auf dem Pi, yt-dlp auf dem Pi (JS-Runtime/Anmeldung),
   Twitch-Chat, Together, Offline, Einstellungen pro Serie.
 - **Kalender & Wetter**: einzeln geänderte Serientermine aus dem
   Samsung-Kalender, Kontaktfotos Handy ↔ Baikal, Orte-Seite, Gäste einladen,
   Notizen zu Meetings, Regenradar als Animation, Öffnungszeiten der
   Abholstelle, in Mails erkannte Sendungen, Android-Kalenderspeicher
-  (Sync-Adapter), Web-Teil, `state: delivered` und `calendar`-Event in core;
-  Asteroiden (alte App).
+  (Sync-Adapter), Web-Teil, `state: delivered` und `calendar`-Event in core.
 - **Musik**: Wiedergabe-Stand (`music-session.json`) über `progress`,
   Playlist-Ansicht im Desktop-Player, Erkennen über den PC, wenn die NAS weg
   ist; Spotify in Musik und eigenes Smart Shuffle (Randnotiz, Schritt 11).
@@ -1109,20 +1153,18 @@ einen eigenen Entwurf.
   Video-Streaming statt ganz laden.
 - **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
   Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
-- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC,
-  Agenten-Verlauf (bleibt in der alten App).
+- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC.
 - **Smart Home**: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne
   laufende App, Segmente einzeln bearbeiten (Raumkarte bewusst nicht).
 - **Ausgaben**: Mail der Shell direkt ans Handy, Abos in der Mailliste
   erkennen, Icon je Eintrag auf pcore.
 - **System**: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC
-  holen, Look des Handys; Display-Profile; Sound-Pakete.
+  holen, Look des Handys.
 - **Uhr & Gesundheit**: Workouts (Protobuf 0x05), SpO₂ im Schlaf (0x26),
   Benachrichtigungen der Basis-App selbst.
 - **Spiele**: Handy als Controller (Schritt 12), Spiel am Handy beenden,
   Party über mehrere Bildschirme.
-- **Wörterbuch**: Verlauf in `>t` (UI), Wörterbuch ganz ohne pcore; Umrechner
-  (alte App).
+- **Wörterbuch**: Verlauf in `>t` (UI), Wörterbuch ganz ohne pcore.
 - **KI-Chat**: Claude/Codex in der Modellauswahl des Launchers, Stream-Recaps
   folgen dem Standard nicht, Bilder werden nicht gesynct, Rahmen des
   Mail-Assistenten bleibt beim schnellsten lokalen Modell.

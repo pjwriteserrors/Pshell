@@ -61,7 +61,7 @@ data class Waiting(val pc: String, val name: String, val count: Int, val news: B
 /**
  * The System app's data (docs/system-app.md): the PCs' topics through the
  * base app's links (`system`, `updates`, `ssh`, `machines`, `connections`,
- * `plugins`) and their calls (`vpn`, `studio`), pcore's health for the
+ * `plugins`, `sounds`) and their calls (`vpn`, `studio`, `sounds`), pcore's health for the
  * Server chip and the looks of all devices from sync (`looks`).
  */
 class Repo(private val context: Context, val core: CoreConnection, val scope: CoroutineScope) {
@@ -81,6 +81,9 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	val waiting = MutableStateFlow(load("waiting").map(Waiting::of).associateBy { it.pc })
 
 	val message = MutableStateFlow<String?>(null)
+
+	/** the shown PC's own sounds (topic `sounds`) while Studio's Sounds pages are open */
+	val sounds = MutableStateFlow<Sounds?>(null)
 
 	fun say(text: String) {
 		message.value = text

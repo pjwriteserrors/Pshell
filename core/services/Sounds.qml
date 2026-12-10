@@ -4,6 +4,7 @@ import QtQuick
 import QtMultimedia
 import Quickshell
 import Quickshell.Io
+import "../lib/SoundPick.js" as SoundPick
 
 // Short, quiet sounds for what happens: the buttons and shortcuts of the
 // shell (`buttons`) and what the system does on its own (`system`) – a
@@ -293,6 +294,31 @@ Singleton {
 	function fileOf(name) {
 		const dir = root.current && (root.current.sounds ?? []).includes(name) ? root.current.dir : `${Paths.assets}/sounds/gibson`;
 		return `file://${dir}/${name}.wav`;
+	}
+
+	// the shell's own pack, where what a pack lacks comes from
+	readonly property var shellPack: root.packs.find(entry => entry.id === "gibson") ?? ({ id: "gibson", name: "Gibson", dir: `${Paths.assets}/sounds/gibson`, sounds: [] })
+
+	// the pack a moment's sound comes from now (core/lib/SoundPick.js)
+	function sourceOf(id) {
+		const moment = root.byId[id];
+		return moment ? SoundPick.pick(root.current, root.shellPack, moment).pack : null;
+	}
+
+	// a pack heard before it is chosen (the phone's Sounds page): a click, a
+	// switch, a notification, played by PipeWire at the volume set
+	function previewPack(id) {
+		const pack = root.packs.find(entry => entry.id === id);
+		if (!pack) return false;
+		packDemo.running = false;
+		packDemo.command = ["sh", "-c", 'v="$1"; shift; for f; do pw-play --volume "$v" "$f"; sleep 0.12; done', "sh", String(root.gain)]
+			.concat(SoundPick.demo(pack, root.shellPack, root.byId));
+		packDemo.running = true;
+		return true;
+	}
+
+	Process {
+		id: packDemo
 	}
 
 	function refreshPacks() {
