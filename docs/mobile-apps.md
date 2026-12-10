@@ -181,7 +181,7 @@ Endpunkte, melden Änderungen aber genauso.
 | `identities.json` | vault | |
 | `whatsapp/session.db` | lokal | bleibt am PC |
 | qtrack, `timer-guard.json` | user | sync `tracking` (Timer läuft geräteübergreifend) |
-| `breaks.json`, Wasser, Kopfschmerz | user | sync `health` |
+| `breaks.json`, Wasser, Kopfschmerz | user | sync `health` (erledigt 2026-12-10, Adapter `Health`) |
 | `rpg-state.json` | – | entfällt mit dem RPG |
 | `world-*.json` (die gewachsene Welt) | user | sync `world` |
 | `screentime.json`, `launcher-usage.json`, `downloads-stats.json` | device | sync, Auswertung über alle Geräte |
@@ -855,6 +855,48 @@ Pausen), alles über Sync.
 
 Widgets: Schritte/Schlaf, Wasser.
 
+Entwurf: `docs/mockups/health-app.html` (freigegeben 2026-12-10; Uhr-Daten müssen vollständig und richtig gesammelt und angezeigt werden – die alte App zeigt z. B. über 1000 h Schlaf; Benachrichtigungen von Handy und PC gehen an die Uhr, wenn man an beiden abwesend ist). Tabs Today
+(Schritte, Schlaf, Wasser als Ringe; Glas und Kopfschmerz mit einem Tipp;
+Luftdruck-Warnung; Puls, Stress, Bildschirmzeit; Pausen), Sleep (letzte
+Nacht mit Phasen, 14 Nächte mit Kopfschmerz-Tagen markiert), Body (Puls,
+Stress, SpO₂, HRV, Haut, Schritte, PAI; Tag/Woche/Monat), Insights
+(Kopfschmerz-Tage gegen andere: Schlaf, Wasser, Bildschirm, Pausen,
+Stress, Luftdruck; Sätze wie „7 von 9 nach unter 6 h 30 Schlaf“), Watch
+(Uhr, Fetch, Find, Faces, Benachrichtigungen, Wecker mit Smart Wake,
+verbunden halten); Kopfschmerz-Eintrag neu mit Stärke 1–5, Ort, Mittel und
+dem automatischen Stand; Wasser & Pausen mit Flasche, Woche, Intervallen.
+Fehlt dafür: Sync-Sammlung `health` (Pausen, Wasser, Kopfschmerz mit den
+neuen Feldern, Schlaf/Tage der Uhr), Auswertung für Insights.
+
+Gebaut 2026-12-10 als `:apps:health` (`dev.pshell.health`, „Health";
+docs/health-app.md, Testliste docs/testing/health-app.md): Zepp-OS-Code aus
+der alten App nach `:lib:zepp` gezogen; die Health-App besitzt die
+Uhr-Verbindung (die alte App verbindet nicht mehr, sobald Health installiert
+ist). Datenfehler behoben (Handy und PC): eine noch laufende Schlafaufnahme
+(Ende 0xFFFF) wurde zu einer „Nacht" von ≈ 1092 h, 45 Tage in der Zukunft,
+und blieb „letzte Nacht"; die fertige Aufnahme wurde danach nie mehr geholt;
+Summen ungeprüft, doppelte Sitzungen, Tagesgrenzen +86 400 s (Sommerzeit),
+0 als Stress; maximaler/manueller Puls, Nickerchen, Atmung, Stress per Hand,
+Distanz/Kalorien kamen nie an. Jede Nacht wird jetzt überall geprüft (< 24 h,
+nicht in der Zukunft). Benachrichtigungen an die Uhr nur, wenn man an Handy
+und allen PCs weg ist, auf genau einem Weg (Handy besitzt die Uhr → PC
+schweigt; sonst der PC); warum es nicht mehr ging: die alte App verwarf ihre
+eigenen Kopien der PC-Benachrichtigungen, auf cogi fehlt der Uhr-Schlüssel.
+Sync-Sammlung `health` (Adapter `Health`: `day:`, `h:`, `wd:`, `wn:`),
+Kopfschmerz mit Stärke/Ort/Mittel, Insights aus Sync (30/90/365 Tage, Sätze),
+drei Widgets. Braucht Shell-Reload und Neustart des Phone-Daemons auf beiden
+PCs, kein pcore-Deploy. Offen: Workouts (Protobuf 0x05), SpO₂ im Schlaf
+(0x26), Benachrichtigungen der Basis-App selbst.
+
+Idee (2026-12-10, noch nicht entworfen): **Sport**. Wieder mit Sport
+anfangen: die Health-App zeigt dafür die passenden Werte (Trainings der Uhr,
+Puls-Zonen, Erholung, Ruhepuls und HRV über Wochen), verfolgt den
+Fortschritt (Gewichte, Wiederholungen, Zeiten, Strecken je Übung) und geht
+einen Trainingsplan durch – auch mit dem PC verbunden: Übungen anzeigen
+(Name, Bild/Video, Sätze × Wiederholungen), Zeiten mit Pausen-Countdown,
+weiter mit einem Tipp oder von der Uhr. Plan und Verlauf über Sync. Braucht
+einen eigenen Entwurf.
+
 ### 14. Spiele
 
 Heute: nur am Desktop (`Games.qml`, `GameMode.qml`, `Party.qml`,
@@ -1232,7 +1274,22 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
    `studio.py`, `plugins.py`), neue netcore-APK; der Taskmgr-Daemon nimmt
    den neuen Code nach 30 s ohne Clients; kein pcore-Deploy. Offen: siehe
    Abschnitt 12.
-   Danach: Uhr.
+   Uhr & Gesundheit (Entwurf `docs/mockups/health-app.html`, freigegeben
+   2026-12-10): Native App `:apps:health` (`dev.pshell.health`) gebaut
+   2026-12-10 (docs/health-app.md, Testliste docs/testing/health-app.md):
+   Today (Ringe, Glas, Kopfschmerz, Luftdruck, Puls/Stress/Bildschirm,
+   Pausen), Sleep (Phasen, 14 Nächte mit Kopfschmerz-Tagen, Nickerchen),
+   Body (Tag/Woche/Monat), Insights (Kopfschmerz-Tage gegen andere, Sätze),
+   Watch (Uhr, Fetch, Find, Faces, Notify, Wecker mit Smart Wake, Einstellungen,
+   versteckte Einstellungen, Gadgetbridge-Import, verbunden halten), Wasser &
+   Pausen, drei Widgets. Zepp-Code in `:lib:zepp`, die Health-App besitzt die
+   Uhr (alte App tritt zurück); Uhr-Daten auf Handy und PC korrigiert und
+   vollständig (siehe Abschnitt 13); Benachrichtigungen nur bei Abwesenheit
+   von Handy und PCs, ein Weg. Sync-Sammlung `health`. Braucht Shell-Reload
+   auf beiden PCs (`Amazfit.qml`, `Breaks.qml`, `BreaksTopic.qml`,
+   `Incoming.qml`, `Sync.qml` mit `--col health`, damit Neustart des
+   Sync-Daemons), Neustart des Phone-Daemons (`health.py`), neue APKs
+   (Health, alte App); kein pcore-Deploy. Offen: siehe Abschnitt 13.
 10. Restliche Domänen auf Sync umstellen, alte JSON-Dateien und die
    NAS-`kv`-Namensräume entfernen.
 11. Danach, als Randnotiz: Spotify in Musik und eigenes Smart Shuffle.

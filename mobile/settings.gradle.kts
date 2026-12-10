@@ -23,6 +23,9 @@ include(":lib:ui", ":lib:core", ":lib:link")
 include(":lib:viewer")
 // a PC ready for Moonlight: wake, Sunshine, pairing, the hand-over (Remote and Games)
 include(":lib:stream")
+// Zepp OS without the radio: transport, auth, endpoints, the activity fetch and
+// the days and nights built from it (the Health app and the old app)
+include(":lib:zepp")
 // the feature apps (docs/mobile-apps.md › Teil B)
 include(":apps:calendar")
 // AI Chat: every PC's Ollama models, Claude Code and Codex, the chats through
@@ -35,6 +38,10 @@ include(":apps:expenses")
 // PCs, the NAS and the phone, share target (docs/files-app.md, docs/mockups/files-app.html)
 include(":apps:files")
 include(":apps:games")
+// Health: the watch (link, notifications when away, alarms, faces, settings), what it
+// measured (sleep, body), water, breaks and headaches through sync (`health`) and what
+// comes with headaches (docs/health-app.md, docs/mockups/health-app.html)
+include(":apps:health")
 // Music: the NAS library, playlists through sync (`music`), own songs from
 // Rhymes, offline, lyrics, hand-over with the PCs, recognition (docs/music-app.md)
 include(":apps:music")

@@ -44,6 +44,7 @@ import dev.pshell.app.ui.widgets.Screen
 import dev.pshell.app.ui.widgets.SectionLabel
 import dev.pshell.app.ui.widgets.SoftButton
 import dev.pshell.app.zepp.WatchLink
+import dev.pshell.zepp.importGadgetbridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

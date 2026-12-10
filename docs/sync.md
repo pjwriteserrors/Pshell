@@ -23,6 +23,7 @@ as before and watch them.
 | `customers` | `~/.local/state/pshell/customers.json` (Customers.qml) | `c:<id>` {id, name, account, people, declined} (docs/messages-app.md) | – | `messages` |
 | `files` | `~/.local/state/pshell/files.json` (FileLibrary.qml) | `t:<id>` {kind: tag, id, name, color}, `c:<id>` {kind: collection, id, name, icon, paths}, `f:<hash>` {kind: favorite, path, order}, `g:<hash>` {kind: tagged, path, tags}; paths below the home as `~/…` (docs/files-app.md) | – | `filemanager` |
 | `looks` | `scripts/look.py current` (wal colors.json, theme state, palette.json, combinations, niri config, dconf, git HEAD) | `look:<host>` {device, wallpaper, wallpaperName, theme, themeName, backend, palette, style, combination, motion, branch, icons, cursor, cursorSize, background, foreground, colors, at}; each PC its own, `at` moves only when the look changed | – | `studio-wallpaper` |
+| `health` | `~/.local/state/pshell/breaks.json` (`days`, their `headaches`), the phone daemon's `phone/watch-health.json` (read; what comes in goes to it as `health add`) | `day:<device>:<date>` {device, kind, date, ml, glasses, screen, breaks, pressure?} (each device its own; the last 60 days of this PC), `h:<at ms>` {id, at, date, device, strength 0–5, where, taken, ml, screen, sinceMove, hPa, change3h}, `wd:<date>` / `wn:<date>` the watch's days and nights as the daemon keeps them – the newer `at` wins, impossible nights (≥ 24 h, in the future) never go anywhere (docs/health-app.md) | – | `breaks`, `headache-log`, `amazfit` or `watch` |
 
 - **Runs** while `nas` is on (its token in nas.json is the device's core
   token) and one of the plugins above: `core/services/Sync.qml` starts it,
@@ -128,6 +129,14 @@ comes with the base app's UI, mockup first.
   the files only when they differ (both services watch them); `recent` in dictionary.json follows the
   history. What a service drops from its file (past its 100) is deleted everywhere. Tests:
   `scripts/sync/test_words.py`.
+- **Health**: Breaks.qml's days (water, glasses, screen, breaks, air pressure) and the headache log
+  with the Health app (docs/health-app.md). A headache from the phone (strength, where, what was
+  taken) is written into breaks.json under its day; Breaks.qml watches the file and reloads unless
+  a change of its own waits to be saved – a headache it wrote over is put back next round, never
+  deleted everywhere (`deletes = False`; only the app's `_deleted` removes one). The watch's days
+  and nights: whichever device fetched them, the record with the newer `at` wins; newer ones from
+  pcore go to the phone daemon (`health add`, over its socket), so `>watch` sees what the phone
+  fetched. Tests: `scripts/sync/test_health.py`.
 - **Chats**: the launcher's AI chats (`AiChat.qml`, which now watches its file and takes in what
   came, except the chat answering here) and the AI Chat app's (docs/chat-app.md), one record per
   chat and per message; claude/… and codex/… models become provider and model. A message is cut

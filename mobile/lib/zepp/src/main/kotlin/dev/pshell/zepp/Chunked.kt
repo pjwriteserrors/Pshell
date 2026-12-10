@@ -1,4 +1,4 @@
-package dev.pshell.app.zepp
+package dev.pshell.zepp
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

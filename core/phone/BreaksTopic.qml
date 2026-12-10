@@ -27,7 +27,12 @@ Topic {
 			bottleSizes: Breaks.bottleSizes,
 			canUncount: Breaks.canUncount
 		} : null,
-		headaches: Plugins.on("headache-log") ? (Breaks.todayEntry.headaches || []).map(entry => ({ at: entry.at, ml: entry.ml, screen: entry.screen })) : null,
+		headaches: Plugins.on("headache-log") ? (Breaks.todayEntry.headaches || []).map(entry => ({ id: entry.id || `h:${entry.at}`, at: entry.at, ml: entry.ml, screen: entry.screen, sinceMove: entry.sinceMove, hPa: entry.hPa, change3h: entry.change3h, strength: entry.strength || 0, where: entry.where || [], taken: entry.taken || [] })) : null,
+		pressure: Breaks.pressureNow ? {
+			hPa: Breaks.pressureNow.hPa,
+			change3h: Math.round(Breaks.pressureChange3h * 10) / 10,
+			fallAhead: Breaks.pressureFallAhead ? { drop: Math.round(Breaks.pressureFallAhead.drop * 10) / 10, at: Breaks.pressureFallAhead.at } : null
+		} : null,
 		screen: Breaks.screenSeconds,
 		taken: Breaks.todayEntry.breaks || 0,
 		week: Breaks.week.map(day => ({ key: day.key, ahead: day.ahead, ml: day.ml, screen: day.screen, breaks: day.breaks, headaches: (day.headaches || []).length }))
@@ -59,7 +64,10 @@ Topic {
 			Breaks.uncount();
 			return {};
 		case "headache":
-			Breaks.logHeadache();
+			Breaks.logHeadache({ strength: args.strength, where: args.where, taken: args.taken });
+			return {};
+		case "headacheEdit":
+			if (!Breaks.updateHeadache(String(args.id || ""), { strength: args.strength, where: args.where, taken: args.taken })) throw new Error("No such headache");
 			return {};
 		case "stretch":
 			Breaks.startStretch();

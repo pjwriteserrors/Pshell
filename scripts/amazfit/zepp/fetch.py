@@ -18,7 +18,7 @@ CONTROL = "00000004-0000-3512-2118-0009af100700"
 ENDPOINT = 0x004B
 
 TYPES = {
-    "activity": 0x01, "heart_manual": 0x02, "pai": 0x0D, "stress": 0x13, "spo2": 0x25,
+    "activity": 0x01, "heart_manual": 0x02, "pai": 0x0D, "stress_manual": 0x12, "stress": 0x13, "spo2": 0x25,
     "temperature": 0x2E, "breathing": 0x38, "resting": 0x3A, "heart_max": 0x3D, "sleep": 0x48, "hrv": 0x49,
 }
 
@@ -47,7 +47,7 @@ def parse(kind, start, data):
             out.append({"t": start + (i // 8) * 60, "k": k, "i": inten, "s": steps, "h": hr, "sl": sl, "d": deep, "r": rem})
     elif kind in ("stress",):
         for i, b in enumerate(data):
-            if b != 0xFF:
+            if b not in (0, 0xFF):
                 out.append({"t": start + i * 60, "v": b})
     elif kind == "temperature":
         for i in range(0, len(data) - 7, 8):
@@ -58,19 +58,24 @@ def parse(kind, start, data):
         if data and data[0] == 2:
             for i in range(1, len(data) - 64, 65):
                 ts, raw = struct.unpack_from("<Ib", data, i)
-                out.append({"t": ts, "v": raw + 128 if raw < 0 else raw, "auto": raw < 0})
+                v = raw + 128 if raw < 0 else raw
+                if 70 <= v <= 100:
+                    out.append({"t": ts, "v": v, "auto": raw < 0})
     elif kind in ("resting", "heart_manual", "heart_max"):
         for i in range(0, len(data) - 5, 6):
             ts, tz, hr = struct.unpack_from("<IbB", data, i)
-            out.append({"t": ts, "v": hr})
+            if 25 <= hr <= 230:
+                out.append({"t": ts, "v": hr})
     elif kind == "hrv":
         for i in range(0, len(data) - 5, 6):
             ts, _, v = struct.unpack_from("<IbB", data, i)
-            out.append({"t": ts, "v": v})
+            if 1 <= v <= 250:
+                out.append({"t": ts, "v": v})
     elif kind == "breathing":
         for i in range(0, len(data) - 7, 8):
             ts, tz, rate = struct.unpack_from("<IbB", data, i)
-            out.append({"t": ts, "v": rate})
+            if 4 <= rate <= 40:
+                out.append({"t": ts, "v": rate})
     elif kind == "pai":
         for i in range(0, len(data) - 101, 102):
             typ, ts = struct.unpack_from("<BI", data, i)
@@ -81,20 +86,49 @@ def parse(kind, start, data):
             today, total = struct.unpack_from("<ff", data, i + 55)
             out.append({"t": ts, "low": round(low, 1), "mod": round(mod, 1), "high": round(high, 1),
                         "minLow": tl, "minMod": tm, "minHigh": th, "today": round(today, 1), "total": round(total, 1)})
+    elif kind == "stress_manual":
+        for i in range(0, len(data) - 4, 5):
+            ts, v = struct.unpack_from("<IB", data, i)
+            if v not in (0, 0xFF):
+                out.append({"t": ts, "v": v})
     elif kind == "sleep":
         for i in range(0, len(data) - 593, 594):
-            s = data[i:i + 594]
-            ts, midnight = struct.unpack_from("<II", s, 0)
-            start_m, end_m = struct.unpack_from("<HH", s, 0x0A)
-            base = midnight - 86400
-            stages = []
-            for n in range(s[0x54]):
-                a, b, typ = struct.unpack_from("<HHB", s, 0x56 + 5 * n)
-                stages.append([{4: "light", 5: "deep", 8: "rem", 7: "wake"}.get(typ, "light"), base + a * 60, base + (b + 1) * 60])
-            rem, light, deep, wake = struct.unpack_from("<HHHH", s, 0x24A)
-            out.append({"t": ts, "bed": base + start_m * 60, "wake": base + (end_m + 1) * 60, "avgHr": s[0x15], "score": s[0x16],
-                        "stages": stages, "rem": rem, "light": light, "deep": deep, "awake": wake})
+            out.append(sleep_session(data[i:i + 594]))
     return out
+
+
+STAGE_KINDS = {4: "light", 5: "deep", 8: "rem", 7: "wake"}
+MAX_SPAN = 1200   # minutes: no night (or nap) of the watch is longer than 20 h
+
+
+def sleep_session(s):
+    """One sleep record (594 bytes): times are minutes from the midnight
+    before the day at offset 4. A session the watch has not finished yet
+    carries 0xFFFF as its end (and zeros for the sums) – read as it was, that
+    made a night of 65 536 minutes ("1092 h", dated weeks ahead). Such a
+    record comes back as {"t", "incomplete": True}."""
+    ts, midnight = struct.unpack_from("<II", s, 0)
+    start_m, end_m = struct.unpack_from("<HH", s, 0x0A)
+    if start_m == 0xFFFF or end_m == 0xFFFF or end_m < start_m or not 1 <= end_m + 1 - start_m <= MAX_SPAN:
+        return {"t": ts, "incomplete": True}
+    span = end_m + 1 - start_m
+    base = midnight - 86400
+    stages = []
+    sums = {"light": 0, "deep": 0, "rem": 0, "wake": 0}
+    for n in range(min(s[0x54], 100)):
+        a, b, typ = struct.unpack_from("<HHB", s, 0x56 + 5 * n)
+        if a == 0xFFFF or b == 0xFFFF or a > b or a < start_m - 5 or b > end_m + 5:
+            continue
+        kind = STAGE_KINDS.get(typ, "light")
+        stages.append([kind, base + a * 60, base + (b + 1) * 60])
+        sums[kind] += b + 1 - a
+    rem, light, deep, awake = struct.unpack_from("<HHHH", s, 0x24A)
+    summary = (rem, light, deep, awake)
+    if any(v > span for v in summary) or sum(summary) > span + 5 or (not any(summary) and stages):
+        rem, light, deep, awake = sums["rem"], sums["light"], sums["deep"], sums["wake"]
+    score, hr = s[0x16], s[0x15]
+    return {"t": ts, "bed": base + start_m * 60, "wake": base + (end_m + 1) * 60, "avgHr": hr if 30 <= hr <= 200 else 0,
+            "score": score if score <= 100 else 0, "stages": stages, "rem": rem, "light": light, "deep": deep, "awake": awake}
 
 
 class Fetcher:
@@ -153,7 +187,7 @@ class Fetcher:
             crc_ok = len(p) < 7 or struct.unpack_from("<I", p, 3)[0] == zlib.crc32(bytes(c["buf"]))
             samples = parse(c["kind"], c["start"], bytes(c["buf"])) if c["ok"] and crc_ok else []
             self.send(b"\x03\x09")   # keep it on the watch
-            until = max([s["t"] for s in samples], default=0)
+            until = max([s["t"] for s in samples if not s.get("incomplete")], default=0)
             self.log(f"fetch {c['kind']}: {len(c['buf'])} bytes, {len(samples)} samples from {time.strftime('%F %R', time.localtime(c['start']))}"
                      + ("" if c["ok"] and crc_ok else " (broken)"))
             if samples:

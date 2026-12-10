@@ -20,6 +20,13 @@ def setup(hub, daemon):
             await publish()
         return {"changed": changed}
 
+    @hub.action("health", "phone", kinds=("phone", "cli"))
+    async def phone(origin, args):
+        # the Health app: it holds the watch's link (owner) and whether the phone is in use
+        health().phone_side(getattr(origin, "device_id", "") or getattr(origin, "name", ""), args.get("owner") is True, args.get("inUse") is True)
+        await publish()
+        return {}
+
     @hub.action("health", "get", kinds=("phone", "shell", "cli"))
     async def get(origin, args):
         return health().view()

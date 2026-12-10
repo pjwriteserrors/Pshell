@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- the watch: its own GATT link, kept in the background -->
+	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+	<!-- calls on the watch: who rings, reject or mute from the wrist -->
+	<uses-permission android:name="android.permission.READ_PHONE_STATE" />
+	<uses-permission android:name="android.permission.READ_CALL_LOG" />
+	<uses-permission android:name="android.permission.READ_CONTACTS" />
+	<uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+	<!-- the watch's weather for the phone's place -->
+	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+	<uses-permission android:name="android.permission.VIBRATE" />
+
+	<application
+		android:name=".App"
+		android:label="@string/app_name"
+		android:icon="@mipmap/ic_launcher"
+		android:roundIcon="@mipmap/ic_launcher"
+		android:theme="@style/Theme.Health"
+		android:networkSecurityConfig="@xml/network_security"
+		android:allowBackup="false"
+		android:enableOnBackInvokedCallback="true">
+		<activity
+			android:name=".MainActivity"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity>
+
+		<service
+			android:name=".watch.WatchService"
+			android:exported="false"
+			android:foregroundServiceType="connectedDevice" />
+
+		<service
+			android:name=".watch.Listener"
+			android:exported="true"
+			android:label="@string/listener"
+			android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+			<intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+		</service>
+
+		<receiver android:name=".watch.Boot" android:exported="true">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+			</intent-filter>
+		</receiver>
+		<receiver android:name=".watch.Calls" android:exported="true">
+			<intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
+		</receiver>
+		<receiver android:name=".watch.Actions" android:exported="false" />
+
+		<receiver android:name=".widget.TodayWidgetReceiver" android:exported="true" android:label="@string/widget_today">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+		</receiver>
+		<receiver android:name=".widget.WaterWidgetReceiver" android:exported="true" android:label="@string/widget_water">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_water" />
+		</receiver>
+		<receiver android:name=".widget.HeadacheWidgetReceiver" android:exported="true" android:label="@string/widget_headache">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_headache" />
+		</receiver>
+	</application>
+</manifest>

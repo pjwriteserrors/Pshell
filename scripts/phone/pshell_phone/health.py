@@ -44,6 +44,27 @@ def _day(stamp):
     return datetime.fromtimestamp(stamp).date().isoformat()
 
 
+def sane_night(night, today=None):
+    """A night that can be: under 24 h, after going to bed, not in the future,
+    dated by the day it ended. An unfinished sleep record of the watch once
+    made a night of 65 536 minutes, dated weeks ahead."""
+    if not isinstance(night, dict) or not isinstance(night.get("date"), str):
+        return False
+    today = today or date.today().isoformat()
+    try:
+        total = float(night.get("total") or 0)
+        bed, wake = int(night.get("bed") or 0), int(night.get("wake") or 0)
+    except (TypeError, ValueError):
+        return False
+    if not 0 < total < 1440 or not 0 < wake - bed <= 24 * 3600:
+        return False
+    return night["date"] <= today and night["date"] == _day(wake)
+
+
+def sane_day(day, today=None):
+    return isinstance(day, dict) and isinstance(day.get("date"), str) and day["date"] <= (today or date.today().isoformat())
+
+
 class Health:
     def __init__(self, path=None):
         self.path = path or FILE
@@ -51,10 +72,12 @@ class Health:
         self.days = {}
         self.synced = 0
         self.battery = -1
+        # who holds the watch's link on the phone side and whether the phone is in use (health.phone)
+        self.phone = {}
         try:
             data = json.loads(self.path.read_text())
-            self.nights = data.get("nights") or {}
-            self.days = data.get("days") or {}
+            self.nights = {k: v for k, v in (data.get("nights") or {}).items() if sane_night(v)}
+            self.days = {k: v for k, v in (data.get("days") or {}).items() if sane_day(v)}
             self.synced = data.get("synced") or 0
             self.battery = data.get("battery", -1)
         except (OSError, ValueError, AttributeError):
@@ -88,7 +111,7 @@ class Health:
         self.synced = int(at)
         self.battery = int(_number(d.get("battery"), -1))
         night = self._night(d.get("sleep"), midnight, minute)
-        if night:
+        if night and sane_night(night):
             self.nights[night["date"]] = night
         self._today(today, d, midnight, at)
         self._week(d, midnight)
@@ -214,12 +237,12 @@ class Health:
         face had sent that the fetch has not (calories, goals)."""
         changed = 0
         for day in days or []:
-            if isinstance(day, dict) and isinstance(day.get("date"), str):
+            if sane_day(day):
                 old = self.days.get(day["date"]) or {}
                 self.days[day["date"]] = {**old, **day}
                 changed += 1
         for night in nights or []:
-            if isinstance(night, dict) and isinstance(night.get("date"), str):
+            if sane_night(night):
                 old = self.nights.get(night["date"])
                 # an estimate from the minutes never replaces the watch's own night
                 if old and night.get("estimated") and not old.get("estimated"):
@@ -233,6 +256,12 @@ class Health:
             self._trim(date.today().isoformat())
             self.save()
         return changed
+
+    def phone_side(self, device, owner, in_use, at=None):
+        """The Health app on the phone: whether it holds the watch's link and
+        whether the phone is in use – the shell forwards to the watch only
+        when neither the phone nor the PC is."""
+        self.phone = {"device": str(device or ""), "owner": bool(owner), "inUse": bool(in_use), "at": int(at or time.time())}
 
     # ── what the shell sees ────────────────────────────────────────────────
     def view(self, link=None):
@@ -255,6 +284,7 @@ class Health:
             "synced": self.synced,
             "battery": self.battery,
             "link": link or {},
+            "phone": self.phone,
             "nights": [self.nights[k] for k in sorted(self.nights)[-60:]],
             "days": days,
             "today": latest,

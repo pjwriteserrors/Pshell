@@ -33,18 +33,32 @@ class Store:
             pass
 
     def add(self, kind, samples):
-        """→ the local dates the samples touch."""
+        """→ the local dates the samples touch. A sleep record the watch has
+        not finished (`incomplete`) is not kept, and the next fetch starts
+        no later than it, so the finished one comes again."""
         part = self.kinds.setdefault(kind, {})
         dates = set()
-        for s in samples:
+        valid = [s for s in samples if not s.get("incomplete")]
+        unfinished = [int(s["t"]) for s in samples if s.get("incomplete")]
+        for s in valid:
             t = int(s["t"])
+            if kind == "sleep":
+                # the same session again under another record time: the newer one stays
+                twins = [o for o, x in part.items() if o != t and x.get("bed") == s.get("bed") and x.get("wake") == s.get("wake")]
+                if any(o > t for o in twins):
+                    continue
+                for o in twins:
+                    del part[o]
             part[t] = s
             dates.add(_day(s.get("wake", t)))
             if kind == "sleep":
                 dates.add(_day(s.get("bed", t)))
-        if samples:
-            self.since[kind] = max(self.since.get(kind, 0), max(int(s["t"]) for s in samples) + 60)
-        return dates
+        if valid:
+            self.since[kind] = max(self.since.get(kind, 0), max(int(s["t"]) for s in valid) + 60)
+        if unfinished:
+            self.since[kind] = min(self.since.get(kind, min(unfinished)), min(unfinished))
+        today = date.today().isoformat()
+        return {d for d in dates if d <= today}
 
     def trim(self):
         oldest = time.time() - KEEP_DAYS * 86400
@@ -72,6 +86,11 @@ def _midnight(key):
     return int(datetime.fromisoformat(key).timestamp())
 
 
+def _next_midnight(key):
+    """the end of a local day: 23 or 25 h after its start when the clocks change"""
+    return _midnight((date.fromisoformat(key) + timedelta(days=1)).isoformat())
+
+
 def _means(samples, start, slot, count, value, keep=lambda s: True):
     sums, ns = [0.0] * count, [0] * count
     for s in samples:
@@ -84,8 +103,10 @@ def _means(samples, start, slot, count, value, keep=lambda s: True):
 
 
 def build_day(store, key):
+    if key > date.today().isoformat():
+        return None
     start = _midnight(key)
-    end = start + 86400
+    end = _next_midnight(key)
     act = store.between("activity", start, end)
     worn = {s["t"] // 60 for s in act if s["k"] not in (NOT_WORN, CHARGING)}
     hr = lambda s: s["h"] if 0 < s["h"] < 255 else None
@@ -100,13 +121,19 @@ def build_day(store, key):
             day["last"] = beats[-1][0]
         day["active"] = sum(1 for s in act if s["s"] > 0)
         day["worn"] = len(worn)
+    top = [(s["v"], s["t"]) for s in store.between("heart_max", start, end) if 0 < s.get("v", 0) < 255]
+    if top and max(top)[0] > day.get("max", 0):
+        day["max"], day["maxAt"] = max(top)
+    manual = [[s["t"], s["v"]] for s in store.between("heart_manual", start, end) if 0 < s.get("v", 0) < 255]
+    if manual:
+        day["manual"] = manual
     resting = store.between("resting", start, end)
     if resting:
         day["resting"] = resting[-1]["v"]
     elif day.get("heart"):
         means = [v for v in day["heart"] if v > 0]
         day["resting"] = round(sorted(means)[len(means) // 10]) if means else 0
-    stress = store.between("stress", start, end)
+    stress = sorted(store.between("stress", start, end) + store.between("stress_manual", start, end), key=lambda s: s["t"])
     if stress:
         day["stress"] = _means(stress, start, 3600, 24, lambda s: s["v"])
         day["stressNow"] = stress[-1]["v"]
@@ -131,15 +158,26 @@ def build_day(store, key):
     return day if len(day) > 2 else None
 
 
-def _night_from_session(store, s):
+def _night_from_session(store, s, naps=()):
     bed, wake = s["bed"], s["wake"]
     stages = sorted(([k, round((a - bed) / 60), round((b - bed) / 60)] for k, a, b in s["stages"]), key=lambda x: x[1])
     breathing = store.between("breathing", bed, wake)
-    total = s["light"] + s["deep"] + s["rem"]
-    return {"date": _day(wake), "bed": bed, "wake": wake, "total": total or round((wake - bed) / 60) - s["awake"],
+    span = round((wake - bed) / 60)
+    total = min(s["light"] + s["deep"] + s["rem"], span) or max(0, span - s["awake"])
+    return {"date": _day(wake), "bed": bed, "wake": wake, "total": total,
             "score": s["score"], "deep": s["deep"], "light": s["light"], "rem": s["rem"], "awake": s["awake"],
-            "stages": stages, "naps": [], "avgHr": s["avgHr"],
-            "breathing": round(sum(b["v"] for b in breathing) / len(breathing), 1) if breathing else 0}
+            "stages": stages, "naps": [list(n) for n in naps], "avgHr": s["avgHr"],
+            "breathing": round(sum(b["v"] for b in breathing) / len(breathing), 1) if breathing else 0,
+            "at": int(time.time())}
+
+
+def _is_nap(s):
+    """short and in the day: under 3 h, begun between 9:00 and 20:00"""
+    return s["wake"] - s["bed"] < 3 * 3600 and 9 <= datetime.fromtimestamp(s["bed"]).hour < 20
+
+
+def _sane_session(s):
+    return not s.get("incomplete") and 0 < s.get("wake", 0) - s.get("bed", 0) <= 24 * 3600
 
 
 def _nights_from_activity(store, start, end):
@@ -170,19 +208,26 @@ def _nights_from_activity(store, start, end):
                 stages.append([kind, m, m + 1])
         out.append({"date": _day(wake), "bed": bed, "wake": wake, "total": sums["light"] + sums["deep"] + sums["rem"], "score": 0,
                     "deep": sums["deep"], "light": sums["light"], "rem": sums["rem"], "awake": 0, "stages": stages, "naps": [],
-                    "estimated": True})
+                    "estimated": True, "at": int(time.time())})
     return out
 
 
 def build_nights(store, dates):
     out = {}
+    today = date.today().isoformat()
+    sessions = [s for s in store.kinds.get("sleep", {}).values() if _sane_session(s)]
     for key in dates:
+        if key > today:
+            continue
         start = _midnight(key) - 86400 + 12 * 3600   # from noon the day before
         end = _midnight(key) + 18 * 3600
-        sessions = [s for s in store.kinds.get("sleep", {}).values() if start <= s["wake"] < end]
-        if sessions:
-            best = max(sessions, key=lambda s: (s["light"] + s["deep"] + s["rem"], s["t"]))
-            out[key] = _night_from_session(store, best)
+        mine = [s for s in sessions if start <= s["wake"] < end and not _is_nap(s)]
+        # naps: the day's short sleeps in the day, not inside the night
+        naps = sorted((s["bed"], s["wake"]) for s in sessions if _is_nap(s) and _day(s["bed"]) == key)
+        if mine:
+            best = max(mine, key=lambda s: (s["light"] + s["deep"] + s["rem"], s["t"]))
+            naps = [n for n in naps if n[1] <= best["bed"] or n[0] >= best["wake"]]
+            out[key] = _night_from_session(store, best, naps)
         else:
             for n in _nights_from_activity(store, start, end):
                 if n["date"] == key and (key not in out or n["total"] > out[key]["total"]):
@@ -235,7 +280,7 @@ def import_gadgetbridge(store, db_path, name_hint="Active 2"):
             sessions = []
             for _, blob in rows:
                 if blob and len(blob) >= 594:
-                    sessions += fetch.parse("sleep", 0, bytes(blob[:594]))
+                    sessions += [x for x in fetch.parse("sleep", 0, bytes(blob[:594])) if not x.get("incomplete")]
             dates |= store.add("sleep", sessions)
         except sqlite3.Error:
             pass

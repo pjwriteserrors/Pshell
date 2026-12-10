@@ -41,6 +41,7 @@ Scope {
 		if (key === "") return;
 		// an app switched off in the settings does not show here
 		if (PhoneApps.saw(data)) {
+			Amazfit.phoneForgotten(key);
 			root.forget(key);
 			return;
 		}
@@ -80,6 +81,12 @@ Scope {
 		root.senders[key] = PhoneApps.idOf(data);
 		notification.closed.connect(() => Notifs.markClosed(notification.id));
 		Notifs.addGroup(notification, Notifs.snapshot(notification));
+		// to the watch when nobody is at the PC or the phone (and the phone does not hold the watch)
+		Amazfit.phoneNotified(key, data, () => {
+			delete root.shown[key];
+			act("dismiss");
+			notification.close();
+		});
 		// an update of something already seen, or a quiet one, makes no toast
 		if (data.update || data.silent) return;
 		if (Notifs.dnd) return;
@@ -130,8 +137,10 @@ Scope {
 
 		function onEvent(topic, name, data, device) {
 			if (topic === "phone.notifications" && name === "posted") root.posted(data, device);
-			else if (topic === "phone.notifications" && name === "removed") root.forget(String(data.key || ""));
-			else if (topic === "phone.telephony" && name === "call") root.telephony(data);
+			else if (topic === "phone.notifications" && name === "removed") {
+				Amazfit.phoneForgotten(String(data.key || ""));
+				root.forget(String(data.key || ""));
+			} else if (topic === "phone.telephony" && name === "call") root.telephony(data);
 			else if (topic === "files" && name === "received") root.received(data);
 		}
 

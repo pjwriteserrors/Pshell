@@ -1,4 +1,4 @@
-package dev.pshell.app.zepp
+package dev.pshell.zepp
 
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -37,6 +37,10 @@ data class WatchState(
 	val musicOpen: Boolean = false,
 	val fetching: Boolean = false,
 	val fetchedAt: Long = 0,
+	// today so far, live (endpoint 0x0016): steps, metres, kcal
+	val steps: Int? = null,
+	val distance: Int? = null,
+	val calories: Int? = null,
 )
 
 /** What the watch starts; set by WatchLink. */
@@ -232,6 +236,10 @@ class Zepp(private val catalog: Catalog, private val write: (String, ByteArray) 
 				0x07 -> set(state.copy(finding = false))
 			}
 			0x004b -> events.fetchControl(p)
+			0x0016 -> if ((p[0].toInt() == 0x04 && p.size >= 15) || (p[0].toInt() == 0x07 && p.size >= 14)) {
+				val (steps, distance, calories) = Steps.parse(p) ?: return
+				set(state.copy(steps = steps, distance = distance, calories = calories))
+			}
 			0x001b -> when (p[0].toInt()) {
 				0x04 -> { set(state.copy(musicOpen = p[1].toInt() == 1)); events.musicOpen(p[1].toInt() == 1) }
 				0x05 -> events.button(when (p[1].toInt()) { 0 -> "play"; 1 -> "pause"; 3 -> "next"; 4 -> "previous"; 5 -> "volup"; 6 -> "voldown"; else -> "?" })
@@ -276,6 +284,7 @@ class Zepp(private val catalog: Catalog, private val write: (String, ByteArray) 
 		if (0x0023 in s) { send(0x0023, byteArrayOf(0x05)); send(0x0023, byteArrayOf(0x09)) }
 		if (0x001a in s) send(0x001a, byteArrayOf(0x01))
 		if (0x001e in s) send(0x001e, byteArrayOf(0x01))
+		if (0x0016 in s) send(0x0016, byteArrayOf(0x03))
 		events.ready()
 	}
 
@@ -408,6 +417,9 @@ class Zepp(private val catalog: Catalog, private val write: (String, ByteArray) 
 
 	fun sendFetch(payload: ByteArray) = send(0x004b, payload)
 
+	/** today's steps, distance and calories again */
+	fun askSteps() = send(0x0016, byteArrayOf(0x03))
+
 	fun deleteAlarm(position: Int) = send(0x000f, byteArrayOf(0x05, 0x01, position.toByte()))
 
 	fun setFace(id: String) = send(0x0023, byteArrayOf(0x07) + le32(id.toLong(16).toInt()))
@@ -420,6 +432,19 @@ class Zepp(private val catalog: Catalog, private val write: (String, ByteArray) 
 	fun gone(link: String = "gone") = set(state.copy(link = link))
 	fun named(name: String) = set(state.copy(name = name))
 	fun linkState(link: String, detail: String = "") = set(state.copy(link = link, detail = detail))
+}
+
+/** The live steps (0x0016): `04 status` or `07`, then 13 bytes – a byte, steps, distance (m) and calories (kcal) as u32. */
+object Steps {
+	fun parse(p: ByteArray): Triple<Int, Int?, Int?>? {
+		val at = if (p[0].toInt() == 0x04) 2 else 1
+		if (p.size < at + 13) return null
+		val b = ByteBuffer.wrap(p, at, 13).order(ByteOrder.LITTLE_ENDIAN)
+		val steps = b.getInt(at + 1) and 0xFFFF
+		val distance = b.getInt(at + 5).takeIf { it in 0..200_000 }
+		val calories = b.getInt(at + 9).takeIf { it in 0..20_000 }
+		return Triple(steps, distance, calories)
+	}
 }
 
 object TimeBytes {

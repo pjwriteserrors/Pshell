@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import Quickshell.Wayland
+import "../lib/WatchAway.js" as WatchAway
 
 // An Amazfit watch on Zepp OS (`amazfit` plugin), made on the Active 2 NFC
 // Square: what it offers over plain GATT (battery, device information, its
@@ -194,15 +196,35 @@ Singleton {
 
 	onOnlineChanged: root.connecting = false
 
-	// ── notifications from the PC (Notifs calls this) ──────────────────────
+	// ── notifications to the watch: only while the user is at neither the PC
+	// nor the phone, and only one way (core/lib/WatchAway.js) ─────────────────
 	property var forwarded: ({})
+	// phone notification key → { id, signature } on the watch
+	property var phoneForwarded: ({})
+	// nobody at the PC: locked, or a minute without input
+	readonly property bool pcAway: Session.locked || awayIdle.isIdle
+	// what the Health app said through the phone daemon: { owner, inUse, at }
+	readonly property var phoneSide: Phone.watch?.phone ?? null
+
+	IdleMonitor {
+		id: awayIdle
+
+		enabled: root.enabled && root.zeppReady
+		timeout: 60
+		respectInhibitors: false
+	}
+
+	function deliverable(critical) {
+		if (!root.enabled || !root.zeppReady || !root.option("notify", true)) return false;
+		if (root.option("notifyDnd", true) && Notifs.dnd && !critical) return false;
+		return WatchAway.decide(root.pcAway, root.phoneSide, Date.now()) === "deliver";
+	}
 
 	function notified(notification) {
-		if (!root.enabled || !root.zeppReady || !root.option("notify", true)) return;
-		if (root.option("notifyDnd", true) && Notifs.dnd && notification.urgency !== NotificationUrgency.Critical) return;
+		if (!root.deliverable(notification.urgency === NotificationUrgency.Critical)) return;
 		const muted = root.option("notifyMuted", []);
 		if (muted.includes(String(notification.appName))) return;
-		const id = Math.abs(Number(notification.id)) % 2147483647;
+		const id = WatchAway.pcId(notification.id);
 		const map = Object.assign({}, root.forwarded);
 		map[id] = notification;
 		root.forwarded = map;
@@ -225,10 +247,43 @@ Singleton {
 		});
 	}
 
+	// a notification of the phone, as the shell shows it (Incoming.qml); a
+	// dismissal on the watch dismisses it on the phone
+	function phoneNotified(key, data, dismiss) {
+		if (!root.deliverable(false) || data.silent) return;
+		if (root.option("notifyMuted", []).includes(String(data.app || ""))) return;
+		const title = String(data.title || data.app || "");
+		const body = String(data.text || "");
+		if (title === "" && body === "") return;
+		const kept = WatchAway.remember(root.phoneForwarded, key, `${title}\u0000${body}`);
+		root.phoneForwarded = kept.sent;
+		root.phoneDismiss[kept.id] = dismiss;
+		if (!kept.send) return;
+		root.send({ op: "notify", id: kept.id, title: title, body: body, app: String(data.package || data.app || "phone"), source: String(data.app || "Phone"), reply: false });
+	}
+
+	property var phoneDismiss: ({})
+
+	function phoneForgotten(key) {
+		const gone = WatchAway.forget(root.phoneForwarded, key);
+		if (gone.id < 0) return;
+		root.phoneForwarded = gone.sent;
+		delete root.phoneDismiss[gone.id];
+		root.send({ op: "unnotify", id: gone.id });
+	}
+
 	function onWatchEvent(data) {
 		switch (data.type) {
 		case "dismiss":
 			{
+				const key = WatchAway.keyOf(root.phoneForwarded, Number(data.id));
+				if (key !== "") {
+					const dismiss = root.phoneDismiss[Number(data.id)];
+					root.phoneForwarded = WatchAway.forget(root.phoneForwarded, key).sent;
+					delete root.phoneDismiss[Number(data.id)];
+					if (typeof dismiss === "function") dismiss();
+					break;
+				}
 				const n = root.forwarded[data.id];
 				if (n) {
 					const m = Object.assign({}, root.forwarded);

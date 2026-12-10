@@ -724,6 +724,12 @@ class Zepp:
             d = p[2:15] if p[0] == 0x04 else p[1:14]
             if len(d) >= 13:
                 self.state["steps"] = struct.unpack_from("<H", d, 1)[0]
+                distance, calories = struct.unpack_from("<II", d, 5)
+                # metres and kcal of today, when they look like it
+                if distance < 200000:
+                    self.state["distance"] = distance
+                if calories < 20000:
+                    self.state["calories"] = calories
                 self.changed("steps")
 
     def on_heart_rate(self, p):

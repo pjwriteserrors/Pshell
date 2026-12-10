@@ -34,8 +34,11 @@ there – the daemon waits for it and sets it up again whenever it comes back.
   watch, live: time, battery ring, a beating heart while it shares the
   heart rate, the keys lighting up), `amazfit/SettingRow.qml` (one setting,
   edited by its type).
-- Phone app: `mobile/app/.../zepp/` (the same protocol in Kotlin) and
-  `features/Watch.kt` – see *Without the PC*.
+- Phone: `mobile/lib/zepp` (`:lib:zepp`, the same protocol in Kotlin, the
+  fetch and the days and nights, the away rule) and the Health app
+  (`mobile/apps/health`, docs/health-app.md), which owns the phone's link;
+  the old app (`dev.pshell.app`, `features/Watch.kt`) steps aside once the
+  Health app is installed – see *Without the PC*.
 
 ## What the watch has
 
@@ -73,9 +76,12 @@ watch which it has (endpoint 0x0000) and only uses those:
   switching faces, removing an app (asks first).
 - **Menus** (0x0026): the app list, the shortcut cards and the control
   centre – order, shown and hidden.
-- **Notifications** (0x001E): the shell's notifications on the watch
-  (not while DND is on, if so set); dismissing one on the watch dismisses it
-  in the shell, a reply goes to apps that take an inline reply. **Quick
+- **Notifications** (0x001E): the shell's and the phone's notifications on
+  the watch – only while nobody is at the PC (locked, or a minute without
+  input) nor at the phone, and never while the phone holds the watch (see
+  *Notifications: one way*); not while DND is on, if so set; dismissing one
+  on the watch dismisses it in the shell (or on the phone), a reply goes to
+  apps that take an inline reply. **Quick
   replies** (0x0013). Calls (`call`) exist in the daemon for the phone link's
   calls, not wired yet.
 - **Music** (0x001B): while the watch's music app is open it gets title,
@@ -151,14 +157,59 @@ watch hands out only what came after Gadgetbridge's last sync). Types:
 activity (8 bytes a minute: kind, intensity, steps, heart rate, ?, sleep,
 deep, REM; kind 115 not worn, 118 charging, 120 asleep), sleep sessions (594
 bytes: bed, wake, score, average heart rate, the stages light 4 / deep 5 /
-REM 8 / awake 7, their sums), stress (a byte a minute), blood oxygen, skin
-temperature, breathing rate in sleep, resting/manual/max heart rate, HRV,
-PAI. `zepp/healthbuild.py` keeps them raw (`amazfit-health.json`, 120 days)
+REM 8 / awake 7, their sums), stress (a byte a minute; 0x12 the manual
+measurements, 5 bytes each), blood oxygen (70–100 kept), skin temperature,
+breathing rate in sleep (4–40), resting/manual/max heart rate (25–230), HRV
+(1–250), PAI.
+
+A sleep session the watch has not finished carries 0xFFFF as its end and
+zeros for the sums. Read as it was, it made a night of 65 536 minutes
+("1092 h of sleep"), dated six weeks ahead, which stayed "last night" for
+weeks. Now a session is a night only with a real start and end, at most
+20 h; its stages are cut at 100 and must lie inside it; sums that cannot
+be (larger than the night, or zero beside stages) come from the stages;
+score > 100 and an average heart rate outside 30–200 count as none. An
+unfinished one is not kept, and the next fetch starts no later than it,
+so the finished one comes again. The same session under a second record
+time is kept once. The night of a date is its longest session ending
+between noon before and 18:00; short sleeps (under 3 h, begun 9:00–20:00)
+are its `naps`; a night has `breathing` (the mean while asleep) and `at`.
+Days run from local midnight to midnight (23 or 25 h when the clocks
+change); the day's maximum takes the watch's max heart rate too, `manual`
+lists the manual measurements, manual stress counts with the automatic.
+No day or night is built for a date after today, and the phone daemon
+(`sane_night`) drops impossible nights when it loads, merges or gets one
+from the face. With the realtime steps (0x0016) come today's distance (m)
+and calories (kcal). `zepp/healthbuild.py` keeps them raw (`amazfit-health.json`, 120 days)
 and builds the days and nights of the watch's health history
 (`pshell_phone/health.py`): the shell hands them to the phone daemon
 (`health.add`), where >watch and the phone app see them. A Gadgetbridge
 database export (Gadgetbridge → Settings → Export database) brings the
-history before that: *Import* on the page, read only.
+history before that: *Import* on the page, read only. The days and nights
+also go through the sync collection `health` (`wd:<date>`, `wn:<date>`,
+docs/sync.md), so every PC and the Health app have what any of them
+fetched.
+
+## Notifications: one way
+
+A notification goes to the watch only while the user is at neither the PC
+nor the phone, and only by one way (`core/lib/WatchAway.js`):
+
+- **The Health app holds the watch** (`dev.pshell.health`, *Keep
+  connected*): it tells the phone daemon every few minutes (`health phone`
+  {owner, inUse}, in the `watch` topic as `phone`). The phone delivers its
+  own notifications and the PC's – those reach it through the topic
+  `notifications`, which the PC sends only while nobody is at it. The PC
+  sends nothing to the watch.
+- **The PC holds it** (the phone's word is missing or older than ten
+  minutes, or says it does not): the PC forwards its own notifications
+  and the phone's (as they arrive in the shell, `Incoming.qml`) when it is
+  locked or idle for a minute and the phone is not in use; a dismissal on
+  the watch dismisses the phone's notification on the phone.
+
+Each notification once: one posted again unchanged is not sent again, a
+changed one replaces itself under the same id (PC ids below 2³⁰, the
+phone's above), one removed at its source goes from the watch.
 
 ## Smart wake
 
@@ -205,39 +256,39 @@ get them twice.
 
 ## Without the PC: instead of Gadgetbridge
 
-The phone app has a **Watch** screen (group *Phone & PC*, needs no PC
-plugin): the watch the phone is bonded with, the same auth key, and over
-its own GATT connection the Zepp OS settings (all groups, the hidden ones
-too), alarms, faces, battery, firmware and *find*. Gadgetbridge on the same
-phone shares the watch's connection: while the screen's link is open its
-session is replaced, and it authenticates again when it reconnects – so
-the link opens only on *Connect* and closes a moment after the last of its
-screens goes – unless *Keep the watch connected* is on: then the app's
-service holds it (Android's autoConnect brings it back when the watch is near)
-and the phone does Gadgetbridge's job, so Gadgetbridge should be off: its
-notifications on the watch (replies go back through the notification's
-reply action, a dismissal clears it on the phone), calls (reject needs
-*answer calls*, mute silences the ringer), the watch's music app steering
-the phone's player (media sessions, read with the notification access),
-weather for the phone's place (coarse location, open-meteo), *find my phone*
-(rings like the PC's *find*), and the health data every 30 min – kept in the
-app (`watch-health.json`) and handed to the PC (`health.add`) when one is
-connected; what the PC fetched comes back the other way (`health.get`). The
-**Health** screen shows the last night (hypnogram, score, stages, heart,
-breathing), 14 nights, today (steps, resting and maximum heart rate, stress,
-blood oxygen, HRV, PAI), the heart, stress, blood oxygen and skin
-temperature through the day, and 14 days of steps; it imports a Gadgetbridge
-export too. *Hidden settings* (a row on the screen, its own page) lists the
-unnamed and *likely* settings with the catalogue's notes, edits them, and
-tells them apart the same way as the PC's card: *Remember now*, change one
-thing on the watch, *What changed?*, name it. Names stay on the phone
-(`watchNames`); the PC keeps its own in amazfit.json.
+The **Health app** (`dev.pshell.health`, docs/health-app.md) is the phone's
+end of the watch: the watch the phone is bonded with, the same auth key, and
+over its own GATT connection the Zepp OS settings (all groups, the hidden
+ones too, with *Remember now* / *What changed?* and names kept in the app),
+alarms with smart wake, faces, battery, firmware and *find*. With *Keep
+connected* its service holds the link (Android's autoConnect brings it back
+when the watch is near) and does Gadgetbridge's job, so Gadgetbridge should
+be off: notifications while the user is away from phone and PCs (*Notifications:
+one way*; replies go back through the notification's reply action or the PC's
+`notifications reply`, a dismissal clears it at its source), calls (reject
+needs *answer calls*, mute silences the ringer), the watch's music app
+steering the phone's player (media sessions, read with the notification
+access), weather for the phone's place (coarse location, open-meteo), *find
+my phone* (rings until *Found*), and the health data every 30 min – kept in
+the app (`watch-health.json`, the same builder as the PC's), put into sync
+(`health`: `wd:<date>`, `wn:<date>`) and handed to each linked PC
+(`health.add`); what a PC fetched comes back the other way (`health.get`,
+sync).
+
+The old app (`dev.pshell.app`) had all of this in its Watch and Health
+screens; once the Health app is installed it no longer opens the link (its
+Watch screen only offers *Open Health*), so there is one Bluetooth owner of
+the watch on the phone. Its Health screen still shows what it had, through
+the same checked builder (`:lib:zepp`).
 
 ## Testing
 
 ```
 python3 scripts/amazfit/test_amazfit.py          # the protocol against fakewatch.py
-mobile/build.sh testDebugUnitTest --tests 'dev.pshell.app.zepp.*'   # Kotlin = Python
+python3 scripts/amazfit/test_health.py           # decoding and the days and nights, a real night
+python3 scripts/phone/test_health.py             # the phone daemon drops impossible nights
+node scripts/amazfit/test_away.js                # away from both, one way per notification
+mobile/build.sh :lib:zepp:testDebugUnitTest --max-workers=2   # Kotlin = Python, the real night, the away rule
 python3 scripts/amazfit/amazfit.py dump          # plain GATT, read only
 python3 scripts/amazfit/amazfit.py probe         # the keyless first auth step
 PSHELL_AMAZFIT_FAKE=1 python3 scripts/amazfit/amazfit.py   # a made-up watch

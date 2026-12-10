@@ -1,5 +1,6 @@
-package dev.pshell.app.zepp
+package dev.pshell.zepp
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -17,9 +18,15 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 		const val DATA = "00000005-0000-3512-2118-0009af100700"
 		const val ENDPOINT = 0x004B
 		val TYPES = linkedMapOf(
-			"activity" to 0x01, "heart_manual" to 0x02, "pai" to 0x0D, "stress" to 0x13, "spo2" to 0x25,
+			"activity" to 0x01, "heart_manual" to 0x02, "pai" to 0x0D, "stress_manual" to 0x12, "stress" to 0x13, "spo2" to 0x25,
 			"temperature" to 0x2E, "breathing" to 0x38, "resting" to 0x3A, "heart_max" to 0x3D, "sleep" to 0x48, "hrv" to 0x49,
 		)
+
+		/** a sleep record: 594 bytes, at most 100 stages of 5 bytes from 0x56, the sums at 0x24A */
+		const val SLEEP_RECORD = 594
+		const val MAX_STAGES = 100
+		/** the longest a session may be (minutes) */
+		const val MAX_SPAN = 1200
 
 		fun timeBytes(epoch: Long): ByteArray {
 			val c = Calendar.getInstance().apply { timeInMillis = epoch * 1000 }
@@ -40,48 +47,90 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 
 		private fun o(vararg pairs: Pair<String, Any>) = JSONObject().apply { pairs.forEach { put(it.first, it.second) } }
 
+		/** → samples, each with "t" (epoch s); an unfinished sleep record comes as {"t", "incomplete": true}. */
 		fun parse(kind: String, start: Long, d: ByteArray): List<JSONObject> {
 			val b = ByteBuffer.wrap(d).order(ByteOrder.LITTLE_ENDIAN)
 			val u = { i: Int -> d[i].toInt() and 0xFF }
 			val out = ArrayList<JSONObject>()
 			when (kind) {
+				// 8 bytes a minute: kind, intensity, steps, heart rate, ?, sleep, deep, rem
 				"activity" -> for (i in 0 until d.size - 7 step 8) out.add(o("t" to start + i / 8 * 60, "k" to u(i), "i" to u(i + 1), "s" to u(i + 2), "h" to u(i + 3), "sl" to u(i + 5), "d" to u(i + 6), "r" to u(i + 7)))
-				"stress" -> for (i in d.indices) if (u(i) != 0xFF) out.add(o("t" to start + i * 60L, "v" to u(i)))
+				"stress" -> for (i in d.indices) if (u(i) != 0xFF && u(i) != 0) out.add(o("t" to start + i * 60L, "v" to u(i)))
+				"stress_manual" -> for (i in 0 until d.size - 4 step 5) {
+					val v = u(i + 4)
+					if (v != 0xFF && v != 0) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
+				}
 				"temperature" -> for (i in 0 until d.size - 7 step 8) {
 					val v = b.getShort(i + 2).toInt()
 					if (v in -999..5999 && v != 0) out.add(o("t" to start + i / 8 * 60, "v" to v / 100.0))
 				}
 				"spo2" -> if (d.isNotEmpty() && d[0].toInt() == 2) for (i in 1 until d.size - 64 step 65) {
 					val raw = d[i + 4].toInt()
-					out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to if (raw < 0) raw + 128 else raw))
+					val v = if (raw < 0) raw + 128 else raw
+					if (v in 70..100) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
 				}
-				"resting", "heart_manual", "heart_max", "hrv" -> for (i in 0 until d.size - 5 step 6) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to u(i + 5)))
-				"breathing" -> for (i in 0 until d.size - 7 step 8) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to u(i + 5)))
+				"resting", "heart_manual", "heart_max" -> for (i in 0 until d.size - 5 step 6) {
+					val v = u(i + 5)
+					if (v in 25..230) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
+				}
+				"hrv" -> for (i in 0 until d.size - 5 step 6) {
+					val v = u(i + 5)
+					if (v in 1..250) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
+				}
+				"breathing" -> for (i in 0 until d.size - 7 step 8) {
+					val v = u(i + 5)
+					if (v in 4..40) out.add(o("t" to (b.getInt(i).toLong() and 0xFFFFFFFFL), "v" to v))
+				}
 				"pai" -> for (i in 0 until d.size - 101 step 102) {
 					if (u(i) != 5) continue
-					out.add(o("t" to (b.getInt(i + 1).toLong() and 0xFFFFFFFFL), "low" to b.getFloat(i + 37), "mod" to b.getFloat(i + 41), "high" to b.getFloat(i + 45),
+					out.add(o("t" to (b.getInt(i + 1).toLong() and 0xFFFFFFFFL), "low" to round1(b.getFloat(i + 37)), "mod" to round1(b.getFloat(i + 41)), "high" to round1(b.getFloat(i + 45)),
 						"minLow" to b.getShort(i + 49).toInt(), "minMod" to b.getShort(i + 51).toInt(), "minHigh" to b.getShort(i + 53).toInt(),
-						"today" to b.getFloat(i + 55), "total" to b.getFloat(i + 59)))
+						"today" to round1(b.getFloat(i + 55)), "total" to round1(b.getFloat(i + 59))))
 				}
-				"sleep" -> for (i in 0 until d.size - 593 step 594) out.add(sleepSession(d.copyOfRange(i, i + 594)))
+				"sleep" -> for (i in 0 until d.size - (SLEEP_RECORD - 1) step SLEEP_RECORD) out.add(sleepSession(d.copyOfRange(i, i + SLEEP_RECORD)))
 			}
 			return out
 		}
 
+		private fun round1(f: Float) = Math.round(f.toDouble() * 10) / 10.0
+
+		private val STAGE = mapOf(4 to "light", 5 to "deep", 8 to "rem", 7 to "wake")
+
+		/**
+		 * One sleep record. The times are minutes from the midnight before the
+		 * one at offset 4. A session the watch has not finished yet has 0xFFFF as
+		 * its end (and no sums): read as is, it made a night of 65 536 minutes
+		 * (1092 h) dated 45 days ahead – it comes back as incomplete instead.
+		 */
 		fun sleepSession(s: ByteArray): JSONObject {
 			val b = ByteBuffer.wrap(s).order(ByteOrder.LITTLE_ENDIAN)
+			val t = b.getInt(0).toLong() and 0xFFFFFFFFL
 			val base = (b.getInt(4).toLong() and 0xFFFFFFFFL) - 86400
-			val stages = org.json.JSONArray()
-			for (n in 0 until (s[0x54].toInt() and 0xFF)) {
+			val startM = b.getShort(0x0A).toInt() and 0xFFFF
+			val endM = b.getShort(0x0C).toInt() and 0xFFFF
+			val span = endM + 1 - startM
+			if (startM == 0xFFFF || endM == 0xFFFF || span !in 1..MAX_SPAN) return o("t" to t, "incomplete" to true)
+			val stages = JSONArray()
+			val sums = hashMapOf("light" to 0, "deep" to 0, "rem" to 0, "wake" to 0)
+			for (n in 0 until minOf(MAX_STAGES, s[0x54].toInt() and 0xFF)) {
 				val a = b.getShort(0x56 + 5 * n).toInt() and 0xFFFF
 				val e = b.getShort(0x58 + 5 * n).toInt() and 0xFFFF
-				val kind = when (s[0x5A + 5 * n].toInt()) { 5 -> "deep"; 8 -> "rem"; 7 -> "wake"; else -> "light" }
-				stages.put(org.json.JSONArray().put(kind).put(base + a * 60).put(base + (e + 1) * 60))
+				if (a == 0xFFFF || e == 0xFFFF || e < a || a < startM - 5 || e > endM + 5) continue
+				val kind = STAGE[s[0x5A + 5 * n].toInt()] ?: "light"
+				stages.put(JSONArray().put(kind).put(base + a * 60).put(base + (e + 1) * 60))
+				sums[kind] = sums[kind]!! + e + 1 - a
 			}
-			return o("t" to (b.getInt(0).toLong() and 0xFFFFFFFFL), "bed" to base + (b.getShort(0x0A).toInt() and 0xFFFF) * 60,
-				"wake" to base + ((b.getShort(0x0C).toInt() and 0xFFFF) + 1) * 60, "avgHr" to (s[0x15].toInt() and 0xFF), "score" to (s[0x16].toInt() and 0xFF),
-				"stages" to stages, "rem" to (b.getShort(0x24A).toInt() and 0xFFFF), "light" to (b.getShort(0x24C).toInt() and 0xFFFF),
-				"deep" to (b.getShort(0x24E).toInt() and 0xFFFF), "awake" to (b.getShort(0x250).toInt() and 0xFFFF))
+			val rem = b.getShort(0x24A).toInt() and 0xFFFF
+			val light = b.getShort(0x24C).toInt() and 0xFFFF
+			val deep = b.getShort(0x24E).toInt() and 0xFFFF
+			val awake = b.getShort(0x250).toInt() and 0xFFFF
+			val summed = listOf(rem, light, deep, awake)
+			val fromRecord = summed.all { it <= span } && summed.sum() <= span + 5 && !(summed.all { it == 0 } && stages.length() > 0)
+			val score = (s[0x16].toInt() and 0xFF).takeIf { it <= 100 } ?: 0
+			val avgHr = (s[0x15].toInt() and 0xFF).takeIf { it in 30..200 } ?: 0
+			return o("t" to t, "bed" to base + startM * 60, "wake" to base + (endM + 1) * 60, "avgHr" to avgHr, "score" to score, "stages" to stages,
+				"rem" to if (fromRecord) rem else sums["rem"]!!, "light" to if (fromRecord) light else sums["light"]!!,
+				"deep" to if (fromRecord) deep else sums["deep"]!!, "awake" to if (fromRecord) awake else sums["wake"]!!)
 		}
 	}
 
@@ -102,6 +151,12 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 		val now = System.currentTimeMillis() / 1000
 		for (k in TYPES.keys) queue.add(k to (since[k] ?: (now - 30 * 86400)))
 		next()
+	}
+
+	/** Gives up on what is running (the link went). */
+	fun cancel() {
+		queue.clear()
+		current = null
 	}
 
 	private fun next() {
@@ -135,7 +190,7 @@ class Fetcher(private val send: (ByteArray) -> Unit, private val done: (String, 
 				val samples = if (c.ok && crcOk) parse(c.kind, c.start, data) else emptyList()
 				send(byteArrayOf(0x03, 0x09))
 				if (samples.isNotEmpty()) done(c.kind, samples)
-				val until = samples.maxOfOrNull { it.getLong("t") } ?: 0
+				val until = samples.filter { !it.optBoolean("incomplete") }.maxOfOrNull { it.getLong("t") } ?: 0
 				val n = (rounds[c.kind] ?: 0) + 1
 				rounds[c.kind] = n
 				if (samples.isNotEmpty() && until + 60 < System.currentTimeMillis() / 1000 - 120 && n < 10 && until > c.since) queue.addFirst(c.kind to until + 60)

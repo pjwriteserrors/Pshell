@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// core/lib/WatchAway.js (the PC's side of "notifications to the watch only
+// when away from both"), loaded as QML loads it: node scripts/amazfit/test_away.js
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "..", "core", "lib", "WatchAway.js"), "utf8").replace(/^\.pragma library/m, "");
+const away = {};
+vm.runInNewContext(source + "\nthis.out = { phoneState, decide, pcId, phoneId, remember, forget, keyOf };", away);
+const A = away.out;
+
+const now = 1796900000 * 1000;
+const t = now / 1000;
+let n = 0;
+function test(name, fn) { fn(); n += 1; console.log("ok", name); }
+
+test("at the PC nothing goes", () => {
+	assert.strictEqual(A.decide(false, {}, now), "at-pc");
+	assert.strictEqual(A.decide(false, { owner: false, inUse: false, at: t }, now), "at-pc");
+});
+test("away from the PC and the phone not heard of: it goes", () => {
+	assert.strictEqual(A.decide(true, {}, now), "deliver");
+	assert.strictEqual(A.decide(true, null, now), "deliver");
+});
+test("the phone in use: nothing goes", () => {
+	assert.strictEqual(A.decide(true, { owner: false, inUse: true, at: t - 30 }, now), "at-phone");
+});
+test("an old word of the phone counts for nothing", () => {
+	assert.strictEqual(A.decide(true, { owner: false, inUse: true, at: t - 601 }, now), "deliver");
+	assert.strictEqual(A.decide(true, { owner: true, inUse: true, at: t - 3600 }, now), "deliver");
+});
+test("the phone holds the link: the PC never sends", () => {
+	assert.strictEqual(A.decide(true, { owner: true, inUse: false, at: t - 10 }, now), "phone-owns");
+	assert.strictEqual(A.decide(false, { owner: true, inUse: true, at: t }, now), "phone-owns");
+});
+test("ids: PC below 2^30, phone from 2^30, stable", () => {
+	assert.ok(A.pcId(123) === 123 && A.pcId(-5) === 5 && A.pcId(2 ** 31 + 7) < 2 ** 30);
+	const id = A.phoneId("0|com.whatsapp|1|null|10123");
+	assert.ok(id >= 2 ** 30 && id < 2 ** 31);
+	assert.strictEqual(id, A.phoneId("0|com.whatsapp|1|null|10123"));
+	assert.notStrictEqual(id, A.phoneId("0|com.whatsapp|2|null|10123"));
+});
+test("one way per notification: unchanged not again, changed under the same id", () => {
+	let r = A.remember({}, "k1", "Anna\u0000Hi");
+	assert.ok(r.send);
+	const id = r.id;
+	r = A.remember(r.sent, "k1", "Anna\u0000Hi");
+	assert.ok(!r.send && r.id === id);
+	r = A.remember(r.sent, "k1", "Anna\u0000Hi again");
+	assert.ok(r.send && r.id === id);
+	assert.strictEqual(A.keyOf(r.sent, id), "k1");
+	const gone = A.forget(r.sent, "k1");
+	assert.strictEqual(gone.id, id);
+	assert.strictEqual(A.keyOf(gone.sent, id), "");
+	assert.strictEqual(A.forget(gone.sent, "k1").id, -1);
+});
+console.log(`${n} tests ok`);

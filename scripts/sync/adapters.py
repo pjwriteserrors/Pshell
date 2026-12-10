@@ -40,6 +40,10 @@ lost against pcore's (kept beside it, never dropped).
 - `FileLibraryShared`: the file manager's tags, favourites and collections
   (files.json, FileLibrary.qml), shared by the PCs and the Files app
   (docs/files-app.md); views, history and notes stay on the PC.
+- `Health`: water, breaks and screen of each day (breaks.json), the headache
+  log with strength, place and what was taken, and the watch's days and
+  nights (the phone daemon's watch-health.json), shared with the Health app
+  (docs/health-app.md).
 - `Looks`: each PC's look (scripts/look.py: wallpaper, palette, motion, style,
   icons, cursor, colours) as `look:<host>`, for the phone's System app; each
   PC writes only its own.
@@ -2108,6 +2112,225 @@ class Customers:
         return rid, fields
 
 
+def _sane_night(night, today):
+    """the phone daemon's rule (pshell_phone/health.py sane_night)"""
+    if not isinstance(night, dict) or not isinstance(night.get("date"), str):
+        return False
+    try:
+        total = float(night.get("total") or 0)
+        bed, wake = int(night.get("bed") or 0), int(night.get("wake") or 0)
+    except (TypeError, ValueError):
+        return False
+    if not 0 < total < 1440 or not 0 < wake - bed <= 24 * 3600:
+        return False
+    return night["date"] <= today and night["date"] == time.strftime("%Y-%m-%d", time.localtime(wake))
+
+
+def phone_health_add(days, nights):
+    """Hands days and nights to the phone daemon (`health add`), which keeps the
+    watch's history for >watch; quietly nothing when it does not run."""
+    import socket as _socket
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "pshell", "phone.sock")
+    try:
+        with _socket.socket(_socket.AF_UNIX) as sock:
+            sock.settimeout(5)
+            sock.connect(path)
+            handle = sock.makefile("rw")
+            handle.write(json.dumps({"type": "hello", "role": "cli"}) + "\n")
+            handle.write(json.dumps({"type": "call", "id": "h1", "topic": "health", "action": "add",
+                                     "args": {"days": days, "nights": nights}, "timeout": 10}) + "\n")
+            handle.flush()
+            for line in handle:
+                message = json.loads(line)
+                if message.get("type") == "result" and message.get("id") == "h1":
+                    return bool(message.get("ok"))
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+class Health:
+    """The collection `health` (docs/health-app.md), shared with the Health app:
+
+    - `day:<device>:<date>` {device, kind, date, ml, glasses, screen, breaks,
+      pressure?}: what Breaks.qml counted that day (breaks.json, 60 days);
+      the phone and the other PCs write their own, which stay as they are.
+    - `h:<at ms>` a headache {id, at, date, device, strength 0–5, where,
+      taken, ml, screen, sinceMove, hPa, change3h}: logged here or on the
+      phone, kept in breaks.json days[date].headaches (with the id).
+    - `wd:<date>`, `wn:<date>`: the watch's days and nights as the phone
+      daemon keeps them (phone/watch-health.json); whichever device fetched
+      them, the newer `at` wins, and what comes in goes to the daemon.
+    """
+
+    col = "health"
+    settle = 20
+    DAYS = 60
+    deletes = False   # a headache the shell lost in a race is put back, never deleted everywhere
+
+    def __init__(self, state, store, name=None, add=None):
+        self.breaks = os.path.join(state, "breaks.json")
+        self.watch = os.path.join(state, "phone", "watch-health.json")
+        self.paths = [state, os.path.join(state, "phone")]
+        self.watch_files = [self.breaks, self.watch]
+        self.store = store
+        self.name = name or host()
+        self.add = add or phone_health_add
+
+    @staticmethod
+    def load(path):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def number(value):
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+    def headache(self, entry, day):
+        at = int(self.number(entry.get("at")))
+        fields = {k: v for k, v in entry.items() if not str(k).startswith("_")}
+        fields.update({
+            "id": str(entry.get("id") or f"h:{at}"), "at": at, "date": str(entry.get("date") or day),
+            "device": str(entry.get("device") or self.name),
+            "strength": max(0, min(5, int(self.number(entry.get("strength"))))),
+            "where": [str(w) for w in entry.get("where") or [] if isinstance(w, str)],
+            "taken": [str(w) for w in entry.get("taken") or [] if isinstance(w, str)],
+        })
+        return fields
+
+    @staticmethod
+    def at_of(fields, night):
+        value = fields.get("at") if isinstance(fields, dict) else None
+        if not isinstance(value, (int, float)) and night and isinstance(fields, dict):
+            value = fields.get("wake")
+        return value if isinstance(value, (int, float)) else 0
+
+    def read(self):
+        data = self.load(self.breaks)
+        watch = self.load(self.watch)
+        if data is None or watch is None:
+            return None
+        seen = self.store.seen(self.col) if self.store else {}
+        found = {}
+        days = data.get("days") if isinstance(data.get("days"), dict) else {}
+        for day in sorted((k for k in days if re.match(r"^\d{4}-\d{2}-\d{2}$", str(k))), reverse=True):
+            entry = days[day] if isinstance(days[day], dict) else {}
+            if len([r for r in found if r.startswith("day:")]) < self.DAYS:
+                fields = {"device": self.name, "kind": "pc", "date": day, "ml": int(self.number(entry.get("ml"))),
+                          "glasses": int(self.number(entry.get("glasses"))), "screen": int(self.number(entry.get("screen"))),
+                          "breaks": int(self.number(entry.get("breaks")))}
+                if isinstance(entry.get("pressure"), dict):
+                    fields["pressure"] = {"mean": self.number(entry["pressure"].get("mean")), "swing": self.number(entry["pressure"].get("swing"))}
+                found[f"day:{self.name}:{day}"] = {"fields": fields, "text": None}
+            for headache in entry.get("headaches") or []:
+                if isinstance(headache, dict) and self.number(headache.get("at")):
+                    fields = self.headache(headache, day)
+                    found[fields["id"]] = {"fields": fields, "text": None}
+        lost = []
+        for rid, (fields, _) in seen.items():
+            if rid in found or rid.startswith(("wd:", "wn:")):
+                continue
+            clean = {k: v for k, v in fields.items() if not k.startswith("_")}
+            if rid.startswith("h:"):
+                lost.append(clean)
+            found[rid] = {"fields": clean, "text": None}
+        if lost:
+            # written here before and overwritten by the shell meanwhile: back in
+            self.put_headaches(data, lost, [])
+        today = time.strftime("%Y-%m-%d")
+        for kind, prefix, night in (("days", "wd:", False), ("nights", "wn:", True)):
+            items = watch.get(kind) if isinstance(watch.get(kind), dict) else {}
+            for key, item in items.items():
+                if not isinstance(item, dict) or str(key) > today or (night and not _sane_night(item, today)):
+                    continue
+                rid = prefix + str(key)
+                before = seen.get(rid)
+                if before is None or self.at_of(item, night) > self.at_of(before[0], night):
+                    found[rid] = {"fields": dict(item), "text": None}
+            for rid, (fields, _) in seen.items():
+                if rid.startswith(prefix) and rid not in found:
+                    found[rid] = {"fields": {k: v for k, v in fields.items() if not k.startswith("_")}, "text": None}
+        return found
+
+    def put_headaches(self, data, upserts, removed):
+        days = dict(data.get("days") or {})
+        changed = False
+        gone = set(removed)
+        for key in list(days):
+            entry = days[key]
+            if not isinstance(entry, dict):
+                continue
+            kept = [h for h in entry.get("headaches") or [] if not (isinstance(h, dict) and str(h.get("id") or f"h:{int(self.number(h.get('at')))}") in gone)]
+            if len(kept) != len(entry.get("headaches") or []):
+                days[key] = dict(entry, headaches=kept)
+                changed = True
+        for fields in upserts:
+            day = str(fields.get("date") or time.strftime("%Y-%m-%d", time.localtime(self.number(fields.get("at")) / 1000)))
+            entry = dict(days.get(day) or {"ml": 0, "glasses": 0, "screen": 0, "breaks": 0, "headaches": []})
+            listed = list(entry.get("headaches") or [])
+            index = next((i for i, h in enumerate(listed) if isinstance(h, dict)
+                          and str(h.get("id") or f"h:{int(self.number(h.get('at')))}") == fields["id"]), None)
+            if index is None:
+                listed.append(dict(fields))
+            elif {k: v for k, v in listed[index].items()} != dict(listed[index], **fields):
+                listed[index] = dict(listed[index], **fields)
+            else:
+                continue
+            days[day] = dict(entry, headaches=sorted(listed, key=lambda h: self.number(h.get("at")) if isinstance(h, dict) else 0))
+            changed = True
+        if changed:
+            JsonFile(self.breaks).put(dict(data, days=days))
+
+    def write(self, view, seen):
+        data = self.load(self.breaks)
+        if data is not None:
+            local = {}
+            for day, entry in (data.get("days") or {}).items():
+                for headache in (entry.get("headaches") or []) if isinstance(entry, dict) else []:
+                    if isinstance(headache, dict) and self.number(headache.get("at")):
+                        fields = self.headache(headache, day)
+                        local[fields["id"]] = fields
+            upserts, removed = [], []
+            for rid, item in view.items():
+                if not rid.startswith("h:"):
+                    continue
+                fields = {k: v for k, v in item["fields"].items() if not k.startswith("_")}
+                if item["fields"].get("_deleted"):
+                    removed.append(rid)
+                elif local.get(rid) != self.headache(dict(fields, id=rid), fields.get("date") or ""):
+                    upserts.append(self.headache(dict(fields, id=rid), fields.get("date") or ""))
+            removed += [rid for rid in seen if rid.startswith("h:") and rid not in view]
+            if upserts or removed:
+                self.put_headaches(data, upserts, removed)
+        watch = self.load(self.watch) or {}
+        today = time.strftime("%Y-%m-%d")
+        days, nights = [], []
+        for kind, prefix, night, out in (("days", "wd:", False, days), ("nights", "wn:", True, nights)):
+            local = watch.get(kind) if isinstance(watch.get(kind), dict) else {}
+            for rid, item in view.items():
+                if not rid.startswith(prefix) or item["fields"].get("_deleted"):
+                    continue
+                fields = {k: v for k, v in item["fields"].items() if not k.startswith("_")}
+                key = rid[len(prefix):]
+                if key > today or (night and not _sane_night(fields, today)) or fields.get("date") != key:
+                    continue
+                if key not in local or self.at_of(fields, night) > self.at_of(local[key], night):
+                    out.append(fields)
+        if days or nights:
+            self.add(days, nights)
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
+
 class FileLibraryShared:
     """The collection `files`: what the file manager (FileLibrary.qml,
     files.json) keeps about files and the Files app shares:
@@ -2261,5 +2484,6 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "customers": lambda: Customers(state),
         "files": lambda: FileLibraryShared(state, home),
         "looks": lambda: Looks(store),
+        "health": lambda: Health(state, store),
     }
     return [known[name]() for name in names if name in known]

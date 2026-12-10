@@ -40,9 +40,9 @@ import dev.pshell.app.ui.widgets.SectionLabel
 import dev.pshell.app.ui.widgets.Segmented
 import dev.pshell.app.ui.widgets.SoftButton
 import dev.pshell.app.ui.widgets.Toggle
-import dev.pshell.app.zepp.Alarm
-import dev.pshell.app.zepp.Catalog
-import dev.pshell.app.zepp.Entry
+import dev.pshell.zepp.Alarm
+import dev.pshell.zepp.Catalog
+import dev.pshell.zepp.Entry
 import dev.pshell.app.zepp.WatchLink
 
 // ── the Amazfit watch, straight from the phone ───────────────────────────────
@@ -89,6 +89,14 @@ private fun WatchScreen() {
 	}
 
 	Screen("Watch", subtitle = if (state.name.isNotEmpty()) state.name else "Zepp OS, without the PC") {
+		if (WatchLink.healthApp(context)) {
+			EmptyState("watch", "The Health app has the watch") {
+				PrimaryButton("Open Health", icon = "open_in_new") {
+					context.packageManager.getLaunchIntentForPackage(WatchLink.HEALTH_APP)?.let { context.startActivity(it) }
+				}
+			}
+			return@Screen
+		}
 		if (!allowed) {
 			EmptyState("bluetooth", "Bluetooth is not allowed", text = "The app needs to connect to the watch the phone is paired with.") {
 				PrimaryButton("Allow", icon = "bluetooth") { ask.launch(Manifest.permission.BLUETOOTH_CONNECT) }
@@ -186,6 +194,7 @@ private fun linkText(link: String, detail: String) = when (link) {
 	"wrongkey" -> "The watch refused the key"
 	"failed" -> "Failed: $detail"
 	"gone" -> "The watch went away"
+	"moved" -> "The Health app has the watch"
 	else -> ""
 }
 
@@ -227,7 +236,7 @@ private fun SettingLine(catalog: Catalog, group: String, e: Entry, names: Map<St
 			if (arg?.choices == "languages") {
 				ListRow(label, subtitle = catalog.languages.entries.firstOrNull { it.value == e.value }?.key ?: "${e.value}")
 				FlowRow(Modifier.padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-					for ((code, id) in catalog.languages) if (e.allowed == null || id in e.allowed) Chip(code.replace('_', '-'), active = id == e.value) { set(id) }
+					for ((code, id) in catalog.languages) if (e.allowed.let { it == null || id in it }) Chip(code.replace('_', '-'), active = id == e.value) { set(id) }
 				}
 			} else if (values.isNotEmpty()) {
 				Label(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))

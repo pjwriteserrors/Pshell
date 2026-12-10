@@ -1,5 +1,6 @@
 package dev.pshell.app.zepp
 
+import dev.pshell.zepp.*
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -51,8 +52,22 @@ object WatchLink {
 
 	fun store(context: Context): HealthStore = store ?: HealthStore(java.io.File(context.filesDir, "watch-health.json")).also { store = it }
 
+	/**
+	 * The Health app (dev.pshell.health) owns the watch link once it is
+	 * installed: one Bluetooth owner, one path for notifications
+	 * (docs/health-app.md). This app then leaves the watch alone.
+	 */
+	fun healthApp(context: Context): Boolean =
+		runCatching { context.packageManager.getPackageInfo(HEALTH_APP, 0) }.isSuccess
+
+	const val HEALTH_APP = "dev.pshell.health"
+
 	fun open(context: Context, address: String, key: ByteArray?, keep: Boolean = this.keep) {
 		shut()
+		if (healthApp(context)) {
+			state.value = state.value.copy(link = "moved")
+			return
+		}
 		this.keep = keep
 		val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
 		val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
@@ -68,6 +83,7 @@ object WatchLink {
 			return
 		}
 		if (keep && gatt != null) return
+		if (healthApp(context)) return
 		open(context, address, key, keep = true)
 	}
 

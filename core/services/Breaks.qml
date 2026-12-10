@@ -64,7 +64,8 @@ Singleton {
 	readonly property bool canUncount: root.lastSip !== null && root.lastSip.ml > 0
 	readonly property int glasses: root.todayEntry.glasses || 0
 	// day (yyyy-MM-dd) → { ml, glasses, screen, breaks, pressure: { mean, swing },
-	//   headaches: [ { at, ml, screen, sinceMove, hPa, change3h } ] }
+	//   headaches: [ { id, at, ml, screen, sinceMove, hPa, change3h, strength, where, taken } ] }
+	// (also written by the sync daemon, collection `health`: the Health app's headaches)
 	property var days: ({})
 	property string today: root.dayKey(new Date())
 
@@ -273,12 +274,20 @@ Singleton {
 		return `${(ml / 1000).toFixed(ml % 100 === 0 ? 1 : 2)} L`;
 	}
 
-	function logHeadache() {
+	function cleanList(list) {
+		return Array.isArray(list) ? list.map(item => String(item)).filter(item => item !== "") : [];
+	}
+
+	// opts (the Health app): { strength 1–5, where: [], taken: [] }; the snapshot is taken here either way
+	function logHeadache(opts) {
 		if (!Plugins.on("headache-log")) return;
+		const extra = opts || {};
 		const since = Math.round(root.sinceMove / 60);
 		const hPa = root.pressureNow ? root.pressureNow.hPa : null;
 		const change3h = hPa !== null ? Math.round(root.pressureChange3h * 10) / 10 : null;
-		root.change(entry => entry.headaches = entry.headaches.concat([{ at: Date.now(), ml: entry.ml, screen: entry.screen, sinceMove: since, hPa: hPa, change3h: change3h }]));
+		const at = Date.now();
+		const strength = Math.max(0, Math.min(5, Math.round(Number(extra.strength) || 0)));
+		root.change(entry => entry.headaches = entry.headaches.concat([{ id: `h:${at}`, at: at, ml: entry.ml, screen: entry.screen, sinceMove: since, hPa: hPa, change3h: change3h, strength: strength, where: root.cleanList(extra.where), taken: root.cleanList(extra.taken) }]));
 		const pressure = hPa !== null ? ` · ${change3h > 0 ? "+" : ""}${change3h.toFixed(1)} hPa in 3 h` : "";
 		Notifs.pushInternal("done", "Headache logged", `${root.formatLitres(root.waterMl)} · ${Format.duration(root.screenSeconds)} screen · ${since} min without a break${pressure}`, {
 			icon: "head_alert_outline",
@@ -288,6 +297,27 @@ Singleton {
 			].filter(action => (action.icon !== "cup_water" || Plugins.on("water")) && (action.icon !== "lock" || Plugins.on("lock-screen"))),
 			duration: 12000
 		});
+	}
+
+	// strength, where, taken of a logged headache, by its id (h:<at>)
+	function updateHeadache(id, fields) {
+		const days = Object.assign({}, root.days);
+		for (const key of Object.keys(days)) {
+			const list = days[key].headaches || [];
+			const index = list.findIndex(entry => (entry.id || `h:${entry.at}`) === String(id));
+			if (index < 0) continue;
+			const entry = Object.assign({}, list[index], { id: String(id) });
+			if (fields.strength !== undefined) entry.strength = Math.max(0, Math.min(5, Math.round(Number(fields.strength) || 0)));
+			if (fields.where !== undefined) entry.where = root.cleanList(fields.where);
+			if (fields.taken !== undefined) entry.taken = root.cleanList(fields.taken);
+			const copy = list.slice();
+			copy[index] = entry;
+			days[key] = Object.assign({}, days[key], { headaches: copy });
+			root.days = days;
+			saveDelay.restart();
+			return true;
+		}
+		return false;
 	}
 
 	function setEnabled(on) {
@@ -518,6 +548,10 @@ Singleton {
 		path: Paths.stateFile("breaks.json")
 		blockLoading: true
 		printErrors: false
+		// the sync daemon writes the Health app's headaches in; while a change of
+		// ours waits to be saved it wins, and the sync daemon puts its part back
+		watchChanges: true
+		onFileChanged: if (!saveDelay.running) reload()
 		onLoaded: {
 			try {
 				const data = JSON.parse(String(text() || "{}")) || {};

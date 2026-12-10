@@ -1,4 +1,4 @@
-package dev.pshell.app.zepp
+package dev.pshell.zepp
 
 import org.json.JSONArray
 import org.json.JSONObject
