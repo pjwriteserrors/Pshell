@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import dev.pshell.core.phone.PhoneMedia
 import dev.pshell.core.ui.Root
 import dev.pshell.core.ui.Shell
 
@@ -33,7 +34,8 @@ class MainActivity : FragmentActivity(), Shell {
 	private val scanner = registerForActivityResult(ScanContract()) { result ->
 		result.contents?.let { text -> scanned?.invoke(text) }
 	}
-	private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+	private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askForLink() }
+	private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 	private var picked: ((List<Uri>) -> Unit)? = null
 	private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
 		if (uris.isNotEmpty()) picked?.invoke(uris)
@@ -72,10 +74,19 @@ class MainActivity : FragmentActivity(), Shell {
 
 	private fun askForNotifications() {
 		val prefs = app.core.prefs
-		if (prefs.getBoolean("asked_notifications", false)) return
-		if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+		if (prefs.getBoolean("asked_notifications", false) || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return askForLink()
 		prefs.edit().putBoolean("asked_notifications", true).apply()
 		permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+	}
+
+	/** Once: what the PC link uses on the phone – calls, contacts, photos for the PC's file manager, headphones. */
+	private fun askForLink() {
+		val prefs = app.core.prefs
+		if (prefs.getBoolean("asked_link", false)) return
+		val wanted = (listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.BLUETOOTH_CONNECT) + PhoneMedia.permissions)
+			.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+		prefs.edit().putBoolean("asked_link", true).apply()
+		if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
 	}
 
 	override fun authenticate(title: String, done: (Boolean) -> Unit) {

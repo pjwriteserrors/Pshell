@@ -1077,16 +1077,36 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   on all its addresses at once, the first that opens wins, only its pinned certificate trusted (no name
   check), the app's presented; while the daemon refuses (it takes the app from core within a minute,
   `features/peers.py`) or the PC is off, again after 2 s doubling up to 60 s. `hello`, then `sub` to
-  `session`, `theme` and `plugins`; WebSocket pings every 30 s; calls answered by the PC with a timeout; a call
-  from the PC is answered `unknown-action`. Links are open while held – the app in front, a widget's or a
-  share's action – and close 20 s after the last lets go; no foreground service.
+  `session`, `theme`, `plugins`, `clipboard`, `media` and `sound`; WebSocket pings every 30 s; calls answered by
+  the PC with a timeout. Links are open while held – the foreground service `phone/LinkService` (always, while
+  the app knows PCs or has its device token; back after a reboot or an update, `BootReceiver`), the app in
+  front, a widget's or a share's action – and close 20 s after the last lets go.
+  - **The phone's side** (`phone/`, moved from the old app `dev.pshell.app`, docs/mobile.md): calls of the PC go
+    to handlers (`Links.handle`; they may wait and are cancelled by the PC's `cancel`; a `LinkError` keeps its
+    code, no handler is `unknown-action`), the phone's own topics are `Links.publish`ed (sent again on every
+    link) and its events `Links.emit`ted to every linked PC whose plugin is on. `phone.unlock prove/settle`
+    (key `pshell-unlock` in the Keystore, `UnlockActivity` with BiometricPrompt over the lock screen, a
+    full-screen notification for sudo, "PC locked" while the PC in front is; a PC that does not know the key
+    yet gets it with `unlock enroll` from the Unlock tile or that notification), `phone.ask` (buttons or one
+    reply field in the notification; a form of several fields only gets its buttons), `phone.find ring/stop`,
+    `phone.notifications` (NotificationListenerService `posted`/`removed`, `act`/`reply`/`dismiss`/`sync`;
+    needs the notification access), the PCs' `notifications` events as notifications with actions and reply,
+    `phone.telephony call` and `silence`, `phone.files browse/thumbs/upload` and `receive` into Downloads when
+    the Files app is not installed, the PC's clipboard into the phone's, `phone.handoff open` and the state
+    `phone.handoff` ("Continue on PC" share alias), `phone.status` (battery, charging, network), the PC's
+    player as a media session with remote volume (next to the Music app's own session), headphones that
+    follow the music, quick settings tiles Clipboard, Lock, Unlock, Play; "Send to PC" over marked text.
+  - While the old app is installed (`phone/Legacy`) the base app is a second device on the PCs: it answers
+    no call that is not addressed to it (the PC then asks the old app), emits and publishes nothing and shows
+    no media session, PC notification or PC clipboard; unlock (called by device), tiles and shares work. It
+    notices the old app's removal at once.
   - Clipboard `clipboard set {text}` (plugin `phone-clipboard`), Send `PUT /upload/<name>` into the PC's
     downloads (`phone-files`, system file picker), Find `session find` (`phone-find`) and `session pointer`,
     Lock `session lock` when `session.canLock`; an action whose plugin is off is disabled.
   - Widgets "Clipboard to PC" and "Send to PC" (1×1) open `ToPcActivity` (transparent): it reads the
     clipboard once it has the focus (Android lets only the focused app read it) or opens the file picker,
     hands it to the link and closes. Share target "Send to PC" (`ShareActivity`, ACTION_SEND/SEND_MULTIPLE):
-    text to the PC's clipboard, files to its downloads. Both go to the preferred PC: a linked one, the
+    a link opens on the PC (`handoff open`), text to its clipboard, files to its downloads. Both go to the preferred PC: a linked one, the
     most recently seen first.
   - Tests: `link/Peers`, `Protocol`, the palette (`LinkLogicTest`), and `LinkTest` against the real daemon
     (started like `scripts/phone/test_daemon.py`, the test certificate in its `devices.json`; skipped
@@ -1135,7 +1155,8 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   Files the other way: the base app now takes the PC's `phone.files receive {name, size, url}` on its
   link when the Files app is installed and hands it over as the broadcast `dev.pshell.files.RECEIVE`
   (`lib/link Receive`: pc, pcName, name, size, the `/blob/…`; only apps with the signature
-  permission send it); without the Files app it answers `unknown-action`, so the old app still takes it.
+  permission send it); without the Files app the base app fetches it into Downloads itself (`phone/Received`),
+  or – while the old app is installed – answers `unknown-action`, so the old app takes it.
 - **Feature apps built on it**: Calendar & Weather (`mobile/apps/calendar`, `dev.pshell.calendar`,
   `:apps:calendar`) – Baikal, Microsoft 365 through the PC's `calendar` topic, birthdays, reminders,
   parcels/watches/gift ideas, weather and six widgets, all through `CoreConnection` (no sign-in of its

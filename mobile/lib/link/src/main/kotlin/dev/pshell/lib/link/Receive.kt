@@ -4,8 +4,9 @@ package dev.pshell.lib.link
  * A file a PC sends to the phone (`phone.files receive`, the shell's "To
  * phone"): the base app takes the call on the PC's link and hands it to the
  * Files app (dev.pshell.files) as this broadcast, which fetches it through
- * [CoreConnection.stream]. Without the Files app the base app does not take
- * the call, so an older app on the phone still can.
+ * [CoreConnection.stream]. Without the Files app the base app fetches the
+ * file into Downloads itself (or, while the old app is installed, leaves it
+ * to that one).
  */
 object Receive {
 	const val PACKAGE = "dev.pshell.files"

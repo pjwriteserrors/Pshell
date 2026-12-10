@@ -1,0 +1,119 @@
+package dev.pshell.core.phone
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.IBinder
+import dev.pshell.core.App
+import dev.pshell.core.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the links to the PCs open for good – the PCs reach the phone at any
+ * time (unlock, questions, find, files) and hear its notifications and
+ * calls – and runs what works without the app open: the media controls,
+ * the phone's status, the PCs' notifications and clipboard, "PC locked".
+ * Runs while the app knows PCs or has its device token; a notification of
+ * the lowest importance says where it is linked.
+ */
+class LinkService : Service() {
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+	private lateinit var media: MediaControls
+	private lateinit var status: PhoneStatus
+	private var network: ConnectivityManager.NetworkCallback? = null
+	private var started = false
+
+	override fun onBind(intent: Intent?): IBinder? = null
+
+	override fun onCreate() {
+		super.onCreate()
+		val app = application as App
+		val manager = getSystemService(NotificationManager::class.java)
+		try {
+			startForeground(Channels.ID_LINK, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+		} catch (error: Exception) {
+			// started where Android does not allow it after all: the next start in front tries again
+			stopSelf()
+			return
+		}
+		started = true
+		app.links.hold()
+		scope.launch {
+			combine(app.links.views, app.links.peers) { views, peers ->
+				peers.firstOrNull { views[it.device]?.linked == true }?.name
+			}.distinctUntilChanged().collect { name -> manager.notify(Channels.ID_LINK, notification(name)) }
+		}
+		scope.launch {
+			app.links.peers.collect { if (it.isEmpty() && app.core.deviceToken == null) stopSelf() }
+		}
+		media = MediaControls(app, scope).also { it.start() }
+		status = PhoneStatus(app, scope).also { it.start() }
+		ClipboardSync.watch(app, scope)
+		PcNotifications.watch(app, scope)
+		Unlocks.watch(app, scope)
+		// a network that comes back: the PCs at once, not at the next retry
+		val connectivity = getSystemService(ConnectivityManager::class.java)
+		network = object : ConnectivityManager.NetworkCallback() {
+			override fun onAvailable(network: Network) = app.links.retryNow()
+		}.also { callback -> runCatching { connectivity.registerDefaultNetworkCallback(callback) } }
+		scope.launch { app.links.refresh() }
+		running = true
+	}
+
+	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+	override fun onDestroy() {
+		running = false
+		if (!started) return super.onDestroy()
+		network?.let { callback -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) } }
+		media.stop()
+		status.stop()
+		scope.cancel()
+		(application as App).links.release()
+		super.onDestroy()
+	}
+
+	private fun notification(pc: String?): Notification {
+		val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+		return Notification.Builder(this, Channels.LINK)
+			.setSmallIcon(dev.pshell.core.R.drawable.ic_stat)
+			.setContentTitle(if (pc != null) "Connected to $pc" else "Looking for the PC")
+			.setContentIntent(open)
+			.setOngoing(true)
+			.setShowWhen(false)
+			.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+			.build()
+	}
+
+	companion object {
+		@Volatile var running = false
+			private set
+
+		/** Starts it where Android allows (the app in front, a boot, an update); quietly not elsewhere. */
+		fun start(context: Context) {
+			val app = context.applicationContext as App
+			if (running || (app.links.peers.value.isEmpty() && app.core.deviceToken == null)) return
+			runCatching { context.startForegroundService(Intent(context, LinkService::class.java)) }
+		}
+	}
+}
+
+/** After a restart of the phone or an update of the app, the link comes back by itself. */
+class BootReceiver : BroadcastReceiver() {
+	override fun onReceive(context: Context, intent: Intent) {
+		if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) LinkService.start(context)
+	}
+}

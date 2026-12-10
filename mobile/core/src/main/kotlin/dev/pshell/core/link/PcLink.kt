@@ -46,8 +46,14 @@ class PcLink(
 	private val hello: String,
 	private val topics: List<String> = TOPICS,
 	private val changed: () -> Unit = {},
-	/** a call of the PC the app takes: its answer, null for one it does not know (answered unknown-action) */
-	private val calls: (PcLink, Protocol.Incoming.Call) -> JsonElement? = { _, _ -> null },
+	/**
+	 * a call of the PC the app takes: its answer, null for one it does not know (answered
+	 * unknown-action); a [LinkError] is answered with its code. It may wait (a fingerprint, a
+	 * question) until the PC cancels it.
+	 */
+	private val calls: suspend (PcLink, Protocol.Incoming.Call) -> JsonElement? = { _, _ -> null },
+	/** the phone's own topics, sent to the PC on every link (`phone.status`, `phone.handoff`) */
+	private val own: () -> Map<String, JsonElement> = { emptyMap() },
 ) {
 	@Volatile var peer: Peer = peer
 		private set
@@ -65,6 +71,8 @@ class PcLink(
 	private val states = ConcurrentHashMap<String, MutableStateFlow<JsonElement?>>()
 	private val pending = ConcurrentHashMap<String, CompletableDeferred<JsonElement?>>()
 	private val ids = AtomicInteger()
+	/** calls of the PC being answered, by their id, so a `cancel` stops one */
+	private val answering = ConcurrentHashMap<String, Job>()
 	private val kick = Channel<Unit>(Channel.CONFLATED)
 	private var loop: Job? = null
 	@Volatile private var session: Session? = null
@@ -164,6 +172,13 @@ class PcLink(
 		return true
 	}
 
+	/** A frame of the phone's own (a state, an event); false while not linked. */
+	fun send(text: String): Boolean {
+		val current = session ?: return false
+		current.send(text)
+		return true
+	}
+
 	/** A binary frame (the touchpad's, docs/mobile.md); false while not linked. */
 	fun sendBytes(frame: ByteArray): Boolean = session?.socket?.send(frame.toByteString()) ?: false
 
@@ -206,6 +221,8 @@ class PcLink(
 	}
 
 	private fun dropped() {
+		answering.values.forEach { it.cancel() }
+		answering.clear()
 		pending.values.forEach { it.completeExceptionally(LinkError("offline", "Connection lost")) }
 		pending.clear()
 		states.values.forEach { it.value = null }
@@ -229,6 +246,7 @@ class PcLink(
 			opened.send(Protocol.hello(hello, MODEL, SDK))
 			val all = (topics + wanted.of(SELF)).distinct()
 			if (all.isNotEmpty()) opened.send(Protocol.sub(all))
+			for ((topic, data) in own()) opened.send(Protocol.state(topic, data))
 			mutableAddress.value = opened.address
 			changed()
 			opened.closed.await()
@@ -288,12 +306,30 @@ class PcLink(
 					else answer.completeExceptionally(LinkError(message.code.ifEmpty { "failed" }, message.message))
 				}
 				is Protocol.Incoming.Event -> mutableEvents.tryEmit(message)
-				is Protocol.Incoming.Call -> {
-					val answer = runCatching { calls(this@PcLink, message) }.getOrNull()
-					send(if (answer != null) Protocol.ok(message.id, answer) else Protocol.unknownAction(message.id))
-				}
-				else -> Unit
+				is Protocol.Incoming.Call -> answer(message)
+				// the PC no longer waits for the answer
+				is Protocol.Incoming.Cancel -> answering.remove(message.id)?.cancel()
+				is Protocol.Incoming.Hello -> Unit
 			}
+		}
+
+		private fun answer(call: Protocol.Incoming.Call) {
+			val key = (call.id as? kotlinx.serialization.json.JsonPrimitive)?.content ?: call.id.toString()
+			val job = scope.launch {
+				val reply = try {
+					val data = calls(this@PcLink, call)
+					if (data != null) Protocol.ok(call.id, data) else Protocol.unknownAction(call.id)
+				} catch (error: kotlinx.coroutines.CancellationException) {
+					throw error
+				} catch (error: LinkError) {
+					Protocol.failed(call.id, error.code, error.message.orEmpty())
+				} catch (error: Exception) {
+					Protocol.failed(call.id, "failed", error.message.orEmpty())
+				}
+				send(reply)
+			}
+			answering[key] = job
+			job.invokeOnCompletion { answering.remove(key, job) }
 		}
 
 		override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

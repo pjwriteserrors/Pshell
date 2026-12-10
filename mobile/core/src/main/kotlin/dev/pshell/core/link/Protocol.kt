@@ -16,8 +16,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
  * The phone daemon's protocol (docs/mobile.md "Protocol"): JSON text frames
- * on one WebSocket. Only what the base app needs: hello, sub, unsub, call out;
- * hello, state, result, event, call and cancel in.
+ * on one WebSocket: hello, sub, unsub, call, result and the phone's own
+ * state and event out; hello, state, result, event, call and cancel in.
  */
 object Protocol {
 	const val VERSION = 1
@@ -50,10 +50,20 @@ object Protocol {
 	/** The answer to a call of the PC the app took (`phone.files receive`). */
 	fun ok(id: JsonElement, data: JsonElement = JsonObject(emptyMap())) = obj("type" to JsonPrimitive("result"), "id" to id, "ok" to JsonPrimitive(true), "data" to data)
 
-	/** The app publishes no topics: a call from the PC it does not take is answered at once, so nothing waits. */
-	fun unknownAction(id: JsonElement) = obj(
+	/** A call from the PC the app does not take is answered at once, so nothing waits (the PC asks the next app). */
+	fun unknownAction(id: JsonElement) = failed(id, "unknown-action", "")
+
+	fun failed(id: JsonElement, code: String, message: String) = obj(
 		"type" to JsonPrimitive("result"), "id" to id, "ok" to JsonPrimitive(false),
-		"error" to JsonObject(mapOf("code" to JsonPrimitive("unknown-action"), "message" to JsonPrimitive(""))),
+		"error" to JsonObject(mapOf("code" to JsonPrimitive(code), "message" to JsonPrimitive(message))),
+	)
+
+	/** A topic the phone owns (`phone.status`, `phone.handoff`), to every PC. */
+	fun state(topic: String, data: JsonElement) = obj("type" to JsonPrimitive("state"), "topic" to JsonPrimitive(topic), "data" to data)
+
+	/** Something that happened on the phone (`phone.notifications posted`, `phone.telephony call`). */
+	fun event(topic: String, name: String, data: JsonElement) = obj(
+		"type" to JsonPrimitive("event"), "topic" to JsonPrimitive(topic), "name" to JsonPrimitive(name), "data" to data,
 	)
 
 	fun decode(text: String): Incoming? {

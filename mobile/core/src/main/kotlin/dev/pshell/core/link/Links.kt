@@ -24,7 +24,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,8 +56,11 @@ data class LinkView(
  * The app's links to the member's PCs, paired through pshell-core (docs/core.md
  * "Peers"): the app tells core its link certificate, core lists the PCs with
  * theirs, and each PC's phone daemon takes the app in within a minute. Links
- * are open while somebody holds them – the app in front, a widget's or a
- * share's action – and close 20 s after the last lets go.
+ * are open while somebody holds them – the phone's link service (always, so
+ * the PCs reach the phone), the app in front, a widget's or a share's action –
+ * and close 20 s after the last lets go. The phone's side of the protocol:
+ * calls of the PC answered by [handle]rs, its own topics [publish]ed and its
+ * events [emit]ted to every PC.
  */
 class Links(private val app: App) {
 	val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -72,6 +78,22 @@ class Links(private val app: App) {
 
 	private var holds = 0
 	private var closing: Job? = null
+
+	/** "<topic>.<action>" → what answers that call of a PC (phone/) */
+	private val handlers = ConcurrentHashMap<String, suspend (PcLink, JsonObject) -> JsonElement?>()
+
+	/** the phone's own topics as last published */
+	private val own = ConcurrentHashMap<String, JsonElement>()
+
+	/** each PC's events, with the PC */
+	private val mutableEvents = MutableSharedFlow<Pair<PcLink, Protocol.Incoming.Event>>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+	val events: SharedFlow<Pair<PcLink, Protocol.Incoming.Event>> = mutableEvents
+
+	/** every link that just came up */
+	private val mutableConnects = MutableSharedFlow<PcLink>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+	val connects: SharedFlow<PcLink> = mutableConnects
+
+	private val watchers = ConcurrentHashMap<String, Job>()
 
 	init {
 		PcLink.MODEL = Build.MODEL
@@ -100,15 +122,38 @@ class Links(private val app: App) {
 		}
 	}
 
+	/** Something the PC may change: try every link at once. */
+	fun retryNow() = links.values.forEach(PcLink::retryNow)
+
+	/** Answers a PC's calls to "<topic>.<action>"; null from [handler] is `unknown-action`. */
+	fun handle(topic: String, action: String, handler: suspend (PcLink, JsonObject) -> JsonElement?) {
+		handlers["$topic.$action"] = handler
+	}
+
+	/** A topic the phone owns, to every PC now and on every link later. */
+	fun publish(topic: String, data: JsonElement) {
+		if (own.put(topic, data) == data) return
+		val frame = Protocol.state(topic, data)
+		links.values.forEach { it.send(frame) }
+	}
+
+	/** An event of the phone to every linked PC (whose [plugin] is not off). */
+	fun emit(topic: String, name: String, data: JsonObject, plugin: String? = null) {
+		val frame = Protocol.event(topic, name, data)
+		for (link in links.values) if (plugin == null || link.on(plugin) != false) link.send(frame)
+	}
+
 	/**
 	 * What a PC asks of the app: a file it sends (`phone.files receive`) goes
-	 * to the Files app, which fetches it ([Receive]). Without the Files app
-	 * nothing is taken, and the PC asks the next app on the phone.
+	 * to the Files app, which fetches it ([Receive]); everything else to its
+	 * [handle]r. Without the Files app the handler of `phone.files receive`
+	 * takes it, or nobody does and the PC asks the next app on the phone.
 	 */
-	private fun answer(link: PcLink, call: Protocol.Incoming.Call): JsonElement? {
-		if (call.topic != "phone.files" || call.action != "receive") return null
+	private suspend fun answer(link: PcLink, call: Protocol.Incoming.Call): JsonElement? {
+		val handler = handlers["${call.topic}.${call.action}"]
+		if (call.topic != "phone.files" || call.action != "receive") return handler?.invoke(link, call.args)
 		val path = Receive.blobOf(call.args["url"].str) ?: return null
-		if (!filesApp()) return null
+		if (!filesApp()) return handler?.invoke(link, call.args)
 		val intent = android.content.Intent(Receive.ACTION).setPackage(Receive.PACKAGE)
 			.putExtra(Receive.PC, link.id).putExtra(Receive.PC_NAME, link.peer.name)
 			.putExtra(Receive.NAME, Protocol.safeName(call.args["name"].str)).putExtra(Receive.SIZE, call.args["size"].long)
@@ -125,7 +170,13 @@ class Links(private val app: App) {
 	}
 
 	private fun linkFor(peer: Peer): PcLink = links.getOrPut(peer.device) {
-		PcLink(peer, identity, scope, Build.MODEL, changed = { changed() }, calls = ::answer).also { if (holds > 0) it.start() }
+		PcLink(peer, identity, scope, Build.MODEL, topics = PcLink.TOPICS + PHONE_TOPICS, changed = { changed() }, calls = ::answer, own = { own }).also { link ->
+			watchers[peer.device] = scope.launch {
+				launch { link.events.collect { mutableEvents.emit(link to it) } }
+				link.address.collect { if (it != null) mutableConnects.emit(link) }
+			}
+			if (holds > 0) link.start()
+		}
 	}
 
 	// ── core ───────────────────────────────────────────────────────────────
@@ -157,7 +208,10 @@ class Links(private val app: App) {
 		peers.value = list
 		prefs.edit().putString("peers", Peers.save(list)).apply()
 		val ids = list.map { it.device }.toSet()
-		for ((id, link) in links) if (id !in ids) links.remove(id)?.stop()
+		for ((id, link) in links) if (id !in ids) {
+			links.remove(id)?.stop()
+			watchers.remove(id)?.cancel()
+		}
 		for (peer in list) links[peer.device]?.update(peer) ?: linkFor(peer)
 		changed()
 	}
@@ -229,10 +283,11 @@ class Links(private val app: App) {
 		}
 	}
 
-	private fun describe(error: Throwable): String = when {
+	fun describe(error: Throwable): String = when {
 		error is LinkError && error.code == "offline" -> "Not connected"
 		error is LinkError && error.code == "timeout" -> "The PC did not answer"
 		error is LinkError && error.code == "plugin-off" -> "Off on the PC"
+		error is LinkError && error.code == "unknown-action" -> "The PC does not know that yet"
 		else -> error.message ?: "Failed"
 	}
 
@@ -288,6 +343,14 @@ class Links(private val app: App) {
 		}
 	}
 
+	/** A shared link: opens on the preferred PC (`handoff open`). */
+	fun openOnPreferred(url: String) = scope.launch {
+		held {
+			val target = target() ?: return@held app.say("No PC reachable")
+			attempt(target, "Opening on ${target.peer.name}") { it.call("handoff", "open", JsonObject(mapOf("url" to JsonPrimitive(url)))) }
+		}
+	}
+
 	private class Opened(val name: String, val size: Long, val type: String, val descriptor: ParcelFileDescriptor) {
 		fun body() = object : RequestBody() {
 			override fun contentType() = type.toMediaTypeOrNull()
@@ -316,5 +379,10 @@ class Links(private val app: App) {
 		val descriptor = runCatching { resolver.openFileDescriptor(uri, "r") }.getOrNull() ?: return null
 		if (size < 0) size = descriptor.statSize
 		return Opened(name, size, type, descriptor)
+	}
+
+	companion object {
+		/** what the phone's own services follow on every PC besides [PcLink.TOPICS] (clipboard, media controls) */
+		val PHONE_TOPICS = listOf("clipboard", "media", "sound")
 	}
 }

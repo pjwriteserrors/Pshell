@@ -13,6 +13,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dev.pshell.core.crypto.Words
 import dev.pshell.core.link.Links
+import dev.pshell.core.phone.LinkService
+import dev.pshell.core.phone.Phone
+import kotlinx.coroutines.launch
 import dev.pshell.lib.core.Core
 import dev.pshell.lib.ui.Icons
 import dev.pshell.lib.ui.Palette
@@ -40,6 +43,10 @@ class App : Application() {
 		store = Store(this, core)
 		links = Links(this)
 		links.savedPalette()?.let { palette.value = it }
+		// the phone's side of the link, and the service that keeps it open
+		Phone.install(this)
+		LinkService.start(this)
+		links.scope.launch { links.peers.collect { if (it.isNotEmpty()) LinkService.start(this@App) } }
 		getSystemService(NotificationManager::class.java).createNotificationChannel(
 			NotificationChannel(CHANNEL_VAULT, "Vault", NotificationManager.IMPORTANCE_HIGH),
 		)
@@ -51,6 +58,7 @@ class App : Application() {
 				foreground.value = true
 				store.startEvents()
 				links.hold()
+				LinkService.start(this@App)
 			}
 
 			override fun onStop(owner: LifecycleOwner) {

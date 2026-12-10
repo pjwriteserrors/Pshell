@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.IntentCompat
+import dev.pshell.core.phone.Handoff
 
 /**
  * The 1×1 widgets' actions, without a screen of their own: "Clipboard to PC"
@@ -51,21 +52,36 @@ open class ToPcActivity : ComponentActivity() {
 	}
 }
 
-/** "Send to PC" in the share sheet: text to the PC's clipboard, files into its downloads folder. */
+/**
+ * "Send to PC" in the share sheet: a link opens on the PC, text goes to its
+ * clipboard, files into its downloads folder. Also "Send to PC" over marked
+ * text (PROCESS_TEXT, alias ProcessSend) and "Continue on PC" (alias
+ * ContinueOnPc): the page does not open, it waits on the PCs (Handoff.park).
+ */
 class ShareActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val app = application as App
 		val intent = intent
 		if (savedInstanceState == null && intent != null) {
+			if (intent.component?.className?.endsWith(".ContinueOnPc") == true) {
+				val page = Handoff.page(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(), intent.getStringExtra(Intent.EXTRA_SUBJECT))
+				if (page == null) app.say("No link") else {
+					Handoff.park(app, page)
+					app.say("Waits on the PC")
+				}
+				return finish()
+			}
 			val uris: List<Uri> = when (intent.action) {
 				Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
 				Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
 				else -> emptyList()
 			}
-			val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+			val text = (intent.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))?.toString()?.trim().orEmpty()
+			val link = if (intent.action == Intent.ACTION_SEND) Regex("""https?://\S+""").find(text)?.value else null
 			when {
 				uris.isNotEmpty() -> app.links.send(null, uris)
+				link != null -> app.links.openOnPreferred(link)
 				text.isNotEmpty() -> app.links.clipboardToPreferred(text)
 			}
 		}

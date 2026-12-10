@@ -1087,8 +1087,17 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
    `:lib:ui`, `:lib:core`, `:lib:link` und der Bound Service (`CoreService`,
    Client `CoreConnection`: Konto, Adresse, Geräte-Token, Palette, PCs,
    Link-Aufrufe und -Topics) erledigt 2026-12-08 (docs/core.md › App);
-   offen: Benachrichtigungen, `:lib:sync`, `:lib:vault`, Glance-Bausteine in
-   `:lib:ui`, `Format` (Texte) liegt noch in der Basis-App.
+   PC-Verbindung der alten App vollständig umgezogen 2026-12-10 (`mobile/core`
+   `phone/`, docs/core.md › App): Dienst im Vordergrund (Link immer offen,
+   nach Neustart zurück), Entsperren/sudo per Fingerabdruck, Fragen, Finden,
+   Benachrichtigungen beider Richtungen, Anrufe, Handy-Dateien für den PC,
+   Zwischenablage PC → Handy, Handoff und „Weiter am PC“, Status, Medien-
+   steuerung, Kopfhörer, Kacheln; solange `dev.pshell.app` installiert ist,
+   bleibt die Basis-App dabei still (danach deinstallieren). Offen: Bildschirme
+   (UI-Entwurf nötig) für stummgeschaltete Apps, Zwischenablage-Verlauf,
+   Formulare mit mehreren Feldern, Berechtigungen/Benachrichtigungszugriff;
+   `:lib:sync`, `:lib:vault`, Glance-Bausteine in `:lib:ui`, `Format` (Texte)
+   liegt noch in der Basis-App.
 3. **Kalender & Wetter** mit Paketen (Daten liegen schon auf pcore) –
    nativ und Web. Entwurf: `docs/mockups/calendar-app.html`.
    Native App `:apps:calendar` (`dev.pshell.calendar`) nach dem Entwurf

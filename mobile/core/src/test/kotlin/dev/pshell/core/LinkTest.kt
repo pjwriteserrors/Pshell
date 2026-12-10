@@ -57,7 +57,7 @@ class LinkTest {
 		port = ServerSocket(0).use { it.localPort }
 		val state = File(tmp, "state/pshell").apply { mkdirs() }
 		// clipboard off: the daemon would set this machine's real clipboard; no watch on Bluetooth
-		File(state, "plugins.json").writeText("""{"watch": false, "phone": true, "phone-files": true, "phone-clipboard": false}""")
+		File(state, "plugins.json").writeText("""{"watch": false, "phone": true, "phone-files": true, "phone-clipboard": false, "phone-find": true, "phone-status": true, "phone-telephony": true}""")
 		File(state, "phone").mkdirs()
 		val now = System.currentTimeMillis() / 1000
 		File(state, "phone/devices.json").writeText(JsonArray(listOf(JsonObject(mapOf(
@@ -139,6 +139,89 @@ class LinkTest {
 		val arrived = File(tmp, "downloads/$name")
 		assertEquals(name, answer["name"].str)
 		assertEquals("hello pc", arrived.readText())
+	}
+
+	/** A line-per-message client on the daemon's unix socket, like the shell or phonectl. */
+	private class Local(socket: File, role: String) : AutoCloseable {
+		private val channel = java.nio.channels.SocketChannel.open(java.net.UnixDomainSocketAddress.of(socket.toPath()))
+		private val writer = java.nio.channels.Channels.newWriter(channel, "UTF-8")
+		private val lines = java.util.concurrent.LinkedBlockingQueue<String>()
+
+		init {
+			val reader = java.nio.channels.Channels.newReader(channel, "UTF-8").buffered()
+			Thread { runCatching { while (true) lines.put(reader.readLine() ?: break) } }.apply { isDaemon = true }.start()
+			send("""{"type":"hello","role":"$role"}""")
+		}
+
+		fun send(line: String) {
+			writer.write(line + "\n")
+			writer.flush()
+		}
+
+		/** The next message [match] accepts within 10 s; the others are skipped. */
+		fun next(match: (JsonObject) -> Boolean): JsonObject {
+			val deadline = System.currentTimeMillis() + 10_000
+			while (true) {
+				val left = deadline - System.currentTimeMillis()
+				val line = (if (left > 0) lines.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) else null) ?: throw AssertionError("no such message in time")
+				val message = dev.pshell.lib.core.parseJson(line) as? JsonObject ?: continue
+				if (match(message)) return message
+			}
+		}
+
+		override fun close() = channel.close()
+	}
+
+	@Test
+	fun answersCallsPublishesAndEmits() = runBlocking {
+		val cancelled = kotlinx.coroutines.CompletableDeferred<Boolean>()
+		val link = PcLink(pc(), identity, scope, "netcore test", listOf("plugins"), calls = { _, call ->
+			when ("${call.topic}.${call.action}") {
+				"phone.ask.ask" -> JsonObject(mapOf("action" to JsonPrimitive("yes"), "title" to call.args["title"]!!))
+				"phone.find.ring" -> try {
+					kotlinx.coroutines.awaitCancellation()
+				} finally {
+					cancelled.complete(true)
+				}
+				"phone.find.stop" -> throw LinkError("not-ringing", "Nothing rings")
+				else -> null
+			}
+		}, own = { mapOf("phone.status" to JsonObject(mapOf("battery" to JsonPrimitive(42)))) }).also { links.add(it) }
+		link.start()
+		assertTrue("linked", link.awaitLinked(15_000))
+		val socket = File(tmp, "run/pshell/phone.sock")
+		Local(socket, "cli").use { cli ->
+			// the phone's own topic, sent on linking
+			cli.send("""{"type":"sub","topics":["phone.status"]}""")
+			val status = cli.next { it["type"].str == "state" && it["topic"].str == "phone.status" }
+			assertEquals("42", status["data"]["battery"].str)
+
+			// a call answered by the app
+			cli.send("""{"type":"call","id":"q1","topic":"phone.ask","action":"ask","args":{"title":"Go?"}}""")
+			val asked = cli.next { it["type"].str == "result" && it["id"].str == "q1" }
+			assertEquals("true", asked["ok"].str)
+			assertEquals("yes", asked["data"]["action"].str)
+			assertEquals("Go?", asked["data"]["title"].str)
+
+			// a LinkError keeps its code; a call the app does not know is unknown-action
+			cli.send("""{"type":"call","id":"q2","topic":"phone.find","action":"stop","args":{}}""")
+			assertEquals("not-ringing", cli.next { it["id"].str == "q2" }["error"]["code"].str)
+			cli.send("""{"type":"call","id":"q3","topic":"phone.notifications","action":"sync","args":{}}""")
+			assertEquals("unknown-action", cli.next { it["id"].str == "q3" }["error"]["code"].str)
+
+			// one that waits: the PC gives up, cancels, and the app stops answering it
+			cli.send("""{"type":"call","id":"q4","topic":"phone.find","action":"ring","args":{},"timeout":1}""")
+			assertEquals("timeout", cli.next { it["id"].str == "q4" }["error"]["code"].str)
+			assertTrue(withTimeout(5_000) { cancelled.await() })
+		}
+		// an event of the phone reaches the shell
+		Local(socket, "shell").use { shell ->
+			Thread.sleep(300)
+			assertTrue(link.send(dev.pshell.core.link.Protocol.event("phone.telephony", "call", JsonObject(mapOf("state" to JsonPrimitive("ringing"))))))
+			val event = shell.next { it["type"].str == "event" && it["topic"].str == "phone.telephony" }
+			assertEquals("ringing", event["data"]["state"].str)
+			assertEquals(identity.fingerprint, event["device"].str)
+		}
 	}
 
 	@Test
