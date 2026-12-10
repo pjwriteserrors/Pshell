@@ -246,7 +246,9 @@ async def list_sessions(request):
     a = request.app["auth"]
     if who.kind == "device" and not who.admin:
         return {"sessions": []}
-    rows = a.sessions(None if who.admin else who.name)
+    # own sessions only (an admin device: its member's); others' through /api/admin/users/<name>/sessions
+    from .access import member
+    rows = a.sessions(member(a, who) or who.name)
     for row in rows:
         row["current"] = row["id"] == who.session
     return {"sessions": rows}

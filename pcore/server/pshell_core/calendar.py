@@ -332,20 +332,12 @@ def signed_in(request):
 
 def member_of(request, who):
     """The core user behind a caller: the user; for a device its owner, else the
-    user named in who added it, else the only admin there is."""
-    if who.kind == "user":
-        return who.id
-    a = request.app["auth"]
-    row = a.db.one("SELECT by, owner FROM devices WHERE id=?", who.id) or {}
-    if row.get("owner") and a.user(row["owner"]):
-        return row["owner"]
-    by = re.sub(r"\s+via\s+\S+$", "", str(row.get("by") or "")).strip()
-    if by and a.user(by):
-        return by
-    admins = [user["name"] for user in a.users() if user["role"] == "admin"]
-    if len(admins) == 1:
-        return admins[0]
-    raise Refused(403, "This device belongs to no member (set its owner in the portal)", "no_member")
+    user named in who added it, else the only admin there is (access.member)."""
+    from .access import member
+    found = member(request.app["auth"], who)
+    if not found:
+        raise Refused(403, "This device belongs to no member (set its owner in the portal)", "no_member")
+    return found
 
 
 def dav_url(request):
@@ -414,6 +406,8 @@ async def get_backup(request):
     path = request.app["baikal"].backups / name
     if not path.is_file():
         raise Refused(404, "No such backup", "missing")
+    # every member's calendars are in it: an admin read
+    request.app["log"].add("admin_read", request["who"].label, request.remote or "", {"area": "calendar_backup", "name": name})
     return web.FileResponse(path, headers={"Content-Type": "application/vnd.sqlite3"})
 
 

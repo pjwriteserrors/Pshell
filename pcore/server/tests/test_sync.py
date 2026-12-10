@@ -244,7 +244,7 @@ async def http():
         await peers_http(core, lu, anna, phone, phone_id, pc, pc_id)
         # a member makes a device of their own (the base app), owned by them
         status, made = await anna.post("/api/devices/self", {"name": "anna phone", "kind": "phone"})
-        assert status == 200 and made["device"]["owner"] == "anna" and made["device"]["scopes"] == {"core": ["read"]}, made
+        assert status == 200 and made["device"]["owner"] == "anna" and made["device"]["scopes"] == {"core": ["read", "home"]}, made
         own = Client(core.base)
         own.headers = {"Authorization": f"Bearer {made['token']}", "X-Pshell": "1"}
         assert (await own.get("/api/devices"))[0] == 200

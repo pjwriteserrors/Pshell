@@ -20,6 +20,7 @@ import os
 import secrets
 import time
 
+from . import access
 from .auth import Refused, need
 from .events import member
 from .services import body
@@ -246,8 +247,10 @@ def need_member(request):
 
 
 async def list_canvas(request):
-    need(request, "read")
-    return {"devices": canvas_of(request).devices(), "scenes": canvas_of(request).scenes_of(member(request))}
+    who = need(request, "read")
+    seen = access.visible(request.app["auth"], who)
+    return {"devices": [dict(d, access=seen[d["id"]]) for d in canvas_of(request).devices() if d["id"] in seen],
+            "scenes": canvas_of(request).scenes_of(member(request))}
 
 
 async def report(request):
@@ -268,7 +271,7 @@ async def put_history(request):
 
 
 async def get_snapshot(request):
-    need(request, "read")
+    access.need_device(request, request.match_info["id"], "view")
     snap = canvas_of(request).snapshot(request.match_info["id"], request.match_info["snap"])
     if not snap:
         raise Refused(404, "No such snapshot", "missing")
@@ -276,7 +279,7 @@ async def get_snapshot(request):
 
 
 async def command(request):
-    who = need(request, "read")
+    who = access.need_device(request, request.match_info["id"], "control")
     data = await body(request)
     action = str(data.get("action") or "")
     if action not in ACTIONS:

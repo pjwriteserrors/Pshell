@@ -7,7 +7,7 @@ import json
 
 from aiohttp import web, WSMsgType
 
-from common import Client, Core, free_port, run, wait_for
+from common import device_client, Client, Core, free_port, run, wait_for
 from pshell_core import smarthome, wled
 
 EFFECTS = ["Solid", "Blink", "Breathe", "Wipe", "Percent", "Scanner", "Palette", "Rainbow"]
@@ -161,7 +161,8 @@ async def main():
     assert status == 200 and len(data["leds"]) == 60 and data["leds"][0] == "FF0000", data
 
     # control, passed on and pushed back over the WebSocket
-    status, data = await ev.post(f"/api/smarthome/nodes/{nid}/wled/state", {"bri": 10})
+    ro = await device_client(core, lu)
+    status, data = await ro.post(f"/api/smarthome/nodes/{nid}/wled/state", {"bri": 10})  # members steer the smart home; a read-only token does not
     assert status == 403
     status, data = await lu.post(f"/api/smarthome/nodes/{nid}/wled/state", {"bri": 42, "seg": [{"id": 0, "fx": 2, "evil": 1}], "nope": 1})
     assert status == 200, data

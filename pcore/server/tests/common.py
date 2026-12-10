@@ -230,6 +230,16 @@ class Client:
         await self.session.close()
 
 
+async def device_client(core, admin, scopes=None, name="read-only"):
+    """A client with a fresh device token (core `read` only by default): what a
+    smart home control still refuses, now that every member may steer it."""
+    status, made = await admin.post("/api/devices", {"name": name, "kind": "other", "scopes": scopes or {"core": ["read"]}})
+    assert status == 200, made
+    client = Client(core.base, csrf=False)
+    client.headers = {"Authorization": f"Bearer {made['token']}"}
+    return client
+
+
 async def wait_for(check, seconds=5.0, step=0.05):
     for _ in range(int(seconds / step)):
         result = check()

@@ -248,11 +248,14 @@ class Activity:
                 pc["lighting"] = {"mode": mode, "at": now}
         return ended
 
-    def current(self, now=None):
-        """{series, game, print: the newest of any PC (with `pc`) or null, lighting: {pc: mode}}"""
+    def current(self, now=None, only=None):
+        """{series, game, print: the newest of any PC (with `pc`) or null, lighting: {pc: mode}};
+        with `only` (a set of keys) just those PCs' (what plays is the member's own)."""
         now = now or time.time()
         out = {part: None for part in PARTS}
         for who, pc in self.pcs.items():
+            if only is not None and who not in only:
+                continue
             for part in PARTS:
                 item = pc.get(part)
                 if item and item["until"] < now:
@@ -688,8 +691,14 @@ async def post_activity(request):
 
 
 async def get_activity(request):
-    need(request, "read")
-    return request.app["scenes"].activity.current()
+    """What the caller's own PCs (and own posts) play; the lighting modes of all (household)."""
+    who = need(request, "read")
+    from . import access
+    a = request.app["auth"]
+    name = access.member(a, who)
+    only = set(access.visible_for(a, name, access.self_of(who))) | ({f"user:{name}"} if name else set())
+    scenes = request.app["scenes"].activity
+    return dict(scenes.current(only=only), lighting=scenes.current()["lighting"])
 
 
 def routes(app):

@@ -59,13 +59,15 @@ async def sign_in_and_sessions(core):
     anna = Client(core.base)
     assert (await anna.login("anna", "anna password"))[0] == 200
     status, me = await anna.get("/api/auth/me")
-    assert me["core_caps"] == ["read"] and me["role"] == "user"
+    assert me["core_caps"] == ["read", "home"] and me["role"] == "user"
     assert (await anna.post("/api/users", {"name": "x", "password": "12345678"}))[0] == 403
     assert (await anna.call("PATCH", "/api/settings", {"tight_mb": 1000}))[0] == 403
     status, data = await anna.get("/api/sessions")
     assert len(data["sessions"]) == 1 and data["sessions"][0]["current"]
     status, data = await lu.get("/api/sessions")
-    assert len(data["sessions"]) == 2                                # admin sees all
+    assert len(data["sessions"]) == 1                                # own only, the admin's too
+    status, data = await lu.get("/api/admin/users/anna/sessions")    # others': the admin view
+    assert len(data["sessions"]) == 1 and data["sessions"][0]["user"] == "anna"
 
     # own password; other sessions end
     anna2 = Client(core.base)
@@ -80,8 +82,8 @@ async def sign_in_and_sessions(core):
 
     # an admin ends a session; logout (POST) ends one
     await anna2.login("anna", "anna password 2")
-    sessions = (await lu.get("/api/sessions"))[1]["sessions"]
-    target = next(row for row in sessions if row["user"] == "anna" and row["ip"] and not row["current"])
+    sessions = (await lu.get("/api/admin/users/anna/sessions"))[1]["sessions"]
+    target = next(row for row in sessions if row["user"] == "anna" and row["ip"])
     assert (await anna.call("DELETE", f"/api/sessions/{stored}"))[0] == 404     # not hers
     assert (await lu.call("DELETE", f"/api/sessions/{target['id']}"))[0] == 200
     assert sum([(await anna.get("/api/auth/me"))[0] == 401, (await anna2.get("/api/auth/me"))[0] == 401]) == 1
@@ -387,9 +389,11 @@ async def events(core, lu):
             assert message["action"] == "added" and message["device"]["name"] == "evented" and message["at"]
             assert "token" not in json.dumps(message)
             fresh = Client(core.base)
-            await fresh.login("anna", "anna password 2")
+            await fresh.login("anna", "anna password 2")       # anna's sign-in is hers: lu's relay does not hear it
+            await fresh.login("lu", "lu password 1")
             message = await until("login")
-            assert message["who"] == "anna" and message["ip"] == "127.0.0.1" and message["address"] == "127.0.0.1"
+            assert message["who"] == "lu" and message["ip"] == "127.0.0.1" and message["address"] == "127.0.0.1"
+            assert not [m for m in got if m["type"] == "login" and m["who"] == "anna"]
             assert message["new"] is False                                  # 127.0.0.1 was seen before
             for _ in range(4):
                 await fresh.login("anna", "wrong")

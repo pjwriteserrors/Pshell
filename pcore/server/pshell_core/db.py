@@ -1,5 +1,5 @@
 """One sqlite file for what core remembers: users, sessions, devices, the
-security log, revocations, the health samples, the reminders and reading
+security log, revocations, the device grants, the health samples, the reminders and reading
 (browse).
 
 Everything runs on the loop except password hashing, so one connection
@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, owner TEXT, state TEX
 CREATE INDEX IF NOT EXISTS reminders_owner ON reminders(owner, state);
 CREATE INDEX IF NOT EXISTS reminders_state ON reminders(state);
 CREATE TABLE IF NOT EXISTS reminder_levels (user TEXT, source TEXT, level TEXT, PRIMARY KEY (user, source));
+CREATE TABLE IF NOT EXISTS grants (device_id TEXT, user TEXT, level TEXT, by TEXT, created REAL,
+    PRIMARY KEY (device_id, user));
+CREATE INDEX IF NOT EXISTS grants_user ON grants(user);
 CREATE TABLE IF NOT EXISTS browse (owner TEXT, kind TEXT, id TEXT, page TEXT, data TEXT, updated REAL,
     PRIMARY KEY (owner, kind, id));
 CREATE INDEX IF NOT EXISTS browse_page ON browse(owner, kind, page);

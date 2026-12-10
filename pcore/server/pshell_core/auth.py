@@ -25,7 +25,7 @@ from aiohttp import web
 COOKIE = "pshell_session"
 KINDS = ("pc", "laptop", "phone", "other")
 ROLES = ("admin", "user")
-CORE_CAPS = ("read", "home", "admin")  # home: steer the smart home (lights, plugs, devices, scenes)
+CORE_CAPS = ("read", "home", "admin")  # home: steer the smart home (lights, devices, scenes; plugs only for admins)
 FAILS = 5
 FAIL_WINDOW = 600
 LOCK = 900
@@ -233,6 +233,7 @@ class Auth:
             self.end_session(row["id"])
         self.db.run("DELETE FROM users WHERE name=?", name)
         self.db.run("DELETE FROM addresses WHERE user=?", name)
+        self.db.run("DELETE FROM grants WHERE user=?", name)
         self.basic_cache.clear()
         self.revoke("id", name)
 
@@ -243,7 +244,8 @@ class Auth:
         return ok and user is not None
 
     def user_who(self, row, session=None):
-        caps = ["read", "admin"] if row["role"] == "admin" else ["read"]
+        # the smart home is the household's: every member steers it (plugs stay an admin's, access.need_plugs)
+        caps = ["read", "admin"] if row["role"] == "admin" else ["read", "home"]
         who = Who("user", row["name"], row["name"], row["role"], caps)
         if session:
             who.session = session["id"]
@@ -409,6 +411,7 @@ class Auth:
         if not self.db.run("DELETE FROM devices WHERE id=?", ident).rowcount:
             raise Refused(404, "No such device", "missing")
         self.db.run("DELETE FROM device_tokens WHERE device=?", ident)
+        self.db.run("DELETE FROM grants WHERE device_id=?", ident)
         self.revoke("id", ident)
 
     def app_token(self, ident, app):

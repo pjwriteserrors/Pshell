@@ -9,7 +9,7 @@ import zlib
 
 from aiohttp import web, WSMsgType
 
-from common import Client, Core, free_port, run, wait_for
+from common import device_client, Client, Core, free_port, run, wait_for
 from pshell_core import hass, vacuum
 
 TOKEN = "good-token"
@@ -164,7 +164,8 @@ async def main():
     assert fake.maps == 2
 
     # commands: admins only, a short list, this device's entities only
-    status, data = await ev.post(f"/api/smarthome/nodes/{vac}/vacuum/call", {"service": "vacuum.start"})
+    ro = await device_client(core, lu)
+    status, data = await ro.post(f"/api/smarthome/nodes/{vac}/vacuum/call", {"service": "vacuum.start"})  # members steer the smart home; a read-only token does not
     assert status == 403
     status, data = await lu.post(f"/api/smarthome/nodes/{vac}/vacuum/call", {"service": "vacuum.start"})
     assert status == 200 and fake.calls[-1] == ("vacuum", "start", {}, {"entity_id": "vacuum.connor"}), fake.calls

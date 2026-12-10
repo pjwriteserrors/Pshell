@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import VERSION, account, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
+from . import VERSION, access, account, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
 from .auth import Auth, Refused, need
 from .db import Db
 from .docker import Docker
@@ -220,9 +220,12 @@ def build(config):
     app["wake"] = asyncio.Event()
     app["kick"] = app["wake"].set
     hub.hello = hello(app)
+    hub.views = access.device_views(app)
+    hub.admin_of = lambda who: access.admin_member(a, who)      # an admin's devices hear the security alerts
     app.on_response_prepare.append(security_headers)
 
     account.routes(app)
+    access.routes(app)
     devices.routes(app)
     verify.routes(app)
     services_mod.routes(app)

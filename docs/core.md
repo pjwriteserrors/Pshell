@@ -87,21 +87,59 @@ user or a device with core `read`; changes need `admin` unless said.
 - `GET /api/verify/revoked?since=<ts>` (service key) → `{ids: [device ids revoked since], sessions: [hashes]}`:
   services cache verify results 30 s and drop these early.
 
-### Users, devices, sessions
+### Users, devices, sharing (`pshell_core/access.py`)
+One registry in code says what belongs to whom: `access.AREAS` (each area's class and where it
+lives) and `access.ROUTES` (every HTTP route filed under a class; `tests/test_access.py` fails on a
+route that is not). The classes:
+
+| class | what | who |
+|---|---|---|
+| user | reminders and their triggers; own calendars, events, contacts, birthdays, gift ideas; todos, notes, reader texts and progress, video/music progress; health (watch, sleep, headache, water, screen time, workouts); qtrack, Teamwork, agents; expenses, subscriptions, customers; parcels, watches; mail, messages, identities, vault; AI chats, dictionary/translate history, rhymes, music library, playlists; streams, games, shelves, file tags, looks; own settings, sessions, sign-in history | the member and their devices only |
+| household | the smart home (lights/WLED, vacuum, washer, scenes, Home Assistant), weather; the user list (names, roles), service status, health | every member |
+| shared | shared calendars (Baikal), expense groups, device grants | only who it was shared with |
+| device | PCs, laptops, phones (status, wake, lock, remote, canvas, pairing), NAS access per device | the device's owner, and members it was granted to |
+| admin | users and roles, passwords, devices' tokens/scopes/owner, services, docker, server settings, the security log, smart plugs, admin reads | admins |
+
+- **Members.** Users have core caps `read` + `home` (admin: `read` + `admin`). A device counts as
+  its member: `owner`, else the user who added it, else the only admin. Give every device an
+  explicit owner – one without would belong to the admin and get the admin's reminders and data.
+- **User data** is keyed by member everywhere (sync `owner`, reminders, watches, browse, vault, …);
+  its events go `to={member}`. Nothing of one member reaches another member's lists, events or sync,
+  the admin's neither. An admin reads it only through `GET /api/admin/users/<name>/<area>` (signed in
+  as admin; areas: `GET /api/admin/areas`; `sync?col=&since=` for a collection), each read logged
+  as `admin_read`. An admin never writes another member's data (every write goes to the caller's own).
+- **Smart home**: every member and every device with core `home` steers it (`POST
+  /api/devices/self` gives a member's own phone `read` + `home`). Smart plugs (`…/devices/<id>/power`,
+  `…/schedule`) stay with admins and their devices.
+- **Devices**: a member sees and steers their own. The owner may grant one device to another member:
+  `view` (listed, power and canvas state) or `control` (also wake, cancel, commands, Moonlight pairing,
+  canvas commands). An admin manages every device but steers only their own (and granted) ones.
+  - `GET /api/devices/<id>/grants`, `POST {user, level: view|control}` (replaces),
+    `DELETE /api/devices/<id>/grants?user=` or `/grants/<user>`: the owner signed in, or an admin;
+    → `{grants: [{user, level, by, created}]}`; event `grants {device, user, level|null}` to owner and
+    grantee; log `device_granted`, `device_ungranted`. core.db `grants(device_id, user, level, by,
+    created)`; removing the device or the user drops theirs.
+  - a grant covers core's routes for that device only, not the phone link (peers) nor its sync scope.
+- **Events** about devices are cut per socket (`Hub.views`): `device` to who may see it and admins;
+  `power`/`canvas`/`canvas_history` only with owned and granted devices; `power_pair`,
+  `power_command`, `canvas_command` only to the device's owner (the target listens there); `login`
+  only to that user; `login_failed`/`locked` to that user and admins (and their devices).
+
 - `GET /api/users`, `POST /api/users {name, password, role}`, `PATCH /api/users/<name> {role?, password?}`,
   `DELETE /api/users/<name>` (confirmed; never the last admin)
-- `GET /api/devices` → each with scopes, last_seen, last_ip, last_service, online (seen < 2 min)
+- `GET /api/devices` → own and granted ones, each with `access` (own|control|view), `member`, scopes,
+  last_seen, last_ip, last_service, online (seen < 2 min); an admin gets all, others' with access `admin`
 - `POST /api/devices {name, kind, scopes, mac?}` → `{device, token}` (token shown once)
 - `PATCH /api/devices/<id> {name?, scopes?, mac?}`, `DELETE /api/devices/<id>` (revoke)
 - `POST /api/devices/<id>/rotate` → `{token}` (new token, old one dead)
-- `GET /api/sessions` (own; admin: all), `DELETE /api/sessions/<id>`, `POST /api/sessions/others/end`
+- `GET /api/sessions` (own; a device: its member's; others' via the admin view), `DELETE /api/sessions/<id>`, `POST /api/sessions/others/end`
 - `GET /api/log?kind=&limit=` → login/security log: `login`, `login_failed`, `locked`, `logout`,
   `device_added`, `device_revoked`, `token_rotated`, `password_changed`, `totp_on`, `totp_off`,
   `user_added`, `user_removed`, `confirm`, `container_action`, `pressure`, `service_down`, `service_up`
   (`{at, kind, who, ip, detail}`), kept 90 days
 
 - `POST /api/devices/self {name, kind}`: a signed-in member with a confirmed session (the base
-  app right after the password) makes a device of their own (owner: them, core `read`); the token
+  app right after the password) makes a device of their own (owner: them, core `read` + `home`); the token
   is shown once. A device cannot make another. With `adopt: <id>` (one of their own devices of that
   kind, e.g. the phone an older app already holds) no device is made: the app gets a further token of
   its own for that one (`device_tokens`, one per app; removing the device ends them all).
@@ -628,10 +666,10 @@ all the way into a stream.
   address from the ARP table by mac (core runs in the host network), else `last_ip`;
   a TCP knock on 22, 9, 445, 3389 – an answer *or a refusal* means up, only silence
   is off – and on Sunshine's 47989 (`stream`). A fresh session report counts as on.
-- `GET /api/power` (read) → `{devices: [{id, name, kind, mac, ip, online, since,
-  last_seen, session, user, stream, host, waking, ticket}]}`; event `power {devices}`
-  on every change.
-- `POST /api/power/{id}/wake {login, stream}` (read) → magic packet to
+- `GET /api/power` (read) → the caller's own and granted PCs: `{devices: [{id, name, kind, mac, ip, online, since,
+  last_seen, session, user, stream, host, waking, ticket, access}]}`; event `power {devices}`
+  on every change (cut per member).
+- `POST /api/power/{id}/wake {login, stream}` (`control` on the PC) → magic packet to
   255.255.255.255 and the device's /24 broadcast (ports 9, 7) plus a ticket in memory
   (15 min) with what the woken PC should do; `DELETE` forgets wake and ticket.
 - the woken PC, as its own device: `GET /api/power/ticket` peeks, `POST
@@ -674,7 +712,7 @@ steered from the phone, plus their history and the member's scenes.
 - scenes, per member in `canvas.json`: `POST /api/canvas/scenes {name, outputs, from}`,
   `PUT /api/canvas/scenes/{id}` (name and/or outputs), `DELETE`; a scene needs a canvas
   output; event `canvas_scenes {scenes}` to the member.
-- `POST /api/canvas/{id}/command {action, …}` (read) → event `canvas_command {device,
+- `POST /api/canvas/{id}/command {action, …}` (`control` on the PC; `GET /api/canvas` lists own and granted ones only) → event `canvas_command {device,
   action, nonce, by, …}` only that PC's shell acts on: `focus {target}` (window id),
   `workspace {target}` (workspace id), `camera {output, x, y, zoom?}`, `toggle
   {output}`, `restore {snapshot}` (must be in the mirror), `scene {scene}` (the whole

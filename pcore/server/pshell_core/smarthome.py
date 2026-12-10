@@ -35,7 +35,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import auth, hass, vacuum, washer, wled
+from . import access, auth, hass, vacuum, washer, wled
 from .auth import Refused, need
 from .services import body
 
@@ -656,7 +656,7 @@ async def change_device(request):
 
 async def power(request):
     """{on: true | false | "toggle"} → Tasmota's Power On|Off|Toggle."""
-    who = need(request, "home")
+    who = access.need_plugs(request)
     home = request.app["smarthome"]
     device = home.find(request.match_info["id"])
     data = await body(request)
@@ -670,7 +670,7 @@ async def power(request):
 
 async def schedule(request):
     """{off_after?: minutes | null, off_at?: "HH:MM" | null, alert_above?: watts | null}"""
-    need(request, "home")
+    access.need_plugs(request)
     home = request.app["smarthome"]
     device = home.find(request.match_info["id"])
     data = await body(request)

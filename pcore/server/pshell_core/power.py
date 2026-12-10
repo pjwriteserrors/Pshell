@@ -16,6 +16,9 @@ Tickets live in memory and expire; a restart of core forgets them.
 
 Two relays for the shells: a Moonlight pairing PIN (`pair`) and a shutdown
 (`command`), sent as events that only the named device acts on.
+
+A member sees the PCs they own or were granted (access.py); waking,
+cancelling, pairing and commands need `control` on the PC.
 """
 import asyncio
 import re
@@ -23,6 +26,7 @@ import secrets
 import socket
 import time
 
+from . import access
 from .auth import Refused, client_ip, need
 from .services import body
 
@@ -234,12 +238,13 @@ def need_device(request):
 
 
 async def list_power(request):
-    need(request, "read")
-    return {"devices": power_of(request).all()}
+    who = need(request, "read")
+    seen = access.visible(request.app["auth"], who)
+    return {"devices": [dict(d, access=seen[d["id"]]) for d in power_of(request).all() if d["id"] in seen]}
 
 
 async def wake(request):
-    who = need(request, "read")
+    who = access.need_device(request, request.match_info["id"], "control")
     data = await body(request)
     power = power_of(request)
     sent = power.wake(request.match_info["id"], data.get("login"), data.get("stream"), who.label)
@@ -249,7 +254,7 @@ async def wake(request):
 
 
 async def cancel(request):
-    need(request, "read")
+    access.need_device(request, request.match_info["id"], "control")
     power = power_of(request)
     ident = request.match_info["id"]
     power.tickets.pop(ident, None)
@@ -303,7 +308,7 @@ async def report(request):
 
 async def pair(request):
     """A Moonlight PIN for the device's Sunshine, relayed to its shell."""
-    who = need(request, "read")
+    who = access.need_device(request, request.match_info["id"], "control")
     data = await body(request)
     pin = str(data.get("pin") or "")
     if not re.match(r"^\d{4}$", pin):
@@ -317,7 +322,7 @@ async def pair(request):
 
 
 async def command(request):
-    who = need(request, "read")
+    who = access.need_device(request, request.match_info["id"], "control")
     data = await body(request)
     action = str(data.get("action") or "")
     if action not in ("shutdown", "reboot", "lock", "sunshine"):

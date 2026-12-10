@@ -6,20 +6,58 @@ new PC): it sends its key and the credential of the person who asked
 (`on_behalf`), core checks that person itself, and the new device gets
 only that service's caps plus core `read`. A service alone cannot mint.
 """
-from . import auth, verify
+from . import access, auth, verify
 from .auth import Refused, need, need_confirmed
 from .services import body
 
 
 def device_event(app, action, row):
-    app["hub"].emit("device", action=action, device=app["auth"].device_json(row))
+    # member: whose it is (for whom a revoked device's event is, access.device_views)
+    app["hub"].emit("device", action=action, device=app["auth"].device_json(row),
+                    member=access.device_owner(app["auth"], row))
 
 
 async def list_devices(request):
-    need(request, "read")
+    """Own devices and those granted, with `access` (own | control | view) and
+    `member` (whose it is). An admin manages all of them: the others come
+    with access "admin" (tokens, scopes, owner, grants; not steering)."""
+    who = need(request, "read")
     a = request.app["auth"]
-    rows = request.app["auth"].db.all("SELECT * FROM devices ORDER BY name COLLATE NOCASE")
-    return {"devices": [a.device_json(row) for row in rows]}
+    seen = access.visible(a, who)
+    rows = a.db.all("SELECT * FROM devices ORDER BY name COLLATE NOCASE")
+    return {"devices": [dict(a.device_json(row), access=seen.get(row["id"], "admin"), member=access.device_owner(a, row))
+                        for row in rows if row["id"] in seen or who.admin]}
+
+
+# ── grants: an owner shares one device with another member ──
+async def list_grants(request):
+    ident = request.match_info["id"]
+    access.need_owner(request, ident)
+    return {"grants": access.grants(request.app["db"], ident)}
+
+
+async def add_grant(request):
+    ident = request.match_info["id"]
+    who = access.need_owner(request, ident)
+    data = await body(request)
+    a = request.app["auth"]
+    user, level = data.get("user"), data.get("level", "view")
+    access.set_grant(a, ident, user, level, who.label)
+    request.app["log"].add("device_granted", who.label, auth.client_ip(request), {"id": ident, "user": user, "level": level})
+    request.app["hub"].emit("grants", to={user, access.device_owner(a, a.device(ident))}, device=ident, user=user, level=level)
+    return {"grants": access.grants(request.app["db"], ident)}
+
+
+async def remove_grant(request):
+    ident = request.match_info["id"]
+    who = access.need_owner(request, ident)
+    user = request.match_info.get("user") or request.query.get("user") or ""
+    a = request.app["auth"]
+    if not access.drop_grant(a, ident, user):
+        raise Refused(404, "No such grant", "missing")
+    request.app["log"].add("device_ungranted", who.label, auth.client_ip(request), {"id": ident, "user": user})
+    request.app["hub"].emit("grants", to={user, access.device_owner(a, a.device(ident))}, device=ident, user=user, level=None)
+    return {"grants": access.grants(request.app["db"], ident)}
 
 
 async def on_behalf(request, data):
@@ -84,7 +122,7 @@ async def add_own_device(request):
         token = a.app_token(adopt, data.get("app") or "core")
         request.app["log"].add("device_token", who.label, auth.client_ip(request), {"id": row["id"], "name": row["name"], "by": "self"})
         return {"device": a.device_json(row), "token": token}
-    row, token = a.add_device(data.get("name"), kind, {"core": ["read"]}, who.label, "")
+    row, token = a.add_device(data.get("name"), kind, {"core": ["read", "home"]}, who.label, "")
     a.db.run("UPDATE devices SET owner=? WHERE id=?", who.id, row["id"])
     row = a.device(row["id"])
     request.app["log"].add("device_added", who.label, auth.client_ip(request), {"id": row["id"], "name": row["name"], "by": "self"})
@@ -147,3 +185,7 @@ def routes(app):
     app.router.add_patch("/api/devices/{id}", patch_device)
     app.router.add_delete("/api/devices/{id}", remove_device)
     app.router.add_post("/api/devices/{id}/rotate", rotate)
+    app.router.add_get("/api/devices/{id}/grants", list_grants)
+    app.router.add_post("/api/devices/{id}/grants", add_grant)
+    app.router.add_delete("/api/devices/{id}/grants", remove_grant)
+    app.router.add_delete("/api/devices/{id}/grants/{user}", remove_grant)

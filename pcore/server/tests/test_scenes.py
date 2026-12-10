@@ -7,7 +7,7 @@ the print notices."""
 import asyncio
 import datetime
 
-from common import Client, Core, run, wait_for
+from common import device_client, Client, Core, run, wait_for
 from pshell_core import hass, scenes, smarthome, wled
 import test_hass as th
 from test_wled import EFFECTS, FakeWled
@@ -142,7 +142,8 @@ async def main():
              "lights": [{"kind": "wled", "node": nid, "on": True, "bri": 60, "col": [[255, 0, 0]], "fx": 2},
                         {"kind": "pc", "pc": device["id"], "mode": "off"}],
              "when": {"time": None, "series": ["se:abc", "live"], "games": None}}
-    status, data = await ev.post("/api/smarthome/scenes", movie)
+    ro = await device_client(core, lu)
+    status, data = await ro.post("/api/smarthome/scenes", movie)  # members steer the smart home; a read-only token does not
     assert status == 403
     for bad, code in ((dict(movie, name="x" * 41), 400), (dict(movie, lights=[{"kind": "wled", "node": "hn_nope", "on": True}]), 404),
                       (dict(movie, lights=[{"kind": "pc", "pc": "dev_nope", "mode": "off"}]), 404),
@@ -228,6 +229,8 @@ async def main():
     assert [(n["kind"], n["title"], n["text"]) for n in data["notices"]] == [("print_failed", "Print failed", "Vase"),
                                                                             ("print_done", "Print done", "Benchy")], data
     status, data = await ev.get("/api/smarthome/activity")
+    assert data["print"] is None                                     # what lu's PC prints is lu's
+    status, data = await lu.get("/api/smarthome/activity")
     assert data["print"]["state"] == "failed" and data["print"]["pc"] == device["id"]
 
     await lu.close()

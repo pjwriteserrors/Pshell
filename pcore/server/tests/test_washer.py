@@ -7,7 +7,7 @@ import time
 
 from aiohttp import web, WSMsgType
 
-from common import Client, Core, free_port, run, wait_for
+from common import device_client, Client, Core, free_port, run, wait_for
 from pshell_core import hass
 
 TOKEN = "good-token"
@@ -155,7 +155,8 @@ async def main():
     assert status == 404
 
     # starting: admins only, a program of the machine, options of the short list
-    status, data = await ev.post(f"/api/smarthome/nodes/{wm}/washer/start", {"program": "fresh_care"})
+    ro = await device_client(core, lu)
+    status, data = await ro.post(f"/api/smarthome/nodes/{wm}/washer/start", {"program": "fresh_care"})  # members steer the smart home; a read-only token does not
     assert status == 403
     status, data = await lu.post(f"/api/smarthome/nodes/{wm}/washer/start",
                                  {"program": "iot_wash_rapid_30", "options": {"temp": 40, "spinSpeed": 800, "prewash": 1, "extraRinse1": 1, "delayTime": 90}})
@@ -189,7 +190,8 @@ async def main():
     seen = []
     home.hub.emit = (lambda original: lambda kind, **d: (seen.append((kind, d)), original(kind, **d)))(home.hub.emit)
     towels = {"id": "p1", "name": "  Towels  ", "program": "resistant_cotton", "temp": "60", "spin": "1600", "soil": 2, "rinse": 1}
-    status, data = await ev.call("PUT", f"/api/smarthome/nodes/{wm}/washer/presets", {"presets": [towels]})
+    ro = await device_client(core, lu)
+    status, data = await ro.call("PUT", f"/api/smarthome/nodes/{wm}/washer/presets", {"presets": [towels]})  # members steer the smart home; a read-only token does not
     assert status == 403
     status, data = await lu.call("PUT", f"/api/smarthome/nodes/{wm}/washer/presets", {"presets": [towels]})
     assert status == 200, data
