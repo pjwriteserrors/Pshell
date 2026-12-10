@@ -43,8 +43,14 @@ class Prefs(context: Context) {
 	val music = Flag("music", true)
 	val weather = Flag("weather", true)
 	val find = Flag("find", true)
-	/** apps whose notifications stay off the watch, one package a line */
+	/**
+	 * apps whose notifications stay off the watch, one package a line: the
+	 * base app's list (netcore Devices › this phone › Muted apps, the PCs'
+	 * too) as it was last heard, so it holds while netcore is not bound
+	 */
 	val muted = Text("muted", "")
+	/** this app's own list from before went into the base app's */
+	val mutedMoved = Flag("mutedMoved", false)
 	/** apps seen lately, for the list to mute them: package → label, one "pkg\tlabel" a line */
 	val seen = Text("seen", "")
 	/** names given to the watch's hidden settings, JSON {"gg/cc": name} */

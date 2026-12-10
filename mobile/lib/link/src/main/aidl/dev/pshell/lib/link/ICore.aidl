@@ -65,4 +65,12 @@ interface ICore {
 	// the login shell of a PC (its phone daemon's `/stream/terminal`, query "cols=…&rows=…[&run=…|&cmd=…]"),
 	// printed to listener; null while the PC is not linked
 	ITerminal terminal(String pc, String query, ITerminalListener listener);
+
+	// ── version 6 ──
+	// the apps whose notifications reach neither the PCs nor the watch (a JSON array of packages),
+	// the one list the base app keeps for the PCs (phone.apps) and the Health app; changes reach
+	// the listener (ICoreListener.muted)
+	String muted();
+
+	void setMuted(String pkg, boolean on);
 }

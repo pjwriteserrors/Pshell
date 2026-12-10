@@ -305,7 +305,12 @@ class Links(private val app: App) {
 
 	fun clipboard(link: PcLink, text: String) = scope.launch {
 		if (text.isEmpty()) return@launch app.say("Clipboard is empty")
-		held { attempt(link, "Clipboard sent to ${link.peer.name}") { it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text)))) } }
+		held {
+			attempt(link, "Clipboard sent to ${link.peer.name}") {
+				it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text))))
+				dev.pshell.core.phone.ClipHistory.add(text, "")
+			}
+		}
 	}
 
 	fun find(link: PcLink) = scope.launch { held { attempt(link, "${link.peer.name} rings") { it.call("session", "find") } } }
@@ -339,7 +344,10 @@ class Links(private val app: App) {
 		if (text.isEmpty()) return@launch app.say("Clipboard is empty")
 		held {
 			val target = target() ?: return@held app.say("No PC reachable")
-			attempt(target, "Clipboard sent to ${target.peer.name}") { it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text)))) }
+			attempt(target, "Clipboard sent to ${target.peer.name}") {
+				it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text))))
+				dev.pshell.core.phone.ClipHistory.add(text, "")
+			}
 		}
 	}
 

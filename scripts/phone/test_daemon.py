@@ -648,6 +648,34 @@ class Trust(DaemonTest):
         self.assertEqual(answer["data"], {"unlocked": True})
         self.assertEqual((await unlocking)["action"], "unlock")
 
+    async def test_unlock_status_and_forget(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        import base64
+
+        shell = await self.local("shell")
+        phone = await self.paired_phone()
+        self.assertEqual((await phone.call("unlock", "status"))["data"]["enrolled"], False)
+        key = ec.generate_private_key(ec.SECP256R1())
+        public = base64.b64encode(key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode()
+
+        async def accept():
+            call = await asyncio.wait_for(shell.calls.get(), 5)
+            await shell.send({"type": "result", "id": call["id"], "ok": True, "data": {"accepted": True}})
+
+        accepting = asyncio.get_running_loop().create_task(accept())
+        self.assertTrue((await phone.call("unlock", "enroll", {"key": public}))["ok"])
+        await accepting
+        # the phone sees that its own key is the one set up here
+        status = (await phone.call("unlock", "status"))["data"]
+        self.assertEqual((status["enrolled"], status["key"]), (True, public))
+        # Remove on the phone: the PC forgets the key, and the key unlocks nothing any more
+        self.assertTrue((await phone.call("unlock", "forget"))["ok"])
+        self.assertEqual((await phone.call("unlock", "status"))["data"]["enrolled"], False)
+        self.assertEqual((await phone.call("unlock", "challenge"))["error"]["code"], "not-enrolled")
+        # forgetting twice is no error
+        self.assertTrue((await phone.call("unlock", "forget"))["ok"])
+
     async def test_phone_cannot_tell_the_shell_to_unlock(self):
         shell = await self.local("shell")
         phone = await self.paired_phone()
@@ -657,6 +685,43 @@ class Trust(DaemonTest):
         self.assertTrue(call["device"])
         await shell.send({"type": "result", "id": call["id"], "ok": False, "error": {"code": "failed", "message": "Not allowed"}})
         self.assertFalse((await pending)["ok"])
+
+
+class MutedApps(DaemonTest):
+    plugins = {"phone": True, "phone-notifications": True}
+
+    async def test_the_phones_muted_apps_reach_the_shell_and_the_shell_changes_them(self):
+        shell = await self.local("shell")
+        await shell.send({"type": "sub", "topics": ["phone.apps"]})
+        phone = await self.paired_phone()
+        # the phone keeps the list (netcore phone/MutedApps.kt), the PC follows it (core/services/PhoneApps.qml)
+        await phone.send({"type": "state", "topic": "phone.apps", "data": {"muted": ["com.whatsapp"], "names": {"com.whatsapp": "WhatsApp"}}})
+        await shell.until(lambda: shell.state.get("phone.apps", {}).get("muted") == ["com.whatsapp"])
+        pending = asyncio.get_running_loop().create_task(shell.call("phone.apps", "mute", {"package": "com.paypal", "on": True}))
+        call = await asyncio.wait_for(phone.calls.get(), 5)
+        self.assertEqual((call["topic"], call["action"], call["args"]), ("phone.apps", "mute", {"package": "com.paypal", "on": True}))
+        await phone.send({"type": "result", "id": call["id"], "ok": True, "data": {"muted": ["com.paypal", "com.whatsapp"]}})
+        self.assertTrue((await pending)["ok"])
+
+
+class ClipboardHistory(DaemonTest):
+    plugins = {"phone": True, "phone-clipboard": True, "clipboard": True}
+
+    async def test_history_says_when(self):
+        folder = self.tmp / "cache" / "pshell" / "clipboard"
+        (folder / "items").mkdir(parents=True)
+        (folder / "items" / "7.txt").write_text("git rebase -i origin/main")
+        (folder / "index.json").write_text(json.dumps([
+            {"id": 7, "file": "7.txt", "mime": "text/plain", "kind": "text", "preview": "git rebase -i origin/main", "time": 1765350000.5},
+            {"id": 6, "file": "6.png", "mime": "image/png", "kind": "image", "preview": "", "time": 1765349000},
+        ]))
+        phone = await self.paired_phone()
+        answer = await phone.call("clipboard", "history")
+        self.assertTrue(answer["ok"], answer)
+        entries = answer["data"]["entries"]
+        self.assertEqual(entries[0], {"id": "7", "preview": "git rebase -i origin/main", "binary": False, "time": 1765350000.5})
+        self.assertEqual((entries[1]["binary"], entries[1]["preview"]), (True, ""))
+        self.assertEqual((await phone.call("clipboard", "entry", {"id": "7"}))["data"]["text"], "git rebase -i origin/main")
 
 
 class OtherPCs(DaemonTest):

@@ -28,6 +28,18 @@ object Format {
 	fun time(at: Double, h24: Boolean = true, zone: ZoneId = ZoneId.systemDefault()): String =
 		DateTimeFormatter.ofPattern(if (h24) "H:mm" else "h:mm a", Locale.ENGLISH).withZone(zone).format(Instant.ofEpochMilli((at * 1000).toLong()))
 
+	/** "9:38" today, "yesterday", else "Nov 12"; "" without a time */
+	fun clock(at: Double, now: Double = System.currentTimeMillis() / 1000.0, zone: ZoneId = ZoneId.systemDefault()): String {
+		if (at <= 0) return ""
+		val day = Instant.ofEpochMilli((at * 1000).toLong()).atZone(zone).toLocalDate()
+		val today = Instant.ofEpochMilli((now * 1000).toLong()).atZone(zone).toLocalDate()
+		return when (day) {
+			today -> time(at, zone = zone)
+			today.minusDays(1) -> "yesterday"
+			else -> date(at, zone)
+		}
+	}
+
 	/** "2.1 / 7.8 GB" from megabytes */
 	fun gb(usedMb: Double, totalMb: Double) = String.format(Locale.ENGLISH, "%.1f / %.1f GB", usedMb / 1024, totalMb / 1024)
 

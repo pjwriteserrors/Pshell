@@ -2,7 +2,10 @@ package dev.pshell.core.phone
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.Intent
+import dev.pshell.core.AskActivity
 import dev.pshell.core.App
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -18,18 +21,26 @@ import kotlinx.serialization.json.JsonObject
 /**
  * Questions the PC asks the phone (`phone.ask`, scripts/phone/ask): a title,
  * a text, buttons, and fields to fill in, answered inside the notification –
- * the buttons, or the reply field for a question with one text field. The
- * answer is { action, values }. A form of several fields has no screen here
- * yet: its buttons answer it with the fields left empty.
+ * the buttons, or the reply field for a question with one text field. A
+ * question with a form opens [dev.pshell.core.AskActivity] from its
+ * notification. The answer is { action, values }.
  */
 object Asks {
-	class Ask(val id: String, val request: JsonObject) {
+	class Ask(val id: String, val request: JsonObject, val pc: String = "") {
 		val answer = CompletableDeferred<JsonObject>()
 		val title get() = request["title"].str
 		val body get() = request["body"].str
 		val fields get() = request["fields"].list
 		val actions get() = request["actions"].list
+
+		/** one text field: answered in the notification */
+		val reply: Boolean get() = isReply(fields)
+
+		/** fields beyond one text field: answered in the form */
+		val form: Boolean get() = fields.isNotEmpty() && !reply
 	}
+
+	fun isReply(fields: List<JsonElement>): Boolean = fields.size == 1 && fields[0]["type"].str.let { it == "text" || it.isEmpty() }
 
 	/** open questions, newest last */
 	val open = MutableStateFlow<List<Ask>>(emptyList())
@@ -38,11 +49,11 @@ object Asks {
 
 	fun install(app: App) {
 		this.app = app
-		Phone.serve(app, "phone.ask", "ask") { _, request -> ask(request) }
+		Phone.serve(app, "phone.ask", "ask") { link, request -> ask(request, link.peer.name) }
 	}
 
-	private suspend fun ask(request: JsonObject): JsonElement {
-		val ask = Ask("a${++counter}", request)
+	private suspend fun ask(request: JsonObject, pc: String): JsonElement {
+		val ask = Ask("a${++counter}", request, pc)
 		open.value = open.value + ask
 		notify(ask)
 		val seconds = request["timeout"].long.takeIf { it > 0 } ?: 600
@@ -75,9 +86,14 @@ object Asks {
 			.setCategory(Notification.CATEGORY_MESSAGE)
 			.setOngoing(false)
 			.setDeleteIntent(Channels.action(app, Actions.ASK_DISMISS, code) { putExtra("ask", ask.id) })
+			.setContentIntent(PendingIntent.getActivity(
+				app, code, Intent(app, AskActivity::class.java).putExtra("ask", ask.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+				PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+			))
 		val fields = ask.fields
-		val single = fields.size == 1 && fields[0]["type"].str.let { it == "text" || it.isEmpty() }
-		if (single) {
+		if (ask.form) {
+			// the fields want the form: a button here would answer them empty
+		} else if (ask.reply) {
 			val label = fields[0]["label"].str.ifEmpty { "Answer" }
 			builder.addAction(
 				Notification.Action.Builder(null, label, Channels.action(app, Actions.ASK_ANSWER, code + 1) { putExtra("ask", ask.id) })

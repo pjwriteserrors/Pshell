@@ -43,7 +43,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
-fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer) {
+fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> Unit) {
 	val store = app.store
 	val devices by store.devices.collectAsState()
 	val sessions by store.sessions.collectAsState()
@@ -86,7 +86,8 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer) {
 				val rows = @Composable {
 					for (device in group) {
 						DeviceRow(app, device, power[device.id], views[device.id] ?: power[device.id]?.let { app.links.view(it, views) }, device.id in waiting, device.id == expanded,
-							onClick = { expanded = if (expanded == device.id) null else device.id },
+							// this phone opens its own page: what it does with the PCs
+							onClick = { if (device.id == app.core.deviceId) onPhone() else expanded = if (expanded == device.id) null else device.id },
 							onRename = { renaming = device }, onRemove = { removing = device })
 					}
 				}

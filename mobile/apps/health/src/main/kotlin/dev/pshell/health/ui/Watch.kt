@@ -323,7 +323,13 @@ fun NotifyPage(app: App, shell: Shell, nav: Nav) {
 			Label("Apps")
 			val off = remember(muted) { prefs.mutedSet() }
 			Panel(tight = true) {
-				for ((pkg, label) in apps.sortedBy { it.second.lowercase() }) Line(null, label) { Switch(pkg !in off) { prefs.setMuted(pkg, !it) } }
+				for ((pkg, label) in apps.sortedBy { it.second.lowercase() }) Line(null, label) {
+					Switch(pkg !in off) {
+						// the base app's list, shared with the PCs; here at once either way
+						prefs.setMuted(pkg, !it)
+						app.core.setMuted(pkg, !it)
+					}
+				}
 			}
 		}
 	}

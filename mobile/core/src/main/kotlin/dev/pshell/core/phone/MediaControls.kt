@@ -60,7 +60,7 @@ class MediaControls(private val app: App, private val scope: CoroutineScope) {
 		override fun onSetVolumeTo(volume: Int) = set(volume)
 
 		override fun onAdjustVolume(direction: Int) {
-			if (direction != 0) set(currentVolume + direction * STEP)
+			if (direction != 0) set(currentVolume + direction * PhoneSettings.volumeStep.value)
 		}
 
 		fun set(next: Int) {
@@ -77,7 +77,10 @@ class MediaControls(private val app: App, private val scope: CoroutineScope) {
 		job = scope.launch {
 			app.links.views.map { app.links.preferred(onlyLinked = true) }.distinctUntilChanged().flatMapLatest { link ->
 				if (link == null) flowOf(Snapshot(null, null, null, false))
-				else combine(link.topic("media"), link.topic("sound"), Legacy.installed) { media, sound, legacy -> Snapshot(link, media, sound, legacy) }
+				else combine(link.topic("media"), link.topic("sound"), Legacy.installed, PhoneSettings.mediaControls.flow) { media, sound, legacy, on ->
+					// switched off: as if the old app were there, nothing is shown
+					Snapshot(link, media, sound, legacy || !on)
+				}
 			}.collect(::update)
 		}
 	}
@@ -205,10 +208,5 @@ class MediaControls(private val app: App, private val scope: CoroutineScope) {
 			.build()
 		manager.notify(Channels.ID_MEDIA, notification)
 		shown = true
-	}
-
-	companion object {
-		/** percent per press of a volume key */
-		const val STEP = 5
 	}
 }

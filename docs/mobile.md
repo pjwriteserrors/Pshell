@@ -289,7 +289,9 @@ stands in for a D-Bus one), and a click, a reply or a dismissal goes back. A
 code in a message gets a *Copy* button. Which apps sent something is kept
 (`PhoneApps.qml`, phone-apps.json: the app, how many, when – not what was
 said); the Pshell settings list them under *Notifications*, each
-with a switch, and an app switched off there shows nothing on the PC;
+with a switch, and an app switched off there shows nothing on the PC (with
+netcore the list is the phone's, topic `phone.apps`: the phone drops those
+apps before sending and keeps them off the watch, docs/core.md › Muted apps);
 the same page lists the programs of the PC that sent something to the
 phone, and one switched off there stays on the PC. Messengers keep one notification per
 chat and re-post it: the PC toasts it when its text changed (a new message),

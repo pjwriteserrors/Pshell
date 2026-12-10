@@ -1088,7 +1088,8 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
     (key `pshell-unlock` in the Keystore, `UnlockActivity` with BiometricPrompt over the lock screen, a
     full-screen notification for sudo, "PC locked" while the PC in front is; a PC that does not know the key
     yet gets it with `unlock enroll` from the Unlock tile or that notification), `phone.ask` (buttons or one
-    reply field in the notification; a form of several fields only gets its buttons), `phone.find ring/stop`,
+    reply field in the notification; a question with fields opens `AskActivity` from it: text, choice, toggle,
+    the first action filled), `phone.find ring/stop`,
     `phone.notifications` (NotificationListenerService `posted`/`removed`, `act`/`reply`/`dismiss`/`sync`;
     needs the notification access), the PCs' `notifications` events as notifications with actions and reply,
     `phone.telephony call` and `silence`, `phone.files browse/thumbs/upload` and `receive` into Downloads when
@@ -1097,6 +1098,24 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
     change – the PC shows no toast for a phone notification while the phone is in use or for 30 s after), the PC's
     player as a media session with remote volume (next to the Music app's own session), headphones that
     follow the music, quick settings tiles Clipboard, Lock, Unlock, Play; "Send to PC" over marked text.
+  - **Devices › this phone** (a tap on the own row, `ui/PhonePage.kt`, docs/mockups/netcore-phone-pc.html):
+    permission chips (notification access, full screen intents, over other apps, battery unrestricted; a tap
+    opens that system page) and the settings in `phone/PhoneSettings` (SharedPreferences `phone-settings`,
+    defaults as before): Notifications on the PC, PC → phone clipboard, PC player on the phone, volume key
+    step 2/5/10 %, links open at once, videos in (an installed app for youtu.be links, or "Ask"). Fingerprint:
+    per PC Set up (`unlock enroll`) / Remove (`unlock forget`; the key goes when no PC holds it), the state
+    from `unlock status` (enrolled with this key), kept per PC for offline.
+  - **Muted apps** (`phone/MutedApps`): the one list for the PCs and the watch, kept on the phone. Muted
+    apps are dropped before anything is sent (what was sent goes `removed`); every notification is counted
+    per app for the list (`PhoneSettings.apps`). Topic `phone.apps {muted, names}` (plugin
+    `phone-notifications`), calls `phone.apps mute {package, on}` and `adopt {muted}` (a PC's list from
+    before, added once). The PC (`core/services/PhoneApps.qml`) follows the topic, changes it with `mute`
+    (kept in `mutePending` until the phone agrees) and keeps its settings page; the Health app reads it
+    through ICore 6.
+  - **Clipboard history** (`phone/ClipHistory`, `files/clipboard-history.json`, 200): what came from a PC
+    (its name; only while PC → phone is on) and what this phone sent; shown with the linked PCs' own
+    `clipboard history` (now with `time`), tap copies (a PC's entry fetched whole with `clipboard entry`),
+    long press removes (a PC's entry is only hidden here), clear all.
   - While the old app is installed (`phone/Legacy`) the base app is a second device on the PCs: it answers
     no call that is not addressed to it (the PC then asks the old app), emits and publishes nothing and shows
     no media session, PC notification or PC clipboard; unlock (called by device), tiles and shares work. It
@@ -1149,6 +1168,10 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   `"<id>|<field>|<epoch>"`, `crypto/XChaCha.kt`), only for the packages and ids of
   `VaultRead.SECRETS` (today `dev.pshell.work` → `teamwork`, `dev.pshell.messages` → `identities`); failures `denied`, `missing`, `vault`,
   `offline`. Client: `CoreConnection.secret(id)` (null when the base app is older).
+  Version 6 adds `muted()` / `setMuted(pkg, on)` and `ICoreListener.muted(json)`: the muted apps
+  (a JSON array of packages, see Muted apps). Client: `CoreConnection.muted` (StateFlow, null before 6),
+  `setMuted(pkg, on)`; the Health app mirrors it into its own preferences for the watch and handed its
+  old watch-only list over once.
   Version 4 adds `upload(pc, name, query, data, size, type, result)`: a file into a PC through its phone
   daemon's `PUT /upload/<name>` (`query` only `ticket=…` – a folder the PC handed out, `library upload` –
   and `shelf=…`; nothing: the downloads folder), read from the pipe `data`; answer `{path, name}`.

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 
 /** Where core is, as the base app found it. */
 data class Where(val base: String?, val vpn: Boolean) {
@@ -94,4 +95,10 @@ object Wire {
 
 	/** JSON text that may be null or "null" → an element, null for nothing. */
 	fun data(text: String?): JsonElement? = text?.let(::parseJson)?.takeUnless { it is JsonNull }
+
+	/** A set of texts as a JSON array, and back (ICore.muted); null text is none known. */
+	fun strings(set: Collection<String>): String = JsonArray(set.sorted().map(::JsonPrimitive)).toString()
+
+	fun strings(text: String?): Set<String>? =
+		(parseJson(text ?: return null) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet()
 }

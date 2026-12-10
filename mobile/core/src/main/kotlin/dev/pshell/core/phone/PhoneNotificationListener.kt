@@ -13,6 +13,7 @@ import dev.pshell.core.App
 import dev.pshell.lib.core.str
 import dev.pshell.lib.link.LinkError
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -30,6 +31,9 @@ class PhoneNotificationListener : NotificationListenerService() {
 	// key → what was last sent for it, so that a re-post with the same text
 	// counts as an update (no toast) and a new message in the same chat does not
 	private val sent = HashMap<String, String>()
+	// the same for counting what each app sent (PhoneSettings.apps), linked or not
+	private val seen = HashMap<String, String>()
+	private val labels = HashMap<String, String>()
 	private var watcher: Job? = null
 
 	override fun onListenerConnected() {
@@ -38,6 +42,8 @@ class PhoneNotificationListener : NotificationListenerService() {
 		// every PC once the old app is gone
 		watcher = app.links.scope.launch {
 			launch { Legacy.installed.filter { !it }.collect { resend() } }
+			// switched off: what was sent goes away from the PCs; on again: what is there now
+			launch { PhoneSettings.notifications.flow.drop(1).collect { on -> if (on) resend() else withdraw { true } } }
 			app.links.connects.collect { resend() }
 		}
 	}
@@ -50,6 +56,7 @@ class PhoneNotificationListener : NotificationListenerService() {
 	override fun onNotificationPosted(sbn: StatusBarNotification) = send(sbn, quiet = false)
 
 	override fun onNotificationRemoved(sbn: StatusBarNotification) {
+		synchronized(this) { seen.remove(sbn.key) }
 		if (sent.remove(sbn.key) != null && !Legacy.active) app.links.emit("phone.notifications", "removed", json("key" to sbn.key), PLUGIN)
 	}
 
@@ -68,15 +75,27 @@ class PhoneNotificationListener : NotificationListenerService() {
 		return true
 	}
 
+	/** Takes back from the PCs what was sent of the apps [which] names (muted now, or all when switched off). */
+	@Synchronized
+	fun withdraw(which: (String) -> Boolean) {
+		val gone = sent.keys.filter { which(packageOf(it)) }
+		gone.forEach { sent.remove(it) }
+		if (!Legacy.active) gone.forEach { app.links.emit("phone.notifications", "removed", json("key" to it), PLUGIN) }
+	}
+
 	@Synchronized
 	private fun send(sbn: StatusBarNotification, quiet: Boolean) {
-		if (Legacy.active || app.links.views.value.values.none { it.linked } || !wanted(sbn)) return
+		if (!wanted(sbn)) return
 		val extras = sbn.notification.extras
 		val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
 		val text = (messages(extras) ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
 		if (title.isEmpty() && text.isEmpty()) return
-		val ranking = Ranking().also { currentRanking.getRanking(sbn.key, it) }
 		val signature = "$title\u0000$text"
+		if (!quiet && seen[sbn.key] != signature) PhoneSettings.saw(sbn.packageName, label(sbn.packageName))
+		seen[sbn.key] = signature
+		if (Legacy.active || !PhoneSettings.notifications.value || sbn.packageName in PhoneSettings.muted.value) return
+		if (app.links.views.value.values.none { it.linked }) return
+		val ranking = Ranking().also { currentRanking.getRanking(sbn.key, it) }
 		val update = quiet || sent[sbn.key] == signature
 		sent[sbn.key] = signature
 		val actions = sbn.notification.actions.orEmpty().mapIndexed { index, action ->
@@ -106,7 +125,9 @@ class PhoneNotificationListener : NotificationListenerService() {
 		return if (sender.isNullOrEmpty() || extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION).not()) text else "$sender: $text"
 	}
 
-	private fun label(name: String): String = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrDefault(name)
+	private fun label(name: String): String = labels.getOrPut(name) {
+		runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrDefault(name)
+	}
 
 	/** The app's icon as a small PNG in a data: URL, which the shell's views can show as they are. */
 	private fun icon(name: String): String = icons.getOrPut(name) {
@@ -137,6 +158,14 @@ class PhoneNotificationListener : NotificationListenerService() {
 	companion object {
 		const val PLUGIN = "phone-notifications"
 		@Volatile var instance: PhoneNotificationListener? = null
+
+		/** The package in a notification key ("0|<package>|<id>|<tag>|<uid>"). */
+		fun packageOf(key: String): String = key.split('|').getOrNull(1).orEmpty()
+
+		/** Whether netcore may read notifications. */
+		fun allowed(context: android.content.Context): Boolean =
+			android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+				.split(':').any { android.content.ComponentName.unflattenFromString(it)?.packageName == context.packageName }
 
 		fun install(app: App) {
 			fun listener() = instance ?: throw LinkError("no-access", "netcore may not read notifications")

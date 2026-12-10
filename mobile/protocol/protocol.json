@@ -161,6 +161,12 @@
 				"phone-notifications"
 			]
 		},
+		"phone.apps": {
+			"owner": "phone",
+			"plugins": [
+				"phone-notifications"
+			]
+		},
 		"phone.telephony": {
 			"owner": "phone",
 			"plugins": [

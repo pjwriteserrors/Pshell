@@ -71,6 +71,9 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 	val palette: StateFlow<String?> = MutableStateFlow(null)
 	val pcs: StateFlow<List<PcState>> = MutableStateFlow(emptyList())
 
+	/** the muted apps (ICore.muted, version 6): null before a base app that keeps them said */
+	val muted: StateFlow<Set<String>?> = MutableStateFlow(null)
+
 	/** ICore.version() of the bound base app, 0 while not bound: [send], [sendBytes] and [blob] need 2 */
 	val coreVersion: StateFlow<Int> = MutableStateFlow(0)
 
@@ -112,6 +115,10 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 		override fun event(pc: String, topic: String, name: String, data: String?) {
 			eventFlow.tryEmit(LinkEvent(pc, topic, name, Wire.data(data)))
 		}
+
+		override fun muted(json: String?) {
+			(muted as MutableStateFlow).value = Wire.strings(json)
+		}
 	}
 
 	private val connection = object : ServiceConnection {
@@ -146,6 +153,7 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 			(where as MutableStateFlow).value = Wire.whereOf(core.where())
 			(palette as MutableStateFlow).value = core.palette()
 			(pcs as MutableStateFlow).value = Wire.pcsOf(core.pcs())
+			if (coreVersion.value >= 6) (muted as MutableStateFlow).value = Wire.strings(core.muted())
 			core.listen(listener)
 			for ((pc, wanted) in topics.all()) core.subscribe(listener, pc, wanted.toTypedArray())
 			remote.value = core
@@ -260,6 +268,16 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 		} catch (error: RemoteException) {
 			false
 		}
+	}
+
+	/**
+	 * Mutes [pkg] for the PCs and the watch (or unmutes it); false when the
+	 * base app is not there or older than 6. The new list comes back as [muted].
+	 */
+	fun setMuted(pkg: String, on: Boolean): Boolean {
+		val core = remote.value ?: return false
+		if (coreVersion.value < 6) return false
+		return runCatching { core.setMuted(pkg, on) }.isSuccess
 	}
 
 	/**
@@ -487,8 +505,8 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 			else -> Delivery.Ok
 		}
 
-		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret; 4: upload; 5: terminal) */
-		const val VERSION = 5
+		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret; 4: upload; 5: terminal; 6: muted) */
+		const val VERSION = 6
 		const val PACKAGE = "dev.pshell.core"
 		const val ACTION = "dev.pshell.core.BIND"
 		const val PERMISSION = "dev.pshell.permission.CORE"

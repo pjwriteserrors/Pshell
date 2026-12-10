@@ -14,4 +14,7 @@ oneway interface ICoreListener {
 	void state(String pc, String topic, String data);
 
 	void event(String pc, String topic, String name, String data);
+
+	// version 6: ICore.muted() changed (a JSON array of packages)
+	void muted(String json);
 }

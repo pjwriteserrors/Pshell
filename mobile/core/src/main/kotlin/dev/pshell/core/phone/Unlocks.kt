@@ -14,6 +14,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.pshell.core.App
 import dev.pshell.core.UnlockActivity
+import dev.pshell.core.link.PcLink
+import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.long
 import dev.pshell.lib.core.str
@@ -98,6 +100,37 @@ object Unlocks {
 					.build())
 			}
 		}
+	}
+
+	// ── set up per PC (Devices › this phone › Fingerprint) ─────────────────
+	/** Whether [link] holds this phone's key now; remembered for when it is not linked. */
+	suspend fun status(link: PcLink): Boolean {
+		val answer = link.call("unlock", "status")
+		val mine = UnlockKey.public
+		val enrolled = answer["enrolled"].bool && mine != null && answer["key"].str == mine
+		PhoneSettings.setUnlock(link.id, enrolled)
+		return enrolled
+	}
+
+	/** The key (made now when there is none) to [link], which asks on its own screen. */
+	suspend fun enroll(link: PcLink) {
+		val made = !UnlockKey.exists
+		val key = UnlockKey.public ?: UnlockKey.create()
+		try {
+			link.call("unlock", "enroll", json("key" to key), timeoutSeconds = 95)
+			PhoneSettings.setUnlock(link.id, true)
+		} catch (error: Exception) {
+			// no key the PC might not have
+			if (made) UnlockKey.delete()
+			throw error
+		}
+	}
+
+	/** [link] forgets the key; with no PC left holding it, it goes here too. */
+	suspend fun remove(link: PcLink) {
+		link.call("unlock", "forget")
+		PhoneSettings.setUnlock(link.id, false)
+		if (PhoneSettings.unlockPcs.value.isEmpty()) UnlockKey.delete()
 	}
 
 	fun settled(context: Context, id: String) {

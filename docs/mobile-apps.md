@@ -1084,10 +1084,7 @@ einen eigenen Entwurf.
 
 ### Offen
 
-- **Basis-App / netcore**: Bildschirme für stummgeschaltete Apps,
-  Zwischenablage-Verlauf, Formular für `phone.ask` mit mehreren Feldern, Seite
-  für Berechtigungen/Schalter (alle vier brauchen erst ein Mockup); Entsperren
-  einrichten/entfernen (Mockup); Bestätigen per UI; `:lib:sync`, `:lib:vault`,
+- **Basis-App / netcore**: Bestätigen per UI; `:lib:sync`, `:lib:vault`,
   Glance-Bausteine in `:lib:ui`, `Format` liegt noch in der Basis-App.
 - **Remote**: Gamepad-Modus, Auflösung/FPS an Moonlight, Terminal, Radialmenü
   (aus der alten App).
@@ -1157,11 +1154,13 @@ einen eigenen Entwurf.
    Benachrichtigungen beider Richtungen, Anrufe, Handy-Dateien für den PC,
    Zwischenablage PC → Handy, Handoff und „Weiter am PC“, Status, Medien-
    steuerung, Kopfhörer, Kacheln; solange `dev.pshell.app` installiert ist,
-   bleibt die Basis-App dabei still (danach deinstallieren). Offen: Bildschirme
-   (UI-Entwurf nötig) für stummgeschaltete Apps, Zwischenablage-Verlauf,
-   Formulare mit mehreren Feldern, Berechtigungen/Benachrichtigungszugriff;
-   `:lib:sync`, `:lib:vault`, Glance-Bausteine in `:lib:ui`, `Format` (Texte)
-   liegt noch in der Basis-App.
+   bleibt die Basis-App dabei still (danach deinstallieren). Geräte › dieses
+   Handy erledigt 2026-12-10 (Entwurf `docs/mockups/netcore-phone-pc.html`):
+   Berechtigungen, Schalter, stummgeschaltete Apps (eine Liste auf dem Handy für
+   PCs und Uhr, `phone.apps`, Health über ICore 6), Zwischenablage-Verlauf,
+   Fingerabdruck je PC, Formular für `phone.ask`. Offen: `:lib:sync`,
+   `:lib:vault`, Glance-Bausteine in `:lib:ui`, `Format` (Texte) liegt noch in
+   der Basis-App.
 3. **Kalender & Wetter** mit Paketen (Daten liegen schon auf pcore) –
    nativ und Web. Entwurf: `docs/mockups/calendar-app.html`.
    Native App `:apps:calendar` (`dev.pshell.calendar`) nach dem Entwurf

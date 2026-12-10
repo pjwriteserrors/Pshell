@@ -22,37 +22,44 @@ import kotlinx.coroutines.withContext
  * its app, a video at the second it was at on the PC, a text lands in the
  * clipboard. Android lets an app in the background open something only if it
  * may "display over other apps"; without that, the link waits in a
- * notification. The other way, "Continue on PC" ([park]) leaves the page the
+ * notification, and so it does with "Open at once" off ([PhoneSettings]). The other way, "Continue on PC" ([park]) leaves the page the
  * phone was on waiting on the PCs (`phone.handoff` state, core/services/PhoneTab.qml).
  */
 object Handoff {
 	private val youtube = Regex("""(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/)|youtu\.be/)([\w-]{6,})""")
 
 	fun install(app: App) {
-		Phone.serve(app, "phone.handoff", "open") { _, args ->
+		Phone.serve(app, "phone.handoff", "open") { link, args ->
 			val text = args["text"].str
 			val url = args["url"].str
 			if (url.isEmpty() && text.isNotEmpty()) {
 				withContext(Dispatchers.Main) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PC", text)) }
+				ClipHistory.add(text, link.peer.name)
 				notify(app, "Text from the PC", text, null)
 				return@serve json("copied" to true)
 			}
-			val intent = intent(url, args["position"].long) ?: throw LinkError("bad-url", "Not a link")
+			val intent = intent(url, args["position"].long, chosen(app)) ?: throw LinkError("bad-url", "Not a link")
 			// the PC let its headphones go: they come along
 			args["headset"]["address"].str.takeIf { it.isNotEmpty() }?.let { Headset.connect(app, it) }
 			val front = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-			val opened = (front || Settings.canDrawOverlays(app)) && runCatching { app.startActivity(intent) }.isSuccess
+			val opened = PhoneSettings.openLinks.value && (front || Settings.canDrawOverlays(app)) && runCatching { app.startActivity(intent) }.isSuccess
 			if (!opened) notify(app, args["title"].str.ifEmpty { "Link from the PC" }, url, intent)
 			json("opened" to opened)
 		}
 	}
 
-	/** A YouTube link becomes one with the position. */
-	fun intent(url: String, position: Long): Intent? {
+	/** The app chosen for videos ([PhoneSettings.videoApp]) while it is installed; "" lets Android ask. */
+	private fun chosen(app: App): String =
+		PhoneSettings.videoApp.value.takeIf { it.isNotEmpty() && app.packageManager.getLaunchIntentForPackage(it) != null }.orEmpty()
+
+	/** A YouTube link becomes one with the position, for [player] when one is chosen. */
+	fun intent(url: String, position: Long, player: String = ""): Intent? {
 		if (!url.startsWith("http://") && !url.startsWith("https://")) return null
 		val video = youtube.find(url)?.groupValues?.get(1)
 		val target = if (video != null) "https://youtu.be/$video" + (if (position > 0) "?t=$position" else "") else url
-		return Intent(Intent.ACTION_VIEW, Uri.parse(target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		return Intent(Intent.ACTION_VIEW, Uri.parse(target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+			if (video != null && player.isNotEmpty()) setPackage(player)
+		}
 	}
 
 	private fun notify(app: App, title: String, text: String, intent: Intent?) {

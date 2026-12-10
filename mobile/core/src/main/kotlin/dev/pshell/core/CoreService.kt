@@ -9,6 +9,8 @@ import android.os.ParcelFileDescriptor
 import android.os.RemoteCallbackList
 import android.os.RemoteException
 import dev.pshell.core.link.PcLink
+import dev.pshell.core.phone.MutedApps
+import dev.pshell.core.phone.PhoneSettings
 import dev.pshell.core.vault.SecretError
 import dev.pshell.core.vault.VaultRead
 import dev.pshell.lib.core.parseJson
@@ -152,6 +154,7 @@ class CoreService : Service() {
 				.collect { where -> broadcast { it.where(Wire.where(where)) } }
 		}
 		scope.launch { app.palette.drop(1).collect { palette -> broadcast { it.palette(palette.encode()) } } }
+		scope.launch { PhoneSettings.muted.drop(1).collect { muted -> broadcast { it.muted(Wire.strings(muted)) } } }
 		scope.launch {
 			combine(app.links.peers, app.links.views) { _, _ -> pcs() }.distinctUntilChanged().drop(1).collect { list ->
 				clients.values.forEach { client -> list.forEach { client.attach(it.id) } }
@@ -363,6 +366,16 @@ class CoreService : Service() {
 					socket.close(1000, null)
 				}
 			}
+		}
+
+		override fun muted(): String {
+			enforce()
+			return Wire.strings(PhoneSettings.muted.value)
+		}
+
+		override fun setMuted(pkg: String?, on: Boolean) {
+			enforce()
+			MutedApps.set(pkg.orEmpty(), on)
 		}
 
 		override fun call(pc: String, topic: String, action: String, args: String?, timeoutSeconds: Int, result: ICoreResult) {

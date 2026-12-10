@@ -82,4 +82,13 @@ class WireTest {
 		assertNull(Receive.blobOf("https://x.pc.pshell/blob/../etc"))
 		assertNull(Receive.blobOf("not a url"))
 	}
+
+	@Test
+	fun strings() {
+		assertEquals("[\"a.b\",\"c.d\"]", Wire.strings(setOf("c.d", "a.b")))
+		assertEquals(setOf("a.b", "c.d"), Wire.strings(Wire.strings(setOf("c.d", "a.b"))))
+		assertEquals(emptySet<String>(), Wire.strings("[]"))
+		assertNull(Wire.strings(null as String?))
+		assertNull(Wire.strings("{}"))
+	}
 }

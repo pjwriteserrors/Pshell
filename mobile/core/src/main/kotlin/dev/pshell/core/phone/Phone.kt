@@ -17,12 +17,15 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object Phone {
 	fun install(app: App) {
+		PhoneSettings.install(app)
+		ClipHistory.install(app)
 		Channels.create(app)
 		Legacy.watch(app)
 		Unlocks.install(app)
 		Asks.install(app)
 		Finder.install(app)
 		PhoneNotificationListener.install(app)
+		MutedApps.install(app)
 		Telephony.install(app)
 		PhoneMedia.install(app)
 		Received.install(app)

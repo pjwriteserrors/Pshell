@@ -80,11 +80,11 @@ def setup(hub, daemon):
 
     @hub.action("clipboard", "history", kinds=("phone",))
     async def history(_peer, args):
-        """The shell's clipboard history (scripts/clipboard), newest first."""
+        """The shell's clipboard history (scripts/clipboard), newest first, with when (epoch seconds)."""
         if not hub.on("clipboard"):
             raise Refused("plugin-off", "clipboard")
         entries = [{"id": str(entry["id"]), "preview": "" if entry.get("kind") == "image" else entry.get("preview", "")[:400],
-                    "binary": entry.get("kind") == "image"}
+                    "binary": entry.get("kind") == "image", "time": entry.get("time", 0)}
                    for entry in store.entries()[: int(args.get("limit", 80))]]
         return {"entries": entries}
 

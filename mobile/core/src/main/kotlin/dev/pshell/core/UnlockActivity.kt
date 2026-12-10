@@ -66,6 +66,7 @@ class UnlockActivity : Activity() {
 			if (!UnlockKey.exists) null else link.call("unlock", "challenge")
 		} catch (error: LinkError) {
 			if (error.code != "not-enrolled") throw error
+			dev.pshell.core.phone.PhoneSettings.setUnlock(link.id, false)
 			null
 		}
 		if (challenge == null) return enroll(link)
@@ -77,17 +78,9 @@ class UnlockActivity : Activity() {
 
 	/** The key (made now when there is none) to the PC, which asks on its screen. */
 	private suspend fun enroll(link: PcLink): String {
-		val made = !UnlockKey.exists
-		val key = UnlockKey.public ?: UnlockKey.create()
 		withContext(Dispatchers.Main) { toast("Confirm it on ${link.peer.name}") }
-		return try {
-			link.call("unlock", "enroll", json("key" to key), timeoutSeconds = 95)
-			"Done. Lock ${link.peer.name} to try it."
-		} catch (error: Exception) {
-			// no key the PC might not have
-			if (made) UnlockKey.delete()
-			throw error
-		}
+		Unlocks.enroll(link)
+		return "Done. Lock ${link.peer.name} to try it."
 	}
 
 	private fun toast(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()

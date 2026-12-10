@@ -52,6 +52,19 @@ class App : Application() {
 			}
 		}
 		scope.launch { repo.version.collect { Widgets.update(this@App) } }
+		// the muted apps are the base app's (ICore 6), one list with the PCs; this app's
+		// own from before is handed over once
+		scope.launch {
+			core.muted.collect { shared ->
+				if (shared == null) return@collect
+				if (!prefs.mutedMoved.value) {
+					val own = prefs.mutedSet() - shared
+					prefs.mutedMoved.value = true
+					if (own.isNotEmpty() && own.all { core.setMuted(it, true) }) return@collect
+				}
+				prefs.muted.value = shared.sorted().joinToString("\n")
+			}
+		}
 		RefreshWorker.schedule(this)
 		WatchService.start(this)
 		ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

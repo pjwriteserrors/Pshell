@@ -14,6 +14,8 @@
 	<!-- a sudo request of the PC shows over whatever is on the screen; a PC's link opens by itself -->
 	<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 	<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+	<!-- Devices › this phone: the battery chip asks for "unrestricted" -->
+	<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 	<!-- calls for the PCs (phone.telephony), with the caller's name -->
 	<uses-permission android:name="android.permission.READ_PHONE_STATE" />
 	<uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -32,6 +34,11 @@
 		<intent>
 			<action android:name="android.intent.action.MAIN" />
 			<category android:name="android.intent.category.LAUNCHER" />
+		</intent>
+		<!-- the apps YouTube links can open in (Devices › this phone › Videos in) -->
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="https" android:host="youtu.be" />
 		</intent>
 		<!-- the old phone app, quiet next to it (phone/Legacy) -->
 		<package android:name="dev.pshell.app" />
@@ -120,6 +127,15 @@
 			android:turnScreenOn="true"
 			android:taskAffinity=""
 			android:theme="@style/Theme.Netcore.Invisible" />
+
+		<!-- a question of a PC with a form (phone.ask), from its notification -->
+		<activity
+			android:name=".AskActivity"
+			android:exported="false"
+			android:excludeFromRecents="true"
+			android:launchMode="singleTop"
+			android:taskAffinity=""
+			android:windowSoftInputMode="adjustResize" />
 
 		<service
 			android:name=".phone.LinkService"

@@ -64,7 +64,7 @@ enum class Tab(val label: String, val icon: String) {
 	Server("Server", "server_network"),
 }
 
-enum class Page { Log, Recovery }
+enum class Page(val parent: String? = null) { Log, Recovery, Phone, Muted("Phone"), Clipboard("Phone") }
 
 @Composable
 fun Root(app: App, shell: Shell, approveRequest: String?, approveHandled: () -> Unit) {
@@ -119,7 +119,8 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 		approving = member
 		approveHandled()
 	}
-	BackHandler(page != null) { page = null }
+	val back = { page = page?.parent?.let(Page::valueOf) }
+	BackHandler(page != null) { back() }
 	BackHandler(page == null && tab != Tab.Home) { tab = Tab.Home }
 
 	Column(Modifier.fillMaxSize()) {
@@ -127,9 +128,12 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 			when (page) {
 				Page.Log -> LogScreen(app) { page = null }
 				Page.Recovery -> RecoveryScreen(app) { page = null }
+				Page.Phone -> PhoneScreen(app, onBack = back, onMuted = { page = Page.Muted }, onClipboard = { page = Page.Clipboard })
+				Page.Muted -> MutedAppsScreen(app, onBack = back)
+				Page.Clipboard -> ClipboardScreen(app, onBack = back)
 				null -> when (tab) {
 					Tab.Home -> HomeScreen(app, shell, onReview = { approving = it }, onBell = { page = Page.Log })
-					Tab.Devices -> DevicesScreen(app, shell, confirmer)
+					Tab.Devices -> DevicesScreen(app, shell, confirmer, onPhone = { page = Page.Phone })
 					Tab.Vault -> VaultScreen(app, onReview = { approving = it }, onRecovery = { page = Page.Recovery })
 					Tab.Server -> ServerScreen(app, onSecurity = { page = Page.Log })
 				}
