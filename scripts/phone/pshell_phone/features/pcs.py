@@ -13,7 +13,9 @@ downloads folder (`PUT /pc/put/<ticket>`), folders keep their shape; a link
 opens there, a text lands in its clipboard. With `pc-fs` switched on at the
 other end, its shared folder can be walked through and fetched from here.
 
-  pcs    (local)  this PC's view: the paired PCs, those nearby, transfers
+  pcs             this PC's view: the paired PCs, those nearby, transfers
+                  running and the last finished ones (`recent`, kept in
+                  pcs-recent.json); phones see it and may send and cancel
   pc              what a paired PC may ask of this one
   pcfs            the shared folder, for paired PCs (plugin pc-fs)
 """
@@ -37,6 +39,7 @@ from ..hub import Refused, encode, now
 from . import fs
 from .files import downloads, free_name
 
+RECENT = 20  # finished transfers the view keeps
 RETRY = 10  # seconds between attempts to reach a PC that is not linked
 CONNECT_TIMEOUT = 4
 TICKET_IDLE = 3600
@@ -237,9 +240,11 @@ class Transfer:
         self.name = ""
         self.started = now()
         self.task = None
+        self.tops = []  # what was picked: a file's or a folder's name each
 
     def view(self):
-        return {"transfer": self.id, "id": self.device, "direction": self.direction, "count": self.count, "size": self.size, "done": self.done, "files": self.files, "name": self.name, "started": self.started}
+        return {"transfer": self.id, "id": self.device, "direction": self.direction, "count": self.count, "size": self.size, "done": self.done, "files": self.files, "name": self.name, "started": self.started,
+                "label": self.tops[0] if len(self.tops) == 1 else (f"{self.count} files" if self.tops else "")}
 
 
 def setup(hub, daemon):
@@ -256,6 +261,8 @@ class Feature:
         self.transfers = {}  # transfer id → Transfer
         self.tickets = {}  # ticket → { device, base, roots, tops, files, size, until }
         self.counter = 0
+        self.recent_file = config.STATE / "pcs-recent.json"
+        self.recent = self.load_recent()
         self.dirty = None
         self.zeroconf = None
         self.register()
@@ -299,7 +306,39 @@ class Feature:
             for key, entry in sorted(self.nearby.items(), key=lambda item: item[1]["name"].lower())
             if key != own and key not in paired
         ]
-        return {"devices": devices, "nearby": nearby, "transfers": [transfer.view() for transfer in self.transfers.values()]}
+        return {
+            "name": config.hostname(), "devices": devices, "nearby": nearby,
+            "transfers": [transfer.view() for transfer in self.transfers.values()], "recent": self.recent,
+        }
+
+    # ── what went over lately ──────────────────────────────────────────────
+    def load_recent(self):
+        try:
+            data = json.loads(self.recent_file.read_text())
+        except (OSError, ValueError):
+            return []
+        return [entry for entry in data if isinstance(entry, dict)][:RECENT] if isinstance(data, list) else []
+
+    def remember(self, transfer_id, device_id, name, direction, names, count, files, size, failed=False, stopped=False, folder=None, paths=None):
+        """A finished transfer at the top of `recent`, kept over a restart."""
+        names = [str(n) for n in names if n]
+        label = names[0] if len(names) == 1 else f"{count or len(names)} files"
+        entry = {
+            "transfer": transfer_id, "id": device_id, "name": name, "direction": direction, "label": label or f"{count} files",
+            "count": count, "files": files, "size": size, "at": now(), "failed": bool(failed), "stopped": bool(stopped),
+        }
+        if folder:
+            entry["folder"] = str(folder)
+        if paths:
+            entry["paths"] = [str(p) for p in paths][:20]
+        self.recent = ([entry] + self.recent)[:RECENT]
+        try:
+            self.recent_file.parent.mkdir(parents=True, exist_ok=True)
+            partial = self.recent_file.with_name(self.recent_file.name + ".part")
+            partial.write_text(json.dumps(self.recent))
+            partial.replace(self.recent_file)
+        except OSError as error:
+            print(f"phone: could not keep the recent transfers: {error}", flush=True)
 
     async def publish(self, *_args):
         await self.hub.publish("pcs", self.view())
@@ -538,6 +577,7 @@ class Feature:
         remote = self.remote(args.get("id"))
         items = self.collect(args.get("paths") or [args.get("path")])
         transfer = Transfer(self, remote.id, "out", len(items), sum(path.stat().st_size for path, _ in items))
+        transfer.tops = sorted({relative.split("/")[0] for _path, relative in items})
         begin = {"count": transfer.count, "size": transfer.size}
         if args.get("into") is not None:
             begin["into"] = str(args["into"])
@@ -585,6 +625,7 @@ class Feature:
             await remote.call("pc", "end", {"ticket": ticket, "stopped": cancelled or bool(problem)}, timeout=10)
         except Refused:
             pass
+        self.remember(transfer.id, remote.id, name, "out", transfer.tops, transfer.count, transfer.files, transfer.done, failed=bool(problem), stopped=cancelled)
         if problem:
             await self.hub.emit("pcs", "failed", {"transfer": transfer.id, "id": remote.id, "name": name, "message": problem, "files": transfer.files, "count": transfer.count})
         else:
@@ -612,6 +653,7 @@ class Feature:
         roots = {}
         tops = []
         problem = ""
+        cancelled = False
         try:
             async with aiohttp.ClientSession(
                 connector=aiohttp.TCPConnector(ssl=identity.client_context(remote.device["cert"])),
@@ -635,13 +677,15 @@ class Feature:
                         partial.unlink(missing_ok=True)
                     transfer.files += 1
         except asyncio.CancelledError:
-            pass
+            cancelled = True
         except Refused as refused:
             problem = refused.message
         except (aiohttp.ClientError, OSError, asyncio.TimeoutError, KeyError) as error:
             problem = f"{transfer.name}: {error or type(error).__name__}"
         finally:
             self.transfers.pop(transfer.id, None)
+        self.remember(transfer.id, remote.id, name, "in", [Path(p).name for p in tops], transfer.count, transfer.files, transfer.done,
+                      failed=bool(problem), stopped=cancelled, folder=target, paths=tops)
         if problem:
             await self.hub.emit("pcs", "failed", {"transfer": transfer.id, "id": remote.id, "name": name, "message": problem, "files": transfer.files, "count": transfer.count})
         await self.hub.emit("pcs", "fetched", {"transfer": transfer.id, "id": remote.id, "name": name, "paths": [str(p) for p in tops], "folder": str(target), "files": transfer.files, "count": transfer.count})
@@ -691,11 +735,11 @@ class Feature:
             await self.forget(str(args.get("id", "")))
             return {}
 
-        @hub.action("pcs", "send", kinds=("shell", "cli"))
+        @hub.action("pcs", "send", kinds=("shell", "cli", "phone"))
         async def send(_peer, args):
             return await self.send(args)
 
-        @hub.action("pcs", "cancel", kinds=("shell", "cli"))
+        @hub.action("pcs", "cancel", kinds=("shell", "cli", "phone"))
         async def cancel(_peer, args):
             transfer = self.transfers.get(str(args.get("transfer", "")))
             if transfer is None or transfer.task is None:
@@ -757,6 +801,10 @@ class Feature:
             entry = self.tickets.pop(str(args.get("ticket", "")), None)
             if entry is None or entry["device"] != peer.device_id:
                 raise Refused("gone", "No such transfer")
+            self.counter += 1
+            self.remember(f"r{self.counter}", peer.device_id, peer.name, "in", [Path(p).name for p in entry["tops"]], entry["files"], entry["files"], entry["size"],
+                          stopped=bool(args.get("stopped")), folder=entry["base"], paths=entry["tops"])
+            await self.publish()
             await hub.emit("pcs", "received", {
                 "id": peer.device_id, "name": peer.name, "paths": [str(p) for p in entry["tops"]],
                 "files": entry["files"], "size": entry["size"], "folder": str(entry["base"]), "stopped": bool(args.get("stopped")),

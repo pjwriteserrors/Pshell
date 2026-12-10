@@ -535,6 +535,55 @@ class Sharing(DaemonTest):
         self.assertEqual((await phone.call("handoff", "open", {"url": "; rm -rf ~"}))["error"]["code"], "bad-url")
 
 
+class FilesApp(DaemonTest):
+    """What the Files app reaches: the shell's library, downloads and torrents."""
+
+    plugins = {"phone": True, "filemanager": True, "phone-files": True, "downloads": True, "torrents": True}
+
+    async def test_a_read_file_comes_as_a_blob(self):
+        shell = await self.local("shell")
+        phone = await self.paired_phone()
+        picture = self.tmp / "alps-01.jpg"
+        picture.write_bytes(b"jpeg bytes")
+        pending = asyncio.get_running_loop().create_task(phone.call("library", "read", {"path": str(picture)}))
+        call = await asyncio.wait_for(shell.calls.get(), 5)
+        self.assertEqual((call["topic"], call["action"]), ("library", "read"))
+        await shell.send({"type": "result", "id": call["id"], "ok": True, "data": {"url": {"$blob": str(picture)}, "name": picture.name, "size": 10, "mime": "image/jpeg"}})
+        answer = await pending
+        self.assertTrue(answer["data"]["url"].startswith("/blob/"), answer)
+        self.assertEqual(await phone.get(answer["data"]["url"]), (200, b"jpeg bytes"))
+
+    async def test_torrents_reach_the_phone(self):
+        shell = await self.local("shell")
+        phone = await self.paired_phone()
+        await phone.sub("torrents")
+        await shell.until(lambda: "torrents" in shell.want)
+        await shell.send({"type": "state", "topic": "torrents", "data": {"connected": True, "down": 5, "up": 1, "torrents": []}})
+        self.assertEqual((await phone.wait_state("torrents"))["down"], 5)
+        pending = asyncio.get_running_loop().create_task(phone.call("torrents", "add", {"uri": "magnet:?xt=urn:btih:9f3c"}))
+        call = await asyncio.wait_for(shell.calls.get(), 5)
+        self.assertEqual((call["topic"], call["action"], call["args"]["uri"]), ("torrents", "add", "magnet:?xt=urn:btih:9f3c"))
+        await shell.send({"type": "result", "id": call["id"], "ok": True, "data": {"hash": "9f3c", "name": "x"}})
+        self.assertEqual((await pending)["data"]["hash"], "9f3c")
+
+    async def test_an_upload_with_a_ticket_lands_in_its_folder(self):
+        cli = await self.local()
+        phone = await self.paired_phone()
+        folder = self.tmp / "Pictures" / "Phone"
+        ticket = (await cli.call("files", "ticket", {"folder": str(folder)}))["data"]["ticket"]
+        async with phone.session.put(f"https://127.0.0.1:{self.port}/upload/IMG_1.jpg?ticket={ticket}", data=b"photo", ssl=phone.context()) as response:
+            self.assertEqual(response.status, 200)
+        self.assertEqual((folder / "IMG_1.jpg").read_bytes(), b"photo")
+
+
+class TorrentsOff(DaemonTest):
+    plugins = {"phone": True, "torrents": False}
+
+    async def test_torrents_need_their_plugin(self):
+        phone = await self.paired_phone()
+        self.assertEqual((await phone.call("torrents", "pause", {"hash": "x"}))["error"]["code"], "plugin-off")
+
+
 class Trust(DaemonTest):
     plugins = {"phone": True, "phone-fs": True, "phone-unlock": True, "lock-screen": True}
 
@@ -704,6 +753,37 @@ class OtherPCs(DaemonTest):
         await self.wait_event(laptop, "received")
         self.assertTrue((landed / "Photos (1)" / "a.jpg").is_file())
         self.assertEqual(list(landed.rglob("*.part")), [])
+
+    async def test_the_phone_sees_transfers_and_sends(self):
+        pc, laptop = await self.pair()
+        phone = await self.paired_phone()
+        await phone.sub("pcs")
+        view = await phone.wait_state("pcs", where=lambda data: bool(data and data.get("devices")))
+        self.assertTrue(view["name"])
+        self.assertEqual(view["recent"], [])
+        self.assertNotIn("cert", json.dumps(view))
+        laptop_id = view["devices"][0]["id"]
+        source = self.tmp / "phone-source"
+        source.mkdir()
+        (source / "scan.pdf").write_bytes(b"%PDF" * 100)
+        answer = await phone.call("pcs", "send", {"id": laptop_id, "paths": [str(source / "scan.pdf")]})
+        self.assertTrue(answer["ok"], answer)
+        view = await phone.wait_state("pcs", where=lambda data: bool(data and data.get("recent")), timeout=15)
+        entry = view["recent"][0]
+        self.assertEqual((entry["direction"], entry["label"], entry["files"], entry["failed"]), ("out", "scan.pdf", 1, False))
+        self.assertEqual(entry["id"], laptop_id)
+        # kept over a restart
+        kept = json.loads((self.tmp / "state" / "pshell" / "phone" / "pcs-recent.json").read_text())
+        self.assertEqual(kept[0]["label"], "scan.pdf")
+        # the laptop keeps it as come in, with where it landed
+        await laptop.until(lambda: bool(laptop.state.get("pcs", {}).get("recent")), 10)
+        landed = laptop.state["pcs"]["recent"][0]
+        self.assertEqual((landed["direction"], landed["label"]), ("in", "scan.pdf"))
+        self.assertTrue(landed["folder"])
+        # pairing and the rest stay with the PC
+        for action in ("pair", "remove", "text", "list", "fetch", "nas-token"):
+            self.assertEqual((await phone.call("pcs", action, {"id": laptop_id}))["error"]["code"], "not-allowed", action)
+        self.assertEqual((await phone.call("pcs", "cancel", {"transfer": "t999"}))["error"]["code"], "gone")
 
     async def test_links_and_text(self):
         pc, laptop = await self.pair()

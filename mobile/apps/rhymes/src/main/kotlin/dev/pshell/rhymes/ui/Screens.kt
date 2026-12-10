@@ -214,7 +214,7 @@ fun DailyScreen(app: App, nav: Nav) {
 				onPlay = {
 					scope.launch {
 						val player = app.session.player
-						if (app.session.loadedSong == day.id && player.playing.value) player.pause()
+						if (app.session.loadedSong == day.id && player.playing.value) player.stop()
 						else if (app.session.prepare(day)) player.play()
 					}
 				},

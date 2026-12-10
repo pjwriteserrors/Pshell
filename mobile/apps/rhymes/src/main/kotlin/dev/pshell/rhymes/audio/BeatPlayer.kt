@@ -88,9 +88,13 @@ class BeatPlayer(private val context: Context) {
 		along.clear()
 	}
 
+	/** From [from] (it becomes the chosen spot, as on the desktop) or where it is. */
 	fun play(from: Double? = null) {
 		val made = player ?: return
-		if (from != null) seek(from)
+		if (from != null) {
+			cue = from.coerceAtLeast(0.0)
+			seek(cue)
+		}
 		made.playWhenReady = true
 	}
 
@@ -99,7 +103,8 @@ class BeatPlayer(private val context: Context) {
 		along.values.forEach { it.pause() }
 	}
 
-	fun toggle() = if (playing.value) pause() else play()
+	/** Play from the chosen spot, or stop back to it (the desktop's play/pause). */
+	fun toggle() = if (playing.value) stop() else play(cue)
 
 	/** Stop: back to the chosen spot. */
 	fun stop() {

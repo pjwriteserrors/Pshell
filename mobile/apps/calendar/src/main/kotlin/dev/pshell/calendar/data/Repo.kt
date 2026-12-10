@@ -352,10 +352,11 @@ class Repo(private val context: Context, val core: CoreConnection) {
 
 	/**
 	 * A line of text (`POST /api/reminders/parse`): an event in the default
-	 * calendar, or a reminder when it names a trigger ("when I'm home").
+	 * calendar, or a reminder when it names a trigger ("when I'm home") or
+	 * begins with "remind me"/"erinnere mich" (at its time, level by `!`/`?`).
 	 * Returns what was added, null when nothing.
 	 */
-	suspend fun quickAdd(text: String): String? {
+	suspend fun quickAdd(text: String, level: String? = null): String? {
 		var location = ""
 		val line = Regex("\\s@\\s*([^@]+)$").find(" $text")?.let { m ->
 			location = m.groupValues[1].trim()
@@ -365,14 +366,32 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		act {
 			val parsed = Parsed.of(call("POST", "/api/reminders/parse", JsonObject(mapOf("text" to JsonPrimitive(line)))))
 			if (parsed.title.isBlank()) throw ApiError(400, "invalid", "No title")
+			val chosen = level ?: parsed.level.ifEmpty { null }
 			if (parsed.trigger.isNotEmpty() && parsed.trigger != "time") {
-				call("POST", "/api/reminders", JsonObject(mapOf("title" to JsonPrimitive(parsed.title), "trigger" to JsonPrimitive(parsed.trigger))))
+				call("POST", "/api/reminders", JsonObject(buildMap {
+					put("title", JsonPrimitive(parsed.title))
+					put("trigger", JsonPrimitive(parsed.trigger))
+					chosen?.let { put("level", JsonPrimitive(it)) }
+				}))
 				refreshReminders()
 				result = parsed.title + " · " + Reminder.triggerText(parsed.trigger)
 				return@act
 			}
 			val at = parsed.at ?: throw ApiError(400, "invalid", "When?")
 			val start = Times.ofEpoch(at)
+			if (parsed.asked) {
+				val fields = buildMap<String, JsonElement> {
+					put("title", JsonPrimitive(parsed.title))
+					put("at", JsonPrimitive(at))
+					put("all_day", JsonPrimitive(parsed.allDay))
+					parsed.repeat?.let { put("repeat", it) }
+					chosen?.let { put("level", JsonPrimitive(it)) }
+				}
+				call("POST", "/api/reminders", JsonObject(fields))
+				refreshReminders()
+				result = parsed.title + " · " + Text.dayTime(start, parsed.allDay)
+				return@act
+			}
 			val allDay = parsed.allDay
 			val end = if (allDay) start.toLocalDate().plusDays(1).atStartOfDay() else start.plusHours(1)
 			val repeat = parsed.repeat?.let { r ->
@@ -455,6 +474,19 @@ class Repo(private val context: Context, val core: CoreConnection) {
 
 	suspend fun snoozeReminder(id: String, minutes: Int) = act {
 		call("POST", "/api/reminders/$id/snooze", JsonObject(mapOf("minutes" to JsonPrimitive(minutes))))
+		refreshReminders()
+	}
+
+	/** What the line would be (no message when it says nothing yet), for the quick-add's preview. */
+	suspend fun parse(text: String): Parsed? = try {
+		Parsed.of(call("POST", "/api/reminders/parse", JsonObject(mapOf("text" to JsonPrimitive(text)))))
+	} catch (error: Exception) {
+		if (error is kotlinx.coroutines.CancellationException) throw error
+		null
+	}
+
+	suspend fun setReminderLevel(id: String, level: String) = act {
+		call("PATCH", "/api/reminders/$id", JsonObject(mapOf("level" to JsonPrimitive(level))))
 		refreshReminders()
 	}
 

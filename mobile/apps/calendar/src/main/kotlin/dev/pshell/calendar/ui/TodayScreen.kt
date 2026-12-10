@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +39,8 @@ import dev.pshell.calendar.data.Event
 import dev.pshell.calendar.data.Meetings
 import dev.pshell.calendar.data.MonthGrid
 import dev.pshell.calendar.data.Parcels
+import dev.pshell.calendar.data.Levels
+import dev.pshell.calendar.data.Parsed
 import dev.pshell.calendar.data.Reminder
 import dev.pshell.calendar.data.Repo
 import dev.pshell.calendar.data.Source
@@ -55,6 +58,7 @@ import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
 import dev.pshell.lib.ui.Sub
 import dev.pshell.lib.ui.Theme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -133,7 +137,10 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 					ListRow(
 						if (reminder.trigger == "arrive_home" || reminder.trigger == "leave_home") "home_outline" else "bell_ring_outline", reminder.title,
 						iconColor = if (reminder.id in active) Theme.colors.amber else Theme.colors.green,
-						subtitle = { Sub(Look.reminderWhen(reminder, today)) }, onClick = { picked = reminder },
+						subtitle = {
+							Sub(listOf(Look.reminderWhen(reminder, today), if (reminder.level.isEmpty() || reminder.level == "normal") "" else Levels.name(reminder.level))
+								.filter { it.isNotEmpty() }.joinToString(" · "))
+						}, onClick = { picked = reminder },
 					)
 				}
 			}
@@ -142,19 +149,31 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 	picked?.let { reminder -> ReminderActions(repo, reminder) { picked = null } }
 }
 
-/** `.quickadd`: a sentence → an event (or a reminder with a trigger) */
+/** `.quickadd`: a sentence → an event, or a reminder (a trigger, "remind me …") with its level */
 @Composable
 private fun QuickAdd(repo: Repo) {
 	var text by rememberSaveable { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
+	var picked by rememberSaveable { mutableStateOf<String?>(null) }
 	val scope = rememberCoroutineScope()
+	val parsed by produceState<Parsed?>(null, text) {
+		if (text.isBlank()) {
+			value = null
+			return@produceState
+		}
+		delay(350)
+		value = repo.parse(text.trim())
+	}
+	val reminder = parsed?.takeIf { it.reminder && text.isNotBlank() }
+	val level = picked ?: reminder?.level?.ifEmpty { null } ?: "normal"
 	val send = {
 		if (text.isNotBlank() && !busy) {
 			busy = true
 			scope.launch {
-				val added = repo.quickAdd(text.trim())
+				val added = repo.quickAdd(text.trim(), picked)
 				if (added != null) {
 					text = ""
+					picked = null
 					repo.message.value = added
 				}
 				busy = false
@@ -162,7 +181,7 @@ private fun QuickAdd(repo: Repo) {
 		}
 	}
 	Row(
-		Modifier.padding(bottom = 14.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(Theme.colors.surface2).padding(start = 16.dp, end = 8.dp),
+		Modifier.padding(bottom = if (reminder != null) 8.dp else 14.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(Theme.colors.surface2).padding(start = 16.dp, end = 8.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 	) {
 		Glyph("plus", 20f, Theme.colors.muted)
@@ -179,6 +198,41 @@ private fun QuickAdd(repo: Repo) {
 			Modifier.size(34.dp).clip(CircleShape).background(Theme.colors.primary).clickable { send() },
 			contentAlignment = Alignment.Center,
 		) { Glyph("check", 19f, Theme.colors.onPrimary) }
+	}
+	if (reminder != null) {
+		val shown = if (reminder.trigger.isNotEmpty() && reminder.trigger != "time") Reminder.triggerText(reminder.trigger)
+			else reminder.at?.let { Say.dayTime(dev.pshell.calendar.data.Times.ofEpoch(it), reminder.allDay) }.orEmpty()
+		Row(Modifier.padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			Glyph("bell_outline", 15f, Theme.colors.primary)
+			Text(listOf("Reminder", reminder.title, shown).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1,
+				overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+		}
+		LevelRow(level, Modifier.padding(bottom = 14.dp)) { picked = it }
+	}
+}
+
+/** `.lv`: quiet, normal, important, fullscreen */
+@Composable
+fun LevelRow(level: String, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+	Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		for (each in Levels.all) {
+			val on = each == level
+			val hot = on && (each == "important" || each == "fullscreen")
+			val color = when {
+				hot -> Theme.colors.amber
+				on -> Theme.colors.primary
+				else -> Theme.colors.muted
+			}
+			Row(
+				Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
+					.background(if (hot) Theme.colors.amber.copy(alpha = 0.16f) else if (on) Theme.colors.primarySoft else Theme.colors.surface2)
+					.clickable { onPick(each) },
+				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+			) {
+				Glyph(Levels.glyph(each), 16f, color)
+				Text(Levels.name(each), Modifier.padding(start = 4.dp), color = color, style = Theme.text(11.5f, if (on) 600 else 400), maxLines = 1, softWrap = false)
+			}
+		}
 	}
 }
 
@@ -297,6 +351,11 @@ fun ReminderActions(repo: Repo, reminder: Reminder, onDismiss: () -> Unit) {
 		scope.launch { repo.ackReminder(reminder.id) }
 		onDismiss()
 	}, onDismiss, dismiss = null) {
+		var level by remember(reminder.id) { mutableStateOf(reminder.level.ifEmpty { "normal" }) }
+		LevelRow(level, Modifier.padding(bottom = 14.dp)) { chosen ->
+			level = chosen
+			scope.launch { repo.setReminderLevel(reminder.id, chosen) }
+		}
 		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Btn("1 h", {
 				scope.launch { repo.snoozeReminder(reminder.id, 60) }

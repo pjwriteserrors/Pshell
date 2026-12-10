@@ -8,7 +8,8 @@ import qs.core.services
 import qs.style.widgets
 
 // Launcher >remind: what is typed is parsed by core as it is typed ("20m
-// Wäsche", "morgen 9 Arzt !", "wenn ich zurück bin …"), Enter saves it.
+// Wäsche", "morgen 9 Arzt !", "wenn ich zurück bin …"), Tab switches its
+// level (quiet, normal, important, fullscreen), Enter saves it.
 // With nothing typed: what is due and ahead; Enter is Done, Tab snoozes
 // an hour, Delete removes an own one.
 Item {
@@ -21,6 +22,11 @@ Item {
 	property var parsed: null
 	property string parsedFor: ""
 	property string failed: ""
+	// the level picked (Tab or a click), over what the text says
+	property string picked: ""
+
+	readonly property var levelOrder: ["quiet", "normal", "important", "fullscreen"]
+	readonly property string level: root.picked || root.parsed?.level || Reminders.levels.own || "normal"
 
 	readonly property string words: root.argument.trim()
 	readonly property var list: Reminders.items.slice(0, 60)
@@ -42,6 +48,7 @@ Item {
 		root.saving = false;
 		if (root.words === "") {
 			root.parsed = null;
+			root.picked = "";
 			parseDelay.stop();
 		} else {
 			parseDelay.restart();
@@ -70,7 +77,13 @@ Item {
 	}
 
 	function handleKey(event) {
-		if (root.typing) return false;
+		if (root.typing) {
+			if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab) return false;
+			const step = event.key === Qt.Key_Backtab ? -1 : 1;
+			const at = root.levelOrder.indexOf(root.level);
+			root.picked = root.levelOrder[(at + step + root.levelOrder.length) % root.levelOrder.length];
+			return true;
+		}
 		const item = root.list[root.currentIndex];
 		if (!item || item.kind !== "own") return false;
 		if (event.key === Qt.Key_Tab) {
@@ -98,14 +111,17 @@ Item {
 		const text = root.words;
 		root.saving = true;
 		// stays saving until the launcher closes: a held Enter adds it once
-		const save = found => Reminders.create(found, (data, error) => {
-			if (error) {
-				root.saving = false;
-				return;
-			}
-			Notifs.pushInternal("done", found.title, [found.trigger && found.trigger !== "time" ? Reminders.triggerName(found.trigger) : Reminders.whenText(found.at, found.all_day), Reminders.repeatText(found.repeat)].filter(s => s).join(" · "), { icon: "bell_plus_outline", app: "Reminders" });
-			root.closeRequested();
-		});
+		const save = parsed => {
+			const found = root.picked ? Object.assign({}, parsed, { level: root.picked }) : parsed;
+			Reminders.create(found, (data, error) => {
+				if (error) {
+					root.saving = false;
+					return;
+				}
+				Notifs.pushInternal("done", found.title, [found.trigger && found.trigger !== "time" ? Reminders.triggerName(found.trigger) : Reminders.whenText(found.at, found.all_day), Reminders.repeatText(found.repeat)].filter(s => s).join(" · "), { icon: "bell_plus_outline", app: "Reminders" });
+				root.closeRequested();
+			});
+		};
 		if (root.parsed && root.parsedFor === text) {
 			save(root.parsed);
 			return;
@@ -152,9 +168,9 @@ Item {
 					spacing: 10
 
 					Glyph {
-						icon: root.parsed ? (root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerGlyph(root.parsed.trigger) : Reminders.levelGlyph(root.parsed.level || "normal")) : "bell_plus_outline"
+						icon: root.parsed ? (root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerGlyph(root.parsed.trigger) : Reminders.levelGlyph(root.level)) : "bell_plus_outline"
 						size: 22
-						color: root.parsed?.level === "fullscreen" || root.parsed?.level === "important" ? Theme.warning : Theme.primary
+						color: root.level === "fullscreen" || root.level === "important" ? Theme.warning : Theme.primary
 					}
 
 					StyledText {
@@ -175,9 +191,17 @@ Item {
 
 				StyledText {
 					Layout.fillWidth: true
-					text: root.parsed ? [root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), Reminders.levelName(root.parsed.level || "normal")].filter(s => s).join(" · ") : (root.failed !== "" ? "When?" : "")
+					text: root.parsed ? [root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), Reminders.levelName(root.level)].filter(s => s).join(" · ") : (root.failed !== "" ? "When?" : "")
 					tone: root.parsed ? Theme.textMuted : Theme.warning
 					font.pixelSize: Theme.size.body
+				}
+
+				Segmented {
+					Layout.fillWidth: true
+					visible: root.parsed !== null
+					options: root.levelOrder.map(level => ({ value: level, label: Reminders.levelName(level), icon: Reminders.levelGlyph(level) }))
+					current: root.level
+					onSelected: value => root.picked = value
 				}
 			}
 		}

@@ -1128,6 +1128,14 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   `"<id>|<field>|<epoch>"`, `crypto/XChaCha.kt`), only for the packages and ids of
   `VaultRead.SECRETS` (today `dev.pshell.work` → `teamwork`, `dev.pshell.messages` → `identities`); failures `denied`, `missing`, `vault`,
   `offline`. Client: `CoreConnection.secret(id)` (null when the base app is older).
+  Version 4 adds `upload(pc, name, query, data, size, type, result)`: a file into a PC through its phone
+  daemon's `PUT /upload/<name>` (`query` only `ticket=…` – a folder the PC handed out, `library upload` –
+  and `shelf=…`; nothing: the downloads folder), read from the pipe `data`; answer `{path, name}`.
+  Client: `CoreConnection.upload(pc, name, input, size, type, query) { bytes -> }` (`old-core` before 4).
+  Files the other way: the base app now takes the PC's `phone.files receive {name, size, url}` on its
+  link when the Files app is installed and hands it over as the broadcast `dev.pshell.files.RECEIVE`
+  (`lib/link Receive`: pc, pcName, name, size, the `/blob/…`; only apps with the signature
+  permission send it); without the Files app it answers `unknown-action`, so the old app still takes it.
 - **Feature apps built on it**: Calendar & Weather (`mobile/apps/calendar`, `dev.pshell.calendar`,
   `:apps:calendar`) – Baikal, Microsoft 365 through the PC's `calendar` topic, birthdays, reminders,
   parcels/watches/gift ideas, weather and six widgets, all through `CoreConnection` (no sign-in of its

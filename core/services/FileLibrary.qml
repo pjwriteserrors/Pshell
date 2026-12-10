@@ -466,7 +466,7 @@ Singleton {
 		id: saveTimer
 
 		interval: 400
-		onTriggered: file.setText(JSON.stringify({
+		onTriggered: file.write(JSON.stringify({
 			favorites: root.favorites,
 			tags: root.tags,
 			tagged: root.tagged,
@@ -485,6 +485,11 @@ Singleton {
 			chooser: root.chooser
 		}, null, "\t") + "\n")
 	}
+
+	// what was last read or written: the sync daemon (collection `files`:
+	// tags, favourites, collections) writes the file too, our own writes
+	// come back as a change and are left alone
+	property string fileText: ""
 
 	function load(text) {
 		let data = {};
@@ -541,7 +546,19 @@ Singleton {
 		// a machine without the file manager never reads the file
 		path: Plugins.on("filemanager") ? Paths.stateFile("files.json") : ""
 		printErrors: false
-		onLoaded: root.load(file.text())
-		onLoadFailed: root.load("{}")
+		watchChanges: true
+		onFileChanged: reload()
+		onLoaded: {
+			const text = String(file.text() || "");
+			if (root.loaded && text === root.fileText) return;
+			root.fileText = text;
+			root.load(text);
+		}
+		onLoadFailed: if (!root.loaded) root.load("{}")
+
+		function write(text) {
+			root.fileText = text;
+			file.setText(text);
+		}
 	}
 }

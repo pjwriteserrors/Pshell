@@ -30,6 +30,10 @@ include(":apps:calendar")
 // other apps, Ask AI on selected text (docs/chat-app.md, docs/mockups/chat-app.html)
 include(":apps:chat")
 include(":apps:expenses")
+// Files (PC): the PCs' files with thumbnails and viewers, tags and collections,
+// downloads and torrents live (download watcher), shelves, transfers between the
+// PCs, the NAS and the phone, share target (docs/files-app.md, docs/mockups/files-app.html)
+include(":apps:files")
 include(":apps:games")
 // Music: the NAS library, playlists through sync (`music`), own songs from
 // Rhymes, offline, lyrics, hand-over with the PCs, recognition (docs/music-app.md)

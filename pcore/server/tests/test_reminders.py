@@ -43,7 +43,7 @@ def bad(text, now=NOW):
 
 def grammar():
     # the spec's lines
-    assert p("20m Wäsche") == {"title": "Wäsche", "at": NOW + 1200, "all_day": False, "repeat": None, "level": None, "trigger": "time"}
+    assert p("20m Wäsche") == {"title": "Wäsche", "at": NOW + 1200, "all_day": False, "repeat": None, "level": None, "trigger": "time", "asked": False}
     assert p("in 2h Pizza holen")["at"] == NOW + 7200 and p("in 2h Pizza holen")["title"] == "Pizza holen"
     got = p("morgen 9 Arzt")
     assert (got["title"], got["at"], got["all_day"]) == ("Arzt", T(2026, 11, 25, 9), False)
@@ -55,6 +55,9 @@ def grammar():
     assert got["at"] == T(2026, 11, 30, 8) and got["repeat"] == {"every": "week", "n": 1, "days": [1]} and got["title"] == "Müll"
     got = p("every day 7 meds")
     assert got["at"] == T(2026, 11, 25, 7) and got["repeat"] == {"every": "day", "n": 1}       # 7:00 has passed today
+    got = p("erinnere mich morgen 9 an Arzt anrufen!")
+    assert (got["title"], got["at"], got["level"], got["asked"]) == ("Arzt anrufen", T(2026, 11, 25, 9), "important", True)
+    assert p("remind me in 20m to take the laundry out")["asked"] is True
     got = p("wenn ich zurück bin Pizza bestellen")
     assert (got["trigger"], got["at"], got["title"]) == ("unlock", None, "Pizza bestellen")
     got = p("wenn die Wäsche fertig ist, aufhängen")

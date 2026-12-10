@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okio.source
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -281,6 +283,39 @@ class CoreService : Service() {
 					// the caller is gone
 				} catch (error: Exception) {
 					runCatching { result.failed("vault", error.message.orEmpty()) }
+				}
+			}
+		}
+
+		override fun upload(pc: String, name: String, query: String?, data: ParcelFileDescriptor, size: Long, type: String?, result: ICoreResult) {
+			enforce()
+			val body = object : okhttp3.RequestBody() {
+				override fun contentType() = type?.toMediaTypeOrNull()
+				override fun contentLength() = if (size >= 0) size else -1L
+				override fun isOneShot() = true
+				override fun writeTo(sink: okio.BufferedSink) {
+					ParcelFileDescriptor.AutoCloseInputStream(data).source().use { sink.writeAll(it) }
+				}
+			}
+			scope.launch {
+				try {
+					val answer = app.links.held {
+						val link = app.links.resolve(pc) ?: throw LinkError("offline", "No PC reachable")
+						if (!link.awaitLinked(10_000)) throw LinkError("offline", "Not connected")
+						link.upload(name, body, Wire.queryOf(query))
+					}
+					result.ok(answer.toString())
+				} catch (error: CancellationException) {
+					throw error
+				} catch (error: LinkError) {
+					runCatching { result.failed(error.code, error.message.orEmpty()) }
+				} catch (error: RemoteException) {
+					// the caller is gone
+				} catch (error: Exception) {
+					runCatching { result.failed("failed", error.message.orEmpty()) }
+				} finally {
+					// the app's end learns it is over (a failure before anything was read)
+					runCatching { data.close() }
 				}
 			}
 		}

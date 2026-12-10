@@ -341,9 +341,32 @@ data class Contact(
 }
 
 /** `POST /api/reminders/parse` */
-data class Parsed(val title: String, val at: Double?, val allDay: Boolean, val repeat: JsonElement?, val trigger: String) {
+data class Parsed(val title: String, val at: Double?, val allDay: Boolean, val repeat: JsonElement?, val trigger: String, val level: String, val asked: Boolean) {
 	companion object {
-		fun of(json: JsonElement?) = Parsed(json["title"].str, json["at"].num, json["all_day"].bool, json["repeat"].takeUnless { it.isNull }, json["trigger"].str)
+		fun of(json: JsonElement?) = Parsed(json["title"].str, json["at"].num, json["all_day"].bool, json["repeat"].takeUnless { it.isNull }, json["trigger"].str,
+			json["level"].str, json["asked"].bool)
+	}
+
+	/** what the quick-add makes a reminder of, not an event */
+	val reminder get() = asked || trigger.isNotEmpty() && trigger != "time"
+}
+
+/** A reminder's levels (docs/reminders.md): name and glyph, as the shell shows them */
+object Levels {
+	val all = listOf("quiet", "normal", "important", "fullscreen")
+
+	fun name(level: String) = when (level) {
+		"quiet" -> "Quiet"
+		"important" -> "Important"
+		"fullscreen" -> "Fullscreen"
+		else -> "Normal"
+	}
+
+	fun glyph(level: String) = when (level) {
+		"quiet" -> "bell_off_outline"
+		"important" -> "bell_ring_outline"
+		"fullscreen" -> "fullscreen"
+		else -> "bell_outline"
 	}
 }
 

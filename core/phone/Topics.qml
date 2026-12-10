@@ -35,6 +35,7 @@ Scope {
 	MessagesTopic { link: root.link }
 	TrackingTopic { link: root.link }
 	DownloadsTopic { link: root.link }
+	TorrentsTopic { link: root.link }
 	LibraryTopic { link: root.link }
 	LyricsTopic { link: root.link }
 	StreamsTopic { link: root.link }

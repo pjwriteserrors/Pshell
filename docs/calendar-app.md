@@ -62,7 +62,10 @@ weather (`dev.pshell.calendar`, launcher name "Calendar"), native Jetpack Compos
   core's calendar page on the PC.
 - A line on Today (`.quickadd`) goes through `POST /api/reminders/parse` (German and English):
   an event (1 h, 10 min reminder; all day when no time; simple repeats) in the default calendar,
-  `… @ place` as its place; a sentence with a trigger ("when I'm home") becomes a reminder.
+  `… @ place` as its place; a sentence with a trigger ("when I'm home") or one beginning with
+  "remind me"/"erinnere mich" becomes a reminder (its time, repeat and `!`/`?` level); then the
+  parsed line and the level row (quiet, normal, important, fullscreen) show under it. A reminder's
+  sheet changes its level too (`PATCH /api/reminders/{id} {level}`).
 
 ## Screens
 - **Today**: the day as head, the quick-add line, weather (now, high/low, when the rain comes,

@@ -52,4 +52,10 @@ interface ICore {
 	// a vault record's fields, decrypted (a JSON object, `_deleted` left out), for the apps the base app names;
 	// failed: denied (not for this app), missing, vault (not in the vault, key does not open), offline
 	void secret(String id, ICoreResult result);
+
+	// ── version 4 ──
+	// a file into a PC (`PUT /upload/<name>` of its phone daemon), read from data to its end; query the
+	// upload's query string ("ticket=…" a folder the PC handed out, "shelf=…", "" the downloads folder);
+	// size -1 when unknown. The daemon's answer {path, name} through result
+	void upload(String pc, String name, String query, in ParcelFileDescriptor data, long size, String type, ICoreResult result);
 }

@@ -46,6 +46,8 @@ class PcLink(
 	private val hello: String,
 	private val topics: List<String> = TOPICS,
 	private val changed: () -> Unit = {},
+	/** a call of the PC the app takes: its answer, null for one it does not know (answered unknown-action) */
+	private val calls: (PcLink, Protocol.Incoming.Call) -> JsonElement? = { _, _ -> null },
 ) {
 	@Volatile var peer: Peer = peer
 		private set
@@ -183,13 +185,14 @@ class PcLink(
 	}
 
 	/** `PUT /upload/<name>` into the PC's downloads folder; the daemon's answer (`{path, name}`). */
-	suspend fun upload(name: String, body: RequestBody): JsonElement = withContext(Dispatchers.IO) {
+	suspend fun upload(name: String, body: RequestBody, query: Map<String, String> = emptyMap()): JsonElement = withContext(Dispatchers.IO) {
 		val where = mutableAddress.value ?: throw LinkError("offline", "Not connected")
 		val http = client().newBuilder().pingInterval(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(0, TimeUnit.SECONDS).build()
-		http.newCall(Request.Builder().url(Protocol.uploadUrl(where, peer.port, name)).put(body).build()).execute().use { response ->
+		http.newCall(Request.Builder().url(Protocol.uploadUrl(where, peer.port, name, query)).put(body).build()).execute().use { response ->
 			when {
 				response.isSuccessful -> parseJson(response.body.string())
 				response.code == 403 -> throw LinkError("plugin-off", "Files are off on the PC")
+				response.code == 404 -> throw LinkError("gone", "That folder is gone")
 				else -> throw LinkError("failed", "The PC answered ${response.code}")
 			}
 		}
@@ -278,7 +281,10 @@ class PcLink(
 					else answer.completeExceptionally(LinkError(message.code.ifEmpty { "failed" }, message.message))
 				}
 				is Protocol.Incoming.Event -> mutableEvents.tryEmit(message)
-				is Protocol.Incoming.Call -> send(Protocol.unknownAction(message.id))
+				is Protocol.Incoming.Call -> {
+					val answer = runCatching { calls(this@PcLink, message) }.getOrNull()
+					send(if (answer != null) Protocol.ok(message.id, answer) else Protocol.unknownAction(message.id))
+				}
 				else -> Unit
 			}
 		}

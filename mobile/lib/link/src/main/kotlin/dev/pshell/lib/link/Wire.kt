@@ -83,6 +83,15 @@ object Wire {
 	fun plugins(json: JsonElement?): Map<String, Boolean> =
 		(json as? JsonObject).orEmpty().mapValues { (it.value as? JsonPrimitive)?.content == "true" }
 
+	/** An upload's query string: form-encoded pairs, "" for none. */
+	fun query(pairs: Map<String, String>): String =
+		pairs.entries.filter { it.key.isNotEmpty() }.joinToString("&") { java.net.URLEncoder.encode(it.key, "UTF-8") + "=" + java.net.URLEncoder.encode(it.value, "UTF-8") }
+
+	/** The pairs of [query]'s text. */
+	fun queryOf(text: String?): Map<String, String> = text.orEmpty().split('&').filter { '=' in it }.associate {
+		java.net.URLDecoder.decode(it.substringBefore('='), "UTF-8") to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8")
+	}
+
 	/** JSON text that may be null or "null" → an element, null for nothing. */
 	fun data(text: String?): JsonElement? = text?.let(::parseJson)?.takeUnless { it is JsonNull }
 }

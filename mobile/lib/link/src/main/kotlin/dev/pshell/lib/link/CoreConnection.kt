@@ -288,6 +288,65 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 		}
 	}
 
+	/**
+	 * A file into a PC through the base app (its phone daemon's
+	 * `PUT /upload/<name>`): [input] is read here to its end and goes over a
+	 * pipe, [progress] hears the bytes so far. [query] says where: a folder's
+	 * `ticket` (the PC hands them out), a `shelf`, nothing for the downloads
+	 * folder. The daemon's answer (`{path, name}`); throws [LinkError]
+	 * (`old-core` when the base app is older than 4).
+	 */
+	suspend fun upload(
+		pc: String, name: String, input: java.io.InputStream, size: Long, type: String,
+		query: Map<String, String> = emptyMap(), progress: (Long) -> Unit = {},
+	): JsonElement? = withContext(Dispatchers.IO) {
+		val core = core() ?: throw LinkError("offline", "pcore is not reachable")
+		if (coreVersion.value < 4) throw LinkError("old-core", "Update netcore")
+		val (read, write) = ParcelFileDescriptor.createPipe()
+		val pump = launch {
+			try {
+				ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
+					input.use { source ->
+						val buffer = ByteArray(256 * 1024)
+						var done = 0L
+						while (true) {
+							val count = source.read(buffer)
+							if (count < 0) break
+							out.write(buffer, 0, count)
+							done += count
+							progress(done)
+						}
+					}
+				}
+			} catch (error: java.io.IOException) {
+				// the base app closed its end: the upload failed or was cancelled, its answer says which
+				runCatching { write.close() }
+			}
+		}
+		try {
+			suspendCancellableCoroutine { continuation ->
+				val result = object : ICoreResult.Stub() {
+					override fun ok(data: String?) {
+						if (continuation.isActive) continuation.resume(Wire.data(data))
+					}
+
+					override fun failed(code: String?, message: String?) {
+						if (continuation.isActive) continuation.resumeWithException(LinkError(code ?: "failed", message.orEmpty()))
+					}
+				}
+				try {
+					core.upload(pc, name, Wire.query(query), read, size, type, result)
+				} catch (error: RemoteException) {
+					continuation.resumeWithException(LinkError("offline", "pcore is not reachable"))
+				}
+			}
+		} finally {
+			// the base app holds its own copy of the reading end
+			runCatching { read.close() }
+			pump.cancel()
+		}
+	}
+
 	/** A file a PC's snapshot offers (`{"$blob"}` became `/blob/…`), null when it cannot be had. */
 	suspend fun blob(pc: String, path: String, limit: Int = 16 shl 20): ByteArray? = withContext(Dispatchers.IO) {
 		val core = core() ?: return@withContext null
@@ -382,8 +441,8 @@ class CoreConnection(context: Context, private val scope: CoroutineScope = Corou
 			else -> Delivery.Ok
 		}
 
-		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret) */
-		const val VERSION = 3
+		/** the interface's version; ICore.version() answers the base app's (2: send, sendBytes, blob; 3: secret; 4: upload) */
+		const val VERSION = 4
 		const val PACKAGE = "dev.pshell.core"
 		const val ACTION = "dev.pshell.core.BIND"
 		const val PERMISSION = "dev.pshell.permission.CORE"

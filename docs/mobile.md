@@ -179,7 +179,8 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | Days | `qtrack` | the day board: every tracked day, its entries by project, what is queued for and sent to Teamwork | check an entry for Teamwork, change its description, billable, shift start or end, pick a ticket, delete, send the day |
 | Messages | `messages`, `mail` | mail as chats: who, subject, preview, unread; a chat's mails as bubbles with attachments; the outbox | open (marks it read on the PC too), reply to all or write a new mail (plain text, sent after the PC's grace period, with undo), snippets, flag, mark unread, snooze, archive, delete, search, older mails; an attachment opens on the PC or comes to the phone; the mail assistant (`mail-ai`) drafts and summarises |
 | Newsletters | `messages`, `mail`, `mail-unsubscribe` | who sends newsletters to the private mailboxes, how many and when last; who was left | scan the mailboxes, unsubscribe from the senders that are ticked, take one back |
-| Downloads | `downloads` | what the browser on the PC downloads, with progress and speed | pause, resume, cancel; a finished file opens on the PC, shows in its folder, or comes to the phone |
+| Downloads | `downloads` | what the browser on the PC downloads, with progress and speed; `source` of each (the browser's, `torrent`, `boost`) | pause, resume, cancel; a finished file opens on the PC, shows in its folder, or comes to the phone |
+| Torrents | `torrents` (topic `torrents`) | the PC's torrents for the Files app (docs/files-app.md): phase, progress, rates, seeds, ratio, sequential | pause, resume, remove (with the files or not), sequential, show in the folder; `add {uri, destination?}`: a magnet or a .torrent link goes straight in, without the sheet on the PC |
 | Streams | `streams` | what could go on and who is live | tap plays on the PC, the phone icon opens it here at the place it was left |
 | Streams app | `streams` (topic `streams-pc`) | what the Streams app (docs/streams-app.md) needs of the PC: addresses its player plays, the recap file, who was named, an answer, highlights, a clip, playing on the PC, the story, the sheets, what was said | forwarded to the streams daemon's socket |
 | Games app | `games` (topic `games`) | what the Games app (docs/games-app.md) needs of the PC: what runs, the party that runs, the phone's party lobby (controllers live, players, layout) | the export (`library`), the PC's own covers (`art`), start a game (`launch`, `stream` for its session), the lobby (`party`, `party-join`/`leave`/`layout`/`rumble`/`start`/`close`, `party-stop`) |
@@ -217,7 +218,7 @@ the phone alone have plugins of their own in the tab **Phone**, all requiring
 | SSH | `ssh` | saved hosts; a host's folders, listed by the PC over SSH | open a session on the PC; files of the phone go to a folder of the host (up to the PC, then scp) |
 | 3D printer | `printer` | what prints: progress, layer, time left, the layer on the nozzle from above, nozzle and bed; the jobs from the slicer's inbox with the ACE slot of each filament; the ACE's spools, humidity and drying; statistics and the last prints; the camera | pause, resume, stop, speed, light; print a job (slots, levelling and calibration), forget one; dry with a preset or stop |
 | Virtual machines | `vm-launcher` | the machines of libvirt, running or off; a launch's three steps, and why one failed | start, shut down, force off, try again; Looking Glass on the PC for a machine that runs |
-| File manager | `filemanager`, `phone-files` | the file manager's home: favourites, recently opened files, tags, collections; the PC's folders, the files of a tag or a collection | walk through folders, search by name below one; a file comes to the phone, opens on the PC or shows in its folder there; favourite folders, tags on and off |
+| File manager | `filemanager`, `phone-files` | the file manager's home: the places (home, Downloads, Documents, Pictures), favourites, recently opened files, tags, collections; the PC's folders, the files of a tag or a collection; each entry's tags and collections | walk through folders, search by name below one; a file comes to the phone, opens on the PC or shows in its folder there; favourite folders, tags and collections on and off, new tags and collections; `thumb` (a thumbnail as a blob), `read` (the file as a blob), `info` (width, height, duration), `rename`, `upload` (a ticket for `PUT /upload/<name>?ticket=` into a folder) – the Files app (docs/files-app.md) |
 | RPG | `rpg` | level and XP | |
 | Notifications | `phone-notifications`, `phone-mirror` | | phone → PC with actions and replies; PC → phone; questions both ways |
 | Clipboard | `phone-clipboard` (+ `clipboard`) | the PC's clipboard and history | sync, send, copy an entry |
@@ -449,8 +450,13 @@ Plugins `pc-link` (on) and `pc-fs` ("Files for other PCs", off); both need
   of the host profile, the home by default); `pc.open` opens a link,
   `pc.copy` sets the clipboard. `pcfs` lists, makes folders, and walks
   folders for `pcs.fetch`, which pulls the files as blobs.
-- **The shell.** `Pcs.qml` (topic `pcs`: paired PCs, those nearby, what is
-  on its way, four updates a second at most). The control centre's phone
+- **The shell.** `Pcs.qml` (topic `pcs`: this PC's `name`, paired PCs,
+  those nearby, what is on its way, four updates a second at most, and the
+  last 20 finished transfers `recent` {transfer, id, name, direction,
+  label, count, files, size, at, failed, stopped, folder?, paths?}, kept in
+  the daemon's `pcs-recent.json`). Phones see the topic too (the Files app's
+  Transfers) and may `send` and `cancel`; pairing, removing, text, listing
+  and fetching stay with the PC. The control centre's phone
   page lists them with *Remove* and the clipboard; the file manager has them
   under *Other PCs* in the sidebar: a PC that shares its files is a place
   to walk through (`{ kind: "pc", id, path }`, open fetches into the cache,

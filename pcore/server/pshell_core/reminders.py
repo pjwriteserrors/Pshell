@@ -1165,7 +1165,8 @@ def read_when(words, now):
 
 
 def parse(text, now=None):
-    """The quick-add line → {title, at, all_day, repeat, level, trigger}; Unparsed when it says no time or no title"""
+    """The quick-add line → {title, at, all_day, repeat, level, trigger, asked}; Unparsed when it says no time or no title.
+    `asked`: it began with "remind me"/"erinnere mich" (the phone's quick-add makes a reminder of it, not an event)"""
     now = now or time.time()
     text = re.sub(r"\s+", " ", str(text or "").replace("’", "'")).strip()[:400]
     level = None
@@ -1210,7 +1211,7 @@ def parse(text, now=None):
     if found is None and trigger == "time":
         raise Unparsed("When?")
     found = found or {"at": None, "all_day": False, "repeat": None}
-    return {"title": title[:200], "at": found["at"], "all_day": found["all_day"], "repeat": found["repeat"], "level": level, "trigger": trigger}
+    return {"title": title[:200], "at": found["at"], "all_day": found["all_day"], "repeat": found["repeat"], "level": level, "trigger": trigger, "asked": asked}
 
 
 # ── HTTP ───────────────────────────────────────────────────────────────────

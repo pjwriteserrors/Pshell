@@ -37,6 +37,9 @@ lost against pcore's (kept beside it, never dropped).
   (docs/messages-app.md). The mails themselves stay in the mailboxes.
 - `Customers`: the customers (customers.json, Customers.qml) of the panel and
   the Messages app.
+- `FileLibraryShared`: the file manager's tags, favourites and collections
+  (files.json, FileLibrary.qml), shared by the PCs and the Files app
+  (docs/files-app.md); views, history and notes stay on the PC.
 """
 import hashlib
 import importlib
@@ -2043,6 +2046,111 @@ class Customers:
         return rid, fields
 
 
+class FileLibraryShared:
+    """The collection `files`: what the file manager (FileLibrary.qml,
+    files.json) keeps about files and the Files app shares:
+
+    - `t:<id>` {kind: "tag", id, name, color}: color one of the shell's roles
+      (danger, warning, success, primary, secondary, tertiary, text)
+    - `c:<id>` {kind: "collection", id, name, icon, paths}
+    - `f:<hash>` {kind: "favorite", path, order}: a folder in the sidebar
+    - `g:<hash>` {kind: "tagged", path, tags}: the tags of one path
+
+    Paths below the home are written `~/…`, so PCs with another home agree.
+    Views, searches, notes, what was opened and the chooser stay on the PC."""
+
+    col = "files"
+
+    def __init__(self, state, home):
+        self.file = JsonFile(os.path.join(state, "files.json"))
+        self.home = home.rstrip("/") or "/"
+        self.paths = [state]
+        self.watch_files = [self.file.path]
+
+    def portable(self, path):
+        path = str(path)
+        if path == self.home:
+            return "~"
+        if path.startswith(self.home + "/"):
+            return "~" + path[len(self.home):]
+        return path
+
+    def local(self, path):
+        path = str(path)
+        if path == "~":
+            return self.home
+        if path.startswith("~/"):
+            return self.home + path[1:]
+        return path
+
+    @staticmethod
+    def rid(prefix, ident):
+        ident = str(ident)
+        return f"{prefix}:{ident}" if ID.match(f"{prefix}:{ident}") else short_id(prefix, ident)
+
+    def read(self):
+        data = self.file.load()
+        if data is None:
+            return None
+        if not isinstance(data, dict):
+            data = {}
+        found = {}
+        for tag in data.get("tags") or []:
+            if isinstance(tag, dict) and tag.get("id"):
+                found[self.rid("t", tag["id"])] = {"fields": {
+                    "kind": "tag", "id": str(tag["id"]), "name": str(tag.get("name") or ""), "color": str(tag.get("color") or "")}, "text": None}
+        for collection in data.get("collections") or []:
+            if isinstance(collection, dict) and collection.get("id"):
+                found[self.rid("c", collection["id"])] = {"fields": {
+                    "kind": "collection", "id": str(collection["id"]), "name": str(collection.get("name") or ""),
+                    "icon": str(collection.get("icon") or ""),
+                    "paths": [self.portable(p) for p in collection.get("paths") or [] if isinstance(p, str)]}, "text": None}
+        for order, path in enumerate(p for p in data.get("favorites") or [] if isinstance(p, str)):
+            path = self.portable(path)
+            found[short_id("f", path)] = {"fields": {"kind": "favorite", "path": path, "order": order}, "text": None}
+        tagged = data.get("tagged") if isinstance(data.get("tagged"), dict) else {}
+        for path, tags in tagged.items():
+            if isinstance(tags, list) and tags:
+                path = self.portable(path)
+                found[short_id("g", path)] = {"fields": {"kind": "tagged", "path": path, "tags": [str(t) for t in tags]}, "text": None}
+        return found
+
+    def write(self, view, seen):
+        data = self.file.load()
+        if data is None:
+            return set(view)             # half written: again next round
+        if not isinstance(data, dict):
+            data = {}
+        items = [item["fields"] for item in view.values()]
+        old_tags = {str(t.get("id")): t for t in data.get("tags") or [] if isinstance(t, dict)}
+        old_collections = {str(c.get("id")): c for c in data.get("collections") or [] if isinstance(c, dict)}
+        tags, collections, favorites, tagged = [], [], [], {}
+        for f in items:
+            kind = f.get("kind")
+            if kind == "tag" and f.get("id"):
+                tags.append(dict(old_tags.get(f["id"]) or {}, id=f["id"], name=str(f.get("name") or ""), color=str(f.get("color") or "")))
+            elif kind == "collection" and f.get("id"):
+                collection = dict(old_collections.get(f["id"]) or {}, id=f["id"], name=str(f.get("name") or ""),
+                                  paths=[self.local(p) for p in f.get("paths") or []])
+                if f.get("icon"):
+                    collection["icon"] = f["icon"]
+                collections.append(collection)
+            elif kind == "favorite" and f.get("path"):
+                favorites.append((int(f.get("order") or 0), self.local(f["path"])))
+            elif kind == "tagged" and f.get("path") and f.get("tags"):
+                tagged[self.local(f["path"])] = [str(t) for t in f["tags"]]
+        # the order the file manager had stays; new ones at the end
+        for listed, old in ((tags, old_tags), (collections, old_collections)):
+            order = {ident: index for index, ident in enumerate(old)}
+            listed.sort(key=lambda entry: (order.get(entry["id"], len(order)), str(entry.get("name") or "").lower()))
+        favorites.sort(key=lambda pair: pair[0])
+        self.file.put(dict(data, tags=tags, collections=collections, favorites=[path for _, path in favorites], tagged=tagged))
+        return set()
+
+    def conflict(self, rid, fields, text):
+        return rid, fields
+
+
 def qtrack_folder(home):
     override = os.environ.get("QTRACK_STATE_DIR")
     if override:
@@ -2089,5 +2197,6 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "music": lambda: Music(playlists_root(home), state, store),
         "mail": lambda: MailShared(state),
         "customers": lambda: Customers(state),
+        "files": lambda: FileLibraryShared(state, home),
     }
     return [known[name]() for name in names if name in known]

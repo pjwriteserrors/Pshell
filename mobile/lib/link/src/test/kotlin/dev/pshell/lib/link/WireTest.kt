@@ -66,4 +66,20 @@ class WireTest {
 		topics.add("b", listOf("y"))
 		assertEquals(mapOf("a" to setOf("x"), "b" to setOf("y")), topics.all())
 	}
+
+	@Test
+	fun query() {
+		assertEquals("", Wire.query(emptyMap()))
+		assertEquals("ticket=ab%26c", Wire.query(mapOf("ticket" to "ab&c")))
+		assertEquals(mapOf("ticket" to "ab&c", "shelf" to "new"), Wire.queryOf(Wire.query(mapOf("ticket" to "ab&c", "shelf" to "new"))))
+		assertEquals(emptyMap<String, String>(), Wire.queryOf(""))
+	}
+
+	@Test
+	fun receive() {
+		assertEquals("/blob/abc123", Receive.blobOf("https://0123456789abcdef.pc.pshell/blob/abc123"))
+		assertNull(Receive.blobOf("https://x.pc.pshell/upload/abc"))
+		assertNull(Receive.blobOf("https://x.pc.pshell/blob/../etc"))
+		assertNull(Receive.blobOf("not a url"))
+	}
 }

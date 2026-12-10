@@ -128,6 +128,24 @@ class ProtocolTest {
 	}
 
 	@Test
+	fun filesFromThePc() {
+		val call = Protocol.decode("""{"type":"call","id":"h4","topic":"phone.files","action":"receive","args":{"name":"a.zip","size":18,"url":"https://0123456789abcdef.pc.pshell/blob/abc"}}""")
+		assertTrue(call is Protocol.Incoming.Call)
+		call as Protocol.Incoming.Call
+		assertEquals("receive", call.action)
+		assertEquals("a.zip", call.args["name"].str)
+		val ok = parseJson(Protocol.ok(call.id, JsonObject(mapOf("taken" to JsonPrimitive("files")))))
+		assertEquals("h4", ok["id"].str)
+		assertEquals("true", ok["ok"].str)
+		assertEquals("files", ok["data"]["taken"].str)
+		val url = Protocol.uploadUrl("10.0.0.2", 47700, "a b.pdf", mapOf("ticket" to "t&1", "dir" to "/etc", "shelf" to ""))
+		assertEquals("t&1", url.queryParameter("ticket"))
+		assertEquals(null, url.queryParameter("dir"))
+		assertEquals(null, url.queryParameter("shelf"))
+		assertEquals("/upload/a%20b.pdf", url.encodedPath)
+	}
+
+	@Test
 	fun incomingFrames() {
 		assertEquals(Protocol.Incoming.Hello("iseeu", "ab", listOf("192.168.178.20", "10.8.0.3")),
 			Protocol.decode("""{"type":"hello","version":1,"name":"iseeu","id":"ab","addresses":["192.168.178.20","","10.8.0.3"]}"""))

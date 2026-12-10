@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Files</string>
+	<string name="share_label">Files (PC)</string>
+	<string name="widget_shelf">Shelf</string>
+	<string name="widget_downloads">Downloads</string>
+	<string name="widget_transfers">Transfers</string>
+	<string name="channel_watch">Downloads on the PC</string>
+	<string name="channel_done">Finished downloads</string>
+	<string name="channel_transfer">Transfers</string>
+</resources>

@@ -210,7 +210,13 @@ fun BeatStrip(app: App, song: Song, row: Int) {
 			} else {
 				Text(Format.clock(at), color = c.muted, style = Theme.text(11.5f))
 				androidx.compose.foundation.Canvas(Modifier.weight(1f).height(28.dp).pointerInput(length) {
-					detectTapGestures { tap -> if (length > 0) player.seek((tap.x / size.width * length).coerceIn(0.0, length)) }
+					detectTapGestures { tap ->
+						if (length <= 0) return@detectTapGestures
+						val spot = (tap.x / size.width * length).coerceIn(0.0, length)
+						player.cue = spot
+						player.seek(spot)
+						app.repo.set(song.id, mapOf("cue" to Math.round(spot * 100) / 100.0), touch = false)
+					}
 				}) {
 					val y = size.height / 2
 					val track = 4.dp.toPx()

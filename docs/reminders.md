@@ -9,6 +9,11 @@ the launcher's `>remind` (`core/views/launcher/RemindModeView.qml`).
 
 ## Levels
 
+A new one's level: `?`, `!`, `!!` in the text, or picked (the launcher's
+`>remind`: the row under the parsed line, Tab/Shift+Tab; the phone's
+quick-add and a reminder's sheet in the Calendar app). Mockup:
+`docs/mockups/reminder-level.html`.
+
 | level | shell |
 | --- | --- |
 | quiet | only in the list, the Live item counts it |

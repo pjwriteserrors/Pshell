@@ -555,6 +555,34 @@ Neu/besser:
 
 Widgets: Ein Regal, Downloads (live), letzte Übertragungen.
 
+Entwurf: `docs/mockups/files-app.html` (freigegeben 2026-12-10). Tabs Files
+(PC-Wahl, Orte, Favoriten, Tags, Sammlungen, Zuletzt; Ordner mit
+Vorschaubildern und Mehrfachauswahl; Datei-Sheet: ansehen, aufs Handy, am PC
+öffnen, zeigen, ins Regal, senden an, teilen, umbenennen, Tags), Downloads
+(Browser, Torrents, Handy), Shelves (über Sync), Transfers (beide PCs, NAS,
+Handy). Fehlt dafür noch: Vorschaubilder und Datei-Lesen über den
+Phone-Daemon (Files-Daemon `thumbs`/`read`), Topic `torrents` und `pcs` für
+Handys, Hochladen und `phone.files receive` in `:lib:link`/ICore, Tags und
+Sammlungen (`files.json`) in den Sync.
+
+Gebaut 2026-12-10 als `:apps:files` (`dev.pshell.files`, docs/files-app.md,
+Testliste docs/testing/files-app.md), alle neun Screens des Entwurfs. Eigene
+App, weil Dateien, Downloads, Torrents, Regale und Übertragungen zusammen zu
+groß für netcore sind und die NAS-App die NAS bleibt (die Transfers-Seite
+verweist dorthin). Alles kommt vom PC über netcores Link: `library` mit
+Vorschaubildern (`thumb`), Datei als Blob (`read`), `info`, `rename`,
+Sammlungen, neue Tags, Upload-Ticket für einen Ordner; `downloads` mit
+`source`; neues Topic `torrents` (auch Magnet hinzufügen ohne Sheet am PC);
+`pcs` für Handys sichtbar mit `recent` und `send`/`cancel`. Tags, Favoriten
+und Sammlungen über Sync (Sammlung `files`, Adapter `FileLibraryShared`),
+Ansicht und Zuletzt bleiben am PC. ICore Version 4: `upload` (Datei in die
+Downloads, einen Ordner per Ticket oder ein Regal); netcore nimmt `phone.files
+receive` an und gibt es an die Files-App (`Receive`), ohne Files-App wie
+bisher an die alte App. Download-Watcher als Vordergrund-Dienst, drei Widgets,
+Teilen-Ziel (Dateien an einen Ort, Magnet an den PC, Link am PC öffnen).
+Offen: eigene Downloads des Handys, Tags ohne PC (von pcore lesen),
+NAS-Status, Video-Streaming statt ganz laden.
+
 ### 8. Nachrichten
 
 Heute: Mail als Chats, Newsletter, Identitäten.
@@ -1143,7 +1171,21 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
    Reload neu (Wichtig, Ordner, Archiv, Alias); `assist.py` wirkt sofort; neue
    netcore-APK (Tresor-Freigabe); kein pcore-Deploy, kein Neustart des
    Phone-Daemons. Offen: siehe Abschnitt 8.
-   Danach: Dateien, System, Uhr.
+   Dateien (PC) (Entwurf `docs/mockups/files-app.html`, freigegeben
+   2026-12-10): Native App `:apps:files` (`dev.pshell.files`) gebaut 2026-12-10
+   (docs/files-app.md, Testliste docs/testing/files-app.md): PC-Dateien mit
+   Vorschaubildern, Viewer, Mehrfachauswahl, Datei-Sheet (aufs Handy, am PC
+   öffnen/zeigen, Regal, an anderen PC senden, teilen, umbenennen, Tags,
+   Sammlungen), Downloads und Torrents live mit Download-Watcher, Regale,
+   Übertragungen PC↔PC und Handy, Teilen-Ziel, drei Widgets. Topic `library`
+   erweitert, `downloads` mit `source`, neues Topic `torrents`, `pcs` für
+   Handys; Tags/Favoriten/Sammlungen als Sync-Sammlung `files`; netcore ICore
+   v4 (`upload`) und `phone.files receive` → Files-App. Braucht Shell-Reload
+   auf beiden PCs (`LibraryTopic.qml`, `TorrentsTopic.qml`, `DownloadsTopic.qml`,
+   `FileLibrary.qml`, `Files.qml`, Sync mit `--col files`, damit Neustart des
+   Sync-Daemons), Neustart des Phone-Daemons (`pcs.py`), neue netcore-APK; kein
+   pcore-Deploy. Offen: siehe Abschnitt 7.
+   Danach: System, Uhr.
 10. Restliche Domänen auf Sync umstellen, alte JSON-Dateien und die
    NAS-`kv`-Namensräume entfernen.
 11. Danach, als Randnotiz: Spotify in Musik und eigenes Smart Shuffle.

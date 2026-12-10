@@ -12,7 +12,12 @@ import dev.pshell.lib.core.Pc
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.As
+import dev.pshell.lib.core.long
+import dev.pshell.lib.core.str
+import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.link.LinkError
+import dev.pshell.lib.link.Receive
+import kotlinx.serialization.json.JsonElement
 import dev.pshell.lib.ui.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,8 +100,32 @@ class Links(private val app: App) {
 		}
 	}
 
+	/**
+	 * What a PC asks of the app: a file it sends (`phone.files receive`) goes
+	 * to the Files app, which fetches it ([Receive]). Without the Files app
+	 * nothing is taken, and the PC asks the next app on the phone.
+	 */
+	private fun answer(link: PcLink, call: Protocol.Incoming.Call): JsonElement? {
+		if (call.topic != "phone.files" || call.action != "receive") return null
+		val path = Receive.blobOf(call.args["url"].str) ?: return null
+		if (!filesApp()) return null
+		val intent = android.content.Intent(Receive.ACTION).setPackage(Receive.PACKAGE)
+			.putExtra(Receive.PC, link.id).putExtra(Receive.PC_NAME, link.peer.name)
+			.putExtra(Receive.NAME, Protocol.safeName(call.args["name"].str)).putExtra(Receive.SIZE, call.args["size"].long)
+			.putExtra(Receive.PATH, path)
+		app.sendBroadcast(intent, CoreConnection.PERMISSION)
+		return JsonObject(mapOf("taken" to JsonPrimitive("files")))
+	}
+
+	private fun filesApp(): Boolean = try {
+		app.packageManager.getPackageInfo(Receive.PACKAGE, 0)
+		true
+	} catch (error: android.content.pm.PackageManager.NameNotFoundException) {
+		false
+	}
+
 	private fun linkFor(peer: Peer): PcLink = links.getOrPut(peer.device) {
-		PcLink(peer, identity, scope, Build.MODEL) { changed() }.also { if (holds > 0) it.start() }
+		PcLink(peer, identity, scope, Build.MODEL, changed = { changed() }, calls = ::answer).also { if (holds > 0) it.start() }
 	}
 
 	// ── core ───────────────────────────────────────────────────────────────

@@ -27,7 +27,7 @@ object Protocol {
 		data class State(val topic: String, val data: JsonElement?) : Incoming
 		data class Result(val id: String, val ok: Boolean, val data: JsonElement?, val code: String, val message: String) : Incoming
 		data class Event(val topic: String, val name: String, val data: JsonElement?) : Incoming
-		data class Call(val id: JsonElement, val topic: String, val action: String) : Incoming
+		data class Call(val id: JsonElement, val topic: String, val action: String, val args: JsonObject = JsonObject(emptyMap())) : Incoming
 		data class Cancel(val id: String) : Incoming
 	}
 
@@ -47,7 +47,10 @@ object Protocol {
 		"args" to args, "timeout" to JsonPrimitive(timeout),
 	)
 
-	/** The app publishes no topics: a call from the PC is answered at once, so nothing waits. */
+	/** The answer to a call of the PC the app took (`phone.files receive`). */
+	fun ok(id: JsonElement, data: JsonElement = JsonObject(emptyMap())) = obj("type" to JsonPrimitive("result"), "id" to id, "ok" to JsonPrimitive(true), "data" to data)
+
+	/** The app publishes no topics: a call from the PC it does not take is answered at once, so nothing waits. */
 	fun unknownAction(id: JsonElement) = obj(
 		"type" to JsonPrimitive("result"), "id" to id, "ok" to JsonPrimitive(false),
 		"error" to JsonObject(mapOf("code" to JsonPrimitive("unknown-action"), "message" to JsonPrimitive(""))),
@@ -61,7 +64,7 @@ object Protocol {
 			"state" -> Incoming.State(message["topic"].str, data())
 			"result" -> Incoming.Result(message["id"].str, message["ok"].bool, data(), message["error"]["code"].str, message["error"]["message"].str)
 			"event" -> Incoming.Event(message["topic"].str, message["name"].str, data())
-			"call" -> message["id"]?.let { Incoming.Call(it, message["topic"].str, message["action"].str) }
+			"call" -> message["id"]?.let { Incoming.Call(it, message["topic"].str, message["action"].str, message["args"] as? JsonObject ?: JsonObject(emptyMap())) }
 			"cancel" -> Incoming.Cancel(message["id"].str)
 			else -> null
 		}
@@ -74,8 +77,13 @@ object Protocol {
 	fun linkUrl(address: String, port: Int): HttpUrl = base(address, port).newBuilder().addPathSegment("link").build()
 
 	/** `PUT /upload/<name>`: the name is one path segment, every reserved character escaped. */
-	fun uploadUrl(address: String, port: Int, name: String): HttpUrl =
-		base(address, port).newBuilder().addPathSegment("upload").addPathSegment(safeName(name)).build()
+	fun uploadUrl(address: String, port: Int, name: String, query: Map<String, String> = emptyMap()): HttpUrl =
+		base(address, port).newBuilder().addPathSegment("upload").addPathSegment(safeName(name)).apply {
+			// only what the daemon reads: a folder's ticket, a shelf
+			for ((key, value) in query) if (key in UPLOAD_QUERY && value.isNotEmpty()) addQueryParameter(key, value)
+		}.build()
+
+	val UPLOAD_QUERY = setOf("ticket", "shelf")
 
 	/** What a file is called on the PC: no folders, not hidden, never empty. */
 	fun safeName(name: String): String =

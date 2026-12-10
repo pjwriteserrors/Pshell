@@ -21,6 +21,7 @@ as before and watch them.
 | `chats` | `~/.local/state/pshell/launcher-ai-state.json` (`chats`), `ai-default.json` | `c:<chat>` {kind, title, provider, model, pc, thinking, short, created, updated}, `m:<chat>:<message>` {kind, chat, seq, role, content, thinking, provider, model, at, attachments}, `default` {provider, model, pc, fbProvider, fbModel, fbPc, at}; an answer still coming and pictures stay local (docs/chat-app.md) | – | `chat` |
 | `mail` | `~/.local/state/pshell/mail-shared.json` (Mail.qml) | `z:<hash>` {kind: snooze, chat, until}, `d:<hash>` {kind: draft, key, account, to, cc, bcc, subject, text, html, at}, `n:<hash>` {kind: notify, account, level}; hash = sha1 of chat/key/mailbox, 20 hex; attached files stay on their PC (docs/messages-app.md) | – | `messages` and `mail` |
 | `customers` | `~/.local/state/pshell/customers.json` (Customers.qml) | `c:<id>` {id, name, account, people, declined} (docs/messages-app.md) | – | `messages` |
+| `files` | `~/.local/state/pshell/files.json` (FileLibrary.qml) | `t:<id>` {kind: tag, id, name, color}, `c:<id>` {kind: collection, id, name, icon, paths}, `f:<hash>` {kind: favorite, path, order}, `g:<hash>` {kind: tagged, path, tags}; paths below the home as `~/…` (docs/files-app.md) | – | `filemanager` |
 
 - **Runs** while `nas` is on (its token in nas.json is the device's core
   token) and one of the plugins above: `core/services/Sync.qml` starts it,
@@ -141,6 +142,12 @@ comes with the base app's UI, mockup first.
   text and is written as the panel's HTML; one written on the PC goes as its
   HTML and its text. Customers: customers.json keeps the panel's order, a new
   one goes last; addresses are lower case. Tests: `scripts/sync/test_mail.py`.
+
+- **Files**: only the file manager's tags, favourites and collections go
+  through sync; views, searches, notes, what was opened and the chooser
+  stay on the PC. Paths below the home are written `~/…` and come back
+  below the other PC's home. FileLibrary.qml takes the file in when it
+  changes. Tests: `scripts/sync/test_files.py`.
 
 - **Music**: playlists are `.m3u8` files of songs below the NAS mount, so the
   desktop player opens them as they are; `#PSHELL:<id>` in the file keeps the

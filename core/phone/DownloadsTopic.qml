@@ -16,6 +16,7 @@ Topic {
 		speed: Downloads.speed,
 		items: Downloads.order.map(key => Downloads.table[key]).filter(item => !!item).map(item => ({
 			key: String(item.key),
+			source: String(item.source || ""),
 			name: String(item.name || ""),
 			path: String(item.path || ""),
 			url: String(item.url || ""),

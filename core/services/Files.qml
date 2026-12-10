@@ -531,6 +531,7 @@ Singleton {
 			break;
 		case "thumb":
 			root.thumbArrived(String(message.path), String(message.thumb || ""));
+			root.thumbReady(String(message.path), String(message.size || ""), String(message.thumb || ""));
 			break;
 		case "peek":
 			root.peekArrived(message);
@@ -579,6 +580,8 @@ Singleton {
 	}
 
 	signal folderChanged(string path)
+	// every picture the daemon answers, also "" for none (the phone's library waits for it)
+	signal thumbReady(string path, string size, string thumb)
 	signal searchResults(string search, var entries, bool done, string error)
 
 	function hello() {
