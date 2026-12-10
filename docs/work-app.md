@@ -2,8 +2,8 @@
 
 The feature app for work (`dev.pshell.work`, launcher name "Work"), native Jetpack Compose after
 `docs/mockups/work-app.html` (all eight screens: Track, Start, Days, Day, Todos, Agents, Focus,
-Widgets; English like the shell). Four tabs: Track, Days, Todos, Agents; Start, Day, Focus and a
-note open over them. Plan: `docs/mobile-apps.md` › "9. Arbeit" and "Reihenfolge" step 9.
+Widgets; English like the shell) and `docs/mockups/work-notes-reader.html` (notes, reader). Four
+tabs: Track, Days, Todos, Agents; Start, Day, Focus, a note and the reader open over them. Plan: `docs/mobile-apps.md` › "9. Arbeit" and "Reihenfolge" step 9.
 
 - Build: `cd mobile && timeout 900 ./build.sh :apps:work:assembleDebug --max-workers=2` →
   `mobile/apps/work/build/outputs/apk/debug/work-debug.apk`; tests
@@ -19,7 +19,10 @@ qtrack-local ─ tracker.db ◀─▶ sync daemon (adapter Qtrack) ◀─▶ pco
                                    │ focus.json ─▶ Notifs (do-not-disturb)
 screentime.json ─▶ sync daemon (adapter ScreenTime) ─▶ pcore sync `screentime` ◀─ Work app (UsageStats)
 ~/todo/Tasks.md ◀─▶ sync daemon (TextFolder) ◀─▶ pcore sync `todo` (Automerge) ◀─▶ Work app (TodoText)
-shell topics over the PC link: agents (reply, question), breaks (water, eye break), timer (guess), todos add
+notes.json (Notes.qml) ◀─▶ sync daemon (NotesJson) ◀─▶ pcore sync `notes` (body Automerge) ◀─▶ Work app (Notes)
+reader.json `texts` (Reader.qml) ◀─▶ sync daemon (Progress) ◀─▶ pcore sync `progress` ◀─▶ Work app (Reading)
+shell topics over the PC link: agents (reply, question), breaks (water, eye break), timer (guess), todos add,
+  reader read (text, id, title, index: "On the PC")
 vault record `teamwork` ── netcore ICore.secret (only dev.pshell.work) ──▶ Teamwork API, straight from the phone
 ```
 
@@ -129,13 +132,52 @@ logic: `TZ=Europe/Berlin python3 mobile/apps/work/tools/qtrack_fixtures.py`.
   categories as headings, state icon (tap: done/open), tap the row: open → in progress → done,
   hold: title, description, state, priority, delete; "New todo" (`!`, `#group`). With a PC linked a
   new todo goes through its `todos add`, so the shell's model (`todo-ai`, Ollama) sorts it into a
-  category; without one it lands uncategorised. Notes (read only).
+  category; without one it lands uncategorised. Two more chips: Notes and Reading (below).
 - **Agents**: per linked PC the `agents` topic: waiting with the agent's last question (the hook
   `scripts/agent_hook.py waiting`), quick replies Yes / No / Show diff, a reply field (typed into
   the terminal by the shell), working, done (kept an hour).
 - **Focus**: the ring, the task, do-not-disturb on the PC (focus.json) and the phone (priority only,
   needs notification-policy access; only what the app switched on is switched off), the break
   length; End focus. An alarm ends the phone's quiet and says the break is due.
+
+## Notes
+
+The shell's sticky notes (Notes.qml, notes.json; `pinned` = on the PC's desktop), the same records
+as the PCs: collection `notes`, fields `title`, `pinned`, `order`, the body as Automerge text (as
+`adapters.NotesJson`). Chip "Notes · n": a two-column grid (pinned first, then the PC's order; a
+note with a long body spans both), search by title and body, FAB "Note". The note page edits title
+and body in place, saved 0.6 s after the last key and when the page goes; a new note gets an id
+like the shell's (`<ms>-<n>`), lands at the end and pinned (as `Notes.upsert`). Pin, read in the
+reader (title and body into "Read fast"), delete (asked). "synced HH:MM" is the last time nothing
+was waiting for pcore; while the chip or a note is open the app pulls every 20 s. Offline edits
+wait in the outbox and merge later (the text by Automerge, fields by their clocks). The PC's
+`notes` link topic (old app) stays but is not used.
+
+## Reader
+
+- **Rules** (`data/Reading.kt`, ported from Reader.qml, `ReadingTest`): words split at white space,
+  a lone dash stays with the word before, soft hyphens go; the pivot letter (quotes and brackets do
+  not count; 1/2/3/4/5 by length); a word stays 60000/wpm ms × 2.2 after . ! ? …, × 1.5 after , ; :
+  – —, + 0.06 a letter over 9 (at most 0.6). A text's id is `r-` + the first 20 hex of md5 over its
+  words joined by spaces (Qt.md5 on the PC), its title the first line cut at a word (60).
+- **Where texts are kept**: Reader.qml keeps the last 20 texts with where they stood in reader.json
+  `texts` ({id, title, text, index, count, wpm, at}; written when a text starts, pauses, ends). The
+  sync adapter `Progress` makes them records `r-…` of `progress` (`kind: read`, title, index, count,
+  wpm, at; the text as Automerge text); written back it keeps the newest 20 and the settings of
+  that device. The phone writes the same records (`Repo.keepReading`: now and then while reading,
+  sent on pause and leaving) and keeps the newest 30 on pcore. Sync.qml runs `progress` also with
+  only `fast-reader` on.
+- **Reading chip**: "Continue" (started texts, newest first: minutes left at its wpm, bar, play);
+  "Paste a text" (the clipboard). Share (text/plain) and the text-selection menu ("Read", alias
+  `.Read`) open the "Read fast" sheet: words and minutes, preview, 250/300/400/500 wpm (kept),
+  On the PC / Read here. A text read before goes on where it stood.
+- **Reader screen**: the word on a fixed spot with its pivot letter red on the centre, the words
+  before and after faint, guide marks, 3-2-1 before it runs, bar and "412 of 1 240", back 10
+  words, play/pause, on the PC; tap the wpm to step through the speeds. The screen stays on while
+  it runs.
+- **On the PC**: link topic `reader`, action `read` {text, id, title, index}: the PC's reader opens
+  on that word and keeps the text under the same id (`index` missing: where it stood, else the
+  start). From the reader screen it goes on where the phone was.
 
 ## Notifications and widgets
 
@@ -152,14 +194,17 @@ logic: `TZ=Europe/Berlin python3 mobile/apps/work/tools/qtrack_fixtures.py`.
   edits against the shell's own Todos.qml functions run by node: `tools/todo_fixtures.js` →
   `todo_parity.json`), `OpsTest` (the timer through a day, two timers from two devices, the day's
   edits), `SyncTest` (fields merged by their own clocks, an offline edit losing to a later one, the
-  lock's answer, Teamwork's tickets and access).
+  lock's answer, Teamwork's tickets and access), `ReadingTest` (the reader's rules against values
+  of Reader.qml, the notes' grid).
 - Python (`~/.local/share/pshell/sync-venv/bin/python scripts/sync/test_qtrack.py`): two PCs and a
   phone against pcore in-process – legacy uids, the phone's timer on the PC and stopped there, two
   timers, checks/shifts/bookings both ways, deletes, the send lock (refused, then nothing twice),
-  qtrack-local's own locked send, focus.json, screen time.
+  qtrack-local's own locked send, focus.json, screen time. `scripts/sync/test_sync.py` › progress:
+  the reader's texts between two devices (settings stay, position follows, newest 20).
 
 ## Not yet
 
 - Push for waiting agents (today: 15 minutes or when the app goes to the background).
 - A todo added without a PC gets no AI category.
-- Reader, notes editing and breaks' other actions stay in the old app.
+- Breaks' other actions stay in the old app.
+- Notes are edited as plain Markdown text (the PC renders it).

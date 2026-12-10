@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.work.ui.Nav
 import dev.pshell.work.ui.Page
+import dev.pshell.work.ui.READING
+import dev.pshell.work.ui.offerOf
 import dev.pshell.work.ui.Root
 import dev.pshell.work.ui.Shell
 import dev.pshell.work.ui.TabId
@@ -43,6 +45,19 @@ class MainActivity : ComponentActivity(), Shell {
 
 	/** what a widget or a notification asked for */
 	private fun handle(intent: Intent?) {
+		val shared = when (intent?.action) {
+			Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+			Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+			else -> null
+		}
+		if (!shared.isNullOrBlank()) {
+			offerOf(app, shared, intent?.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty())?.let {
+				nav.go(TabId.Todos)
+				nav.todosView = READING
+				nav.offer = it
+			}
+			return
+		}
 		when (intent?.getStringExtra(EXTRA_TAB)) {
 			"track" -> nav.go(TabId.Track)
 			"start" -> {

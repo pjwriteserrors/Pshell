@@ -42,6 +42,7 @@ import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import dev.pshell.work.App
 import dev.pshell.work.data.Agent
+import dev.pshell.work.data.NoteGrid
 import dev.pshell.work.data.TodoText
 
 // ── 5. Todos ──────────────────────────────────────────────────────────────
@@ -49,7 +50,13 @@ import dev.pshell.work.data.TodoText
 fun TodosScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val state by repo.todos.collectAsState()
+	val notesState by repo.notes.collectAsState()
 	var chosen by remember { mutableStateOf(repo.prefs.getString("todo-group", "") ?: "") }
+	LaunchedEffect(nav.todosView) {
+		if (nav.todosView.isEmpty()) return@LaunchedEffect
+		chosen = nav.todosView
+		nav.todosView = ""
+	}
 	var searching by remember { mutableStateOf(false) }
 	var filter by remember { mutableStateOf("") }
 	var adding by remember { mutableStateOf("") }
@@ -57,6 +64,8 @@ fun TodosScreen(app: App, nav: Nav) {
 	val groups = state.board.groups.filter { it.tasks.isNotEmpty() || it.name != TodoText.INBOX }
 	val group = groups.firstOrNull { it.name == chosen } ?: groups.firstOrNull { it.open > 0 } ?: groups.firstOrNull()
 	val notes = chosen == NOTES
+	val reading = chosen == READING
+	val other = notes || reading
 
 	fun edit(task: TodoText.Task, change: (String, Int) -> String) = repo.launch {
 		repo.editTodo { text ->
@@ -65,62 +74,67 @@ fun TodosScreen(app: App, nav: Nav) {
 		}
 	}
 
-	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-		item { Head("Todos") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; filter = "" } } }
-		if (searching) item { Field(filter, { filter = it }, "Search", Modifier.padding(bottom = 10.dp), icon = "magnify") }
-		item {
-			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 0.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				for (each in groups) ActionChip("${each.name} · ${each.open}", on = !notes && each.name == group?.name) {
-					chosen = each.name
-					repo.prefs.edit().putString("todo-group", each.name).apply()
-				}
-				ActionChip("Notes", on = notes) { chosen = NOTES }
-			}
-		}
-		if (notes) {
+	if (notes) NotesPull(app)
+	Box(Modifier.fillMaxSize()) {
+		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = if (notes) 96.dp else 24.dp)) {
+			item { Head("Todos") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; filter = "" } } }
+			if (searching) item { Field(filter, { filter = it }, "Search", Modifier.padding(bottom = 10.dp), icon = "magnify") }
 			item {
-				Card(tight = true) {
-					if (state.notes.isEmpty()) Text("No notes", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f))
-					for ((id, path) in state.notes.filter { filter.isBlank() || it.second.contains(filter, true) })
-						EntryLine(path.removePrefix("notes/").removeSuffix(".md"), onClick = { nav.push(Page.Note(id, path)) }, lead = { Glyph("note_text_outline", 20f, Theme.colors.muted) })
+				Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 0.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+					for (each in groups) ActionChip("${each.name} · ${each.open}", on = !other && each.name == group?.name) {
+						chosen = each.name
+						repo.prefs.edit().putString("todo-group", each.name).apply()
+					}
+					ActionChip("Notes · ${notesState.notes.size}", on = notes) { chosen = NOTES }
+					ActionChip("Reading", on = reading) { chosen = READING }
 				}
 			}
-			return@LazyColumn
-		}
-		val tasks = group?.ordered.orEmpty().filter { filter.isBlank() || it.text.contains(filter, true) || it.note.contains(filter, true) }
-		val sections = listOf("") + group?.categories.orEmpty()
-		for (section in sections) {
-			val inSection = tasks.filter { it.section == section }
-			if (inSection.isEmpty()) continue
-			item { GroupHead(section.ifEmpty { group?.name.orEmpty() }, inSection.count { !it.closed }) }
-			item {
-				Card(tight = true) {
-					for (task in inSection) {
-						val state = TodoText.state(task.mark)
-						val color = when (task.mark) {
-							"/" -> Theme.colors.amber
-							"!" -> Theme.colors.red
-							"?" -> Theme.colors.blue
-							">" -> Theme.colors.pink
-							"r" -> Theme.colors.green
-							"x", "X" -> Theme.colors.green
-							else -> Theme.colors.faint
+			if (notes) {
+				val shown = notesState.notes.filter { filter.isBlank() || it.title.contains(filter, true) || it.body.contains(filter, true) }
+				if (shown.isEmpty() && notesState.loaded) item { Text("No notes", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
+				for (row in NoteGrid.rows(shown)) item(key = row.notes.joinToString { it.id }) { NoteRow(row) { nav.push(Page.Note(it.id)) } }
+				return@LazyColumn
+			}
+			if (reading) {
+				item { ReadingList(app, nav, filter) }
+				return@LazyColumn
+			}
+			val tasks = group?.ordered.orEmpty().filter { filter.isBlank() || it.text.contains(filter, true) || it.note.contains(filter, true) }
+			val sections = listOf("") + group?.categories.orEmpty()
+			for (section in sections) {
+				val inSection = tasks.filter { it.section == section }
+				if (inSection.isEmpty()) continue
+				item { GroupHead(section.ifEmpty { group?.name.orEmpty() }, inSection.count { !it.closed }) }
+				item {
+					Card(tight = true) {
+						for (task in inSection) {
+							val state = TodoText.state(task.mark)
+							val color = when (task.mark) {
+								"/" -> Theme.colors.amber
+								"!" -> Theme.colors.red
+								"?" -> Theme.colors.blue
+								">" -> Theme.colors.pink
+								"r" -> Theme.colors.green
+								"x", "X" -> Theme.colors.green
+								else -> Theme.colors.faint
+							}
+							val sub = listOfNotNull(state.name.takeIf { task.mark != " " && !task.done }, task.note.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let { "note: $it" })
+								.joinToString(" · ")
+							TaskLine(state.icon, color, task.text, sub, task.done || task.mark == "-", task.priority,
+								onClick = { edit(task, TodoText::cycled) }, onLongClick = { menu = task }, onIcon = { edit(task, TodoText::toggled) })
 						}
-						val sub = listOfNotNull(state.name.takeIf { task.mark != " " && !task.done }, task.note.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let { "note: $it" })
-							.joinToString(" · ")
-						TaskLine(state.icon, color, task.text, sub, task.done || task.mark == "-", task.priority,
-							onClick = { edit(task, TodoText::cycled) }, onLongClick = { menu = task }, onIcon = { edit(task, TodoText::toggled) })
 					}
 				}
 			}
+			item {
+				Field(adding, { adding = it }, "New todo", Modifier.padding(top = 12.dp), icon = "plus", onDone = {
+					val text = adding.trim()
+					adding = ""
+					if (text.isNotEmpty()) repo.launch { repo.addTodo(group?.name ?: TodoText.INBOX, text) }
+				})
+			}
 		}
-		item {
-			Field(adding, { adding = it }, "New todo", Modifier.padding(top = 12.dp), icon = "plus", onDone = {
-				val text = adding.trim()
-				adding = ""
-				if (text.isNotEmpty()) repo.launch { repo.addTodo(group?.name ?: TodoText.INBOX, text) }
-			})
-		}
+		if (notes) Fab("plus", "Note", Modifier.align(Alignment.BottomEnd).padding(16.dp)) { nav.push(Page.Note(repo.newNoteId())) }
 	}
 	menu?.let { task ->
 		var title by remember(task.key) { mutableStateOf(task.text) }
@@ -151,24 +165,7 @@ fun TodosScreen(app: App, nav: Nav) {
 }
 
 private const val NOTES = "\u0000notes"
-
-@Composable
-fun NoteScreen(app: App, nav: Nav, id: String, path: String) {
-	var text by remember { mutableStateOf(app.repo.noteText(id)) }
-	LaunchedEffect(id) {
-		app.repo.ensureNote(id)
-		text = app.repo.noteText(id)
-	}
-	Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
-		Row(Modifier.padding(start = 2.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			IconBtn("chevron_left") { nav.pop() }
-			Text(path.removePrefix("notes/").removeSuffix(".md"), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		}
-		SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-			Text(text, Modifier.padding(4.dp), color = Theme.colors.fg, style = Theme.text(14f))
-		}
-	}
-}
+const val READING = "\u0000reading"
 
 // ── 6. Agents ─────────────────────────────────────────────────────────────
 @Composable

@@ -31,6 +31,20 @@
 			</intent-filter>
 		</activity>
 
+		<!-- a shared or marked text, one word at a time (the "Read fast" sheet) -->
+		<activity-alias android:name=".Read" android:exported="true" android:label="@string/read" android:targetActivity=".MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.PROCESS_TEXT" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+		</activity-alias>
+
 		<receiver android:name=".widget.ReplyReceiver" android:exported="false" />
 		<receiver android:name=".widget.FocusReceiver" android:exported="false" />
 		<receiver android:name=".widget.TimerReceiver" android:exported="false" />

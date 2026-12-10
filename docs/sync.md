@@ -9,7 +9,7 @@ as before and watch them.
 | --- | --- | --- | --- | --- |
 | `notes` | `~/.local/state/pshell/notes.json` | title, pinned, order | the body | `notes` |
 | `todo` | `~/todo/**/*.md` (Tasks.md, notes/) | path | the file | `todos` |
-| `progress` | `video-progress.json`, `pdf-files.json` | kind, name, size, where; pos, dur, watched / page, pages; at | – | `video` or `pdf` |
+| `progress` | `video-progress.json`, `pdf-files.json`, `reader.json` (`texts`) | kind, name, size, where; pos, dur, watched / page, pages; at · `r-<md5>` {kind: read, title, index, count, wpm, at} | the reader's text | `video`, `pdf` or `fast-reader` |
 | `shelves` | `~/.local/state/pshell/shelf.json` | per shelf: name, open, order; per thing: shelf, order, kind, name, text, url, size, …, `nas` | – | `shelves` |
 | `streams` | `~/.local/state/pshell/streams/phone.json` (written by the streams daemon) | the PC's export (`ch:`, `se:`, `ep:`, `live`, `plan`, …), progress `w:<video>`, the phone's `do:<id>` and `tn:order` (docs/streams-app.md) | – | `streams` |
 | `games` | `~/.local/state/pshell/games/phone.json` (written by games.py) | `pc:<host>`, `g:<host>:<game>`: the library, sessions and guides of each PC (docs/games-app.md) | – | `games` |
@@ -63,6 +63,9 @@ as before and watch them.
   same size. What is not there yet is kept and written once it is. Zoom, fit,
   night and subtitles stay each device's. Nothing is deleted elsewhere; a
   round for a local change waits 30 s (a player saves often).
+  The fast reader's texts (reader.json `texts`, Reader.qml) go along with
+  where they stood; written back, the newest 20 and that device's settings
+  stay. The Work app reads and writes the same records (docs/work-app.md).
 - **Streams**: the records the daemon exports are the PC's and go when they
   leave the export; progress (`w:`) goes the other way when its `at` is newer
   than the export's, decisions (`do:`) run once through the daemon's

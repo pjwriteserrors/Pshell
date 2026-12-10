@@ -7,7 +7,9 @@ import Quickshell.Io
 // The fast reader: a text one word at a time, every word on the same spot
 // with the letter the eye rests on marked, so the eyes never move. Text
 // dropped on "Read" of the drop commands is read in the reader panel.
-// Speed, size and pauses are kept in reader.json.
+// Speed, size and pauses are kept in reader.json, and the last texts read
+// with where they stood (`texts`, synced in `progress`: the Work app goes on
+// with them on the phone, docs/work-app.md).
 Singleton {
 	id: root
 
@@ -33,6 +35,13 @@ Singleton {
 	property bool countdown: true
 	readonly property int pixels: (root.sizes.find(entry => entry.value === root.size) ?? root.sizes[1]).pixels
 
+	// the last texts read, newest first: {id, title, text, index, count, wpm, at}
+	property var texts: []
+	readonly property int keep: 20
+	// the one being read (its id in texts)
+	property string current: ""
+	property string title: ""
+
 	property var words: []
 	property int index: 0
 	property bool playing: false
@@ -46,7 +55,7 @@ Singleton {
 	readonly property string next: root.words[root.index + 1] ?? ""
 	readonly property real progress: root.words.length > 1 ? root.index / (root.words.length - 1) : (root.finished ? 1 : 0)
 
-	function read(text, screen) {
+	function split(text) {
 		const words = [];
 		for (const token of String(text || "").replace(/­/g, "").split(/\s+/)) {
 			if (token === "") continue;
@@ -54,14 +63,41 @@ Singleton {
 			if (words.length > 0 && !root.spoken(token)) words[words.length - 1] += ` ${token}`;
 			else words.push(token);
 		}
+		return words;
+	}
+
+	// a text is known by its words (the phone names it alike)
+	function idOf(words) {
+		return `r-${Qt.md5(words.join(" ")).slice(0, 20)}`;
+	}
+
+	// its first line, cut at a word
+	function titleOf(text) {
+		const line = (String(text || "").split("\n").find(each => each.trim() !== "") || "").trim().replace(/\s+/g, " ");
+		if (line.length <= 60) return line;
+		const cut = line.slice(0, 60);
+		const space = cut.lastIndexOf(" ");
+		return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, "")}…`;
+	}
+
+	// options: {id, title, index} – a text from the phone goes on where it stood
+	function read(text, screen, options) {
+		const words = root.split(text);
 		if (words.length === 0) {
 			Notifs.pushInternal("error", "No text to read", "", { icon: "book_open_page_variant" });
 			return;
 		}
 		root.pause();
+		root.remember();
 		root.words = words;
-		root.index = 0;
+		root.current = String(options?.id || "") || root.idOf(words);
+		root.title = String(options?.title || "") || root.titleOf(text);
+		// a text read before goes on where it stood
+		const known = root.texts.find(entry => entry.id === root.current);
+		const start = options?.index !== undefined ? Number(options.index) : (known && known.index < words.length - 1 ? Number(known.index) : 0);
+		root.index = Math.max(0, Math.min(words.length - 1, Math.round(start) || 0));
 		root.finished = false;
+		root.remember(String(text).trim());
 		if (screen) Popups.open("reader", screen);
 		else Popups.withFocusedScreen(focused => Popups.open("reader", focused));
 		// the countdown covers the panel coming up; without it the words wait
@@ -135,7 +171,21 @@ Singleton {
 		tick.stop();
 		count.stop();
 		root.counting = 0;
-		root.playing = false;
+		if (root.playing) {
+			root.playing = false;
+			root.remember();
+		}
+	}
+
+	// where the current text stands, into texts (with the text when it is new)
+	function remember(text) {
+		if (root.current === "" || root.words.length === 0) return;
+		const old = root.texts.find(entry => entry.id === root.current);
+		const body = text || old?.text || "";
+		if (body === "" || body.length > 400000) return;
+		const entry = { id: root.current, title: root.title, text: body, index: root.finished ? root.words.length - 1 : root.index, count: root.words.length, wpm: root.wpm, at: Date.now() };
+		root.texts = [entry].concat(root.texts.filter(other => other.id !== root.current)).slice(0, root.keep);
+		root.save();
 	}
 
 	function toggle() {
@@ -194,7 +244,7 @@ Singleton {
 	}
 
 	function save() {
-		file.setText(JSON.stringify({ wpm: root.wpm, size: root.size, punctuation: root.punctuation, countdown: root.countdown }, null, "\t") + "\n");
+		file.setText(JSON.stringify({ wpm: root.wpm, size: root.size, punctuation: root.punctuation, countdown: root.countdown, texts: root.texts }, null, "\t") + "\n");
 	}
 
 	// a panel that left stops the words
@@ -233,6 +283,7 @@ Singleton {
 			if (root.index >= root.words.length - 1) {
 				root.playing = false;
 				root.finished = true;
+				root.remember();
 				return;
 			}
 			root.index += 1;
@@ -246,6 +297,9 @@ Singleton {
 		path: Paths.stateFile("reader.json")
 		blockLoading: true
 		printErrors: false
+		// texts read on another device come in by pcore sync (Sync.qml)
+		watchChanges: true
+		onFileChanged: reload()
 		onLoaded: {
 			try {
 				const saved = JSON.parse(String(text() || "{}"));
@@ -253,6 +307,7 @@ Singleton {
 				if (root.sizes.some(entry => entry.value === saved.size)) root.size = saved.size;
 				if (typeof saved.punctuation === "boolean") root.punctuation = saved.punctuation;
 				if (typeof saved.countdown === "boolean") root.countdown = saved.countdown;
+				if (Array.isArray(saved.texts)) root.texts = saved.texts.filter(entry => entry && typeof entry.id === "string" && typeof entry.text === "string");
 			} catch (error) {}
 		}
 	}

@@ -671,8 +671,11 @@ Gebaut 2026-12-09 (docs/work-app.md, Testliste docs/testing/work-app.md):
   modus), Pause danach. Bildschirmzeit aller Geräte: Sammlung `screentime`
   (PCs aus screentime.json, Handy aus UsageStats). Wasser und Augenpause aus
   `breaks`. Fünf Widgets (Timer, Todos, Agenten, Wasser, Augenpause).
-- Offen: Push für wartende Agenten, KI-Kategorie ohne PC, Reader/Notizen
-  bearbeiten bleiben in der alten App.
+- Notizen des PCs (Sammlung `notes`) als Kacheln, bearbeiten, anpinnen
+  (= Desktop des PCs), löschen; Reader (Regeln von Reader.qml portiert):
+  Teilen/Markieren „Read“, weiterlesen über Sammlung `progress` (reader.json
+  `texts`), am PC weiterlesen über Topic `reader` (`read` mit `index`).
+- Offen: Push für wartende Agenten, KI-Kategorie ohne PC.
 
 ### 10. Smart Home (mit Licht)
 
@@ -1109,8 +1112,8 @@ einen eigenen Entwurf.
   Video-Streaming statt ganz laden.
 - **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
   Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
-- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC, Reader,
-  Notizen bearbeiten, Agenten-Verlauf (bleiben in der alten App).
+- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC,
+  Agenten-Verlauf (bleibt in der alten App).
 - **Smart Home**: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne
   laufende App, Segmente einzeln bearbeiten (Raumkarte bewusst nicht).
 - **Ausgaben**: Mail der Shell direkt ans Handy, Abos in der Mailliste

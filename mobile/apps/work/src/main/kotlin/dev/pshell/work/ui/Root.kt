@@ -60,12 +60,17 @@ sealed interface Page {
 	data object Start : Page
 	data class Day(val day: String) : Page
 	data object Focus : Page
-	data class Note(val id: String, val path: String) : Page
+	data class Note(val id: String) : Page
+	data class Reader(val read: dev.pshell.work.data.ReadText) : Page
 }
 
 class Nav {
 	var tab by mutableStateOf(TabId.Track)
 	val pages = mutableStateListOf<Page>()
+	/** the "Read fast" sheet, over whatever is shown */
+	var offer by mutableStateOf<dev.pshell.work.data.ReadText?>(null)
+	/** a chip of the Todos tab to show next (Notes, Reading) */
+	var todosView by mutableStateOf("")
 
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
@@ -144,7 +149,8 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				Page.Start -> StartScreen(app, nav)
 				is Page.Day -> DayScreen(app, nav, page.day)
 				Page.Focus -> FocusScreen(app, shell, nav)
-				is Page.Note -> NoteScreen(app, nav, page.id, page.path)
+				is Page.Note -> NoteScreen(app, nav, page.id)
+				is Page.Reader -> ReaderScreen(app, nav, page.read)
 				null -> when (nav.tab) {
 					TabId.Track -> TrackScreen(app, nav)
 					TabId.Days -> DaysScreen(app, shell, nav)
@@ -159,6 +165,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		if (page == null) NavBar(nav.tab) { nav.go(it) }
 		else Box(Modifier.navigationBarsPadding())
 	}
+	nav.offer?.let { ReadSheet(app, nav, it) }
 }
 
 /** `.nav` */

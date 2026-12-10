@@ -203,6 +203,40 @@ async def progress(admin, core, tmp):
         videos = json.load(handle)
     assert videos[os.path.join(lap.home, "Videos", "other.mkv")]["pos"] == 5, videos
 
+    # ── the fast reader's texts (reader.json `texts`): the text and where it stood, the settings stay each device's ──
+    def reader(dev):
+        with open(os.path.join(dev.state, "reader.json")) as handle:
+            return json.load(handle)
+
+    def set_reader(dev, data):
+        with open(os.path.join(dev.state, "reader.json"), "w") as handle:
+            json.dump(data, handle)
+
+    text = "Why deep work matters. " + " ".join(f"word{n}" for n in range(300))
+    set_reader(pc, {"wpm": 400, "size": "lg", "texts": [{"id": "r-abc", "title": "Why deep work matters", "text": text,
+                                                         "index": 12, "count": 304, "wpm": 400, "at": 1000}]})
+    set_reader(lap, {"wpm": 250, "size": "sm"})
+    await pc.round("progress")
+    await lap.round("progress")
+    got = reader(lap)
+    assert got["wpm"] == 250 and got["size"] == "sm", got
+    assert got["texts"] == [{"id": "r-abc", "title": "Why deep work matters", "text": text, "index": 12, "count": 304, "wpm": 400, "at": 1000}], got
+    # read on further on the laptop: the PC follows, its settings stay
+    got["texts"][0].update(index=200, at=2000)
+    set_reader(lap, got)
+    await lap.round("progress")
+    await pc.round("progress")
+    mine = reader(pc)
+    assert mine["wpm"] == 400 and mine["texts"][0]["index"] == 200 and mine["texts"][0]["text"] == text, mine
+    # only the newest texts stay in the file, newest first
+    many = [{"id": f"r-{n}", "title": f"T{n}", "text": f"text {n}", "index": 0, "count": 2, "wpm": 300, "at": 3000 + n}
+            for n in range(adapters.Progress.READ_KEEP + 3)]
+    set_reader(pc, dict(reader(pc), texts=many + reader(pc)["texts"]))
+    await pc.round("progress")
+    await lap.round("progress")
+    ids = [t["id"] for t in reader(lap)["texts"]]
+    assert len(ids) == adapters.Progress.READ_KEEP and ids[0] == f"r-{adapters.Progress.READ_KEEP + 2}" and "r-abc" not in ids, ids
+
 
 async def shelves(admin, core, tmp):
     nas = FolderNas(os.path.join(tmp, "nas"))

@@ -6,7 +6,7 @@ Abhaken mit `[x]`, bei Fehlern kurz notieren, was passiert ist.
 
 Vorher (am Laptop cogi, in dieser Reihenfolge):
 1. Shell neu laden: `quickshell ipc -c shell call shell reload`
-2. Sync-Daemon neu starten, damit er `qtrack` und `screentime` übernimmt:
+2. Sync-Daemon neu starten, damit er `qtrack`, `screentime` und die Reader-Texte in `progress` übernimmt:
    `python3 ~/.config/quickshell/shell/scripts/sync/daemon.py stop` (die Shell startet ihn binnen 30 s neu)
 3. `~/.cache/pshell/sync.log` zeigt Runden für `qtrack` und `screentime`; `sqlite3 ~/.local/state/qtrack/tracker.db "select uid from sessions limit 3"` hat uids
 4. Teamwork-Zugang in den Tresor: `~/.config/quickshell/shell/scripts/qtrack/qtrack-local vault-put`
@@ -51,7 +51,30 @@ Vorher (am Laptop cogi, in dieser Reihenfolge):
 - [ ] Lange drücken: Titel, Beschreibung, Zustand, Priorität, Delete
 - [ ] „New todo“ mit PC: landet in einer Kategorie (KI); ohne PC (Flugmodus/PC aus): in der Gruppe ohne Kategorie, später am PC da
 - [ ] `#gruppe` und `!!` im neuen Todo wirken
-- [ ] Notes: Liste, Notiz lesen
+
+## 5a. Notes (Notizen des PCs)
+- [ ] Chip „Notes · n“: Kacheln in zwei Spalten wie die Notizen des PCs, angepinnte zuerst mit Pin, lange Notiz über beide Spalten
+- [ ] Notiz öffnen, Titel und Text ändern → binnen Sekunden in notes.json bzw. auf dem Desktop des PCs; „synced HH:MM“
+- [ ] Am PC geändert → in der offenen Notiz am Handy binnen 20 s (solange am Handy nicht getippt wird)
+- [ ] Pin aus → verschwindet vom Desktop des PCs, Zeile zeigt nur „synced …“; Pin an → wieder da
+- [ ] „+ Note“: neue Notiz erscheint am PC (angepinnt, am Ende); leer zurück → keine Notiz
+- [ ] Löschen (mit Rückfrage) → am PC weg
+- [ ] Flugmodus: Notiz ändern, wieder online → Änderung kommt am PC an; gleichzeitig am PC eine andere Zeile geändert → beide bleiben
+- [ ] Buch-Symbol: Notiz öffnet „Read fast“
+
+## 5b. Reading
+- [ ] In einer anderen App Text markieren → „Read“ im Menü → Work öffnet „Read fast“: Wörter, Minuten, Vorschau
+- [ ] Teilen (Text) → „Read“ → dasselbe
+- [ ] „Paste a text“ nimmt die Zwischenablage
+- [ ] wpm-Chips ändern die Minuten; die Wahl bleibt beim nächsten Mal
+- [ ] „Read here“: 3-2-1, dann ein Wort nach dem anderen, Pivot-Buchstabe rot auf der Mitte, Wort davor/danach blass, Zähler „n of N“
+- [ ] Satzende und Komma bleiben spürbar länger stehen (wie am PC)
+- [ ] Zurück 10 Wörter, Pause/Play; Bildschirm bleibt an, solange es läuft
+- [ ] Zurück → „Continue“ zeigt den Text mit Balken und „n min left · W wpm“; Play geht dort weiter
+- [ ] Monitor-Knopf im Reader: Reader am PC öffnet beim selben Wort
+- [ ] „On the PC“ im Sheet: Reader am PC startet
+- [ ] Am PC weitergelesen und pausiert → „Continue“ am Handy zeigt die neue Stelle (nach Pull: App in den Vordergrund)
+- [ ] Am PC einen Text gelesen (Drop-Befehl „Read“) → erscheint am Handy unter „Continue“; reader.json am PC behält wpm/size
 
 ## 6. Agents
 - [ ] Wartender Claude am PC: Karte gelb, „waiting n min“, letzte Frage

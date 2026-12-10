@@ -7,7 +7,8 @@ import Quickshell.Io
 // The shell's data on pshell-core (docs/mobile-apps.md, Teil A; docs/core.md
 // "Sync"): `scripts/sync/daemon.py` keeps the sticky notes (notes.json), the
 // todos (~/todo), the shelves (shelf.json), how far videos and PDFs were
-// seen (video-progress.json, pdf-files.json) and what the Streams app needs
+// seen and the fast reader's texts (video-progress.json, pdf-files.json,
+// reader.json) and what the Streams app needs
 // (streams/phone.json, docs/streams-app.md) and the lyrics library
 // (~/Music/Lyrics, docs/rhymes-app.md) and what the Games app shows of this
 // PC (games/phone.json, docs/games-app.md), the time tracking (qtrack's
@@ -34,7 +35,7 @@ Singleton {
 
 	readonly property string daemon: `${Paths.scripts}/sync/daemon.py`
 	readonly property string python: `${Paths.data}/sync-venv/bin/python`
-	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : "", Plugins.on("messages") && Plugins.on("mail") ? "mail" : "", Plugins.on("messages") ? "customers" : "", Plugins.on("identities") ? "identities" : "", Plugins.on("filemanager") ? "files" : "", Plugins.on("studio-wallpaper") ? "looks" : "", Plugins.on("breaks") || Plugins.on("headache-log") || Plugins.on("amazfit") || Plugins.on("watch") ? "health" : ""].filter(col => col !== "")
+	readonly property var collections: [Plugins.on("notes") ? "notes" : "", Plugins.on("todos") ? "todo" : "", Plugins.on("shelves") ? "shelves" : "", Plugins.on("video") || Plugins.on("pdf") || Plugins.on("fast-reader") ? "progress" : "", Plugins.on("streams") ? "streams" : "", Plugins.on("rhymes") ? "rhymes" : "", Plugins.on("games") ? "games" : "", Plugins.on("qtrack") ? "qtrack" : "", Plugins.on("screentime") ? "screentime" : "", Plugins.on("dictionary") || Plugins.on("translate") ? "words" : "", Plugins.on("chat") ? "chats" : "", Plugins.on("music") || Plugins.on("song-detection") ? "music" : "", Plugins.on("messages") && Plugins.on("mail") ? "mail" : "", Plugins.on("messages") ? "customers" : "", Plugins.on("identities") ? "identities" : "", Plugins.on("filemanager") ? "files" : "", Plugins.on("studio-wallpaper") ? "looks" : "", Plugins.on("breaks") || Plugins.on("headache-log") || Plugins.on("amazfit") || Plugins.on("watch") ? "health" : ""].filter(col => col !== "")
 	readonly property bool enabled: Plugins.on("nas") && root.collections.length > 0
 	// what the daemon last said ($XDG_RUNTIME_DIR/pshell/sync.json)
 	property var status: ({})

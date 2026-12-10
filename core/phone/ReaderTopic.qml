@@ -3,7 +3,8 @@ import Quickshell
 import qs.core.services
 
 // reader: the fast reader on the PC, one word at a time. The phone sends a
-// text to read there and can play, pause and step while it runs.
+// text to read there (with `id`, `title` and `index` to go on where it
+// stood) and can play, pause and step while it runs.
 Topic {
 	id: topic
 
@@ -34,7 +35,12 @@ Topic {
 		case "read": {
 			const text = String(args.text || "").trim();
 			if (text === "") throw new Error("Nothing to read");
-			Reader.read(text);
+			// a text from the Work app: its id, title and where it stood go along
+			const options = {};
+			if (args.id) options.id = String(args.id);
+			if (args.title) options.title = String(args.title);
+			if (args.index !== undefined) options.index = Number(args.index) || 0;
+			Reader.read(text, null, options);
 			return {};
 		}
 		case "toggle":

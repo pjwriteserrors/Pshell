@@ -60,8 +60,16 @@ data class TodoState(
 	val id: String = "",
 	val text: String = "",
 	val board: TodoText.Board = TodoText.Board(emptyList(), emptyList()),
-	val notes: List<Pair<String, String>> = emptyList(),
 )
+
+/** A sticky note of the PC (notes.json; `pinned`: on its desktop). */
+data class Note(val id: String, val title: String, val body: String, val pinned: Boolean, val order: Long) {
+	/** as Notes.titleOf: the title, else the body's first line */
+	val shownTitle: String
+		get() = title.trim().ifEmpty { body.lineSequence().firstOrNull { it.isNotBlank() }?.replace(Regex("^#+\\s*"), "")?.trim() ?: "Note" }
+}
+
+data class NotesState(val loaded: Boolean = false, val notes: List<Note> = emptyList(), val syncedAt: Long = 0)
 
 data class Agent(val pc: String, val pcName: String, val window: Int, val agent: String, val state: String, val topic: String, val question: String, val since: Long, val waitingSince: Long)
 
@@ -72,8 +80,9 @@ data class Breaks(val waterMl: Int = 0, val goalMl: Int = 0, val eyesLeft: Int =
 data class Guess(val project: String, val description: String, val task: TaskRef?)
 
 /**
- * The Work app's data: time tracking, todos and screen time from pcore's
- * sync (collections `qtrack`, `todo`, `screentime`; docs/work-app.md), the
+ * The Work app's data: time tracking, todos, screen time, the PC's notes and
+ * the fast reader's texts from pcore's sync (collections `qtrack`, `todo`,
+ * `screentime`, `notes`, `progress`; docs/work-app.md), the
  * PCs' agents, breaks and "looks like" over their links, Teamwork with the
  * access from the vault. Works without a PC; sending a day needs pcore (its
  * lock) and Teamwork.
@@ -89,9 +98,13 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	val qtrack = Records(dir, CoreRemote(core.api, "qtrack"), node, "qtrack")
 	val todo = Records(dir, CoreRemote(core.api, "todo"), node, "todo")
 	val screen = Records(dir, CoreRemote(core.api, "screentime"), node, "screentime")
+	val noteRecords = Records(dir, CoreRemote(core.api, "notes"), node, "notes")
+	val progress = Records(dir, CoreRemote(core.api, "progress"), node, "progress")
 
 	val work = MutableStateFlow(WorkState())
 	val todos = MutableStateFlow(TodoState())
+	val notes = MutableStateFlow(NotesState(syncedAt = prefs.getLong("notes-synced", 0)))
+	val reading = MutableStateFlow<List<ReadText>>(emptyList())
 	val agents = MutableStateFlow(cachedAgents())
 	val breaks = MutableStateFlow(cachedBreaks())
 	val guess = MutableStateFlow<Guess?>(null)
@@ -103,6 +116,8 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	init {
 		scope.launch { combine(qtrack.version, screen.version, tick) { _, _, _ -> }.debounce(120).collect { recompute() } }
 		scope.launch { todo.version.debounce(120).collect { recomputeTodos() } }
+		scope.launch { noteRecords.version.debounce(120).collect { recomputeNotes() } }
+		scope.launch { progress.version.debounce(120).collect { recomputeReading() } }
 		scope.launch {
 			while (true) {
 				delay(30_000)
@@ -121,10 +136,12 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	suspend fun refresh() {
 		val where = withTimeoutOrNull(15_000) { core.where.first { it.base != null } } ?: return
 		where.base ?: return
-		for (records in listOf(qtrack, todo, screen)) {
+		for (records in listOf(qtrack, todo, screen, noteRecords, progress)) {
 			runCatching { records.flush() }
 			runCatching { records.pull() }
 		}
+		notesSynced()
+		dropOldTexts()
 		putScreenTime()
 		val fix = ops.oneRunning(sessions())
 		if (!fix.empty) qtrack.apply(fix)
@@ -415,9 +432,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		val id = tasksId()
 		if (todo.get(id) != null && !todo.hasDoc(id)) runCatching { todo.ensureText(id) }
 		val text = todo.text(id) ?: ""
-		val notes = todo.all().mapNotNull { (rid, fields) -> fields["path"].str.takeIf { it.startsWith("notes/") && it.endsWith(".md") }?.let { rid to it } }
-			.sortedBy { it.second.lowercase() }
-		todos.value = TodoState(loaded = true, id = id, text = text, board = TodoText.board(text), notes = notes)
+		todos.value = TodoState(loaded = true, id = id, text = text, board = TodoText.board(text))
 	}
 
 	/** An edit of Tasks.md (TodoText), kept at once and synced; a task that changed meanwhile is left alone. */
@@ -447,9 +462,116 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		editTodo { TodoText.addTask(it, group, text).first }
 	}
 
-	fun noteText(id: String): String = todo.text(id) ?: ""
+	// ── the PC's notes (`notes`: title, pinned, order; the body as text) ───
+	private suspend fun recomputeNotes() {
+		val all = noteRecords.all()
+		for ((id, fields) in all) if (fields["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
+		val list = all.map { (id, fields) -> Note(id, fields["title"].str, noteRecords.text(id) ?: "", fields["pinned"].str != "false", fields["order"].long) }
+			.sortedWith(compareBy({ !it.pinned }, { it.order }, { it.id }))
+		notes.value = notes.value.copy(loaded = true, notes = list)
+	}
 
-	suspend fun ensureNote(id: String) = runCatching { todo.ensureText(id) }
+	fun note(id: String): Note? = notes.value.notes.firstOrNull { it.id == id }
+
+	private fun notesSynced() {
+		if (!noteRecords.online.value || noteRecords.waiting > 0) return
+		val now = System.currentTimeMillis()
+		prefs.edit().putLong("notes-synced", now).apply()
+		notes.value = notes.value.copy(syncedAt = now)
+	}
+
+	/** what the shell's notes have of pcore now (while they are shown) */
+	suspend fun pullNotes() {
+		runCatching { noteRecords.flush() }
+		runCatching { noteRecords.pull() }
+		notesSynced()
+	}
+
+	fun newNoteId(): String = "${System.currentTimeMillis()}-${random.nextInt(100_000)}"
+
+	/** A note's title and body as typed; a new one goes to the end, on the PC's desktop like the ones made there. */
+	suspend fun saveNote(id: String, title: String, body: String) {
+		val old = noteRecords.get(id)
+		if (old == null) {
+			if (title.isBlank() && body.isBlank()) return
+			val order = (noteRecords.all().values.maxOfOrNull { it["order"].long } ?: -1) + 1
+			noteRecords.put(id, mapOf("title" to title.trim(), "pinned" to true, "order" to order, "_text" to true), send = false)
+		} else if (old["title"].str != title.trim()) noteRecords.put(id, mapOf("title" to title.trim()), send = false)
+		if (old != null && old["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
+		// the body only onto its document (one made here anew would double it when they meet)
+		if (old == null || !old["_text"].bool || noteRecords.hasDoc(id)) {
+			if ((noteRecords.text(id) ?: "") != body || old == null) noteRecords.setText(id, body)
+			if (old != null && !old["_text"].bool) noteRecords.put(id, mapOf("_text" to true), send = false)
+		}
+		runCatching { noteRecords.flush() }
+		notesSynced()
+		recomputeNotes()
+	}
+
+	suspend fun pinNote(id: String, on: Boolean) {
+		if (noteRecords.get(id) == null) return
+		noteRecords.put(id, mapOf("pinned" to on))
+		notesSynced()
+		recomputeNotes()
+	}
+
+	suspend fun deleteNote(id: String) {
+		if (noteRecords.get(id) == null) return
+		noteRecords.delete(id)
+		notesSynced()
+		recomputeNotes()
+	}
+
+	// ── the fast reader (`progress`, kind `read`: where a text stood, the text as document) ──
+	private suspend fun recomputeReading() {
+		val list = progress.all().filter { it.value["kind"].str == "read" && !it.value["_deleted"].bool }.mapNotNull { (id, fields) ->
+			if (!progress.hasDoc(id)) runCatching { progress.ensureText(id) }
+			val text = progress.text(id)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+			ReadText(id, fields["title"].str.ifEmpty { Reading.title(text) }, text, fields["index"].long.toInt(), fields["count"].long.toInt(),
+				fields["wpm"].long.toInt(), fields["at"].long)
+		}.sortedByDescending { it.at }
+		reading.value = list
+	}
+
+	/** where a text stands, kept at once; with [send] it goes to pcore too */
+	suspend fun keepReading(read: ReadText, send: Boolean) {
+		val fields = mapOf("index" to read.index, "count" to read.count, "wpm" to read.wpm, "at" to read.at)
+		val known = progress.get(read.id) != null
+		// a text known elsewhere keeps its document (written again here it would be there twice)
+		if (known && !progress.hasDoc(read.id)) runCatching { progress.ensureText(read.id) }
+		if (!known) {
+			progress.put(read.id, fields + mapOf("kind" to "read", "title" to read.title, "_text" to true), send = false)
+			progress.setText(read.id, read.text)
+		} else progress.put(read.id, fields, send = false)
+		if (send) runCatching { progress.flush() }
+		recomputeReading()
+	}
+
+	/** pcore keeps every text read; the newest 30 are enough here and on the PCs */
+	private suspend fun dropOldTexts() {
+		val old = progress.all().filter { it.value["kind"].str == "read" }.entries.sortedByDescending { it.value["at"].long }.drop(30)
+		if (old.isEmpty()) return
+		for ((id, _) in old) progress.delete(id, send = false)
+		runCatching { progress.flush() }
+	}
+
+	fun readerPc() = core.pcs.value.firstOrNull { it.linked && it.plugins["fast-reader"] != false }
+
+	/** The text on the PC's reader, from [index] on. */
+	suspend fun readOnPc(read: ReadText): Boolean {
+		val pc = readerPc() ?: run {
+			say("No PC linked")
+			return false
+		}
+		keepReading(read, send = true)
+		return try {
+			core.call(pc.id, "reader", "read", json(mapOf("text" to read.text, "id" to read.id, "title" to read.title, "index" to read.index)) as JsonObject)
+			true
+		} catch (error: LinkError) {
+			say(error.message ?: "The PC is not reachable")
+			false
+		}
+	}
 
 	// ── the PCs: agents, breaks, the guess ─────────────────────────────────
 	fun takeAgents(pc: String, name: String, data: JsonElement?) {

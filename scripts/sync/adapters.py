@@ -8,7 +8,7 @@ lost against pcore's (kept beside it, never dropped).
 - `NotesJson`: the sticky notes (`notes.json`, core/services/Notes.qml):
   title, pinned and the order as fields, the body as text.
 - `Progress`: how far a video was watched and a PDF read, found again by
-  name and size.
+  name and size, and the fast reader's texts (reader.json `texts`).
 - `Shelves`: the shelves and their things (shelf.json), files through the NAS.
 - `TextFolder`: markdown files below a folder (`~/todo`: Tasks.md and
   notes/*.md, core/services/Todos.qml), one record per file (`path`), its
@@ -369,14 +369,17 @@ class Progress:
     col = "progress"
     deletes = False
     settle = 30
+    # the fast reader's texts kept in reader.json (core/services/Reader.qml)
+    READ_KEEP = 20
 
     def __init__(self, state, home, mount=None):
         self.video = os.path.join(state, "video-progress.json")
         self.pdf = os.path.join(state, "pdf-files.json")
+        self.reader = os.path.join(state, "reader.json")
         self.home = home
         self.mount = mount         # () → the NAS mount folder or None
         self.paths = [state]
-        self.watch_files = [self.video, self.pdf]
+        self.watch_files = [self.video, self.pdf, self.reader]
 
     @staticmethod
     def load(path):
@@ -417,10 +420,17 @@ class Progress:
         return f"{kind[0]}-" + hashlib.sha1(f"{kind}|{name}|{size}".encode()).hexdigest()[:24]
 
     def read(self):
-        videos, pdfs = self.load(self.video), self.load(self.pdf)
-        if videos is None or pdfs is None:
+        videos, pdfs, reader = self.load(self.video), self.load(self.pdf), self.load(self.reader)
+        if videos is None or pdfs is None or reader is None:
             return None
         found = {}
+        # a text of the fast reader: where it stood, the text itself as a document
+        for kept in reader.get("texts") or []:
+            if not isinstance(kept, dict) or not ID.match(str(kept.get("id") or "")) or not str(kept.get("text") or ""):
+                continue
+            fields = {"kind": "read", "title": str(kept.get("title") or ""), "index": int(kept.get("index") or 0),
+                      "count": int(kept.get("count") or 0), "wpm": int(kept.get("wpm") or 0), "at": int(kept.get("at") or 0)}
+            found[str(kept["id"])] = {"fields": fields, "text": str(kept["text"])}
         for path, kept in videos.items():
             try:
                 size = os.path.getsize(path)
@@ -456,6 +466,8 @@ class Progress:
         skipped = set()
         for rid, item in view.items():
             fields = item["fields"]
+            if fields.get("kind") == "read":
+                continue
             path = by_id.get(rid) or self.resolve(str(fields.get("where") or ""), fields.get("size"))
             if not path:
                 skipped.add(rid)
@@ -475,7 +487,22 @@ class Progress:
             write_in_place(self.video, json.dumps(videos))
         if changed["pdf"]:
             write_in_place(self.pdf, json.dumps(pdfs) + "\n")
+        self.write_reader(view)
         return skipped
+
+    def write_reader(self, view):
+        """The newest texts of the view into reader.json; its settings stay."""
+        reader = self.load(self.reader)
+        if reader is None:
+            return
+        texts = [dict(id=rid, title=item["fields"].get("title", ""), text=item["text"], index=item["fields"].get("index", 0),
+                      count=item["fields"].get("count", 0), wpm=item["fields"].get("wpm", 0), at=item["fields"].get("at", 0))
+                 for rid, item in view.items() if item["fields"].get("kind") == "read" and item.get("text")]
+        texts.sort(key=lambda text: (-int(text["at"] or 0), text["id"]))
+        texts = texts[:self.READ_KEEP]
+        if texts == (reader.get("texts") or []):
+            return
+        write_in_place(self.reader, json.dumps(dict(reader, texts=texts), indent="\t", ensure_ascii=False) + "\n")
 
     def conflict(self, rid, fields, text):
         return rid, fields
