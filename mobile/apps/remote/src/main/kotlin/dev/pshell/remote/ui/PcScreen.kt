@@ -65,7 +65,7 @@ fun PcScreen(app: App, shell: Shell, nav: Nav) {
 						Text(status(pc, where.vpn), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
 					}
 				}
-				if (pc != null) IconBtn("power") { powerSheet = true }
+				if (pc?.steer == true) IconBtn("power") { powerSheet = true }
 			}
 			Btn("Stream screen", { nav.streaming = true }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "cast_connected", height = 54.dp, size = 15.5f, enabled = pc != null)
 		}

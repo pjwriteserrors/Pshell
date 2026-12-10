@@ -57,6 +57,7 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 	var renaming by remember { mutableStateOf<Device?>(null) }
 	var removing by remember { mutableStateOf<Device?>(null) }
 	var ending by remember { mutableStateOf<Session?>(null) }
+	var sharing by remember { mutableStateOf<String?>(null) }
 	val waiting = vault?.pending?.map { it.device }.orEmpty().toSet()
 	val power = pcs.associateBy { it.id }
 
@@ -74,9 +75,13 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 				}
 			}
 
+			val mine = devices.filter { !it.granted }
+			val shared = devices.filter { it.granted }
 			// consecutive rows share a card; the open one stands on its own (.expanded)
+			@Composable
+			fun Rows(list: List<Device>) {
 			val groups = mutableListOf<MutableList<Device>>()
-			for (device in devices) {
+			for (device in list) {
 				val last = groups.lastOrNull()
 				if (device.id == expanded || last == null || last[0].id == expanded) groups.add(mutableListOf(device))
 				else last.add(device)
@@ -85,19 +90,31 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 				val open = group.size == 1 && group[0].id == expanded
 				val rows = @Composable {
 					for (device in group) {
-						DeviceRow(app, device, power[device.id], views[device.id] ?: power[device.id]?.let { app.links.view(it, views) }, device.id in waiting, device.id == expanded,
-							// this phone opens its own page: what it does with the PCs
-							onClick = { if (device.id == app.core.deviceId) onPhone() else expanded = if (expanded == device.id) null else device.id },
-							onRename = { renaming = device }, onRemove = { removing = device })
+						val pc = power[device.id]
+						DeviceRow(app, device, pc, views[device.id] ?: pc?.let { app.links.view(it, views) }, device.id in waiting, device.id == expanded,
+							// this phone opens its own page: what it does with the PCs; a PC granted with view is status only
+							onClick = when {
+								device.id == app.core.deviceId -> onPhone
+								device.granted && (pc == null || !pc.steer) -> null
+								else -> ({ expanded = if (expanded == device.id) null else device.id })
+							},
+							onRename = { renaming = device }, onRemove = { removing = device }, onShare = { sharing = device.id })
 					}
 				}
 				if (open) {
 					Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface2).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 12.dp)) {
 						rows()
-						Quick(app, shell, group[0], power[group[0].id], views[group[0].id] ?: power[group[0].id]?.let { app.links.view(it, views) }, onRename = { renaming = group[0] }, onRemove = { removing = group[0] })
+						Quick(app, shell, group[0], power[group[0].id], views[group[0].id] ?: power[group[0].id]?.let { app.links.view(it, views) },
+							onRename = { renaming = group[0] }, onRemove = { removing = group[0] }, onShare = { sharing = group[0].id })
 					}
 					Spacer(Modifier.height(8.dp))
 				} else Card(tight = true) { rows() }
+			}
+			}
+			Rows(mine)
+			if (shared.isNotEmpty()) {
+				Label("Shared with you")
+				Rows(shared)
 			}
 
 			if (sessions.isNotEmpty()) {
@@ -150,6 +167,9 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 			}
 		}, onDismiss = { removing = null })
 	}
+	sharing?.let { id ->
+		devices.firstOrNull { it.id == id }?.let { device -> ShareSheet(app, device, power[id], confirmer) { sharing = null } }
+	}
 	ending?.let { session ->
 		Ask(if (session.current) "Sign out?" else "End session?", if (session.current) "Sign out" else "End", onConfirm = {
 			ending = null
@@ -165,7 +185,7 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 @Composable
 private fun DeviceRow(
 	app: App, device: Device, pc: Pc?, view: LinkView?, waiting: Boolean, open: Boolean,
-	onClick: () -> Unit, onRename: () -> Unit, onRemove: () -> Unit,
+	onClick: (() -> Unit)?, onRename: () -> Unit, onRemove: () -> Unit, onShare: () -> Unit,
 ) {
 	var menu by remember { mutableStateOf(false) }
 	val self = device.id == app.core.deviceId
@@ -178,6 +198,7 @@ private fun DeviceRow(
 			.filter { it.isNotEmpty() }.joinToString(" · ")
 		pc != null && pc.waking -> DotState.Warn to "Waking"
 		online -> DotState.On to "Online"
+		pc != null -> DotState.Off to "Asleep"
 		else -> DotState.Off to Format.ago(device.lastSeen)
 	}
 	Box {
@@ -185,14 +206,18 @@ private fun DeviceRow(
 			Format.kindIcon(device.kind), device.name,
 			subtitle = {
 				Dot(dot)
-				Sub(text)
+				Sub(if (device.granted && device.member.isNotEmpty()) "$text · from ${device.member}" else text)
 			},
-			onClick = onClick, onLongClick = { menu = true },
+			onClick = onClick, onLongClick = if (device.granted) null else ({ menu = true }),
 			padding = if (open) PaddingValues(start = 10.dp, end = 10.dp, top = 11.dp, bottom = 6.dp) else PaddingValues(horizontal = 10.dp, vertical = 11.dp),
 		) {
-			Badge(Format.kind(device.kind))
+			if (device.granted) AccessBadge(device.access) else Badge(Format.kind(device.kind))
 		}
 		DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2, shape = RoundedCornerShape(16.dp)) {
+			DropdownMenuItem({ Text("Share", color = Theme.colors.fg, style = Theme.text(14.5f)) }, {
+				menu = false
+				onShare()
+			}, leadingIcon = { Glyph("share_variant_outline", 19f) })
 			DropdownMenuItem({ Text("Rename", color = Theme.colors.fg, style = Theme.text(14.5f)) }, {
 				menu = false
 				onRename()
@@ -207,7 +232,7 @@ private fun DeviceRow(
 
 /** `.quick`: the open row's actions */
 @Composable
-private fun Quick(app: App, shell: Shell, device: Device, pc: Pc?, view: LinkView?, onRename: () -> Unit, onRemove: () -> Unit) {
+private fun Quick(app: App, shell: Shell, device: Device, pc: Pc?, view: LinkView?, onRename: () -> Unit, onRemove: () -> Unit, onShare: () -> Unit) {
 	val links = app.links
 	val link = links.link(device.id) ?: pc?.let { links.forPc(it) }
 	var finding by remember { mutableStateOf(false) }
@@ -231,14 +256,16 @@ private fun Quick(app: App, shell: Shell, device: Device, pc: Pc?, view: LinkVie
 				}
 			}
 			val awake = view?.linked == true || pc?.online == true
-			if (pc != null && !awake) QuickAction("power_plug", "Wake", !pc.waking) { app.store.wake(pc) }
-			else QuickAction("lock_outline", "Lock", view?.canLock == true || pc?.online == true) {
+			val steer = pc?.steer != false
+			if (pc != null && !awake) QuickAction("power_plug", "Wake", steer && !pc.waking) { app.store.wake(pc) }
+			else QuickAction("lock_outline", "Lock", view?.canLock == true || (steer && pc?.online == true)) {
 				if (pc != null) app.store.lock(pc) else link?.let { links.lock(it) }
 			}
+			if (!device.granted) QuickAction("share_variant_outline", "Share", true, onClick = onShare)
 		} else {
 			QuickAction("pencil_outline", "Rename", true, onClick = onRename)
 			QuickAction("delete_outline", "Remove", true, onClick = onRemove)
-			Spacer(Modifier.weight(1f))
+			QuickAction("share_variant_outline", "Share", true, onClick = onShare)
 			Spacer(Modifier.weight(1f))
 		}
 	}

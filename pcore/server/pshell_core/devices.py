@@ -20,13 +20,26 @@ def device_event(app, action, row):
 async def list_devices(request):
     """Own devices and those granted, with `access` (own | control | view) and
     `member` (whose it is). An admin manages all of them: the others come
-    with access "admin" (tokens, scopes, owner, grants; not steering)."""
+    with access "admin" (tokens, scopes, owner, grants; not steering).
+    Own devices (and all, for an admin) carry their `grants`; a granted one
+    does not show whom else it is shared with."""
     who = need(request, "read")
     a = request.app["auth"]
     seen = access.visible(a, who)
     rows = a.db.all("SELECT * FROM devices ORDER BY name COLLATE NOCASE")
-    return {"devices": [dict(a.device_json(row), access=seen.get(row["id"], "admin"), member=access.device_owner(a, row))
-                        for row in rows if row["id"] in seen or who.admin]}
+    shared = {}
+    for grant in a.db.all("SELECT device_id, user, level, by, created FROM grants ORDER BY user"):
+        shared.setdefault(grant.pop("device_id"), []).append(grant)
+    out = []
+    for row in rows:
+        level = seen.get(row["id"], "admin" if who.admin else None)
+        if level is None:
+            continue
+        item = dict(a.device_json(row), access=level, member=access.device_owner(a, row))
+        if level in ("own", "admin"):
+            item["grants"] = shared.get(row["id"], [])
+        out.append(item)
+    return {"devices": out}
 
 
 # ── grants: an owner shares one device with another member ──

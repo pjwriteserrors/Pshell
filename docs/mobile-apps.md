@@ -264,6 +264,14 @@ die einzige App, die man einrichten muss; alle anderen setzen sie voraus.
 
 Widgets: Pi-Gesundheit, Status der PCs (wach, gesperrt), Zwischenablage an PC.
 
+Geräte teilen (2026-12-10, docs/core.md „Users, devices, sharing“): Devices
+zeigt die eigenen Geräte und darunter „Shared with you“ (geteilte mit
+Control/View-Badge und „from <Besitzer>“). Eigene Geräte haben „Share“
+(langer Druck oder Schnellaktion): Sheet mit „Shared with“ (View/Control,
+entfernen) und „Share with…“ (Nutzer aus `/api/users`, Stufe view), über die
+angemeldete Sitzung. View = nur Status: kein Wecken/Sperren auf Home, im
+PC-Widget und in Remote (Power-Knopf, Widget), `access` aus `/api/power`.
+
 ### 1. Remote
 
 Heute: Touchpad, Tastatur, Befehle, Terminal, Fenster, Launcher, Radialmenü,

@@ -17,8 +17,8 @@ class Actions : BroadcastReceiver() {
 		val id = intent.getIntExtra("id", 0)
 		val pc = intent.getStringExtra("pc").orEmpty()
 		val typed = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("text")?.toString()
-		fun call(action: String, vararg args: Pair<String, JsonPrimitive>) =
-			Phone.run(app, pc, "notifications", action, JsonObject(mapOf("id" to JsonPrimitive(id), *args)))
+		fun call(action: String, vararg args: Pair<String, JsonPrimitive>, quiet: Boolean = false) =
+			Phone.run(app, pc, "notifications", action, JsonObject(mapOf("id" to JsonPrimitive(id), *args)), quiet)
 		when (intent.action) {
 			PC_ACT -> {
 				call("act", "action" to JsonPrimitive(intent.getStringExtra("action")))
@@ -28,7 +28,7 @@ class Actions : BroadcastReceiver() {
 				if (!typed.isNullOrBlank()) call("reply", "text" to JsonPrimitive(typed))
 				manager.cancel(PcNotifications.TAG, intent.getIntExtra("place", id))
 			}
-			PC_DISMISS -> call("dismiss")
+			PC_DISMISS -> call("dismiss", quiet = true)
 			ASK_ANSWER -> Asks.answer(intent.getStringExtra("ask").orEmpty(), action = intent.getStringExtra("action"), text = typed)
 			ASK_DISMISS -> Asks.dismiss(intent.getStringExtra("ask").orEmpty())
 			FIND_STOP -> Finder.stop(context)

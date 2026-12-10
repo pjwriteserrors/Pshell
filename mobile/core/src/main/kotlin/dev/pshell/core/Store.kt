@@ -233,7 +233,7 @@ class Store(private val context: Context, val core: Core) {
 			}
 			"vault" -> refreshVault()
 			"peers" -> scope.launch { App.instance.links.refresh() }
-			"device" -> refreshDevices()
+			"device", "grants" -> refreshDevices()
 			"health" -> Sample.of(json["sample"])?.let {
 				sample.value = it
 				history.value = (history.value + it).takeLast(200)

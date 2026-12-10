@@ -2,6 +2,7 @@
 CSRF, the confirmation window, the `next` redirect, users, sessions,
 devices (CRUD, rotate, minting on behalf), verify for cookie, bearer and
 Basic with caps per service, revocations, settings, the log and events."""
+import asyncio
 import base64
 import json
 import time
@@ -11,6 +12,7 @@ import aiohttp
 from common import Client, Core, run
 
 from pshell_core import auth as auth_mod
+from pshell_core import events as events_mod
 
 
 def basic(name, secret):
@@ -413,6 +415,52 @@ async def events(core, lu):
             core.app["hub"].emit("theirs", to={"anna"})
             message = await ws.receive_json(timeout=5)
             assert message["type"] == "mine", message
+    # a device counts online while its socket is open; a ping keeps last_seen fresh (once a minute)
+    status, data = await lu.post("/api/devices", {"name": "pinger", "kind": "phone", "scopes": {"core": ["read"]}})
+    ident, auth = data["device"]["id"], core.app["auth"]
+
+    async with aiohttp.ClientSession() as session:
+        async with session.ws_connect(f"{core.base.replace('http', 'ws')}/api/events?token={data['token']}&quiet=1") as ws:
+            hello = await ws.receive_json(timeout=5)
+            assert hello["type"] == "hello" and "services" not in hello           # quiet: presence only
+            core.app["hub"].emit("health", sample={})
+            core.app["hub"].emit("mine", to={"lu"})
+            assert auth.device(ident)["last_seen"] > time.time() - 5           # the upgrade request touched it
+            auth.db.run("UPDATE devices SET last_seen=? WHERE id=?", time.time() - 600, ident)
+            assert auth.device_json(auth.device(ident))["online"] is True        # the open socket counts
+            auth.seen.pop(ident, None)
+            await ws.send_str('{"op":"ping"}')
+            assert (await ws.receive_json(timeout=5))["type"] == "pong"          # the events before it never came
+            first = auth.device(ident)["last_seen"]
+            assert first > time.time() - 5
+            await ws.send_str('{"op":"ping"}')
+            while (await ws.receive_json(timeout=5))["type"] != "pong":
+                pass
+            assert auth.device(ident)["last_seen"] == first                     # throttled
+    for _ in range(50):
+        if ident not in auth.sockets:
+            break
+        await asyncio.sleep(0.05)
+    assert ident not in auth.sockets
+    auth.db.run("UPDATE devices SET last_seen=? WHERE id=?", time.time() - 600, ident)
+    assert auth.device_json(auth.device(ident))["online"] is False
+    # a quiet socket that goes silent is dropped
+    events_mod.QUIET_TIMEOUT = 0.5
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.ws_connect(f"{core.base.replace('http', 'ws')}/api/events?token={data['token']}&quiet=1",
+                                          autoping=False) as ws:
+                await ws.receive_json(timeout=5)
+                assert ident in auth.sockets
+                message = await ws.receive(timeout=5)
+                assert message.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED), message
+    finally:
+        events_mod.QUIET_TIMEOUT = 180
+    for _ in range(50):
+        if ident not in auth.sockets:
+            break
+        await asyncio.sleep(0.05)
+    assert ident not in auth.sockets
     # without read: no socket
     async with aiohttp.ClientSession() as session:
         async with session.get(f"{core.base}/api/events") as response:

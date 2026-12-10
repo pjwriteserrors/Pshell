@@ -386,6 +386,23 @@ Singleton {
 		}, true);
 	}
 
+	// sharing a device with another member (owner signed in or an admin: here, a PC with core admin)
+	function grant(id, user, level, done) {
+		root.call("POST", `/api/devices/${encodeURIComponent(id)}/grants`, { user: String(user), level: String(level) }, (data, error) => {
+			root.report(error, "");
+			root.loadDevices();
+			if (done) done(data, error);
+		});
+	}
+
+	function ungrant(id, user, done) {
+		root.call("DELETE", `/api/devices/${encodeURIComponent(id)}/grants/${encodeURIComponent(user)}`, null, (data, error) => {
+			root.report(error, "");
+			root.loadDevices();
+			if (done) done(data, error);
+		});
+	}
+
 	function endSession(id, done) {
 		root.call("DELETE", `/api/sessions/${encodeURIComponent(id)}`, null, (data, error) => {
 			root.report(error, "");
@@ -492,6 +509,9 @@ Singleton {
 			break;
 		case "device":
 			root.deviceChanged(message);
+			break;
+		case "grants":
+			if (root.devicesLoaded) root.loadDevices();
 			break;
 		case "expense_due":
 		case "expense_notice":

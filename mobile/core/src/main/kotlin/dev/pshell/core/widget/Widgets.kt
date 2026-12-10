@@ -79,7 +79,7 @@ object Widgets {
 	fun savePcs(context: Context, pcs: List<Pc>) {
 		val text = JsonObject(mapOf("devices" to JsonArray(pcs.map {
 			JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name), "kind" to JsonPrimitive(it.kind),
-				"online" to JsonPrimitive(it.online), "waking" to JsonPrimitive(it.waking)))
+				"online" to JsonPrimitive(it.online), "waking" to JsonPrimitive(it.waking), "access" to JsonPrimitive(it.access)))
 		}))).toString()
 		if (prefs(context).getString("pcs", null) == text) return
 		prefs(context).edit().putString("pcs", text).apply()
@@ -186,7 +186,7 @@ class PcsWidget : GlanceAppWidget() {
 							Dot(palette, pc)
 							Spacer(GlanceModifier.width(8.dp))
 							val action = if (pc.online) "lock" else "wake"
-							Box(
+							if (pc.steer) Box(
 								GlanceModifier.size(30.dp).background(provider(palette.surface3)).cornerRadius(11.dp)
 									.clickable(actionRunCallback<PcAction>(actionParametersOf(PcAction.id to pc.id, PcAction.action to action))),
 								contentAlignment = Alignment.Center,

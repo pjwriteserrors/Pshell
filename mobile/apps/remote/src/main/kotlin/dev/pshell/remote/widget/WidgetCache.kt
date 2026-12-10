@@ -26,7 +26,7 @@ class WidgetCache(context: Context) {
 	val artFile = File(context.filesDir, "widget-art")
 
 	data class Playing(val title: String, val artist: String, val playing: Boolean, val pc: String, val art: String)
-	data class PcLook(val id: String, val name: String, val kind: String, val awake: Boolean, val linked: Boolean)
+	data class PcLook(val id: String, val name: String, val kind: String, val awake: Boolean, val linked: Boolean, val steer: Boolean = true)
 
 	fun playing(): Playing? {
 		val json = parseJson(prefs.getString("media", null) ?: return null)
@@ -53,13 +53,13 @@ class WidgetCache(context: Context) {
 	}
 
 	fun pcs(): List<PcLook> = parseJson(prefs.getString("pcs", null) ?: "[]").list.map {
-		PcLook(it["id"].str, it["name"].str, it["kind"].str, it["awake"].bool, it["linked"].bool)
+		PcLook(it["id"].str, it["name"].str, it["kind"].str, it["awake"].bool, it["linked"].bool, it["steer"].let { s -> s == null || s.bool })
 	}
 
 	fun pcs(list: List<Pc>) {
 		prefs.edit().putString("pcs", JsonArray(list.map {
 			JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name), "kind" to JsonPrimitive(it.kind),
-				"awake" to JsonPrimitive(it.awake), "linked" to JsonPrimitive(it.linked)))
+				"awake" to JsonPrimitive(it.awake), "linked" to JsonPrimitive(it.linked), "steer" to JsonPrimitive(it.steer)))
 		}).toString()).apply()
 	}
 

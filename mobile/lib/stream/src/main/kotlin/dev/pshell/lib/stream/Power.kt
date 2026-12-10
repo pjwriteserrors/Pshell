@@ -15,11 +15,13 @@ import kotlinx.serialization.json.JsonPrimitive
 data class PowerPc(
 	val id: String, val name: String, val kind: String, val ip: String, val online: Boolean, val session: Boolean,
 	val stream: Boolean, val host: String, val waking: Boolean, val mac: String,
+	/** own | control | view (a PC another member granted) */
+	val access: String = "own",
 ) {
 	companion object {
 		fun list(json: JsonElement?): List<PowerPc> = json["devices"].list.map {
 			PowerPc(it["id"].str, it["name"].str, it["kind"].str, it["ip"].str, it["online"].bool, it["session"].bool,
-				it["stream"].bool, it["host"].str, it["waking"].bool, it["mac"].str)
+				it["stream"].bool, it["host"].str, it["waking"].bool, it["mac"].str, it["access"].str.ifEmpty { "own" })
 		}
 	}
 }

@@ -367,7 +367,7 @@ class PcWidget : GlanceAppWidget() {
 						Box(GlanceModifier.size(8.dp).background(provider(if (pc?.awake == true) palette.green else palette.faint)).cornerRadius(4.dp)) {}
 						Spacer(GlanceModifier.width(8.dp))
 						Text(if (pc?.awake == true) "Awake" else "Asleep", GlanceModifier.defaultWeight(), style = style(palette.fg, 13f), maxLines = 1)
-						if (pc != null) Key(
+						if (pc != null && pc.steer) Key(
 							context, palette, if (pc.awake) "lock_outline" else "power_plug", false, 15.dp,
 							GlanceModifier.size(30.dp).clickable(actionRunCallback<PcAction>(actionParametersOf(TARGET to pc.id, ACTION to if (pc.awake) "lock" else "wake"))),
 						)

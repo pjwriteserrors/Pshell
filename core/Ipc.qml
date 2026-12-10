@@ -583,7 +583,7 @@ Scope {
 			if (pc) Remote.wake(pc.id);
 		}
 		function list(): string {
-			return JSON.stringify(Remote.devices.map(pc => ({ id: pc.id, name: pc.name, online: pc.online, session: pc.session, stream: pc.stream })));
+			return JSON.stringify(Remote.devices.map(pc => ({ id: pc.id, name: pc.name, online: pc.online, session: pc.session, stream: pc.stream, access: pc.access ?? "own" })));
 		}
 	}
 

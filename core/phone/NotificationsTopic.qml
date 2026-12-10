@@ -181,6 +181,8 @@ Topic {
 			return topic.link.later;
 		}
 		const entry = topic.live[Number(args.id)];
+		// gone already (closed here, or its toast ran out): dismissing it is done
+		if (!entry && action === "dismiss") return {};
 		if (!entry) throw new Error("That notification is gone");
 		switch (action) {
 		case "act":

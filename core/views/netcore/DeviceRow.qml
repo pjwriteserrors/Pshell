@@ -10,7 +10,9 @@ import qs.core.services
 // A device of every service on the Server page: what it is, where it was
 // last seen, what it may do in each service (chips: a click gives or takes
 // a cap), and renaming, a new token (shown once) and revoking. Rotating and
-// revoking ask first; revoking the device this PC uses says so.
+// revoking ask first; revoking the device this PC uses says so. Own devices
+// list whom they are shared with (managed here with core admin, else in the
+// portal); a device shared with this PC's member shows its level and owner.
 Rectangle {
 	id: root
 
@@ -24,6 +26,13 @@ Rectangle {
 	readonly property var scopes: root.device?.scopes ?? ({})
 	readonly property bool online: !!root.device?.online
 	readonly property bool mine: Netcore.me?.device?.id !== undefined && Netcore.me.device.id === root.deviceId
+	// own | control | view | admin (someone else's, managed as an admin)
+	readonly property string access: String(root.device?.access ?? "own")
+	readonly property bool granted: root.access === "view" || root.access === "control"
+	readonly property bool manages: Netcore.admin && !root.granted
+	readonly property string member: String(root.device?.member ?? "")
+	readonly property var grants: root.device?.grants ?? []
+	readonly property var sharable: Netcore.users.map(u => String(u.name)).filter(n => n !== root.member && !root.grants.some(g => g.user === n))
 	property bool editing: false
 	// rotate | revoke while it asks
 	property string asking: ""
@@ -138,12 +147,22 @@ Rectangle {
 					text: {
 						const d = root.device ?? {};
 						const seen = root.online ? "online" : (d.last_seen ? `seen ${Netcore.ago(d.last_seen)}` : "never seen");
+						if (root.granted) return [d.kind ?? "", seen, root.member ? `from ${root.member}` : ""].filter(s => s).join(" · ");
 						return [d.kind ?? "", seen, d.last_service ? `via ${d.last_service}` : "", d.last_ip ?? "", d.by ? `added by ${d.by}` : ""].filter(s => s).join(" · ");
 					}
 					tone: Theme.textMuted
 					font.pixelSize: Theme.size.small
 					elide: Text.ElideRight
 				}
+			}
+
+			Chip {
+				visible: root.granted
+				implicitHeight: 24
+				interactive: false
+				text: root.access === "control" ? "Control" : "View"
+				selected: true
+				accent: root.access === "control" ? Theme.secondary : Theme.success
 			}
 
 			Field {
@@ -161,7 +180,7 @@ Rectangle {
 			}
 
 			IconButton {
-				visible: Netcore.admin && !root.editing && (hover.hovered || root.asking !== "")
+				visible: root.manages && !root.editing && (hover.hovered || root.asking !== "")
 				implicitWidth: 30
 				implicitHeight: 30
 				icon: "pencil_outline"
@@ -181,7 +200,7 @@ Rectangle {
 			}
 
 			IconButton {
-				visible: Netcore.admin && !root.editing && (hover.hovered || root.asking !== "")
+				visible: root.manages && !root.editing && (hover.hovered || root.asking !== "")
 				implicitWidth: 30
 				implicitHeight: 30
 				icon: "key_variant"
@@ -189,7 +208,7 @@ Rectangle {
 			}
 
 			IconButton {
-				visible: Netcore.admin && !root.editing && (hover.hovered || root.asking !== "")
+				visible: root.manages && !root.editing && (hover.hovered || root.asking !== "")
 				implicitWidth: 30
 				implicitHeight: 30
 				icon: "delete_outline"
@@ -237,7 +256,7 @@ Rectangle {
 							text: modelData
 							selected: root.has(group.modelData, modelData)
 							accent: modelData === "admin" ? Theme.warning : Theme.primary
-							interactive: Netcore.admin
+							interactive: root.manages
 							onClicked: root.toggle(group.modelData, modelData)
 						}
 					}
@@ -246,6 +265,134 @@ Rectangle {
 						width: 8
 						height: 1
 					}
+				}
+			}
+		}
+
+		// whom it is shared with
+		ColumnLayout {
+			Layout.fillWidth: true
+			Layout.leftMargin: 48
+			visible: !root.granted && (root.grants.length > 0 || Netcore.admin || root.access === "own")
+			spacing: 4
+
+			RowLayout {
+				Layout.fillWidth: true
+				visible: root.grants.length > 0 || !Netcore.admin
+				spacing: 8
+
+				StyledText {
+					text: "Shared with"
+					tone: Theme.textSubtle
+					font.pixelSize: Theme.size.small
+					font.weight: Font.DemiBold
+				}
+
+				StyledText {
+					visible: root.grants.length === 0
+					text: "nobody"
+					tone: Theme.textMuted
+					font.pixelSize: Theme.size.small
+				}
+
+				Item {
+					Layout.fillWidth: true
+				}
+
+				TextButton {
+					visible: !Netcore.admin
+					text: "Share…"
+					icon: "account_plus_outline"
+					variant: "ghost"
+					onActivated: Netcore.openPortal(`/devices/${encodeURIComponent(root.deviceId)}`)
+				}
+			}
+
+			Repeater {
+				model: root.grants
+
+				delegate: RowLayout {
+					id: share
+
+					required property var modelData
+					readonly property string user: String(share.modelData.user ?? "")
+					readonly property string level: String(share.modelData.level ?? "view")
+
+					Layout.fillWidth: true
+					spacing: 10
+
+					Rectangle {
+						Layout.preferredWidth: 26
+						Layout.preferredHeight: 26
+						radius: 13
+						color: Theme.layer2
+
+						StyledText {
+							anchors.centerIn: parent
+							text: share.user.slice(0, 2)
+							font.pixelSize: Theme.size.small
+							font.weight: Font.DemiBold
+						}
+					}
+
+					StyledText {
+						Layout.fillWidth: true
+						text: share.user
+						elide: Text.ElideRight
+					}
+
+					Segmented {
+						visible: Netcore.admin
+						Layout.preferredWidth: 170
+						implicitHeight: 30
+						options: [{ value: "view", label: "View" }, { value: "control", label: "Control" }]
+						current: share.level
+						onSelected: value => {
+							if (value !== share.level) Netcore.grant(root.deviceId, share.user, value);
+						}
+					}
+
+					StyledText {
+						visible: !Netcore.admin
+						text: share.level === "control" ? "Control" : "View"
+						tone: Theme.textMuted
+						font.pixelSize: Theme.size.small
+					}
+
+					IconButton {
+						visible: Netcore.admin
+						implicitWidth: 28
+						implicitHeight: 28
+						icon: "close"
+						onClicked: Netcore.ungrant(root.deviceId, share.user)
+					}
+				}
+			}
+
+			Item {
+				Layout.fillWidth: true
+				visible: Netcore.admin && root.sharable.length > 0
+				implicitHeight: shareButton.implicitHeight
+
+				TextButton {
+					id: shareButton
+
+					text: "Share with…"
+					icon: "account_plus_outline"
+					variant: "ghost"
+					onActivated: {
+						if (Netcore.users.length === 0) Netcore.loadUsers();
+						picker.open();
+					}
+				}
+
+				PickList {
+					id: picker
+
+					y: shareButton.height + 4
+					placeholder: "User"
+					entries: root.sharable.map(n => ({ value: n, label: n, icon: "account_outline" }))
+					onPicked: value => Netcore.grant(root.deviceId, String(value), "view")
 				}
 			}
 		}

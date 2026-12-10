@@ -373,7 +373,7 @@ def device_views(app):
 
     def power(data, name, admin):
         mine = visible_for(auth, name)
-        return dict(data, devices=[d for d in data.get("devices") or [] if d.get("id") in mine])
+        return dict(data, devices=[dict(d, access=mine[d["id"]]) for d in data.get("devices") or [] if d.get("id") in mine])
 
     def own(data, name, admin):
         return data if data.get("who") == name else None

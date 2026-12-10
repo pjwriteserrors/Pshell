@@ -36,23 +36,37 @@ data class Account(val name: String, val role: String, val totp: Boolean) {
 data class Pc(
 	val id: String, val name: String, val kind: String, val ip: String, val online: Boolean,
 	val session: Boolean, val user: String, val waking: Boolean, val mac: String,
+	/** own | control | view: a granted PC with view is status only */
+	val access: String = "own",
 ) {
+	/** wake, lock and the other commands */
+	val steer: Boolean get() = access != "view"
+
 	companion object {
 		fun list(json: JsonElement?): List<Pc> = json["devices"].list.map {
 			Pc(it["id"].str, it["name"].str, it["kind"].str, it["ip"].str, it["online"].bool, it["session"].bool,
-				it["user"].str, it["waking"].bool, it["mac"].str)
+				it["user"].str, it["waking"].bool, it["mac"].str, it["access"].str.ifEmpty { "own" })
 		}
 	}
 }
+
+/** Another member's share of a device (`grants` of `GET /api/devices`). */
+data class Grant(val user: String, val level: String)
 
 /** `GET /api/devices` */
 data class Device(
 	val id: String, val name: String, val kind: String, val online: Boolean, val lastSeen: Double?,
 	val lastIp: String, val owner: String, val created: Double?,
+	/** own | control | view | admin (another member's, managed by an admin) */
+	val access: String = "own", val member: String = "", val grants: List<Grant> = emptyList(),
 ) {
+	val own: Boolean get() = access == "own"
+	val granted: Boolean get() = access == "view" || access == "control"
+
 	companion object {
 		fun of(it: JsonElement?) = Device(it["id"].str, it["name"].str, it["kind"].str, it["online"].bool, it["last_seen"].num,
-			it["last_ip"].str, it["owner"].str, it["created"].num)
+			it["last_ip"].str, it["owner"].str, it["created"].num, it["access"].str.ifEmpty { "own" }, it["member"].str,
+			it["grants"].list.map { g -> Grant(g["user"].str, g["level"].str) })
 
 		fun list(json: JsonElement?): List<Device> = json["devices"].list.map(::of)
 	}

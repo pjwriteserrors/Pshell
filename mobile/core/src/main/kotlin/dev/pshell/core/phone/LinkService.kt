@@ -33,6 +33,7 @@ class LinkService : Service() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private lateinit var media: MediaControls
 	private lateinit var status: PhoneStatus
+	private lateinit var presence: Presence
 	private var network: ConnectivityManager.NetworkCallback? = null
 	private var started = false
 
@@ -64,10 +65,15 @@ class LinkService : Service() {
 		ClipboardSync.watch(app, scope)
 		PcNotifications.watch(app, scope)
 		Unlocks.watch(app, scope)
-		// a network that comes back: the PCs at once, not at the next retry
+		// core counts the phone online while this socket is open
+		presence = Presence(app, scope).also { it.start() }
+		// a network that comes back: the PCs and core at once, not at the next retry
 		val connectivity = getSystemService(ConnectivityManager::class.java)
 		network = object : ConnectivityManager.NetworkCallback() {
-			override fun onAvailable(network: Network) = app.links.retryNow()
+			override fun onAvailable(network: Network) {
+				app.links.retryNow()
+				presence.kick()
+			}
 		}.also { callback -> runCatching { connectivity.registerDefaultNetworkCallback(callback) } }
 		scope.launch { app.links.refresh() }
 		running = true
@@ -81,6 +87,7 @@ class LinkService : Service() {
 		network?.let { callback -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) } }
 		media.stop()
 		status.stop()
+		presence.stop()
 		scope.cancel()
 		(application as App).links.release()
 		super.onDestroy()

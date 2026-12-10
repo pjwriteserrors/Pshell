@@ -121,14 +121,15 @@ route that is not). The classes:
     created)`; removing the device or the user drops theirs.
   - a grant covers core's routes for that device only, not the phone link (peers) nor its sync scope.
 - **Events** about devices are cut per socket (`Hub.views`): `device` to who may see it and admins;
-  `power`/`canvas`/`canvas_history` only with owned and granted devices; `power_pair`,
+  `power`/`canvas`/`canvas_history` only with owned and granted devices (`power` entries with that socket's `access`); `power_pair`,
   `power_command`, `canvas_command` only to the device's owner (the target listens there); `login`
   only to that user; `login_failed`/`locked` to that user and admins (and their devices).
 
 - `GET /api/users`, `POST /api/users {name, password, role}`, `PATCH /api/users/<name> {role?, password?}`,
   `DELETE /api/users/<name>` (confirmed; never the last admin)
 - `GET /api/devices` → own and granted ones, each with `access` (own|control|view), `member`, scopes,
-  last_seen, last_ip, last_service, online (seen < 2 min); an admin gets all, others' with access `admin`
+  last_seen, last_ip, last_service, online (seen < 2 min, or an events socket of it open); an admin gets all, others' with access `admin`;
+  own ones (an admin: all) carry `grants: [{user, level, by, created}]`, granted ones do not
 - `POST /api/devices {name, kind, scopes, mac?}` → `{device, token}` (token shown once)
 - `PATCH /api/devices/<id> {name?, scopes?, mac?}`, `DELETE /api/devices/<id>` (revoke)
 - `POST /api/devices/<id>/rotate` → `{token}` (new token, old one dead)
@@ -195,6 +196,9 @@ reached): the member of a socket is the user, for a device its owner as for the 
 (`calendar.member_of`). The expenses' and the reminders' events go that way.
 A device without `read` (the phone's NAS token) gets an empty hello and only the events `to` its
 member.
+`{"op":"ping"}` → `{type: "pong"}`; from a device it also writes last_seen (at most once a minute).
+`?quiet=1`: a presence socket (netcore's LinkService, open for good) – empty hello, no events, no heartbeat
+from core; dropped after 180 s without a message. A device counts online while any of its sockets is open.
 A device may also connect with `?token=<its token>` instead of the header (a WebSocket from a
 browser or an app library that cannot set one). The sync, vault and peers events are `sync`,
 `vault` and `peers` (see there); `contacts` see Contacts; `calendar {calendar}` see Calendar.
@@ -687,7 +691,9 @@ all the way into a stream.
   shutdown|reboot|lock|sunshine}` → event `power_command`.
 - log kinds `device_woken`, `device_boot`, `device_command`.
 - shell: plugin `remote-pcs`, `core/services/Remote.qml`, popup
-  `core/views/remote/RemoteLauncher.qml` (`>pc`, ipc `remote open|wake <name>|list`).
+  `core/views/remote/RemoteLauncher.qml` (`>pc`, ipc `remote open|wake <name>|list`). Entries keep
+  their `access` (an event without it keeps the last); a PC shared with `view` shows its state only (no
+  wake, connect, shutdown; `Remote.canControl`).
 - tests: `tests/test_power.py` (a fake ARP table, knock ports on 127.0.0.1, wake,
   boot, report, relays).
 
@@ -1056,6 +1062,20 @@ Pages: sign-in (password, then TOTP), Home (service tiles with state and memory,
 Pi gauges), Services (detail, actions with confirm sheet, `services.json` editor for admins),
 Devices (all, scopes editor, new device shows the token once with a QR code), Sessions,
 Security (password, TOTP setup with QR, the log), Health (charts 24 h/7 d, guard), Settings.
+Users and sharing after `docs/mockups/users-sharing.html`:
+- Devices: a table (Device, Owner, Access badge Own/Control/View/Admin, Shared with); a device whose owner
+  is neither set nor its adder gets an amber "No owner"; an admin filters by owner. A row opens a panel
+  (`/devices/<id>`, also a deep link): owner, "Shared with" rows (View/Control, ×) and "Share with…" (a user
+  of `/api/users`, level view) for own devices and, for an admin, every one; "Shared with you" with the level
+  otherwise; scopes for admins. The menu adds "Owner…" (`PATCH {owner}`). `grants` events reload.
+- Security › Users: Name, Role, Two-factor, Devices ("1 · 1 shared"), "Read data" and a menu (role,
+  password, two-step off, remove). "Read data" opens the member's data read only: an amber bar, chips from
+  `/api/admin/areas` (reminders, each of their sync collections with its count, expenses, sessions, devices,
+  "More…" for the rest), each list rendered generically (title, time and a few short fields). Each chip is
+  one logged `admin_read`.
+- Security › Log: filters All, Sign-ins, Devices (with grants), Admin reads, Accounts, System; `admin_read`,
+  `device_granted`, `device_ungranted` read as sentences ("lu read EV's reminders", "lu shared windows with
+  EV · control").
 Critical actions open a confirm sheet; when the session is not confirmed it asks for the password first.
 
 Phones (≤ 760 px, `web/css/mobile.css` after the other sheets): the sidebar is a drawer (☰, a swipe from
@@ -1089,7 +1109,10 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
 - **Devices**: `GET /api/devices` merged with power, link and vault state; a tap opens the row's actions
   (a PC: Clipboard, Send, Find – long press: Find or Pointer when `session.canFindPointer` – Lock or Wake), a long press
   Rename (`PATCH`) / Remove (`DELETE`, confirm dialog); sessions (`GET /api/sessions`, a tap ends one); the menu
-  signs out; "Pair" scans a QR code (zxing) and only shows the text for now.
+  signs out; "Pair" scans a QR code (zxing) and only shows the text for now. Below the own devices
+  "Shared with you" (level badge, "from <owner>"); own devices have "Share" (long press or the quick
+  tile): a sheet with "Shared with" (View/Control, remove) and "Share with…" through the signed-in session
+  (`ui/ShareSheet.kt`). A PC shared with `view` shows its state only (no wake/lock on Home, the widget, Remote).
 - **Vault** (`vault/VaultOps.kt`, `crypto/Box.kt`): state, entries (live records of `GET /api/sync/vault`, paged),
   create (shows the recovery key once), join (shows this device's six words), requests, the devices in it, the
   recovery key screen (`GET /api/vault/recovery`, register if needed, `POST /api/vault/recover`). The approval
@@ -1100,6 +1123,8 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   are read for feature apps through ICore `secret` (version 3, see Feature apps); writing them and `rekey` are not done in the app yet.
 - **Server**: guard level (`GET /api/guard`), the last sample (memory, SSD, temperature, load), memory over 24 h
   (`/api/health/history`), services with memory against the limit, the last sign-in and the security log.
+- Presence: the LinkService keeps a quiet socket (`/api/events?quiet=1`, device token) open, `{"op":"ping"}`
+  every 50 s (no pong in 15 s: reconnect), backoff 2 s → 5 min, at once on a new network (`phone/Presence.kt`).
 - Live: the event socket (`GET /api/events`, cookie) while the app is in front; `power`, `vault`, `device`,
   `health`, `service`, `pressure` and `login` refresh what they concern. In the background a WorkManager job
   (15 min) turns a new vault request into a notification (channel "Vault") that opens the approval sheet, and
@@ -1399,6 +1424,12 @@ the phone app's Gradle project, its own code under `dev.pshell.core.*`.
   (both directions). Only a yes sends `confirmed` (→ `X-Pshell-Confirmed: 1`). Ending a session uses the
   shell's two-click button. Service actions show only when docker knows the container (`container` not
   null) and never for `pshell-core`. Adding devices stays on the NAS page (minting through the NAS).
+- Devices card, sharing: own devices (and, for an admin, all) list `grants` as "Shared with" rows. With
+  core `admin` on this PC (`Netcore.admin`) they are managed inline (View/Control, ×, "Share with…" from
+  `/api/users`, level view; `Netcore.grant/ungrant`); a read-only token cannot manage grants (owner signed
+  in or admin, access.py), so there the rows are read only and "Share…" opens the portal at
+  `/devices/<id>`. Devices shared with this PC's member show their level and "from <owner>", without
+  rename/token/revoke/scopes. A `grants` event reloads the list.
 - The control centre tile shows only once core answered (so nothing is there before core is deployed);
   `>server` replaces the `server` alias of `>nas` (aliases `core`, `pi`, `services`).
 - NAS page in core mode (`Netcore.online`): the Devices card gets a line to the Server page (the list and

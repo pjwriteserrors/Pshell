@@ -1,10 +1,10 @@
 """nas: the phone's way into pshell-nas (docs/nas.md, "Phone"; docs/mobile.md, "NAS").
 
-The NAS knows devices by a Bearer token of their own. The phone gets its
-token from here: when a paired phone connects and has none yet, this PC
-mints one (kind "phone", cap "files") and sends it as the event `nas.token`;
-the app asks with `nas token` too (`fresh: true` when the NAS refused the one
-it has). A token is minted once per phone and kept in the daemon's state
+The NAS knows devices by a Bearer token of their own. A phone gets one from
+here when it asks (`nas token`, `fresh: true` when the NAS refused the one it
+has): minted the first time (kind "phone", cap "files"). A phone that connects
+is handed the token it already has as the event `nas.token`; connecting alone
+mints nothing, so a phone that never asks leaves no device behind. A token is minted once per phone and kept in the daemon's state
 (`phone/nas.json`, mode 600), so a reconnect does not make a new device on the
 NAS each time.
 
@@ -251,10 +251,11 @@ class Feature:
         return {key: entry[key] for key in ("server_id", "addresses", "device", "token", "name")}
 
     async def connected(self, peer):
-        """A phone that comes is handed its token, minted the first time."""
+        """A phone that comes is handed the token it has, nothing is minted."""
         if peer.kind != "phone" or getattr(peer, "watch", False) or not self.hub.allowed("nas"):
             return
-        if peer.device_id not in self.cache and not configured():
+        # only a token it asked for before: minting waits until it asks
+        if peer.device_id not in self.cache:
             return
 
         async def hand():

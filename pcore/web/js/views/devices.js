@@ -1,6 +1,7 @@
-// Devices: every token that talks to a pshell service – what each may do
-// per service (scopes), when and where it was last seen; a new one shows its
-// token once with a QR code; rename, rotate, revoke.
+// Devices: every token that talks to a pshell service – whose it is, the
+// caller's access, whom it is shared with; the chosen one opens a panel
+// (sharing, scopes); a new one shows its token once with a QR code; rename,
+// owner, rotate, revoke.
 import { h, icon, clear, when, copyText, plural } from "../util.js";
 import * as api from "../api.js";
 import { state, on as onStore, isAdmin, refreshServices } from "../store.js";
@@ -15,59 +16,177 @@ const CORE_CAPS = [
 	{ cap: "admin", label: "Admin", hint: "Everything here that needs an admin" }
 ];
 
+export const LEVEL_LABEL = { own: "Own", control: "Control", view: "View", admin: "Admin" };
+const LEVEL_TONE = { own: "accent", control: "pc", view: "good", admin: "" };
+
+export function accessBadge(level) {
+	return h(`span.chip.small${LEVEL_TONE[level] ? "." + LEVEL_TONE[level] : ""}`, LEVEL_LABEL[level] || level);
+}
+
+// a round avatar with the first letters, its colour fixed per name
+const AVATAR_TONES = ["var(--primary)", "var(--secondary)", "var(--tertiary)", "var(--warning)", "var(--success)", "var(--danger)"];
+export function avatar(name, cls = "") {
+	const text = String(name || "?");
+	let hash = 0;
+	for (const c of text) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
+	const initials = /^[A-Z]{2}/.test(text) ? text.slice(0, 2) : text.slice(0, 1).toUpperCase();
+	return h(`span.avatar${cls ? "." + cls : ""}`, { title: text, style: { background: AVATAR_TONES[hash % AVATAR_TONES.length] } }, initials);
+}
+
 export default function devices(route, app) {
 	const admin = isAdmin();
 	let list = [];
+	let users = [];
 	let filter = "all";
-	const grid = h("div.device-grid");
+	let owner = "";
+	let selected = route.parts[0] || "";
+	const table = h("div.dev-table");
+	const panel = h("aside.dev-panel");
 	const addBtn = admin ? h("button.btn.primary.small", icon("plus"), "New device") : null;
-	const counts = h("div.subtle", "Every token that may talk to a pshell service.");
+	const counts = h("div.subtle", "");
 	const filters = segmented([{ value: "all", label: "All" }, { value: "online", label: "Online" }, { value: "pc", label: "PCs" }, { value: "phone", label: "Phones" }], filter, v => {
 		filter = v;
 		render(true);
 	});
+	const ownerBtn = admin ? h("button.chip", { type: "button" }, icon("account_outline"), h("span", "All owners")) : null;
+	ownerBtn?.addEventListener("click", () => {
+		const r = ownerBtn.getBoundingClientRect();
+		const names = [...new Set(list.map(ownerOf))].sort((a, b) => a.localeCompare(b));
+		showMenu([{ label: "All owners", icon: "account_multiple_outline", checked: !owner, run: () => pickOwner("") }, { separator: true },
+			...names.map(n => ({ label: n || "No owner", icon: n ? "account_outline" : "alert_circle_outline", checked: owner === (n || "-"), run: () => pickOwner(n || "-") }))], r.left, r.bottom + 4);
+	});
+	const pickOwner = n => {
+		owner = n;
+		ownerBtn.classList.toggle("on", !!n);
+		ownerBtn.lastChild.textContent = n ? (n === "-" ? "No owner" : n) : "All owners";
+		render(true);
+	};
+	const split = h("div.dev-split", table, panel);
 	const page = h("div.page",
-		h("div.page-head", h("div", h("h1", "Devices"), counts), h("div.page-tools", filters, addBtn)),
-		grid);
+		h("div.page-head", h("div", h("h1", "Devices"), counts), h("div.page-tools", filters, ownerBtn, addBtn)),
+		split);
 	const root = h("div.page-scroll", page);
 
 	async function load(first) {
-		if (first) clear(grid).append(...[1, 2, 3].map(() => h("div.skeleton", { style: { height: "188px", borderRadius: "22px" } })));
+		if (first) clear(table).append(...[1, 2, 3, 4].map(() => h("div.skeleton", { style: { height: "52px", borderRadius: "14px", margin: "4px" } })));
 		try {
-			list = api.listOf(await api.get("/api/devices"), "devices");
+			const [data, people] = await Promise.all([api.get("/api/devices"), users.length ? null : api.get("/api/users").catch(() => null)]);
+			list = api.listOf(data, "devices");
+			if (people) users = api.listOf(people, "users");
 			list.sort((a, b) => Number(!!b.online) - Number(!!a.online) || String(a.name).localeCompare(String(b.name)));
 			const online = list.filter(d => d.online).length;
 			counts.textContent = `${plural(list.length, "device")} · ${online} online now`;
 			render(first);
 		} catch (error) {
-			clear(grid).appendChild(h("div.empty", { style: { gridColumn: "1 / -1" } }, icon("devices"), h("h3", "Could not load the devices"), h("p", error.message)));
+			clear(table).appendChild(h("div.empty", icon("devices"), h("h3", "Could not load the devices"), h("p", error.message)));
 		}
 	}
 
 	const svcTitle = name => (name === "core" ? "Core" : state.services.find(s => s.name === name)?.title || name);
+	const stateText = d => `${KIND_LABEL[d.kind] || d.kind || "Device"} · ${d.online ? "online" : d.last_seen ? when(d.last_seen) : "never seen"}`;
+	const canShare = d => d.access === "own" || d.access === "admin";
+
+	function sharedCell(d) {
+		const grants = d.grants || [];
+		if (!grants.length) return h("div.dev-shared");
+		const first = grants[0];
+		return h("div.dev-shared", h("span.avatars", grants.slice(0, 4).map(g => avatar(g.user, "tiny"))),
+			h("span.ellipsis", grants.length === 1 ? `${first.user} · ${first.level}` : `${grants.length} people`));
+	}
+
+	// whose it is: the owner, else who added it (as core reads it); a device
+	// of neither only falls to the admin – flagged
+	const ownerOf = d => d.owner || (users.some(u => u.name === String(d.by || "").replace(/\s+via\s+\S+$/, "").trim()) ? d.member : "");
+
+	function ownerCell(d) {
+		const name = ownerOf(d);
+		if (!name) return h("div", h("span.chip.small.warn", { title: d.member ? `Counts as ${d.member}'s` : "" }, icon("alert_circle_outline"), "No owner"));
+		return h("div.ellipsis", name);
+	}
 
 	function render(animateIn) {
-		clear(grid);
-		const shown = list.filter(d => filter === "all" || (filter === "online" ? d.online : filter === "pc" ? d.kind === "pc" || d.kind === "laptop" : d.kind === filter));
+		clear(table);
+		const shown = list.filter(d => (filter === "all" || (filter === "online" ? d.online : filter === "pc" ? d.kind === "pc" || d.kind === "laptop" : d.kind === filter))
+			&& (!owner || (owner === "-" ? !ownerOf(d) : ownerOf(d) === owner)));
 		if (!shown.length) {
-			grid.appendChild(h("div.empty", { style: { gridColumn: "1 / -1" } }, icon("devices"), h("h3", list.length ? "None here" : "No devices yet"), h("p", list.length ? "Another filter shows the rest." : "The PC adds itself during its setup; phones and laptops get a token here.")));
-			return;
+			table.appendChild(h("div.empty", icon("devices"), h("h3", list.length ? "None here" : "No devices yet")));
+		} else {
+			table.appendChild(h("div.dev-tr.head", h("span"), h("span", "Device"), h("span", "Owner"), h("span", "Access"), h("span.dev-col-shared", "Shared with"), h("span")));
+			for (const d of shown) {
+				const mine = state.me?.device?.id === d.id;
+				const row = h(`button.dev-tr${d.id === selected ? ".sel" : ""}`, { type: "button", dataset: { id: d.id }, onclick: () => select(d.id === selected ? "" : d.id) },
+					h("span.dev-ic", icon(KIND_ICON[d.kind] || "devices"), h(`span.live-dot.${d.online ? "open" : "idle"}`)),
+					h("span.dev-name", h("b.ellipsis", d.name, mine ? h("span.chip.small.accent", "this one") : null), h("span.ellipsis", stateText(d))),
+					ownerCell(d),
+					h("div", accessBadge(d.access)),
+					h("div.dev-col-shared", sharedCell(d)),
+					icon("chevron_right", "dev-end"));
+				table.appendChild(row);
+			}
+			if (animateIn) stagger([...table.children].slice(1, 24), { step: 24, distance: 8 });
 		}
-		for (const d of shown) {
-			const scopes = Object.entries(d.scopes || {}).filter(([, caps]) => caps?.length);
-			const mine = state.me?.device?.id === d.id;
-			const el = h(`div.device-card${d.online ? ".online" : ""}`,
-				h("div.device-top",
-					h("div.device-icon", icon(KIND_ICON[d.kind] || "devices"), h(`span.live-dot.${d.online ? "open" : "idle"}`, { title: d.online ? "Online" : "Not seen in the last two minutes" })),
-					h("div.row-main", h("div.row-title", h("span.ellipsis", d.name), mine ? h("span.chip.small.accent", "this one") : null), h("div.row-sub", `${KIND_LABEL[d.kind] || d.kind || "device"} · ${d.id}`)),
-					admin ? h("button.icon-btn.small", { title: "More", "aria-label": `${d.name}: more`, onclick: event => menu(d, event) }, icon("dots_vertical")) : null),
-				h("div.device-caps", scopes.length ? scopes.map(([svc, caps]) => h(`span.scope${svc === "core" ? ".core" : ""}`, { title: `${svcTitle(svc)}: ${caps.join(", ")}` }, h("span.scope-svc", svcTitle(svc)), caps.map(c => h(`span.scope-cap${c === "admin" ? ".admin" : ""}`, c)))) : h("span.subtle", "No scopes – it may do nothing")),
-				h("div.device-foot",
-					h("span.device-seen", icon(d.online ? "access_point" : "clock_outline"), d.last_seen ? `${d.online ? "Online" : `Seen ${when(d.last_seen)}`}${d.last_ip ? ` · ${d.last_ip}` : ""}${d.last_service ? ` · ${svcTitle(d.last_service)}` : ""}` : "Never seen yet"),
-					admin ? h("button.btn.small.soft", { onclick: () => editScopes(d) }, icon("tune_variant"), "Scopes") : null));
-			grid.appendChild(el);
+		renderPanel();
+	}
+
+	function select(id) {
+		selected = id;
+		history.replaceState(null, "", id ? `/devices/${encodeURIComponent(id)}` : "/devices");
+		for (const row of table.querySelectorAll(".dev-tr[data-id]")) row.classList.toggle("sel", row.dataset.id === id);
+		renderPanel();
+		if (id && matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => panel.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+	}
+
+	function renderPanel() {
+		clear(panel);
+		const d = list.find(x => x.id === selected);
+		split.classList.toggle("open", !!d);
+		if (!d) return;
+		const scopes = Object.entries(d.scopes || {}).filter(([, caps]) => caps?.length);
+		panel.append(
+			h("div.dev-panel-head",
+				h("h3", icon(KIND_ICON[d.kind] || "devices"), h("span.ellipsis", d.name)),
+				admin ? h("button.icon-btn.small", { title: "More", "aria-label": `${d.name}: more`, onclick: event => menu(d, event) }, icon("dots_vertical")) : null,
+				h("button.icon-btn.small", { title: "Close", onclick: () => select("") }, icon("close"))),
+			h("div.subtle", ownerOf(d) ? `Owner ${ownerOf(d)}` : d.member ? `No owner · counts as ${d.member}'s` : "No owner"),
+			h("div.subtle", `${stateText(d)}${d.last_ip ? ` · ${d.last_ip}` : ""}${d.last_service ? ` · ${svcTitle(d.last_service)}` : ""}`));
+		if (canShare(d)) panel.append(shareBlock(d));
+		else panel.append(h("div.dev-panel-label", "Shared with you"), h("div.share-row", h("div.share-who", avatar(d.member), d.member || "?"), accessBadge(d.access)));
+		if (admin) {
+			panel.append(h("div.dev-panel-label", "Scopes"),
+				h("div.device-caps", scopes.length ? scopes.map(([svc, caps]) => h(`span.scope${svc === "core" ? ".core" : ""}`, { title: `${svcTitle(svc)}: ${caps.join(", ")}` }, h("span.scope-svc", svcTitle(svc)), caps.map(c => h(`span.scope-cap${c === "admin" ? ".admin" : ""}`, c)))) : h("span.subtle", "None")),
+				h("div.dev-panel-tools", h("button.btn.small.soft", { onclick: () => editScopes(d) }, icon("tune_variant"), "Scopes")));
 		}
-		if (animateIn) stagger(grid.children, { step: 40, distance: 14 });
+	}
+
+	function shareBlock(d) {
+		const grants = d.grants || [];
+		const box = h("div.share-block", h("div.dev-panel-label", "Shared with"));
+		const path = `/api/devices/${encodeURIComponent(d.id)}/grants`;
+		const apply = async run => {
+			try {
+				const data = await run();
+				d.grants = api.listOf(data, "grants");
+				render();
+			} catch (error) {
+				errorToast(error);
+				load();
+			}
+		};
+		for (const g of grants) {
+			box.appendChild(h("div.share-row",
+				h("div.share-who", avatar(g.user), g.user),
+				segmented([{ value: "view", label: "View" }, { value: "control", label: "Control" }], g.level, level => apply(() => api.post(path, { user: g.user, level }))),
+				h("button.icon-btn.small", { title: `Stop sharing with ${g.user}`, "aria-label": `Stop sharing with ${g.user}`, onclick: () => apply(() => api.del(`${path}/${encodeURIComponent(g.user)}`)) }, icon("close"))));
+		}
+		const taken = new Set([d.member, ...grants.map(g => g.user)]);
+		const free = users.filter(u => !taken.has(u.name));
+		const add = h("button.share-add", { type: "button", disabled: !free.length }, icon("account_plus"), "Share with…");
+		add.addEventListener("click", () => {
+			const r = add.getBoundingClientRect();
+			showMenu([{ header: "Share with" }, ...free.map(u => ({ label: u.name, icon: "account_outline", run: () => apply(() => api.post(path, { user: u.name, level: "view" })) }))], r.left, r.bottom + 4);
+		});
+		box.appendChild(add);
+		return box;
 	}
 
 	function menu(d, event) {
@@ -79,6 +198,8 @@ export default function devices(route, app) {
 				if (name && name !== d.name) patch(d, { name }, "Renamed");
 			} },
 			{ label: "Scopes…", icon: "tune_variant", run: () => editScopes(d) },
+			{ label: "Owner…", icon: "account_outline", children: [{ label: "No owner", checked: !d.owner, run: () => patch(d, { owner: "" }, "Saved") },
+				...users.map(u => ({ label: u.name, checked: d.owner === u.name, run: () => patch(d, { owner: u.name }, "Saved") }))] },
 			{ label: d.mac ? "MAC address…" : "Add a MAC address…", icon: "lan", run: async () => {
 				const mac = await prompt({ title: "MAC address", label: "aa:bb:cc:dd:ee:ff", value: d.mac || "", icon: "lan", hint: "For waking it on the LAN.", confirmLabel: "Save" });
 				if (mac !== null) patch(d, { mac }, "Saved");
@@ -247,10 +368,10 @@ export default function devices(route, app) {
 		});
 	}
 
-	const offs = [api.on("device", () => load()), onStore("services", () => list.length && render())];
+	const offs = [api.on("device", () => load()), api.on("grants", () => load()), onStore("services", () => list.length && render())];
 	load(true);
 	const timer = setInterval(() => document.visibilityState === "visible" && load(), 60000);
-	return { el: root, title: "Devices", icon: "devices", refresh: load, unmount: () => {
+	return { el: root, title: "Devices", icon: "devices", refresh: load, update: next => select(next.parts[0] || ""), unmount: () => {
 		offs.forEach(o => o());
 		clearInterval(timer);
 	} };

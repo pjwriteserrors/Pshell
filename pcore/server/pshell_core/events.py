@@ -10,6 +10,10 @@ the view gets (data, member, admin) and returns what that client may see,
 or None. A device without
 `read` (the phone's NAS token) may listen too, but hears only events `to`
 its member and gets an empty hello.
+`?quiet=1` is a presence socket (the phone's base app, open for good): no
+events, an empty hello, no heartbeat from core; the client pings and core
+drops it after QUIET_TIMEOUT of silence. A device counts online while any of
+its sockets is open.
 """
 import asyncio
 import json
@@ -20,6 +24,7 @@ from aiohttp import web, WSMsgType
 from .auth import Refused
 
 QUEUE = 500
+QUIET_TIMEOUT = 180    # a quiet socket that sent nothing for this long is gone
 
 
 class Hub:
@@ -73,27 +78,40 @@ class Hub:
         owner = member(request)
         if not full and not owner:
             raise Refused(403, "This needs read", "forbidden")
-        ws = web.WebSocketResponse(heartbeat=25)
+        quiet = request.query.get("quiet") == "1"
+        ws = (web.WebSocketResponse(receive_timeout=QUIET_TIMEOUT) if quiet
+              else web.WebSocketResponse(heartbeat=25))
         await ws.prepare(request)
         queue = asyncio.Queue()
-        self.clients[queue] = (owner, full, bool(self.admin_of(who)))
-        hello = self.hello(request) if full else {}
+        if not quiet:
+            self.clients[queue] = (owner, full, bool(self.admin_of(who)))
+        hello = self.hello(request) if full and not quiet else {}
         await ws.send_str(json.dumps({"type": "hello", "at": time.time(), **hello}, default=str))
 
         async def pump():
             while True:
                 await ws.send_str(await queue.get())
 
+        auth = request.app.get("auth")
+        device = who.id if who.kind == "device" and auth is not None else None
+        if device:
+            auth.socket(device, 1)      # a device counts online while its socket is open
         sender = asyncio.ensure_future(pump())
         try:
             async for message in ws:
                 if message.type == WSMsgType.TEXT and message.data.strip() == '{"op":"ping"}':
+                    if device:
+                        auth.alive(device)
                     await ws.send_str('{"type":"pong"}')
                 elif message.type in (WSMsgType.ERROR, WSMsgType.CLOSE):
                     break
+        except asyncio.TimeoutError:
+            await ws.close()
         finally:
             sender.cancel()
             self.clients.pop(queue, None)
+            if device:
+                auth.socket(device, -1)
         return ws
 
 

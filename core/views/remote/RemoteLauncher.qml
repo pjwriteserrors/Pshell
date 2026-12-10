@@ -14,7 +14,8 @@ import qs.core.views.remote
 // (or Enter) wakes it: a shooting star (the magic packet) flies from the
 // moon (this PC) over netcore to it, it boots, signs in, the sun (Sunshine)
 // rises behind it, and a beam back to the moon is Moonlight connecting.
-// The chips say how far a wake goes; the shelf below picks the PC.
+// The chips say how far a wake goes; the shelf below picks the PC. A PC
+// shared for viewing only shows its state.
 ModalWindow {
 	id: root
 
@@ -28,6 +29,7 @@ ModalWindow {
 	readonly property bool waking: !!root.pc?.waking && !root.online
 	readonly property bool laptop: root.pc?.kind === "laptop"
 	readonly property bool ready: root.online && !!root.pc?.session && !!root.pc?.stream
+	readonly property bool control: Remote.canControl(root.pc)
 
 	modalId: "remote"
 	scrimColor: Qt.rgba(0, 0, 0, 0.82)
@@ -43,7 +45,7 @@ ModalWindow {
 
 	function primary() {
 		const pc = root.pc;
-		if (!pc) return;
+		if (!pc || !root.control) return;
 		if (root.phase === "failed") {
 			Remote.retry();
 			return;
@@ -105,6 +107,7 @@ ModalWindow {
 		}
 		if (root.waking) return "Waking up";
 		if (!root.pc) return "";
+		if (!root.control) return [root.online ? "Awake" : "Asleep", "View only"].join(" · ");
 		if (!root.online) return root.pc.last_seen ? `Asleep · seen ${Netcore.ago(root.pc.last_seen)}` : "Asleep";
 		if (root.pc.stream) return "Awake · Sunshine is up";
 		if (root.pc.session) return `Awake · ${root.pc.user || "signed in"}`;
@@ -270,7 +273,7 @@ ModalWindow {
 					active: root.shown
 					led: root.online || root.phase === "power"
 					ledBlink: root.phase === "power" || root.phase === "login"
-					armed: !root.travelling && root.phase !== "done" && !(root.ready && root.phase === "")
+					armed: root.control && !root.travelling && root.phase !== "done" && !(root.ready && root.phase === "")
 					onTouched: Sounds.play("click")
 					onPressedLong: root.primary()
 				}
@@ -440,6 +443,7 @@ ModalWindow {
 				Layout.alignment: Qt.AlignHCenter
 				Layout.topMargin: 18
 				spacing: 10
+				visible: root.control
 
 				Repeater {
 					model: [
@@ -544,7 +548,7 @@ ModalWindow {
 					id: actions
 
 					spacing: 10
-					visible: root.travelling || (root.online && root.phase !== "done")
+					visible: root.control && (root.travelling || (root.online && root.phase !== "done"))
 
 					TextButton {
 						visible: root.ready && !root.travelling && root.phase !== "done" && root.phase !== "failed"
@@ -661,7 +665,7 @@ ModalWindow {
 								}
 
 								StyledText {
-									text: shelfPc.modelData.online ? (shelfPc.modelData.stream ? "Streams" : (shelfPc.modelData.session ? "Signed in" : "On")) : (shelfPc.modelData.waking ? "Waking" : "Asleep")
+									text: (shelfPc.modelData.access === "view" ? "View · " : "") + (shelfPc.modelData.online ? (shelfPc.modelData.stream ? "Streams" : (shelfPc.modelData.session ? "Signed in" : "On")) : (shelfPc.modelData.waking ? "Waking" : "Asleep"))
 									tone: Qt.rgba(1, 1, 1, 0.5)
 									surface: "transparent"
 									font.pixelSize: Theme.size.tiny

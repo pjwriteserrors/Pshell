@@ -178,6 +178,7 @@ class Auth:
         self.services = None           # set by the app: caps of each service
         self.basic_cache = {}          # sha256(name\0password) → until; bounded below
         self.seen = {}                 # device id → last time last_seen was written
+        self.sockets = {}              # device id → its open events sockets (online while > 0)
 
     # ── users ──
     def user(self, name):
@@ -452,6 +453,23 @@ class Auth:
             self.db.run("UPDATE devices SET last_seen=?, last_ip=?, last_service=? WHERE id=?",
                         now, ip, service, row["id"])
 
+    def socket(self, ident, step):
+        """An events socket of a device opened (+1) or closed (-1)."""
+        count = self.sockets.get(ident, 0) + step
+        if count > 0:
+            self.sockets[ident] = count
+        else:
+            self.sockets.pop(ident, None)
+
+    def alive(self, ident):
+        """A ping on a device's events socket: last_seen, at most once a minute."""
+        now = time.time()
+        if now - self.seen.get(ident, 0) > 60:
+            self.seen[ident] = now
+            if len(self.seen) > 4096:
+                self.seen.clear()
+            self.db.run("UPDATE devices SET last_seen=? WHERE id=?", now, ident)
+
     def device_who(self, row):
         scopes = json.loads(row["scopes"] or "{}")
         core = [cap for cap in scopes.get("core", []) if cap in CORE_CAPS]
@@ -463,7 +481,7 @@ class Auth:
                 "mac": row.get("mac") or "", "created": row.get("created"), "by": row.get("by") or "",
                 "owner": row.get("owner") or "",
                 "last_seen": last or None, "last_ip": row.get("last_ip") or "",
-                "last_service": row.get("last_service") or "", "online": time.time() - last < ONLINE,
+                "last_service": row.get("last_service") or "", "online": time.time() - last < ONLINE or row["id"] in self.sockets,
                 "imported": not str(row["id"]).startswith("dev_")}
 
     async def basic_user(self, name, secret, ip):

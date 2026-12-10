@@ -1220,9 +1220,10 @@ class Nas(DaemonTest):
 
     async def test_phone_gets_its_token_once(self):
         phone = await self.paired_phone("A55")
-        event = await asyncio.wait_for(phone.events.get(), 10)
-        self.assertEqual((event["topic"], event["name"]), ("nas", "token"))
-        data = event["data"]
+        # connecting alone mints nothing
+        await asyncio.sleep(0.5)
+        self.assertEqual(self.minted, [])
+        data = (await phone.call("nas", "token"))["data"]
         self.assertEqual(data["token"], "tok-1")
         self.assertEqual(data["server_id"], "srv-1")
         self.assertEqual(data["addresses"]["home"], self.nas_url)
@@ -1235,6 +1236,11 @@ class Nas(DaemonTest):
         self.assertEqual((await phone.call("nas", "token", {"fresh": True}))["data"]["token"], "tok-2")
         cache = self.tmp / "state" / "pshell" / "phone" / "nas.json"
         self.assertEqual(cache.stat().st_mode & 0o777, 0o600)
+        # back again: handed the token it has, still nothing new
+        again = await self.paired_phone("A55")
+        event = await asyncio.wait_for(again.events.get(), 10)
+        self.assertEqual((event["topic"], event["name"]), ("nas", "token"))
+        self.assertEqual(len(self.minted), 2)
 
     async def test_open_on_the_pc(self):
         phone = await self.paired_phone()

@@ -140,8 +140,8 @@ private fun PcCard(app: App, shell: Shell, pc: Pc, view: LinkView?, modifier: Mo
 			if (awake) {
 				Act("content_paste", view?.clipboard == true) { app.links.forPc(pc)?.let { app.links.clipboard(it, shell.clipboardText()) } }
 				Act("file_send_outline", view?.files == true) { app.links.forPc(pc)?.let { link -> shell.pickFiles { app.links.send(link, it) } } }
-				Act("lock_outline", view?.canLock == true || pc.online) { app.store.lock(pc) }
-			} else Act("power_plug", !pc.waking) { app.store.wake(pc) }
+				if (pc.steer) Act("lock_outline", view?.canLock == true || pc.online) { app.store.lock(pc) }
+			} else if (pc.steer) Act("power_plug", !pc.waking) { app.store.wake(pc) }
 		}
 	}
 }

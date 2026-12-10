@@ -30,6 +30,9 @@ import kotlinx.serialization.json.JsonPrimitive
 data class Pc(val id: String, val name: String, val kind: String, val link: PcState?, val power: PowerPc?) {
 	val linked get() = link?.linked == true
 	val awake get() = linked || power?.online == true || power?.session == true
+
+	/** wake, lock, restart: not on a PC granted with view only (its own link still steers) */
+	val steer get() = linked || power?.access != "view"
 	fun on(plugin: String) = link?.on(plugin) == true
 }
 

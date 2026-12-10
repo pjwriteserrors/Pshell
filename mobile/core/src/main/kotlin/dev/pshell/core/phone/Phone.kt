@@ -45,15 +45,15 @@ object Phone {
 		(if (id.isEmpty()) null else app.links.link(id)?.takeIf { it.linked }) ?: app.links.preferred(onlyLinked = true)
 
 	/** A call whose answer nobody waits for; a failure is shown once. */
-	fun run(app: App, pc: String, topic: String, action: String, args: JsonObject = JsonObject(emptyMap())) {
+	fun run(app: App, pc: String, topic: String, action: String, args: JsonObject = JsonObject(emptyMap()), quiet: Boolean = false) {
 		app.links.scope.launch {
-			val link = pc(app, pc) ?: return@launch app.say("Not connected")
+			val link = pc(app, pc) ?: return@launch if (!quiet) app.say("Not connected") else Unit
 			try {
 				link.call(topic, action, args)
 			} catch (error: kotlinx.coroutines.CancellationException) {
 				throw error
 			} catch (error: Exception) {
-				app.say(app.links.describe(error))
+				if (!quiet) app.say(app.links.describe(error))
 			}
 		}
 	}

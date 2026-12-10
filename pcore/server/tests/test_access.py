@@ -215,14 +215,21 @@ async def main():
     for who in (ev, evp):
         status, data = await who.get("/api/devices")
         assert {d["name"]: d["access"] for d in data["devices"]} == {"A56 von Ann": "own", "windows": "view"}, data
+        assert [("grants" in d) for d in data["devices"]] == [True, False], data
         status, data = await who.get("/api/power")
         assert [(d["name"], d["access"]) for d in data["devices"]] == [("windows", "view")]
         assert (await who.post(f"/api/power/{win['id']}/wake", {}))[0] == 403
         assert (await who.post(f"/api/power/{win['id']}/command", {"action": "lock"}))[0] == 403
         assert (await who.get(gpath))[0] == 403          # sharing it on is the owner's
+    # the owner's (and the admin's) list carries the grants; a granted device does not show whom else
+    status, data = await lu.get("/api/devices")
+    grants_of = {d["name"]: [(g["user"], g["level"]) for g in d["grants"]] for d in data["devices"]}
+    assert grants_of["windows"] == [("ev", "view")] and grants_of["tower"] == [] and grants_of["A56 von Ann"] == [], grants_of
+    status, data = await ev.get("/api/devices")
+    assert {d["name"]: "grants" in d for d in data["devices"]} == {"A56 von Ann": True, "windows": False}, data
     core.app["power"].publish(True)
     got = await drain(ws_ev)
-    assert [d["name"] for m in got if m["type"] == "power" for d in m["devices"]] == ["windows"], got
+    assert [(d["name"], d["access"]) for m in got if m["type"] == "power" for d in m["devices"]] == [("windows", "view")], got
 
     status, data = await lu.post(gpath, {"user": "ev", "level": "control"})
     assert status == 200

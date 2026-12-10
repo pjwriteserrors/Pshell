@@ -88,7 +88,14 @@ Singleton {
 		});
 	}
 
+	// own | control | view: a PC shared for viewing shows its state only (access.py)
+	function canControl(d) {
+		return !!d && String(d.access ?? "own") !== "view";
+	}
+
 	function take(devices) {
+		// events and the wake answer may come without access: keep the last one
+		devices = devices.map(d => d.access === undefined && root.device(d.id)?.access !== undefined ? Object.assign({}, d, { access: root.device(d.id).access }) : d);
 		if (JSON.stringify(devices) !== JSON.stringify(root.devices)) root.devices = devices;
 		root.loaded = true;
 		root.follow();
@@ -102,7 +109,7 @@ Singleton {
 	// ── waking ─────────────────────────────────────────────────────────────
 	function wake(id) {
 		const d = root.device(id);
-		if (!d || root.travelling) return;
+		if (!d || root.travelling || !root.canControl(d)) return;
 		root.target = id;
 		root.failure = "";
 		root.failedPhase = "";
@@ -129,7 +136,7 @@ Singleton {
 
 	function connect(id) {
 		const d = root.device(id);
-		if (!d || root.travelling) return;
+		if (!d || root.travelling || !root.canControl(d)) return;
 		root.target = id;
 		root.failure = "";
 		root.failedPhase = "";
@@ -489,6 +496,7 @@ Singleton {
 	}
 
 	function command(id, action) {
+		if (!root.canControl(root.device(id))) return;
 		Netcore.call("POST", `/api/power/${id}/command`, { action: action }, (data, error) => {
 			if (error) Notifs.pushInternal("error", "Remote PCs", error, { icon: "power", app: "remote" });
 		});
