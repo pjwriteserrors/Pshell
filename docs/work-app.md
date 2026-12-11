@@ -193,8 +193,21 @@ wait in the outbox and merge later (the text by Automerge, fields by their clock
 ## Notifications and widgets
 
 - Waiting agents: a notification with the question, Reply (RemoteInput), Yes and No, sent with the
-  link's `agents reply`. Checked every 15 minutes (WorkManager) and when the app goes to the
-  background; there is no push from the PC yet.
+  link's `agents reply`. Pushed within seconds, also with Work closed: while a phone is linked the
+  phone daemon follows the shell's `agents` and `notifications` topics itself
+  (`scripts/phone/pshell_phone/features/agents.py`, hub `pinned` + `state` hook) and emits
+  `agents.waiting` {window, agent, topic, question, waitingSince, host} / `agents.resolved`
+  {window} to each phone. The base app hears them on its link (held by `LinkService`) and hands
+  them to Work as an explicit broadcast `dev.pshell.work.AGENT` guarded by
+  `dev.pshell.permission.CORE` (`lib/link` `AgentPush`, `core` `AgentsToWork`); Work's
+  `AgentReceiver` posts (alerting once per notification) or cancels it and updates the list and
+  widgets. Who is told follows the PC's notifications to the phone (Phone › notifications mode):
+  "away" (default) only while nobody sits at the PC (locked or idle a minute) – one that started
+  waiting while the user sat here is told when the user leaves –, "always", "off"; with the
+  `phone-mirror` plugin off always. A told one stays until it no longer waits (answered on the PC
+  or the phone, back at work, window gone); a phone that was offline hears what changed when it
+  links again. The Android channel "agents" is Work's own switch. The 15-minute check
+  (WorkManager) and the one when the app goes to the background stay as fallback.
 - Widgets (Glance): Timer 4×1 (ticket, name, ticking time through a RemoteViews Chronometer,
   stop/resume without opening the app), Todos 2×2 (the open ones by priority), Agents 2×2
   (waiting, working), Water 1×1, Eye break 1×1 (last known numbers of the PC).
@@ -208,6 +221,10 @@ wait in the outbox and merge later (the text by Automerge, fields by their clock
   lock's answer, Teamwork's tickets and access), `ReadingTest` (the reader's rules against values
   of Reader.qml, the notes' grid), `TranscriptTest` (the turns from the PC, tool icons, times,
   inline code and fenced blocks).
+- JVM: `PushedTest` (a pushed waiting agent and resolved window, the list following them).
+- Python: `scripts/phone/test_agents.py` (the push: pinned topics while a phone is linked, waiting
+  then resolved, nothing at the PC until the user leaves, modes always/off, a phone that comes
+  back, watches and other phones, plugin off).
 - Python: `scripts/phone/test_transcripts.py` (the turns of a Claude Code session and a Codex
   one, merging of reads/edits, the bounds, finding the window's session, refusing other files).
 - Python (`~/.local/share/pshell/sync-venv/bin/python scripts/sync/test_qtrack.py`): two PCs and a
@@ -218,7 +235,6 @@ wait in the outbox and merge later (the text by Automerge, fields by their clock
 
 ## Not yet
 
-- Push for waiting agents (today: 15 minutes or when the app goes to the background).
 - A todo added without a PC gets no AI category.
 - Breaks' other actions stay in the old app.
 - Notes are edited as plain Markdown text (the PC renders it).

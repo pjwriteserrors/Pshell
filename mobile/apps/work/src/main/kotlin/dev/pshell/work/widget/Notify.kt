@@ -14,11 +14,13 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import dev.pshell.lib.link.AgentPush
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.work.App
 import dev.pshell.work.MainActivity
 import dev.pshell.work.R
 import dev.pshell.work.data.Agent
+import dev.pshell.work.data.Pushed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +31,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * An agent waiting for an answer on a PC: a notification with its question,
  * a reply typed right there (RemoteInput) and Yes / No, all typed into its
- * terminal by the shell (topic `agents`, action `reply`). The end of a focus
+ * terminal by the shell (topic `agents`, action `reply`). Pushed by the PC
+ * through the base app ([AgentReceiver]); the 15-minute check stays behind
+ * it for a link that was down. The end of a focus
  * session: the phone's quiet goes off and the break is due.
  */
 object Notify {
@@ -71,6 +75,27 @@ object Notify {
 
 	private fun told(agent: Agent) = "${agent.pc}|${agent.window}|${agent.waitingSince}"
 
+	/** Pushed by the PC (it started waiting, or asks something new): shown now, in place of what its window showed. */
+	@Synchronized
+	fun pushed(context: Context, agent: Agent) {
+		val manager = context.getSystemService(NotificationManager::class.java) ?: return
+		val prefs = context.getSharedPreferences("work-notify", Context.MODE_PRIVATE)
+		val window = "${agent.pc}|${agent.window}|"
+		val told = prefs.getStringSet("told", emptySet()).orEmpty().filterNot { it.startsWith(window) }.toMutableSet()
+		told += told(agent)
+		prefs.edit().putStringSet("told", told).apply()
+		if (allowed(context)) manager.notify(id(agent), build(context, agent))
+	}
+
+	/** Pushed by the PC: [window] no longer waits, its notification goes. */
+	@Synchronized
+	fun resolved(context: Context, pc: String, window: Int) {
+		context.getSystemService(NotificationManager::class.java)?.cancel("$pc|$window".hashCode())
+		val prefs = context.getSharedPreferences("work-notify", Context.MODE_PRIVATE)
+		val told = prefs.getStringSet("told", emptySet()).orEmpty().filterNot { it.startsWith("$pc|$window|") }.toSet()
+		prefs.edit().putStringSet("told", told).apply()
+	}
+
 	private fun build(context: Context, agent: Agent): Notification {
 		val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 			.putExtra(MainActivity.EXTRA_TAB, "agents")
@@ -93,6 +118,7 @@ object Notify {
 			.addAction(Notification.Action.Builder(null, "Yes", answer("Yes", 1)).build())
 			.addAction(Notification.Action.Builder(null, "No", answer("No", 2)).build())
 			.setAutoCancel(true)
+			.setOnlyAlertOnce(true)
 			.build()
 	}
 
@@ -138,6 +164,32 @@ class ReplyReceiver : BroadcastReceiver() {
 				pending.finish()
 			}
 		}
+	}
+}
+
+/**
+ * An agent of a PC that starts or stops waiting, from the base app the moment
+ * the PC says so (lib/link AgentPush; only apps signed alike may send it).
+ */
+class AgentReceiver : BroadcastReceiver() {
+	override fun onReceive(context: Context, intent: Intent) {
+		if (intent.action != AgentPush.ACTION) return
+		val app = context.applicationContext as App
+		val pc = intent.getStringExtra(AgentPush.PC).orEmpty().ifEmpty { return }
+		val data = intent.getStringExtra(AgentPush.DATA).orEmpty()
+		when (intent.getStringExtra(AgentPush.EVENT)) {
+			"waiting" -> {
+				val agent = Pushed.waiting(pc, intent.getStringExtra(AgentPush.PC_NAME).orEmpty(), data) ?: return
+				Notify.pushed(context, agent)
+				app.repo.pushed(agent)
+			}
+			"resolved" -> {
+				val window = Pushed.window(data) ?: return
+				Notify.resolved(context, pc, window)
+				app.repo.resolved(pc, window)
+			}
+		}
+		Widgets.update(context)
 	}
 }
 

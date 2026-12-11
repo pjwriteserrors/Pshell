@@ -46,6 +46,10 @@
 		</activity-alias>
 
 		<receiver android:name=".widget.ReplyReceiver" android:exported="false" />
+		<!-- a PC's agent starts or stops waiting, from the base app (lib/link AgentPush) -->
+		<receiver android:name=".widget.AgentReceiver" android:exported="true" android:permission="dev.pshell.permission.CORE">
+			<intent-filter><action android:name="dev.pshell.work.AGENT" /></intent-filter>
+		</receiver>
 		<receiver android:name=".widget.FocusReceiver" android:exported="false" />
 		<receiver android:name=".widget.TimerReceiver" android:exported="false" />
 

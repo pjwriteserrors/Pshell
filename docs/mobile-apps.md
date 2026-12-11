@@ -639,7 +639,8 @@ Neu/besser:
   Teamwork-Zugang im Tresor, das sendende Gerät spricht Teamwork direkt an).
 - Timer geräteübergreifend (am Handy starten, am PC stoppen).
 - Fokus-Sitzungen, Todos mit KI-Kategorien, Agenten aus der Benachrichtigung
-  beantworten, Tagesrückblick, Bildschirmzeit aller Geräte zusammen.
+  beantworten (per Push vom PC über die Basis-App, Sekunden statt 15 Minuten,
+  auch bei geschlossener App), Tagesrückblick, Bildschirmzeit aller Geräte zusammen.
 
 Widgets: Timer (Start/Stopp, aktuelles Ticket), Todos, wartende Agenten,
 Wasser/Pause.
@@ -1326,7 +1327,9 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   Video-Streaming statt ganz laden.
 - **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
   Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
-- **Arbeit**: Push für wartende Agenten, KI-Kategorie ohne PC.
+- **Arbeit**: KI-Kategorie ohne PC. (Push für wartende Agenten erledigt 2026-12-11: Daemon
+  `features/agents.py` → Event `agents.waiting`/`resolved` → Basis-App `AgentsToWork` →
+  Broadcast `dev.pshell.work.AGENT` → Work-Benachrichtigung; Regeln wie PC-Benachrichtigungen.)
 - **Smart Home**: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne
   laufende App, Segmente einzeln bearbeiten (Raumkarte bewusst nicht).
 - **Ausgaben**: Mail der Shell direkt ans Handy, Abos in der Mailliste

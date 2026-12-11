@@ -108,9 +108,10 @@ class Hub:
         self.blobs = Blobs()
         self.ids = itertools.count(1)
         self.wanted = set()
+        self.pinned = set()  # shell topics the daemon's own features follow
         self._plugins = {}
         self._plugins_stamp = None
-        self.hooks = {"connect": [], "disconnect": [], "plugins": [], "devices": []}
+        self.hooks = {"connect": [], "disconnect": [], "plugins": [], "devices": [], "state": []}
 
     # ── plugins ────────────────────────────────────────────────────────────
     def plugin_files(self):
@@ -231,7 +232,7 @@ class Hub:
             pass
 
     async def update_wanted(self):
-        wanted = set()
+        wanted = {topic for topic in self.pinned if self.topics.get(topic, {}).get("owner") == "shell"}
         for peer in self.peers:
             if peer.kind != "shell":
                 wanted |= {topic for topic in peer.subs if self.topics.get(topic, {}).get("owner") == "shell"}
@@ -253,6 +254,8 @@ class Hub:
             if self.state.get(topic) == data and topic in self.state:
                 return
             self.state[topic] = data
+            for function in self.hooks["state"]:
+                self.spawn(function(topic, data))
         if not self.allowed(topic):
             return
         message = {"type": "state", "topic": topic, "data": data}

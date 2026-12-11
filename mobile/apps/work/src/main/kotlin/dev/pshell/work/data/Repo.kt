@@ -587,7 +587,17 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 			.map { if (it.state == "done") it else it.copy(state = "done", since = now, question = "", waitingSince = 0) }
 			.filter { now - it.since < 3_600_000 }
 		val mine = live + done
-		agents.value = (others + mine).sortedWith(compareBy({ it.state != "waiting" }, { it.state != "busy" }, { -maxOf(it.since, it.waitingSince) }))
+		saveAgents(others + mine)
+	}
+
+	/** Pushed by a PC: [agent] waits now (lib/link AgentPush). */
+	fun pushed(agent: Agent) = saveAgents(Pushed.take(agents.value, agent))
+
+	/** Pushed by a PC: its [window] no longer waits. */
+	fun resolved(pc: String, window: Int) = saveAgents(Pushed.resolve(agents.value, pc, window))
+
+	private fun saveAgents(list: List<Agent>) {
+		agents.value = list.sortedWith(compareBy({ it.state != "waiting" }, { it.state != "busy" }, { -maxOf(it.since, it.waitingSince) }))
 		prefs.edit().putString("agents", json(agents.value.map { mapOf("pc" to it.pc, "pcName" to it.pcName, "window" to it.window, "agent" to it.agent,
 			"state" to it.state, "topic" to it.topic, "question" to it.question, "since" to it.since, "waitingSince" to it.waitingSince) }).toString()).apply()
 	}

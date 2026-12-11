@@ -298,7 +298,8 @@ class Pairing(DaemonTest):
 
 
 class Bus(DaemonTest):
-    plugins = {"phone": True, "media": True}
+    # agents off: with it a linked phone also makes the shell publish agents (features/agents.py)
+    plugins = {"phone": True, "media": True, "agents": False}
 
     async def test_shell_topic_reaches_the_phone_only_when_wanted(self):
         shell = await self.local("shell")
