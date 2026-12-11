@@ -655,6 +655,8 @@ Singleton {
 			break;
 		}
 		if (!note) return;
+		// the phone's System app tells it itself (core/phone/NotificationsTopic.qml)
+		note.hints = { "x-pshell-alarm": kind };
 		Notifs.post(note);
 		const at = Date.now();
 		const taken = root.recentAlerts.filter(alert => alert.id.startsWith(`${kind}-${at}`)).length;

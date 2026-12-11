@@ -28,6 +28,10 @@
 			</intent-filter>
 		</activity>
 
+		<!-- a PC's task manager alarm, from the base app (lib/link AlarmPush) -->
+		<receiver android:name=".work.AlarmReceiver" android:exported="true" android:permission="dev.pshell.permission.CORE">
+			<intent-filter><action android:name="dev.pshell.system.ALARM" /></intent-filter>
+		</receiver>
 		<receiver android:name=".widget.PcWidgetReceiver" android:exported="true" android:label="@string/widget_pc">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc" />

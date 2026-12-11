@@ -199,7 +199,7 @@ wait in the outbox and merge later (the text by Automerge, fields by their clock
   `agents.waiting` {window, agent, topic, question, waitingSince, host} / `agents.resolved`
   {window} to each phone. The base app hears them on its link (held by `LinkService`) and hands
   them to Work as an explicit broadcast `dev.pshell.work.AGENT` guarded by
-  `dev.pshell.permission.CORE` (`lib/link` `AgentPush`, `core` `AgentsToWork`); Work's
+  `dev.pshell.permission.CORE` (`lib/link` `AgentPush`, `core` `EventsToApps`); Work's
   `AgentReceiver` posts (alerting once per notification) or cancels it and updates the list and
   widgets. Who is told follows the PC's notifications to the phone (Phone › notifications mode):
   "away" (default) only while nobody sits at the PC (locked or idle a minute) – one that started

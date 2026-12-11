@@ -1,6 +1,10 @@
 package dev.pshell.system
 
 import dev.pshell.lib.core.parseJson
+import dev.pshell.lib.link.AlarmPush
+import dev.pshell.lib.link.AgentPush
+import dev.pshell.lib.link.AppPush
+import dev.pshell.system.data.Alert
 import dev.pshell.system.data.Daily
 import dev.pshell.system.data.Format
 import dev.pshell.system.data.Look
@@ -117,5 +121,33 @@ class SystemTest {
 		assertTrue(switched.modified)
 		assertNull(Sounds.of(parseJson("null")))
 		assertEquals(listOf("off", "buttons", "all"), Sounds.MODES.map { it.first })
+	}
+
+	private fun alert(kind: String, at: Long) = Alert("$kind-$at", kind, "", "", "", "", at)
+
+	@Test
+	fun alertsAreToldOnceWhetherReadOrPushed() {
+		val now = 10_000_000L
+		// the first look only remembers where it stands
+		assertEquals(now - 5 to emptyList<Alert>(), Alert.fresh(-1, listOf(alert("heat", now - 5), alert("busy", now - 9)), now))
+		// pushed is new by itself, also on the first look
+		assertEquals(now - 5 to listOf(alert("heat", now - 5)), Alert.fresh(-1, listOf(alert("heat", now - 5)), now, pushed = true))
+		// the poll after the push: nothing again
+		assertEquals(now - 5 to emptyList<Alert>(), Alert.fresh(now - 5, listOf(alert("heat", now - 5), alert("busy", now - 9)), now))
+		// the push after the poll: nothing again either
+		assertEquals(now - 5 to emptyList<Alert>(), Alert.fresh(now - 5, listOf(alert("heat", now - 5)), now, pushed = true))
+		// newer ones oldest first; older than half an hour stays quiet
+		val (seen, fresh) = Alert.fresh(100, listOf(alert("busy", now - 1), alert("heat", now - 3), alert("leak", now - Alert.FRESH - 1)), now)
+		assertEquals(now - 1, seen)
+		assertEquals(listOf("heat", "busy"), fresh.map { it.kind })
+		assertEquals(5L to emptyList<Alert>(), Alert.fresh(5, emptyList(), now))
+	}
+
+	@Test
+	fun theBaseAppHandsAlarmsToSystemAndAgentsToWork() {
+		assertEquals(AlarmPush.ROUTE, AppPush.ALL.first { it.wants("system", "alert") })
+		assertEquals("dev.pshell.system", AlarmPush.ROUTE.pkg)
+		assertEquals(AgentPush.ROUTE, AppPush.ALL.first { it.wants("agents", "resolved") })
+		assertNull(AppPush.ALL.firstOrNull { it.wants("system", "other") })
 	}
 }

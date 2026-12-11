@@ -64,7 +64,7 @@ class LinkService : Service() {
 		status = PhoneStatus(app, scope).also { it.start() }
 		ClipboardSync.watch(app, scope)
 		PcNotifications.watch(app, scope)
-		AgentsToWork.watch(app, scope)
+		EventsToApps.watch(app, scope)
 		Unlocks.watch(app, scope)
 		// core counts the phone online while this socket is open
 		presence = Presence(app, scope).also { it.start() }

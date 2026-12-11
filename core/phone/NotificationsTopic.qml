@@ -94,6 +94,9 @@ Topic {
 			reply: !!n.hasInlineReply,
 			placeholder: n.inlineReplyPlaceholder || "Reply"
 		};
+		// a task manager alarm: netcore leaves it to the System app when that is installed
+		const alarm = String(n.hints?.["x-pshell-alarm"] ?? "");
+		if (alarm !== "") message.alarm = alarm;
 		const icon = topic.localPath(n.image) || topic.localPath(Notifs.iconFor(n.image, n.appIcon));
 		if (icon !== "") message.image = { "$blob": icon };
 		n.closed.connect(() => {

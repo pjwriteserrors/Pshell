@@ -15,6 +15,7 @@ import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
 import dev.pshell.lib.core.str
+import dev.pshell.lib.link.AlarmPush
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -38,7 +39,8 @@ object PcNotifications {
 			app.links.events.collect { (link, event) ->
 				if (event.topic != "notifications" || Legacy.active) return@collect
 				when (event.name) {
-					"posted" -> launch { post(app, manager, link, event.data) }
+					// a task manager alarm comes to the System app as its own (EventsToApps)
+					"posted" -> if (event.data["alarm"].str.isEmpty() || !EventsToApps.installed(app, AlarmPush.PACKAGE)) launch { post(app, manager, link, event.data) }
 					"closed" -> places.remove(event.data["id"].long.toInt())?.let { manager.cancel(TAG, it) }
 				}
 			}

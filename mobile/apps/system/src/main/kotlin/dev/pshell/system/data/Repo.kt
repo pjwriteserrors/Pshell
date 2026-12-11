@@ -144,20 +144,18 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	var widgets: () -> Unit = {}
 
-	/** Alerts newer than the last one seen of that PC, each once; the first look only remembers where it stands. */
+	/**
+	 * Alerts newer than the last one seen of that PC, each once; the first look only remembers where it
+	 * stands. The same for what the PC pushes ([pushed], through the base app) and what the app reads
+	 * of `system`, so neither tells one twice.
+	 */
 	@Synchronized
-	private fun alerts(pc: String, list: List<Alert>) {
-		if (list.isEmpty()) return
+	fun alerts(pc: String, list: List<Alert>, pcName: String = name(pc), pushed: Boolean = false) {
 		val key = "alert-at:$pc"
 		val seen = prefs.getLong(key, -1L)
-		val newest = list.maxOf { it.at }
-		if (seen < 0) {
-			prefs.edit().putLong(key, newest).apply()
-			return
-		}
-		val fresh = list.filter { it.at > seen && System.currentTimeMillis() - it.at < 30 * 60_000 }.sortedBy { it.at }
-		if (newest > seen) prefs.edit().putLong(key, newest).apply()
-		for (alert in fresh) Notes.alert(context, pc, name(pc), alert)
+		val (newest, fresh) = Alert.fresh(seen, list, System.currentTimeMillis(), pushed)
+		if (newest > seen) prefs.edit().putLong(key, newest).commit()
+		for (alert in fresh) Notes.alert(context, pc, pcName, alert)
 	}
 
 	// ── calls ──────────────────────────────────────────────────────────────

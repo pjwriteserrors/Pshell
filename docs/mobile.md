@@ -434,7 +434,9 @@ each PC. Every answer is JSON; errors as `{code, message}`.
   carries `alarms {plugin, heat, memory, leak, busy, oom}`, `alerts` (the
   last 10, newest first: `{id, kind, key, name, text, detail, at}`), `net
   {down, up}` (bytes/s, virtual interfaces left out), `gpuTemp`, `uptime`;
-  each new alert is also the event `system` `alert` with the same object.
+  each new alert is also the event `system` `alert` with the same object,
+  which the phone daemon keeps and passes on to the phones itself
+  (features/alarms.py: by the notification mode, plus `pc`).
   The daemon ops behind them: `list`, `task` (scripts/taskmgr, level light
   is enough; tests in scripts/tests/test_taskmgr.py).
 - **VPN** (topic `vpn`, daemon): `status`, `up`, `down`, `autoconnect {on}`;

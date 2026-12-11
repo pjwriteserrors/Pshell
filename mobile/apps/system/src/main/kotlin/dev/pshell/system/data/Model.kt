@@ -117,6 +117,20 @@ data class Alarms(val plugin: Boolean, val on: Map<String, Boolean>) {
 /** An alert of the task manager, as its desktop notification says it. [at] in ms. */
 data class Alert(val id: String, val kind: String, val key: String, val name: String, val text: String, val detail: String, val at: Long) {
 	companion object {
+		const val FRESH = 30 * 60_000L
+
+		/**
+		 * Which of [list] become notifications, oldest first, and the newest seen after: those newer than
+		 * [seen] and not older than half an hour. The first look ([seen] < 0) only remembers where it
+		 * stands, unless [pushed] (one the PC just sent, new by itself).
+		 */
+		fun fresh(seen: Long, list: List<Alert>, now: Long, pushed: Boolean = false): Pair<Long, List<Alert>> {
+			if (list.isEmpty()) return seen to emptyList()
+			val newest = maxOf(seen, list.maxOf { it.at })
+			if (seen < 0 && !pushed) return newest to emptyList()
+			return newest to list.filter { it.at > seen && now - it.at < FRESH }.sortedBy { it.at }
+		}
+
 		fun of(json: JsonElement?) = Alert(
 			json["id"].str.ifEmpty { "${json["kind"].str}-${json["at"].long}" }, json["kind"].str, json["key"].str, json["name"].str,
 			json["text"].str, json["detail"].str, json["at"].long,

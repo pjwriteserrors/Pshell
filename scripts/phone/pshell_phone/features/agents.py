@@ -75,10 +75,7 @@ def setup(hub, daemon):
         return {peer.device_id for peer in hub.phones() if peer.device_id and not getattr(peer, "watch", False)}
 
     async def pin():
-        want = {topic for topic in PINNED if hub.allowed(topic)} if phones() and hub.allowed("agents") else set()
-        if want != hub.pinned:
-            hub.pinned = want
-            await hub.update_wanted()
+        await hub.pin("agents", {topic for topic in PINNED if hub.allowed(topic)} if phones() and hub.allowed("agents") else set())
 
     async def tell():
         async with lock:

@@ -45,9 +45,20 @@ Wire formats of the PC's side: `docs/mobile.md` › "System app: the PC's side".
   what differs and says what it could not (`missing`, e.g. a wallpaper that is not in its library).
 - **Alarms** are the task manager's alerts. The PC keeps the last ten in `system` › tasks.alerts; the
   app posts a notification for each one newer than the last it saw of that PC (one per PC and kind),
-  whenever it reads `system`: while open, and every 15 minutes in `CheckWorker`. No push. The switches
-  are the PC's own (`settings.alerts`), so the desktop and the phone get the same alarms; with the
-  plugin `task-manager-alerts` off the page offers to switch it on.
+  whenever it reads `system` (while open, and every 15 minutes in `CheckWorker`, the fallback) and
+  when the PC pushes one. The switches are the PC's own (`settings.alerts`), so the desktop and the
+  phone get the same alarms; with the plugin `task-manager-alerts` off the page offers to switch it on.
+- **Push for alarms**: the shell's event `system.alert` (SystemTopic.qml) stays with the phone daemon
+  (`scripts/phone/pshell_phone/features/alarms.py`, hub `claimed`), which passes it on as
+  `system.alert` {id, pc, kind, key, name, text, detail, at} to each linked phone by the rules of the
+  PC's notifications to the phone: "away" (default; the desktop already showed it when the user is
+  there), "always", "off", decided when it happens. A phone that was not linked gets what it missed
+  of the last half hour when it comes back. netcore (`EventsToApps`, routes in `lib/link` `AppPush`)
+  hands it to System as the broadcast `dev.pshell.system.ALARM` (`dev.pshell.permission.CORE`);
+  `AlarmReceiver` posts it through the same "newer than the last seen of that PC" as the poll
+  (`Alert.fresh`), so poll and push never tell one twice. One path only: the desktop notification
+  carries the hint `x-pshell-alarm`, the mirror marks it `alarm`, and netcore drops that mirrored
+  copy while System is installed (without System it still comes as an ordinary PC notification).
 - **VPN card**: the phone's own tunnel comes from Android (`TRANSPORT_VPN`, its address); the switch
   opens Android's VPN settings, since the tunnel belongs to the WireGuard app. The server's ping, the
   devices and the problems come from `vpn status` of the chosen PC. The VPN page switches that PC's
@@ -88,7 +99,8 @@ runs and by `CheckWorker`.
 
 ## Phone and ecosystem
 
-- Alarms reach the phone through the same alerts as the desktop notifications.
+- Alarms reach the phone through the same alerts as the desktop notifications, pushed through the
+  phone daemon and netcore like Work's waiting agents.
 - Looks are shared with every PC through pcore; plugins and VPN are read on each PC itself.
 - Tasks offers "Switch on" for the task manager plugin; Alarms for its alerts plugin.
 
@@ -105,7 +117,6 @@ runs and by `CheckWorker`.
 
 ## Open
 
-- Push for alarms (today: while open and every 15 minutes).
 - "Take" cannot bring over a wallpaper the other PC does not have; pictures of the day have the same
   path on every PC, so two different ones look the same to `take`.
 - The phone's own look in `looks`.

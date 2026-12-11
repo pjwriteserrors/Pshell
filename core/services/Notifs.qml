@@ -322,6 +322,7 @@ Singleton {
 			image: String(extra.image || ""),
 			appIcon: String(extra.icon || ""),
 			urgency: extra.urgency ?? NotificationUrgency.Normal,
+			hints: extra.hints ?? ({}),
 			actions: (extra.actions || []).map((action, i) => ({
 				text: String(action.text ?? ""),
 				identifier: String(action.identifier ?? (action.text ? `action-${i}` : "default")),

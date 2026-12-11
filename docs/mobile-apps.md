@@ -856,7 +856,8 @@ Aufrufen `tasks`/`task`/`show`/`alarms` (Taskmgr-Daemon `list`/`task`);
 (Adapter `Looks`, Datensatz `look:<host>`, Geltungsbereich `user`, weil der
 Sync-Daemon nur den kennt; jeder PC schreibt nur seinen). Terminal über
 netcore ICore 5 (`terminal`). Alarme als Benachrichtigung, sobald die App
-oder ihr 15-Minuten-Job `system` liest (kein Push). Bild des Tages aufs Handy
+oder ihr 15-Minuten-Job `system` liest, und per Push über Daemon und netcore
+(seit 2026-12-11). Bild des Tages aufs Handy
 über WallpaperManager, täglich per WorkManager. Zwei Widgets (PC, Updates).
 Offen: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC holen, Look
 des Handys.
@@ -1328,14 +1329,19 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
 - **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
   Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
 - **Arbeit**: KI-Kategorie ohne PC. (Push für wartende Agenten erledigt 2026-12-11: Daemon
-  `features/agents.py` → Event `agents.waiting`/`resolved` → Basis-App `AgentsToWork` →
+  `features/agents.py` → Event `agents.waiting`/`resolved` → Basis-App `EventsToApps` →
   Broadcast `dev.pshell.work.AGENT` → Work-Benachrichtigung; Regeln wie PC-Benachrichtigungen.)
 - **Smart Home**: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne
   laufende App, Segmente einzeln bearbeiten (Raumkarte bewusst nicht).
 - **Ausgaben**: Mail der Shell direkt ans Handy, Abos in der Mailliste
   erkennen, Icon je Eintrag auf pcore.
-- **System**: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC
-  holen, Look des Handys.
+- **System**: Wallpaper beim Übernehmen vom anderen PC holen, Look des
+  Handys. (Push für Alarme erledigt 2026-12-11: Shell-Event `system.alert` →
+  Daemon `features/alarms.py` (Regeln wie PC-Benachrichtigungen, verpasste
+  der letzten halben Stunde beim Wiederverbinden) → Basis-App `EventsToApps` →
+  Broadcast `dev.pshell.system.ALARM` → System-Benachrichtigung, gleiche
+  Dedupe wie der 15-Minuten-Job; gespiegelte Kopie mit `alarm` fällt weg,
+  solange System installiert ist.)
 - **Uhr & Gesundheit**: Anzeige von Workouts und SpO₂ im Schlaf (Daten da,
   Entwurf fehlt), Benachrichtigungen der Basis-App selbst.
 - **Spiele**: Handy als Controller (Schritt 12), Spiel am Handy beenden,

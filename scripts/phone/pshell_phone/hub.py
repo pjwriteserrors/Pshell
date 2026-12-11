@@ -108,7 +108,9 @@ class Hub:
         self.blobs = Blobs()
         self.ids = itertools.count(1)
         self.wanted = set()
-        self.pinned = set()  # shell topics the daemon's own features follow
+        self.pinned = set()  # shell topics the daemon's own features follow (all of pins)
+        self.pins = {}  # feature → the shell topics it follows
+        self.claimed = set()  # (topic, name): shell events a feature passes on to the phones itself
         self._plugins = {}
         self._plugins_stamp = None
         self.hooks = {"connect": [], "disconnect": [], "plugins": [], "devices": [], "state": []}
@@ -231,6 +233,14 @@ class Hub:
         except Exception:  # a peer that went away is detached by its reader
             pass
 
+    async def pin(self, feature, topics):
+        """A feature follows these shell topics while nobody else wants them."""
+        self.pins[feature] = set(topics)
+        pinned = set().union(*self.pins.values())
+        if pinned != self.pinned:
+            self.pinned = pinned
+            await self.update_wanted()
+
     async def update_wanted(self):
         wanted = {topic for topic in self.pinned if self.topics.get(topic, {}).get("owner") == "shell"}
         for peer in self.peers:
@@ -283,6 +293,8 @@ class Hub:
             return
         for function in self.listeners.get((topic, name), []):
             self.spawn(function(source, data or {}))
+        if source is not None and source.kind == "shell" and (topic, name) in self.claimed:
+            return
         message = {"type": "event", "topic": topic, "name": name, "data": data or {}}
         from_phone = source is not None and source.kind == "phone"
         if from_phone:
