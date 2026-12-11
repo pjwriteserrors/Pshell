@@ -352,6 +352,15 @@ private fun Thumb(app: App, photo: Photo?, label: String?, modifier: Modifier) {
 	}
 }
 
+/** A thumb with its date right under it. */
+@Composable
+private fun Captioned(app: App, photo: Photo?, caption: String) {
+	Column(Modifier.width(74.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		Thumb(app, photo, null, Modifier.fillMaxWidth())
+		Text(caption, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 2, textAlign = TextAlign.Center)
+	}
+}
+
 /** The poses of the photos of one pose, oldest first. */
 private fun ofPose(photos: List<Photo>, pose: String) = photos.filter { it.pose == pose }.sortedBy { it.date }
 
@@ -381,14 +390,19 @@ fun BodyCard(app: App, nav: Nav) {
 	val last = list.lastOrNull()?.takeIf { it != first }
 	Label("Body")
 	Panel(onClick = { nav.push(Page.Photos) }) {
-		Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Thumb(app, first, first?.let { day(it.date) }, Modifier.width(74.dp))
-			Thumb(app, last, last?.let { day(it.date) }, Modifier.width(74.dp))
-			Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-				for ((m, change) in remember(body) { body.top(3) }) Row {
+		Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+			if (first == null) Captioned(app, null, "No photos yet")
+			else {
+				Captioned(app, first, if (last == null) day(first.date) else "First · ${day(first.date)}")
+				if (last != null) Captioned(app, last, "Latest · ${day(last.date)}")
+			}
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+				val top = remember(body) { body.top(3) }
+				for ((m, change) in top) Row {
 					Text(m.name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					Text("${signed(change, m.unit)} ${m.unit}", color = Theme.colors.fg, style = Theme.text(13f, 700))
 				}
+				if (top.isEmpty()) Text("No changes measured yet", color = Theme.colors.muted, style = Theme.text(13f))
 				nextText(remember(version, photosVersion) { if (settings.photos == "off") null else progress.nextPhoto() })?.let { next ->
 					Row {
 						Text("Next photo", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))

@@ -253,12 +253,13 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Page.Camera -> CameraPage(app, shell, nav)
 					Page.FuelToday -> FuelTodayPage(app, nav)
 					Page.FuelWeek -> FuelWeekPage(app, nav)
+					is CardsPage -> CardsPages(app, nav, page)
 				}
 				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null || nav.tab == TabId.Train && page != Page.Workout && page != Page.Camera) NavBar(nav.tab) { nav.go(it) }
+			if (page == null || nav.tab == TabId.Train && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(nav.tab) { nav.go(it) }
 		}
 		Sheets(app, nav)
 	}

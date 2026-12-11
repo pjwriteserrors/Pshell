@@ -1166,6 +1166,11 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   Sets mit Bonus-Karte, Erfolgskarten (Serien, erster Klimmzug, 1000
   Liegestütze …), sonntags ein verdienter Booster. Kein Kauf, kein Tausch,
   kein Zeitdruck.
+  Gebaut 2026-12-11 (Health-App: `train/Cards.kt`, `train/Moves.kt`,
+  `ui/TrainCards.kt`): Album-Tab, Rarities, Enthüllung, Unlocks,
+  Wochenrückblick am Sonntag 18 Uhr mit Booster, Streak, Schalter in den
+  Train-Einstellungen; „Show on the PC“ über `PcCoach.showCard`. Offen: Ton
+  bei der Enthüllung.
 - **Aufbau** (2026-12-10): Train ist ein Tab der Health-App; nur wenn er
   gewählt ist, erscheinen darunter die Bereiche **Plan · Food · Progress ·
   Album**; Profil und Einstellungen als Symbole oben.
@@ -1265,6 +1270,11 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   SpO₂ im Schlaf (Kurve, Tiefstwert) auf dem Schlaf-Screen.
 - **Coach wählbar**: PC (großes Bild, Playlist) oder Handy im Vollbild –
   oder beide; die Uhr ergänzt.
+  Gebaut (Runde 2, 2026-12-11): bleibt in der Health-App (die Session
+  läuft am Handy), PC über Topic `train` (Phone-Daemon → Shell-Plugin
+  `train-coach`, Knöpfe zurück ans Handy), Uhr über den Musik-Screen
+  (Pause als „Song“, Play/Pause/Weiter = Satz fertig); kein pcore, der
+  Zustand ist nur live. docs/health-app.md „The PC and the watch as coach“.
 - **Ohne Uhr nutzbar** (2026-12-10): jeder Nutzer (z. B. EV) kann Health
   installieren, eigene Werte eintragen (Schlaf, Gewicht, Maße, Essen,
   Trinken, Kopfschmerzen …) und den Planner voll nutzen; die Uhr liefert nur

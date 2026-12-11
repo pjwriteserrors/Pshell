@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,13 +177,24 @@ fun TrainSettingsPage(app: App, nav: Nav) {
 	Screen {
 		SubHead("Train settings", nav)
 		Panel(tight = true) {
+			Line("cards_outline", "Collection cards") { Switch(profile.features.cards) { set("cards", it) } }
+			Line("creation", "Reveal effects") { Switch(profile.features["effects"], enabled = profile.features.cards) { set("effects", it) } }
 			Line("stairs_up", "Levels and variants") { Switch(profile.features.levels) { set("levels", it) } }
 			Line("arrow_down_bold", "Lose levels when skipping") { Switch(profile.features["lose_levels"], enabled = profile.features.levels) { set("lose_levels", it) } }
+			Line("fire", "Streak") { Switch(profile.features.streak) { set("streak", it) } }
+			Line("calendar_today", "Sunday review") {
+				Switch(profile.features.review) {
+					set("review", it)
+					app.repo.scope.launch { runCatching { app.repo.progress.schedule() } }
+				}
+			}
 			if (profile.sex == "female") Line("calendar_today", "Cycle") { Switch(profile.features.cycle) { set("cycle", it) } }
 		}
 		Label("Coach")
 		Panel(tight = true) {
-			Line("watch", "Watch heart rate and buzz") { Switch(profile.features["watch"]) { set("watch", it) } }
+			Line("monitor", "On the PC") { Switch(profile.features.coachPc) { set("coach_pc", it) } }
+			Line("watch", "Watch buzzes and counts") { Switch(profile.features["watch"]) { set("watch", it) } }
+			Line("music", "Start the workout playlist") { Switch(profile.features.playlist, enabled = profile.features.coachPc) { set("playlist", it) } }
 		}
 		BodySettingsSection(app)
 	}

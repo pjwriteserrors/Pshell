@@ -27,6 +27,8 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import dev.pshell.health.App
 import dev.pshell.health.R
+import dev.pshell.health.data.Coach
+import dev.pshell.health.train.Coaching
 import dev.pshell.zepp.WeatherZepp
 import dev.pshell.zepp.Zepp
 import java.util.concurrent.Executors
@@ -101,8 +103,24 @@ object Duties {
 		return best
 	}
 
+	// a running workout on the music screen (Coaching.WatchLine), instead of what plays
+	@Volatile private var coach: Coaching.WatchLine? = null
+
+	fun coachLine(line: Coaching.WatchLine?) {
+		main.post {
+			val was = coach
+			coach = line
+			if (line != null || was != null) music()
+		}
+	}
+
 	fun music() {
 		val z = Link.zepp ?: return
+		val line = coach
+		if (line != null) {
+			if (Link.flow.value.musicOpen) z.music(line.playing, line.artist, "", line.title, line.position, line.duration, null)
+			return
+		}
 		if (!app.prefs.music.value || !Link.flow.value.musicOpen) return
 		val m = controller()
 		val meta = m?.metadata
@@ -116,6 +134,8 @@ object Duties {
 	}
 
 	private fun button(name: String) {
+		// a running workout takes play, pause and next as "set done"
+		if (Coach.button?.invoke(name) == true) return
 		val t = controller()?.transportControls
 		val audio = app.getSystemService(AudioManager::class.java)
 		when (name) {

@@ -151,10 +151,109 @@ class Trainer(
 	fun finish(start: Long, session: Map<String, Any?>): Pair<List<Put>, List<LevelEvent>> {
 		val fields = dev.pshell.health.data.json(session) as Fields
 		val out = mutableListOf(put("ses:$start", session))
-		if (!profile.features.levels) return out to emptyList()
-		val (next, events) = Leveling.award(levels, fields, library, today.toString())
-		out += put("levels", next.fields())
+		var next = levels
+		var events = emptyList<LevelEvent>()
+		if (profile.features.levels) {
+			val (l, e) = Leveling.award(levels, fields, library, today.toString())
+			next = l
+			events = e
+			out += put("levels", next.fields())
+		}
+		if (profile.features.cards) {
+			val after = Album(Catalog.of(library), training + ("ses:$start" to fields), next, today, zone, excused())
+			out += album.earned(after, now, "done")
+		}
 		return out to events
+	}
+
+	// ---- collection cards
+
+	val catalog: Catalog get() = Catalog.of(library)
+
+	/** The collection as the records stand (docs/health-app.md "Collection cards"). */
+	val album: Album by lazy { Album(catalog, training, levels, today, zone, excused()) }
+
+	/** Revealed: no longer waiting. */
+	fun seen(ids: Collection<String>): List<Put> = album.seen(ids)
+
+	fun unlockOptions(): List<Card> = album.unlockOptions(profile)
+
+	/** One unlock ready spent on a card. */
+	fun spend(id: String): List<Put> = album.spend(id, training, now)
+
+	fun boosters(): List<LocalDate> = album.boosters(plan)
+
+	fun openBooster(monday: LocalDate): Pair<List<Card>, List<Put>> = album.openBooster(monday, training, now)
+
+	/** Weeks in a row now; [extra] days trained elsewhere (the watch's workouts), [headaches] excuse a week too. */
+	fun streak(extra: Set<String> = emptySet(), headaches: Set<String> = emptySet()): Int =
+		Streak.current(album.trainedDays + extra, excused(headaches), today)
+
+	// ---- the week in review
+
+	data class Week(
+		val monday: LocalDate,
+		val sessions: Int,
+		val planned: Int,
+		val minutes: Int,
+		val volume: Double,
+		val before: Double,
+		val records: Int,
+	) {
+		/** volume against the week before, in % (null without the week before) */
+		val change: Int? get() = if (before > 0) Math.round((volume - before) / before * 100).toInt() else null
+	}
+
+	/** The week of [day] (Monday to Sunday): sessions against the plan, time, volume against the week before, records. */
+	fun week(day: LocalDate = today): Week {
+		val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
+		fun inWeek(m: LocalDate) = sessions.mapNotNull { (id, s) ->
+			val start = id.removePrefix("ses:").toLongOrNull() ?: return@mapNotNull null
+			val d = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+			if (!d.isBefore(m) && d.isBefore(m.plusDays(7))) start to s else null
+		}
+		val now = inWeek(monday)
+		val minutes = now.sumOf { (start, s) -> (((s["end"].num?.toLong() ?: start) - start) / 60_000).toInt().coerceAtLeast(0) }
+		val planStart = plan?.start?.let(::date)
+		val planned = (0L until 7L).map { monday.plusDays(it) }.count { d -> plan?.day(d) != null && (planStart == null || !d.isBefore(planStart)) }
+		val records = album.records.values.sumOf { days -> days.count { !it.isBefore(monday) && it.isBefore(monday.plusDays(7)) } }
+		return Week(monday, album.sessionsIn(monday), planned, minutes, volume(now.map { it.second }), volume(inWeek(monday.minusWeeks(1)).map { it.second }), records)
+	}
+
+	/** kg × reps of the sets; a set without weight counts as about two thirds of the body weight. */
+	fun volume(list: List<Fields>): Double {
+		val body = (profile.weight ?: 75.0) * 0.65
+		return list.sumOf { s ->
+			s["exercises"].list.sumOf { e -> e["sets"].list.sumOf { set -> val kg = set["kg"].dbl(); set["reps"].int() * (if (kg > 0) kg else body) } }
+		}
+	}
+
+	/** What changes next week: the optimizer's look now (not written) and the changes of the last seven days. */
+	fun nextWeek(days: Map<String, DayFacts> = emptyMap(), headaches: Set<String> = emptySet()): Pair<Review, List<Change>> {
+		val review = Optimizer.review(input(days, headaches))
+		val since = now - 7 * 86_400_000L
+		val recent = changes.filter { c ->
+			(c.id.removePrefix("chg:").toLongOrNull() ?: 0) >= since && !c.undone && c.ended == null && c.kind == "block" && c.what.isNotEmpty()
+		}.sortedBy { it.id }
+		return review to recent
+	}
+
+	/** "Looks good": the reviewed changes but the skipped ones (those rest like an undone change). */
+	fun accept(review: Review, skip: Set<String>): List<Put> {
+		val out = ArrayList<Put>()
+		val kept = review.added.filter { it.id !in skip }
+		review.added.filter { it.id in skip }.forEach { out += put(it.id, it.copy(undone = true).fields()) }
+		kept.forEach { out += put(it.id, it.fields()) }
+		review.ended.forEach { (id, day) -> out += put(id, mapOf("ended" to day)) }
+		val plan = plan ?: return out
+		if (review.added.any { it.key == "block" }) {
+			if (kept.any { it.key == "block" }) review.plan?.let { out += put("plan", it.fields()) }
+		} else {
+			val keys = kept.map { it.key }.toSet()
+			val steps = Progression.steps(plan, sessions, library, profile).filter { "progress:${it.id}" in keys }
+			if (steps.isNotEmpty()) out += put("plan", Progression.apply(plan, steps).copy(version = plan.version + 1).fields())
+		}
+		return out
 	}
 
 	/** Days excused from losing levels: ill or headache days, rest decided by feedback. */

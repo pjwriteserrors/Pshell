@@ -358,6 +358,19 @@ Item {
 				key: "lighting"
 				fallback: false
 			}
+
+			Line {
+				visible: Plugins.on("train-coach")
+				label: "Workout playlist"
+
+				Field {
+					width: 180
+					clearable: false
+					placeholder: "Workout"
+					Component.onCompleted: text = String(Music.setting("workoutPlaylist", ""))
+					onEdited: value => Music.setSetting("workoutPlaylist", value.trim())
+				}
+			}
 		}
 	}
 

@@ -13,6 +13,14 @@ data class Features(val values: Map<String, Boolean> = emptyMap()) {
 	val levels get() = this["levels"]
 	val loseLevels get() = this["lose_levels"] && levels
 	val cycle get() = values["cycle"] ?: false
+	val cards get() = this["cards"]
+	val effects get() = this["effects"] && cards
+	val streak get() = this["streak"]
+	val review get() = this["review"]
+	val watch get() = this["watch"]
+	val coachPc get() = this["coach_pc"]
+	/** off unless switched on (the mockup's default) */
+	val playlist get() = values["playlist"] ?: false
 }
 
 /** Optional cycle mode: the first day of the last period and the usual length. */

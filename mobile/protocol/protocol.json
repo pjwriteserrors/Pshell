@@ -521,6 +521,12 @@
 			"plugins": [
 				"nas"
 			]
+		},
+		"train": {
+			"owner": "daemon",
+			"plugins": [
+				"train-coach"
+			]
 		}
 	},
 	"features": [

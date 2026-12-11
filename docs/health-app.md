@@ -196,7 +196,7 @@ the watch's auth key must be set once for the PC path (Settings › Amazfit).
 ## Training (workout planner, round 1)
 
 Train is a tab of the app; inside it the areas Plan · Food · Progress · Album
-(Album comes in round 2), profile and settings as icons in its head. Design:
+(Album: round 2, *Collection cards*), profile and settings as icons in its head. Design:
 docs/mockups/workout-planner.html (approved 2026-12-10, click-through), the
 idea and every decision: docs/mobile-apps.md "Smart Workout Planner".
 No watch workout: the app records the session itself and takes the watch's
@@ -236,6 +236,10 @@ Two sync collections (pcore /api/sync, records merged field by field):
     from, until it is back)} plus `total`, `rank` ("Iron Athlete II"),
     `unlocks` (ready, unspent), `settled` (the last day skipped plan days
     were counted).
+  - `cards`: the collection, one field per card id → {at (ms), how
+    (done|unlock|booster|set|achievement), seen (revealed)}; fields
+    `b:<monday>` {at, cards [ids]} are the opened Sunday boosters. A field
+    is written whole (records merge field by field).
   - `measure:<yyyy-mm-dd>`: body measurements of that day, {key: value}
     (kg for `weight`, % for `bodyfat`, cm for the rest): `weight`,
     `bodyfat`, `height`, `neck`, `shoulders`, `chest`, `waist`, `hips`,
@@ -407,11 +411,151 @@ Differences from the mockup:
 - How I feel is a page, not a sheet; the decision updates as tags change,
   "Done" saves it. Without a watch it asks sleep and its quality (no
   weight).
-- Train settings show only what round 1 has: levels, losing levels, cycle
-  (female), the watch.
-- The unlock pill has no "Open" (the album is round 2); a muscle badge or
+- Train settings: collection cards, reveal effects, levels, losing levels,
+  streak, Sunday review, cycle (female); the coach block (see below).
+- A muscle badge or
   the figure opens Levels for that group, an exercise chip on Plan or the
   name in the workout the exercise's ladder; an easier variant picked
   there counts for today's session.
 - A dish or ingredient row asks how much (portion, servings, grams); "Eat"
   logs one serving or piece directly when there is nothing to choose.
+
+### Collection cards (round 2)
+
+Engine `train/Cards.kt` (`Catalog`, `Album`, `Streak`, `Sunday`) and
+`train/Moves.kt` (the pictograms); UI `ui/TrainCards.kt`; the reminder
+`data/WeekReview.kt`.
+
+- **Cards**: every exercise of the library but stretching and cardio (739),
+  a bonus card per hand-made ladder of three or more rungs (its *set*,
+  `set:<ladder>`) and the achievements (`a:<key>`): 775. Numbered in that
+  order. Rarity by the level of the first hand-made ladder the variant is
+  on, else `Ladders.levelOf`: Common L1–2, Uncommon 3–4, Rare 5–6, Epic
+  7–8, Legendary 9–10; a set's bonus one above its rarest card; Mythic only
+  for achievements (52 weeks in a row, 10 000 push-ups).
+- **Owned** = the `cards` record ∪ what the sessions show: an exercise's
+  first clean set, an achievement met (workouts 1/10/50/100/250, streak
+  4/12/26/52 weeks, first pull-up, push-ups 100/1000/10 000, records 1/25,
+  total level 10/30/60), a set complete. So sessions from before (or another
+  device) count, without a reveal. Frames and foil are never stored: clean
+  sets of all sessions (Bronze 10, Silver 50, Gold 100), foil ✦ after a
+  record (a top set above the best before).
+- **Earned → reveal**: `Trainer.finish` writes what the session newly earns
+  (`seen: false`, `features.cards`); unlocks and boosters too. Waiting
+  cards show as "New card · Open" on Plan and Album and open by themselves
+  when Train shows again within 3 minutes of the workout. The reveal marks
+  each card seen, buzzes the watch (`features.watch`), and with
+  `features.effects` flips the card in with a flash; Uncommon+ particles,
+  Rare+ holo shimmer (moved by the gravity sensor), Epic+ rays and glow,
+  Legendary/Mythic bigger, more rays and sparks. "Show on the PC"
+  (`features.coach_pc`) → `PcCoach.showCard`; "To the album".
+- **Unlocks**: Progress "n unlocks ready · Open" → per muscle group the
+  easiest variant not owned (hand-made ladders first, fitting equipment and
+  limits) → spending one writes `levels.unlocks − 1` and the card
+  (`how: unlock`). An unlocked variant can be picked on Levels before its
+  level.
+- **Album** (4th Train area, only with `features.cards`): owned of all,
+  rarity rings (→ Rarities: per rarity the count, a sample, frames and
+  foil), chips per muscle group and Achievements, the group's set bars,
+  the cards (sets first, owned first; 24, then "All n"), locked ones as
+  silhouettes; a card opens its page (big card, level, clean sets and the
+  next frame, records, sets, the ladder's variants, how-to).
+- **Pictograms** (`Moves`): a hand-made stick-figure pose per movement
+  (≈70: push-up kinds, bench press, fly, pull-up, row, squat, lunge, hinge,
+  bridge, plank, crunch, curl, press, raise, dips, carry, jumps …), picked by
+  name, else by group and force; changed by seated, kneeling,
+  incline/decline, one arm, alternating, wide/close grip, one leg, jumps;
+  the equipment in the hands (dumbbells, barbell, kettlebell, cable to its
+  pulley, machine, band, balls, plate), bench/bar/box/bars of the movement,
+  an arrow of the motion, and a few degrees of arm angle from the id. Every
+  rung of a hand-made ladder looks different (test).
+- **Streak** (`features.streak`): weeks in a row with a session (plan or
+  watch workout); a week with an ill or headache day pauses it; the running
+  week does not break it. On Progress and the Sunday page.
+- **Sunday review** (`features.review`): WorkManager `train-review` at the
+  next Sunday 18:00 (scheduled with the body reminders), notification "Your
+  week" → the page (also from Progress): sessions of planned, time, streak,
+  volume against the week before (kg × reps; without weight ⅔ of the body
+  weight), records, average resting HR; "Next week": the optimizer's look
+  now (not written: progressions, a new block's lines) and the changes of
+  the last 7 days; Adjust lets each be skipped (written as undone, so the
+  rule rests) or undone; Looks good writes the rest. **Booster**: a week
+  with at least one session and half the plan's days earns one, from its
+  Sunday on (the last four weeks, unopened): three cards not owned near the
+  levels reached (weighted to the common ones, the third Uncommon or
+  better), the same on every device (seeded by the week).
+- No buying, trading or deadlines.
+
+Differences from the mockup: the album shows every set of the chosen group
+(not one); the rarity rings are a row on the album and a page of their
+own; the reveal's second line is the card's set progress; "Next" leads
+through several cards.
+
+### The PC and the watch as coach (round 2)
+
+The session runs on the phone (`ui/TrainSession.kt`, `Session`); the PC and
+the watch follow it. Settings › Coach: "On the PC" (`features.coach_pc`,
+on), "Watch buzzes and counts" (`features.watch`, on), "Start the workout
+playlist" (`features.playlist`, off, needs On the PC).
+
+**PC** (`data/PcCoach.kt` → phone daemon `features/train.py` → shell
+`core/services/TrainCoach.qml`, view `core/views/train/CoachView.qml`,
+plugin `train-coach`, on with `phone`). Topic `train` (owner daemon):
+
+| call | who | what |
+| --- | --- | --- |
+| `coach` {id, day, started, exercise, name, index, total, set, sets, reps, kg, hold, logged [{reps, kg}], rest_ms, rest_total, hr, next {name, sets, reps, kg, hold}, done_sets, total_sets, playlist} | phone | the state; answer `{shown}` (a shell is there) |
+| `end` {id} | phone | the coach closes, the playlist pauses |
+| `card` {name, rarity, sub, number, frame, foil, kick} | phone | a card big for 9 s ("Show on the PC") |
+| `act` {action: done \| more \| skip \| end} | shell, cli | to the phone of the session |
+| `get` | shell, cli | `{session}`: what runs (after a reload) |
+
+- The phone sends to every linked PC with the plugin on that is not
+  locked, on every change (set, reps/kg, exercise, rest), the heart rate at
+  most every 5 s, at least every minute. `id` is the session's start (ms).
+- The daemon turns `rest_ms` into `rest_until` on the PC's clock (no clock
+  skew between phone and PC), keeps the one session, forwards it to the
+  shell only (an event straight to the shell peer, not to other phones) and
+  ends one it has not heard of for 15 min.
+- **Back-channel**: the shell calls `train.act`; the daemon sends the event
+  `train`/`action` {action, id} with `hub.emit(..., device_id=<the phone
+  that sent coach>)`, so only that phone gets it. The app listens with
+  `core.events(pc, "train")` (like the notifications' `posted`/`closed`)
+  and runs it on the session (`Session.act`): done = Set done, more =
+  +30 s, skip = rest over, end = end and save. The rest timer lives in the
+  session, not the page, so this also works with the page left.
+- The coach opens on the screen focused when the session starts (Top
+  layer, keyboard on demand): exercise n of m and the day, the name, sets
+  × reps · kg, the sets as chips (done ones ticked, the current one lit),
+  the rest as a big ring with its countdown (else the set number), heart
+  rate, next exercise, progress over all sets, the song with play/pause and
+  next while the workout playlist plays. Buttons +30 s, Skip (both while
+  resting) and Set done; keys Space/Enter, +, S, Esc (hide). IPC `train
+  done|more|skip|end|open|close|state`.
+- Playlist: with `playlist` on, the daemon finds the playlist once per
+  session in `~/Music/Playlists` (`PSHELL_PLAYLISTS_DIR`): the music
+  player's setting "Workout playlist" (`workoutPlaylist` in `music.json`,
+  default "Workout") by `#PLAYLIST:` name or file name, else the first
+  whose name has workout/training/gym/sport/fitness. The shell loads it into
+  the music player without opening its window and pauses it at the end if
+  it still plays.
+- Cards: the app's "Show on the PC" calls `PcCoach.showCard(core, card)`;
+  it goes to the same PCs, the shell shows it on the focused screen (rays
+  and pulse from rare up), a click or Esc closes it.
+
+**Watch** (`features.watch`): live heart rate and the buzzes as before.
+New: while the session runs, the watch's music screen is the coach
+(`Duties.coachLine`, `Coaching.WatchLine`): during a rest it "plays" a
+song named "Rest · Romanian deadlift 3/4" whose length is the rest, so the
+watch's own bar counts it down; otherwise "Romanian deadlift 3/4 · 10 ·
+16 kg"; the artist line is the heart rate ("128 bpm") or the day. Sent
+when the picture or the heart rate changes and only while the music screen
+is open. The watch's play/pause and next buttons are **Set done** (`Zepp`
+endpoint 0x001b button events, `Coach.button`; a second press within 3 s
+counts once); previous and the volume stay music. At the end the screen
+shows what plays again. A custom watch app (Zepp OS) would be needed for
+anything more (own screen, a real button).
+
+Needs: shell reload (TrainCoach, views, `core/plugins.json`,
+`Surfaces.qml`, music settings), phone daemon restart (`features/train.py`,
+`protocol.json`), the Health APK.

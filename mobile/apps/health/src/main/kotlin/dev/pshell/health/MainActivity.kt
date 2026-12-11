@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import dev.pshell.health.ui.CardsPage
 import dev.pshell.health.ui.Nav
 import dev.pshell.health.ui.Page
 import dev.pshell.health.ui.Root
@@ -109,6 +110,10 @@ class MainActivity : ComponentActivity(), Shell {
 				nav.go(TabId.Train)
 				nav.push(Page.Measure())
 			}
+			OPEN_WEEK -> {
+				nav.go(TabId.Train)
+				nav.push(CardsPage.Week)
+			}
 		}
 	}
 
@@ -158,6 +163,7 @@ class MainActivity : ComponentActivity(), Shell {
 		const val OPEN_TODAY = "today"
 		const val OPEN_PHOTO = "photo"
 		const val OPEN_MEASURE = "measure"
+		const val OPEN_WEEK = "week"
 		const val OPEN_SLEEP = "sleep"
 		const val OPEN_WATER = "water"
 		const val OPEN_HEADACHE = "headache"

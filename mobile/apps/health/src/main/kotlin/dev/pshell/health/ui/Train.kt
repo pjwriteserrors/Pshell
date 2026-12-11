@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -45,7 +46,7 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
-enum class TrainTab(val label: String) { Plan("Plan"), Food("Food"), Progress("Progress") }
+enum class TrainTab(val label: String) { Plan("Plan"), Food("Food"), Progress("Progress"), Album("Album") }
 
 /** What the Train tab keeps while the app runs: the area, today's chosen variants, the running session, the dish being built. */
 class TrainNav {
@@ -56,6 +57,12 @@ class TrainNav {
 	var swapsDay by mutableStateOf("")
 
 	var session by mutableStateOf<Session?>(null)
+
+	/** Album: the muscle group shown (or "achievements") */
+	var albumGroup by mutableStateOf(Group.CHEST.key)
+
+	/** new cards already opened by themselves after a workout */
+	val autoShown = HashSet<String>()
 
 	/** New dish */
 	var dishId by mutableStateOf<String?>(null)
@@ -81,25 +88,36 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 		ProfilePage(app, nav, first = true)
 		return
 	}
+	val cards = trainer.profile.features.cards
+	if (!cards && nav.train.tab == TrainTab.Album) nav.train.tab = TrainTab.Plan
+	// cards earned by a workout just finished open by themselves
+	val pending = if (cards) trainer.album.pending else emptyList()
+	LaunchedEffect(pending.map { it.id }) {
+		val fresh = pending.filter { it.id !in nav.train.autoShown && (trainer.album.stored[it.id]?.at ?: 0) > System.currentTimeMillis() - 3 * 60_000L }
+		if (fresh.isEmpty() || nav.pages.isNotEmpty()) return@LaunchedEffect
+		nav.train.autoShown += pending.map { it.id }
+		nav.push(CardsPage.Reveal(pending.map { it.id }))
+	}
 	Screen {
-		TrainHead(nav)
+		TrainHead(nav, cards)
 		when (nav.train.tab) {
 			TrainTab.Plan -> PlanTab(app, nav, trainer)
 			TrainTab.Food -> FoodTab(app, shell, nav, trainer)
 			TrainTab.Progress -> ProgressTab(app, nav, trainer)
+			TrainTab.Album -> AlbumTab(app, nav, trainer)
 		}
 	}
 }
 
 @Composable
-private fun TrainHead(nav: Nav) {
+private fun TrainHead(nav: Nav, cards: Boolean) {
 	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Text("Train", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.4).sp))
 		SmallIcon("account_outline") { nav.push(Page.Profile) }
 		SmallIcon("cog_outline") { nav.push(Page.TrainSettings) }
 	}
 	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(CircleShape).background(Theme.colors.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		for (t in TrainTab.entries) {
+		for (t in TrainTab.entries.filter { cards || it != TrainTab.Album }) {
 			val on = t == nav.train.tab
 			Box(
 				Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Color.Transparent).clickable { nav.train.tab = t }.padding(vertical = 8.dp),
@@ -280,11 +298,20 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			if (!today.rest || nav.train.session != null) {
 				val running = nav.train.session != null
 				dev.pshell.lib.ui.Btn(if (running) "Resume" else "Start", {
-					if (!running) nav.train.session = Session.start(app, todayItems(repo.train.trainer(), nav))
+					if (!running) nav.train.session = Session.start(app, todayItems(repo.train.trainer(), nav)).also { s ->
+						s.ended = {
+							if (nav.train.session === s) nav.train.session = null
+							s.finish()
+						}
+					}
 					nav.push(Page.Workout)
 				}, Modifier.weight(1f), icon = "play", height = 46.dp, padding = 10.dp)
 			}
 		}
+	}
+	if (trainer.profile.features.cards) {
+		val pending = trainer.album.pending
+		if (pending.isNotEmpty()) NewCardsRow(pending.size) { nav.push(CardsPage.Reveal(pending.map { it.id })) }
 	}
 	// Ate something
 	Row(
@@ -386,7 +413,7 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 			val rungs = (variants.easier + variants.default + variants.harder).sortedBy { it.level }
 			Panel(tight = true) {
 				for (rung in rungs) {
-					val locked = rung in variants.harder
+					val locked = rung in variants.harder && !trainer.album.unlocked(rung.id)
 					val on = rung.id == chosen
 					Row(
 						Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Theme.colors.primarySoft else Color.Transparent)
@@ -403,6 +430,7 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 							Text(Ladders.label(rung, trainer.library), color = if (locked) Theme.colors.faint else Theme.colors.fg, style = Theme.text(14f))
 							val sub = when {
 								locked -> "From level ${rung.level}"
+								rung in variants.harder -> "Unlocked"
 								rung == variants.default -> "Default now"
 								else -> ""
 							}

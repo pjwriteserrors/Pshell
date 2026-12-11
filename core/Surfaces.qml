@@ -48,7 +48,7 @@ import qs.style.views
 // here and by the plugin switches, never by the style.
 Scope {
 	// services that act on their own, without a surface to pull them in
-	readonly property var background: [Polkit, Agents, TimerGuard, Clipboard, ClipboardHints, Phone, Mail, WhatsApp, Autocorrect, Screentime, Multicursor, Sounds, FindMouse, WebLink, WebMenu, WebPage, FloorpWorkspaces, Reminders, WebPlayback, WebAssist, GameDeals, GameGuides, WebPictures, Bitwarden]
+	readonly property var background: [Polkit, Agents, TimerGuard, Clipboard, ClipboardHints, Phone, Mail, WhatsApp, Autocorrect, Screentime, Multicursor, Sounds, FindMouse, WebLink, WebMenu, WebPage, FloorpWorkspaces, Reminders, WebPlayback, WebAssist, GameDeals, GameGuides, WebPictures, Bitwarden, TrainCoach]
 
 	// the wallpaper, under everything (a video's players cover it)
 	Variants {
@@ -323,6 +323,22 @@ Scope {
 		view: "reminders/ReminderAlert"
 		available: Plugins.on("reminder-alert")
 		when: Reminders.overlayOpen
+	}
+
+	// the workout on the PC (the Health app's session), on the screen it began on
+	ScreenView {
+		view: "train/CoachView"
+		available: Plugins.on("train-coach")
+		when: TrainCoach.open
+		model: [Quickshell.screens.find(screen => String(screen.name) === TrainCoach.screenName) ?? Quickshell.screens[0]]
+	}
+
+	// a new card from the Health app, a few seconds
+	ScreenView {
+		view: "train/CardView"
+		available: Plugins.on("train-coach")
+		when: TrainCoach.card !== null
+		model: [Popups.focusedScreen()]
 	}
 
 	View {

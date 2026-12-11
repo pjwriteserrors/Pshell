@@ -241,16 +241,20 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 				Text(levels.rank, color = Theme.colors.fg, style = Theme.text(17f, 700))
 				val week = remember(trainer) { trainer.weekPoints() }
 				Text("+$week points this week", Modifier.padding(top = 2.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
+				val cards = trainer.profile.features.cards
 				if (levels.unlocks > 0) Row(
-					Modifier.clip(CircleShape).background(Color(0xFFC58BFF).copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
+					Modifier.clip(CircleShape).background(Color(0xFFC58BFF).copy(alpha = 0.14f)).then(if (cards) Modifier.clickable { nav.push(CardsPage.Unlocks) } else Modifier)
+						.padding(horizontal = 10.dp, vertical = 5.dp),
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 				) {
 					Glyph("cards_outline", 15f, Color(0xFFC58BFF))
 					Text("${levels.unlocks} unlock${if (levels.unlocks == 1) "" else "s"} ready", color = Color(0xFFC58BFF), style = Theme.text(12.5f, 600))
+					if (cards) Text("Open", color = Theme.colors.fg, style = Theme.text(12.5f, 700))
 				}
 			}
 		}
 	}
+	WeekRow(app, nav, trainer)
 	BodyCard(app, nav)
 	val volume = remember(trainer) { weekVolume(trainer) }
 	Row(
@@ -413,5 +417,23 @@ private fun Workouts(app: App, trainer: Trainer) {
 			}
 			Text(w.source, color = Theme.colors.faint, style = Theme.text(10.5f), textAlign = TextAlign.End)
 		}
+	}
+}
+
+/** The streak and the way to the week in review. */
+@Composable
+private fun WeekRow(app: App, nav: Nav, trainer: Trainer) {
+	val features = trainer.profile.features
+	if (!features.streak && !features.review) return
+	val streak = remember(trainer) { if (features.streak) trainer.streak(trainedDates(app, trainer), app.repo.train.headaches()) else 0 }
+	if (!features.review && streak == 0) return
+	Row(
+		Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface)
+			.then(if (features.review) Modifier.clickable { nav.push(CardsPage.Week) } else Modifier).padding(horizontal = 14.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Glyph(if (streak > 0) "fire" else "calendar_today", 20f, if (streak > 0) Theme.colors.amber else Theme.colors.muted)
+		Text(if (streak > 0) "$streak week${if (streak == 1) "" else "s"} in a row" else "Your week", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 600))
+		if (features.review) Glyph("chevron_right", 18f, Theme.colors.muted)
 	}
 }

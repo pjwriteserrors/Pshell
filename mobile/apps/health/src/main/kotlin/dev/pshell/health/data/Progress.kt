@@ -188,6 +188,7 @@ class Progress(private val context: Context, private val repo: Repo) {
 	/** The next photo and measurement reminders, as the settings and the last ones say. */
 	fun schedule(now: LocalDateTime = LocalDateTime.now()) {
 		val work = WorkManager.getInstance(context)
+		runCatching { WeekReview.schedule(context, repo, now) }
 		if (!repo.train.hasProfile()) {
 			work.cancelUniqueWork(PHOTO_WORK)
 			work.cancelUniqueWork(MEASURE_WORK)

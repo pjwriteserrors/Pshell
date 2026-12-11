@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import dev.pshell.health.App
 import dev.pshell.health.data.Coach
 import dev.pshell.health.data.Format
+import dev.pshell.health.data.PcCoach
+import dev.pshell.health.train.Coaching
 import dev.pshell.health.train.Group
 import dev.pshell.health.train.Ladders
 import dev.pshell.health.train.Tags
@@ -53,25 +56,49 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
 import dev.pshell.zepp.Buzz
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 /** One set as logged: reps (seconds when held), kg, the heart rate then. */
 data class LoggedSet(val reps: Int, val kg: Double, val hr: Int?, val at: Long)
 
-/** A running workout (kept in [TrainNav], so it survives leaving the page). */
+/**
+ * A running workout (kept in [TrainNav], so it survives leaving the page).
+ * Its coaches outside the phone follow it: the PCs (`features.coach_pc`,
+ * [PcCoach]) and the watch (`features.watch`: live heart rate, buzzes, the
+ * music screen as a live line, its play/pause/next button as "set done").
+ */
 class Session(private val app: App, val start: Long, val name: String, items: List<Trainer.Item>) {
 	val items = mutableStateListOf(*items.toTypedArray())
 	val logged = mutableStateListOf<List<LoggedSet>>().also { list -> repeat(items.size) { list.add(emptyList()) } }
 	var index by mutableIntStateOf(0)
 	var restUntil by mutableLongStateOf(0L)
+		private set
+
+	/** seconds the running rest is long (with +30 s) */
+	var restTotal by mutableIntStateOf(0)
+		private set
 	var reps by mutableIntStateOf(items.firstOrNull()?.exercise?.reps ?: 10)
 	var kg by mutableDoubleStateOf(items.firstOrNull()?.exercise?.kg ?: 0.0)
 	private val beats = ArrayList<Int>()
-	private var listening: Job? = null
-	private val watch = app.repo.train.trainer().profile.features["watch"]
+	private val jobs = ArrayList<Job>()
+	private val features = app.repo.train.trainer().profile.features
+	private val watch = features.watch
 	private var released = false
+	private var restJob: Job? = null
+	private var pressed = 0L
+	private val button: (String) -> Boolean = { name -> watchButton(name) }
+
+	/** The end, however it came (the page, the PC): set by whoever keeps the session. */
+	var ended: (() -> Unit)? = null
+
+	/** The PCs that show it; null without `features.coach_pc`. */
+	val pc: PcCoach? = if (features.coachPc) PcCoach(app.core, app.scope, start.toString(), ::key, { view() }, ::act) else null
 
 	val current: Trainer.Item? get() = items.getOrNull(index)
 	val done: Boolean get() = items.indices.all { logged[it].size >= items[it].exercise.sets }
@@ -80,9 +107,37 @@ class Session(private val app: App, val start: Long, val name: String, items: Li
 		val hr = Coach.hr
 		if (watch) {
 			hr.start()
-			listening = app.scope.launch { hr.bpm.collect { b -> if (b != null && b > 0) synchronized(beats) { beats += b } } }
+			jobs += app.scope.launch { hr.bpm.collect { b -> if (b != null && b > 0) synchronized(beats) { beats += b } } }
+			Coach.button = button
+			jobs += app.scope.launch(Dispatchers.Main) {
+				// again when the picture changes, not for the clock (the watch runs the rest's bar itself)
+				combine(snapshotFlow { key() }, hr.bpm) { _, _ -> view().watchLine() }
+					.distinctUntilChangedBy { it?.copy(position = 0) }
+					.collect { hr.line(it) }
+			}
 		}
+		pc?.start()
 	}
+
+	/** what changes the picture outside the phone (not the clock) */
+	private fun key(): Any = listOf(index, reps, kg, restUntil, restTotal, logged.map { it.size }, items.size)
+
+	fun view(now: Long = System.currentTimeMillis()): Coaching.View = Coaching.View(
+		session = start.toString(),
+		day = name,
+		started = start,
+		steps = items.mapIndexed { i, it ->
+			val e = it.exercise
+			Coaching.Step(e.id, it.name, e.sets, e.reps, e.kg, e.hold, e.rest, logged[i].map { s -> s.reps to s.kg })
+		},
+		index = index,
+		reps = reps,
+		kg = kg,
+		restLeft = (restUntil - now).coerceAtLeast(0),
+		hr = Coach.hr.bpm.value,
+		playlist = features.playlist,
+		restTotal = restTotal,
+	)
 
 	fun go(i: Int) {
 		index = i.coerceIn(0, items.lastIndex)
@@ -96,19 +151,60 @@ class Session(private val app: App, val start: Long, val name: String, items: Li
 	fun setDone() {
 		val item = current ?: return
 		val now = System.currentTimeMillis()
+		pressed = now
 		logged[index] = logged[index] + LoggedSet(reps, kg, Coach.hr.bpm.value, now)
 		if (logged[index].size >= item.exercise.sets) {
 			val next = items.indices.firstOrNull { it > index && logged[it].size < items[it].exercise.sets }
 				?: items.indices.firstOrNull { logged[it].size < items[it].exercise.sets }
 			if (next != null) go(next)
 		}
-		restUntil = if (done) 0L else now + item.exercise.rest * 1000L
+		if (done) rest(0L, 0) else rest(now + item.exercise.rest * 1000L, item.exercise.rest)
 		if (watch) Coach.hr.buzz(Buzz.Kind.SET_DONE)
+		if (done) ended?.invoke()
 	}
 
-	/** At the end of a rest. */
-	fun restOver() {
-		if (watch) Coach.hr.buzz(Buzz.Kind.REST_OVER)
+	/** +30 s to the rest that runs */
+	fun more() {
+		if (restUntil > System.currentTimeMillis()) rest(restUntil + 30_000, restTotal + 30)
+	}
+
+	/** the rest is over now (no buzz: whoever skipped it knows) */
+	fun skip() {
+		if (restUntil > 0) rest(0L, 0)
+	}
+
+	private fun rest(until: Long, total: Int) {
+		restJob?.cancel()
+		restUntil = until
+		restTotal = total
+		if (until <= 0) return
+		restJob = app.scope.launch(Dispatchers.Main) {
+			delay(until - System.currentTimeMillis())
+			if (restUntil == until) {
+				restUntil = 0
+				restTotal = 0
+				if (watch) Coach.hr.buzz(Buzz.Kind.REST_OVER)
+			}
+		}
+	}
+
+	/** What a PC asked for. */
+	fun act(action: Coaching.Action) {
+		if (released) return
+		when (action) {
+			Coaching.Action.DONE -> setDone()
+			Coaching.Action.MORE -> more()
+			Coaching.Action.SKIP -> skip()
+			Coaching.Action.END -> ended?.invoke()
+		}
+	}
+
+	/** The watch's music buttons: play, pause, next log a set (a repeat within [Coaching.PRESS_GAP] does not). */
+	private fun watchButton(name: String): Boolean {
+		if (released || !Coaching.button(name)) return false
+		val now = System.currentTimeMillis()
+		if (now - pressed >= Coaching.PRESS_GAP) setDone()
+		return true
 	}
 
 	fun fields(): Map<String, Any?> {
@@ -131,12 +227,18 @@ class Session(private val app: App, val start: Long, val name: String, items: Li
 		).filterValues { it != null }
 	}
 
-	/** Saved (when a set was logged) and the watch let go; the level-ups as a message. */
+	/** Saved (when a set was logged), the watch and the PCs let go; the level-ups as a message. */
 	fun finish() {
 		if (released) return
 		released = true
-		listening?.cancel()
-		if (watch) Coach.hr.stop()
+		restJob?.cancel()
+		jobs.forEach { it.cancel() }
+		pc?.stop()
+		if (watch) {
+			if (Coach.button === button) Coach.button = null
+			Coach.hr.line(null)
+			Coach.hr.stop()
+		}
 		if (logged.all { it.isEmpty() }) return
 		val train = app.repo.train
 		val (puts, events) = train.trainer().finish(start, fields())
@@ -170,20 +272,14 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 		}
 	}
 	val restUntil = session.restUntil
-	LaunchedEffect(restUntil) {
-		if (restUntil <= 0) return@LaunchedEffect
-		delay(restUntil - System.currentTimeMillis())
-		if (session.restUntil == restUntil) {
-			session.restUntil = 0
-			session.restOver()
+	val onPc by remember(session) { session.pc?.shown ?: MutableStateFlow(false) }.collectAsState()
+	// the page goes once the session is gone (above)
+	fun end() {
+		session.ended?.invoke() ?: run {
+			nav.train.session = null
+			session.finish()
 		}
 	}
-	fun end() {
-		nav.train.session = null
-		session.finish()
-		nav.pop()
-	}
-	LaunchedEffect(session.done) { if (session.done) end() }
 	val item = session.current ?: return
 	val e = item.exercise
 	val sets = session.logged[session.index]
@@ -197,6 +293,9 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 			if (b != null && b > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				Glyph("heart_pulse", 16f, Theme.colors.red)
 				Text("$b", color = Theme.colors.red, style = Theme.text(13f, 600))
+			}
+			if (onPc) Box(Modifier.clip(CircleShape).background(Theme.colors.surface2).padding(horizontal = 10.dp, vertical = 4.dp)) {
+				Text("On the PC", color = Theme.colors.muted, style = Theme.text(11.5f, 600))
 			}
 		}
 		Row(Modifier.padding(top = 14.dp, bottom = 22.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -275,7 +374,7 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 			}
 		}
 		Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Btn("+30 s", { if (session.restUntil > System.currentTimeMillis()) session.restUntil += 30_000 }, Modifier.weight(1f), primary = false, height = 54.dp, enabled = resting)
+			Btn("+30 s", { session.more() }, Modifier.weight(1f), primary = false, height = 54.dp, enabled = resting)
 			Btn("Set done", { session.setDone() }, Modifier.weight(2f), icon = "skip_next", height = 54.dp)
 		}
 	}
