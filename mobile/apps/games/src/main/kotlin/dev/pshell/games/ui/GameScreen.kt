@@ -36,6 +36,7 @@ import dev.pshell.games.data.Format
 import dev.pshell.games.data.Game
 import dev.pshell.games.data.Live
 import dev.pshell.games.data.Stats
+import dev.pshell.games.data.Stop
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Chevron
@@ -85,10 +86,13 @@ fun GameScreen(app: App, shell: Shell, nav: Nav, key: String) {
 			}
 		}
 		Hero(app, game, version)
+		val running = game.id in live.running
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Btn("Play here", { nav.sheet = Play(key, stream = true) }, Modifier.weight(1.4f), icon = "cast_connected", height = 52.dp)
-			Btn("On PC", { nav.sheet = Play(key, stream = false) }, Modifier.weight(1f), primary = false, icon = "monitor", height = 52.dp)
+			if (running) StopBtn("Stop", "stop", { nav.stop = key }, Modifier.weight(1f))
+			else Btn("On PC", { nav.sheet = Play(key, stream = false) }, Modifier.weight(1f), primary = false, icon = "monitor", height = 52.dp)
 		}
+		if (running) RunLine(Stop.runLine(game.pc, live.since[game.id] ?: 0L, now, live.sunshine))
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Fact(Format.playtime(game.playtime), "played", Modifier.weight(1f))
 			Fact(Stats.thisWeek(game, now, ZoneId.systemDefault()).let { if (it > 0) Format.duration(it) else "–" }, "this week", Modifier.weight(1f))

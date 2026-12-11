@@ -6,7 +6,7 @@ Jetpack Compose after `docs/mockups/games-app.html` (all eight screens; English 
 
 - Build: `cd mobile && timeout 900 ./build.sh :apps:games:assembleDebug --max-workers=2` →
   `mobile/apps/games/build/outputs/apk/debug/games-debug.apk`; tests
-  `./build.sh :apps:games:testDebugUnitTest --max-workers=2` (the records, the live look and the lobby,
+  `./build.sh :apps:games:testDebugUnitTest --max-workers=2` (the records, the live look and the lobby, stopping,
   the week's stats, the launch steps, store links, what is told, formats). Checklist:
   `docs/testing/games-app.md`.
 - No sign-in of its own: the base app (`:lib:link` `CoreConnection`) says where core is, lends its
@@ -49,9 +49,11 @@ Moonlight (ShortcutTrampoline, AppName "Desktop") ◀── `:lib:stream` hand-o
    export goes. The phone only reads. It runs where `Sync.qml` lists `games` (plugin `games` on, and
    `nas` for the sync itself).
 3. **The phone daemon** (`scripts/phone/pshell_phone/features/games.py`, topic `games`, plugin `games`):
-   state `{running, party, partydeck, lobby}` while somebody looks (`games.py running` every 5 s);
+   state `{running, since, sunshine, party, partydeck, lobby}` while somebody looks (`games.py running`
+   every 5 s, `since` when each game started, `sunshine` whether Sunshine's port 47989 answers);
    actions `library {fresh?}` (the export, `games.py list` first when it is an hour old), `art {id, kind}`
    (`/blob/…`), `launch {id, stream?}` (`games.py launch`, answers `{via, gamemode}`), `running`,
+   `stop {id}` (`games.py stop`, below), `sunshine {on}` (`remote.py sunshine start|stop`, answers `{running}`),
    `party {id}`, `party-join|leave {pad}`, `party-layout`, `party-rumble {pad}`, `party-start`,
    `party-close`, `party-stop`. The app merges a linked PC's own `library` answer over the sync's
    records of that PC, so a PC without the sync still shows.
@@ -68,6 +70,19 @@ Moonlight (ShortcutTrampoline, AppName "Desktop") ◀── `:lib:stream` hand-o
   this week (from the sessions), last; *Party* (co-op online/LAN and PartyDeck on the PC) and *Guides*
   (the kept tabs, opened in the phone's browser); the sessions with where they were played. The menu:
   the store page, refresh.
+- **Stop** (`docs/mockups/games-stop.html`): while the game runs on its PC the Game screen shows *Play
+  here* (back into the stream) and a red *Stop* instead of *On PC*, and the line "Running on <pc> for
+  1 h 28 · Sunshine on". Stop opens *Stop on <pc>*: *Close <game> and Sunshine*, *Close only <game>*,
+  *Stop only Sunshine* (without Sunshine running only *Close <game>*), Cancel; done, a line says what
+  happened ("closed", "force-closed", "did not close", "Sunshine stopped"). *Play* on the Library's
+  Continue card opens the game's page under the play sheet, so coming back from Moonlight lands on Stop.
+  `games.py stop <id>` (`scripts/games_stop.py`): the game's processes as `running` finds them – Steam's
+  reaper of its AppId and all below it, or a games.py watcher's tree and session (the watcher itself
+  spared, it keeps its session) – never anything else (a pid counts only with the start time it had);
+  its niri windows closed (pid, `steam_app_<id>`, a program's name, a gamescope above it), 10 s to end,
+  then SIGTERM to what is left, SIGKILL after 3 s. Answers `{running, since, closed, ended, terminated,
+  killed, left, kept}`; a Steam game's session `[since, now]` is kept there (the shell's own record of
+  it merges into the same one). Game mode ends by itself with the game's windows and processes.
 - **Play here** (screen 3, `PlaySheet`, steps `Launch`): the PC awake (pcore `wake {login, stream}`
   when it sleeps, then waited for until the base app's link is up) → the game started there (`games
   launch {stream: true}`; game mode comes on by itself with the game's window, `games_guard.py`) →
@@ -108,5 +123,5 @@ Remote uses it unchanged in behaviour; its tests moved to `lib/stream/src/test`.
 ## Not yet
 
 - The phone as a controller (a separate later app, plan step 12).
-- Ending a game from the phone, Proton per game, shelves and achievements on the phone.
+- Proton per game, shelves and achievements on the phone.
 - The party on more than one screen and names per player from the phone.

@@ -1,7 +1,8 @@
 // Messages: mail as chats from every mailbox (the PCs' mail daemon through the
 // base app's link), snooze, drafts, notify levels and customers through pcore's
 // sync (`mail`, `customers`), the mail assistant on the PC, newsletters,
-// identities from the vault, parcel numbers to Calendar, widgets
+// identities from the vault, parcel numbers to Calendar, widgets, files from
+// the phone or the NAS (big ones as NAS links through :lib:nas)
 // (docs/messages-app.md, docs/mockups/messages-app.html). Signed like :core, so
 // it may bind the base app's CoreService.
 plugins {
@@ -51,6 +52,7 @@ dependencies {
 	implementation(project(":lib:ui"))
 	implementation(project(":lib:core"))
 	implementation(project(":lib:link"))
+	implementation(project(":lib:nas"))
 	implementation(platform("androidx.compose:compose-bom:2026.09.00"))
 	implementation("androidx.compose.ui:ui")
 	implementation("androidx.compose.foundation:foundation")

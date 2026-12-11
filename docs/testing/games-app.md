@@ -84,3 +84,10 @@ Vorher: pcore neu deployt (gamedeals.py), auf dem PC Shell neu geladen
 ## 10. Remote (wegen `:lib:stream`)
 - [ ] Remote → Stream: Sunshine-Schritt, Koppeln mit PIN, Moonlight öffnet sich wie vorher
 - [ ] „Mute PC“ schaltet den Ton am PC stumm
+
+## 11. Stop (`docs/mockups/games-stop.html`)
+- [ ] Spiel läuft am PC: Game-Seite zeigt „Play here“ + rotes „Stop“, darunter „Running on <PC> for … · Sunshine on“
+- [ ] Stop → „Stop on <PC>“: „Close <Spiel> and Sunshine“ schließt Fenster, Spiel weg, Sunshine aus, Spielmodus aus, Sitzung in Stats
+- [ ] „Close only <Spiel>“: Sunshine läuft weiter; „Stop only Sunshine“: Spiel läuft weiter
+- [ ] Spiel mit Rückfrage-Dialog: nach ~10 s beendet („force-closed“)
+- [ ] Library → Continue → Play: nach Moonlight zurück steht man auf der Game-Seite mit Stop

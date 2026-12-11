@@ -81,7 +81,8 @@ fun LibraryScreen(app: App, nav: Nav) {
 				Text(last.name, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				Text("${Format.ago(last.last, now)} · ${Format.playtime(last.playtime)}", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
 			}
-			Btn("Play", { nav.sheet = Play(last.key, stream = true) }, icon = "play", height = 40.dp)
+			// on the game's page: back from Moonlight, Stop is there
+			Btn("Play", { nav.push(Page.Game(last.key)); nav.play = last.key }, icon = "play", height = 40.dp)
 		}
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			for (each in Filter.entries) Pill(if (each == Filter.All) "All · ${games.size}" else each.label, filter == each) { filter = each }

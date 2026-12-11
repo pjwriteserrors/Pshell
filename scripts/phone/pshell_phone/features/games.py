@@ -2,7 +2,8 @@
 The library, the sessions and the guides reach the phone through the sync
 (collection `games`, scripts/games.py export); these need the PC itself.
 
-  state                     {running: [game ids], party: the party that runs | null,
+  state                     {running: [game ids], since: {id: seconds since epoch},
+                             sunshine: Sunshine runs, party: the party that runs | null,
                              partydeck, lobby: the phone's party lobby | null}
                             (while somebody looks; running every 5 s)
   library {fresh?}          → {host, records}: this PC's export, `games.py list` first when it
@@ -10,6 +11,10 @@ The library, the sessions and the guides reach the phone through the sync
   art {id, kind}            → {url: /blob/…}: the PC's own picture (cover, hero, header)
   launch {id, stream?}      → {via, gamemode}: starts the game here (games.py launch); `stream`
                               notes it was for the phone (its session says "streamed to …")
+  stop {id}                 → {running, since, closed, ended, terminated, killed, left, kept}:
+                              ends the game (games.py stop: its windows closed, after 10 s what is
+                              left of it terminated; its session kept, game mode ends with it)
+  sunshine {on}             → {running}: Sunshine started or stopped (remote.py sunshine)
   party {id}                → opens the lobby for the game: controllers live (party.py watch),
                               what it needs (party.py info)
   party-join {pad} · party-leave {pad} · party-layout · party-rumble {pad} · party-close
@@ -43,6 +48,30 @@ def games_script():
 
 def party_script():
     return os.environ.get("PSHELL_PARTY_PY") or str(config.ROOT / "scripts" / "party.py")
+
+
+def remote_script():
+    return os.environ.get("PSHELL_REMOTE_PY") or str(config.ROOT / "scripts" / "remote" / "remote.py")
+
+
+def sunshine_port():
+    try:
+        return int(os.environ.get("PSHELL_SUNSHINE_PORT") or 47989)
+    except ValueError:
+        return 47989
+
+
+async def listening(port, timeout=0.6):
+    try:
+        _reader, writer = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", port), timeout)
+    except (OSError, asyncio.TimeoutError):
+        return False
+    writer.close()
+    try:
+        await writer.wait_closed()
+    except OSError:
+        pass
+    return True
 
 
 def export_path():
@@ -184,7 +213,7 @@ class Lobby:
 
 def setup(hub, daemon):
     topic = "games"
-    state = {"running": [], "party": None, "lobby": None, "library": None, "library_at": 0.0, "listing": None}
+    state = {"running": [], "since": {}, "sunshine": False, "party": None, "lobby": None, "library": None, "library_at": 0.0, "listing": None}
 
     def guard():
         if not hub.on("games"):
@@ -196,15 +225,20 @@ def setup(hub, daemon):
     async def publish():
         lobby = state["lobby"]
         await hub.publish(topic, {
-            "running": state["running"], "party": state["party"], "partydeck": bool(shutil.which("partydeck")),
+            "running": state["running"], "since": state["since"], "sunshine": state["sunshine"], "party": state["party"], "partydeck": bool(shutil.which("partydeck")),
             "lobby": lobby.view() if lobby else None,
         })
 
     async def poll_running():
         try:
-            state["running"] = list((await run(games_script(), ["running"], 20)).get("running") or [])
+            answer = await run(games_script(), ["running"], 20)
+            state["running"] = list(answer.get("running") or [])
+            since = answer.get("since")
+            state["since"] = {str(key): int(value) for key, value in since.items() if isinstance(value, (int, float))} \
+                if isinstance(since, dict) else {}
         except Refused:
             pass
+        state["sunshine"] = await listening(sunshine_port())
 
     async def poll_party():
         if not shutil.which("partydeck") and not os.environ.get("PSHELL_PARTY_PY"):
@@ -314,7 +348,34 @@ def setup(hub, daemon):
     async def running(_peer, _args):
         guard()
         await poll_running()
-        return {"running": state["running"]}
+        await publish()
+        return {"running": state["running"], "since": state["since"], "sunshine": state["sunshine"]}
+
+    @hub.action(topic, "stop", kinds=("phone", "cli"))
+    async def stop(_peer, args):
+        guard()
+        game_id = str(args.get("id") or "")
+        if not GAME_ID.match(game_id):
+            raise Refused("bad-args", "id is missing")
+        answer = await run(games_script(), ["stop", game_id], 45)
+        await poll_running()
+        await publish()
+        return {key: answer.get(key) for key in ("running", "since", "closed", "ended", "terminated", "killed", "left", "kept")}
+
+    @hub.action(topic, "sunshine", kinds=("phone", "cli"))
+    async def sunshine(_peer, args):
+        guard()
+        on = args.get("on")
+        if not isinstance(on, bool):
+            raise Refused("bad-args", "on is true or false")
+        answer = await run(remote_script(), ["sunshine", "start" if on else "stop"], 45, "Sunshine")
+        for _ in range(12):
+            state["sunshine"] = await listening(sunshine_port())
+            if state["sunshine"] == on:
+                break
+            await asyncio.sleep(0.25)
+        await publish()
+        return {"running": state["sunshine"] if not on else bool(answer.get("running"))}
 
     # ── the party ──────────────────────────────────────────────────────────
     async def focused_output():

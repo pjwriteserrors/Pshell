@@ -49,6 +49,7 @@ class App : Application() {
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core, scope)
+		repo.outbox.start()
 		Alerts.channels(this)
 		scope.launch {
 			core.palette.collect { text ->

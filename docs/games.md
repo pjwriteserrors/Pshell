@@ -102,7 +102,10 @@ Gamepads: while the library is up `scripts/games_pad.py` reads every pad
 favourite, Y or Start the menu, LB/RB the filters, Select the grid.
 
 `games.py running` finds what runs: Steam's reaper (`SteamLaunch
-AppId=<id>`) and the watchers of games started here.
+AppId=<id>`) and the watchers of games started here, and since when.
+`games.py stop <id>` ends one (`scripts/games_stop.py`; the phone's Stop,
+docs/games-app.md): its windows closed, after 10 s what is left of it
+terminated, its session kept.
 
 `games-bar` puts the library under the bar as well (`core/views/games/GamesPanel.qml`,
 `scripts/ipc.sh games panel`): the gamepad in the bar opens a panel with the

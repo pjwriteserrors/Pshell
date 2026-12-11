@@ -1512,9 +1512,24 @@ elif args[0] == "launch":
         sys.exit(1)
     print(json.dumps({"via": "Steam", "id": args[1], "pads": 1}))
 elif args[0] == "running":
-    print(json.dumps({"running": []}))
+    playing = os.path.exists(os.path.join(here, "playing"))
+    print(json.dumps({"running": ["steam:1"] if playing else [], "since": {"steam:1": 1700000000} if playing else {}}))
+elif args[0] == "stop":
+    if os.path.exists(os.path.join(here, "playing")):
+        os.remove(os.path.join(here, "playing"))
+        print(json.dumps({"running": True, "since": 1700000000, "closed": 1, "ended": True, "terminated": 0, "killed": 0, "left": 0, "kept": True}))
+    else:
+        print(json.dumps({"running": False, "since": 0, "closed": 0, "ended": False, "terminated": 0, "killed": 0, "left": 0}))
 else:
     print(json.dumps({"kept": args[1]}))
+"""
+
+FAKE_REMOTE = """#!/usr/bin/env python3
+import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "asked.jsonl"), "a") as handle:
+    handle.write(json.dumps(["remote"] + sys.argv[1:]) + "\\n")
+print(json.dumps({"running": sys.argv[2] == "start"}))
 """
 
 FAKE_PARTY = """#!/usr/bin/env python3
@@ -1557,8 +1572,13 @@ class GamesPc(DaemonTest):
         (self.lib / "bin").mkdir()
         (self.lib / "bin" / "games.py").write_text(FAKE_GAMES)
         (self.lib / "bin" / "party.py").write_text(FAKE_PARTY)
+        (self.lib / "bin" / "remote.py").write_text(FAKE_REMOTE)
         (self.lib / "bin" / "cover.jpg").write_bytes(b"jpeg")
-        wanted = {"PSHELL_GAMES_PY": str(self.lib / "bin" / "games.py"), "PSHELL_PARTY_PY": str(self.lib / "bin" / "party.py")}
+        # Sunshine's port: one of the test's own
+        self.sunshine = await asyncio.start_server(lambda _r, w: w.close(), "127.0.0.1", 0)
+        wanted = {"PSHELL_GAMES_PY": str(self.lib / "bin" / "games.py"), "PSHELL_PARTY_PY": str(self.lib / "bin" / "party.py"),
+                  "PSHELL_REMOTE_PY": str(self.lib / "bin" / "remote.py"),
+                  "PSHELL_SUNSHINE_PORT": str(self.sunshine.sockets[0].getsockname()[1])}
         saved = {key: os.environ.get(key) for key in wanted}
         os.environ.update(wanted)
         try:
@@ -1572,6 +1592,7 @@ class GamesPc(DaemonTest):
 
     async def asyncTearDown(self):
         await super().asyncTearDown()
+        self.sunshine.close()
         shutil.rmtree(self.lib, ignore_errors=True)
 
     def asked(self, *kinds):
@@ -1600,6 +1621,33 @@ class GamesPc(DaemonTest):
         status, body = await phone.get(url)
         self.assertEqual((status, body), (200, b"jpeg"))
         answer = await phone.call("games", "art", {"id": "steam:1", "kind": "logo"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+
+    async def test_stop_the_game_and_sunshine(self):
+        phone = await self.paired_phone()
+        (self.lib / "bin" / "playing").write_text("")
+        await phone.sub("games")
+        answer = await phone.call("games", "running")
+        self.assertEqual(answer["data"], {"running": ["steam:1"], "since": {"steam:1": 1700000000}, "sunshine": True}, answer)
+        state = await phone.wait_state("games", where=lambda data: data and data["running"] == ["steam:1"])
+        self.assertEqual((state["since"], state["sunshine"]), ({"steam:1": 1700000000}, True), state)
+        answer = await phone.call("games", "stop", {"id": "steam:1"})
+        self.assertEqual((answer["data"]["running"], answer["data"]["ended"], answer["data"]["kept"]), (True, True, True), answer)
+        self.assertIn(["games", "stop", "steam:1"], self.asked())
+        await phone.wait_state("games", where=lambda data: data and data["running"] == [] and data["since"] == {})
+        # nothing runs any more: said so, nothing else done
+        answer = await phone.call("games", "stop", {"id": "steam:1"})
+        self.assertEqual((answer["data"]["running"], answer["data"]["closed"]), (False, 0), answer)
+        answer = await phone.call("games", "stop", {"id": "../x y"})
+        self.assertEqual(answer["error"]["code"], "bad-args", answer)
+        # Sunshine: its port closes with the stop
+        self.sunshine.close()
+        await self.sunshine.wait_closed()
+        answer = await phone.call("games", "sunshine", {"on": False})
+        self.assertEqual(answer["data"], {"running": False}, answer)
+        self.assertIn(["remote", "sunshine", "stop"], self.asked())
+        await phone.wait_state("games", where=lambda data: data and data["sunshine"] is False)
+        answer = await phone.call("games", "sunshine", {"on": "yes"})
         self.assertEqual(answer["error"]["code"], "bad-args", answer)
 
     async def test_party_lobby(self):

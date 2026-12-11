@@ -11,6 +11,7 @@ import dev.pshell.games.data.Pictures
 import dev.pshell.games.data.Session
 import dev.pshell.games.data.Share
 import dev.pshell.games.data.Stats
+import dev.pshell.games.data.Stop
 import dev.pshell.games.data.Tells
 import dev.pshell.games.data.Wish
 import dev.pshell.lib.core.parseJson
@@ -259,5 +260,50 @@ class TellsTest {
 		val (now, soon) = FreeGame.lists(parseJson("""{"free": [{"id": "epic:1", "title": "Control", "until": 9, "now": true}], "soon": [{"id": "epic:2", "title": "D", "from": 9}]}"""))
 		assertEquals(listOf("Control"), now.map { it.title })
 		assertEquals(9L, soon.single().from)
+	}
+}
+
+class StopTest {
+	@Test
+	fun theLiveLookSaysSinceWhenAndSunshine() {
+		val live = Live.of(parseJson("""{"running": ["steam:1"], "since": {"steam:1": 1700000000, "x": "no"}, "sunshine": true, "partydeck": false}"""))
+		assertEquals(mapOf("steam:1" to 1700000000L), live.since)
+		assertTrue(live.sunshine)
+		assertFalse(Live.of(parseJson("""{"running": []}""")).sunshine)
+	}
+
+	@Test
+	fun theRunLine() {
+		assertEquals("Running on iseeu for 1 h 28 · Sunshine on", Stop.runLine("iseeu", 1000, 1000 + 88 * 60, true))
+		assertEquals("Running on iseeu for 1 min", Stop.runLine("iseeu", 1000, 1010, false))
+		assertEquals("Running on iseeu", Stop.runLine("iseeu", 0, 1000, false))
+	}
+
+	@Test
+	fun theChoices() {
+		assertEquals(listOf(Stop.Choice.Both, Stop.Choice.Game, Stop.Choice.Sunshine), Stop.choices(sunshine = true))
+		assertEquals(listOf(Stop.Choice.Game), Stop.choices(sunshine = false))
+		assertEquals("Close Elden Ring and Sunshine", Stop.label(Stop.Choice.Both, "Elden Ring", true))
+		assertEquals("Close only Elden Ring", Stop.label(Stop.Choice.Game, "Elden Ring", true))
+		assertEquals("Close Elden Ring", Stop.label(Stop.Choice.Game, "Elden Ring", false))
+		assertEquals("Stop only Sunshine", Stop.label(Stop.Choice.Sunshine, "Elden Ring", true))
+		assertTrue(Stop.Choice.Both.game && Stop.Choice.Both.sunshine)
+		assertFalse(Stop.Choice.Game.sunshine || !Stop.Choice.Game.game)
+		assertFalse(Stop.Choice.Sunshine.game)
+	}
+
+	@Test
+	fun whatIsSaid() {
+		fun report(text: String) = Stop.Report.of(parseJson(text))
+		val closed = report("""{"running": true, "ended": true, "closed": 1, "terminated": 0, "killed": 0, "left": 0}""")
+		val forced = report("""{"running": true, "ended": false, "closed": 1, "terminated": 4, "killed": 1, "left": 0}""")
+		val stuck = report("""{"running": true, "ended": false, "terminated": 4, "killed": 1, "left": 1}""")
+		val none = report("""{"running": false}""")
+		assertEquals("Elden Ring closed · Sunshine stopped", Stop.said("Elden Ring", closed, true))
+		assertEquals("Elden Ring force-closed", Stop.said("Elden Ring", forced, null))
+		assertEquals("Elden Ring did not close", Stop.said("Elden Ring", stuck, null))
+		assertEquals("Elden Ring was not running", Stop.said("Elden Ring", none, null))
+		assertEquals("Sunshine stopped", Stop.said("Elden Ring", null, true))
+		assertEquals("Sunshine still runs", Stop.said("Elden Ring", null, false))
 	}
 }

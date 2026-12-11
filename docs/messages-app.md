@@ -27,6 +27,8 @@ PC on.
 phone ── topic `messages` (snapshot: accounts, chats, archived, open chat, outbox) ──▶ PC MessagesTopic.qml ── Mail.qml ── daemon.py
       ── calls open/read/flag/archive/remove/send/assist/summarize/attachmentFile ──▶
       ◀── /blob/… (attachment) through the base app's link
+      ── uploadTicket ──▶ MessagesTopic ── files.ticket (phone daemon); PUT /upload?ticket ──▶ ~/.cache/pshell/messages/outgoing/<id>/
+phone ── lib:nas: big files → /Shared/Mail/<day>/, POST /api/shares ──▶ the link goes in the mail's text
 phone Records ◀── sync `mail` (z: snooze, d: draft, n: notify level) ──▶ adapter MailShared ◀──▶ mail-shared.json ◀── Mail.qml (watches it)
 phone Records ◀── sync `customers` ──▶ adapter Customers ◀──▶ customers.json ◀── Customers.qml (watches it), daemon.py (importance)
 phone ── secret("identities") (netcore decrypts) ◀── vault record `identities` ◀── identities_vault.py ◀──▶ identities.json (Identities.qml)
@@ -60,8 +62,13 @@ phone ── POST /api/watches {kind: parcel, number, carrier, title} ──▶ 
 
 Calls, besides the old ones (open, close, read, flag, archive, remove, snooze, wake, send, …):
 
-- `send {key, account, from, to, subject, text, reply, mode}`: `from` an alias of the mailbox
-  (IMAP only; Outlook sends as the mailbox)
+- `send {key, account, from, to, subject, text, reply, mode, files, nas}`: `from` an alias of the
+  mailbox (IMAP only; Outlook sends as the mailbox); `files` paths the phone uploaded (only
+  under `~/.cache/pshell/messages/outgoing/`), `nas` NAS paths attached from the PC's mount
+  (`Nas.localPath`; fails while it is not mounted). Text may be empty when there are files;
+  links in it become `<a>`.
+- `uploadTicket` → `{ticket, folder}`: a folder of its own for one mail's files, by a ticket of
+  the phone daemon's files feature (`PUT /upload/<name>?ticket=…`, 30 minutes, silent on the PC)
 - `assist {chat, text, whole, speed, draft}` → `{text, model, default}` (whole mail) or
   `{greeting, thanks, closing, model, default}` (only greeting and closing); `summarize {chat,
   speed}` → `{text, model, default}`. The chat must be open. `speed: fast` takes the fastest
@@ -108,6 +115,39 @@ incoming mail; `Mail.qml` toasts only what the level lets through, and so does t
 - **Notifications**: every 15 minutes (WorkManager) and while the link is up: chats with new mail the
   level lets through, Mark read.
 
+## Attachments from the phone
+
+After `docs/mockups/messages-attachments.html` (`ui/Attach.kt`, `data/Attach.kt`,
+`data/Outbox.kt`).
+
+- **The clip** opens a sheet: Photos (the photo picker), Camera (a photo into the app's
+  `files/camera/`), Files (the document picker), NAS (browsed through `:lib:nas`, files tick)
+  and the newest photos of the phone to tick (`READ_MEDIA_IMAGES`, asked once; without it the
+  row is not there). Picker URIs are kept with a persistable read grant.
+- **Chips** above From: thumb or icon, name, size (" · NAS" for one of the NAS), ×. `MailPlan`:
+  a mail carries at most 18 MB of files (Gmail and Outlook take about 25 MB, the encoding adds
+  a third); the smallest go in first, what does not fit is outlined amber and goes as a NAS
+  link, with one line saying so. The mail daemon holds uploads from the phone to the same limit
+  (`PHONE_LIMIT`).
+- **Send** puts the mail into the app's outbox (`outbox.json`) and shows the bubble at once
+  with its pictures, files ("NAS link" for the big ones), a bar and "Sending · x of y MB"
+  (bytes the phone uploads). Then, in turn: big files to the NAS (`/Shared/Mail/<day>/<name>`,
+  resumable, a download link for 30 days: the public one when the NAS has public shares, else
+  the home one) and their links below the text; a big NAS file is only shared; the rest up to
+  the PC (`uploadTicket`, `CoreConnection.upload`); then `send` with `files` and `nas`. What is
+  done is kept per file, so another try goes on where the last one stopped (a different PC:
+  the uploads again). Files that go in the mail are copied into the app on Send. Every answer
+  of a chat goes this way now, with files or without; the new-mail screen still sends directly.
+- **Offline**: no PC, a link timeout or the NAS not reachable → "Waiting for a PC"; it goes when
+  a PC links (the app collects `core.pcs`) or from the 15-minute worker. Other failures say
+  "Not sent · …"; a tap: Try again, Don't send. A sent bubble stays until the chat shows the mail
+  (at most two minutes).
+- **Drafts**: the text stays the draft on every device as before; the picked files of an unsent
+  mail stay on this phone (prefs `picks`, per chat) – they are the phone's files, and pcore
+  carries no files.
+- On the PC the daemon deletes a mail's upload folder once it went, and folders older than a
+  week when it starts.
+
 ## Identities in the vault
 
 `scripts/sync/identities_vault.py`, run by the sync daemon (`--col identities`, plugin
@@ -120,18 +160,21 @@ copy. Changes from elsewhere come through `identities-in.json` ({seq, changes}),
 
 ## Tests
 
-- JVM (`:apps:messages:testDebugUnitTest`): `ThreadsTest` (days, times, chats by mailbox/folder,
+- JVM (`:apps:messages:testDebugUnitTest`): `AttachTest` (what goes in the mail and what as a
+  link, the line, links in the text, chips, sizes and progress, free names, the outbox entry
+  kept and restored, what waits and what fails), `ThreadsTest` (days, times, chats by mailbox/folder,
   folders, customer history, the snapshot), `TrackingTest` (DHL/DPD/Hermes/UPS/GLS, what is not a
   tracking number), `SnoozeTest`, `SyncTest` (ids like the adapters, records, notify levels, what
   tells, identities from the vault).
 - Python: `scripts/messages/test_messages.py` (importance, chats with folders and the archive, the
-  daemon's marks, aliases, the assistant's model choice), `scripts/sync/test_mail.py` (`mail` and
+  daemon's marks, aliases, the assistant's model choice, the phone's uploads: limit, cleared once sent, pruned after a
+  week), `scripts/sync/test_mail.py` (`mail` and
   `customers` against pcore in-process), `scripts/sync/test_identities_vault.py` (migration, both
   ways, removal).
 
 ## Open
 
-- Attaching a file on the phone (the daemon's send takes PC paths only).
+- Attachments in a new mail (the clip is in a chat's answer only).
 - Folders other than inbox, sent, archive are one "Other" (the daemon syncs those roles).
 - Search runs over what the phone has; the mailbox's own search is not asked.
 - Outlook aliases as From.

@@ -69,6 +69,42 @@ def demo():
 DEMO = demo()
 OUT = threading.Lock()
 
+# files the phone uploaded for a mail (core/phone/MessagesTopic.qml
+# `uploadTicket`), one folder per mail; gone once it is sent, or after a week
+OUTGOING = storage.CACHE / "outgoing"
+OUTGOING_LIFE = 7 * 24 * 3600
+# what the phone puts into one mail at most (the rest goes as NAS links):
+# Gmail and Outlook take about 25 MB, the encoding adds a third
+PHONE_LIMIT = 18 * 1024 * 1024
+
+
+def uploaded(path):
+    """The folder under OUTGOING a file the phone uploaded lies in, else None."""
+    try:
+        relative = Path(path).resolve().relative_to(OUTGOING.resolve())
+    except (OSError, ValueError):
+        return None
+    return OUTGOING / relative.parts[0] if len(relative.parts) > 1 else None
+
+
+def clear_outgoing(files):
+    """The phone's upload folders of a mail that went."""
+    for folder in {uploaded(path) for path in files} - {None}:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def prune_outgoing(now=None):
+    """Upload folders of mails that never went, after OUTGOING_LIFE."""
+    now = time.time() if now is None else now
+    if not OUTGOING.is_dir():
+        return
+    for folder in OUTGOING.iterdir():
+        try:
+            if now - folder.stat().st_mtime > OUTGOING_LIFE:
+                shutil.rmtree(folder, ignore_errors=True) if folder.is_dir() else folder.unlink()
+        except OSError:
+            pass
+
 
 def emit(event, **fields):
     line = json.dumps({"event": event, **fields}, ensure_ascii=False)
@@ -635,6 +671,9 @@ class Daemon:
         for path in [*(command.get("files") or []), *worker.provider.inline_images(command).values()]:
             if not os.path.isfile(path):
                 raise Failure(f"{os.path.basename(path)}: no such file")
+        phone = sum(os.path.getsize(path) for path in command.get("files") or [] if uploaded(path) is not None)
+        if phone > PHONE_LIMIT:
+            raise Failure("The files are too big for a mail")
 
     def preview(self, worker, command):
         """The mail as it would reach who it goes to: everything in it, the quoted mails below
@@ -665,6 +704,7 @@ class Daemon:
             emit("sent", req=request, ok=False, error=str(error))
             return
         emit("sent", req=request, ok=True)
+        clear_outgoing(command.get("files") or [])
         # the sent mail takes a moment to show up in the mailbox
         for delay in (0.1, 3, 9):
             worker.later(delay, self.after_send, worker)
@@ -723,6 +763,7 @@ class Daemon:
 
     def run(self):
         self.load()
+        prune_outgoing()
         threading.Thread(target=self.publisher, daemon=True).start()
         for account in self.config["accounts"]:
             self.start(account)

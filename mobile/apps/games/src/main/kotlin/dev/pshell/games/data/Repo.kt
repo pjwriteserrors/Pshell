@@ -188,6 +188,18 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 		return Launch.Started(answer["via"].str, answer["gamemode"].bool)
 	}
 
+	/** The game ended on its PC (the daemon's `games stop`, up to ~15 s); throws LinkError. */
+	suspend fun stop(game: Game): Stop.Report {
+		val pc = pcOf(game.pc)?.link?.id ?: throw LinkError("offline", "${game.pc} is not connected")
+		return Stop.Report.of(core.call(pc, "games", "stop", JsonObject(mapOf("id" to JsonPrimitive(game.id))), 60))
+	}
+
+	/** Sunshine on the PC started or stopped; whether it runs now. Throws LinkError. */
+	suspend fun sunshine(pcName: String, on: Boolean): Boolean {
+		val pc = pcOf(pcName)?.link?.id ?: throw LinkError("offline", "$pcName is not connected")
+		return core.call(pc, "games", "sunshine", JsonObject(mapOf("on" to JsonPrimitive(on))), 60)["running"].bool
+	}
+
 	suspend fun party(pc: Pc, action: String, args: Map<String, String> = emptyMap(), timeout: Int = 30): JsonElement? =
 		core.call(pc.link?.id ?: throw LinkError("offline", "${pc.name} is not connected"), "games", action, JsonObject(args.mapValues { JsonPrimitive(it.value) }), timeout)
 

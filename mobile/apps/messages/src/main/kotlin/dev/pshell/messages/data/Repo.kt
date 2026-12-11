@@ -79,6 +79,9 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** the open chat, while the app shows one */
 	val opened = MutableStateFlow("")
 
+	/** mails of the chats on their way, with their files, and the files picked for the next */
+	val outbox = Outbox(context, this)
+
 	init {
 		runCatching { Snapshot.of(parseJson(cacheFile.readText()))?.let { snapshot.value = it.copy(open = null) } }
 		seenAt.value = prefs.getLong("seen-at", 0L)

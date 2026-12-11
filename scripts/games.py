@@ -26,7 +26,9 @@
     scripts/games.py steam-pads           turns Steam's desktop layout off for every non-Steam
                                           game, so the controller reaches the game (Steam is
                                           restarted for it when it runs)
-    scripts/games.py running              the ids of the games that run right now
+    scripts/games.py running              the ids of the games that run right now, and since when
+    scripts/games.py stop <id>            ends a game that runs (games_stop.py): its windows closed,
+                                          after 10 s what is left of it terminated; its session kept
     scripts/games.py key [<key>]          the SteamGridDB API key, kept in the keyring
     scripts/games.py stats <id>           the landing page of a game: play time, the sessions
                                           of the last weeks, how long it takes to beat
@@ -1212,28 +1214,28 @@ def cmd_play(args):
 
 
 def cmd_running(_args):
+    import games_stop
     running = set()
+    since = {}
+    procs = games_stop.table()
     # Steam starts each game under its reaper: `reaper SteamLaunch AppId=<id> …`
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit():
-            continue
-        try:
-            with open(f"/proc/{pid}/cmdline", "rb") as file:
-                parts = file.read().split(b"\0")
-        except OSError:
-            continue
-        if len(parts) > 2 and parts[0].endswith(b"reaper") and b"SteamLaunch" in parts:
+    for pid, proc in procs.items():
+        parts = proc["parts"]
+        if len(parts) > 2 and parts[0].endswith("reaper") and "SteamLaunch" in parts:
             for part in parts:
-                if part.startswith(b"AppId="):
-                    appid = part[6:].decode()
-                    running.add(f"steam:{appid}")
-                    running.add(f"shortcut:{appid}")
+                if part.startswith("AppId="):
+                    appid = part[6:]
+                    for key in (f"steam:{appid}", f"shortcut:{appid}"):
+                        running.add(key)
+                        since[key] = min(since.get(key, proc["start"]), proc["start"])
     if RUNNING.is_dir():
         for marker in RUNNING.glob("*.json"):
             try:
                 entry = json.loads(marker.read_text())
                 os.kill(int(entry["pid"]), 0)
                 running.add(entry["id"])
+                if isinstance(entry.get("started"), (int, float)):
+                    since[entry["id"]] = entry["started"]
             except (OSError, ValueError, KeyError):
                 marker.unlink(missing_ok=True)
     # a custom game in Steam runs as its shortcut
@@ -1246,7 +1248,43 @@ def cmd_running(_args):
             own = exes.get(os.path.realpath(shortcut["exe"])) if shortcut["exe"] else None
             if own and f"shortcut:{shortcut['appid']}" in running:
                 running.add(own)
-    out({"running": sorted(running)})
+                since.setdefault(own, since.get(f"shortcut:{shortcut['appid']}", 0))
+    out({"running": sorted(running), "since": {key: int(since[key]) for key in sorted(since) if key in running}})
+
+
+def markers():
+    found = []
+    if RUNNING.is_dir():
+        for marker in RUNNING.glob("*.json"):
+            try:
+                found.append(json.loads(marker.read_text()))
+            except (OSError, ValueError):
+                continue
+    return found
+
+
+def cmd_stop(args):
+    """Ends a game that runs: {running, since, closed, ended, terminated, killed, left, kept}."""
+    import games_stop
+    if not args or not args[0]:
+        fail("Which game?")
+    game_id = args[0]
+    steam_appid = ""
+    if not game_id.startswith(("steam:", "shortcut:")):
+        game = next((game for game in collect()["games"] if game["id"] == game_id), None)
+        steam_appid = (game or {}).get("steamAppid") or ""
+    appids = games_stop.appids_of(game_id, steam_appid)
+    found = markers()
+    watched = any(entry.get("id") == game_id for entry in found)
+    report = games_stop.stop(game_id, appids, found)
+    report["kept"] = False
+    # the watcher keeps its own session; one of Steam's is kept here (the
+    # shell keeps it too when it saw it, the two are one session)
+    if report["running"] and not watched and report["since"]:
+        report["kept"] = keep_session(game_id, report["since"], int(time.time()))
+        if report["kept"]:
+            export_later()
+    out(report)
 
 
 # ── a game's landing page ──────────────────────────────────────────────────
@@ -1853,7 +1891,7 @@ def cmd_key(args):
 
 COMMANDS = {
     "list": cmd_list, "art": cmd_art, "search": cmd_search, "guess": cmd_guess, "add": cmd_add, "update": cmd_update,
-    "remove": cmd_remove, "launch": cmd_launch, "_play": cmd_play, "running": cmd_running, "steam-add": cmd_steam_add,
+    "remove": cmd_remove, "launch": cmd_launch, "_play": cmd_play, "running": cmd_running, "stop": cmd_stop, "steam-add": cmd_steam_add,
     "steam-pads": cmd_steam_pads, "key": cmd_key, "stats": cmd_stats, "brief": cmd_brief, "session": cmd_session, "goal": cmd_goal,
     "genres": cmd_genres, "shelves": cmd_shelves, "tool": cmd_tool, "protondb": cmd_protondb,
     "tiers": cmd_tiers, "protondb-update": cmd_protondb_update, "owned": cmd_owned,

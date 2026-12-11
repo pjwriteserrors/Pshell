@@ -9,7 +9,10 @@ import qs.core.services
 // Bodies travel as plain text; an attachment is fetched on request and sent
 // as a file (`attachment`) or offered as a blob (`attachmentFile`). The mail
 // assistant writes, frames and summarizes for the phone (`assist`,
-// `summarize`) with the shared AI default or the fastest local model.
+// `summarize`) with the shared AI default or the fastest local model. Files
+// of a mail written on the phone come up through the phone daemon's upload
+// into a ticketed folder (`uploadTicket`) or are NAS paths attached from the
+// mount; big ones the phone put on the NAS itself and sends as a link.
 Topic {
 	id: topic
 
@@ -142,7 +145,30 @@ Topic {
 	}
 
 	function markup(text) {
-		return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+		return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+			.replace(/https?:\/\/[^\s<]+/g, url => `<a href="${url}">${url}</a>`).replace(/\n/g, "<br>");
+	}
+
+	// where the phone's uploads for mails go (the mail daemon clears them once sent)
+	readonly property string outgoing: `${Paths.cache}/messages/outgoing`
+
+	// the files of a mail from the phone as paths of this PC: uploads only from
+	// the outgoing folder, NAS paths through the mount
+	function attached(files, nas) {
+		const out = [];
+		for (const raw of (Array.isArray(files) ? files : [])) {
+			const path = String(raw);
+			if (!path.startsWith(topic.outgoing + "/") || path.includes("/../")) throw new Error("Not an upload of the phone");
+			out.push(path);
+		}
+		for (const raw of (Array.isArray(nas) ? nas : [])) {
+			const path = String(raw);
+			if (!path.startsWith("/") || path.split("/").includes("..")) throw new Error("Not a NAS path");
+			const here = Nas.localPath(path);
+			if (here === "") throw new Error("The NAS is not mounted on the PC");
+			out.push(here);
+		}
+		return out;
 	}
 
 	function addresses(value) {
@@ -247,10 +273,22 @@ Topic {
 		case "older":
 			Mail.older();
 			return {};
-		// a mail written on the phone: plain text, sent after the same grace as on the PC
+		// a folder of this PC the phone uploads a mail's files into (the phone
+		// daemon's ticketed PUT /upload); `send` takes them from there
+		case "uploadTicket": {
+			const folder = `${topic.outgoing}/${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+			Phone.call("files", "ticket", { folder: folder }, (data, error) => {
+				if (error || !data?.ticket) return done.fail(error?.code || "failed", error?.message || "No upload ticket");
+				done({ ticket: String(data.ticket), folder: folder });
+			});
+			return topic.link.later;
+		}
+		// a mail written on the phone: plain text, sent after the same grace as on the PC;
+		// `files` were uploaded by the phone (uploadTicket), `nas` are NAS paths attached from the mount
 		case "send": {
 			const text = String(args.text || "").trim();
-			if (text === "") throw new Error("Nothing to send");
+			const files = topic.attached(args.files, args.nas);
+			if (text === "" && files.length === 0) throw new Error("Nothing to send");
 			const mode = String(args.mode || "new");
 			const key = String(args.key || "new");
 			const chat = Mail.chats.find(entry => entry.id === key);
@@ -269,7 +307,7 @@ Topic {
 				subject: String(args.subject || ""),
 				text: text,
 				html: topic.markup(text),
-				files: []
+				files: files
 			};
 			return { id: Mail.post(key, draft, draft.html, text.split("\n")[0].slice(0, 120)) };
 		}

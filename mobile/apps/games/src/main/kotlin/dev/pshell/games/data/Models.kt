@@ -151,7 +151,12 @@ data class Library(val pcs: List<GamePc>, val games: List<Game>) {
 }
 
 /** The PC's live look (link topic `games`): what runs, the party, the lobby. */
-data class Live(val running: Set<String>, val party: Party?, val partydeck: Boolean, val lobby: Lobby?) {
+data class Live(
+	val running: Set<String>, val party: Party?, val partydeck: Boolean, val lobby: Lobby?,
+	/** when each running game started (seconds), 0 when not said */
+	val since: Map<String, Long> = emptyMap(),
+	val sunshine: Boolean = false,
+) {
 	data class Party(val id: String, val name: String)
 
 	companion object {
@@ -160,7 +165,8 @@ data class Live(val running: Set<String>, val party: Party?, val partydeck: Bool
 		fun of(json: JsonElement?): Live {
 			if (json !is JsonObject) return Empty
 			val party = json["party"].takeIf { it is JsonObject }?.let { Party(it["id"].str, it["name"].str) }
-			return Live(json["running"].list.map { it.str }.toSet(), party, json["partydeck"].bool, Lobby.of(json["lobby"]))
+			val since = (json["since"] as? JsonObject)?.mapValues { it.value.long }?.filterValues { it > 0 }.orEmpty()
+			return Live(json["running"].list.map { it.str }.toSet(), party, json["partydeck"].bool, Lobby.of(json["lobby"]), since, json["sunshine"].bool)
 		}
 	}
 }

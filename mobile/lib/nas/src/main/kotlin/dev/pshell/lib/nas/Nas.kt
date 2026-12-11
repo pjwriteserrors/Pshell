@@ -170,17 +170,26 @@ class Nas(context: Context, private val core: CoreConnection) {
 	}
 
 	/** A local file to [path] on the NAS (resumable: a 409 says where the NAS is). */
-	suspend fun upload(file: File, path: String, conflict: String = "overwrite") {
+	suspend fun upload(file: File, path: String, conflict: String = "overwrite") =
+		upload({ file.inputStream() }, file.length(), file.lastModified(), path, conflict)
+
+	/**
+	 * What [open] reads ([size] bytes, e.g. a content URI's stream) to [path]
+	 * on the NAS, resumable; [progress] hears the bytes the NAS has.
+	 */
+	suspend fun upload(
+		open: () -> java.io.InputStream, size: Long, modified: Long, path: String, conflict: String = "overwrite", progress: (Long) -> Unit = {},
+	) {
 		mkdirs(path.substringBeforeLast('/'))
-		val size = file.length()
-		val start = send("POST", "/api/upload", mapOf("path" to path, "size" to size, "mtime" to file.lastModified() / 1000.0, "conflict" to conflict))
+		val start = send("POST", "/api/upload", mapOf("path" to path, "size" to size, "mtime" to modified / 1000.0, "conflict" to conflict))
 		val id = start["id"].str
 		if (id.isEmpty()) throw IOException("The NAS started no upload")
 		var offset = start["offset"].long
+		progress(offset)
 		val buffer = ByteArray(CHUNK)
 		while (offset < size) {
 			val read = runInterruptible(Dispatchers.IO) {
-				file.inputStream().use { input ->
+				open().use { input ->
 					input.skip(offset)
 					var total = 0
 					while (total < buffer.size) {
@@ -204,8 +213,15 @@ class Nas(context: Context, private val core: CoreConnection) {
 					}
 				}
 			}
+			progress(offset)
 		}
 		send("POST", "/api/upload/$id/done", emptyMap())
+	}
+
+	/** A download link for [paths] (`POST /api/shares`), [hours] long (0: for ever): the public one when the NAS has public shares, else the home one. */
+	suspend fun share(paths: List<String>, hours: Int, note: String = ""): String {
+		val answer = send("POST", "/api/shares", mapOf("paths" to paths, "kind" to "download", "expires" to hours, "note" to note))
+		return answer["url_public"].str.ifEmpty { answer["url"].str }.ifEmpty { throw IOException("The NAS made no link") }
 	}
 
 	/** A NAS file (or any http://nas.pshell/… URL, e.g. a thumb) to a local one, through a temporary file beside it. */
@@ -238,6 +254,7 @@ class Nas(context: Context, private val core: CoreConnection) {
 			is Number -> JsonPrimitive(value)
 			is Boolean -> JsonPrimitive(value)
 			is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to json(v) })
+			is List<*> -> kotlinx.serialization.json.JsonArray(value.map { json(it) })
 			else -> JsonPrimitive(value.toString())
 		}
 	}

@@ -100,5 +100,15 @@ Vorher (in dieser Reihenfolge):
 - [ ] „Recent“: die drei neuesten Chats; antippen öffnet den Chat
 - [ ] Farben folgen dem Wallpaper
 
+## 12b. Anhänge vom Handy (an eine eigene Adresse senden, nie an Fremde)
+- [ ] Büroklammer → Sheet: Photos, Camera, Files, NAS, darunter die letzten Fotos; Haken an/aus ändert die Chips
+- [ ] Chips: Vorschau, Name, Größe, × nimmt ihn weg; NAS-Datei mit „· NAS“
+- [ ] Datei > 18 MB: Chip amber umrandet, Zeile „<Name> goes as a NAS link (too big for mail)“
+- [ ] Senden: Blase sofort, „Sending · x of y MB“ mit Balken; Mail kommt mit Anhängen und dem NAS-Link an (Link öffnet die Download-Seite)
+- [ ] NAS-Datei klein: kommt als Anhang (PC hängt sie aus `~/NAS` an); NAS nicht gemountet → „Not sent · The NAS is not mounted on the PC“, Try again
+- [ ] PC aus beim Senden: „Waiting for a PC“; PC an → geht von selbst
+- [ ] App schließen und wieder öffnen: gewählte Anhänge eines Chats sind noch da (nur auf diesem Handy)
+- [ ] Am PC ist `~/.cache/pshell/messages/outgoing/` nach dem Senden leer
+
 ## 13. Danach
 - [ ] `~/.config/niri` unverändert, keine Fehler in `~/.cache/pshell/sync.log` zu `mail`, `customers`, `identities`

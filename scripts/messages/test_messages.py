@@ -422,6 +422,71 @@ class AppParts(unittest.TestCase):
         self.assertEqual(assist.choose({"speed": "good"}, "write")["model"], "qwen3:1.7b")
 
 
+class PhoneFiles(unittest.TestCase):
+    """Files the phone uploaded for a mail (MessagesTopic.qml `uploadTicket`)."""
+
+    def setUp(self):
+        self.store = storage.Store(Path(WORK) / f"{self.id()}.db")
+        self.addCleanup(self.store.db.close)
+        self.demo = Demo({"id": "demo", "kind": "demo", "address": "me@example.org"}, self.store, emit)
+        self.demo.connect()
+        self.worker = type("Worker", (), {"account": {"id": "demo"}, "provider": self.demo, "later": lambda *_args: None})()
+        self.owner = service.Daemon.__new__(service.Daemon)
+        self.folder = service.OUTGOING / self.id().rsplit(".", 1)[-1]
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.folder, ignore_errors=True))
+
+    def file(self, name, size):
+        path = self.folder / name
+        path.write_bytes(b"x" * size)
+        return str(path)
+
+    def sent(self, files):
+        told = []
+        original = service.emit
+        service.emit = lambda kind, **fields: told.append((kind, fields))
+        try:
+            self.owner.send(self.worker, {"mode": "replyAll", "reply": "demo-4", "to": ["tom@studio.example"], "text": "Here", "files": files, "req": 7})
+        finally:
+            service.emit = original
+        return told[-1][1]
+
+    def test_uploads_are_found_by_their_folder(self):
+        path = self.file("a.pdf", 10)
+        self.assertEqual(service.uploaded(path), self.folder)
+        self.assertIsNone(service.uploaded("/tmp/a.pdf"))
+        self.assertIsNone(service.uploaded(str(service.OUTGOING / "loose.pdf")))
+        self.assertIsNone(service.uploaded(str(self.folder / ".." / ".." / "x.pdf")))
+
+    def test_sent_mail_clears_its_folder(self):
+        answer = self.sent([self.file("a.pdf", 10), self.file("b.jpg", 20)])
+        self.assertTrue(answer["ok"])
+        self.assertFalse(self.folder.exists())
+
+    def test_too_big_from_the_phone_is_not_sent(self):
+        answer = self.sent([self.file("a.mp4", service.PHONE_LIMIT + 1)])
+        self.assertFalse(answer["ok"])
+        self.assertIn("too big", answer["error"])
+        # kept for another try
+        self.assertTrue(self.folder.exists())
+
+    def test_files_of_the_pc_are_not_held_to_the_phones_limit(self):
+        other = Path(WORK) / "big-of-the-pc.bin"
+        other.write_bytes(b"x" * (service.PHONE_LIMIT + 1))
+        service.Daemon.check_files(self.worker, {"files": [str(other)]})
+
+    def test_old_folders_are_pruned(self):
+        self.file("a.pdf", 10)
+        fresh = service.OUTGOING / "fresh"
+        fresh.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: __import__("shutil").rmtree(fresh, ignore_errors=True))
+        old = __import__("time").time() - service.OUTGOING_LIFE - 60
+        os.utime(self.folder, (old, old))
+        service.prune_outgoing()
+        self.assertFalse(self.folder.exists())
+        self.assertTrue(fresh.exists())
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

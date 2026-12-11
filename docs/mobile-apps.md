@@ -624,8 +624,20 @@ oder nur Anrede/Schluss, Zusammenfassen, Fast (kleinstes Ollama-Modell) / Good
 `identities`, einmalige Migration und Abgleich `identities_vault.py` im
 Sync-Daemon, netcore darf `dev.pshell.messages` → `identities`), Codes und
 „neu“ über den PC. Sendungsnummern → `POST /api/watches` → Kalender-App.
-Offen: Anhang vom Handy senden, eigene Ordner außer Posteingang/Gesendet/Archiv,
-Outlook-Aliasse als Absender.
+Anhänge vom Handy (2026-12-11, Entwurf `docs/mockups/messages-attachments.html`):
+Büroklammer → Sheet mit Fotos, Kamera, Dateien, NAS und den letzten Fotos zum
+Anhaken; Chips mit Vorschau/Name/Größe/×; über 18 MB Mail-Anteil (Gmail/Outlook
+nehmen ~25 MB inkl. Kodierung) geht der Rest als NAS-Link (Handy lädt nach
+`/Shared/Mail/<Tag>/` hoch, `POST /api/shares`, 30 Tage). Nach Senden sofort die
+Blase mit „Sending · x of y MB“; die Dateien gehen über die Upload-Strecke der
+Basis-App (`uploadTicket` → Ticket des files-Features → `PUT /upload`) auf den
+PC, NAS-Dateien hängt der PC aus seinem Mount `~/NAS` an. Ohne PC wartet die
+Mail im Ausgang der App (`outbox.json`) und geht, sobald ein PC da ist
+(auch aus dem 15-Minuten-Worker). Gewählte, noch nicht gesendete Anhänge
+bleiben auf dem Handy (der Text-Entwurf weiter auf allen Geräten). Bleibt in
+der Nachrichten-App: Anhänge gehören zur Mail, keine eigene App.
+Offen: eigene Ordner außer Posteingang/Gesendet/Archiv, Outlook-Aliasse als
+Absender, Anhänge in neuen Mails (nur im Chat).
 
 ### 9. Arbeit
 
@@ -1326,8 +1338,8 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   deployt.
 - **Dateien**: eigene Downloads des Handys, Tags ohne PC, NAS-Status,
   Video-Streaming statt ganz laden.
-- **Nachrichten**: Anhang vom Handy senden, eigene Ordner außer
-  Posteingang/Gesendet/Archiv, Outlook-Aliasse als Absender.
+- **Nachrichten**: eigene Ordner außer Posteingang/Gesendet/Archiv,
+  Outlook-Aliasse als Absender. (Anhang vom Handy senden erledigt 2026-12-11.)
 - **Arbeit**: KI-Kategorie ohne PC. (Push für wartende Agenten erledigt 2026-12-11: Daemon
   `features/agents.py` → Event `agents.waiting`/`resolved` → Basis-App `EventsToApps` →
   Broadcast `dev.pshell.work.AGENT` → Work-Benachrichtigung; Regeln wie PC-Benachrichtigungen.)

@@ -100,7 +100,7 @@ class ReadReceiver : BroadcastReceiver() {
 	}
 }
 
-/** Every 15 minutes: pcore's records, the PC's mail, notifications and widgets. */
+/** Every 15 minutes: pcore's records, the PC's mail, what waits in the outbox, notifications and widgets. */
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 	override suspend fun doWork(): Result {
 		val app = applicationContext as App
@@ -110,6 +110,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 		withTimeoutOrNull(6_000) { app.core.pcs.first { app.repo.pc(it) != null } }
 		val pc = app.repo.pc()
 		if (pc != null) withTimeoutOrNull(15_000) { app.core.topic(pc.id, "messages").first { it != null } }?.let(app.repo::take)
+		// mails written while no PC was on
+		if (pc != null) withTimeoutOrNull(5 * 60_000) { app.repo.outbox.drain() }
 		Alerts.check(app, post = !app.inFront)
 		Widgets.update(app)
 		return Result.success()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,13 +50,20 @@ import dev.pshell.messages.data.Chat
 import dev.pshell.messages.data.Draft
 import dev.pshell.messages.data.Line
 import dev.pshell.messages.data.Mail
+import dev.pshell.messages.data.MailPlan
+import dev.pshell.messages.data.Picks
+import dev.pshell.messages.data.Sending
 import dev.pshell.messages.data.Threads
 import dev.pshell.messages.data.Tracking
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Mockup screen 2: a chat, its parcels, the assistant's chips, From and the answer. */
+/**
+ * Mockup screen 2: a chat, its parcels, the assistant's chips, From and the
+ * answer; the clip, the chips and the bubble on its way after
+ * docs/mockups/messages-attachments.html.
+ */
 @Composable
 fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 	val repo = app.repo
@@ -63,6 +71,9 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 	val threads by repo.threads.collectAsState()
 	val drafts by repo.drafts.collectAsState()
 	val customers by repo.customers.collectAsState()
+	val allPicks by repo.outbox.picks.collectAsState()
+	val outgoing by repo.outbox.entries.collectAsState()
+	val moving by repo.outbox.progress.collectAsState()
 	val scope = rememberCoroutineScope()
 	DisposableEffect(id) {
 		repo.open(id)
@@ -77,8 +88,17 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 	val parcels = remember(mails) { mails.flatMap { Tracking.find(it.text, "${it.from.shown} ${it.from.email} ${it.subject} ${chat?.subject.orEmpty()}") }.distinctBy { it.number } }
 	val customer = chat?.let { customerOf(it, customers) }
 	val title = customer?.name ?: chat?.title ?: mails.lastOrNull { !it.mine }?.from?.shown ?: ""
+	// mails of this chat on their way; a sent one until the mailbox shows it
+	val sending = outgoing.filter { entry ->
+		entry.key == id && !(entry.state == Sending.SENT && mails.any { it.mine && it.date * 1000 >= entry.at - 60_000 })
+	}
+	val picks = allPicks[id].orEmpty()
+	val split = MailPlan.split(picks)
+	var attaching by remember { mutableStateOf(false) }
 	val list = rememberLazyListState()
-	LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem((lines.size + parcels.size - 1).coerceAtLeast(0)) }
+	LaunchedEffect(lines.size, sending.size) {
+		if (lines.isNotEmpty() || sending.isNotEmpty()) list.scrollToItem((lines.size + sending.size + parcels.size - 1).coerceAtLeast(0))
+	}
 
 	// the answer: kept on every device as a draft
 	var text by remember(id) { mutableStateOf(drafts[id]?.text.orEmpty()) }
@@ -141,6 +161,9 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 					}
 				}
 			}
+			items(sending, key = { it.id }) { entry ->
+				SendingBubble(entry, moving[entry.id], { repo.outbox.retry(entry.id) }, { repo.outbox.remove(entry.id) })
+			}
 			items(parcels.size) { index ->
 				val parcel = parcels[index]
 				Row(
@@ -161,6 +184,10 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 				Pill("Draft reply", "creation") { nav.push(Page.Assist(id, false)) }
 				Pill("Summarize", "text_short") { nav.push(Page.Assist(id, true)) }
 			}
+			if (picks.isNotEmpty()) AttachChips(picks, split.linked, MailPlan.linkLine(split.linked)) { pick ->
+				repo.outbox.setPicks(id, Picks.remove(picks, pick.id))
+				repo.outbox.discard(pick)
+			}
 			if (account != null) Box {
 				Row(Modifier.padding(start = 8.dp, bottom = 6.dp).clip(CircleShape).clickable(enabled = account.from.size > 1) { fromMenu = true },
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -172,9 +199,12 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 				}
 			}
 			Row(
-				Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+				Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
+				Box(Modifier.size(36.dp).clip(CircleShape).clickable { attaching = true }, contentAlignment = Alignment.Center) {
+					Glyph("paperclip", 19f, Theme.colors.muted)
+				}
 				Box(Modifier.weight(1f).heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
 					if (text.isEmpty()) Text("Reply", color = Theme.colors.faint, style = Theme.text(14f))
 					BasicTextField(text, {
@@ -182,20 +212,21 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 						repo.keepDraft(Draft(id, account?.id.orEmpty(), emptyList(), "", it, 0))
 					}, Modifier.fillMaxWidth(), textStyle = Theme.text(14f).copy(color = Theme.colors.fg), cursorBrush = SolidColor(Theme.colors.primary), maxLines = 8)
 				}
-				Box(Modifier.size(36.dp).clip(CircleShape).background(Theme.colors.primary).clickable(enabled = text.isNotBlank() && account != null) {
+				Box(Modifier.size(36.dp).clip(CircleShape).background(Theme.colors.primary).clickable(enabled = (text.isNotBlank() || picks.isNotEmpty()) && account != null) {
 					val to = replyTo(chat, mails, account?.from.orEmpty())
+					if (to.isEmpty()) return@clickable repo.say("Nobody to send it to")
 					val reply = mails.lastOrNull { !it.mine }?.id ?: mails.lastOrNull()?.id
 					val sent = text
-					scope.launch {
-						if (repo.send(id, account!!.id, from, to, "", sent, reply)) {
-							text = ""
-							repo.say("Sending")
-						}
-					}
+					val files = picks
+					text = ""
+					repo.dropDraft(id)
+					// the bubble shows at once; the outbox uploads and sends when a PC is there
+					scope.launch { repo.outbox.add(id, account!!.id, from, to, "", sent, reply.orEmpty(), files) }
 				}, contentAlignment = Alignment.Center) { Glyph("send", 19f, Theme.colors.onPrimary) }
 			}
 		}
 	}
+	if (attaching) AttachSheet(app, picks, { repo.outbox.setPicks(id, it) }, { attaching = false })
 	if (naming && chat != null) {
 		var name by remember { mutableStateOf(chat.people.firstOrNull()?.email?.substringAfter('@')?.substringBefore('.')?.replaceFirstChar { it.uppercase() }.orEmpty()) }
 		Ask("Customer", "Add", {

@@ -64,6 +64,9 @@ class Nav {
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Play?>(null)
 
+	/** the game whose stop sheet is open */
+	var stop by mutableStateOf<String?>(null)
+
 	/** a game to play here as soon as its page is up (the widget's play) */
 	var play by mutableStateOf<String?>(null)
 
@@ -79,6 +82,7 @@ class Nav {
 		this.tab = tab
 		pages.clear()
 		sheet = null
+		stop = null
 	}
 }
 
@@ -118,8 +122,8 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		repo.message.value = null
 		snackbar.showSnackbar(text)
 	}
-	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Library) { nav.go(TabId.Library) }
+	BackHandler(nav.sheet == null && nav.stop == null && nav.pages.isNotEmpty()) { nav.pop() }
+	BackHandler(nav.sheet == null && nav.stop == null && nav.pages.isEmpty() && nav.tab != TabId.Library) { nav.go(TabId.Library) }
 	val page = nav.pages.lastOrNull()
 	Column(Modifier.fillMaxSize()) {
 		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
@@ -142,4 +146,5 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		else Box(Modifier.navigationBarsPadding())
 	}
 	nav.sheet?.let { play -> PlaySheet(app, shell, play) { nav.sheet = null } }
+	nav.stop?.let { key -> StopSheet(app, key) { nav.stop = null } }
 }
