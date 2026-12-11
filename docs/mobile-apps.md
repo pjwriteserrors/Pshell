@@ -1320,7 +1320,7 @@ heißt Health, nicht Watch), Vorbild OpenGym und ähnliche Apps.
   ist; Spotify in Musik und eigenes Smart Shuffle (Randnotiz, Schritt 11).
 - **Rhymes**: Wellenform vom PC statt am Handy, Tempo/Tonart am Handy finden,
   Versions-Diff (Studio bleibt am Desktop).
-- **NAS**: „Jetzt sichern“ (`nas backup` im Phone-Daemon), Intro-Marken,
+- **NAS**: Intro-Marken,
   Bewertungen/Bearbeiten/Upscale für Bilder, Upload-Links aus der App, Karte
   für Orte, PC wecken, Musik, Web-Teil; `pdf`-Task `sign` noch nicht
   deployt.

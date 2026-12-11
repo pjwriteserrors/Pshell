@@ -93,8 +93,6 @@ Files app too.
 - `pdf` task, op `sign`: `image_path` (a NAS path) is fetched as the signature.
 
 ## Open
-- Phone daemon: `nas backup` (start `nas.py call backupnow` on that PC) – the app's Now calls it, until
-  then it answers `unknown-action`.
 - Backups in the storage bar (restic repositories are outside the indexed tree); per-device backup
   details (sets, game saves, folder sync pairs).
 - Intro markers on the NAS (the shell finds intros on the PC only); subtitles by Whisper from the phone
