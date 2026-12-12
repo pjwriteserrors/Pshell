@@ -694,6 +694,8 @@ class Job:
         self.last_refusal = 0.0
         self.fd = None
         self.first = None  # (response, connection) the probe left open
+        self.file_checked = 0
+        self.dropped = ""  # where the part went when it was trashed meanwhile
         self.last_tick = time.time()
         # ── picking: every connection's line {addr, opened, first, bytes, samples [(time, bytes)]} ──
         self.lines = {}
@@ -1877,6 +1879,36 @@ class Job:
             self.pick_step(now)
             self.try_more(now)
         self.grow()
+        self.check_file(now)
+
+    def check_file(self, now):
+        """The part moved or deleted under us (its folder trashed, say): the
+        writes would go on into wherever it went, so stop instead."""
+        if now - self.file_checked < 5:
+            return
+        self.file_checked = now
+        with self.lock:
+            fd = self.fd
+            if fd is None or self.state != "running":
+                return
+            try:
+                held = os.fstat(fd)
+            except OSError:
+                return
+            try:
+                named = os.stat(self.temp)
+                if (named.st_dev, named.st_ino) == (held.st_dev, held.st_ino):
+                    return
+            except OSError:
+                pass
+            try:
+                now_at = os.readlink(f"/proc/self/fd/{fd}")
+            except OSError:
+                now_at = ""
+            if "/.Trash" in now_at or "/Trash/" in now_at or held.st_nlink == 0:
+                self.dropped = now_at if held.st_nlink else ""
+        # the workers see the state and leave; the last one closes the file
+        self.daemon.fail(self, "The file was moved or deleted")
 
     def try_more(self, now):
         """A server that said no once may allow more than were there then."""
@@ -1910,6 +1942,9 @@ class Job:
             self.encoding = ""
             # a server that refused more connections is asked with as many as it took
             self.limit = self.wanted if self.refusals == 0 else max(1, self.limit)
+            if self.fd is None and self.received() > 0 and not os.path.exists(self.temp):
+                # the part is gone: from the start, not into a new empty file
+                self.plan()
             self.owners = [-1] * len(self.segments)
             self.last_tick = time.time()
         self.start()
@@ -2142,6 +2177,13 @@ class Daemon:
                     self.fail(job, "No connection could be made")
         else:
             job.close_file()
+            if job.dropped:
+                # its folder went to the trash meanwhile: the part is no use there
+                try:
+                    os.unlink(job.dropped)
+                except OSError:
+                    pass
+                job.dropped = ""
             self.dirty = True
 
     def remember(self, job):
@@ -2224,12 +2266,21 @@ class Daemon:
         deadline = time.time() + 3
         while job.workers and time.time() < deadline:
             time.sleep(0.05)
-        job.close_file()
-        if files:
+        moved = job.dropped
+        if files and job.fd is not None:
             try:
-                os.unlink(job.temp)
+                now_at = os.readlink(f"/proc/self/fd/{job.fd}")
+                if "/.Trash" in now_at or "/Trash/" in now_at:
+                    moved = now_at
             except OSError:
                 pass
+        job.close_file()
+        if files:
+            for path in {job.temp, moved} - {""}:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
         with self.lock:
             self.jobs.pop(job.id, None)
         self.save()

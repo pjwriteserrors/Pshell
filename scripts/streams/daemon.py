@@ -302,7 +302,13 @@ class Daemon(extras.Extras):
         while not self.stop:
             self.phone_dirty.wait(5)
             wait = (phone.SOON if self.phone_soon else phone.EVERY) / FAST
-            if not self.phone_dirty.is_set() or time.time() - last < wait:
+            if not self.phone_dirty.is_set():
+                continue
+            left = wait - (time.time() - last)
+            if left > 0:
+                # the event stays set until the export, so wait() would
+                # return at once: sleep out the rest instead of spinning
+                time.sleep(min(left, 5))
                 continue
             self.phone_dirty.clear()
             self.phone_soon = 0
