@@ -109,6 +109,9 @@ BLUETOOTH_DELAY = 190
 # pieces of sound fetched before the player asks: the sound is the player's
 # clock, one piece that comes late stops the picture as well
 SOUND_AHEAD = 3
+# HLS picture pieces (MPEG-TS, a few MB): asked again after this many seconds
+PICTURE_AHEAD = 3
+PICTURE_PATIENCE = 3
 # DASH pieces fetched before the player asks: a 4K one is about 20 MB, fetched
 # in parts side by side, YouTube gives one request only so much speed
 DASH_AHEAD = {"v": 5, "a": 4}
@@ -377,7 +380,7 @@ class Daemon(extras.Extras):
             self.dirty.clear()
             try:
                 state = self.state()
-                text = json.dumps(state, sort_keys=True)
+                text = self.state_key(state)
                 if text != self.last_state:
                     self.last_state = text
                     self.tell("state", state=state)
@@ -390,6 +393,18 @@ class Daemon(extras.Extras):
             except Exception as error:  # noqa: BLE001 – one bad row must not silence the rest
                 print("state:", repr(error), file=sys.stderr, flush=True)
             time.sleep(0.15)
+
+    @staticmethod
+    def state_key(state):
+        """The state without what moves on its own: where the video plays (the
+        "playing" event carries it), when a channel was last read, the day a
+        series will be done. A state that differs only there is not sent: the
+        shell redraws every list it is sent, which stops its picture."""
+        return json.dumps({
+            **state, "playing": None,
+            "sources": [{**source, "checked": 0, "fine": 0} for source in state["sources"]],
+            "series": [{**series, "forecast": 0} for series in state["series"]],
+        }, sort_keys=True)
 
     def state(self):
         self.store.set_meta("live", {key: {"at": time.time(), "stream": value} for key, value in self.live.items()})
@@ -1501,7 +1516,10 @@ class Daemon(extras.Extras):
                 self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
-                self.wfile.write(data)
+                try:
+                    self.wfile.write(data)
+                except OSError:
+                    pass  # the player went on to another piece (a seek)
 
             def dash(self):
                 try:
@@ -1545,6 +1563,8 @@ class Daemon(extras.Extras):
         everything late, and the player knows nothing of that. The next pieces
         are fetched while one plays, so a slow answer from YouTube is no gap."""
         token, _, name = path.partition("/")
+        # the picture of an HLS video comes the same way: <token>-v
+        picture = token.removesuffix(".m3u8").endswith("-v")
         if not name:
             token = token.removesuffix(".m3u8")
             with self.sound_lock:
@@ -1555,21 +1575,25 @@ class Daemon(extras.Extras):
 
                 def address_of(piece):
                     number = pieces.setdefault(piece, len(pieces))
-                    return f"/sound/{token}/{number}.aac"
-                text = net.local_playlist(self.sound_fetch_bytes(url, f"sound list {token[:6]}").decode(), url, address_of)
+                    return f"/sound/{token}/{number}.{'ts' if picture else 'aac'}"
+                text = net.local_playlist(self.sound_fetch_bytes(url, f"{'picture' if picture else 'sound'} list {token[:6]}").decode(), url, address_of)
                 with self.sound_lock:
                     self.sound_texts[token] = text
             return text.encode(), "application/vnd.apple.mpegurl"
-        number = int(name.removesuffix(".aac"))
+        number = int(name.split(".")[0])
         data = self.sound_get(token, number)
-        for ahead in range(number + 1, number + 1 + SOUND_AHEAD):
+        for ahead in range(number + 1, number + 1 + (PICTURE_AHEAD if picture else SOUND_AHEAD)):
             threading.Thread(target=self.sound_get, args=(token, ahead, True), daemon=True).start()
+        if picture:
+            return data, "video/mp2t"
         return net.shift_sound(data, self.sound_lead()["ms"]), "audio/aac"
 
     def sound_get(self, token, number, ahead=False):
         """One piece of sound, from what was fetched ahead or fetched now; asked
         twice at once, it is fetched once."""
         key = (token, number)
+        picture = token.endswith("-v")
+        kind, patience = ("picture", PICTURE_PATIENCE) if picture else ("sound", None)
         with self.sound_lock:
             if key in self.sound_cache:
                 return self.sound_cache[key]
@@ -1590,13 +1614,14 @@ class Daemon(extras.Extras):
                 if key in self.sound_cache:
                     return self.sound_cache[key]
             url = next(url for url, index in self.sound_pieces[token].items() if index == number)
-            return self.sound_fetch_bytes(url, f"sound {number}")
+            return self.sound_fetch_bytes(url, f"{kind} {number}", patience=patience)
         try:
-            data = self.sound_fetch_bytes(url, f"sound {number}{' ahead' if ahead else ''}")
+            data = self.sound_fetch_bytes(url, f"{kind} {number}{' ahead' if ahead else ''}", patience=patience)
             with self.sound_lock:
                 self.sound_cache[key] = data
-                # what was played goes; a picture in picture may play beside it
-                for other in [other for other in self.sound_cache if other[0] == token and other[1] < number - 4]:
+                # what was played goes; a picture in picture may play beside it.
+                # Pictures are megabytes: only the one before stays
+                for other in [other for other in self.sound_cache if other[0] == token and other[1] < number - (1 if picture else 4)]:
                     self.sound_cache.pop(other)
                 while len(self.sound_cache) > 40:
                     self.sound_cache.pop(next(iter(self.sound_cache)))
@@ -1728,7 +1753,7 @@ class Daemon(extras.Extras):
                 raise part
         return b"".join(got)
 
-    def sound_fetch_bytes(self, url, what, headers=None):
+    def sound_fetch_bytes(self, url, what, headers=None, patience=None):
         """Asked once more beside the first when it takes too long: googlevideo
         lets every fourth or fifth answer trickle (a 2 MB piece in 15 s) while
         the same piece asked again comes in a third of a second. The first
@@ -1736,7 +1761,7 @@ class Daemon(extras.Extras):
         started = time.time()
         found = re.match(r"bytes=(\d+)-(\d+)", (headers or {}).get("Range", ""))
         size = int(found[2]) - int(found[1]) + 1 if found else 0
-        patience = 0.8 + size / 4e6 if size else 2
+        patience = patience or (0.8 + size / 4e6 if size else 2)
         stop = threading.Event()
         done = queue.Queue()
 
@@ -1862,7 +1887,10 @@ class Daemon(extras.Extras):
         if found.get("master"):
             token = uuid.uuid4().hex
             self.sound_lists[token] = found["audio"]
-            self.served[token] = found["master"].replace(found["audio"], f"http://127.0.0.1:{self.server_port}/sound/{token}.m3u8")
+            # the picture too: googlevideo lets some pieces trickle, the daemon asks again
+            self.sound_lists[f"{token}-v"] = found["video"]
+            local = f"http://127.0.0.1:{self.server_port}/sound/{token}"
+            self.served[token] = found["master"].replace(found["audio"], f"{local}.m3u8").replace(found["video"], f"{local}-v.m3u8")
             self.forget_served()
             address = f"http://127.0.0.1:{self.server_port}/{token}.m3u8"
         elif found.get("dash"):
@@ -1896,9 +1924,10 @@ class Daemon(extras.Extras):
         # as many as `resolved` remembers, or a remembered address leads nowhere
         for old in list(self.served)[:-90]:
             self.served.pop(old, None)
-            self.sound_lists.pop(old, None)
-            self.sound_pieces.pop(old, None)
-            self.sound_texts.pop(old, None)
+            for name in (old, f"{old}-v"):
+                self.sound_lists.pop(name, None)
+                self.sound_pieces.pop(name, None)
+                self.sound_texts.pop(name, None)
             self.dash.pop(old, None)
 
     # ── asking ahead, so that a click finds it ready ───────────────────────
@@ -2348,7 +2377,8 @@ class Daemon(extras.Extras):
     def feed_stamp(self):
         row = self.store.one("SELECT MAX(seen) AS a FROM video")
         watch = self.store.one("SELECT MAX(updated) AS a FROM watch")
-        return (row["a"] or 0) + (watch["a"] or 0)
+        # what plays reports every few seconds: the feed follows once a minute
+        return (row["a"] or 0) + (watch["a"] or 0) // 60 * 60
 
     def play_live(self, args):
         source = self.store.one("SELECT * FROM source WHERE id = ?", args.get("source"))

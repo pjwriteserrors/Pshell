@@ -129,12 +129,19 @@ from `profiles.ini`) and keeps them for an hour (`net.ytdlp_json`,
 Where a video stopped is saved
 every five seconds and on leaving; playing it again starts there. Such a report
 sends only what plays (event `playing`); the whole state, which the shell redraws
-in the thread that paints the picture, at most once a minute.
+in the thread that paints the picture, at most once a minute. A state that
+differs only in what moves on its own (`playing`, a channel's `checked`/`fine`,
+a series' `forecast`) is not sent at all (`Daemon.state_key`), and `feedStamp`
+follows the watch progress only by the minute: before, a channel check every
+few seconds sent 90 KB that stopped the picture for 100–200 ms each time.
 
 The sound is the player's clock: a piece that comes late stops the picture too.
 So the daemon fetches the next three pieces while one plays, asks YouTube again
 after 6 and 8 seconds instead of waiting twenty, and writes slow or failed pieces
-to `~/.cache/pshell/streams/player.log`. A video that stops moving for 8 seconds
+to `~/.cache/pshell/streams/player.log`. The HLS picture comes the same way
+(`/sound/<token>-v/<n>.ts`, three ahead, asked again after 3 seconds): straight
+from googlevideo, about one piece in fifteen took 10–20 s instead of 1.5 s and
+the picture stood still. A video that stops moving for 8 seconds
 while it plays, or breaks off with an error, is asked for anew and goes on from
 where it stood (at most once in 30 seconds).
 
