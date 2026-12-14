@@ -400,11 +400,11 @@ plug passwords and the token never leave core.
   (meter minus plugs between readings ≥ 28 days apart); ahead the recent rate, shaped like
   the same time a year back when the readings reach that far. Once a month (from 9:00, no
   reading this month yet) a notice `meter_due` asks for one.
-  - `PATCH /api/smarthome/provider {name?, monthly?, price?, base?, year_from?, from?}` (admin;
+  - `PATCH /api/smarthome/provider {name?, monthly?, price?, base?, year_from?, from?}` (`home`: every member;
     `null`/`""` clears one; with `from` (YYYY-MM-DD) price and base are a new tariff from
     that day, both empty take it back; without, they edit the tariff in effect today); its
     place goes through the layout as id `provider`
-  - `POST /api/smarthome/provider/readings {kwh, day? | at?, old?}` (admin; a day's second
+  - `POST /api/smarthome/provider/readings {kwh, day? | at?, old?}` (`home`; a day's second
     reading replaces the first; lower than the one before without `old`, the replaced
     meter's last number: 409 `below`), `DELETE /api/smarthome/provider/readings/<id>`
 - Home Assistant (`hass.py`): one WebSocket (`/api/websocket`, a long-lived token of a

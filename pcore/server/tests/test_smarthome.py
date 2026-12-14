@@ -128,8 +128,9 @@ async def main():
     assert days[today.isoformat()] == 0.42 and days[(today - datetime.timedelta(days=1)).isoformat()] == 0.8, days
     STATUS["StatusSNS"]["ENERGY"]["Total"] = 12.545
     await wait_for(lambda: abs(days[today.isoformat()] - 0.62) < 1e-6, 3)
-    status, data = await ev.call("PATCH", "/api/smarthome/provider", {"price": 30})
-    assert status == 403
+    # the tariff is the household's: a member may change it (here: refused only for the value)
+    status, data = await ev.call("PATCH", "/api/smarthome/provider", {"price": -2})
+    assert status == 400, (status, data)
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"price": -1})
     assert status == 400
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"name": "Stadtwerke", "monthly": 50, "price": 30, "base": 12})
@@ -147,8 +148,8 @@ async def main():
     assert json.loads((core.state / "energy.json").read_text())["plugs"][device["id"]]["total"] == 12.545
 
     # meter readings
-    status, data = await ev.call("POST", "/api/smarthome/provider/readings", {"kwh": 1000})
-    assert status == 403
+    status, data = await ev.call("POST", "/api/smarthome/provider/readings", {"kwh": ""})
+    assert status == 400, (status, data)
     ago = (today - datetime.timedelta(days=40)).isoformat()
     status, data = await lu.call("POST", "/api/smarthome/provider/readings", {"kwh": 1000, "day": ago})
     assert status == 200 and data["provider"]["meter"]["now"] >= 1000 and data["provider"]["meter"]["year"] is None, data

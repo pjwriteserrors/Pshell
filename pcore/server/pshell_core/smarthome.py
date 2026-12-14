@@ -931,7 +931,7 @@ async def change_provider(request):
     """{name?, monthly? (€ a month), price? (ct per kWh), base? (€ a month), year_from? ("MM-DD")}; null or ""
     clears one. With `from` (YYYY-MM-DD), price and base are a new tariff from that day on (both empty: that
     change is taken back)."""
-    who = need(request, "admin")
+    who = need(request, "home")    # the household's, like scenes
     home = request.app["smarthome"]
     data = await body(request)
     if "year_from" in data:
@@ -994,7 +994,7 @@ async def change_provider(request):
 async def add_reading(request):
     """{kwh, day? (YYYY-MM-DD) | at?, old? (the replaced meter's last number)}; a reading lower than the one
     before without `old` is refused with 409 `below`."""
-    who = need(request, "admin")
+    who = need(request, "home")    # the household's, like scenes
     home = request.app["smarthome"]
     data = await body(request)
     if data.get("kwh") in (None, ""):
@@ -1014,7 +1014,7 @@ async def add_reading(request):
 
 
 async def delete_reading(request):
-    who = need(request, "admin")
+    who = need(request, "home")    # the household's, like scenes
     home = request.app["smarthome"]
     readings = home.provider.get("readings") or []
     kept = [r for r in readings if r.get("id") != request.match_info["id"]]
