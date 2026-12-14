@@ -914,7 +914,16 @@ Neu/besser:
 
 Widgets: Szenen, Helligkeit/Farbe eines Streifens, alles aus,
 Steckdosen-Schalter (eine oder mehrere), Strom jetzt/Kosten Monat,
-Waschmaschine, Drucker, Saugroboter.
+Zählerstand, Waschmaschine, Drucker, Saugroboter.
+
+Zählerstände (2026-12-14, Entwurf `docs/mockups/redesign/smarthome-meter.html`):
+bleibt in Smart Home (Energy), keine eigene App – es ist der Strom des
+Hauses, die Steckdosen liefern die Lücke zwischen zwei Ablesungen. pcore
+(`meter.py`) rechnet Stand heute, Abrechnungsjahr, Nachzahlung/Guthaben
+und Tarifwechsel; der Monats-Forecast kommt dann vom Zähler, damit folgt
+der Ausgaben-Eintrag „Electricity forecast“ von selbst. Erinnerung einmal
+im Monat mit Eingabe direkt in der Benachrichtigung, Widget „Meter“, das
+Portal zeigt und nimmt Zählerstände im Provider-Dialog.
 
 Gebaut 2026-12-09 als `:apps:smarthome` (`dev.pshell.smarthome`, docs/smarthome-app.md,
 Testliste docs/testing/smarthome-app.md), Licht inklusive: alle 16 Screens des

@@ -389,9 +389,24 @@ plug passwords and the token never leave core.
   first day with numbers), since, cost (so far: kWh × price + base for the part of the
   month gone), forecast_cost (forecast × price + base), difference (monthly −
   forecast_cost), days: [{day, kwh}] × 30, plugs: [{id, kwh}] this month}`. Only the
-  plugs core has now count.
-  - `PATCH /api/smarthome/provider {name?, monthly?, price?, base?}` (admin; `null`/`""`
-    clears one); its place goes through the layout as id `provider`
+  plugs core has now count. With meter readings (`meter.py`), `forecast`, `cost` and
+  `forecast_cost` are the whole home's (from the meter, the plugs in between), `home` the
+  month's kWh so far, `rest` home minus plugs, and `meter: {readings: [{id, at, kwh, old?,
+  used, per_day}] newest first, last, now (estimated reading), rate (kWh a day, last 28
+  days), rest (kWh a day not on a plug), year: {from, to, kwh, so_far, cost, payments, paid,
+  back (> 0 back payment, < 0 credit)}, months: [{month, kwh, part: past|now|future}]}`;
+  `year_from` ("MM-DD", else the first reading's day), `changes: [{from, price?, base?}]`.
+  The estimate after the last reading: the plugs since plus the rest of the home a day
+  (meter minus plugs between readings ≥ 28 days apart); ahead the recent rate, shaped like
+  the same time a year back when the readings reach that far. Once a month (from 9:00, no
+  reading this month yet) a notice `meter_due` asks for one.
+  - `PATCH /api/smarthome/provider {name?, monthly?, price?, base?, year_from?, from?}` (admin;
+    `null`/`""` clears one; with `from` (YYYY-MM-DD) price and base are a new tariff from
+    that day, both empty take it back; without, they edit the tariff in effect today); its
+    place goes through the layout as id `provider`
+  - `POST /api/smarthome/provider/readings {kwh, day? | at?, old?}` (admin; a day's second
+    reading replaces the first; lower than the one before without `old`, the replaced
+    meter's last number: 409 `below`), `DELETE /api/smarthome/provider/readings/<id>`
 - Home Assistant (`hass.py`): one WebSocket (`/api/websocket`, a long-lived token of a
   Home Assistant user), registries (`config/device_registry/list`,
   `config/entity_registry/list`), `get_states`, subscribed to `state_changed` and registry

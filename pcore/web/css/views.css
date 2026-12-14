@@ -497,6 +497,11 @@ body[data-page="login"] .backdrop .blob { opacity: 0.24; }
 .sh-tariff-field { display: grid; gap: 4px; min-width: 0; }
 .sh-tariff-field .field { min-width: 0; }
 .sh-tariff-field .subtle { font-size: var(--fs-label); }
+.sh-meter { display: grid; gap: 12px; }
+.sh-meter .sh-prov-big.bad { color: var(--red, #e07a5f); }
+.sh-meter-add { display: flex; gap: 8px; align-items: center; }
+.sh-meter-add .field { flex: 1; min-width: 0; }
+.sh-share-row.sh-reading { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .sh-tariff-field .field input { min-width: 0; }
 .sh-share { display: grid; gap: 6px; padding: 12px; }
 .sh-share-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 76px 56px; align-items: center; gap: 10px; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }

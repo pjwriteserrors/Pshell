@@ -8,13 +8,16 @@ when it is put there, and can hang on a plug (its socket). `GET /api/smarthome` 
 `<state>/smarthome.json` (0600): `{"devices": [{id, kind, host, name, user,
 password, mac, added, x, y}], "nodes": [{id, device | name + icon, socket, x, y,
 added}],
-"ha": {url, token}, "provider": {name, monthly, price, base, x, y}}`. A plug
+"ha": {url, token}, "provider": {name, monthly, price, base, x, y, year_from,
+changes, readings, asked}}`. A plug
 that got another address from DHCP is found again by its mac on the next scan.
 
 All plugs feed the provider card: what they used per day is kept in
 `<state>/energy.json` (Energy, from each plug's own Total counter, in core's
 local time), and with the price per kWh and the monthly payment the card
-says what this month costs.
+says what this month costs. Meter readings the user types in (meter.py) make
+the month, its forecast and cost the whole home's, and add the billing year
+with its back payment or credit.
 
 A plug switches on and off (`…/power`) and can have a schedule (`…/schedule`,
 kept on the device): off n minutes after it went on, off every day at a time,

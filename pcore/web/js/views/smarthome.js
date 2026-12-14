@@ -204,7 +204,7 @@ function canvasPage(route, app) {
 				h("span.sh-dev-icon", icon("lightning_bolt")),
 				h("span.sh-dev-text", h("strong.ellipsis", p.name || "Provider"), h("span", watts(p.now)))),
 			h("span.sh-figure.main", h("span.subtle", "Forecast"), h("strong", priced ? eur(p.forecast_cost) : kwh(p.forecast))),
-			h("span.sh-figure.so-far", h("span.subtle", "So far"), h("strong", priced ? eur(p.cost) : kwh(p.month))),
+			h("span.sh-figure.so-far", h("span.subtle", "So far"), h("strong", priced ? eur(p.cost) : kwh(p.home ?? p.month))),
 			p.monthly != null ? h("span.sh-figure", h("span.subtle", "Payment"), h("strong", eur(p.monthly)), difference(p)) : null,
 			bars(p.days || []));
 	}
@@ -312,9 +312,41 @@ function canvasPage(route, app) {
 			});
 			return h("label.sh-tariff-field", h("span.subtle", label), h("div.field", input, suffix ? h("span.subtle", suffix) : null));
 		};
+		const yearFrom = h("input", { type: "text", placeholder: "MM-DD", pattern: "\\d\\d-\\d\\d", value: provider?.year_from ?? "", autocomplete: "off", disabled: !admin });
+		yearFrom.addEventListener("change", async () => {
+			try {
+				provider = (await api.patch("/api/smarthome/provider", { year_from: yearFrom.value.trim() || null })).provider;
+				render();
+				fill();
+			} catch (error) {
+				errorToast(error);
+			}
+		});
 		const tariff = h("div.sh-tariff",
 			field("name", "Name"), field("monthly", "Monthly payment", "€", "0.01"),
-			field("price", "Price", "ct/kWh", "0.01"), field("base", "Base fee", "€/month", "0.01"));
+			field("price", "Price", "ct/kWh", "0.01"), field("base", "Base fee", "€/month", "0.01"),
+			h("label.sh-tariff-field", h("span.subtle", "Billing year from"), h("div.field", yearFrom)));
+		// the meter: a reading typed in, the list below
+		const reading = h("input", { type: "number", min: 0, step: "0.1", placeholder: "kWh", autocomplete: "off" });
+		const readingDay = h("input", { type: "date", value: new Date().toLocaleDateString("sv") });
+		const addReading = async (old = null) => {
+			if (reading.value === "") return;
+			try {
+				provider = (await api.post("/api/smarthome/provider/readings", { kwh: Number(reading.value), day: readingDay.value, old })).provider;
+				reading.value = "";
+				render();
+				fill();
+			} catch (error) {
+				if (error.code === "below") {
+					const last = await prompt({ title: "New meter?", label: "Last number of the old meter (kWh)", icon: "swap_horizontal", confirmLabel: "Save" });
+					if (last) addReading(Number(last));
+				} else errorToast(error);
+			}
+		};
+		const add = h("button.btn.small", { type: "button" }, icon("plus"), "Reading");
+		add.addEventListener("click", () => addReading());
+		reading.addEventListener("keydown", event => { if (event.key === "Enter") addReading(); });
+		const meterForm = admin ? h("div.sh-meter-add", h("div.field", reading), h("div.field", readingDay), add) : null;
 		const live = h("div.sh-detail");
 		const fill = () => {
 			const p = provider;
@@ -324,9 +356,10 @@ function canvasPage(route, app) {
 			clear(live).append(
 				h("div.sh-prov-money.big",
 					h("div", h("span.subtle", "Forecast"), h("strong.sh-prov-big", priced ? eur(p.forecast_cost) : kwh(p.forecast)), priced ? h("span.subtle", kwh(p.forecast)) : null),
-					h("div", h("span.subtle", "So far"), h("strong", priced ? eur(p.cost) : kwh(p.month)), priced ? h("span.subtle", kwh(p.month)) : null),
+					h("div", h("span.subtle", "So far"), h("strong", priced ? eur(p.cost) : kwh(p.home ?? p.month)), priced ? h("span.subtle", kwh(p.home ?? p.month)) : null),
 					p.monthly != null ? h("div", h("span.subtle", "Payment"), h("strong", eur(p.monthly)), difference(p)) : null,
 					h("div", h("span.subtle", "Last month"), h("strong", kwh(p.last_month)), priced ? h("span.subtle", eur(p.last_month * p.price / 100 + (p.base || 0))) : null)),
+				meterPart(p),
 				bars(p.days || [], true),
 				h("div.list-card.sh-share", (p.plugs || []).slice().sort((a, b) => b.kwh - a.kwh).map(x => {
 					const plug = list.find(d => d.id === x.id);
@@ -336,6 +369,40 @@ function canvasPage(route, app) {
 						h("strong", kwh(x.kwh)),
 						priced ? h("span.subtle", eur(x.kwh * p.price / 100)) : null);
 				})));
+		};
+		const meterPart = p => {
+			const m = p.meter;
+			const y = m?.year;
+			const day = at => new Date(at * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+			const num = v => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+			return h("div.sh-meter",
+				y ? h("div.sh-prov-money",
+					h("div", h("span.subtle", y.back == null ? "Billing year" : y.back > 0 ? "Back payment" : "Credit"),
+						h(`strong.sh-prov-big${y.back > 0 ? ".bad" : ""}`, y.back == null ? (y.cost != null ? eur(y.cost) : kwh(y.kwh)) : eur(Math.abs(y.back)))),
+					y.cost != null ? h("div", h("span.subtle", "Year forecast"), h("strong", eur(y.cost)), h("span.subtle", kwh(y.kwh))) : null,
+					y.payments != null ? h("div", h("span.subtle", "Payments"), h("strong", eur(y.payments)), h("span.subtle", `${eur(y.paid)} paid`)) : null) : null,
+				m ? h("div.sh-prov-money",
+					h("div", h("span.subtle", "Meter today"), h("strong", `${m.now !== m.last.kwh ? "≈ " : ""}${num(m.now)} kWh`)),
+					m.rate != null ? h("div", h("span.subtle", "A day"), h("strong", kwh(m.rate))) : null,
+					p.rest != null ? h("div", h("span.subtle", "Rest of the home"), h("strong", kwh(p.rest))) : null) : null,
+				meterForm,
+				m ? h("div.list-card.sh-share", m.readings.map(r => {
+					const remove = admin ? h("button.icon-btn.small", { type: "button", title: "Remove" }, icon("close")) : null;
+					remove?.addEventListener("click", async () => {
+						try {
+							provider = (await api.del(`/api/smarthome/provider/readings/${encodeURIComponent(r.id)}`)).provider;
+							render();
+							fill();
+						} catch (error) {
+							errorToast(error);
+						}
+					});
+					return h("div.sh-share-row.sh-reading",
+						h("span.ellipsis", day(r.at) + (r.old != null ? ` · new meter (old ${num(r.old)})` : "")),
+						h("strong", `${num(r.kwh)} kWh`),
+						h("span.subtle", r.used != null ? `+${num(r.used)} · ${r.per_day.toFixed(1)}/day` : ""),
+						remove);
+				})) : null);
 		};
 		body.append(live, tariff);
 		fill();
