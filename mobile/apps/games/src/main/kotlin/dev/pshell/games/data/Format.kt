@@ -70,6 +70,17 @@ object Format {
 		"${day(session.start, now, zone)} ${time(session.start, zone)} – ${time(session.end, zone)}"
 
 	/** A free game's time: "Thu 17:00" this week, "Dec 19" later, a weekday alone at midnight. */
+	/** how long until [at]: "2 d 4 h", "5 h", "40 min" ("" when it is past) */
+	fun left(at: Long, now: Long): String {
+		val s = at - now
+		return when {
+			s <= 0 -> ""
+			s >= 86400 -> "${s / 86400} d" + ((s % 86400) / 3600).let { if (it > 0) " $it h" else "" }
+			s >= 3600 -> "${s / 3600} h"
+			else -> "${(s / 60).coerceAtLeast(1)} min"
+		}
+	}
+
 	fun moment(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
 		val then = Instant.ofEpochSecond(at).atZone(zone)
 		val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()

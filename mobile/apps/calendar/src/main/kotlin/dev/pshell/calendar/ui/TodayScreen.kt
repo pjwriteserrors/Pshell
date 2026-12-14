@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -84,7 +85,7 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 	var picked by remember { mutableStateOf<Reminder?>(null) }
 
 	Body(onRefresh = { repo.refreshAll() }) {
-		Head(Say.head(today)) {
+		Title("Today", todayKicker()) {
 			IconBtn("magnify") {
 				nav.go(Tab.Calendar)
 				nav.view = View.Agenda
@@ -94,12 +95,25 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 		QuickAdd(repo)
 		if (needPassword) PasswordCard(repo)
 
+		val next = events.firstOrNull { !it.allDay && it.end.isAfter(now) && it.source != Source.Reminder }
+		if (next != null) UpNext(next, now, shell) { nav.push(Page.Details(next)) }
+
 		weather?.let { WeatherCard(it, now) }
 
 		if (events.isNotEmpty()) {
+			dev.pshell.lib.ui.Section("Timeline")
 			Card(tight = true) {
 				val gifts = watches.filter { it.gift }
-				for (event in events) TodayEvent(app, shell, nav, event, now, gifts, contacts)
+				var lined = false
+				for (event in events) {
+					// the now line sits before the first entry that has not begun yet
+					if (!lined && !event.allDay && event.start.isAfter(now)) {
+						NowLine(now)
+						lined = true
+					}
+					TodayEvent(app, shell, nav, event, now, gifts, contacts)
+				}
+				if (!lined && events.any { !it.allDay }) NowLine(now)
 			}
 		}
 
@@ -254,7 +268,7 @@ fun WeatherCard(weather: Weather, now: LocalDateTime) {
 	Card {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 			Glyph(weather.icon, 46f, Theme.colors.amber)
-			Text(Weather.deg(weather.temp), color = Theme.colors.fg, style = Theme.text(40f, 300, (-1.5).sp))
+			Text(Weather.deg(weather.temp), color = Theme.colors.fg, style = Theme.text(44f, 750, (-1.6).sp))
 			Column(Modifier.weight(1f)) {
 				Text(weather.text, color = Theme.colors.fg, style = Theme.text(14f, 600))
 				val today = weather.today
@@ -377,4 +391,33 @@ fun ReminderActions(repo: Repo, reminder: Reminder, onDismiss: () -> Unit) {
 private fun minutesToTomorrow(): Int {
 	val now = LocalDateTime.now()
 	return java.time.Duration.between(now, now.toLocalDate().plusDays(1).atTime(9, 0)).toMinutes().toInt()
+}
+
+/** the redesign's "Up next" hero: the next entry, how long until it, its place and Join */
+@Composable
+private fun UpNext(event: Event, now: LocalDateTime, shell: Shell, onClick: () -> Unit) {
+	val minutes = java.time.Duration.between(now, event.start).toMinutes()
+	val running = !event.start.isAfter(now)
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp), onClick = onClick) {
+		dev.pshell.lib.ui.Label(if (running) "Now" else "Up next", icon = if (event.join.isNotEmpty()) "video_outline" else "clock_outline", color = Theme.colors.primary)
+		Text(event.title, Modifier.padding(top = 8.dp), color = Theme.colors.fg, style = Theme.text(20f, 750, (-0.5).sp), maxLines = 2)
+		Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+			if (running) dev.pshell.lib.ui.BigNumber(Say.time(event.end), Modifier.weight(1f), unit = "until", size = 34f)
+			else if (minutes < 120) dev.pshell.lib.ui.BigNumber("$minutes", Modifier.weight(1f), unit = "min", size = 40f)
+			else dev.pshell.lib.ui.BigNumber(Say.time(event.start), Modifier.weight(1f), size = 34f)
+			if (event.join.isNotEmpty()) Btn("Join", { shell.open(event.join) }, icon = "video_outline", height = 42.dp)
+		}
+		val place = event.location.substringBefore(',').take(40)
+		if (place.isNotBlank() && event.join.isEmpty()) Text(place, Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+	}
+}
+
+/** the now line of the timeline */
+@Composable
+private fun NowLine(now: LocalDateTime) {
+	Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		Text(Say.time(now), Modifier.width(44.dp), color = Theme.colors.red, style = Theme.text(11.5f, 700), maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+		Box(Modifier.size(8.dp).clip(CircleShape).background(Theme.colors.red))
+		Box(Modifier.weight(1f).height(2.dp).background(Theme.colors.red))
+	}
 }

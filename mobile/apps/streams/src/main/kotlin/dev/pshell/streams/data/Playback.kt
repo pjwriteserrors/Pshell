@@ -40,4 +40,23 @@ object Playback {
 		val series = snapshot.episodeById[video]?.first ?: return null
 		return Ordering.after(series, video, snapshot.progress)?.id
 	}
+
+	/** The episode before ([step] −1) or after (+1) [video] in its series' order, watched or not (the pause menu's buttons). */
+	fun neighbour(series: Series, video: String, step: Int): Episode? {
+		val list = Ordering.episodes(series.episodes)
+		val index = list.indexOfFirst { it.id == video }
+		if (index < 0) return null
+		return list.getOrNull(index + step)
+	}
+
+	/** The pause menu's speeds, in the order a tap goes through them. */
+	val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
+
+	fun nextSpeed(speed: Float): Float = SPEEDS[(SPEEDS.indexOfFirst { kotlin.math.abs(it - speed) < 0.01f } + 1).mod(SPEEDS.size)]
+
+	/** The sleep timer's steps in minutes; [END] stops at the end of the episode, 0 is off. */
+	const val END = -1
+	val SLEEP = listOf(0, 15, 30, 60, END)
+
+	fun nextSleep(minutes: Int): Int = SLEEP[(SLEEP.indexOf(minutes) + 1).mod(SLEEP.size)]
 }

@@ -50,9 +50,9 @@
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_commands" />
 		</receiver>
-		<receiver android:name=".widget.ScenesWidgetReceiver" android:exported="true" android:label="@string/widget_scenes">
+		<receiver android:name=".widget.TrackpadWidgetReceiver" android:exported="true" android:label="@string/widget_trackpad">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scenes" />
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trackpad" />
 		</receiver>
 		<receiver android:name=".widget.PcWidgetReceiver" android:exported="true" android:label="@string/widget_pc">
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

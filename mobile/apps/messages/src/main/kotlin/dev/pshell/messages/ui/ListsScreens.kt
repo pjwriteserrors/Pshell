@@ -66,7 +66,7 @@ fun CustomersScreen(app: App, nav: Nav) {
 	val chats = snapshot.chats + snapshot.archived
 	val zone = ZoneId.systemDefault()
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Head("Customers") { IconBtn("plus") { making = true } }
+		Title("Customers") { IconBtn("plus") { making = true } }
 		if (customers.isEmpty()) Empty("No customers")
 		else Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 			for (customer in customers) {
@@ -161,7 +161,7 @@ fun LettersScreen(app: App) {
 	val senders = letters.senders.filter { it.id !in letters.working }
 	LaunchedEffect(letters.senders) { ticked = ticked.filter { id -> senders.any { it.id == id } }.toSet() }
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Head("Newsletters")
+		Title("Newsletters")
 		if (senders.isEmpty()) Empty(if (letters.scanning) "…" else "No newsletters")
 		else Column(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 			for (sender in senders) Letter(sender, sender.id in ticked) { ticked = if (sender.id in ticked) ticked - sender.id else ticked + sender.id }
@@ -221,7 +221,7 @@ fun IdentitiesScreen(app: App, shell: Shell) {
 		if (repo.pc() != null) runCatching { repo.call("look", mapOf("id" to id), topic = "identities") }
 	}
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Head("Identities") { IconBtn("plus") { repo.createIdentity() } }
+		Title("Identities") { IconBtn("plus") { repo.createIdentity() } }
 		if (identities.isEmpty()) Empty(state.ifEmpty { "No identities" })
 		if (current != null) Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(16.dp)) {
 			Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -38,6 +38,15 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.network.HttpException
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
 import dev.pshell.music.App
@@ -171,4 +180,61 @@ fun Quiet(text: String) {
 	Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
 		Text(text, color = Theme.colors.muted, style = Theme.text(14f))
 	}
+}
+
+/**
+ * The cover's own colour (vibrant, else dominant) for tinting a page, like
+ * the shell's wallust; the seed's colour until the picture is there.
+ */
+@Composable
+fun coverColor(app: App, path: String, seed: String): Color {
+	val fallback = Color.hsv(((seed.hashCode().toLong() and 0xffffffff) % 360).toFloat(), 0.5f, 0.45f)
+	val loaded by produceState<Color?>(null, path) {
+		if (path.isEmpty()) return@produceState
+		value = withContext(Dispatchers.IO) {
+			runCatching {
+				val bitmap = app.images.execute(
+					ImageRequest.Builder(app).data(app.repo.nas.coverUrl(path, 128)).size(96).allowHardware(false).build(),
+				).image?.toBitmap() ?: return@runCatching null
+				val swatches = androidx.palette.graphics.Palette.from(bitmap).maximumColorCount(16).generate()
+				val argb = (swatches.vibrantSwatch ?: swatches.dominantSwatch)?.rgb ?: return@runCatching null
+				Color(argb)
+			}.getOrNull()
+		}
+	}
+	return loaded ?: fallback
+}
+
+/** a cover colour dark enough to carry light text, as the top of a page */
+fun pageTint(color: Color): Color = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.62f)
+
+/**
+ * A row that swipes: to the right (play next), to the left (add to a
+ * playlist); it springs back, the swipe only triggers.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Swipe(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable () -> Unit) {
+	if (onRight == null && onLeft == null) return content()
+	val state = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+		when (value) {
+			SwipeToDismissBoxValue.StartToEnd -> onRight?.invoke()
+			SwipeToDismissBoxValue.EndToStart -> onLeft?.invoke()
+			else -> {}
+		}
+		false
+	})
+	SwipeToDismissBox(
+		state, enableDismissFromStartToEnd = onRight != null, enableDismissFromEndToStart = onLeft != null,
+		backgroundContent = {
+			val right = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+			Row(
+				Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Theme.colors.primary.copy(alpha = 0.18f)).padding(horizontal = 18.dp),
+				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (right) Arrangement.Start else Arrangement.End,
+			) {
+				Glyph(if (right) "playlist_play" else "playlist_plus", 22f, Theme.colors.primary)
+				Text(if (right) "  Play next" else "  Add to playlist", color = Theme.colors.primary, style = Theme.text(13f, 600))
+			}
+		},
+	) { Box(Modifier.background(Theme.colors.bg)) { content() } }
 }

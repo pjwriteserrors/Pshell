@@ -182,3 +182,9 @@ data class Live(
 		}
 	}
 }
+
+/** Days since the last headache (today with one: 0); null when none was ever logged. */
+fun daysClear(headaches: List<Headache>, today: java.time.LocalDate): Int? {
+	val last = headaches.mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }.maxOrNull() ?: return null
+	return java.time.temporal.ChronoUnit.DAYS.between(last, today).toInt().coerceAtLeast(0)
+}

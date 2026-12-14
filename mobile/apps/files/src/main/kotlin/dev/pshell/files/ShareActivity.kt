@@ -83,7 +83,7 @@ class ShareActivity : ComponentActivity() {
 		app.core.connect()
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) { Sheet(text) }
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Files) { Sheet(text) }
 		}
 	}
 

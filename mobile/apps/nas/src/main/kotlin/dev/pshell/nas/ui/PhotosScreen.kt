@@ -1,5 +1,9 @@
 package dev.pshell.nas.ui
 
+import androidx.compose.ui.unit.sp
+
+import androidx.compose.foundation.layout.width
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -124,6 +128,9 @@ fun PhotosScreen(app: App, nav: Nav) {
 		more()
 		if (memory?.day != java.time.LocalDate.now().minusYears(1)) repo.refreshYearAgo()
 		waiting = withContext(Dispatchers.IO) { CameraBackup.waitingByMonth(app) }
+		// the faces and places row above the timeline
+		if (people.isEmpty()) runCatching { app.nas.people() }.getOrNull()?.let { people = it }
+		if (places.isEmpty()) runCatching { app.nas.places() }.getOrNull()?.let { places = it }
 	}
 	LaunchedEffect(mode) {
 		when (mode) {
@@ -165,11 +172,12 @@ fun PhotosScreen(app: App, nav: Nav) {
 	}
 
 	LazyVerticalGrid(
-		GridCells.Fixed(4), Modifier.fillMaxSize(), grid, PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+		GridCells.Fixed(4), Modifier.fillMaxSize(), grid, PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 120.dp),
 		verticalArrangement = Arrangement.spacedBy(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp),
 	) {
 		full {
 			Column {
+				TabHead("Photos")
 				Field(query, { query = it }, "Dog on the beach, Anna, Hamburg…", Modifier.padding(top = 8.dp, bottom = 14.dp), icon = "image_search_outline")
 				Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					for (each in Mode.entries) ToggleChip(each.label, each.icon, each == mode) { mode = each; query = "" }
@@ -182,6 +190,11 @@ fun PhotosScreen(app: App, nav: Nav) {
 			mode == Mode.All -> {
 				memory?.let { m ->
 					full { Memory(app, m) { nav.push(Page.Photos("A year ago", m.photos)) } }
+				}
+				if (people.any { it.cover.isNotEmpty() } || places.isNotEmpty()) full {
+					PeopleRow(app, people.filter { it.cover.isNotEmpty() }.take(12), places.size, onPlaces = { mode = Mode.Places }) { person ->
+						scope.launch { runCatching { app.nas.photos(person = person.id, limit = 2000) }.getOrNull()?.let { nav.push(Page.Photos(person.name.ifEmpty { Format.count(person.count, "photo") }, it)) } }
+					}
 				}
 				for ((month, list) in Timeline.months(photos)) {
 					full { MonthLabel(month, list.size, waiting[month], CameraBackup.on(app)) }
@@ -224,11 +237,11 @@ private fun LazyGridScope.photoCells(list: List<Photo>, onClick: (Photo) -> Unit
 /** `.mem`: a year ago */
 @Composable
 private fun Memory(app: App, memory: YearAgo, onClick: () -> Unit) {
-	Box(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(150.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFFC98A4A), Color(0xFF3B2614)))).clickable(onClick = onClick)) {
+	Box(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(230.dp).clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(Color(0xFFC98A4A), Color(0xFF3B2614)))).clickable(onClick = onClick)) {
 		memory.photos.firstOrNull()?.let { PendingImage(app.nas.thumbUrl(it.path, 1024), app.images, Modifier.fillMaxSize()) }
 		Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp)) {
 			val shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 12f)
-			Text("A year ago", color = Color.White, style = Theme.text(18f, 700).copy(shadow = shadow))
+			Text("A year ago", color = Color.White, style = Theme.text(26f, 750, (-0.6).sp).copy(shadow = shadow))
 			Text(YearAgo.line(memory), color = Color.White.copy(alpha = 0.9f), style = Theme.text(12.5f).copy(shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 	}
@@ -246,6 +259,25 @@ private fun MonthLabel(month: YearMonth, count: Int, waiting: Int?, camera: Bool
 			}
 			camera && waiting != null -> Text("$waiting to save", color = Theme.colors.muted, style = Theme.text(12f))
 			else -> Text(count.toString(), color = Theme.colors.muted, style = Theme.text(12f))
+		}
+	}
+}
+
+/** People as round faces above the timeline, Places as a tile at the end */
+@Composable
+private fun PeopleRow(app: App, people: List<Person>, places: Int, onPlaces: () -> Unit, onPerson: (Person) -> Unit) {
+	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+		for (person in people) Column(Modifier.width(64.dp).clickable { onPerson(person) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			Box(Modifier.size(60.dp).clip(dev.pshell.lib.ui.CookieShape).background(Theme.colors.surface2), contentAlignment = Alignment.Center) {
+				PendingImage(app.nas.thumbUrl(person.cover), app.images, Modifier.fillMaxSize())
+			}
+			Text(person.name.ifEmpty { person.count.toString() }, color = if (person.name.isEmpty()) Theme.colors.muted else Theme.colors.fg, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		}
+		if (places > 0) Column(Modifier.width(64.dp).clickable(onClick = onPlaces), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			Box(Modifier.size(60.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Theme.colors.primary.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+				Glyph("map_outline", 26f, Theme.colors.primary)
+			}
+			Text("Places", color = Theme.colors.fg, style = Theme.text(11.5f), maxLines = 1)
 		}
 	}
 }

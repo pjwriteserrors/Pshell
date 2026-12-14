@@ -5,7 +5,7 @@
 	android:minWidth="250dp"
 	android:minHeight="110dp"
 	android:minResizeWidth="110dp"
-	android:minResizeHeight="50dp"
+	android:minResizeHeight="110dp"
 	android:maxResizeWidth="2000dp"
 	android:maxResizeHeight="2000dp"
 	android:resizeMode="horizontal|vertical"

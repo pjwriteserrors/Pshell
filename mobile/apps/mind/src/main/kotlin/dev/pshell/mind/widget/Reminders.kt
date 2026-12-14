@@ -79,11 +79,7 @@ class Boot : BroadcastReceiver() {
 	override fun onReceive(context: Context, intent: Intent) = Reminders.schedule(context)
 }
 
-/** The widget: the check-in button and nothing else, so the home screen shows no mood. */
-class CheckInWidget : AppWidgetProvider() {
-	override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-		val views = RemoteViews(context.packageName, R.layout.widget_checkin)
-		views.setOnClickPendingIntent(R.id.root, Reminders.open(context, 2))
-		manager.updateAppWidget(ids, views)
-	}
+/** The widget's receiver (the manifest's name stays). */
+class CheckInWidget : androidx.glance.appwidget.GlanceAppWidgetReceiver() {
+	override val glanceAppWidget: androidx.glance.appwidget.GlanceAppWidget = CheckInGlance()
 }

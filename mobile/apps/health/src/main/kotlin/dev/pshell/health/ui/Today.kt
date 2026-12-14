@@ -2,7 +2,10 @@ package dev.pshell.health.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pshell.health.App
 import dev.pshell.health.data.Format
 import dev.pshell.health.data.Headache
@@ -36,7 +40,7 @@ import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import kotlinx.coroutines.launch
 
-/** mockup screen 1: rings, the two buttons, the pressure, the numbers, the breaks */
+/** Watch › Today (redesign): nested rings with the numbers beside them, heart, stress, oxygen */
 @Composable
 fun TodayScreen(app: App, nav: Nav) {
 	val repo = app.repo
@@ -48,17 +52,54 @@ fun TodayScreen(app: App, nav: Nav) {
 		val day = remember(version) { repo.day(today) }
 		val night = remember(version) { repo.night(today) }
 		val steps = if (watch.link == "ready" && watch.steps != null) watch.steps!! else day?.steps ?: 0
-		Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			RingTile(Modifier.weight(1f), steps / STEPS_GOAL.toFloat(), Theme.colors.primary, Format.count(steps), "of ${Format.count(STEPS_GOAL)} steps") { nav.go(WatchTab.Body) }
-			RingTile(Modifier.weight(1f), (night?.total ?: 0) / 480f, sleepRing, night?.let { Format.hm(it.total) } ?: "–",
-				night?.let { if (it.score > 0) "Sleep · ${it.score}" else "Sleep" } ?: "Sleep") { nav.go(WatchTab.Sleep) }
+		val pai = day?.pai ?: 0
+		Panel {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+				dev.pshell.lib.ui.Ring(
+					listOf(steps / STEPS_GOAL.toFloat() to Metric.steps, (night?.total ?: 0) / 480f to Metric.sleep, pai / 100f to Metric.heart),
+					size = 136.dp, stroke = 13.dp, gap = 4.dp,
+				)
+				Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					MetricLine(Metric.steps, Format.count(steps), "steps") { nav.go(WatchTab.Body) }
+					MetricLine(Metric.sleep, night?.let { Format.hm(it.total) } ?: "–", night?.let { if (it.score > 0) "sleep · ${it.score}" else "sleep" } ?: "sleep") { nav.go(WatchTab.Sleep) }
+					MetricLine(Metric.heart, if (pai > 0) "PAI $pai" else "–", "7 days") { nav.go(WatchTab.Insights) }
+				}
+			}
 		}
 		val heart = day?.let { if (it.last > 0) it.last else it.resting }
-		Facts(
-			(heart?.takeIf { it > 0 }?.toString() ?: "–") to "Heart now",
-			(day?.stressNow?.takeIf { it > 0 }?.toString() ?: "–") to "Stress",
-			(day?.oxygenNow?.takeIf { it > 0 }?.let { "$it %" } ?: "–") to "Oxygen",
-		)
+		Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			MetricTile(Modifier.weight(1f), "heart_pulse", "Heart", heart?.takeIf { it > 0 }?.toString() ?: "–", "bpm", Metric.heart)
+			MetricTile(Modifier.weight(1f), "weather_lightning", "Stress", day?.stressNow?.takeIf { it > 0 }?.toString() ?: "–", null, Metric.stress)
+			MetricTile(Modifier.weight(1f), "water_percent", "Oxygen", day?.oxygenNow?.takeIf { it > 0 }?.toString() ?: "–", "%", Metric.sleep)
+		}
+	}
+}
+
+/** a colour swatch, a big value and its small line (`.metric`) */
+@Composable
+fun MetricLine(color: Color, value: String, line: String, onClick: (() -> Unit)? = null) {
+	Row(
+		Modifier.clip(RoundedCornerShape(10.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+	) {
+		Box(Modifier.size(10.dp, 26.dp).clip(RoundedCornerShape(5.dp)).background(color))
+		Column {
+			Text(value, color = Theme.colors.fg, style = Theme.text(19f, 750, (-0.4).sp), maxLines = 1)
+			Text(line, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+		}
+	}
+}
+
+/** a small card: a coloured icon and label, one big number */
+@Composable
+fun MetricTile(modifier: Modifier, icon: String, label: String, value: String, unit: String?, color: Color, onClick: (() -> Unit)? = null) {
+	Column(
+		modifier.clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+			.padding(horizontal = 12.dp, vertical = 12.dp),
+		verticalArrangement = Arrangement.spacedBy(8.dp),
+	) {
+		dev.pshell.lib.ui.Label(label, icon = icon, color = color)
+		dev.pshell.lib.ui.BigNumber(value, unit = unit, size = 26f)
 	}
 }
 
@@ -70,19 +111,43 @@ fun DayBar(app: App, nav: Nav) {
 	val live by repo.live.collectAsState()
 	val water = remember(version, live) { repo.waterToday() }
 	val goal = remember(version, live) { repo.goal() }
-	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().height(50.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-		Row(
-			Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Water) }.padding(horizontal = 10.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+	val clear = remember(version) { dev.pshell.health.data.daysClear(repo.headaches(), java.time.LocalDate.now()) }
+	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		Column(
+			Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Water) }.padding(14.dp),
 		) {
-			RingArc(water / goal.toFloat(), Theme.colors.blue, Modifier.size(32.dp), 5f)
-			Column {
-				Text(Format.litres(water), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 1)
-				Text("of ${Format.litres(goal)}", color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1)
+			dev.pshell.lib.ui.Label("Water", icon = "cup_water", color = Metric.water)
+			Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+				Text(Format.litres(water), color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.8).sp), maxLines = 1)
+				Text(" / ${Format.litres(goal)}", Modifier.padding(bottom = 3.dp), color = Theme.colors.muted, style = Theme.text(12f, 600), maxLines = 1)
+			}
+			dev.pshell.lib.ui.KitBar(water / goal.toFloat(), Modifier.padding(top = 8.dp).fillMaxWidth(), Metric.water)
+			Box(Modifier.weight(1f))
+			Row(
+				Modifier.padding(top = 12.dp).fillMaxWidth().height(38.dp).clip(CircleShape).background(Metric.water.copy(alpha = 0.16f)).clickable { repo.glass() },
+				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+			) {
+				Glyph("plus", 18f, Metric.water)
+				Text(" Glass", color = Metric.water, style = Theme.text(13.5f, 650))
 			}
 		}
-		Button("Glass", "cup_water", kind = "tonal", height = 50) { repo.glass() }
-		Button("Headache", "head_flash_outline", kind = "pink", height = 50) { nav.headache() }
+		Column(
+			Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Headaches) }.padding(14.dp),
+		) {
+			dev.pshell.lib.ui.Label("Headache", icon = "head_flash_outline", color = Metric.headache)
+			Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+				Text(clear?.toString() ?: "–", color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.8).sp), maxLines = 1)
+				Text(" days clear", Modifier.padding(bottom = 3.dp), color = Theme.colors.muted, style = Theme.text(12f, 600), maxLines = 1)
+			}
+			Box(Modifier.weight(1f))
+			Row(
+				Modifier.padding(top = 12.dp).fillMaxWidth().height(38.dp).clip(CircleShape).background(Metric.headache.copy(alpha = 0.16f)).clickable { nav.headache() },
+				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+			) {
+				Glyph("plus", 18f, Metric.headache)
+				Text(" Log", color = Metric.headache, style = Theme.text(13.5f, 650))
+			}
+		}
 	}
 	val change = live.values.maxByOrNull { it.at }?.change3h
 	if (change != null && change <= -3) {
@@ -99,17 +164,17 @@ fun DayBar(app: App, nav: Nav) {
 	}
 }
 
-/** The Watch tab's head: "Watch", [trailing], and its tabs under it. */
+/** The Watch tab's head: "Watch", [trailing], and its tabs as a light text row (redesign). */
 @Composable
 fun WatchHead(nav: Nav, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
 	Head("Watch", trailing = trailing)
-	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.CircleShape).background(Theme.colors.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+	Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
 		for (t in WatchTab.entries) {
 			val on = t == nav.watch
-			Box(
-				Modifier.weight(1f).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) Theme.colors.primarySoft else Color.Transparent).clickable { nav.go(t) }.padding(vertical = 8.dp),
-				contentAlignment = Alignment.Center,
-			) { Text(t.label, color = if (on) Theme.colors.primary else Theme.colors.muted, style = Theme.text(12.5f, if (on) 700 else 400), maxLines = 1) }
+			Column(Modifier.clickable { nav.go(t) }, horizontalAlignment = Alignment.CenterHorizontally) {
+				Text(t.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(15f, if (on) 700 else 500), maxLines = 1)
+				Box(Modifier.padding(top = 5.dp).size(18.dp, 3.dp).clip(CircleShape).background(if (on) Theme.colors.primary else Color.Transparent))
+			}
 		}
 	}
 }
@@ -137,9 +202,9 @@ fun HeadacheSheet(app: App, nav: Nav, entry: Headache?) {
 		for (n in 1..5) {
 			val on = n == strength
 			Box(
-				Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Theme.colors.pink.copy(alpha = 0.22f) else Theme.colors.surface2).clickable { strength = n },
+				Modifier.weight(1f).height(48.dp).clip(if (on) dev.pshell.lib.ui.SquircleShape else RoundedCornerShape(16.dp)).background(if (on) Theme.colors.pink else Theme.colors.surface2).clickable { strength = n },
 				contentAlignment = Alignment.Center,
-			) { Text("$n", color = if (on) Theme.colors.pink else Theme.colors.fg, style = Theme.text(16f, if (on) 700 else 500)) }
+			) { Text("$n", color = if (on) Color(0xFF2A0A22) else Theme.colors.fg, style = Theme.text(17f, if (on) 750 else 500)) }
 		}
 	}
 	SheetLabel("Where")
@@ -163,11 +228,16 @@ fun HeadacheSheet(app: App, nav: Nav, entry: Headache?) {
 			adding = false
 		}
 	}
-	Row(Modifier.padding(top = 4.dp, bottom = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-		Snap(Modifier.weight(1f), snap.ml?.let { Format.litres(it) } ?: "–", "Water")
-		Snap(Modifier.weight(1f), snap.screen?.takeIf { it > 0 }?.let { Format.duration(it) } ?: "–", "Screen")
-		Snap(Modifier.weight(1f), snap.sinceMove?.let { "$it min" } ?: "–", "No break")
-		Snap(Modifier.weight(1f), snap.change3h?.let { "${Format.signed(it)} hPa" } ?: "–", "3 h")
+	// the day's context, filled in by itself and shown before saving
+	val sleep = remember { repo.night(snap.date)?.total?.takeIf { it > 0 } }
+	Row(Modifier.padding(top = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		Snap(Modifier.weight(1f), sleep?.let { Format.hm(it) } ?: "–", "Sleep", Metric.sleep)
+		Snap(Modifier.weight(1f), snap.ml?.let { Format.litres(it) } ?: "–", "Water", Metric.water)
+		Snap(Modifier.weight(1f), snap.screen?.takeIf { it > 0 }?.let { Format.duration(it) } ?: "–", "Screen", Theme.colors.muted)
+	}
+	Row(Modifier.padding(top = 6.dp, bottom = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		Snap(Modifier.weight(1f), snap.sinceMove?.let { "$it min" } ?: "–", "No break", Theme.colors.muted)
+		Snap(Modifier.weight(1f), snap.change3h?.let { "${Format.signed(it)} hPa" } ?: "–", "Pressure 3 h", Metric.stress)
 	}
 	Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		if (entry != null) Button("Delete", modifier = Modifier.weight(1f), kind = "tonal") {
@@ -184,10 +254,10 @@ fun HeadacheSheet(app: App, nav: Nav, entry: Headache?) {
 }
 
 @Composable
-private fun Snap(modifier: Modifier, value: String, label: String) {
-	Column(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2).padding(horizontal = 8.dp, vertical = 8.dp)) {
-		Text(value, color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 1)
-		Text(label, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1)
+private fun Snap(modifier: Modifier, value: String, label: String, color: Color) {
+	Column(modifier.clip(RoundedCornerShape(16.dp)).background(Theme.colors.surface2).padding(horizontal = 10.dp, vertical = 9.dp)) {
+		Text(value, color = Theme.colors.fg, style = Theme.text(16f, 750), maxLines = 1)
+		Text(label, color = color, style = Theme.text(11.5f, 600), maxLines = 1)
 	}
 }
 
@@ -214,7 +284,7 @@ fun WaterPage(app: App, nav: Nav) {
 			val hurt = remember(version) { repo.headaches().map { it.date }.toSet() }
 			val values = week.map { d -> repo.water(d) }
 			val most = maxOf(goal, values.maxOrNull() ?: 0).toFloat()
-			Bars(week.zip(values).map { (d, ml) -> BarValue(ml / most, mark = d in hurt, low = ml < goal / 2) }, week.map(Format::letter), height = 60, color = Theme.colors.blue)
+			Bars(week.zip(values).map { (d, ml) -> BarValue(ml / most, mark = d in hurt, low = ml < goal / 2) }, week.map(Format::letter), height = 60, color = Metric.water)
 			Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Button("+ Glass", modifier = Modifier.weight(1f), height = 40) { repo.glass() }
 				if (pc != null) Button("Refill", kind = "tonal", height = 40) { repo.refill() }

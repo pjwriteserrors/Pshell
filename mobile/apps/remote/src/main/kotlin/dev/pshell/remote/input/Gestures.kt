@@ -13,6 +13,14 @@ sealed interface PadOut {
 
 	/** 0 left, 1 right, 2 middle */
 	data class Button(val index: Int, val down: Boolean) : PadOut
+
+	/**
+	 * Fingers for the PC's own touchpad driver (libinput), in pixels of the
+	 * phone: what changed, a lifted finger with down = false.
+	 */
+	data class Fingers(val changes: List<Contact>) : PadOut {
+		data class Contact(val id: Long, val down: Boolean, val x: Float, val y: Float)
+	}
 }
 
 /**
@@ -20,18 +28,24 @@ sealed interface PadOut {
  * long a tap may last; [dragWindow]: after a tap, a finger down within this
  * holds the tap's button for a drag (the tap's click waits that long).
  */
-data class GestureConfig(val slop: Float, val tapMillis: Long = 220, val dragWindow: Long = 170)
+data class GestureConfig(val slop: Float, val tapMillis: Long = 220, val dragWindow: Long = 170, val rawMulti: Boolean = false)
 
 /**
  * The phone's glass as a laptop touchpad, read here: one finger moves, a tap
  * is a left click, a two-finger tap a right one (three: middle), two fingers
  * scroll, tap and then touch again to drag. Pure, so the JVM tests drive it;
  * times in ms. [tick] lets a waiting tap click when nothing follows it.
+ *
+ * With [GestureConfig.rawMulti] a second finger hands the whole touch to the
+ * PC's touchpad driver instead ([PadOut.Fingers] until the last finger
+ * lifts): libinput then scrolls like a real touchpad (smooth, with kinetic
+ * scrolling in the apps), pinches, taps with two and three fingers, and
+ * niri's three- and four-finger swipes work. One finger stays here.
  */
 class Gestures(private val config: GestureConfig, private val out: (PadOut) -> Unit) {
 	private class Finger(var x: Float, var y: Float, val startX: Float, val startY: Float)
 
-	private enum class Phase { Idle, Touch, Moving, Two, Scrolling, DragTouch, Dragging, Spent }
+	private enum class Phase { Idle, Touch, Moving, Two, Scrolling, DragTouch, Dragging, Spent, Raw }
 
 	private val fingers = LinkedHashMap<Long, Finger>()
 	private var phase = Phase.Idle
@@ -68,6 +82,15 @@ class Gestures(private val config: GestureConfig, private val out: (PadOut) -> U
 			return
 		}
 		most = max(most, count)
+		if (config.rawMulti && (phase == Phase.Touch || phase == Phase.Moving)) {
+			phase = Phase.Raw
+			out(PadOut.Fingers(fingers.map { (key, f) -> PadOut.Fingers.Contact(key, true, f.x, f.y) }))
+			return
+		}
+		if (phase == Phase.Raw) {
+			out(PadOut.Fingers(listOf(PadOut.Fingers.Contact(id, true, x, y))))
+			return
+		}
 		when (phase) {
 			Phase.Touch, Phase.Moving, Phase.Two, Phase.Scrolling -> {
 				if (phase != Phase.Scrolling) phase = Phase.Two
@@ -91,6 +114,7 @@ class Gestures(private val config: GestureConfig, private val out: (PadOut) -> U
 				out(PadOut.Move(x - finger.startX, y - finger.startY))
 			}
 			Phase.Moving, Phase.Dragging -> out(PadOut.Move(dx, dy))
+			Phase.Raw -> out(PadOut.Fingers(listOf(PadOut.Fingers.Contact(id, true, x, y))))
 			Phase.Two -> {
 				// one finger left of two: it waits for the others, it neither scrolls nor moves
 				if (fingers.size < 2) return
@@ -114,7 +138,13 @@ class Gestures(private val config: GestureConfig, private val out: (PadOut) -> U
 	}
 
 	fun up(id: Long, time: Long) {
-		if (fingers.remove(id) == null) return
+		val finger = fingers.remove(id) ?: return
+		if (phase == Phase.Raw) {
+			// the driver decides about taps and gestures; it gets every lift
+			out(PadOut.Fingers(listOf(PadOut.Fingers.Contact(id, false, finger.x, finger.y))))
+			if (fingers.isEmpty()) phase = Phase.Idle
+			return
+		}
 		if (fingers.isNotEmpty()) {
 			// fewer fingers: no pointer jump from the one that stays, no scroll with one
 			when (phase) {
@@ -153,6 +183,7 @@ class Gestures(private val config: GestureConfig, private val out: (PadOut) -> U
 	/** The pad went away: nothing stays held, a waiting tap is dropped. */
 	fun cancel() {
 		if (dragging) out(PadOut.Button(0, false))
+		if (phase == Phase.Raw && fingers.isNotEmpty()) out(PadOut.Fingers(fingers.map { (key, f) -> PadOut.Fingers.Contact(key, false, f.x, f.y) }))
 		fingers.clear()
 		tapWaiting = false
 		phase = Phase.Idle

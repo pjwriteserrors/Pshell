@@ -50,7 +50,6 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -68,7 +67,7 @@ import kotlinx.serialization.json.JsonElement
 fun SeriesList(app: App, nav: Nav) {
 	val snapshot by app.repo.snapshot.collectAsState()
 	Body({ app.repo.refresh() }) {
-		Head("Series")
+		BigHead("Series")
 		val shows = snapshot.series.sortedWith(compareBy<Series> { it.status != "active" }.thenByDescending { it.lastWatched })
 		if (shows.isEmpty()) Quiet("No series yet")
 		else Card(tight = true) {

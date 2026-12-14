@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the timer widget's running time at hero size (2×2, 4×2) -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/clock"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:fontFamily="@font/adwaita_sans"
+	android:fontFeatureSettings="tnum"
+	android:letterSpacing="-0.04"
+	android:textColor="#F5EDE7"
+	android:textSize="40sp"
+	android:textStyle="bold" />

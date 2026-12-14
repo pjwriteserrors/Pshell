@@ -2,56 +2,54 @@ package dev.pshell.system.widget
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
+import androidx.glance.LocalContext
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import dev.pshell.lib.ui.Icons
-import dev.pshell.lib.ui.Palette
+import dev.pshell.lib.link.PcState
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.widget.Pics
+import dev.pshell.lib.widget.WColors
+import dev.pshell.lib.widget.WGlyph
+import dev.pshell.lib.widget.WLabel
+import dev.pshell.lib.widget.WLook
+import dev.pshell.lib.widget.WNumber
+import dev.pshell.lib.widget.WShape
+import dev.pshell.lib.widget.WSize
+import dev.pshell.lib.widget.WSurface
+import dev.pshell.lib.widget.WText
+import dev.pshell.lib.widget.responsive
 import dev.pshell.system.App
 import dev.pshell.system.MainActivity
 import dev.pshell.system.data.Format
 import dev.pshell.system.data.Snap
+import dev.pshell.system.data.Waiting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,7 +58,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** The home screen widgets (mockup screen 10): a PC's numbers, the updates of all PCs. */
+/**
+ * The home screen widgets (docs/mockups/redesign/system-widgets.html): a
+ * PC's load and the updates of all PCs, one layout per size.
+ */
 object Widgets {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 	private var pending: Job? = null
@@ -87,34 +88,7 @@ object Widgets {
 		context.getSharedPreferences("system-widgets", Context.MODE_PRIVATE).edit().putString("pc-$widget", pc).apply()
 }
 
-/** An icon of the shell as a picture: widgets cannot use the app's icon font. */
-private fun glyph(context: Context, name: String, size: Dp, color: Color): ImageProvider {
-	val pixels = (size.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(8)
-	val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		typeface = ResourcesCompat.getFont(context, dev.pshell.lib.ui.R.font.symbols)
-		textSize = pixels * 0.92f
-		this.color = color.toArgb()
-		textAlign = Paint.Align.CENTER
-	}
-	val metrics = paint.fontMetrics
-	Canvas(bitmap).drawText(Icons[name], pixels / 2f, pixels / 2f - (metrics.ascent + metrics.descent) / 2f, paint)
-	return ImageProvider(bitmap)
-}
-
-private fun style(color: Color, size: Float, bold: Boolean = false) =
-	TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
-
-/** `.two div`: a value over its label */
-@Composable
-private fun Value(palette: Palette, value: String, label: String, modifier: GlanceModifier, color: Color = palette.fg) {
-	Column(modifier) {
-		Text(value, style = style(color, 18f, true), maxLines = 1)
-		Text(label, style = style(palette.muted, 11f), maxLines = 1)
-	}
-}
-
-/** The next PC on a tap of the widget's title. */
+/** The next PC on a tap of the widget's name. */
 class NextPc : ActionCallback {
 	override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
 		val app = context.applicationContext as App
@@ -127,9 +101,23 @@ class NextPc : ActionCallback {
 	}
 }
 
-/** One PC: CPU, RAM, temperature, GPU; small as a 2×2, a row when wide. A tap on its name goes to the next PC. */
+/** a value over its label (`.two div`) */
+@Composable
+private fun Value(value: String, label: String, color: Color, muted: Color, modifier: GlanceModifier = GlanceModifier, size: Float = 20f) {
+	Column(modifier) {
+		WNumber(value, size, color)
+		WText(label, muted, 11f)
+	}
+}
+
+/**
+ * One PC: the CPU as a ring (1×1), a line (2×1), CPU large with RAM,
+ * temperature and GPU (2×2), all four in a strip (4×1), CPU large with
+ * the others as bars (4×2). Amber only for heat; a tap on the name goes to
+ * the next PC.
+ */
 class PcWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -141,74 +129,183 @@ class PcWidget : GlanceAppWidget() {
 			val chosen = Widgets.pcOf(context, widget)
 			val snap: Snap? = snaps[chosen] ?: pcs.firstNotNullOfOrNull { snaps[it.id] } ?: snaps.values.firstOrNull()
 			val state = pcs.firstOrNull { it.id == snap?.pc }
-			val wide = LocalSize.current.width > LocalSize.current.height * 1.8f
-			Column(
-				GlanceModifier.fillMaxSize().background(ColorProvider(palette.widget)).cornerRadius(26.dp).padding(14.dp)
-					.clickable(actionStartActivity(Widgets.open(context, MainActivity.TAB_MONITOR, snap?.pc.orEmpty()))),
-			) {
-				Row(GlanceModifier.fillMaxWidth().clickable(actionRunCallback<NextPc>(actionParametersOf())), verticalAlignment = Alignment.CenterVertically) {
-					Image(glyph(context, if ((state?.kind ?: snap?.kind) == "laptop") "laptop" else "monitor", 14.dp, palette.muted), null, GlanceModifier.size(14.dp))
-					Spacer(GlanceModifier.width(6.dp))
-					Text(state?.name ?: snap?.name ?: "PC", GlanceModifier.defaultWeight(), style = style(palette.muted, 12f), maxLines = 1)
-					val stale = snap != null && System.currentTimeMillis() - snap.at > 20 * 60_000
-					if (stale) Text(Format.ago(snap!!.at / 1000), style = style(palette.muted, 11f), maxLines = 1)
+			val colors = WColors(palette, AppAccent.System)
+			PcContent(colors, snap, state, Widgets.open(context, MainActivity.TAB_MONITOR, snap?.pc.orEmpty()))
+		}
+	}
+}
+
+@Composable
+private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, open: Intent) {
+	val context = LocalContext.current
+	val size = WSize.current
+	val hot = (snap?.temp ?: 0.0) >= 85
+	val look = if (size == WSize.S11) WLook.Ink else WLook.Card
+	val fg = colors.content(look)
+	val muted = colors.secondary(look)
+	val ring = if (hot) colors.amber else colors.accent
+	val name = state?.name ?: snap?.name ?: "PC"
+	val icon = if ((state?.kind ?: snap?.kind) == "laptop") "laptop" else "monitor"
+	val cpu = snap?.let { (it.cpu * 100).roundToInt() }
+	val mem = snap?.let { Format.kib(it.memUsed) } ?: "–"
+	val temp = snap?.temp?.let { "${it.roundToInt()}°" } ?: "–"
+	val gpu = snap?.gpu?.let { "${(it * 100).roundToInt()}%" } ?: "–"
+	val stale = snap != null && System.currentTimeMillis() - snap.at > 20 * 60_000
+	val next = actionRunCallback<NextPc>(actionParametersOf())
+	WSurface(colors, look, if (size == WSize.S11) WShape.Round else WShape.Rounded, onClick = actionStartActivity(open), padding = if (size == WSize.S11) 8.dp else 14.dp) {
+		if (snap == null) {
+			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("chart_line", 28.dp, muted) }
+			return@WSurface
+		}
+		when (size) {
+			WSize.S11 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				Image(ImageProvider(Pics.ring(context, listOf((snap.cpu) to ring), 56.dp, 6.dp, colors.track)), null, GlanceModifier.size(56.dp))
+				WNumber("$cpu", 17f, fg)
+			}
+			WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+				Box(contentAlignment = Alignment.Center) {
+					Image(ImageProvider(Pics.ring(context, listOf(snap.cpu to ring), 50.dp, 6.dp, colors.track)), null, GlanceModifier.size(50.dp))
+					WNumber("$cpu", 15f, fg)
 				}
-				Spacer(GlanceModifier.height(8.dp))
-				if (snap == null) {
-					Text("Open System once", style = style(palette.muted, 12f), maxLines = 2)
-					return@Column
+				Spacer(GlanceModifier.width(10.dp))
+				Column(GlanceModifier.defaultWeight().clickable(next)) {
+					WText(name, fg, 13.5f, bold = true)
+					WText("$mem · $temp", if (hot) colors.amber else muted, 12f)
 				}
-				val hot = (snap.temp ?: 0.0) >= 85
-				val cpu = "${(snap.cpu * 100).roundToInt()} %"
-				val mem = Format.kib(snap.memUsed)
-				val temp = snap.temp?.let { "${it.roundToInt()}°" } ?: "–"
-				val gpu = snap.gpu?.let { "${(it * 100).roundToInt()} %" } ?: "–"
-				if (wide) Row(GlanceModifier.fillMaxWidth()) {
-					Value(palette, cpu, "CPU", GlanceModifier.defaultWeight())
-					Value(palette, mem, "RAM", GlanceModifier.defaultWeight())
-					Value(palette, temp, "Temp", GlanceModifier.defaultWeight(), if (hot) palette.amber else palette.fg)
-					Value(palette, gpu, "GPU", GlanceModifier.defaultWeight())
-				} else {
-					Row(GlanceModifier.fillMaxWidth()) {
-						Value(palette, cpu, "CPU", GlanceModifier.defaultWeight())
-						Value(palette, mem.substringBefore(' '), mem.substringAfter(' '), GlanceModifier.defaultWeight())
+			}
+			WSize.S41 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+				Column(GlanceModifier.clickable(next)) {
+					WGlyph(icon, 18.dp, colors.accent)
+					WText(name, muted, 11f)
+				}
+				Spacer(GlanceModifier.width(12.dp))
+				Value("$cpu%", "CPU", fg, muted, GlanceModifier.defaultWeight())
+				Value(mem, "RAM", fg, muted, GlanceModifier.defaultWeight())
+				Value(temp, "Temp", if (hot) colors.amber else fg, muted, GlanceModifier.defaultWeight())
+				Value(gpu, "GPU", fg, muted, GlanceModifier.defaultWeight())
+			}
+			WSize.S42 -> {
+				Row(GlanceModifier.fillMaxWidth().clickable(next), verticalAlignment = Alignment.CenterVertically) {
+					WLabel(name, muted, icon)
+					Spacer(GlanceModifier.defaultWeight())
+					if (hot) WText("Hot", colors.amber, 12f, bold = true) else if (stale) WText(Format.ago(snap.at / 1000), muted, 11f)
+				}
+				Spacer(GlanceModifier.height(6.dp))
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					Column(GlanceModifier.defaultWeight()) {
+						WNumber("$cpu%", 44f, fg)
+						WText("CPU", muted, 11.5f)
 					}
-					Spacer(GlanceModifier.height(8.dp))
-					Row(GlanceModifier.fillMaxWidth()) {
-						Value(palette, temp, "Temp", GlanceModifier.defaultWeight(), if (hot) palette.amber else palette.fg)
-						Value(palette, gpu, "GPU", GlanceModifier.defaultWeight())
+					Column(GlanceModifier.defaultWeight()) {
+						Bars("RAM", mem, null, colors, fg, muted)
+						Spacer(GlanceModifier.height(6.dp))
+						Bars("Temp", temp, ((snap.temp ?: 0.0) / 100.0).toFloat(), colors, if (hot) colors.amber else fg, muted, if (hot) colors.amber else colors.accent)
+						Spacer(GlanceModifier.height(6.dp))
+						Bars("GPU", gpu, snap.gpu, colors, fg, muted)
 					}
+				}
+			}
+			else -> {
+				Row(GlanceModifier.fillMaxWidth().clickable(next), verticalAlignment = Alignment.CenterVertically) {
+					WLabel(name, muted, icon)
+					Spacer(GlanceModifier.defaultWeight())
+					if (stale) WText(Format.ago(snap.at / 1000), muted, 11f)
+				}
+				Spacer(GlanceModifier.defaultWeight())
+				WNumber("$cpu%", 38f, fg)
+				WText("CPU", muted, 11.5f)
+				Spacer(GlanceModifier.height(6.dp))
+				Row(GlanceModifier.fillMaxWidth()) {
+					Value(mem.substringBefore(' '), "RAM ${mem.substringAfter(' ', "")}".trim(), fg, muted, GlanceModifier.defaultWeight(), 15f)
+					Value(temp, "Temp", if (hot) colors.amber else fg, muted, GlanceModifier.defaultWeight(), 15f)
 				}
 			}
 		}
 	}
 }
 
-/** Every PC's updates in all, each PC's count, whether Arch news wait. */
+/** a value with a thin bar under it (4×2) */
+@Composable
+private fun Bars(label: String, value: String, fill: Float?, colors: WColors, fg: Color, muted: Color, bar: Color = colors.accent) {
+	val context = LocalContext.current
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		WText(label, muted, 11.5f, modifier = GlanceModifier.width(40.dp))
+		WText(value, fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
+	}
+	if (fill != null) Image(ImageProvider(Pics.bar(context, fill, 120.dp, 5.dp, bar, colors.track)), null, GlanceModifier.fillMaxWidth().height(5.dp))
+}
+
+/**
+ * Every PC's updates: the count on the accent (1×1), a line (2×1), the
+ * count large with each PC (2×2), a strip (4×1), the count with a row per
+ * PC (4×2). Arch news show as an amber line.
+ */
 class UpdatesWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
 			val palette = app.palette.collectAsState().value
 			val waiting = app.repo.waiting.collectAsState().value.values.sortedBy { it.name.lowercase() }
-			Column(
-				GlanceModifier.fillMaxSize().background(ColorProvider(palette.widget)).cornerRadius(26.dp).padding(14.dp)
-					.clickable(actionStartActivity(Widgets.open(context, MainActivity.TAB_UPDATES))),
-			) {
-				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-					Image(glyph(context, "update", 14.dp, palette.muted), null, GlanceModifier.size(14.dp))
-					Spacer(GlanceModifier.width(6.dp))
-					Text("Updates", style = style(palette.muted, 12f), maxLines = 1)
+			UpdatesContent(WColors(palette, AppAccent.System), waiting, Widgets.open(context, MainActivity.TAB_UPDATES))
+		}
+	}
+}
+
+@Composable
+private fun UpdatesContent(colors: WColors, waiting: List<Waiting>, open: Intent) {
+	val size = WSize.current
+	val total = waiting.sumOf { it.count }
+	val news = waiting.any { it.news }
+	val look = when {
+		size == WSize.S11 && total > 0 -> WLook.Solid
+		size == WSize.S22 && total > 0 -> WLook.Ink
+		else -> WLook.Card
+	}
+	val fg = colors.content(look)
+	val muted = colors.secondary(look)
+	WSurface(colors, look, if (size == WSize.S11) WShape.Cookie else if (size == WSize.S21) WShape.Pill else WShape.Rounded, onClick = actionStartActivity(open), padding = if (size == WSize.S11) 6.dp else 14.dp) {
+		when (size) {
+			WSize.S11 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				if (total > 0) WNumber("$total", 24f, fg) else WGlyph("check", 28.dp, colors.green)
+			}
+			WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+				WGlyph(if (total > 0) "update" else "check_circle_outline", 24.dp, if (total > 0) colors.accent else colors.green)
+				Spacer(GlanceModifier.width(10.dp))
+				WNumber("$total", 24f, fg)
+				Spacer(GlanceModifier.width(6.dp))
+				WText(if (news) "News" else "Updates", if (news) colors.amber else muted, 12f, bold = news)
+			}
+			WSize.S41 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+				WGlyph("update", 22.dp, colors.accent)
+				Spacer(GlanceModifier.width(10.dp))
+				WNumber("$total", 26f, fg)
+				Spacer(GlanceModifier.width(12.dp))
+				WText(waiting.joinToString("  ·  ") { "${it.name} ${it.count}" }, muted, 12.5f, modifier = GlanceModifier.defaultWeight())
+				if (news) WText("Arch news", colors.amber, 12f, bold = true)
+			}
+			WSize.S42 -> Row(GlanceModifier.fillMaxSize()) {
+				Column(GlanceModifier.width(110.dp)) {
+					WLabel("Updates", muted, "update")
+					Spacer(GlanceModifier.defaultWeight())
+					WNumber("$total", 46f, fg)
+					if (news) WText("Arch news", colors.amber, 12f, bold = true)
 				}
-				Spacer(GlanceModifier.height(4.dp))
-				Text("${waiting.sumOf { it.count }}", style = style(palette.fg, 30f, true), maxLines = 1)
-				Text(waiting.joinToString(" · ") { "${it.name} ${it.count}" }, style = style(palette.muted, 12f), maxLines = 2)
-				if (waiting.any { it.news }) {
-					Spacer(GlanceModifier.height(6.dp))
-					Text("Arch news", style = style(palette.amber, 12f), maxLines = 1)
+				Column(GlanceModifier.defaultWeight()) {
+					for (one in waiting.take(4)) Row(GlanceModifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+						WText(one.name, fg, 13.5f, modifier = GlanceModifier.defaultWeight())
+						WText("${one.count}", if (one.count > 0) colors.accent else muted, 13.5f, bold = true)
+					}
+					if (waiting.isEmpty()) WText("All up to date", muted, 12.5f)
 				}
+			}
+			else -> {
+				WLabel("Updates", muted, "update")
+				Spacer(GlanceModifier.defaultWeight())
+				WNumber("$total", 46f, fg)
+				WText(waiting.joinToString(" · ") { "${it.name} ${it.count}" }, muted, 12f, maxLines = 2)
+				if (news) WText("Arch news", colors.amber, 12f, bold = true)
 			}
 		}
 	}

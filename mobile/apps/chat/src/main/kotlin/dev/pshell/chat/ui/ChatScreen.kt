@@ -139,13 +139,13 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 					}
 				} else AiMessage(
 					message.content, message.thinking, message.thought, false, "",
-					onCopy = { shell.copy(message.content) },
+					onCopy = { shell.copy(message.content) }, onCopyCode = { shell.copy(it) },
 					onAgain = if (message == messages.last() && !running) ({ repo.again(id) }) else null,
 				)
 			}
 			if (answer != null) item(key = "live") {
 				AiMessage(answer.text, answer.thinking, answer.thought, answer.running, if (answer.stopped) "" else answer.error,
-					onCopy = { shell.copy(answer.text) }, onAgain = if (!answer.running) ({ repo.again(id) }) else null, thinkingNow = answer.running && answer.text.isEmpty() && answer.thinking.isNotEmpty())
+					onCopy = { shell.copy(answer.text) }, onCopyCode = { shell.copy(it) }, onAgain = if (!answer.running) ({ repo.again(id) }) else null, thinkingNow = answer.running && answer.text.isEmpty() && answer.thinking.isNotEmpty())
 			}
 		}
 		if (pending.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -222,10 +222,10 @@ private fun Picture(file: File) {
 @Composable
 private fun AiMessage(
 	content: String, thinking: String, thought: Long, running: Boolean, error: String,
-	onCopy: () -> Unit, onAgain: (() -> Unit)?, thinkingNow: Boolean = false,
+	onCopy: () -> Unit, onAgain: (() -> Unit)?, thinkingNow: Boolean = false, onCopyCode: ((String) -> Unit)? = null,
 ) {
 	var open by remember { mutableStateOf(false) }
-	Column(Modifier.fillMaxWidth(0.92f)) {
+	Column(Modifier.fillMaxWidth()) {
 		if (thinking.isNotEmpty()) {
 			Row(Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				Glyph("brain", 13f, Theme.colors.muted)
@@ -240,7 +240,7 @@ private fun AiMessage(
 			}
 			if (open || thinkingNow) Text(thinking, Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
 		}
-		if (content.isNotEmpty() || running) Markdown(content, trailing = if (running) " ▍" else "")
+		if (content.isNotEmpty() || running) Markdown(content, trailing = if (running) " ▍" else "", onCopyCode = onCopyCode)
 		if (error.isNotEmpty()) Text(error, Modifier.padding(top = 4.dp), color = Theme.colors.red, style = Theme.text(13.5f))
 		if (!running) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 			if (content.isNotEmpty()) RoundIcon("content_copy", onClick = onCopy)

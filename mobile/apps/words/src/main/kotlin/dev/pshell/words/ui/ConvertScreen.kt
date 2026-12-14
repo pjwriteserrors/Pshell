@@ -31,9 +31,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import dev.pshell.words.App
@@ -55,7 +55,7 @@ fun ConvertScreen(app: App, shell: Shell, nav: Nav) {
 	// money asks a PC for today's table, as the PC does while its converter is open
 	LaunchedEffect(money, pcs.count { it.linked }) { if (money) repo.refreshRates() }
 	Body {
-		Head("Convert")
+		dev.pshell.lib.ui.LargeTitle("Convert", Modifier.padding(bottom = 10.dp))
 		// `.cv-in`
 		Row(
 			Modifier.padding(bottom = 14.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2).padding(start = 16.dp, end = 10.dp),
@@ -79,7 +79,7 @@ fun ConvertScreen(app: App, shell: Shell, nav: Nav) {
 			money -> Hero("", "", if (pcs.any { it.linked }) "Asking for rates" else "No rates yet")
 			result.message.isNotEmpty() -> Hero("", "", result.message)
 		}
-		Label("Try")
+		dev.pshell.lib.ui.Section("Try")
 		Opt {
 			for (example in examples) Pill(example) { nav.convert = example }
 		}
@@ -89,9 +89,14 @@ fun ConvertScreen(app: App, shell: Shell, nav: Nav) {
 @Composable
 private fun Answer(result: Convert.Result, meta: String, shell: Shell) {
 	val first = result.rows.first()
-	Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { shell.copy(first.plain) }) {
-		Hero(ConvertView.from(result), ConvertView.shown(first), meta)
+	// two value cards: what was typed, and the answer (tap copies it)
+	ValueCard("From", ConvertView.from(result), false) {}
+	Box(Modifier.fillMaxWidth().height(10.dp), contentAlignment = Alignment.Center) {
+		Box(Modifier.size(36.dp).clip(CircleShape).background(Theme.colors.surface3), contentAlignment = Alignment.Center) { Glyph("arrow_down", 18f, Theme.colors.fg) }
 	}
+	ValueCard("To", ConvertView.shown(first), true) { shell.copy(first.plain) }
+	if (meta.isNotEmpty()) Text(meta, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 12.dp), color = Theme.colors.faint, style = Theme.text(12f))
+	else Box(Modifier.height(12.dp))
 	val others = result.rows.drop(1).take(3)
 	if (others.isEmpty()) return
 	Card(tight = true) {
@@ -120,5 +125,20 @@ private fun Hero(from: String, to: String, meta: String) {
 		if (from.isNotEmpty()) Text(from, color = Theme.colors.muted, style = Theme.text(14f), textAlign = TextAlign.Center)
 		if (to.isNotEmpty()) Text(to, Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(40f, 600), textAlign = TextAlign.Center, maxLines = 2)
 		if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = 6.dp), color = Theme.colors.faint, style = Theme.text(12f), textAlign = TextAlign.Center)
+	}
+}
+
+/** a value of the converter: a small label, the value big; the answer is tinted */
+@Composable
+private fun ValueCard(label: String, value: String, answer: Boolean, onClick: () -> Unit) {
+	val c = Theme.colors
+	Column(
+		Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (answer) c.primary.copy(alpha = 0.16f) else c.surface).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 16.dp),
+	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text(label, Modifier.weight(1f), color = if (answer) c.primary else c.muted, style = Theme.text(12.5f, 600))
+			if (answer) Glyph("content_copy", 16f, c.primary)
+		}
+		Text(value, Modifier.padding(top = 4.dp), color = c.fg, style = Theme.text(if (answer) 34f else 22f, if (answer) 750 else 600, (-0.6).sp), maxLines = 2)
 	}
 }

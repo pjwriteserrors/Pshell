@@ -23,10 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -56,6 +56,19 @@ fun TodayScreen(app: App, nav: Nav) {
 	val todays = entries.filter { it.day() == today }
 	Body {
 		Head("Today") { IconBtn("cog_outline") { nav.push(Page.Settings) } }
+		// the check-in that is due now, as the one big card
+		val due = Slot.entries.firstOrNull { slot ->
+			(slot == Slot.Morning || LocalTime.now().hour >= 14) && todays.filterIsInstance<CheckIn>().none { it.slot == slot }
+		}
+		if (due != null) dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp), onClick = { nav.push(Page.CheckIn(due)) }) {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Column(Modifier.weight(1f)) {
+					dev.pshell.lib.ui.Kicker(if (due == Slot.Morning) "Morning" else "Evening")
+					Text("How are you?", Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(24f, 750, (-0.5).sp))
+				}
+				dev.pshell.lib.ui.CookieButton("emoticon_outline", { nav.push(Page.CheckIn(due)) }, size = 64.dp)
+			}
+		}
 		Card(modifier = Modifier) {
 			for ((i, slot) in Slot.entries.withIndex()) {
 				if (i > 0) HorizontalDivider(color = Theme.colors.line, thickness = 1.dp)
@@ -73,6 +86,16 @@ fun TodayScreen(app: App, nav: Nav) {
 		if (todays.isNotEmpty()) {
 			Label("Today")
 			for (entry in todays) EntryRow(entry) { open(nav, entry) }
+		}
+		// on this day: what was written a month and a year ago
+		val earlier = remember(entries, today) {
+			listOf(today.minusYears(1) to "A year ago", today.minusMonths(1) to "A month ago").firstNotNullOfOrNull { (day, label) ->
+				entries.filter { it !is CheckIn && it.day() == day }.maxByOrNull { it.at }?.let { label to it }
+			}
+		}
+		earlier?.let { (label, entry) ->
+			Label(label)
+			JournalCard(entry) { open(nav, entry) }
 		}
 		hint?.let { (pattern, text) ->
 			Row(

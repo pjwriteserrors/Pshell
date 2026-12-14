@@ -95,7 +95,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Expenses) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -131,8 +131,8 @@ private fun Main(app: App, nav: Nav) {
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Overview) { nav.go(TabId.Overview) }
 	val page = nav.pages.lastOrNull()
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+	Box(Modifier.fillMaxSize()) {
+		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 			when (page) {
 				is Page.Group -> GroupScreen(app, nav, page.id)
 				is Page.Entry -> EntryScreen(app, nav, page.group, page.item)
@@ -145,32 +145,13 @@ private fun Main(app: App, nav: Nav) {
 					TabId.Due -> DueScreen(app, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) dev.pshell.lib.ui.DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
-		else Box(Modifier.navigationBarsPadding())
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(80.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+		if (page == null) dev.pshell.lib.ui.Dock(
+			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter),
+		)
 	}
 }

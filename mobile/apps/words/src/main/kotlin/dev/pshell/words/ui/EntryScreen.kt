@@ -90,13 +90,14 @@ fun EntryScreen(app: App, shell: Shell, nav: Nav, page: Page.Entry) {
 
 @Composable
 private fun Found(app: App, shell: Shell, nav: Nav, entry: Entry) {
-	// `.word`
+	// `.word`: typeset like a dictionary – the language as a kicker, the headword in a serif
+	dev.pshell.lib.ui.Kicker(Languages.name(entry.lang))
 	Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		Text(entry.word, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(32f, 700, (-0.8).sp))
+		Text(entry.word, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(40f, 600, (-0.6).sp).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, lineHeight = 44.sp))
 		Box(
-			Modifier.padding(bottom = 4.dp).size(40.dp).clip(CircleShape).background(Theme.colors.primary).clickable { app.speech.say(entry.word, entry.lang, entry.audio) },
+			Modifier.padding(bottom = 4.dp).size(52.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Theme.colors.primary).clickable { app.speech.say(entry.word, entry.lang, entry.audio) },
 			contentAlignment = Alignment.Center,
-		) { Glyph("volume_high", 20f, Theme.colors.onPrimary) }
+		) { Glyph("volume_high", 24f, Theme.colors.onPrimary) }
 	}
 	// `.meta`
 	if (entry.meta.isNotEmpty()) Text(entry.meta, Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 12.dp), color = Theme.colors.muted, style = Theme.text(13f))

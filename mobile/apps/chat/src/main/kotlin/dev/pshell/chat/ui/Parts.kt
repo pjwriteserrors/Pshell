@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Theme
 
 // The pieces of docs/mockups/chat-app.html that :lib:ui does not have, one per CSS class.
@@ -114,12 +116,15 @@ fun ChatRow(icon: String, title: String, subtitle: String, whenText: String, onC
 
 /** `.pc`: a PC (or Claude Code, Codex) with its models */
 @Composable
-fun PcCard(icon: String, title: String, detail: String, off: Boolean = false, end: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit = {}) {
-	Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(12.dp, 10.dp)) {
+fun PcCard(icon: String, title: String, detail: String, off: Boolean = false, awake: Boolean? = null, end: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit = {}) {
+	Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(12.dp, 10.dp)) {
 		Row(Modifier.fillMaxWidth().padding(2.dp, 2.dp, 2.dp, 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Glyph(icon, 19f, Theme.colors.muted)
 			Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
-			if (end != null) end() else Text(detail, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+			if (end != null) end() else {
+				if (detail.isNotEmpty()) Text(detail, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+				if (awake != null) KitPill(if (awake) "Awake" else "Asleep", if (awake) Tone.Ok else Tone.Neutral)
+			}
 		}
 		Column(Modifier.alpha(if (off) 0.5f else 1f)) { content() }
 	}

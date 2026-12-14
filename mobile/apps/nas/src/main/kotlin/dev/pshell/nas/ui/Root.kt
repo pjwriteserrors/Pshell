@@ -67,8 +67,8 @@ interface Shell {
 }
 
 enum class Tab(val label: String, val icon: String) {
-	Files("Files", "folder_outline"),
 	Photos("Photos", "image_multiple_outline"),
+	Files("Files", "folder_outline"),
 	Activity("Activity", "progress_upload"),
 	Storage("Storage", "harddisk"),
 }
@@ -86,7 +86,7 @@ sealed interface Page {
 
 /** Where the app is: the tab, the folder of Files and the pages over them. */
 class Nav {
-	var tab by mutableStateOf(Tab.Files)
+	var tab by mutableStateOf(Tab.Photos)
 	var folder by mutableStateOf("/")
 	val pages = mutableStateListOf<Page>()
 
@@ -116,7 +116,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Nas) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -152,15 +152,15 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	}
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.pages.isEmpty() && nav.tab == Tab.Files && nav.folder != "/") { nav.folder = dev.pshell.nas.data.Paths.parent(nav.folder) }
-	BackHandler(nav.pages.isEmpty() && nav.tab != Tab.Files) { nav.go(Tab.Files) }
+	BackHandler(nav.pages.isEmpty() && nav.tab != Tab.Photos) { nav.go(Tab.Photos) }
 	val page = nav.pages.lastOrNull()
 
 	if (page is Page.View) {
 		ViewerScreen(app, shell, nav, page)
 		return
 	}
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+	Box(Modifier.fillMaxSize()) {
+		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 			when (page) {
 				is Page.Photos -> PhotoGridPage(app, nav, page)
 				Page.Dupes -> DupesPage(app, nav)
@@ -174,40 +174,18 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Tab.Storage -> StorageScreen(app, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) 96.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
-		else Box(Modifier.navigationBarsPadding())
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in Tab.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(72.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+		if (page == null) dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter))
 	}
 }
 
 /** `.body`: a scrolling column with the mockup's padding, pulled down to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Body(onRefresh: suspend () -> Unit, bottom: Int = 16, content: @Composable ColumnScope.() -> Unit) {
+fun Body(onRefresh: suspend () -> Unit, bottom: Int = 120, content: @Composable ColumnScope.() -> Unit) {
 	var refreshing by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 	PullToRefreshBox(refreshing, onRefresh = {
@@ -218,6 +196,15 @@ fun Body(onRefresh: suspend () -> Unit, bottom: Int = 16, content: @Composable C
 		}
 	}, Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom.dp)), content = content)
+	}
+}
+
+/** a tab's head: icons on the right, then the large title */
+@Composable
+fun TabHead(title: String, trailing: @Composable () -> Unit = {}) {
+	Column {
+		Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { trailing() }
+		dev.pshell.lib.ui.LargeTitle(title, Modifier.padding(bottom = 12.dp))
 	}
 }
 

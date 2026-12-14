@@ -25,6 +25,7 @@ include(":lib:nas")
 include(":lib:viewer")
 // a PC ready for Moonlight: wake, Sunshine, pairing, the hand-over (Remote and Games)
 include(":lib:stream")
+include(":lib:widget")
 // Zepp OS without the radio: transport, auth, endpoints, the activity fetch and
 // the days and nights built from it (the Health app and the old app)
 include(":lib:zepp")

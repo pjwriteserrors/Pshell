@@ -17,6 +17,9 @@ object Text {
 	/** "Tuesday, 8" (the Today screen's head) */
 	fun head(day: LocalDate) = pattern("EEEE, d").format(day)
 
+	/** "Mon" */
+	fun weekdayShort(day: LocalDate) = pattern("EEE").format(day)
+
 	/** "Tuesday, December 8" */
 	fun long(day: LocalDate) = pattern("EEEE, MMMM d").format(day)
 

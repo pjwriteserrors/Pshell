@@ -7,7 +7,6 @@ import dev.pshell.lib.core.list
 import dev.pshell.lib.core.parseJson
 import dev.pshell.lib.core.str
 import dev.pshell.remote.App
-import dev.pshell.remote.data.CanvasState
 import dev.pshell.remote.data.Media
 import dev.pshell.remote.data.Pc
 import dev.pshell.remote.data.Tile
@@ -17,8 +16,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
 /**
- * What the widgets draw: the last the app saw (what plays, the PCs, the
- * scenes, which tiles are lit, the member's commands), kept on disk since a
+ * What the widgets draw: the last the app saw (what plays, the PCs,
+ * which tiles are lit, the member's commands), kept on disk since a
  * widget is drawn without the app in front.
  */
 class WidgetCache(context: Context) {
@@ -61,12 +60,6 @@ class WidgetCache(context: Context) {
 			JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name), "kind" to JsonPrimitive(it.kind),
 				"awake" to JsonPrimitive(it.awake), "linked" to JsonPrimitive(it.linked), "steer" to JsonPrimitive(it.steer)))
 		}).toString()).apply()
-	}
-
-	fun scenes(): List<CanvasState.Scene> = parseJson(prefs.getString("scenes", null) ?: "[]").list.map { CanvasState.Scene(it["id"].str, it["name"].str) }
-
-	fun scenes(list: List<CanvasState.Scene>) {
-		prefs.edit().putString("scenes", JsonArray(list.map { JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name))) }).toString()).apply()
 	}
 
 	fun lit(): Set<String> = prefs.getStringSet("lit", emptySet()).orEmpty()

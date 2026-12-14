@@ -41,7 +41,12 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 	private var pc = ""
 
 	val batcher = Batcher(speed = SPEED / density, notchPx = NOTCH_DP * density) { send(it) }
-	val gestures = Gestures(GestureConfig(slop = SLOP_DP * density)) { batcher.take(it) }
+	val gestures = Gestures(GestureConfig(slop = SLOP_DP * density, rawMulti = true)) { if (it is PadOut.Fingers) fingers(it) else batcher.take(it) }
+
+	/** the pad on the phone, in px: raw fingers are placed on the PC's pad by it */
+	var surfaceWidth = 0
+	var surfaceHeight = 0
+	private val slots = HashMap<Long, Int>()
 	val air = AirMouse()
 
 	private var pcName = ""
@@ -97,8 +102,34 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 		remote.core.send(pc, "touchpad", "open")
 	}
 
+	/**
+	 * Two fingers and more ([Gestures]) as the PC's touchpad sees them: each
+	 * finger keeps a slot of the virtual pad while it is down. What was
+	 * gathered for the mouse goes first, so the order stays.
+	 */
+	fun fingers(out: PadOut.Fingers) {
+		val pad = geometry ?: return
+		val contacts = ArrayList<Frames.Contact>()
+		for (change in out.changes) {
+			val known = slots[change.id]
+			if (change.down) {
+				val slot = known ?: (0 until pad.slots).firstOrNull { it !in slots.values } ?: continue
+				slots[change.id] = slot
+				val (x, y) = raw(change.x, change.y, surfaceWidth, surfaceHeight)
+				contacts += Frames.Contact(slot, true, x, y)
+			} else if (known != null) {
+				slots.remove(change.id)
+				contacts += Frames.Contact(known, false, 0, 0)
+			}
+		}
+		if (contacts.isEmpty()) return
+		batcher.flush()
+		send(Frames.contacts(contacts))
+	}
+
 	fun close() {
 		gestures.cancel()
+		slots.clear()
 		batcher.flush()
 		batcher.clear()
 		if (pc.isNotEmpty()) remote.core.send(pc, "touchpad", "close")

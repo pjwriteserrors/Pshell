@@ -1,6 +1,13 @@
 package dev.pshell.health.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import dev.pshell.lib.ui.Segmented
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,24 +157,137 @@ fun weekVolume(trainer: Trainer): Map<String, Double> {
 	return out
 }
 
+private fun DrawScope.figure(female: Boolean, base: Color, none: Color, scaleTo: Float, color: (String) -> Color) {
+	for ((i, muscles) in listOf(front(female), back(female)).withIndex()) {
+		translate(left = i * 88f * scaleTo) {
+			scale(scaleTo, scaleTo, pivot = Offset.Zero) {
+				for ((sh, hair) in body(female)) shape(sh, if (hair) none else base, if (hair) 0.7f else 1f)
+				for ((m, sh) in muscles) shape(sh, color(m))
+			}
+		}
+	}
+}
+
+/** the muscle under a point of the figure (front at 0, back at 88; figure units) */
+private fun muscleAt(female: Boolean, x: Float, y: Float): String? {
+	val (side, local) = if (x >= 88f) back(female) to x - 88f else front(female) to x
+	for ((m, sh) in side.reversed()) {
+		val hit = when (sh) {
+			is Shape.Oval -> ((local - sh.cx) / sh.rx).let { it * it } + ((y - sh.cy) / sh.ry).let { it * it } <= 1.3f
+			is Shape.Box -> local in sh.x..(sh.x + sh.w) && y in sh.y..(sh.y + sh.h)
+			is Shape.Svg -> paths.getOrPut(sh.d) { PathParser().parsePathString(sh.d).toPath() }.getBounds().let { local in it.left..it.right && y in it.top..it.bottom }
+		}
+		if (hit) return m
+	}
+	return null
+}
+
+/**
+ * The anatomy figure, front and back side by side, each muscle coloured by
+ * [values] from none to [top] in [color]; [selected] stands out, a tap
+ * names the muscle under the finger.
+ */
 @Composable
-private fun Anatomy(volume: Map<String, Double>, female: Boolean, modifier: Modifier) {
+private fun Anatomy(
+	values: Map<String, Double>,
+	female: Boolean,
+	modifier: Modifier,
+	top: Double = 12.0,
+	color: Color = Theme.colors.primary,
+	selected: String? = null,
+	onTap: ((String?) -> Unit)? = null,
+) {
 	val base = Theme.colors.surface2
 	val none = Theme.colors.surface3
-	val primary = Theme.colors.primary
-	val top = 12.0
-	Canvas(modifier.aspectRatio(168f / 166f)) {
+	val fg = Theme.colors.fg
+	Canvas(
+		modifier.aspectRatio(168f / 166f).then(
+			if (onTap == null) Modifier else Modifier.pointerInput(female) {
+				detectTapGestures { at -> onTap(muscleAt(female, at.x / (size.width / 168f), at.y / (size.width / 168f))) }
+			},
+		),
+	) {
 		val s = size.width / 168f
-		for ((i, muscles) in listOf(front(female), back(female)).withIndex()) {
-			translate(left = i * 88f * s) {
-				scale(s, s, pivot = Offset.Zero) {
-					for ((sh, hair) in body(female)) shape(sh, if (hair) none else base, if (hair) 0.7f else 1f)
-					for ((m, sh) in muscles) {
-						val v = volume[m] ?: 0.0
-						val c = if (v <= 0) none else lerp(none, primary, (0.4 + 0.6 * (v / top).coerceAtMost(1.0)).toFloat())
-						shape(sh, c)
-					}
+		figure(female, base, none, s) { m ->
+			val v = values[m] ?: 0.0
+			val c = if (v <= 0) none else lerp(none, color, (0.35 + 0.65 * (v / top).coerceAtMost(1.0)).toFloat())
+			if (selected != null && m == selected) lerp(c, fg, 0.35f) else c
+		}
+	}
+}
+
+/** the muscles an exercise works: the main ones full, the others half (the Form sheet) */
+@Composable
+fun MuscleFigure(primary: List<String>, secondary: List<String>, female: Boolean, modifier: Modifier) {
+	val values = remember(primary, secondary) {
+		buildMap {
+			secondary.forEach { put(SAME[it.lowercase()] ?: it.lowercase(), 5.0) }
+			primary.forEach { put(SAME[it.lowercase()] ?: it.lowercase(), 12.0) }
+		}
+	}
+	Anatomy(values, female, modifier)
+}
+
+/** Days since each fine muscle was last trained (primary or secondary). */
+fun daysSinceTrained(trainer: Trainer): Map<String, Long> {
+	val zone = ZoneId.systemDefault()
+	val out = HashMap<String, LocalDate>()
+	for ((id, s) in trainer.sessions) {
+		val ms = id.removePrefix("ses:").toLongOrNull() ?: continue
+		val day = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+		for (e in s["exercises"].list) {
+			val ex = trainer.library[e["id"].str] ?: continue
+			if (e["sets"].list.none { (it["reps"].num ?: 0.0) > 0 }) continue
+			(ex.primary + ex.secondary).forEach { m -> (SAME[m] ?: m).let { k -> if (out[k]?.isBefore(day) != false) out[k] = day } }
+		}
+	}
+	return out.mapValues { java.time.temporal.ChronoUnit.DAYS.between(it.value, trainer.today) }
+}
+
+private val FINE = listOf("chest", "shoulders", "biceps", "triceps", "forearms", "abdominals", "lats", "traps", "lower back", "glutes", "quadriceps", "hamstrings", "adductors", "calves")
+
+/** Progress' centrepiece: the body heatmap – sets this week, level or recovery; tap a muscle for its number. */
+@Composable
+private fun Heatmap(nav: Nav, trainer: Trainer) {
+	var mode by remember { mutableIntStateOf(0) }
+	var selected by remember { mutableStateOf<String?>(null) }
+	val female = trainer.profile.sex == "female"
+	val week = remember(trainer) { weekVolume(trainer) }
+	val since = remember(trainer) { daysSinceTrained(trainer) }
+	val levels = trainer.levels
+	val level = remember(trainer) { FINE.associateWith { m -> Group.ofMuscle(m)?.let { levels.of(it).level.toDouble() } ?: 0.0 } }
+	// recovery: just trained is hot, three days later fresh again
+	val recovery = remember(trainer) { since.mapValues { (_, d) -> (3.0 - d).coerceAtLeast(0.0) } }
+	val (values, top, color) = when (mode) {
+		1 -> Triple(level, (level.values.maxOrNull() ?: 1.0).coerceAtLeast(1.0), Color(0xFFC58BFF))
+		2 -> Triple(recovery, 3.0, Theme.colors.amber)
+		else -> Triple(week, 12.0, Theme.colors.primary)
+	}
+	Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(14.dp)) {
+		Segmented(listOf("This week", "Level", "Recovery"), mode, { mode = it }, Modifier.fillMaxWidth())
+		Anatomy(values, female, Modifier.padding(top = 10.dp).fillMaxWidth(), top, color, selected) { selected = it }
+		Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			val m = selected
+			if (m != null) {
+				val line = when (mode) {
+					1 -> "level ${values[m]?.toInt() ?: 1}"
+					2 -> since[m]?.let { if (it == 0L) "trained today" else "trained $it day${if (it == 1L) "" else "s"} ago" } ?: "not trained yet"
+					else -> "${kg(values[m] ?: 0.0)} sets this week"
 				}
+				Column(Modifier.weight(1f).clickable { Group.ofMuscle(m)?.let { nav.push(Page.Levels(null, it.key)) } }) {
+					Text(m.replaceFirstChar(Char::uppercase), color = Theme.colors.fg, style = Theme.text(17f, 700))
+					Text(line, color = Theme.colors.muted, style = Theme.text(12.5f))
+				}
+			} else Text(
+				when (mode) {
+					1 -> "Level per muscle"
+					2 -> "Hot: trained recently"
+					else -> "${kg(week.values.sum())} sets this week"
+				},
+				Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f),
+			)
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+				for (mix in listOf(0f, 0.35f, 0.6f, 0.8f, 1f)) Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(lerp(Theme.colors.surface3, color, mix)))
 			}
 		}
 	}
@@ -224,10 +344,11 @@ fun records(trainer: Trainer): List<Record> {
 fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 	val levels = trainer.levels
 	val on = trainer.profile.features.levels
+	Heatmap(nav, trainer)
 	if (on) {
 		Row(
-			Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-				.background(Brush.linearGradient(listOf(Theme.colors.primary.copy(alpha = 0.16f), Color(0xFFC58BFF).copy(alpha = 0.12f)))).padding(14.dp),
+			Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
+				.background(Brush.linearGradient(listOf(Theme.colors.primary.copy(alpha = 0.22f), Theme.colors.surface), Offset.Zero, Offset(700f, 500f))).padding(16.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 		) {
 			Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
@@ -256,20 +377,6 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 	}
 	WeekRow(app, nav, trainer)
 	BodyCard(app, nav)
-	val volume = remember(trainer) { weekVolume(trainer) }
-	Row(
-		Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Levels(null, Group.CHEST.key)) }
-			.padding(horizontal = 12.dp, vertical = 10.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-	) {
-		Anatomy(volume, trainer.profile.sex == "female", Modifier.weight(1f))
-		Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			for ((label, mix) in listOf("a lot" to 1f, "some" to 0.4f, "none" to 0f)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(lerp(Theme.colors.surface3, Theme.colors.primary, mix)))
-				Text(label, color = Theme.colors.muted, style = Theme.text(11f))
-			}
-		}
-	}
 	if (on) {
 		val groups = Group.entries
 		for (row in groups.chunked(5)) Row(Modifier.padding(bottom = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

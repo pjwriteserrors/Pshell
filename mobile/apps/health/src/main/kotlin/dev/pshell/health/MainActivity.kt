@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity(), Shell {
 				nav.headache()
 			}
 			OPEN_TODAY -> nav.go(WatchTab.Today)
+			OPEN_PLAN -> nav.go(TabId.Plan)
 			OPEN_PHOTO -> {
 				nav.go(TabId.Plan)
 				nav.push(Page.Camera)
@@ -168,5 +169,6 @@ class MainActivity : ComponentActivity(), Shell {
 		const val OPEN_SLEEP = "sleep"
 		const val OPEN_WATER = "water"
 		const val OPEN_HEADACHE = "headache"
+		const val OPEN_PLAN = "plan"
 	}
 }

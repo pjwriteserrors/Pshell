@@ -126,7 +126,7 @@ fun PeopleScreen(app: App, nav: Nav) {
 
 	Box(Modifier.fillMaxSize()) {
 		Body(onRefresh = { repo.refreshAll() }, bottom = 90) {
-			Head("People")
+			Title("People")
 			Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
 			if (query.isBlank() && upcoming.isNotEmpty()) {
 				Text("Birthdays", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12f, 600, 0.3.sp))

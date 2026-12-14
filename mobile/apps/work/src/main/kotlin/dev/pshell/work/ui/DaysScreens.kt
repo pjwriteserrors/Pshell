@@ -60,7 +60,8 @@ fun DaysScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val work by repo.work.collectAsState()
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-		item { Head("Days") }
+		item { Title("Days", "This week") }
+		item { WeekHero(work.trackedWeek, work.days.take(7).reversed().map { LocalDate.parse(it.day) to it.trackingMinutes }) }
 		item {
 			Card(tight = true) {
 				if (work.days.isEmpty()) Text("Nothing tracked", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f))
@@ -265,6 +266,26 @@ fun TicketPicker(app: App, onDismiss: () -> Unit, onPick: (Ticket) -> Unit) {
 				for (ticket in tickets.filter { it.projectId != null }.take(40)) item {
 					EntryLine(ticket.taskName, onClick = { onPick(ticket) }, sub = { Muted("${ticket.projectName} · #${ticket.taskId}") })
 				}
+			}
+		}
+	}
+}
+
+/** the week's hours as the hero number, a bar per day under it */
+@Composable
+private fun WeekHero(minutes: Int, days: List<Pair<LocalDate, Int>>) {
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
+		dev.pshell.lib.ui.Label("Tracked", icon = "clock_outline")
+		dev.pshell.lib.ui.BigNumber("${minutes / 60}", Modifier.padding(top = 6.dp), unit = "h %02d".format(minutes % 60), size = 44f)
+		if (days.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+			val top = days.maxOf { it.second }.coerceAtLeast(60)
+			val today = LocalDate.now()
+			for ((date, value) in days) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+				Box(
+					Modifier.fillMaxWidth().height((44 * value / top.toFloat()).coerceAtLeast(4f).dp).clip(RoundedCornerShape(6.dp))
+						.background(if (date == today) Theme.colors.primary else Theme.colors.primary.copy(alpha = 0.45f)),
+				)
+				Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(11f))
 			}
 		}
 	}

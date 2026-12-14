@@ -29,7 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
+import dev.pshell.lib.ui.Fab
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import dev.pshell.messages.App
@@ -68,7 +68,8 @@ fun ChatsScreen(app: App, nav: Nav) {
 	val shown = Threads.shown(snapshot.chats, snapshot.archived, nav.account, nav.folder, query)
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
-			Head("Messages") {
+			val unreadAll = Threads.unreadBy(snapshot.chats, emptyMap(), 0L).values.sum()
+			Title("Messages", if (unreadAll > 0) "$unreadAll unread" else null) {
 				IconBtn("magnify") {
 					searching = !searching
 					if (!searching) query = ""
@@ -93,6 +94,7 @@ fun ChatsScreen(app: App, nav: Nav) {
 						for (chat in shown) {
 							val customer = customerOf(chat, customers)
 							val until = snoozed[chat.id]?.takeIf { it > System.currentTimeMillis() }
+							Swiped(onArchive = { repo.archive(chat.id) }, onSnooze = { nav.snoozing = chat.id }) {
 							ChatLine(
 								customer?.name ?: chat.title, chatSub(chat, until, now), Threads.short(chat.date, zone, Instant.now()), chat.unread,
 								avatar = { Avatar(customer?.name ?: chat.title, muted = chat.unread == 0 && !chat.important && customer == null && chat.people.isEmpty()) },
@@ -103,18 +105,37 @@ fun ChatsScreen(app: App, nav: Nav) {
 								},
 								onLongClick = { nav.snoozing = chat.id },
 							) { nav.push(Page.Chat(chat.id)) }
+							}
 						}
 					}
 				}
 			}
 		}
-		Row(
-			Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp).height(56.dp).clip(RoundedCornerShape(20.dp)).background(Theme.colors.primary)
-				.clickable { nav.push(Page.Compose()) }.padding(horizontal = 20.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-		) {
-			Glyph("plus", 22f, Theme.colors.onPrimary)
-			Text("Mail", color = Theme.colors.onPrimary, style = Theme.text(14.5f, 600))
+		Fab("pencil_outline", "Write", { nav.push(Page.Compose()) }, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp))
+	}
+}
+
+/**
+ * A chat line that swipes: to the right archives (green), to the left
+ * snoozes (amber, the snooze sheet opens); the line springs back.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun Swiped(onArchive: () -> Unit, onSnooze: () -> Unit, content: @Composable () -> Unit) {
+	val state = androidx.compose.material3.rememberSwipeToDismissBoxState()
+	androidx.compose.runtime.LaunchedEffect(state.currentValue) {
+		when (state.currentValue) {
+			androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> { onArchive(); state.snapTo(androidx.compose.material3.SwipeToDismissBoxValue.Settled) }
+			androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> { onSnooze(); state.snapTo(androidx.compose.material3.SwipeToDismissBoxValue.Settled) }
+			else -> Unit
 		}
 	}
+	androidx.compose.material3.SwipeToDismissBox(state, backgroundContent = {
+		val toRight = state.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+		val color = if (toRight) Theme.colors.green else Theme.colors.amber
+		Row(
+			Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.2f)).padding(horizontal = 20.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (toRight) Arrangement.Start else Arrangement.End,
+		) { Glyph(if (toRight) "archive_arrow_down_outline" else "alarm_snooze", 22f, color) }
+	}) { Box(Modifier.background(Theme.colors.surface)) { content() } }
 }

@@ -75,7 +75,7 @@ fun groupColor(hex: String, palette: Palette, index: Int = 0): Color {
 /** `.body`: a scrolling column with the mockup's padding, pulled down to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Body(onRefresh: (suspend () -> Unit)? = null, bottom: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Body(onRefresh: (suspend () -> Unit)? = null, bottom: Dp = dev.pshell.lib.ui.DockSpace + 12.dp, content: @Composable ColumnScope.() -> Unit) {
 	var refreshing by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 	val column = @Composable {

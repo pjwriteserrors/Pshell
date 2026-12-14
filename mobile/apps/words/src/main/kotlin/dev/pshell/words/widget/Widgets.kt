@@ -2,47 +2,44 @@ package dev.pshell.words.widget
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import dev.pshell.lib.ui.Icons
-import dev.pshell.lib.ui.Palette
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.widget.WColors
+import dev.pshell.lib.widget.WGlyph
+import dev.pshell.lib.widget.WLabel
+import dev.pshell.lib.widget.WLook
+import dev.pshell.lib.widget.WShape
+import dev.pshell.lib.widget.WSize
+import dev.pshell.lib.widget.WSurface
+import dev.pshell.lib.widget.WText
+import dev.pshell.lib.widget.responsive
 import dev.pshell.words.App
 import dev.pshell.words.MainActivity
+import dev.pshell.words.data.HistoryItem
+import dev.pshell.words.data.Languages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,7 +47,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The home screen widgets (mockup screen 6): two search bars that open the app at its field. */
+/**
+ * The home screen widgets (docs/mockups/redesign/words-widgets.html): look
+ * up and translate, one layout per size – a button, a pill, a search bar
+ * with the microphone, and from 2×2 the last word or translation.
+ */
 object Widgets {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 	private var pending: Job? = null
@@ -66,66 +67,125 @@ object Widgets {
 
 	fun open(context: Context, focus: String): Intent =
 		Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-			.putExtra(MainActivity.EXTRA_FOCUS, focus)
+			.putExtra(MainActivity.EXTRA_FOCUS, focus).setIdentifier(focus)
+
+	fun word(context: Context, item: HistoryItem): Intent =
+		Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+			.putExtra(MainActivity.EXTRA_WORD, item.word).putExtra(MainActivity.EXTRA_LANG, item.lang.ifEmpty { "auto" }).setIdentifier("word:${item.word}")
+
+	fun text(context: Context, item: HistoryItem): Intent =
+		Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+			.putExtra(MainActivity.EXTRA_TEXT, item.text).setIdentifier("text:${item.id}")
 }
 
-/** An icon of the shell as a picture: widgets cannot use the app's icon font. */
-private fun glyph(context: Context, name: String, size: Dp, color: Color): ImageProvider {
-	val pixels = (size.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(8)
-	val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		typeface = ResourcesCompat.getFont(context, dev.pshell.lib.ui.R.font.symbols)
-		textSize = pixels * 0.92f
-		this.color = color.toArgb()
-		textAlign = Paint.Align.CENTER
-	}
-	val metrics = paint.fontMetrics
-	Canvas(bitmap).drawText(Icons[name], pixels / 2f, pixels / 2f - (metrics.ascent + metrics.descent) / 2f, paint)
-	return ImageProvider(bitmap)
-}
+private val SIZES = arrayOf(WSize.S11, WSize.S21, WSize.S41, WSize.S22, WSize.S42)
 
-private fun style(color: Color, size: Float, bold: Boolean = false) =
-	TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal)
-
-/** `.w.s41` as a search bar: the icon, the words, what is at the end */
+/** `.w` search bar: icon, words, an end chip, the microphone */
 @Composable
-private fun SearchBar(context: Context, palette: Palette, icon: String, text: String, focus: String, end: String? = null) {
+private fun Bar(context: Context, colors: WColors, icon: String, text: String, focus: String, end: String?, look: WLook = WLook.Glass) {
+	WSurface(colors, look, WShape.Pill, padding = 0.dp) {
+		Row(GlanceModifier.fillMaxSize().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+			Row(GlanceModifier.defaultWeight().fillMaxSize().clickable(actionStartActivity(Widgets.open(context, focus))), verticalAlignment = Alignment.CenterVertically) {
+				WGlyph(icon, 22.dp, colors.accent)
+				Spacer(GlanceModifier.width(12.dp))
+				WText(text, colors.muted, 15f, modifier = GlanceModifier.defaultWeight())
+				if (end != null) WText(end, colors.fg, 12.5f, bold = true)
+			}
+			Spacer(GlanceModifier.width(8.dp))
+			Box(GlanceModifier.size(40.dp).clickable(actionStartActivity(Widgets.open(context, "$focus-voice"))), contentAlignment = Alignment.Center) {
+				WGlyph("microphone_outline", 22.dp, colors.fg)
+			}
+		}
+	}
+}
+
+/** the search line at the foot of a larger widget */
+@Composable
+private fun InnerBar(context: Context, colors: WColors, icon: String, text: String, focus: String) {
 	Row(
-		GlanceModifier.fillMaxSize().background(ColorProvider(palette.widget)).cornerRadius(999.dp).padding(horizontal = 18.dp)
-			.clickable(actionStartActivity(Widgets.open(context, focus))),
+		GlanceModifier.fillMaxWidth().height(44.dp).background(colors.provider(colors.palette.surface2)).cornerRadius(22.dp).padding(start = 14.dp, end = 4.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Image(glyph(context, icon, 22.dp, palette.primary), null, GlanceModifier.size(22.dp))
-		Spacer(GlanceModifier.width(12.dp))
-		Text(text, GlanceModifier.defaultWeight(), style = style(palette.muted, 15f), maxLines = 1)
-		if (end != null) Box(
-			GlanceModifier.height(28.dp).background(ColorProvider(palette.surface2)).cornerRadius(14.dp).padding(horizontal = 11.dp),
-			contentAlignment = Alignment.Center,
-		) { Text(end, style = style(palette.fg, 12.5f), maxLines = 1) }
+		Row(GlanceModifier.defaultWeight().clickable(actionStartActivity(Widgets.open(context, focus))), verticalAlignment = Alignment.CenterVertically) {
+			WGlyph(icon, 18.dp, colors.accent)
+			Spacer(GlanceModifier.width(8.dp))
+			WText(text, colors.muted, 13.5f)
+		}
+		Box(GlanceModifier.size(36.dp).clickable(actionStartActivity(Widgets.open(context, "$focus-voice"))), contentAlignment = Alignment.Center) {
+			WGlyph("microphone_outline", 18.dp, colors.fg)
+		}
+	}
+}
+
+@Composable
+private fun Small(context: Context, colors: WColors, icon: String, label: String, focus: String) {
+	when (WSize.current) {
+		WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = actionStartActivity(Widgets.open(context, focus)), padding = 0.dp) {
+			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(icon, 30.dp, colors.onAccent) }
+		}
+		else -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = actionStartActivity(Widgets.open(context, focus)), padding = 0.dp) {
+			Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+				WGlyph(icon, 24.dp, colors.onAccent)
+				Spacer(GlanceModifier.width(10.dp))
+				WText(label, colors.onAccent, 16f, bold = true)
+			}
+		}
 	}
 }
 
 class DictionaryWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(*SIZES)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
-			val palette = app.palette.collectAsState().value
-			SearchBar(context, palette, "book_open_variant", "Look up a word", "dictionary")
+			val colors = WColors(app.palette.collectAsState().value, AppAccent.Words)
+			val last = app.repo.words.collectAsState().value.firstOrNull()
+			val size = WSize.current
+			when {
+				size == WSize.S11 || size == WSize.S21 -> Small(context, colors, "book_open_variant", "Look up", "dictionary")
+				size.rows == 1 || last == null -> Bar(context, colors, "book_open_variant", "Look up a word", "dictionary", null)
+				else -> WSurface(colors, if (size.wide) WLook.Ink else WLook.Card) {
+					Column(GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(Widgets.word(context, last)))) {
+						WLabel("Last looked up", colors.secondary(if (size.wide) WLook.Ink else WLook.Card), "book_open_variant")
+						Spacer(GlanceModifier.height(6.dp))
+						WText(last.word, colors.content(if (size.wide) WLook.Ink else WLook.Card), if (size.wide) 26f else 21f, bold = true)
+						if (last.gloss.isNotEmpty()) WText(last.gloss, colors.secondary(if (size.wide) WLook.Ink else WLook.Card), 13f, maxLines = if (size.wide) 2 else 3)
+					}
+					InnerBar(context, colors, "magnify", "Look up", "dictionary")
+				}
+			}
 		}
 	}
 }
 
 class TranslateWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(*SIZES)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
-			val palette = app.palette.collectAsState().value
+			val colors = WColors(app.palette.collectAsState().value, AppAccent.Words)
 			val direction = app.repo.lastDirection.collectAsState().value
-			SearchBar(context, palette, "translate", "Translate", "translate", direction)
+			val last = app.repo.translations.collectAsState().value.firstOrNull()
+			val size = WSize.current
+			when {
+				size == WSize.S11 || size == WSize.S21 -> Small(context, colors, "translate", "Translate", "translate")
+				size.rows == 1 || last == null -> Bar(context, colors, "translate", "Translate", "translate", direction)
+				else -> {
+					val look = if (size.wide) WLook.Tone else WLook.Card
+					WSurface(colors, look) {
+						Column(GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(Widgets.text(context, last)))) {
+							val way = if (last.source.isEmpty()) Languages.label(last.target) else "${Languages.label(last.source)} → ${Languages.label(last.target)}"
+							WLabel(way, colors.secondary(look), "translate")
+							Spacer(GlanceModifier.height(6.dp))
+							WText(last.text, colors.secondary(look), 13f, maxLines = 1)
+							WText(last.result, colors.content(look), if (size.wide) 20f else 17f, bold = true, maxLines = if (size.wide) 2 else 3)
+						}
+						InnerBar(context, colors, "translate", direction, "translate")
+					}
+				}
+			}
 		}
 	}
 }

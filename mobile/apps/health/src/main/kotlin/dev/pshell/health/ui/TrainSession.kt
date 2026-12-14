@@ -291,8 +291,8 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 			Box(Modifier.weight(1f))
 			val b = bpm
 			if (b != null && b > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-				Glyph("heart_pulse", 16f, Theme.colors.red)
-				Text("$b", color = Theme.colors.red, style = Theme.text(13f, 600))
+				Glyph("heart_pulse", 16f, Metric.heart)
+				Text("$b", color = Metric.heart, style = Theme.text(13f, 600))
 			}
 			if (onPc) Box(Modifier.clip(CircleShape).background(Theme.colors.surface2).padding(horizontal = 10.dp, vertical = 4.dp)) {
 				Text("On the PC", color = Theme.colors.muted, style = Theme.text(11.5f, 600))
@@ -311,23 +311,25 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		Text("Exercise ${session.index + 1} of ${session.items.size}", color = Theme.colors.muted, style = Theme.text(13f))
+		dev.pshell.lib.ui.Kicker("Exercise ${session.index + 1} of ${session.items.size}")
 		Text(
 			item.name, Modifier.padding(vertical = 4.dp).clickable {
 				val ladder = e.ladder ?: Ladders.ladderOf(e.id)?.key
 				if (ladder != null) nav.push(Page.Levels(ladder, (e.group ?: Group.CORE).key))
 			},
-			color = Theme.colors.fg, style = Theme.text(28f, 700, (-0.6).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+			color = Theme.colors.fg, style = Theme.text(30f, 750, (-0.9).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
 		)
 		Text(target(e.sets, e.reps, e.kg, e.hold), color = Theme.colors.muted, style = Theme.text(14f))
+		// how to do it right, for every exercise; during the rest already the next one's
+		FormCard(app, e.id, { nav.sheet = Sheet.Form(e.id) }, Modifier.padding(top = 14.dp))
 		val resting = restUntil > now
-		Box(Modifier.padding(top = 22.dp, bottom = 18.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+		Box(Modifier.padding(top = 16.dp, bottom = 14.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
 			val total = (e.rest * 1000L).coerceAtLeast(1)
 			val left = (restUntil - now).coerceAtLeast(0)
 			val track = Theme.colors.surface3
 			val fill = Theme.colors.primary
-			Canvas(Modifier.size(170.dp)) {
-				val stroke = 10.dp.toPx()
+			Canvas(Modifier.size(150.dp)) {
+				val stroke = 12.dp.toPx()
 				val box = Size(size.width - stroke, size.height - stroke)
 				drawArc(track, 0f, 360f, false, Offset(stroke / 2, stroke / 2), box, style = Stroke(stroke))
 				if (resting) drawArc(fill, -90f, 360f * left / total, false, Offset(stroke / 2, stroke / 2), box, style = Stroke(stroke, cap = StrokeCap.Round))
@@ -335,16 +337,16 @@ fun WorkoutPage(app: App, shell: Shell, nav: Nav) {
 			Column(horizontalAlignment = Alignment.CenterHorizontally) {
 				if (resting) {
 					val s = (left + 999) / 1000
-					Text("%d:%02d".format(s / 60, s % 60), color = Theme.colors.fg, style = Theme.text(44f, 300, (-1.5).sp))
+					Text("%d:%02d".format(s / 60, s % 60), color = Theme.colors.fg, style = Theme.text(42f, 750, (-1.5).sp))
 					Text("Rest · next set ${sets.size + 1}", color = Theme.colors.muted, style = Theme.text(12f))
 				} else {
-					Text("${minOf(sets.size + 1, e.sets)}", color = Theme.colors.fg, style = Theme.text(44f, 300, (-1.5).sp))
+					Text("${minOf(sets.size + 1, e.sets)}", color = Theme.colors.fg, style = Theme.text(42f, 750, (-1.5).sp))
 					Text("Set of ${e.sets}", color = Theme.colors.muted, style = Theme.text(12f))
 				}
 			}
 		}
 		Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-			Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(6.dp)) {
+			Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 				for (n in 0 until maxOf(e.sets, sets.size)) {
 					val logged = sets.getOrNull(n)
 					val cur = logged == null && n == sets.size

@@ -210,3 +210,11 @@ class RhymesTest {
 		assertEquals(BeatWay.Missing(BeatWay.NO_BEAT), BeatWay.of(null, "", null))
 	}
 }
+
+class SectionStripTest {
+	@Test
+	fun `a song's sections in order, numbers dropped`() {
+		org.junit.Assert.assertEquals(listOf("verse", "hook", "verse", "hook"), dev.pshell.rhymes.ui.sectionStrip("[Verse 1]\nline\n[Hook]\nline\n[Verse 2]\n[Hook]"))
+		org.junit.Assert.assertEquals(emptyList<String>(), dev.pshell.rhymes.ui.sectionStrip("just lines\nno heads"))
+	}
+}

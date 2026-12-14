@@ -150,6 +150,69 @@ class GesturesTest {
 	}
 }
 
+class RawGesturesTest {
+	private val out = mutableListOf<PadOut>()
+	private val pad = Gestures(GestureConfig(slop = 10f, tapMillis = 220, dragWindow = 170, rawMulti = true)) { out += it }
+
+	private fun finger(id: Long, down: Boolean, x: Float, y: Float) = PadOut.Fingers(listOf(PadOut.Fingers.Contact(id, down, x, y)))
+
+	@Test
+	fun `a second finger hands both to the PC's touchpad`() {
+		pad.down(1, 100f, 100f, 0)
+		pad.down(2, 160f, 100f, 20)
+		assertEquals(listOf(PadOut.Fingers(listOf(PadOut.Fingers.Contact(1, true, 100f, 100f), PadOut.Fingers.Contact(2, true, 160f, 100f)))), out)
+	}
+
+	@Test
+	fun `raw fingers move and lift as they go, no clicks of our own`() {
+		pad.down(1, 100f, 100f, 0)
+		pad.down(2, 160f, 100f, 20)
+		out.clear()
+		pad.move(1, 100f, 130f, 30)
+		pad.up(1, 60)
+		pad.up(2, 70)
+		assertEquals(listOf(finger(1, true, 100f, 130f), finger(1, false, 100f, 130f), finger(2, false, 160f, 100f)), out)
+		assertTrue(out.none { it is PadOut.Button || it is PadOut.Scroll })
+	}
+
+	@Test
+	fun `three and four fingers stay raw until the last one lifts`() {
+		pad.down(1, 100f, 100f, 0)
+		pad.down(2, 160f, 100f, 5)
+		pad.down(3, 220f, 100f, 10)
+		pad.down(4, 280f, 100f, 15)
+		pad.up(4, 40)
+		pad.move(1, 140f, 100f, 50)
+		assertEquals(finger(3, true, 220f, 100f), out[1])
+		assertEquals(finger(1, true, 140f, 100f), out.last())
+		pad.up(1, 60); pad.up(2, 60); pad.up(3, 60)
+		out.clear()
+		pad.down(5, 100f, 100f, 1000)
+		pad.move(5, 130f, 100f, 1010)
+		assertEquals(listOf(PadOut.Move(30f, 0f)), out)
+	}
+
+	@Test
+	fun `a second finger during a drag does not let the button go`() {
+		pad.down(1, 100f, 100f, 0)
+		pad.up(1, 80)
+		pad.down(2, 100f, 100f, 180)
+		pad.move(2, 130f, 100f, 200)
+		pad.down(3, 200f, 100f, 210)
+		assertTrue(out.none { it is PadOut.Fingers })
+		assertEquals(PadOut.Button(0, true), out.first())
+	}
+
+	@Test
+	fun `cancel lifts raw fingers`() {
+		pad.down(1, 100f, 100f, 0)
+		pad.down(2, 160f, 100f, 20)
+		out.clear()
+		pad.cancel()
+		assertEquals(listOf(PadOut.Fingers(listOf(PadOut.Fingers.Contact(1, false, 100f, 100f), PadOut.Fingers.Contact(2, false, 160f, 100f)))), out)
+	}
+}
+
 class BatcherTest {
 	private val sent = mutableListOf<ByteArray>()
 	private val batcher = Batcher(speed = 1f, notchPx = 60f) { sent += it }

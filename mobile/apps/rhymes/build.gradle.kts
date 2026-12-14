@@ -60,6 +60,7 @@ tasks.named("preBuild") { dependsOn("rhymesDict") }
 
 dependencies {
 	implementation(project(":lib:ui"))
+	implementation(project(":lib:widget"))
 	implementation(project(":lib:core"))
 	implementation(project(":lib:link"))
 	implementation(project(":lib:nas"))

@@ -62,6 +62,18 @@ class MainActivity : ComponentActivity(), Shell {
 				nav.go(TabId.Translate)
 				nav.focusTranslate += 1
 			}
+			// the widgets' microphones: speak the word or the text straight away
+			intent.getStringExtra(EXTRA_FOCUS) == "dictionary-voice" -> {
+				nav.go(TabId.Dictionary)
+				listen(app.repo.lang.value) { heard ->
+					nav.query = heard
+					if (heard.isNotBlank()) nav.lookUp(heard, app.repo.lang.value)
+				}
+			}
+			intent.getStringExtra(EXTRA_FOCUS) == "translate-voice" -> {
+				nav.go(TabId.Translate)
+				listen(app.repo.source.value) { heard -> nav.text = heard }
+			}
 		}
 	}
 

@@ -62,7 +62,7 @@ fun MediaScreen(app: App) {
 			color = Theme.colors.muted, style = Theme.text(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		if (playing != null && playing.length > 0) {
 			val at = playing.positionAt(now)
-			Level(playing.progress(now), Modifier.fillMaxWidth().padding(top = 10.dp)) { ratio ->
+			Level(playing.progress(now), Modifier.fillMaxWidth().padding(top = 10.dp), seek = true) { ratio ->
 				if (playing.canSeek) remote.fire("media", "seek", JsonObject(mapOf("position" to JsonPrimitive(ratio * playing.length))))
 			}
 			Row(Modifier.fillMaxWidth()) {
@@ -112,6 +112,6 @@ private fun MixRow(icon: String, name: String, volume: Double, muted: Boolean, o
 	Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 		Glyph(if (muted) "volume_off" else icon, 19f, Theme.colors.muted, Modifier.width(22.dp))
 		Text(name, Modifier.width(70.dp), color = Theme.colors.fg, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Column(Modifier.weight(1f)) { Level(volume.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth(), onChange) }
+		Column(Modifier.weight(1f)) { Level(volume.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth(), onChange = onChange) }
 	}
 }

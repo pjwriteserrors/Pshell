@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<color name="background">#110E0C</color>
-	<color name="tile">#1b1714</color>
+	<color name="tile">#393921</color>
 	<style name="Theme.Work" parent="android:Theme.Material.NoActionBar">
 		<item name="android:windowBackground">@color/background</item>
 		<item name="android:colorBackground">@color/background</item>

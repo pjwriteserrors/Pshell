@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity(), Shell {
 		intent ?: return
 		intent.getStringExtra(EXTRA_CHAT)?.let { chat ->
 			nav.go(TabId.Chats)
-			nav.push(Page.Chat(chat))
+			nav.push(if (chat == "compose") Page.Compose() else Page.Chat(chat))
 			return
 		}
 		val data = intent.data

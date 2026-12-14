@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.mind.ui.Nav
+import dev.pshell.mind.ui.Page
 import dev.pshell.mind.ui.Root
 import dev.pshell.mind.ui.Shell
 
@@ -53,6 +54,13 @@ class MainActivity : FragmentActivity(), Shell {
 
 	private fun handle(intent: Intent?) {
 		if (intent?.getBooleanExtra(EXTRA_CHECKIN, false) == true) nav.checkInAfterUnlock = true
+		// the widget's shortcuts: the page opens behind the lock, like the check-in
+		when (intent?.getStringExtra(EXTRA_WRITE)) {
+			"journal" -> nav.afterUnlock = Page.JournalEntry()
+			"gratitude" -> nav.afterUnlock = Page.Gratitude()
+			"voice" -> nav.afterUnlock = Page.Voice()
+			"thought" -> nav.afterUnlock = Page.Thought()
+		}
 	}
 
 	override fun authenticate(title: String, done: (Boolean) -> Unit) {
@@ -82,5 +90,6 @@ class MainActivity : FragmentActivity(), Shell {
 
 	companion object {
 		const val EXTRA_CHECKIN = "checkin"
+		const val EXTRA_WRITE = "write"
 	}
 }

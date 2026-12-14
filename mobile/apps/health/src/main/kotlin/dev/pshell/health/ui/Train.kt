@@ -100,10 +100,7 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 			TabId.Food -> FoodTab(app, shell, nav, trainer)
 			TabId.Progress -> ProgressTab(app, nav, trainer)
 			TabId.Album -> AlbumTab(app, nav, trainer)
-			else -> {
-				DayBar(app, nav)
-				PlanTab(app, nav, trainer)
-			}
+			else -> PlanTab(app, nav, trainer)
 		}
 	}
 }
@@ -111,7 +108,7 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 @Composable
 private fun TrainHead(nav: Nav) {
 	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Text(nav.tab.label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.4).sp))
+		Text(nav.tab.label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(34f, 750, (-1.1).sp))
 		SmallIcon("account_outline") { nav.push(Page.Profile) }
 		SmallIcon("cog_outline") { nav.push(Page.TrainSettings) }
 	}
@@ -119,15 +116,15 @@ private fun TrainHead(nav: Nav) {
 
 @Composable
 fun SmallIcon(icon: String, onClick: () -> Unit) {
-	Box(Modifier.size(36.dp).clip(CircleShape).background(Theme.colors.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Glyph(icon, 18f) }
+	Box(Modifier.size(40.dp).clip(CircleShape).background(Theme.colors.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Glyph(icon, 20f) }
 }
 
 /** a sub-page's head: back and the title */
 @Composable
 fun SubHead(title: String, nav: Nav, icon: String = "arrow_left", trailing: @Composable RowScope.() -> Unit = {}) {
 	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn(icon) { nav.pop() }
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(24f, 700, (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		dev.pshell.lib.ui.RoundIcon(if (icon == "arrow_left") "chevron_left" else icon, size = 38.dp) { nav.pop() }
+		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		trailing()
 	}
 }
@@ -160,8 +157,8 @@ fun ActionPill(text: String, onClick: () -> Unit) {
 fun Tiles(vararg tiles: Pair<String, String>, onClick: (() -> Unit)? = null) {
 	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		for ((value, label) in tiles) {
-			Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Theme.colors.surface).padding(horizontal = 11.dp, vertical = 9.dp)) {
-				Text(value, color = Theme.colors.fg, style = Theme.text(18f, 700), maxLines = 1)
+			Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 10.dp)) {
+				Text(value, color = Theme.colors.fg, style = Theme.text(21f, 750, (-0.6).sp), maxLines = 1)
 				Text(label, color = Theme.colors.muted, style = Theme.text(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
@@ -174,8 +171,8 @@ fun Segments(options: List<String>, selected: Int, bottom: Int = 12, onSelect: (
 	Row(Modifier.padding(bottom = bottom.dp).fillMaxWidth().clip(CircleShape).background(Theme.colors.surface2).padding(3.dp)) {
 		options.forEachIndexed { i, text ->
 			val on = i == selected
-			Box(Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.surface3 else Color.Transparent).clickable { onSelect(i) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-				Text(text, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(13f, if (on) 600 else 400), maxLines = 1)
+			Box(Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.surface else Color.Transparent).clickable { onSelect(i) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+				Text(text, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(13.5f, 600), maxLines = 1)
 			}
 		}
 	}
@@ -253,12 +250,9 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 	val totals = remember(trainer) { trainer.totals() }
 	val targets = remember(trainer) { trainer.targets }
 	val weekday = trainer.today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).padding(16.dp)) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			Glyph("calendar_today", 14f, Theme.colors.muted)
-			Text("Today · $weekday", color = Theme.colors.muted, style = Theme.text(12f))
-		}
-		Text(today.name, Modifier.padding(top = 6.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.4).sp))
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 10.dp)) {
+		dev.pshell.lib.ui.Kicker("Today · $weekday")
+		Text(today.name, Modifier.padding(top = 6.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.7).sp))
 		if (!today.rest) {
 			val equipment = equipmentOf(trainer, today.items)
 			Text(
@@ -284,7 +278,7 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			Text("Longer warm-up", color = Theme.colors.muted, style = Theme.text(12.5f))
 		}
 		Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			dev.pshell.lib.ui.Btn("How I feel", { nav.push(Page.Feel) }, Modifier.weight(1f), primary = false, icon = "emoticon_outline", height = 46.dp, padding = 10.dp)
+			dev.pshell.lib.ui.Btn("How I feel", { nav.push(Page.Feel) }, Modifier.weight(1f), primary = false, icon = "emoticon_outline", height = 48.dp, padding = 10.dp)
 			if (!today.rest || nav.train.session != null) {
 				val running = nav.train.session != null
 				dev.pshell.lib.ui.Btn(if (running) "Resume" else "Start", {
@@ -295,22 +289,24 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 						}
 					}
 					nav.push(Page.Workout)
-				}, Modifier.weight(1f), icon = "play", height = 46.dp, padding = 10.dp)
+				}, Modifier.weight(1f), icon = "play", height = 48.dp, padding = 10.dp)
 			}
 		}
 	}
+	Week(app, trainer)
+	DayBar(app, nav)
 	if (trainer.profile.features.cards) {
 		val pending = trainer.album.pending
 		if (pending.isNotEmpty()) NewCardsRow(pending.size) { nav.push(CardsPage.Reveal(pending.map { it.id })) }
 	}
 	// Ate something
 	Row(
-		Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.green.copy(alpha = 0.14f))
+		Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface)
 			.clickable { nav.push(Page.AddFood()) }.padding(horizontal = 14.dp, vertical = 12.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.green), contentAlignment = Alignment.Center) {
-			Glyph("silverware_fork_knife", 22f, Color(0xFF0F1A10))
+		Box(Modifier.size(46.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Metric.kcal), contentAlignment = Alignment.Center) {
+			Glyph("silverware_fork_knife", 22f, Color(0xFF2A1406))
 		}
 		Column(Modifier.weight(1f)) {
 			Text("Ate something", color = Theme.colors.fg, style = Theme.text(15.5f, 700))
@@ -320,7 +316,6 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			)
 		}
 	}
-	Week(app, trainer)
 	val changes = remember(trainer) {
 		trainer.changes.filter { !it.undone && it.ended == null && it.activeOn(trainer.today) && it.what.isNotEmpty() }.sortedByDescending { it.id }
 	}
@@ -335,31 +330,40 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 	}
 }
 
+/** the week strip: one shape per day – done days turn into the cookie, today in the accent */
 @Composable
 private fun Week(app: App, trainer: Trainer) {
 	val plan = trainer.plan ?: return
 	val monday = trainer.today.minusDays((trainer.today.dayOfWeek.value - 1).toLong())
 	val trained = remember(trainer) { trainedDates(app, trainer) }
-	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(horizontal = 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
 		KEYS.forEachIndexed { i, key ->
 			val date = monday.plusDays(i.toLong())
 			val day = plan.split[key]
 			val now = date == trainer.today
 			val done = date.toString() in trained && !date.isAfter(trainer.today)
 			val bg = when {
-				done -> Theme.colors.green.copy(alpha = 0.13f)
-				now -> Theme.colors.primarySoft
-				else -> Theme.colors.surface
+				done -> Theme.colors.primary
+				now -> Theme.colors.primary.copy(alpha = 0.2f)
+				else -> Theme.colors.surface2
 			}
 			val fg = when {
-				done -> Theme.colors.green
+				done -> Theme.colors.onPrimary
 				now -> Theme.colors.primary
 				day == null -> Theme.colors.faint
 				else -> Theme.colors.fg
 			}
-			Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(bg).padding(top = 8.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-				Text(SHORT.getValue(key), color = Theme.colors.muted, style = Theme.text(11f))
-				Text(day?.name?.substringBefore(' ') ?: "Rest", Modifier.padding(top = 3.dp), color = fg, style = Theme.text(12f, if (day == null) 400 else 600), maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Center)
+			val icon = when {
+				done -> "check"
+				day == null -> "sofa_outline"
+				day.name.contains("run", true) || day.name.contains("cardio", true) -> "run"
+				else -> "dumbbell"
+			}
+			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+				Text(SHORT.getValue(key), color = if (now) Theme.colors.primary else Theme.colors.muted, style = Theme.text(11.5f, if (now) 700 else 500))
+				Box(Modifier.size(38.dp).clip(if (done) dev.pshell.lib.ui.CookieShape else CircleShape).background(bg), contentAlignment = Alignment.Center) {
+					Glyph(icon, 18f, fg)
+				}
 			}
 		}
 	}

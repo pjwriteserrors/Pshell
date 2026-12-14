@@ -40,9 +40,7 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Chevron
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
-import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
 import dev.pshell.lib.ui.Sub
 import dev.pshell.lib.ui.Theme

@@ -54,7 +54,8 @@ import java.util.Locale
 
 // The pieces of docs/mockups/mind-app.html that :lib:ui does not have.
 
-private val MOOD_COLORS = listOf(Color(0xFFFF7A7A), Color(0xFFFFA46E), Color(0xFFFFD26E), Color(0xFF84D487), Color(0xFF4FD6E0))
+// one calm scale, no red/green judgement: indigo, blue, sand, sage, warm yellow (redesign)
+private val MOOD_COLORS = listOf(Color(0xFF7F86C9), Color(0xFF8FB3D9), Color(0xFFC9C3AE), Color(0xFFB5D98C), Color(0xFFFFD27A))
 private val INK = Color(0xFF1A120C)
 
 fun moodColor(mood: Int): Color = MOOD_COLORS[(mood - 1).coerceIn(0, 4)]
@@ -91,8 +92,17 @@ fun NoFace(size: Dp) {
 
 /** `.body`: a scrolling column with the mockup's padding */
 @Composable
-fun Body(bottom: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Body(bottom: Dp = dev.pshell.lib.ui.DockSpace + 12.dp, content: @Composable ColumnScope.() -> Unit) {
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom)), content = content)
+}
+
+/** the tab's title, large and editorial, with its buttons at the end */
+@Composable
+fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
+		trailing()
+	}
 }
 
 /** `.head.sub`: back (or close), an `h3` and something at the end */

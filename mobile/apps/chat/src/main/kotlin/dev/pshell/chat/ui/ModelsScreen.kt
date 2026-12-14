@@ -25,11 +25,15 @@ import dev.pshell.chat.App
 import dev.pshell.chat.data.Names
 import dev.pshell.chat.data.Ref
 import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Bar
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
-import dev.pshell.lib.ui.Label
+import dev.pshell.lib.ui.CardLook
+import dev.pshell.lib.ui.KitCard
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.LargeTitle
+import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Theme
 
 /** Screen 4: the default for other apps, and each PC's models: install, remove, space. */
@@ -50,9 +54,9 @@ fun ModelsScreen(app: App, nav: Nav) {
 	fun where(ref: Ref) = if (ref.isCli) Names.toolLabel(ref.provider) else ref.pc
 
 	Body {
-		Head("Models")
-		Text("Default for other apps", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12f, 600))
-		Card(tight = true) {
+		LargeTitle("Models")
+		KitCard(Modifier.padding(top = 10.dp, bottom = 14.dp).fillMaxWidth(), look = CardLook.Tint, padding = 8.dp) {
+			Label("Default for other apps", Modifier.padding(start = 8.dp, top = 6.dp, bottom = 2.dp), icon = "star_four_points_outline")
 			val first = setting.default
 			ModelRow(
 				first?.let { Names.model(it, tools) } ?: "Choose a model", onClick = { nav.push(Page.Picker(PickFor.Default)) },
@@ -64,6 +68,10 @@ fun ModelsScreen(app: App, nav: Nav) {
 				lead = { Glyph("star_outline", 20f, Theme.colors.muted) }, end = { Glyph("chevron_right", 20f, Theme.colors.faint) },
 			) {
 				if (second != null) Small(where(second) + (first?.takeIf { !it.isCli && it.pc.isNotEmpty() }?.let { " · when ${it.pc} is off" } ?: ""))
+			}
+			Text("Used by", Modifier.padding(start = 8.dp, top = 8.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f, 600))
+			Opt(Modifier.padding(start = 6.dp, bottom = 6.dp)) {
+				for ((label, icon) in USERS) Pill(label, icon = icon)
 			}
 		}
 		if (known.isNotEmpty()) Opt(Modifier.padding(bottom = 10.dp)) {
@@ -92,7 +100,7 @@ fun ModelsScreen(app: App, nav: Nav) {
 				repo.pull(pc.state.id, install)
 				install = ""
 			}
-			if (models != null && !models.ollama) Label("Ollama is not running on ${pc.name}")
+			if (models != null && !models.ollama) Small("Ollama is not running on ${pc.name}")
 		}
 		for (pull in pulls[pc.state.id].orEmpty()) {
 			Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(14.dp, 12.dp)) {
@@ -105,6 +113,14 @@ fun ModelsScreen(app: App, nav: Nav) {
 				Small(Names.pull(pull))
 			}
 		}
+		val stale = models?.models.orEmpty().filter { !it.loaded && it.used in 1 until System.currentTimeMillis() - UNUSED_MS }
+		if (stale.isNotEmpty() && pc.linked) Row(
+			Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.amber.copy(alpha = 0.12f)).padding(14.dp, 12.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			Glyph("broom", 20f, Theme.colors.amber)
+			Text("${stale.size} unused for 3 months · ${Names.gigabytes(stale.sumOf { it.size })} to free", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13.5f, 600))
+		}
 		val list = models?.models.orEmpty().sortedWith(compareByDescending<dev.pshell.chat.data.LocalModel> { it.loaded }.thenByDescending { it.used }.thenBy { it.name })
 		if (list.isNotEmpty()) Card(tight = true) {
 			for (model in list) ModelRow(
@@ -112,6 +128,7 @@ fun ModelsScreen(app: App, nav: Nav) {
 				end = { if (pc.linked) RoundIcon("delete_outline", 34.dp, 20f) { removing = model.name } },
 			) {
 				Small(listOf(Names.bytes(model.size), if (model.loaded) "used now" else Names.lastUsed(model.used)).filter { it.isNotEmpty() }.joinToString(" · "))
+				if (model in stale) KitPill("Unused", Tone.Warn)
 			}
 		}
 		if (removing.isNotEmpty()) Ask("Remove ${Names.pretty(removing)}?", "Remove", onConfirm = {
@@ -120,3 +137,9 @@ fun ModelsScreen(app: App, nav: Nav) {
 		}, onDismiss = { removing = "" })
 	}
 }
+
+/** the apps that ask the default model (docs/mobile-apps.md › KI-Chat) */
+private val USERS = listOf("Ask AI" to "creation", "Todo categories" to "format_list_checks", "Mail assistant" to "email_outline", "Stream recaps" to "television_play")
+
+/** a model not used for this long is offered for removal */
+private const val UNUSED_MS = 90L * 24 * 3600 * 1000

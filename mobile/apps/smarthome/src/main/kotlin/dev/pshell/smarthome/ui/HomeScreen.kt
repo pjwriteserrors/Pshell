@@ -26,11 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.smarthome.App
@@ -48,6 +48,7 @@ fun HomeScreen(app: App, nav: Nav) {
 	val provider = home.provider
 	Body(onRefresh = { repo.refresh() }) {
 		Head("Home") { IconBtn("lightbulb_off_outline") { repo.launch { repo.allLightsOff() } } }
+		NowHero(app, scenes)
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			val now = provider.now
 			Figure(if (now >= 1000) "%.1f".format(now / 1000) else "${now.roundToInt()}", "now", Modifier.weight(1f), unit = if (now >= 1000) "kW" else "W")
@@ -159,4 +160,54 @@ fun duration(seconds: Int): String {
 	if (seconds <= 0) return ""
 	val minutes = (seconds + 59) / 60
 	return if (minutes >= 60) "${minutes / 60} h %02d".format(minutes % 60) else "$minutes min"
+}
+
+/**
+ * "Now": which scene is on, why (the series, the game, sunset, the time)
+ * and whether it goes back afterwards – why the light is like this.
+ */
+@Composable
+private fun NowHero(app: App, scenes: dev.pshell.smarthome.data.Scenes) {
+	val repo = app.repo
+	val active = scenes.scenes.filter { it.id in scenes.active }
+	if (active.isEmpty()) return
+	val version by repo.series.version.collectAsState()
+	val gamesVersion by repo.games.version.collectAsState()
+	val names = remember(version, gamesVersion) {
+		(dev.pshell.smarthome.data.Libraries.series(repo.series.all()) + dev.pshell.smarthome.data.Libraries.games(repo.games.all())).associate { it.key to it.name } + ("live" to "Live streams")
+	}
+	val scene = active.first()
+	val w = scene.whenever
+	val why = when {
+		w.series.isNotEmpty() -> w.series.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { "A series" }
+		w.anySeries -> "A series"
+		w.games.isNotEmpty() -> w.games.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { "A game" }
+		w.anyGame -> "A game"
+		w.sunset -> "Sunset"
+		w.timed -> "${w.from} – ${w.to}"
+		else -> "Started by hand"
+	}
+	val whyIcon = when {
+		w.series.isNotEmpty() || w.anySeries -> "play_circle_outline"
+		w.games.isNotEmpty() || w.anyGame -> "gamepad_variant"
+		w.sunset -> "weather_sunset_down"
+		w.timed -> "clock_outline"
+		else -> "gesture_tap"
+	}
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
+		dev.pshell.lib.ui.Kicker("Now")
+		Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+			Box(Modifier.size(56.dp).clip(dev.pshell.lib.ui.CookieShape).background(Theme.colors.primary), contentAlignment = Alignment.Center) {
+				Glyph(scene.icon, 26f, Theme.colors.onPrimary)
+			}
+			Column(Modifier.weight(1f)) {
+				Text(scene.name + if (active.size > 1) " +${active.size - 1}" else "", color = Theme.colors.fg, style = Theme.text(22f, 750, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+					Glyph(whyIcon, 15f, Theme.colors.muted)
+					Text(why, color = Theme.colors.muted, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				}
+			}
+		}
+		if (scene.back) dev.pshell.lib.ui.KitPill("Goes back afterwards", dev.pshell.lib.ui.Tone.Accent, "restore", Modifier.padding(top = 12.dp))
+	}
 }

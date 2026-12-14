@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +31,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -139,7 +139,8 @@ fun JournalScreen(app: App, nav: Nav) {
 	var adding by remember { mutableStateOf(false) }
 	val shown = entries.filter { matches(it, filter) && (query.isBlank() || entrySnippet(it).contains(query.trim(), ignoreCase = true)) }
 	Box(Modifier.fillMaxSize()) {
-		Body(bottom = 96.dp) {
+		val moods = remember(entries) { dev.pshell.mind.data.dailyMood(entries) }
+		Body(bottom = dev.pshell.lib.ui.DockSpace + 80.dp) {
 			Head("Journal") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; query = "" } }
 			if (searching) Tile(Modifier.padding(bottom = 12.dp), radius = 999.dp, padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 13.dp)) {
 				Area(query, { query = it }, "Search", single = true)
@@ -148,18 +149,16 @@ fun JournalScreen(app: App, nav: Nav) {
 				for (f in FILTERS) Pick(f, f == filter) { filter = f }
 			}
 			for ((day, list) in shown.groupBy { it.day() }) {
-				Label(dayLabel(day))
+				// one stream by day; the day's mood as a dot in the calm scale
+				Row(Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					val mood = moods[day]
+					Box(Modifier.size(10.dp).clip(CircleShape).background(if (mood != null) moodColor(kotlin.math.round(mood).toInt()) else Theme.colors.surface3))
+					Text(dayLabel(day), color = Theme.colors.fg, style = Theme.text(14f, 700))
+				}
 				for (e in list) JournalCard(e) { open(nav, e) }
 			}
 		}
-		Row(
-			Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).height(56.dp).shadow(8.dp, RoundedCornerShape(20.dp))
-				.clip(RoundedCornerShape(20.dp)).background(Theme.colors.primary).clickable { adding = true }.padding(horizontal = 20.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-		) {
-			Glyph("plus", 22f, Theme.colors.onPrimary)
-			Text("New", color = Theme.colors.onPrimary, style = Theme.text(14.5f, 600))
-		}
+		dev.pshell.lib.ui.Fab("plus", "New", { adding = true }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = dev.pshell.lib.ui.DockSpace))
 		if (adding) Sheet({ adding = false }) {
 			for ((icon, label, page) in listOf(
 				Triple("pencil_outline", "Journal", Page.JournalEntry()), Triple("flower_outline", "Gratitude", Page.Gratitude()),

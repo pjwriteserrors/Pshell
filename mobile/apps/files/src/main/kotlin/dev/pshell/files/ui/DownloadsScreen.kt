@@ -1,5 +1,15 @@
 package dev.pshell.files.ui
 
+import androidx.compose.runtime.remember
+
+import androidx.compose.foundation.layout.height
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.compose.runtime.mutableStateListOf
+
+import androidx.compose.foundation.layout.navigationBarsPadding
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +68,7 @@ fun DownloadsScreen(app: App, shell: Shell, nav: Nav) {
 	val toPhone = running.filter { it.to == "Phone" }
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-			Head("Downloads") { if (pc != null) IconBtn("plus") { addTorrent(app, nav, pc.id) } }
+			TabHead("Downloads") { if (pc != null) IconBtn("plus") { addTorrent(app, nav, pc.id) } }
 			if (pcs.size > 1) PcChips(pcs, selected, phone = false) { repo.select(it) }
 			ChipRow {
 				Pill("Browser · ${browser.count { !it.done }}", on = nav.downloads == DownloadsView.Browser) { nav.downloads = DownloadsView.Browser }
@@ -72,10 +82,39 @@ fun DownloadsScreen(app: App, shell: Shell, nav: Nav) {
 				nav.downloads == DownloadsView.Browser -> Browser(app, nav, pc.id, pc.name, browser, downloads.speed)
 				else -> TorrentList(app, nav, pc.id, torrents)
 			}
-			Gap(if (magnet != null) 110 else 16)
+			Gap(if (magnet != null) 220 else 120)
 		}
 		val link = magnet
-		if (link != null && pc != null) MagnetCard(app, pc.id, pc.name, link, torrents?.destination.orEmpty(), Modifier.align(Alignment.BottomCenter))
+		if (link != null && pc != null) MagnetCard(app, pc.id, pc.name, link, torrents?.destination.orEmpty(), Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
+	}
+}
+
+/** the running download as the hero: the speed big, a live curve of the last minute, the file */
+@Composable
+private fun SpeedHero(speed: Double, about: String, item: Download?) {
+	val history = remember { mutableStateListOf<Float>() }
+	LaunchedEffect(speed) {
+		history += speed.toFloat()
+		while (history.size > 40) history.removeAt(0)
+	}
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
+		dev.pshell.lib.ui.Label(about, icon = "download")
+		val (value, unit) = Format.speed(speed).let { it.substringBeforeLast(' ') to it.substringAfterLast(' ', "") }
+		dev.pshell.lib.ui.BigNumber(value, Modifier.padding(top = 8.dp), unit = unit.takeIf { it != value })
+		val line = Theme.colors.primary
+		if (history.size > 1) androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(54.dp).padding(top = 10.dp)) {
+			val top = history.max().coerceAtLeast(1f)
+			val step = size.width / (history.size - 1)
+			val path = androidx.compose.ui.graphics.Path()
+			history.forEachIndexed { i, v -> val x = i * step; val y = size.height * (1f - v / top); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+			val area = androidx.compose.ui.graphics.Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+			drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(line.copy(alpha = 0.35f), line.copy(alpha = 0f))))
+			drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+		}
+		if (item != null) {
+			Text(item.name, Modifier.padding(top = 10.dp), color = Theme.colors.fg, style = Theme.text(14f, 650), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+			dev.pshell.lib.ui.KitBar(item.fraction.toFloat(), Modifier.padding(top = 8.dp).fillMaxWidth(), height = 6.dp)
+		}
 	}
 }
 
@@ -92,7 +131,7 @@ private fun Speed(value: String, about: String) {
 private fun Browser(app: App, nav: Nav, pc: String, pcName: String, items: List<Download>, speed: Double) {
 	val active = items.filter { !it.done }
 	val done = items.filter { it.done }
-	Speed(Format.speed(speed), "$pcName · ${active.count { it.running }} running")
+	SpeedHero(speed, "$pcName · ${active.count { it.running }} running", active.firstOrNull { it.running })
 	if (active.isNotEmpty()) Card(tight = true) {
 		for (item in active) {
 			val kind = Kind.of(item.name, item.mime)

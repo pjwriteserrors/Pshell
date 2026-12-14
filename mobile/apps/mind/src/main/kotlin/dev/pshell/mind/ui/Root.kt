@@ -77,6 +77,9 @@ class Nav {
 	/** opened from the reminder or the widget: the check-in comes right after the unlock */
 	var checkInAfterUnlock by mutableStateOf(false)
 
+	/** a page a widget asked for, opened right after the unlock */
+	var afterUnlock by mutableStateOf<Page?>(null)
+
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
 	}
@@ -100,7 +103,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Mind) {
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			val state by app.repo.state.collectAsState()
 			val snackbar = remember { SnackbarHostState() }
@@ -114,17 +117,22 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 				KeyState.NoKey -> SetupScreen(app, shell)
 				KeyState.Locked -> LockScreen(app, shell)
 				KeyState.Open -> {
-					LaunchedEffect(Unit) {
+					LaunchedEffect(nav.checkInAfterUnlock, nav.afterUnlock) {
 						if (nav.checkInAfterUnlock) {
 							nav.checkInAfterUnlock = false
 							nav.go(TabId.Today)
 							nav.push(Page.CheckIn())
 						}
+						nav.afterUnlock?.let { page ->
+							nav.afterUnlock = null
+							nav.go(TabId.Today)
+							nav.push(page)
+						}
 					}
 					Main(app, shell, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
@@ -136,8 +144,8 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Today) { nav.go(TabId.Today) }
 	val page = nav.pages.lastOrNull()
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+	Box(Modifier.fillMaxSize()) {
+		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
 			when (page) {
 				is Page.CheckIn -> CheckInScreen(app, nav, page)
 				is Page.JournalEntry -> JournalEntryScreen(app, shell, nav, page)
@@ -155,28 +163,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
-		else Box(Modifier.navigationBarsPadding().imePadding())
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(90.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+		if (page == null) dev.pshell.lib.ui.Dock(
+			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter),
+		)
 	}
 }

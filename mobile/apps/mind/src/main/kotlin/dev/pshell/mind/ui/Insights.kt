@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Chip
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import dev.pshell.mind.App

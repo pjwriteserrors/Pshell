@@ -313,7 +313,11 @@ private fun Lines(
 						val x1 = result.getHorizontalPosition(from, true)
 						val x2 = result.getHorizontalPosition(to, true)
 						val y = result.getLineBaseline(visual) + 3.dp.toPx()
-						drawRect(rhymeColorOf(group, c), Offset(minOf(x1, x2), y), Size(kotlin.math.abs(x2 - x1), 2.dp.toPx()))
+						val color = rhymeColorOf(group, c)
+						// a highlighter mark: a soft band behind the word and a line under it
+						val top = result.getLineTop(visual) + 5.dp.toPx()
+						drawRoundRect(color.copy(alpha = 0.2f), Offset(minOf(x1, x2) - 2.dp.toPx(), top), Size(kotlin.math.abs(x2 - x1) + 4.dp.toPx(), y - top), CornerRadius(4.dp.toPx()))
+						drawRect(color, Offset(minOf(x1, x2), y), Size(kotlin.math.abs(x2 - x1), 2.dp.toPx()))
 					}
 				}
 			},

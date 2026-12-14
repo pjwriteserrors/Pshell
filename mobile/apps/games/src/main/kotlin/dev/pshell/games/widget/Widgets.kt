@@ -4,31 +4,22 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -41,17 +32,25 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import dev.pshell.games.App
 import dev.pshell.games.MainActivity
 import dev.pshell.games.data.Format
+import dev.pshell.games.data.FreeGame
 import dev.pshell.games.data.Game
 import dev.pshell.games.data.Stats
-import dev.pshell.lib.ui.Icons
-import dev.pshell.lib.ui.Palette
+import dev.pshell.games.data.Wish
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.widget.Pics
+import dev.pshell.lib.widget.WColors
+import dev.pshell.lib.widget.WGlyph
+import dev.pshell.lib.widget.WLabel
+import dev.pshell.lib.widget.WLook
+import dev.pshell.lib.widget.WNumber
+import dev.pshell.lib.widget.WShape
+import dev.pshell.lib.widget.WSize
+import dev.pshell.lib.widget.WSurface
+import dev.pshell.lib.widget.WText
+import dev.pshell.lib.widget.responsive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -110,130 +109,81 @@ object Widgets {
 	}
 }
 
-/** An icon of the shell as a picture: widgets cannot use the app's icon font. */
-fun glyph(context: Context, name: String, size: Dp, color: Color): ImageProvider {
-	val pixels = (size.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(8)
-	val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		typeface = ResourcesCompat.getFont(context, dev.pshell.lib.ui.R.font.symbols)
-		textSize = pixels * 0.92f
-		this.color = color.toArgb()
-		textAlign = Paint.Align.CENTER
-	}
-	val metrics = paint.fontMetrics
-	Canvas(bitmap).drawText(Icons[name], pixels / 2f, pixels / 2f - (metrics.ascent + metrics.descent) / 2f, paint)
-	return ImageProvider(bitmap)
-}
-
-/** `.w` play: a white disc with the play glyph. */
-private fun playDisc(context: Context, size: Dp): ImageProvider {
-	val pixels = (size.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(8)
-	val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
-	val canvas = Canvas(bitmap)
-	canvas.drawCircle(pixels / 2f, pixels / 2f, pixels / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(230, 255, 255, 255) })
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		typeface = ResourcesCompat.getFont(context, dev.pshell.lib.ui.R.font.symbols)
-		textSize = pixels * 0.56f
-		color = android.graphics.Color.BLACK
-		textAlign = Paint.Align.CENTER
-	}
-	val metrics = paint.fontMetrics
-	canvas.drawText(Icons["play"], pixels / 2f, pixels / 2f - (metrics.ascent + metrics.descent) / 2f, paint)
-	return ImageProvider(bitmap)
-}
-
-/** The week's bars as one picture (the widget's chart). */
-private fun bars(context: Context, days: List<Long>, today: Int, width: Dp, height: Dp, color: Color, todayColor: Color): ImageProvider {
-	val density = context.resources.displayMetrics.density
-	val w = (width.value * density).toInt().coerceAtLeast(16)
-	val h = (height.value * density).toInt().coerceAtLeast(8)
-	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-	val canvas = Canvas(bitmap)
-	val gap = 4 * density
-	val bar = (w - gap * (days.size - 1)) / days.size
-	val top = days.maxOrNull()?.coerceAtLeast(1) ?: 1
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-	days.forEachIndexed { index, seconds ->
-		val fill = (seconds.toFloat() / top).coerceIn(0.02f, 1f)
-		paint.color = (if (index == today) todayColor else color).toArgb()
-		val left = index * (bar + gap)
-		canvas.drawRoundRect(RectF(left, h * (1 - fill), left + bar, h.toFloat()), 3 * density, 3 * density, paint)
-	}
-	return ImageProvider(bitmap)
-}
-
-private fun provider(color: Color) = ColorProvider(color)
-
-private fun style(color: Color, size: Float, bold: Boolean = false) =
-	TextStyle(color = provider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
 private fun app(context: Context) = context.applicationContext as App
 
+/** a round button (play, monitor) drawn as a picture */
 @Composable
-private fun Surface(palette: Palette, modifier: GlanceModifier = GlanceModifier, padding: Dp = 14.dp, content: @Composable () -> Unit) {
-	Box(modifier.fillMaxSize().background(provider(palette.widget)).cornerRadius(26.dp).padding(padding)) { content() }
-}
-
-@Composable
-private fun Title(context: Context, palette: Palette, icon: String, text: String) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Image(glyph(context, icon, 14.dp, palette.muted), null, GlanceModifier.size(14.dp))
-		Spacer(GlanceModifier.width(6.dp))
-		Text(text, style = style(palette.muted, 12f), maxLines = 1)
+private fun Round(context: Context, icon: String, background: Color, color: Color, size: androidx.compose.ui.unit.Dp, action: Action? = null) {
+	Box(GlanceModifier.size(size).then(if (action != null) GlanceModifier.clickable(action) else GlanceModifier), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(context, WShape.Round, size, background)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.5f, color)
 	}
 }
 
-// ── this week, 2×2 ─────────────────────────────────────────────────────────
-class WeekWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
-
-	override suspend fun provideGlance(context: Context, id: GlanceId) {
-		val app = app(context)
-		provideContent {
-			val palette = app.palette.collectAsState().value
-			val library = app.repo.library.collectAsState().value
-			val week = Stats.week(library.games, System.currentTimeMillis() / 1000, ZoneId.systemDefault())
-			val open = actionStartActivity(Widgets.open(context, "stats") { putExtra(MainActivity.EXTRA_TAB, "stats") })
-			Surface(palette, GlanceModifier.clickable(open)) {
-				Column(GlanceModifier.fillMaxSize()) {
-					Title(context, palette, "chart_bar", "This week")
-					Text(Format.duration(week.total), style = style(palette.fg, 26f, bold = true), maxLines = 1)
-					Spacer(GlanceModifier.defaultWeight())
-					Image(bars(context, week.days, week.today, 130.dp, 44.dp, palette.primary, palette.amber), null, GlanceModifier.fillMaxWidth().height(44.dp), contentScale = ContentScale.FillBounds)
-				}
-			}
-		}
-	}
-}
-
-// ── continue playing, 2×2 ──────────────────────────────────────────────────
+// ── continue: the last game in its cover, play starts the stream ──────────────────
 class ContinueWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(WSize.S11, WSize.S12, WSize.S22, WSize.S41, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val palette = app.palette.collectAsState().value
 			val library = app.repo.library.collectAsState().value
+			val c = WColors(palette, AppAccent.Games)
 			val game: Game? = Stats.continuing(library.games)
-			val open = actionStartActivity(Widgets.open(context, "play/${game?.key}") {
+			val play = actionStartActivity(Widgets.open(context, "play/${game?.key}") {
 				putExtra(MainActivity.EXTRA_GAME, game?.key ?: "")
 				putExtra(MainActivity.EXTRA_PLAY, true)
 			})
+			val onPc = actionStartActivity(Widgets.open(context, "pc/${game?.key}") {
+				putExtra(MainActivity.EXTRA_GAME, game?.key ?: "")
+				putExtra(MainActivity.EXTRA_ON_PC, true)
+			})
 			val file = Widgets.coverFile(context)
-			val cover = if (game != null && app.repo.prefs.getString("widget-cover", "") == game.key && file.exists())
+			val cover: Bitmap? = if (game != null && app.repo.prefs.getString("widget-cover", "") == game.key && file.exists())
 				runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
-			Surface(palette, GlanceModifier.clickable(open), padding = 0.dp) {
-				Box(GlanceModifier.fillMaxSize()) {
-					if (cover != null) Image(ImageProvider(cover), game?.name, GlanceModifier.fillMaxSize().cornerRadius(26.dp), contentScale = ContentScale.Crop)
-					Box(GlanceModifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopEnd) {
-						Image(playDisc(context, 36.dp), "Play", GlanceModifier.size(36.dp))
+			val look = if (cover != null) WLook.Art else WLook.Ink
+			val fg = c.content(look)
+			val now = System.currentTimeMillis() / 1000
+			val name = game?.name ?: "Nothing played yet"
+			val line = game?.let { "${Format.ago(it.last, now)} · ${Format.playtime(it.playtime)}" }.orEmpty()
+			when (WSize.current) {
+				WSize.S11 -> WSurface(c, look, WShape.Round, art = cover, onClick = play, padding = 0.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Round(context, "play", Color.White.copy(alpha = 0.92f), Color.Black, 36.dp) }
+				}
+				WSize.S12, WSize.S22 -> WSurface(c, look, art = cover, onClick = play) {
+					Row(GlanceModifier.fillMaxWidth()) {
+						Spacer(GlanceModifier.defaultWeight())
+						Round(context, "play", Color.White.copy(alpha = 0.92f), Color.Black, 38.dp)
 					}
-					Box(GlanceModifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), contentAlignment = Alignment.BottomStart) {
-						Column {
-							Text("Continue", style = style(if (cover != null) Color.White else palette.muted, 11.5f), maxLines = 1)
-							Text(game?.name ?: "–", style = style(if (cover != null) Color.White else palette.fg, 15f, bold = true), maxLines = 2)
+					Spacer(GlanceModifier.defaultWeight())
+					WText("Continue", fg.copy(alpha = 0.75f), 11.5f)
+					WText(name, fg, 15f, bold = true, maxLines = 2)
+				}
+				WSize.S41, WSize.S31 -> WSurface(c, WLook.Card, onClick = play, padding = 8.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Cover(context, cover, 60.dp, 60.dp)
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(name, c.fg, 14.5f, bold = true)
+							WText(line, c.muted, 12f)
 						}
+						Round(context, "monitor", c.accentSoft, c.accent, 40.dp, onPc)
+						Spacer(GlanceModifier.width(8.dp))
+						Round(context, "play", c.accent, c.onAccent, 44.dp, play)
+					}
+				}
+				else -> WSurface(c, look, art = cover, padding = 16.dp) {
+					WLabel("Continue · ${game?.pc.orEmpty()}", fg.copy(alpha = 0.8f), "history")
+					Spacer(GlanceModifier.defaultWeight())
+					WText(name, fg, 19f, bold = true, maxLines = 2)
+					WText(line, fg.copy(alpha = 0.75f), 12.5f)
+					Spacer(GlanceModifier.height(10.dp))
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						Pill(context, "Play here", "cast_connected", c.accent, c.onAccent, play)
+						Spacer(GlanceModifier.width(8.dp))
+						Pill(context, "On PC", "monitor", Color.White.copy(alpha = 0.18f), fg, onPc)
 					}
 				}
 			}
@@ -241,50 +191,176 @@ class ContinueWidget : GlanceAppWidget() {
 	}
 }
 
-// ── free now, 2×1 ──────────────────────────────────────────────────────────
+@Composable
+private fun Cover(context: Context, cover: Bitmap?, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
+	if (cover != null) Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(width, height), Color.Black, WShape.Rounded, cover, false, Color.Black)), null, GlanceModifier.size(width, height), contentScale = ContentScale.FillBounds)
+	else Box(GlanceModifier.size(width, height)) {}
+}
+
+@Composable
+private fun Pill(context: Context, text: String, icon: String, background: Color, color: Color, action: Action) {
+	Box(GlanceModifier.height(38.dp).clickable(action), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(124.dp, 38.dp), background, WShape.Pill, null, false, background)), null, GlanceModifier.size(124.dp, 38.dp), contentScale = ContentScale.FillBounds)
+		Row(GlanceModifier.size(124.dp, 38.dp), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+			WGlyph(icon, 17.dp, color)
+			Spacer(GlanceModifier.width(6.dp))
+			WText(text, color, 13f, bold = true)
+		}
+	}
+}
+
+// ── this week: play time per day, today lit ──────────────────────────────
+class WeekWidget : GlanceAppWidget() {
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S42)
+
+	override suspend fun provideGlance(context: Context, id: GlanceId) {
+		val app = app(context)
+		provideContent {
+			val palette = app.palette.collectAsState().value
+			val library = app.repo.library.collectAsState().value
+			val c = WColors(palette, AppAccent.Games)
+			val now = System.currentTimeMillis() / 1000
+			val zone = ZoneId.systemDefault()
+			val week = Stats.week(library.games, now, zone)
+			val before = Stats.week(library.games, now, zone, 1)
+			val open = actionStartActivity(Widgets.open(context, "stats") { putExtra(MainActivity.EXTRA_TAB, "stats") })
+			val values = week.days.map { it.toFloat() }
+			val total = Format.duration(week.total)
+			when (WSize.current) {
+				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Round, onClick = open, padding = 6.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WNumber(total, 17f, c.onAccent) }
+				}
+				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Column(GlanceModifier.defaultWeight()) {
+							WLabel("This week", c.muted)
+							WNumber(total, 24f, c.fg)
+						}
+						Image(ImageProvider(Pics.bars(context, values, 64.dp, 38.dp, c.accent, week.today)), null, GlanceModifier.size(64.dp, 38.dp))
+					}
+				}
+				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Card, onClick = open) {
+					WLabel("This week", c.muted, "chart_bar")
+					WNumber(total, 30f, c.fg)
+					Spacer(GlanceModifier.defaultWeight())
+					Image(ImageProvider(Pics.bars(context, values, 140.dp, 52.dp, c.accent, week.today)), null, GlanceModifier.fillMaxWidth().height(52.dp), contentScale = ContentScale.FillBounds)
+				}
+				else -> WSurface(c, WLook.Card, onClick = open, padding = 16.dp) {
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+						Column(GlanceModifier.defaultWeight()) {
+							WLabel("This week", c.muted, "chart_bar")
+							WNumber(total, 34f, c.fg)
+							val change = week.total - before.total
+							if (before.total > 0) WText((if (change >= 0) "+" else "−") + Format.duration(kotlin.math.abs(change)) + " vs last week", if (change >= 0) c.muted else c.green, 12f)
+						}
+						week.most.firstOrNull()?.let { top ->
+							Column(horizontalAlignment = Alignment.End) {
+								WText("Most played", c.muted, 11.5f)
+								WText(top.game.name, c.fg, 13.5f, bold = true)
+								WText(Format.duration(top.seconds), c.accent, 12f, bold = true)
+							}
+						}
+					}
+					Spacer(GlanceModifier.defaultWeight())
+					Image(ImageProvider(Pics.bars(context, values, 300.dp, 60.dp, c.accent, week.today)), null, GlanceModifier.fillMaxWidth().height(60.dp), contentScale = ContentScale.FillBounds)
+				}
+			}
+		}
+	}
+}
+
+// ── free now: what is free to keep, and how long ─────────────────────────────
 class FreeWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S41, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val palette = app.palette.collectAsState().value
 			val free = app.repo.free.collectAsState().value
+			val c = WColors(palette, AppAccent.Games)
+			val now = System.currentTimeMillis() / 1000
 			val open = actionStartActivity(Widgets.open(context, "free") { putExtra(MainActivity.EXTRA_TAB, "free") })
-			Surface(palette, GlanceModifier.clickable(open)) {
-				Column(GlanceModifier.fillMaxSize()) {
-					Title(context, palette, "gift_outline", "Free now")
-					Spacer(GlanceModifier.height(6.dp))
-					Text(free.joinToString(" · ") { it.title }.ifEmpty { "–" }, style = style(palette.fg, 13.5f, bold = true), maxLines = 2)
+			val first: FreeGame? = free.firstOrNull()
+			fun left(game: FreeGame) = Format.left(game.until, now).let { if (it.isEmpty()) game.store else "$it left" }
+			when (WSize.current) {
+				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Ink, onClick = open, padding = 12.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						WGlyph("gift_outline", 26.dp, c.accent)
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(first?.title ?: "Nothing free", c.content(WLook.Ink), 14f, bold = true)
+							WText(first?.let(::left) ?: "", c.secondary(WLook.Ink), 12f)
+						}
+						if (free.size > 1 && WSize.current != WSize.S21) WText("+${free.size - 1}", c.accent, 14f, bold = true)
+					}
+				}
+				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Ink, onClick = open) {
+					WLabel("Free now", c.secondary(WLook.Ink), "gift_outline")
+					Spacer(GlanceModifier.defaultWeight())
+					WNumber(free.size.toString(), 40f, c.content(WLook.Ink))
+					WText(first?.title ?: "Nothing free", c.content(WLook.Ink), 13.5f, bold = true, maxLines = 2)
+					if (first != null) WText(left(first), c.accent, 12f, bold = true)
+				}
+				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
+					WLabel("Free now", c.secondary(WLook.Ink), "gift_outline")
+					Spacer(GlanceModifier.height(8.dp))
+					if (free.isEmpty()) WText("Nothing free right now", c.secondary(WLook.Ink), 13.5f)
+					for (game in free.take(3)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+						WText(game.title, c.content(WLook.Ink), 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(left(game), c.accent, 12.5f, bold = true)
+					}
 				}
 			}
 		}
 	}
 }
 
-// ── on sale, 2×1 ───────────────────────────────────────────────────────────
+// ── on sale: wishes that are cheaper, the best discount leads ──────────────────
 class SaleWidget : GlanceAppWidget() {
-	override val sizeMode = SizeMode.Exact
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val palette = app.palette.collectAsState().value
 			val wishes = app.repo.wishes.collectAsState().value
-			val best = wishes.filter { it.onSale }.sortedByDescending { it.discount }
+			val c = WColors(palette, AppAccent.Games)
+			val best: List<Wish> = wishes.filter { it.onSale }.sortedByDescending { it.discount }
+			val first = best.firstOrNull()
 			val open = actionStartActivity(Widgets.open(context, "wishlist") { putExtra(MainActivity.EXTRA_TAB, "wishlist") })
-			Surface(palette, GlanceModifier.clickable(open)) {
-				Column(GlanceModifier.fillMaxSize()) {
-					Title(context, palette, "heart_outline", "On sale")
-					Spacer(GlanceModifier.height(6.dp))
-					val first = best.firstOrNull()
-					if (first == null) Text("–", style = style(palette.fg, 13.5f, bold = true), maxLines = 1)
-					else Row(verticalAlignment = Alignment.CenterVertically) {
-						Text(first.title, style = style(palette.fg, 13.5f, bold = true), maxLines = 1)
-						Spacer(GlanceModifier.width(6.dp))
-						Text("−${first.discount} %", style = style(palette.green, 13.5f, bold = true), maxLines = 1)
+			val percent = first?.let { "−${it.discount}%" } ?: "–"
+			when (WSize.current) {
+				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Cookie, onClick = open, padding = 4.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WNumber(percent, 17f, c.onAccent) }
+				}
+				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						WNumber(percent, 22f, c.green)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true)
+							if (first != null) WText(first.text, c.muted, 12f)
+						}
 					}
-					if (best.size > 1) Text("${best.size - 1} more", style = style(palette.muted, 11.5f), maxLines = 1)
+				}
+				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Card, onClick = open) {
+					WLabel("On sale", c.muted, "tag_outline")
+					Spacer(GlanceModifier.defaultWeight())
+					WNumber(percent, 38f, c.green)
+					WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true, maxLines = 2)
+					if (best.size > 1) WText("${best.size - 1} more", c.muted, 11.5f)
+				}
+				else -> WSurface(c, WLook.Card, onClick = open, padding = 16.dp) {
+					WLabel("On sale · ${best.size}", c.muted, "tag_outline")
+					Spacer(GlanceModifier.height(8.dp))
+					if (best.isEmpty()) WText("Nothing on sale", c.muted, 13.5f)
+					for (wish in best.take(3)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+						WText("−${wish.discount}%", c.green, 14f, bold = true)
+						Spacer(GlanceModifier.width(10.dp))
+						WText(wish.title, c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(if (wish.atTarget) "target" else wish.text, if (wish.atTarget) c.accent else c.muted, 12.5f, bold = wish.atTarget)
+					}
 				}
 			}
 		}

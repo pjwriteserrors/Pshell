@@ -72,6 +72,7 @@ android {
 
 dependencies {
 	implementation(project(":lib:ui"))
+	implementation(project(":lib:widget"))
 	implementation(project(":lib:core"))
 	implementation(project(":lib:link"))
 	implementation(platform("androidx.compose:compose-bom:2026.09.00"))

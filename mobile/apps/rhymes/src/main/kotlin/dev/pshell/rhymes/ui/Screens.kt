@@ -1,5 +1,7 @@
 package dev.pshell.rhymes.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,9 +71,9 @@ fun SongsScreen(app: App, nav: Nav) {
 		terms.all { term -> song.title.lowercase().contains(term) || (song.text ?: "").lowercase().contains(term) }
 	}
 	Box(Modifier.fillMaxSize()) {
-		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 96.dp)) {
+		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 190.dp)) {
 			item {
-				Head("Songs") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; query = "" } }
+				TabHead("Songs") { dev.pshell.lib.ui.RoundIcon(if (searching) "close" else "magnify", size = 36.dp) { searching = !searching; query = "" } }
 				if (searching) Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
 			}
 			val today = library.today
@@ -87,9 +89,7 @@ fun SongsScreen(app: App, nav: Nav) {
 				Card(tight = true) { ideas.forEachIndexed { index, idea -> IdeaLine(idea, index > 0) { nav.go(TabId.Ideas) } } }
 			}
 		}
-		Fab("Song", Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)) {
-			scope.launch { nav.open(app.repo.create()) }
-		}
+		dev.pshell.lib.ui.Fab("plus", "Song", { scope.launch { nav.open(app.repo.create()) } }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 104.dp))
 	}
 	dropping?.let { song ->
 		Ask("Delete “${song.title}”?", "Delete", { app.repo.delete(song.id); dropping = null }, { dropping = null })
@@ -133,6 +133,27 @@ private fun DailyCard(day: Song, streak: Int, onClick: () -> Unit) {
 
 @Composable
 private fun SongRow(song: Song, onClick: () -> Unit, onLongClick: () -> Unit) {
+	Column {
+		SongLine(song, onClick, onLongClick)
+		val strip = sectionStrip(song.text)
+		if (strip.isNotEmpty()) Row(Modifier.padding(start = 64.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth().height(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+			for (part in strip.take(12)) Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(2.dp)).background(sectionColor(part)))
+		}
+	}
+}
+
+/** the colour of a section kind in the strip */
+@Composable
+private fun sectionColor(kind: String): androidx.compose.ui.graphics.Color = when {
+	kind.startsWith("hook") || kind.startsWith("chorus") || kind.startsWith("refrain") -> Theme.colors.pink
+	kind.startsWith("verse") || kind.startsWith("strophe") || kind.startsWith("part") -> Theme.colors.primary
+	kind.startsWith("bridge") -> Theme.colors.blue
+	kind.startsWith("intro") || kind.startsWith("outro") -> Theme.colors.faint
+	else -> Theme.colors.cyan
+}
+
+@Composable
+private fun SongLine(song: Song, onClick: () -> Unit, onLongClick: () -> Unit) {
 	val color = when {
 		song.beat == null -> Theme.colors.faint
 		song.mix != null -> Theme.colors.blue
@@ -177,7 +198,7 @@ fun IdeasScreen(app: App) {
 	var dropping by remember { mutableStateOf<Idea?>(null) }
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 24.dp)) {
 		item {
-			Head("Ideas")
+			TabHead("Ideas")
 			Field(text, { text = it }, "Idea…", Modifier.padding(bottom = 14.dp), icon = "lightbulb_outline", onDone = {
 				app.repo.addIdea(text)
 				text = ""
@@ -203,7 +224,7 @@ fun DailyScreen(app: App, nav: Nav) {
 	val streak = library.streak()
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 24.dp)) {
 		item {
-			Head("Daily") { if (streak > 0) dev.pshell.lib.ui.Chip(Format.plural(streak, "day"), "fire", Theme.colors.amber) }
+			TabHead("Daily") { if (streak > 0) dev.pshell.lib.ui.Chip(Format.plural(streak, "day"), "fire", Theme.colors.amber) }
 		}
 		item {
 			val today = LocalDate.now().toString()

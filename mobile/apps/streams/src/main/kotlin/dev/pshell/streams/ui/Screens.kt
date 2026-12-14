@@ -1,5 +1,7 @@
 package dev.pshell.streams.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -46,7 +48,6 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.streams.App
@@ -68,7 +69,7 @@ fun TonightScreen(app: App, nav: Nav) {
 	val snapshot by repo.snapshot.collectAsState()
 	val images = app.images
 	Body({ repo.refresh() }) {
-		Head("Tonight") { IconBtn("magnify") { nav.push(Page.Search) } }
+		BigHead("Tonight") { IconBtn("magnify") { nav.push(Page.Search) } }
 		if (snapshot.live.isNotEmpty()) {
 			Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				LiveDot()
@@ -82,10 +83,28 @@ fun TonightScreen(app: App, nav: Nav) {
 			}
 		}
 		val begun = Continue.of(snapshot)
-		if (begun.isNotEmpty()) {
-			Label("Continue")
+		// `.hero`: what to go on with, big, in its own picture
+		begun.firstOrNull()?.let { first ->
+			Column(
+				Modifier.padding(top = 6.dp, bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Play(video = first.video)) },
+			) {
+				Thumb(first.picture, first.video, images, Modifier.fillMaxWidth().aspectRatio(16f / 9f), 0.dp, Format.clock(first.progress.dur), progress = first.progress.fraction)
+				Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+					Column(Modifier.weight(1f)) {
+						dev.pshell.lib.ui.Kicker("Continue")
+						Text(first.title, Modifier.padding(top = 2.dp), color = Theme.colors.fg, style = Theme.text(18f, 750, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+						Small(Format.left(first.progress, first.progress.dur))
+					}
+					Box(Modifier.size(56.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Theme.colors.primary), contentAlignment = Alignment.Center) {
+						Glyph("play", 28f, Theme.colors.onPrimary)
+					}
+				}
+			}
+		}
+		if (begun.size > 1) {
+			Label("Also begun")
 			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				for (item in begun) {
+				for (item in begun.drop(1)) {
 					Column(Modifier.width(190.dp).clickable { nav.push(Page.Play(video = item.video)) }) {
 						Thumb(item.picture, item.video, images, Modifier.fillMaxWidth().height(106.dp), 14.dp, Format.clock(item.progress.dur), progress = item.progress.fraction)
 						Text(item.title, Modifier.padding(top = 7.dp), color = Theme.colors.fg, style = Theme.text(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -133,7 +152,7 @@ fun PlanScreen(app: App, nav: Nav) {
 	val days = Week.of(snapshot.plan, now, zone)
 	var selected by rememberSaveable { mutableStateOf(Week.initial(days)) }
 	Body({ repo.refresh() }) {
-		Head("This week")
+		BigHead("This week")
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			days.forEachIndexed { index, day ->
 				val on = index == selected
@@ -214,7 +233,7 @@ fun ExploreScreen(app: App, nav: Nav) {
 	var withoutPlaylists by rememberSaveable { mutableStateOf(repo.prefs.getBoolean("explore-without-playlists", false)) }
 	val decided = remember { mutableStateListOf<String>() }
 	Body({ repo.refresh() }) {
-		Head("Explore") {
+		BigHead("Explore") {
 			Box(Modifier.size(38.dp).clip(CircleShape).background(if (withoutPlaylists) Theme.colors.primarySoft else Theme.colors.surface2).clickable {
 				withoutPlaylists = !withoutPlaylists
 				repo.prefs.edit().putBoolean("explore-without-playlists", withoutPlaylists).apply()
@@ -276,7 +295,7 @@ fun ChannelsScreen(app: App, nav: Nav) {
 	var only by rememberSaveable { mutableStateOf("") }
 	var adding by remember { mutableStateOf(false) }
 	Body({ repo.refresh() }) {
-		Head("Channels") { IconBtn("plus") { adding = true } }
+		BigHead("Channels") { IconBtn("plus") { adding = true } }
 		Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Tab("All", only == "") { only = "" }
 			for (channel in snapshot.channels.filter { it.group.isEmpty() || snapshot.channels.first { other -> other.group == it.group }.id == it.id }) {

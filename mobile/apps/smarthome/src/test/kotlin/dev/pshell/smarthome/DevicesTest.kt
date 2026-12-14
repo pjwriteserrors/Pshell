@@ -278,3 +278,12 @@ class DevicesTest {
 		assertNotNull(job.suggested[1])
 	}
 }
+
+class ScheduleChipsTest {
+	@org.junit.Test
+	fun `a plug's schedule shows as chips`() {
+		val chips = dev.pshell.smarthome.ui.scheduleChips(dev.pshell.smarthome.data.Schedule(120, "23:00", 2000.0)).map { it.second }
+		org.junit.Assert.assertEquals(listOf("Off after 2 h", "Off at 23:00", "Above 2000 W"), chips)
+		org.junit.Assert.assertTrue(dev.pshell.smarthome.ui.scheduleChips(dev.pshell.smarthome.data.Schedule.None).isEmpty())
+	}
+}

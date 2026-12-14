@@ -28,6 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import dev.pshell.expenses.App
 import dev.pshell.expenses.data.Calc
 import dev.pshell.expenses.data.Due
@@ -36,7 +41,6 @@ import dev.pshell.expenses.data.Overview
 import dev.pshell.expenses.data.Say
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -54,7 +58,7 @@ fun OverviewScreen(app: App, nav: Nav) {
 	var income by remember { mutableStateOf(false) }
 
 	Body(onRefresh = { repo.refresh() }) {
-		Head("Expenses") {
+		BigHead("Expenses") {
 			Box {
 				IconBtn("plus") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
@@ -77,11 +81,17 @@ fun OverviewScreen(app: App, nav: Nav) {
 			return@Body
 		}
 		Hero(overview) { income = true }
-		Card(tight = true) {
-			overview.groups.forEachIndexed { index, g -> GroupLine(g, index, overview.me) { nav.push(Page.Group(g.id)) } }
+		// the groups as a bento of tiles in their colours
+		Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+			overview.groups.withIndex().chunked(2).forEach { pair ->
+				Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					for ((index, g) in pair) GroupTile(g, index, Modifier.weight(1f)) { nav.push(Page.Group(g.id)) }
+					if (pair.size == 1) Spacer(Modifier.weight(1f))
+				}
+			}
 		}
 		if (overview.months.isNotEmpty()) {
-			Label("Twelve months")
+			dev.pshell.lib.ui.Section("Twelve months")
 			Card(modifier = Modifier) {
 				Months(overview.months, Calc.bars(overview.months))
 			}
@@ -92,23 +102,22 @@ fun OverviewScreen(app: App, nav: Nav) {
 	}
 }
 
-/** `.hero`: "Your part · December", the sum against the income, the groups' bar, spent and left */
+/** `.hero`: your part of the month as the one big number, the change against last month, the groups' bar */
 @Composable
 private fun Hero(overview: Overview, onIncome: () -> Unit) {
-	Column(
-		Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Theme.colors.surface).clickable(onClick = onIncome).padding(18.dp),
-	) {
-		Text("Your part · " + Say.monthName(YearMonth.now().toString()), color = Theme.colors.muted, style = Theme.text(12.5f))
-		Text(
-			buildAnnotatedString {
-				append(Say.euro(overview.part))
-				overview.income?.let {
-					withStyle(SpanStyle(fontSize = 16.sp, color = Theme.colors.muted, fontWeight = FontWeight(600), letterSpacing = 0.sp)) { append("  of " + Say.euro(it)) }
-				}
-			},
-			Modifier.padding(top = 2.dp, bottom = 10.dp), color = Theme.colors.fg, style = Theme.text(40f, 700, (-1.5).sp), maxLines = 1,
+	dev.pshell.lib.ui.Hero(onClick = onIncome) {
+		dev.pshell.lib.ui.Label("Your part · " + Say.monthName(YearMonth.now().toString()), icon = "wallet_outline")
+		Row(Modifier.padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+			dev.pshell.lib.ui.BigNumber(Say.euro(overview.part), size = 44f)
+			overview.income?.let { Text("  of " + Say.euro(it), Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(15f, 600)) }
+		}
+		val change = Calc.change(overview.months)
+		if (change != null && kotlin.math.abs(change) >= 0.005) dev.pshell.lib.ui.KitPill(
+			(if (change > 0) "+" else "−") + Say.euro(kotlin.math.abs(change)) + " vs last month",
+			if (change > 0) dev.pshell.lib.ui.Tone.Warn else dev.pshell.lib.ui.Tone.Ok,
+			if (change > 0) "trending_up" else "trending_down",
 		)
-		Stack(stackOf(Calc.stack(overview)), Modifier.padding(bottom = 8.dp))
+		Stack(stackOf(Calc.stack(overview)), Modifier.padding(top = 14.dp, bottom = 8.dp))
 		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
 			Legend("Spent", Say.euro(overview.part))
 			val left = overview.left
@@ -118,6 +127,35 @@ private fun Hero(overview: Overview, onIncome: () -> Unit) {
 				else -> Legend("Left", Say.euro(left))
 			}
 		}
+	}
+}
+
+/** a group as a tile: its icon in its colour, your part big, how many entries */
+@Composable
+private fun GroupTile(g: Group, index: Int, modifier: Modifier, onClick: () -> Unit) {
+	val color = groupColor(g.color, Theme.colors, index)
+	Column(
+		modifier.height(132.dp).clip(RoundedCornerShape(26.dp)).background(color.copy(alpha = 0.14f).compositeOver(Theme.colors.surface)).clickable(onClick = onClick).padding(14.dp),
+	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+				dev.pshell.lib.ui.Glyph(g.icon.ifEmpty { "currency_eur" }, 18f, color)
+			}
+			Spacer(Modifier.weight(1f))
+			if (g.shared || !g.mine) dev.pshell.lib.ui.Glyph("account_multiple_outline", 16f, Theme.colors.muted)
+		}
+		Spacer(Modifier.weight(1f))
+		Text(Say.euro(g.part), color = Theme.colors.fg, style = Theme.text(22f, 750, (-0.6).sp), maxLines = 1)
+		Text(g.name, color = Theme.colors.muted, style = Theme.text(12.5f, 550), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+	}
+}
+
+/** the screen's title, big, with its buttons */
+@Composable
+fun BigHead(title: String, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
+		trailing()
 	}
 }
 
@@ -158,7 +196,7 @@ fun DueScreen(app: App, nav: Nav) {
 	val (week, later) = remember(overview, today) { Calc.split(overview.upcoming, today) }
 
 	Body(onRefresh = { repo.refresh() }) {
-		Head("Due")
+		BigHead("Due")
 		if (notices.isNotEmpty()) {
 			Label("Notice periods")
 			Card(tight = true) {
@@ -197,8 +235,17 @@ private fun Day(text: String) {
 @Composable
 private fun DueLine(overview: Overview, due: Due, onClick: () -> Unit) {
 	val fallback = overview.group(due.group)?.icon.orEmpty().ifEmpty { due.icon }
-	GroupRow(
-		Calc.icon(due.name, fallback), due.name, { Line("${Say.weekday(due.date)} · ${due.groupName}") }, Say.euro(due.part),
-		of = if (kotlin.math.abs(due.part - due.amount) > 0.005) Say.euro(due.amount) else null, onClick = onClick,
-	)
+	// a day timeline: the date as a column, the payment as the card beside it
+	Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+		Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+			Text(due.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).uppercase(), color = Theme.colors.muted, style = Theme.text(10.5f, 700))
+			Text(due.date.dayOfMonth.toString(), color = Theme.colors.fg, style = Theme.text(20f, 750, (-0.4).sp))
+		}
+		Box(Modifier.weight(1f)) {
+			GroupRow(
+				Calc.icon(due.name, fallback), due.name, { Line(due.groupName) }, Say.euro(due.part),
+				of = if (kotlin.math.abs(due.part - due.amount) > 0.005) Say.euro(due.amount) else null, onClick = onClick,
+			)
+		}
+	}
 }

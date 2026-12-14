@@ -138,7 +138,7 @@ fun FoodTab(app: App, shell: Shell, nav: Nav, trainer: Trainer) {
 	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 		for ((label, icon) in listOf("Photo" to "camera_outline", "Scan" to "barcode_scan", "Search" to "magnify")) {
 			Row(
-				Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2).clickable {
+				Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp)).background(Theme.colors.surface).clickable {
 					when (label) {
 						"Photo" -> nav.push(Page.AddFood(camera = true))
 						"Search" -> nav.push(Page.FindFood)
@@ -147,8 +147,8 @@ fun FoodTab(app: App, shell: Shell, nav: Nav, trainer: Trainer) {
 				},
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
 			) {
-				Glyph(icon, 17f, Theme.colors.green)
-				Text(label, color = Theme.colors.fg, style = Theme.text(12.5f))
+				Glyph(icon, 18f, Metric.kcal)
+				Text(label, color = Theme.colors.fg, style = Theme.text(13.5f, 600))
 			}
 		}
 	}

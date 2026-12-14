@@ -175,11 +175,11 @@ private fun DayBody(d: WatchDay) {
 			d.resting.takeIf { it > 0 }?.let { "resting $it" },
 			d.max.takeIf { it > 0 }?.let { "max $it" + if (d.maxAt > 0) " at ${Format.clock(d.maxAt)}" else "" },
 		).joinToString(" · "))
-		Chart(d.heart, Theme.colors.red)
+		Chart(d.heart, Metric.heart)
 	}
 	if (d.stress.any { it > 0 }) Panel {
 		CardTop(if (d.stressNow > 0) "${d.stressNow}" else "–", "stress · day ${d.stressDay}")
-		Chart(d.stress, Theme.colors.amber, low = 0.0)
+		Chart(d.stress, Metric.stress, low = 0.0)
 	}
 	Facts(
 		(if (d.oxygenNow > 0) "${d.oxygenNow} %" else "–") to "SpO₂",
@@ -195,12 +195,12 @@ private fun SpanBody(list: List<WatchDay>, dates: List<String>) {
 	Panel {
 		val resting = list.mapNotNull { it.resting.takeIf { r -> r > 0 } }
 		CardTop(if (resting.isEmpty()) "–" else "${resting.average().toInt()}", "bpm resting · max ${list.maxOfOrNull { it.max } ?: 0}")
-		Chart(series { it.resting }, Theme.colors.red)
+		Chart(series { it.resting }, Metric.heart)
 	}
 	val stress = list.mapNotNull { it.stressDay.takeIf { s -> s > 0 } }
 	if (stress.isNotEmpty()) Panel {
 		CardTop("${stress.average().toInt()}", "stress a day")
-		Chart(series { it.stressDay }, Theme.colors.amber, low = 0.0)
+		Chart(series { it.stressDay }, Metric.stress, low = 0.0)
 	}
 	fun avg(values: List<Double>) = values.filter { it > 0 }.let { if (it.isEmpty()) 0.0 else it.average() }
 	val oxygen = avg(list.map { it.oxygenDay.toDouble() })

@@ -51,7 +51,7 @@ class AlarmActivity : ComponentActivity() {
 		val app = application as App
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) { Alert() }
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Calendar) { Alert() }
 		}
 	}
 

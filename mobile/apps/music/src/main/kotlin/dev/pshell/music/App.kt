@@ -246,6 +246,27 @@ class App : Application() {
 		}
 	}
 
+	/** the sleep timer: when the phone stops (ms since the epoch), or -1 at the end of the song; null when off */
+	val sleep = MutableStateFlow<Long?>(null)
+	private var sleeping: Job? = null
+
+	/** Stops the phone after [minutes], or at the end of the current song when [minutes] is 0; null turns it off. */
+	fun sleepIn(minutes: Int?) {
+		sleeping?.cancel()
+		if (minutes == null) {
+			sleep.value = null
+			return
+		}
+		val now = player.now.value
+		val wait = if (minutes > 0) minutes * 60_000L else (now.durationMs - player.positionMs() - 400).coerceAtLeast(0)
+		sleep.value = if (minutes > 0) System.currentTimeMillis() + wait else -1L
+		sleeping = scope.launch {
+			kotlinx.coroutines.delay(wait)
+			player.pause()
+			sleep.value = null
+		}
+	}
+
 	/** What [pc] plays goes on here at the same second; the PC pauses. */
 	fun fromPc(pc: String) {
 		scope.launch {

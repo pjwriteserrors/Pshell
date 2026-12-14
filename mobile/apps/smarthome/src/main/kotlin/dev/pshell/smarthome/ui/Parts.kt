@@ -74,7 +74,7 @@ fun Body(onRefresh: (suspend () -> Unit)? = null, content: @Composable ColumnSco
 	var refreshing by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 	val column = @Composable {
-		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp)), content = content)
+		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = dev.pshell.lib.ui.DockSpace + 12.dp)), content = content)
 	}
 	if (onRefresh == null) column() else PullToRefreshBox(refreshing, onRefresh = {
 		refreshing = true
@@ -83,6 +83,15 @@ fun Body(onRefresh: (suspend () -> Unit)? = null, content: @Composable ColumnSco
 			refreshing = false
 		}
 	}, Modifier.fillMaxSize()) { column() }
+}
+
+/** a tab's title, large and editorial, with its buttons at the end */
+@Composable
+fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
+		trailing()
+	}
 }
 
 /** `.head` of a page: back, an h2 of 22, what is at the end. */
@@ -262,13 +271,17 @@ fun LightTile(
 /** `.scenes .scn`: a scene as a small tile, lit while it is on */
 @Composable
 fun SceneTile(name: String, icon: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-	Column(
-		modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Theme.colors.primarySoft else Theme.colors.surface).clickable(onClick = onClick)
-			.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 10.dp),
-		horizontalAlignment = Alignment.CenterHorizontally,
-	) {
-		Glyph(icon, 24f, if (on) Theme.colors.primary else Theme.colors.fg)
-		Text(name, Modifier.padding(top = 4.dp), color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(11.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+	// a scene as a big expressive shape: the cookie while it is on (with a ring), a squircle otherwise
+	val c = Theme.colors
+	Column(modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+		Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+			if (on) Box(Modifier.fillMaxSize().border(2.5.dp, c.primary, CircleShape))
+			Box(
+				Modifier.size(if (on) 56.dp else 60.dp).clip(if (on) dev.pshell.lib.ui.CookieShape else dev.pshell.lib.ui.SquircleShape).background(if (on) c.primary else c.surface),
+				contentAlignment = Alignment.Center,
+			) { Glyph(icon, 26f, if (on) c.onPrimary else c.fg) }
+		}
+		Text(name, Modifier.padding(top = 6.dp), color = if (on) c.primary else c.fg, style = Theme.text(12f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 	}
 }
 
@@ -368,27 +381,6 @@ fun Dot(colour: Color, size: Dp = 40.dp, on: Boolean = false, onClick: (() -> Un
 fun Swatch(colours: List<Color>, modifier: Modifier = Modifier, height: Dp = 6.dp) {
 	val list = colours.ifEmpty { listOf(Theme.colors.surface3) }
 	Box(modifier.height(height).clip(RoundedCornerShape(height / 2)).background(if (list.size == 1) Brush.horizontalGradient(listOf(list[0], list[0])) else Brush.horizontalGradient(list)))
-}
-
-/** `.nav` */
-@Composable
-fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(70.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
-	}
 }
 
 /** two of a kind next to each other (`.tiles`, `.now`, `.plugs`) */

@@ -11,9 +11,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
-import dev.pshell.lib.ui.Card
-import dev.pshell.lib.ui.Head
-import dev.pshell.lib.ui.Label
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import dev.pshell.lib.ui.LargeTitle
+import dev.pshell.lib.ui.Section
+import dev.pshell.lib.ui.Theme
 import dev.pshell.words.App
 import dev.pshell.words.data.History
 import dev.pshell.words.data.Words
@@ -33,7 +46,7 @@ fun DictionaryScreen(app: App, nav: Nav) {
 		}
 	}
 	Body {
-		Head("Dictionary")
+		LargeTitle("Dictionary", Modifier.padding(bottom = 10.dp))
 		SearchField(nav.query, { nav.query = it }, "Look up a word", focus) {
 			if (nav.query.isNotBlank()) {
 				keyboard?.hide()
@@ -44,18 +57,33 @@ fun DictionaryScreen(app: App, nav: Nav) {
 			for ((code, name) in Words.dictionaryLangs) Pill(name, on = lang == code) { repo.setLang(code) }
 		}
 		if (recent.isNotEmpty()) {
-			Label("Recent")
+			Section("Recent")
 			val now = System.currentTimeMillis()
-			Card(tight = true) {
-				Column {
-					for (item in recent.take(30)) {
-						HistoryRow("book_open_variant", item.word, item.gloss, History.ago(item.at, now), onClick = {
+			// recent words as cards with their first meaning; long press forgets one
+			Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+				for (pair in recent.take(30).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					for (item in pair) WordCard(item.word, item.gloss, History.ago(item.at, now), Modifier.weight(1f),
+						onClick = {
 							nav.query = item.word
 							nav.lookUp(item.word, if (lang == "auto") "auto" else lang)
 						}, onLongClick = { repo.forget(item) })
-					}
+					if (pair.size == 1) Spacer(Modifier.weight(1f))
 				}
 			}
 		}
+	}
+}
+
+/** a looked-up word: the headword in a serif, its first meaning below */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WordCard(word: String, gloss: String, ago: String, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+	Column(
+		modifier.height(112.dp).clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(14.dp),
+	) {
+		Text(word, color = Theme.colors.fg, style = Theme.text(19f, 600).copy(fontFamily = FontFamily.Serif), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		if (gloss.isNotEmpty()) Text(gloss, Modifier.padding(top = 4.dp).weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f).copy(lineHeight = 17.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+		else Spacer(Modifier.weight(1f))
+		if (ago.isNotEmpty()) Text(ago, color = Theme.colors.faint, style = Theme.text(11f), maxLines = 1)
 	}
 }

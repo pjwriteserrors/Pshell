@@ -27,13 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.pshell.games.App
 import dev.pshell.games.data.Format
 import dev.pshell.games.data.Game
 import dev.pshell.games.data.Live
 import dev.pshell.lib.ui.Btn
+import dev.pshell.lib.ui.Hero
+import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Field
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 
@@ -62,27 +64,34 @@ fun LibraryScreen(app: App, nav: Nav) {
 	var query by rememberSaveable { mutableStateOf("") }
 	val now = System.currentTimeMillis() / 1000
 	val games = pc?.let { library.of(it.name) }.orEmpty()
-	val shown = games.filter { filter.keep(it, now) && (query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)) }
+	val q = query.trim()
+	// the search finds a game by its name and by its guides
+	val shown = games.filter { game -> filter.keep(game, now) && (q.isEmpty() || game.name.contains(q, ignoreCase = true) || game.guides.any { it.title.contains(q, ignoreCase = true) }) }
+		.let { list -> if (filter == Filter.Recent) list.sortedByDescending { it.last } else list }
 	val last = games.filter { it.last > 0 }.maxByOrNull { it.last }
 
 	Body({ repo.refresh(fresh = true) }) {
-		Head("Games") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; if (!searching) query = "" } }
+		BigHead("Games") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; if (!searching) query = "" } }
 		if (searching) Field(query, { query = it }, "Search", Modifier.padding(bottom = 12.dp), icon = "magnify")
 		if (pcs.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (each in pcs) Pill(each.name, each.name == pc?.name, pcIcon(each.kind)) { repo.choose(each.name) }
 		}
-		if (last != null && query.isBlank()) Row(
-			Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface)
-				.clickable { nav.push(Page.Game(last.key)) }.padding(10.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Cover(app, last, Modifier.size(54.dp, 72.dp), radius = 12.dp, name = false)
-			Column(Modifier.weight(1f)) {
-				Text(last.name, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Text("${Format.ago(last.last, now)} · ${Format.playtime(last.playtime)}", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+		if (last != null && query.isBlank()) Hero(Modifier.padding(bottom = 14.dp), onClick = { nav.push(Page.Game(last.key)) }) {
+			Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+				Cover(app, last, Modifier.size(84.dp, 112.dp), radius = 18.dp, name = false) {
+					if (last.id in live.running) RunningTag(Modifier.align(Alignment.TopStart))
+				}
+				Column(Modifier.weight(1f)) {
+					Label("Continue · ${Format.ago(last.last, now)}", icon = "history")
+					Text(last.name, Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(20f, 750, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+					Text("${Format.playtime(last.playtime)} played · ${last.pc}", Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+				}
 			}
-			// on the game's page: back from Moonlight, Stop is there
-			Btn("Play", { nav.push(Page.Game(last.key)); nav.play = last.key }, icon = "play", height = 40.dp)
+			Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				// on the game's page: back from Moonlight, Stop is there
+				Btn("Play here", { nav.push(Page.Game(last.key)); nav.play = last.key }, Modifier.weight(1.3f), icon = "cast_connected", height = 44.dp)
+				Btn("On PC", { nav.sheet = Play(last.key, stream = false) }, Modifier.weight(1f), primary = false, icon = "monitor", height = 44.dp)
+			}
 		}
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			for (each in Filter.entries) Pill(if (each == Filter.All) "All · ${games.size}" else each.label, filter == each) { filter = each }

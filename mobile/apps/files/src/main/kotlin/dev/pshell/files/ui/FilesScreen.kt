@@ -54,7 +54,7 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 	var searching by remember { mutableStateOf(false) }
 	var query by remember { mutableStateOf("") }
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-		Head("Files") { if (selected != Repo.PHONE && pc != null) IconBtn(if (searching) "close" else "magnify") { searching = !searching } }
+		TabHead("Files") { if (selected != Repo.PHONE && pc != null) IconBtn(if (searching) "close" else "magnify") { searching = !searching } }
 		if (searching && pc != null) {
 			Field(query, { query = it }, "Search ${pc.name}", Modifier.padding(bottom = 14.dp), icon = "magnify", onDone = {
 				if (query.isNotBlank()) nav.push(Page.Found(pc.id, library?.home.orEmpty(), query.trim()))
@@ -68,7 +68,7 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 			library == null -> Unit
 			else -> Home(app, nav, pc.id, library!!)
 		}
-		Gap(16)
+		Gap(120)
 	}
 }
 
@@ -76,16 +76,18 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 @Composable
 private fun Home(app: App, nav: Nav, pc: String, library: dev.pshell.files.data.Library) {
 	// `.places`: two a row
+	// places as a bento: Downloads (the most used) solid in the accent
 	library.places.chunked(2).forEach { row ->
-		Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			for (place in row) {
-				Row(
-					Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Folder(pc, place.path)) }
-						.padding(horizontal = 14.dp),
-					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+				val main = place.name.equals("Downloads", ignoreCase = true)
+				Column(
+					Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(24.dp)).background(if (main) Theme.colors.primary else Theme.colors.surface).clickable { nav.push(Page.Folder(pc, place.path)) }
+						.padding(14.dp),
+					verticalArrangement = Arrangement.SpaceBetween,
 				) {
-					Glyph(place.icon, 20f, Theme.colors.primary)
-					Text(place.name, color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Glyph(place.icon, 24f, if (main) Theme.colors.onPrimary else Theme.colors.primary)
+					Text(place.name, color = if (main) Theme.colors.onPrimary else Theme.colors.fg, style = Theme.text(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				}
 			}
 			if (row.size == 1) Row(Modifier.weight(1f)) {}

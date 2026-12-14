@@ -134,6 +134,9 @@ sealed interface Sheet {
 
 	/** a saved dish or ingredient (`dish:…` / `ing:…` of `food`) eaten */
 	data class Eat(val ref: String) : Sheet
+
+	/** how to do an exercise right (the active workout) */
+	data class Form(val exercise: String) : Sheet
 }
 
 class Nav {
@@ -174,7 +177,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Health) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -282,24 +285,11 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	}
 }
 
-/** `.nav` */
+/** the redesign's floating dock */
 @Composable
 private fun NavBar(tabs: List<TabId>, selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in tabs) {
-				val on = tab == selected
-				Column(
-					Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+	Box(Modifier.fillMaxWidth().background(Theme.colors.bg)) {
+		dev.pshell.lib.ui.Dock(tabs.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, tabs.indexOf(selected).coerceAtLeast(0), { onSelect(tabs[it]) })
 	}
 }
 
@@ -315,14 +305,15 @@ private fun Sheets(app: App, nav: Nav) {
 			var last by remember { mutableStateOf(sheet) }
 			if (sheet != null) last = sheet
 			Column(
-				Modifier.fillMaxWidth().heightIn(max = 680.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
+				Modifier.fillMaxWidth().heightIn(max = 720.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Theme.colors.surface)
 					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 20.dp),
 			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
+				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 5.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
 				when (val shown = last) {
 					is Sheet.Headache -> key(shown) { HeadacheSheet(app, nav, shown.entry) }
 					is Sheet.Alarm -> key(shown) { AlarmSheet(app, nav, shown.alarm) }
 					is Sheet.Eat -> key(shown) { EatSheet(app, nav, shown.ref) }
+					is Sheet.Form -> key(shown) { FormSheet(app, nav, shown.exercise) }
 					null -> Unit
 				}
 			}

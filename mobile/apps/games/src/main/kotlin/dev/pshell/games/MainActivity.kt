@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity(), Shell {
 			nav.go(TabId.Library)
 			nav.push(Page.Game(key))
 			if (intent.getBooleanExtra(EXTRA_PLAY, false)) nav.play = key
+			if (intent.getBooleanExtra(EXTRA_ON_PC, false)) nav.sheet = dev.pshell.games.ui.Play(key, stream = false)
 		}
 	}
 
@@ -90,5 +91,6 @@ class MainActivity : ComponentActivity(), Shell {
 		const val EXTRA_TAB = "tab"
 		const val EXTRA_GAME = "game"
 		const val EXTRA_PLAY = "play"
+		const val EXTRA_ON_PC = "onPc"
 	}
 }

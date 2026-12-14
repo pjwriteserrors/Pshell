@@ -40,10 +40,10 @@ class MainActivity : ComponentActivity(), Shell {
 		intent.getStringExtra(EXTRA_PC)?.takeIf { it.isNotEmpty() }?.let { app.remote.choose(it) }
 		when (intent.getStringExtra(EXTRA_OPEN)) {
 			"pc" -> nav.go(Tab.Pc)
-			"touchpad" -> nav.go(Tab.Touchpad)
+			"touchpad" -> { nav.typing = false; nav.go(Tab.Touchpad) }
+			"keyboard" -> { nav.typing = true; nav.go(Tab.Touchpad) }
 			"media" -> nav.go(Tab.Media)
 			"commands" -> nav.go(Tab.Commands)
-			"canvas" -> nav.go(Tab.Pc).also { nav.push(Page.Canvas) }
 			"stream" -> nav.go(Tab.Pc).also { nav.streaming = true }
 		}
 	}

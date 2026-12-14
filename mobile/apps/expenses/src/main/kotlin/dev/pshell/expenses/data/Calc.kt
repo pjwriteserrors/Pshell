@@ -348,4 +348,12 @@ object Calc {
 		"receipt_outline", "dumbbell", "music_note", "gamepad_variant_outline", "book_open_outline", "heart_outline", "paw", "baby_face_outline",
 		"airplane", "washing_machine", "cloud_sync", "tag_outline", "account_group_outline",
 	)
+
+	/** your part this month against last month (null without both months) */
+	fun change(months: List<MonthSum>): Double? {
+		val now = java.time.YearMonth.now()
+		val current = months.firstOrNull { it.month == now.toString() } ?: return null
+		val last = months.firstOrNull { it.month == now.minusMonths(1).toString() } ?: return null
+		return current.part - last.part
+	}
 }

@@ -44,6 +44,14 @@ import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.BigNumber
+import dev.pshell.lib.ui.Fab
+import dev.pshell.lib.ui.Hero
+import dev.pshell.lib.ui.KitCard
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.Ring
+import dev.pshell.lib.ui.Section
+import dev.pshell.lib.ui.Tone
 import dev.pshell.work.App
 import dev.pshell.work.data.Guess
 import dev.pshell.work.data.Session
@@ -78,7 +86,7 @@ fun TrackScreen(app: App, nav: Nav) {
 	Box(Modifier.fillMaxSize()) {
 		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)) {
 			item {
-				Head("Work") {
+				Title("Work", todayKicker()) {
 					IconBtn("target") {
 						if (work.focus == null) repo.launch { repo.startFocus() }
 						nav.push(Page.Focus)
@@ -87,15 +95,17 @@ fun TrackScreen(app: App, nav: Nav) {
 			}
 			if (current != null) item { TimerCard(app, current, now) }
 			item {
-				Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					Quick(Modifier.weight(1f), "clock_outline", Say.hours(work.today?.trackingMinutes ?: 0), "today")
-					Quick(Modifier.weight(1f), "cup_water", if (breaks.known) Say.litres(breaks.waterMl) else "–", "water") { repo.launch { repo.drink() } }
-					Quick(Modifier.weight(1f), "eye_outline", if (breaks.eyesLeft >= 0) "${breaks.eyesLeft} min" else "–", "to eye break")
+				Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					val today = work.today?.trackingMinutes ?: 0
+					Quick(Modifier.weight(1f), "clock_outline", "${today / 60}", "h %02d".format(today % 60), "Today")
+					Quick(Modifier.weight(1f), "cup_water", if (breaks.known) "%.1f".format(breaks.waterMl / 1000.0) else "–", "l", "Water · tap +") { repo.launch { repo.drink() } }
+					Quick(Modifier.weight(1f), "eye_outline", if (breaks.eyesLeft >= 0) "${breaks.eyesLeft}" else "–", "min", "Eye break")
 				}
 			}
 			val entries = work.today?.entries.orEmpty()
 			if (entries.isNotEmpty()) {
-				item { Label("Today") }
+				item { Section("Today") }
+				item { ProjectStrip(entries.map { it.projectName.ifEmpty { it.project.substringBefore(" / ") } to it.trackingMinutes }) }
 				item {
 					Card(tight = true) {
 						for (entry in entries) {
@@ -110,48 +120,67 @@ fun TrackScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		Row(
-			Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).height(56.dp).shadow(8.dp, RoundedCornerShape(20.dp))
-				.clip(RoundedCornerShape(20.dp)).background(Theme.colors.primary).clickable { nav.push(Page.Start) }.padding(horizontal = 20.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-		) {
-			Glyph("timer_play_outline", 22f, Theme.colors.onPrimary)
-			Text("Start", color = Theme.colors.onPrimary, style = Theme.text(14.5f, 600))
-		}
+		Fab("timer_play_outline", if (current == null) "Start" else "Switch", { nav.push(Page.Start) }, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp))
 	}
 }
 
 @Composable
 private fun TimerCard(app: App, session: Session, now: Long) {
 	val repo = app.repo
-	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Theme.colors.primarySoft).padding(16.dp)) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			Glyph("briefcase_outline", 14f, Theme.colors.primary)
+	val running = session.state == "active"
+	Hero(Modifier.padding(bottom = 12.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			KitPill(if (running) "Running" else "Paused", if (running) Tone.Ok else Tone.Warn, if (running) "record_circle_outline" else "pause")
 			val head = if (session.task != null) listOf(session.projectName.ifEmpty { session.project.substringBefore(" / ") }, "#${session.task}").joinToString(" · ") else session.project
-			Text(head, color = Theme.colors.primary, style = Theme.text(12f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(head, Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
-		Text(if (session.task != null) session.taskName.ifEmpty { session.project } else session.description, Modifier.padding(top = 4.dp, bottom = 2.dp),
-			color = Theme.colors.fg, style = Theme.text(17f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
+		Text(if (session.task != null) session.taskName.ifEmpty { session.project } else session.description, Modifier.padding(top = 12.dp, bottom = 2.dp),
+			color = Theme.colors.fg, style = Theme.text(19f, 750, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
 		if (session.task != null) Muted(session.description, 12.5f)
-		Text(Say.clock(Say.elapsed(session, now)), Modifier.padding(top = 8.dp, bottom = 10.dp), color = Theme.colors.fg, style = Theme.text(46f, 700, (-1.5).sp))
-		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			if (session.state == "active") Btn("Pause", { repo.launch { repo.pause() } }, Modifier.weight(1f), primary = false, icon = "pause", height = 46.dp)
-			else Btn("Resume", { repo.launch { repo.resume() } }, Modifier.weight(1f), primary = false, icon = "play", height = 46.dp)
-			Btn("Stop", { repo.launch { repo.stop() } }, Modifier.weight(1f), icon = "stop", height = 46.dp)
+		Text(Say.clock(Say.elapsed(session, now)), Modifier.padding(top = 10.dp, bottom = 14.dp), color = Theme.colors.fg, style = Theme.text(60f, 750, (-2.4).sp))
+		Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+			if (running) Btn("Pause", { repo.launch { repo.pause() } }, Modifier.weight(1f), primary = false, icon = "pause", height = 48.dp)
+			else Btn("Resume", { repo.launch { repo.resume() } }, Modifier.weight(1f), primary = false, icon = "play", height = 48.dp)
+			Btn("Stop", { repo.launch { repo.stop() } }, Modifier.weight(1f), icon = "stop", height = 48.dp)
 		}
-		if (session.by.isNotEmpty()) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		if (session.by.isNotEmpty()) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			Glyph("monitor", 13f, Theme.colors.muted)
-			Text("Started on ${session.by} · runs on every device", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+			Text("Started on ${session.by}", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 		}
 	}
 }
 
+/** `.quick` as a bento tile: the number leads, the unit small, the label under it */
 @Composable
-private fun Quick(modifier: Modifier, icon: String, value: String, label: String, onClick: (() -> Unit)? = null) {
-	Column(modifier.clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp)) {
-		Glyph(icon, 18f, Theme.colors.primary)
-		Text(value, Modifier.padding(top = 2.dp), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1)
-		Text(label, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1)
+private fun Quick(modifier: Modifier, icon: String, value: String, unit: String, label: String, onClick: (() -> Unit)? = null) {
+	KitCard(modifier, padding = 14.dp, onClick = onClick) {
+		Glyph(icon, 20f, Theme.colors.primary)
+		BigNumber(value, Modifier.padding(top = 8.dp), unit = unit, size = 26f)
+		Text(label, Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+	}
+}
+
+/** the day as one colour strip per project (the mockup's Track screen) */
+@Composable
+fun ProjectStrip(parts: List<Pair<String, Int>>) {
+	val byProject = parts.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.filterValues { it > 0 }.toList().sortedByDescending { it.second }
+	val total = byProject.sumOf { it.second }
+	if (total <= 0) return
+	val colors = listOf(Theme.colors.primary, Theme.colors.blue, Theme.colors.pink, Theme.colors.amber, Theme.colors.cyan, Theme.colors.green)
+	Column(Modifier.padding(bottom = 12.dp)) {
+		Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+			byProject.forEachIndexed { index, (_, minutes) ->
+				Box(Modifier.weight(minutes.toFloat()).height(14.dp).background(colors[index % colors.size]))
+			}
+		}
+		Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+			byProject.take(3).forEachIndexed { index, (name, minutes) ->
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+					Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors[index % colors.size]))
+					Text("${name.ifEmpty { "Other" }} ${Say.hm(minutes)}", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				}
+			}
+		}
 	}
 }
 
@@ -260,24 +289,17 @@ fun FocusScreen(app: App, shell: Shell, nav: Nav) {
 	Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp)) {
 		Row(Modifier.padding(start = 2.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			IconBtn("close") { nav.pop() }
-			Text("Focus", color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp))
+			Text("Focus", color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.8).sp))
 		}
 		val minutes = focus?.minutes ?: 25
 		val left = if (focus != null) ((focus.until - nowMs) / 1000).coerceAtLeast(0) else minutes * 60L
 		val done = if (focus != null) 1f - left.toFloat() / (minutes * 60f) else 0f
 		Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
-			val primary = Theme.colors.primary
-			val track = Theme.colors.surface3
-			Canvas(Modifier.size(200.dp)) {
-				val stroke = 12.dp.toPx()
-				val inset = stroke / 2
-				val arc = Size(size.width - stroke, size.height - stroke)
-				drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-				drawArc(primary, -90f, 360f * done.coerceIn(0f, 1f), false, Offset(inset, inset), arc, style = Stroke(stroke))
-			}
-			Column(horizontalAlignment = Alignment.CenterHorizontally) {
-				Text("%d:%02d".format(left / 60, left % 60), color = Theme.colors.fg, style = Theme.text(40f, 700, (-1).sp))
-				Text("of $minutes min", color = Theme.colors.muted, style = Theme.text(12.5f))
+			Ring(listOf(done to Theme.colors.primary), size = 230.dp, stroke = 16.dp) {
+				Column(horizontalAlignment = Alignment.CenterHorizontally) {
+					Text("%d:%02d".format(left / 60, left % 60), color = Theme.colors.fg, style = Theme.text(50f, 750, (-1.8).sp))
+					Text("of $minutes min", color = Theme.colors.muted, style = Theme.text(12.5f))
+				}
 			}
 		}
 		val current = work.current

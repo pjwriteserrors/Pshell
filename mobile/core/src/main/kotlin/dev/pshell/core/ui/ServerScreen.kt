@@ -1,5 +1,7 @@
 package dev.pshell.core.ui
 
+import androidx.compose.ui.Alignment
+
 import dev.pshell.lib.ui.*
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
@@ -46,8 +48,19 @@ fun ServerScreen(app: App, onSecurity: () -> Unit) {
 				guard == "critical" -> Chip("Critical", "alert", Theme.colors.red)
 			}
 		}
-		Card {
+		dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
 			val now = sample
+			// the Pi at a glance: memory as the ring, temperature as the number
+			Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+				val hot = (now?.temp ?: 0.0) >= 70
+				dev.pshell.lib.ui.Ring(
+					listOf((now?.memFill ?: 0f) to Theme.colors.primary, (now?.diskFill ?: 0f) to Theme.colors.blue), size = 96.dp, stroke = 10.dp,
+				) { Text(now?.memFill?.let(Format::percent) ?: "–", color = Theme.colors.fg, style = Theme.text(15f, 700)) }
+				Column(Modifier.weight(1f)) {
+					dev.pshell.lib.ui.BigNumber(now?.temp?.let { "${it.toInt()}" } ?: "–", unit = "°C", size = 44f, color = if (hot) Theme.colors.amber else Theme.colors.fg)
+					Text("Load ${now?.load1?.let(Format::decimal) ?: "–"}", color = Theme.colors.muted, style = Theme.text(13f))
+				}
+			}
 			Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 				Gauge("Memory", now?.memUsedMb?.let { used -> now.memTotal?.let { total -> Format.gb(used, total) } } ?: "–", now?.memFill ?: 0f, Modifier.weight(1f))
 				Gauge("SSD", now?.diskFill?.let(Format::percent) ?: "–", now?.diskFill ?: 0f, Modifier.weight(1f))
@@ -56,7 +69,7 @@ fun ServerScreen(app: App, onSecurity: () -> Unit) {
 				Gauge("Temperature", now?.temp?.let { "${it.toInt()} °C" } ?: "–", ((now?.temp ?: 0.0) / 100).toFloat(), Modifier.weight(1f), Theme.colors.amber)
 				Gauge("Load", now?.load1?.let(Format::decimal) ?: "–", ((now?.load1 ?: 0.0) / 4).toFloat(), Modifier.weight(1f))
 			}
-			Spark(history, Modifier.padding(top = 10.dp).fillMaxWidth().height(46.dp))
+			Spark(history, Modifier.padding(top = 14.dp).fillMaxWidth().height(64.dp))
 		}
 
 		if (services.isNotEmpty()) {
