@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>netcore – app store (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* start */
+.hello { display: flex; align-items: center; gap: 12px; padding: 6px 2px 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--pink)); display: grid; place-items: center; color: var(--on-primary); font-weight: 700; }
+.hello .who { flex: 1; }
+.hello .who b { display: block; font-size: 17px; }
+.hello .who span { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pcs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.pc { background: var(--surface); border-radius: 22px; padding: 13px 14px; }
+.pc .top2 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+.pc .top2 .i { font-size: 18px; color: var(--muted); }
+.pc .st { font-size: 12px; color: var(--muted); margin: 6px 0 10px; display: flex; align-items: center; gap: 6px; }
+.pc .acts { display: flex; gap: 6px; }
+.pc .acts span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; }
+.ask { display: flex; gap: 12px; align-items: center; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 14px; margin-bottom: 12px; }
+.ask .i.big { font-size: 24px; color: var(--primary); }
+.ask .tx { flex: 1; font-size: 13.5px; line-height: 1.3; }
+.ask .tx b { display: block; font-size: 14.5px; }
+.ask .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 4px 2px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; color: var(--fg); text-align: center; }
+.app .ai { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 27px; background: var(--surface-2); }
+.pi { display: flex; gap: 14px; align-items: center; }
+.pi .gauge { flex: 1; }
+.pi .gauge .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+.pi .gauge .k b { color: var(--fg); font-weight: 600; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+
+.head.sub { padding: 6px 0 12px; } .head h3 { font-size: 19px; font-weight: 700; }
+.btn.sm { height: 34px; padding: 0 14px; font-size: 13px; }
+.ai { border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 22px; flex: none; }
+.upall { display: flex; align-items: center; gap: 12px; background: var(--primary-soft); border-radius: 22px; padding: 12px 12px 12px 16px; margin-bottom: 4px; }
+.upall .tx { flex: 1; } .upall b { display: block; font-size: 15px; } .upall span { font-size: 12.5px; color: var(--muted); }
+.upall .btn { height: 38px; }
+.card.tight .li { padding: 8px 8px; }
+.li .t2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prog { display: flex; align-items: center; gap: 8px; width: 92px; } .prog .bar { flex: 1; } .prog span { font-size: 11.5px; color: var(--muted); }
+.wait { font-size: 12px; color: var(--muted); }
+.hero { display: flex; align-items: center; gap: 16px; padding: 4px 4px 16px; } .hero .ai { border-radius: 22px; font-size: 32px; }
+.hero b { font-size: 22px; display: block; } .hero span { font-size: 12.5px; color: var(--muted); }
+.acts2 { display: flex; gap: 10px; } .acts2 .btn { flex: 1; height: 46px; font-size: 14.5px; }
+.news div { font-size: 13.5px; line-height: 1.4; padding: 6px 0; } .news div + div { border-top: 1px solid var(--line); }
+.news span { display: block; font-size: 11.5px; color: var(--muted); }
+.v { font-size: 13px; color: var(--muted); }
+.sw { width: 44px; height: 26px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; cursor: pointer; }
+.sw b { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); }
+.sw.on { background: var(--primary); } .sw.on b { left: 21px; background: var(--on-primary); }
+.nav .pill { position: relative; }
+.nb { position: absolute; top: 0; right: 10px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--red); color: #1d0808; font-size: 10px; font-weight: 700; display: grid; place-items: center; font-style: normal; }
+.nav div { width: 64px; }
+.notif { display: flex; align-items: center; gap: 12px; background: rgba(27,23,20,.9); border-radius: 22px; padding: 12px 14px; cursor: pointer; }
+.notif .nic { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 19px; }
+.notif .tx { flex: 1; } .notif b { display: block; font-size: 13.5px; } .notif span { font-size: 13px; color: var(--muted); } .notif .tm { font-size: 11.5px; color: var(--faint); }
+[data-go], [data-back], [data-act] { cursor: pointer; }
+.pbar { display: flex; flex-wrap: wrap; gap: 6px; margin: -10px 0 22px; }
+.pbar button { font: inherit; font-size: 12.5px; color: #b9b0a8; background: #1a1715; border: 0; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.pbar button.on { background: #2e2823; color: #f5ede7; }
+body:not(.all) .pscr { display: none; } body:not(.all) .pscr.cur { display: block; }
+.ptoast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: #2e2823; color: #f5ede7; font-size: 13px; padding: 10px 16px; border-radius: 999px; opacity: 0; transition: .2s; pointer-events: none; }
+.ptoast.show { opacity: 1; transform: translateX(-50%); }
+
+</style>
+</head>
+<body data-palette="wall">
+<div class="top">
+	<h1>netcore · Apps</h1>
+	<span style="font-size:13px;color:#8d847d">Approved · click-through</span>
+	<div class="seg"><button class="on" data-p="wall">Wallpaper colours</button><button data-p="default">Default</button></div>
+</div>
+<div class="pbar"></div>
+<div class="row">
+<div class="pscr" data-k="Apps"><div class="cap">Apps · updates first, then what is not installed yet, then the rest; auto-update is on</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head"><h2>Apps</h2><span class="sp"></span><div class="iconbtn" data-go="Store settings"><i class="i" data-i="cog_outline"></i></div></div><div class="upall"><div class="tx"><b>3 updates</b><span>139 MB</span></div><span class="btn primary sm" data-act=all>Update all</span></div><div class="label">Updates</div><div class="card tight"><div class="li" data-go="Detail"><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="heart_pulse"></i></span><div class="tx"><div class="t1">Health</div><div class="t2">Build 418 · 59 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--primary)"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Mind</div><div class="t2">Build 411 · 49 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="gamepad_variant_outline"></i></span><div class="tx"><div class="t1">Games</div><div class="t2">Build 404 · 31 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div></div><div class="label">Not installed</div><div class="card tight"><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="microphone_variant"></i></span><div class="tx"><div class="t1">Rhymes</div><div class="t2">30 MB</div></div><span class="btn tonal sm" data-go=Permission>Install</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="cash_multiple"></i></span><div class="tx"><div class="t1">Expenses</div><div class="t2">25 MB</div></div><span class="btn tonal sm" data-act=install>Install</span></div></div><div class="card tight" style="margin-top:12px"><div class="li"><div class="ic"><i class="i" data-i="check_circle_outline"></i></div><div class="tx"><div class="t1">13 installed</div><div class="t2">Up to date</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div></div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="on" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i><span class="nb">3</span></span>Apps</div></div></div></div></div><div class="pscr" data-k="Updating"><div class="cap">Update all · one after the other, no prompts (netcore installed them, so Android lets it update)</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head"><h2>Apps</h2><span class="sp"></span><div class="iconbtn" data-go="Store settings"><i class="i" data-i="cog_outline"></i></div></div><div class="upall"><div class="tx"><b>Updating 3 apps</b><span>Health 62 %</span></div><span class="btn tonal sm" data-act=stop>Stop</span></div><div class="label">Updates</div><div class="card tight"><div class="li" data-go="Detail"><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="heart_pulse"></i></span><div class="tx"><div class="t1">Health</div><div class="t2">Build 418 · 59 MB</div></div><div class="prog"><div class="bar"><b style="width:62%"></b></div><span>62 %</span></div></div><div class="li" data-go="Detail"><span class="ai" style="width:42px;height:42px;color:var(--primary)"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Mind</div><div class="t2">Build 411 · 49 MB</div></div><span class="wait">Waiting</span></div><div class="li" data-go="Detail"><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="gamepad_variant_outline"></i></span><div class="tx"><div class="t1">Games</div><div class="t2">Build 404 · 31 MB</div></div><span class="wait">Waiting</span></div></div><div class="label">Not installed</div><div class="card tight"><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="microphone_variant"></i></span><div class="tx"><div class="t1">Rhymes</div><div class="t2">30 MB</div></div><span class="btn tonal sm" data-go=Permission>Install</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="cash_multiple"></i></span><div class="tx"><div class="t1">Expenses</div><div class="t2">25 MB</div></div><span class="btn tonal sm" data-act=install>Install</span></div></div><div class="card tight" style="margin-top:12px"><div class="li"><div class="ic"><i class="i" data-i="check_circle_outline"></i></div><div class="tx"><div class="t1">13 installed</div><div class="t2">Up to date</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div></div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="on" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i></span>Apps</div></div></div></div></div><div class="pscr" data-k="Detail"><div class="cap">App · what changed since the installed build (the commits of the app), auto-update per app</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><span class="sp"></span><div class="iconbtn"><i class="i" data-i="dots_vertical"></i></div></div>
+<div class="hero"><span class="ai" style="width:64px;height:64px;color:var(--pink)"><i class="i" data-i="heart_pulse"></i></span><div><b>Health</b><span>Build 418 · 14 Dec 10:41</span></div></div>
+<div class="acts2"><span class="btn tonal sm" >Open</span><span class="btn primary sm" data-act=one>Update</span></div>
+<div class="label">What’s new</div>
+<div class="card news">
+<div><span>14 Dec</span>Plan, Food, Progress, Album as tabs; the watch as one tab with its own</div>
+<div><span>12 Dec</span>Body card: captions under the photos</div>
+<div><span>11 Dec</span>Collection cards, album, Sunday review</div>
+</div>
+<div class="card tight">
+<div class="li"><div class="tx"><div class="t1">Installed</div></div><span class="v">Build 409</span></div>
+<div class="li"><div class="tx"><div class="t1">Size</div></div><span class="v">59 MB</span></div>
+<div class="li"><div class="tx"><div class="t1">Auto-update</div></div><span class="sw on"><b></b></span></div>
+</div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="on" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i></span>Apps</div></div></div></div></div><div class="pscr" data-k="Permission"><div class="cap">The first install · Android asks once whether netcore may install apps</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head"><h2>Apps</h2><span class="sp"></span><div class="iconbtn" data-go="Store settings"><i class="i" data-i="cog_outline"></i></div></div><div class="upall"><div class="tx"><b>3 updates</b><span>139 MB</span></div><span class="btn primary sm" data-act=all>Update all</span></div><div class="label">Updates</div><div class="card tight"><div class="li" data-go="Detail"><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="heart_pulse"></i></span><div class="tx"><div class="t1">Health</div><div class="t2">Build 418 · 59 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--primary)"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Mind</div><div class="t2">Build 411 · 49 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="gamepad_variant_outline"></i></span><div class="tx"><div class="t1">Games</div><div class="t2">Build 404 · 31 MB</div></div><span class="btn tonal sm" data-act=one>Update</span></div></div><div class="label">Not installed</div><div class="card tight"><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--pink)"><i class="i" data-i="microphone_variant"></i></span><div class="tx"><div class="t1">Rhymes</div><div class="t2">30 MB</div></div><span class="btn tonal sm" data-go=Permission>Install</span></div><div class="li" ><span class="ai" style="width:42px;height:42px;color:var(--green)"><i class="i" data-i="cash_multiple"></i></span><div class="tx"><div class="t1">Expenses</div><div class="t2">25 MB</div></div><span class="btn tonal sm" data-act=install>Install</span></div></div><div class="card tight" style="margin-top:12px"><div class="li"><div class="ic"><i class="i" data-i="check_circle_outline"></i></div><div class="tx"><div class="t1">13 installed</div><div class="t2">Up to date</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div></div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="on" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i></span>Apps</div></div><div class="scrim" data-back="1"></div><div class="sheet"><div class="grab"></div>
+<div class="who"><span class="ic"><i class="i" data-i="cellphone_arrow_down"></i></span><div><h3>Install apps</h3><div class="meta">Allow netcore in the next screen</div></div></div>
+<div class="acts" style="margin-top:22px"><span class="btn tonal sm" data-back=1>Cancel</span><span class="btn primary sm" data-act=allowed>Allow</span></div></div></div></div></div><div class="pscr" data-k="Store settings"><div class="cap">Settings · auto-update on by default</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>App updates</h3></div>
+<div class="card tight">
+<div class="li"><div class="ic"><i class="i" data-i="update"></i></div><div class="tx"><div class="t1">Auto-update</div></div><span class="sw on"><b></b></span></div>
+<div class="li"><div class="ic"><i class="i" data-i="wifi"></i></div><div class="tx"><div class="t1">Only on Wi‑Fi</div></div><span class="sw on"><b></b></span></div>
+<div class="li"><div class="ic"><i class="i" data-i="bell_outline"></i></div><div class="tx"><div class="t1">Notify after updates</div></div><span class="sw on"><b></b></span></div>
+</div>
+<div class="card tight">
+<div class="li" data-act="check"><div class="ic"><i class="i" data-i="sync"></i></div><div class="tx"><div class="t1">Check now</div><div class="t2">Last 10:41</div></div></div>
+</div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="on" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i></span>Apps</div></div></div></div></div><div class="pscr" data-k="Notified"><div class="cap">After an auto-update · one notification for all</div><div class="phone"><div class="screen home"><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="clock">10:45</div><div class="date">Monday, 14 December</div>
+<div class="notif" data-go="Apps"><span class="nic"><i class="i" data-i="shield_check_outline"></i></span><div class="tx"><b>netcore</b><span>3 apps updated · Health, Mind, Games</span></div><span class="tm">now</span></div></div></div></div></div><div class="pscr" data-k="Server"><div class="cap">Server › App store · every build on a PC goes up by itself</div><div class="phone"><div class="screen "><div class="status"><span>10:42</span><span><i class="i" data-i="wifi"></i></span></div><div class="body"><div class="head"><h2>Server</h2></div>
+<div class="label">App store</div>
+<div class="card tight">
+<div class="li"><div class="ic"><i class="i" data-i="package_variant_closed"></i></div><div class="tx"><div class="t1">18 apps</div><div class="t2">1.1 GB · the last 3 builds each</div></div></div>
+<div class="li"><div class="ic"><i class="i" data-i="upload"></i></div><div class="tx"><div class="t1">Newest</div><div class="t2">Health · build 418 · from cogi 10:41</div></div></div>
+</div></div><div class="nav"><div class="" data-go="Home"><span class="pill"><i class="i" data-i="home_outline"></i></span>Home</div><div class="" data-go="Devices"><span class="pill"><i class="i" data-i="devices"></i></span>Devices</div><div class="" data-go="Vault"><span class="pill"><i class="i" data-i="shield_lock_outline"></i></span>Vault</div><div class="on" data-go="Server"><span class="pill"><i class="i" data-i="server_network"></i></span>Server</div><div class="" data-go="Apps"><span class="pill"><i class="i" data-i="apps"></i></span>Apps</div></div></div></div></div>
+</div>
+<div class="ptoast"></div>
+<script>
+
+const glyphs = {"apps": "f003b", "arrow_left": "f004d", "bell_outline": "f009c", "brain": "f09d1", "cash_multiple": "f0116", "cellphone_arrow_down": "f09d5", "check_circle_outline": "f05e1", "chevron_right": "f0142", "cog_outline": "f08bb", "devices": "f0fb0", "dots_vertical": "f01d9", "gamepad_variant_outline": "f0eb7", "heart_pulse": "f05f6", "home_outline": "f06a1", "microphone_variant": "f0370", "package_variant_closed": "f03d7", "server_network": "f048d", "shield_check_outline": "f0cc8", "shield_lock_outline": "f0ccc", "sync": "f04e6", "update": "f06b0", "upload": "f0552", "wifi": "f05a9"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => { document.body.dataset.palette = button.dataset.p; for (const o of document.querySelectorAll(".top .seg button")) o.classList.toggle("on", o === button); });
+const by = {}; document.querySelectorAll('.pscr').forEach(d => by[d.dataset.k] = d);
+let cur = 'Apps', hist = [];
+const bar = document.querySelector('.pbar'), jump = {};
+const mode = document.createElement('button'); mode.textContent = 'All screens'; bar.append(mode);
+['Apps', 'Updating', 'Detail', 'Permission', 'Store settings', 'Notified', 'Server'].forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => go(k, true); bar.append(b); jump[k] = b; });
+const toast = document.querySelector('.ptoast'); let tt;
+const say = t => { toast.textContent = t; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 1600); };
+function go(k, reset, nopush) { if (!by[k]) return say(k + ' · not part of this mockup'); if (reset) hist = []; else if (!nopush && k !== cur) hist.push(cur);
+  cur = k; Object.values(by).forEach(d => d.classList.toggle('cur', d.dataset.k === k)); Object.entries(jump).forEach(([n, b]) => b.classList.toggle('on', n === k)); }
+mode.onclick = () => { const on = document.body.classList.toggle('all'); mode.textContent = on ? 'Click-through' : 'All screens'; };
+document.addEventListener('click', ev => {
+  const t = ev.target; let e;
+  if ((e = t.closest('.sw'))) { e.classList.toggle('on'); return; }
+  if ((e = t.closest('[data-act]'))) { ev.stopPropagation(); const a = e.dataset.act;
+    if (a === 'all') go('Updating'); else if (a === 'stop') { go('Apps', true); say('Stopped'); }
+    else if (a === 'one') { e.textContent = 'Installing…'; say('Updating · no prompt'); }
+    else if (a === 'install') { e.textContent = 'Installing…'; say('Installing'); }
+    else if (a === 'allowed') { go('Apps', true); say('Allowed · Rhymes installing'); }
+    else if (a === 'check') say('3 updates'); return; }
+  if ((e = t.closest('[data-back]'))) { hist.length ? go(hist.pop(), false, true) : go('Apps', true); return; }
+  if ((e = t.closest('[data-go]'))) go(e.dataset.go, e.closest('.nav') != null);
+});
+go('Apps', true);
+
+</script>
+</body>
+</html>

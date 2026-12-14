@@ -75,6 +75,7 @@ AREAS = {
     "plugs": (ADMIN, "/api/smarthome/devices"),
     "weather": (HOUSEHOLD, "pc"),
     "food": (HOUSEHOLD, "sync"),
+    "apps": (HOUSEHOLD, "/api/apps"),
     "shared_calendars": (SHARED, "baikal"),
     "shared_expenses": (SHARED, "/api/expenses/groups"),
     "grants": (SHARED, "/api/devices/{id}/grants"),
@@ -110,6 +111,7 @@ ROUTES = {
     "/api/power": DEVICE, "/api/canvas": DEVICE, "/api/canvas/scenes": USER,
     "/api/peers": USER, "/api/sync": USER, "/api/vault": USER,
     "/api/reminders": USER, "/api/watches": USER, "/api/browse": USER,
+    "/api/apps": HOUSEHOLD,                   # the app store: every member installs, an admin publishes
     "/api/games": USER, "/api/words": USER, "/api/streams": USER, "/api/contacts": USER,
     "/api/calendar": USER, "/api/calendar/share": SHARED, "/api/calendar/members": HOUSEHOLD,
     "/api/calendar/backups": ADMIN,

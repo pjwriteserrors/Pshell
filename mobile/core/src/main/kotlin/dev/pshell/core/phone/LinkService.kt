@@ -53,9 +53,13 @@ class LinkService : Service() {
 		started = true
 		app.links.hold()
 		scope.launch {
-			combine(app.links.views, app.links.peers) { views, peers ->
-				peers.firstOrNull { views[it.device]?.linked == true }?.name
-			}.distinctUntilChanged().collect { name -> manager.notify(Channels.ID_LINK, notification(name)) }
+			// with PCs: which one is linked; without (a member who has none, e.g. EV): only the server
+			combine(app.links.views, app.links.peers, app.core.base) { views, peers, base ->
+				when {
+					peers.isEmpty() -> if (base != null) "Connected to the server" else "Server not reached"
+					else -> peers.firstOrNull { views[it.device]?.linked == true }?.name?.let { "Connected to $it" } ?: "Looking for the PC"
+				}
+			}.distinctUntilChanged().collect { title -> manager.notify(Channels.ID_LINK, notification(title)) }
 		}
 		scope.launch {
 			app.links.peers.collect { if (it.isEmpty() && app.core.deviceToken == null) stopSelf() }
@@ -94,11 +98,11 @@ class LinkService : Service() {
 		super.onDestroy()
 	}
 
-	private fun notification(pc: String?): Notification {
+	private fun notification(title: String?): Notification {
 		val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 		return Notification.Builder(this, Channels.LINK)
 			.setSmallIcon(dev.pshell.core.R.drawable.ic_stat)
-			.setContentTitle(if (pc != null) "Connected to $pc" else "Looking for the PC")
+			.setContentTitle(title ?: "netcore")
 			.setContentIntent(open)
 			.setOngoing(true)
 			.setShowWhen(false)

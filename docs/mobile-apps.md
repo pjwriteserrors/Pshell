@@ -273,6 +273,21 @@ entfernen) und „Share with…“ (Nutzer aus `/api/users`, Stufe view), über 
 angemeldete Sitzung. View = nur Status: kein Wecken/Sperren auf Home, im
 PC-Widget und in Remote (Power-Knopf, Widget), `access` aus `/api/power`.
 
+- **App Store** (Tab „Apps“, Entwurf `docs/mockups/netcore-apps.html`): alle
+  APKs liegen auf pcore (die letzten 3 Builds je App), jeder Build an einem PC
+  lädt sich selbst hoch; netcore installiert per Klick (PackageInstaller) und
+  aktualisiert automatisch (Standard an, nur im WLAN, eine Benachrichtigung
+  danach). Ab dem ersten Update über netcore ist netcore der Installer der
+  Apps, dann fragt Android nicht mehr nach. Die Build-Nummer kommt aus git
+  (Anzahl der Commits), „What’s new“ aus den Commits der App.
+  Gebaut 2026-12-14: pcore `pshell_core/appstore.py` (`/api/apps`, Event `apps`),
+  `scripts/apps/publish.py` (läuft nach jedem `mobile/build.sh … assemble…`,
+  `PSHELL_NO_PUBLISH=1` lässt es; Zertifikat per apksigner, ein anders
+  signierter Build wird mit 409 abgelehnt), versionCode = Minute des Builds
+  seit 2026-01-01 und versionName = Anzahl der Commits (`mobile/build.gradle.kts`),
+  netcore `apps/AppStore.kt` + `ui/AppsScreen.kt` (stündlich im WLAN und nach dem
+  Event, PackageInstaller mit `USER_ACTION_NOT_REQUIRED` und Update-Ownership).
+
 ### 1. Remote
 
 Heute: Touchpad, Tastatur, Befehle, Terminal, Fenster, Launcher, Radialmenü,

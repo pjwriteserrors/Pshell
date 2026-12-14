@@ -232,6 +232,10 @@ class Store(private val context: Context, val core: Core) {
 				Widgets.savePcs(context, pcs.value)
 			}
 			"vault" -> refreshVault()
+			"apps" -> {
+				dev.pshell.core.apps.AppStore.soon(context)
+				scope.launch { App.instance.appStore.refresh() }
+			}
 			"peers" -> scope.launch { App.instance.links.refresh() }
 			"device", "grants" -> refreshDevices()
 			"health" -> Sample.of(json["sample"])?.let {

@@ -62,6 +62,7 @@ enum class Tab(val label: String, val icon: String) {
 	Devices("Devices", "devices"),
 	Vault("Vault", "shield_lock_outline"),
 	Server("Server", "server_network"),
+	Apps("Apps", "apps"),
 }
 
 enum class Page(val parent: String? = null) { Log, Recovery, Phone, Muted("Phone"), Clipboard("Phone") }
@@ -105,6 +106,7 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 		runCatching { app.core.me() }
 		runCatching { app.core.ensureDevice() }
 		store.refreshAll()
+		app.appStore.refresh()
 	}
 	LaunchedEffect(message) {
 		val text = message ?: return@LaunchedEffect
@@ -119,6 +121,15 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 		approving = member
 		approveHandled()
 	}
+	val opened by app.openTab.collectAsState()
+	LaunchedEffect(opened) {
+		val name = opened ?: return@LaunchedEffect
+		Tab.entries.firstOrNull { it.name == name }?.let { tab = it; page = null }
+		app.openTab.value = null
+	}
+	val updates by app.appStore.installed.collectAsState()
+	val storeApps by app.appStore.apps.collectAsState()
+	val badge = remember(updates, storeApps) { app.appStore.updates().size }
 	val back = { page = page?.parent?.let(Page::valueOf) }
 	BackHandler(page != null) { back() }
 	BackHandler(page == null && tab != Tab.Home) { tab = Tab.Home }
@@ -136,13 +147,14 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 					Tab.Devices -> DevicesScreen(app, shell, confirmer, onPhone = { page = Page.Phone })
 					Tab.Vault -> VaultScreen(app, onReview = { approving = it }, onRecovery = { page = Page.Recovery })
 					Tab.Server -> ServerScreen(app, onSecurity = { page = Page.Log })
+					Tab.Apps -> AppsScreen(app)
 				}
 			}
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (tab == Tab.Devices && page == null) 84.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
 			}
 		}
-		NavBar(tab) {
+		NavBar(tab, badge) {
 			tab = it
 			page = null
 		}
@@ -153,17 +165,21 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 
 /** `.nav` */
 @Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun NavBar(selected: Tab, badge: Int, onSelect: (Tab) -> Unit) {
 	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
 		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
 			for (tab in Tab.entries) {
 				val on = tab == selected
 				Column(
-					Modifier.width(72.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
+					Modifier.width(64.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
 					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
 				) {
 					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
 						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
+						if (tab == Tab.Apps && badge > 0) Box(
+							Modifier.align(Alignment.TopEnd).padding(end = 10.dp).size(16.dp).clip(CircleShape).background(Theme.colors.red),
+							contentAlignment = Alignment.Center,
+						) { Text("$badge", color = androidx.compose.ui.graphics.Color(0xFF1D0808), style = Theme.text(10f, 700)) }
 					}
 					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
 				}

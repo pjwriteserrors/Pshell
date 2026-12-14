@@ -66,6 +66,18 @@ fun ServerScreen(app: App, onSecurity: () -> Unit) {
 			}
 		}
 
+		val storeApps by app.appStore.apps.collectAsState()
+		val storeSize by app.appStore.size.collectAsState()
+		if (storeApps.isNotEmpty()) {
+			Label("App store")
+			Card(tight = true) {
+				ListRow("package_variant_closed", "${storeApps.size} apps", subtitle = { Sub("%.1f GB".format(storeSize / 1e9) + " · the last 3 builds each") })
+				storeApps.maxByOrNull { it.at }?.let { newest ->
+					ListRow("upload", "Newest", subtitle = { Sub("${newest.name} · build ${newest.version.ifEmpty { newest.code.toString() }} · ${Format.time(newest.at / 1000.0, h24)}") })
+				}
+			}
+		}
+
 		Card(tight = true) {
 			ListRow("history", "Security", subtitle = {
 				val entry = last

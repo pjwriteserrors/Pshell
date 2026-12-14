@@ -26,12 +26,16 @@ class App : Application() {
 	lateinit var core: Core
 	lateinit var store: Store
 	lateinit var links: Links
+	lateinit var appStore: dev.pshell.core.apps.AppStore
 
 	/** The colours: the wallpaper's of the PC in front (the last one heard at the start), else the default. */
 	val palette = MutableStateFlow(Palette.Default)
 
 	/** in front: the event socket is open */
 	val foreground = MutableStateFlow(false)
+
+	/** a tab a notification asked for ("Apps") */
+	val openTab = MutableStateFlow<String?>(null)
 
 	val words: List<String> by lazy { Words.parse(assets.open("words.txt").bufferedReader().use { it.readText() }) }
 
@@ -42,6 +46,8 @@ class App : Application() {
 		core = Core(this, BuildConfig.VERSION_NAME)
 		store = Store(this, core)
 		links = Links(this)
+		appStore = dev.pshell.core.apps.AppStore(this)
+		dev.pshell.core.apps.AppStore.schedule(this)
 		links.savedPalette()?.let { palette.value = it }
 		// the phone's side of the link, and the service that keeps it open
 		Phone.install(this)
