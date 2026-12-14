@@ -80,7 +80,7 @@ fun YearHero(p: Provider, year: MeterYear) {
 	val c = Theme.colors
 	val from = runCatching { LocalDate.parse(year.from) }.getOrNull()
 	val to = runCatching { LocalDate.parse(year.to).minusDays(1) }.getOrNull()
-	val span = if (from != null && to != null) "${month(from)} – ${month(to)}" else ""
+	val span = if (from != null && to != null) "${MeterEntry.dayText(from)} – ${MeterEntry.dayText(to)}" else ""
 	Hero(accent = c.primary) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Label("Billing year · $span", Modifier.weight(1f))
@@ -94,7 +94,7 @@ fun YearHero(p: Provider, year: MeterYear) {
 			else -> BigNumber(MeterEntry.kwh(year.kwh), Modifier.padding(top = 8.dp), unit = "kWh")
 		}
 		val line = listOfNotNull(
-			year.cost?.let { "${eurosShort(it)} forecast" }, year.payments?.let { "${eurosShort(it)} payments" }, "${MeterEntry.kwh(year.kwh)} kWh",
+			year.cost?.let { "${eurosShort(it)} forecast" }, year.payments?.let { "${eurosShort(it)} payments" }, "${MeterEntry.kwh(Math.rint(year.kwh))} kWh",
 		).joinToString(" · ")
 		Text(line, Modifier.padding(top = 4.dp), color = c.muted, style = Theme.text(13f), maxLines = 1)
 		val cost = year.cost
@@ -126,8 +126,6 @@ private fun Legend(color: Color, text: String) {
 		Text(text, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 	}
 }
-
-private fun month(day: LocalDate) = day.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 /** "Meter today ≈ 14,101 kWh", read when; Reading adds one, a tap opens the readings. */
 @Composable
