@@ -955,6 +955,20 @@ async def change_provider(request):
             changes.append(change)
         home.provider["changes"] = sorted(changes, key=lambda c: c["from"])
         data = {k: v for k, v in data.items() if k not in ("price", "base")}
+    today = datetime.date.today().isoformat()
+    current = [c for c in home.provider.get("changes") or [] if c["from"] <= today]
+    if current and any(k in data for k in ("price", "base")):
+        # a change in effect: price and base edit that one, the tariff before it stays
+        for key, high in (("price", 1000), ("base", 10000)):
+            if key in data:
+                if data[key] in (None, ""):
+                    current[-1].pop(key, None)
+                else:
+                    value = float(data[key])
+                    if not 0 <= value <= high:
+                        raise ValueError(f"{key} is 0–{high}")
+                    current[-1][key] = round(value, 4)
+        data = {k: v for k, v in data.items() if k not in ("price", "base")}
     for key, high in (("monthly", 100000), ("price", 1000), ("base", 10000)):
         if key not in data:
             continue

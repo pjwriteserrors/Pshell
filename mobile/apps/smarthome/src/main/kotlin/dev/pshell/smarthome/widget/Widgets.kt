@@ -68,6 +68,7 @@ import dev.pshell.lib.ui.Icons
 import dev.pshell.lib.ui.Palette
 import dev.pshell.smarthome.App
 import dev.pshell.smarthome.MainActivity
+import dev.pshell.smarthome.data.MeterEntry
 import dev.pshell.smarthome.data.Repo
 import dev.pshell.smarthome.data.jsonOf
 import dev.pshell.smarthome.ui.eurosShort
@@ -90,7 +91,7 @@ object Widgets {
 		pending?.cancel()
 		pending = scope.launch {
 			delay(500)
-			for (widget in listOf(ScenesWidget(), LightWidget(), PowerWidget(), WasherWidget(), AllOffWidget(), VacuumWidget())) runCatching { widget.updateAll(app) }
+			for (widget in listOf(ScenesWidget(), LightWidget(), PowerWidget(), MeterWidget(), WasherWidget(), AllOffWidget(), VacuumWidget())) runCatching { widget.updateAll(app) }
 		}
 	}
 
@@ -362,6 +363,56 @@ class PowerWidget : GlanceAppWidget() {
 	}
 }
 
+// ── the meter: today's estimate, the billing year's back payment, a reading ──
+class MeterWidget : GlanceAppWidget() {
+	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S42)
+
+	override suspend fun provideGlance(context: Context, id: GlanceId) {
+		val app = app(context)
+		provideContent {
+			val palette = app.palette.collectAsState().value
+			val c = colors(app, palette)
+			val meter = app.repo.home.collectAsState().value.provider.meter
+			val reading = actionStartActivity(Widgets.open(context, "energy", "reading"))
+			val now = meter?.now?.let { (if (it != meter.last?.kwh) "≈ " else "") + MeterEntry.kwh(it) } ?: "–"
+			val back = meter?.year?.back
+			val year = back?.let { if (it > 0) "${eurosShort(it)} short" else "${eurosShort(-it)} credit" }
+			when (WSize.current) {
+				WSize.S21, WSize.S11 -> WSurface(c, WLook.Glass, WShape.Pill, onClick = reading, padding = 0.dp) {
+					Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+						WGlyph("meter_electric_outline", 22.dp, c.accent)
+						Spacer(GlanceModifier.width(8.dp))
+						WNumber(now, 20f, c.fg)
+						Spacer(GlanceModifier.width(3.dp))
+						WText("kWh", c.muted, 12f)
+					}
+				}
+				else -> {
+					val look = if (WSize.current == WSize.S22) WLook.Tone else WLook.Card
+					WSurface(c, look, onClick = actionStartActivity(Widgets.open(context, "energy"))) {
+						WLabel("Meter", c.secondary(look), "meter_electric_outline")
+						Row(verticalAlignment = Alignment.Bottom) {
+							WNumber(now, if (WSize.current == WSize.S22) 26f else 34f, c.content(look))
+							Spacer(GlanceModifier.width(3.dp))
+							WText("kWh", c.secondary(look), 13f)
+						}
+						if (year != null) WText(year, c.content(look), 13.5f, bold = true)
+						Spacer(GlanceModifier.defaultWeight())
+						Row(
+							GlanceModifier.fillMaxWidth().height(38.dp).background(provider(c.accent)).cornerRadius(19.dp).clickable(reading),
+							verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally,
+						) {
+							WGlyph("plus", 18.dp, c.onAccent)
+							Spacer(GlanceModifier.width(6.dp))
+							WText("Reading", c.onAccent, 14f, bold = true)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 // ── the washer: minutes left, green when done ──────────────────────────────
 class WasherWidget : GlanceAppWidget() {
 	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22)
@@ -465,6 +516,10 @@ class ScenesWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class LightWidgetReceiver : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget: GlanceAppWidget = LightWidget()
+}
+
+class MeterWidgetReceiver : GlanceAppWidgetReceiver() {
+	override val glanceAppWidget: GlanceAppWidget = MeterWidget()
 }
 
 class PowerWidgetReceiver : GlanceAppWidgetReceiver() {

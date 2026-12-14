@@ -63,6 +63,7 @@ sealed interface Page {
 	data class VacuumSettings(val id: String) : Page
 	data class Printer(val pc: String) : Page
 	data class Camera(val pc: String) : Page
+	data object Readings : Page
 }
 
 class Nav {
@@ -71,6 +72,9 @@ class Nav {
 
 	/** Light: the lights (false) or the scenes (true) */
 	var scenes by mutableStateOf(false)
+
+	/** the meter reading sheet, asked for by a widget or the reminder */
+	var askReading by mutableStateOf(false)
 
 	/** the scene being edited (kept while the pick page is open) */
 	var draft by mutableStateOf<Scene?>(null)
@@ -146,6 +150,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Vacuum -> VacuumScreen(app, nav, page.id)
 				is Page.VacuumSettings -> VacuumSettingsScreen(app, nav, page.id)
 				is Page.Printer -> PrinterScreen(app, nav, page.pc)
+				is Page.Readings -> ReadingsScreen(app, nav)
 				is Page.Camera, null -> when (nav.tab) {
 					TabId.Home -> HomeScreen(app, nav)
 					TabId.Light -> LightScreen(app, nav)

@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity(), Shell {
 			"vacuum" -> if (node.isNotEmpty()) nav.push(Page.Vacuum(node))
 			"printer" -> nav.push(Page.Printer(node))
 			"plug" -> if (node.isNotEmpty()) nav.push(Page.Plug(node))
+			"reading" -> {
+				nav.go(TabId.Energy)
+				nav.askReading = true
+			}
 		}
 	}
 

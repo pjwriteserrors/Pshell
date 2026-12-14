@@ -164,6 +164,8 @@ async def main():
     assert m["rate"] > 0 and view["home"] is not None and view["forecast_cost"] is not None
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"from": "2020-01-01", "price": 40})
     assert data["provider"]["changes"] == [{"from": "2020-01-01", "price": 40}] and data["provider"]["price"] == 40
+    status, data = await lu.call("PATCH", "/api/smarthome/provider", {"price": 41})
+    assert data["provider"]["changes"] == [{"from": "2020-01-01", "price": 41}] and home.provider["price"] == 30
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"from": "2020-01-01", "price": ""})
     assert data["provider"]["changes"] == [] and data["provider"]["price"] == 30
     status, data = await lu.call("DELETE", f"/api/smarthome/provider/readings/{m['readings'][0]['id']}")
