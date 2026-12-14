@@ -90,7 +90,7 @@ Item {
 			Reminders.snooze(item.uid, 60);
 			return true;
 		}
-		if (event.key === Qt.Key_Delete) {
+		if (event.key === Qt.Key_Delete && !item.from) {
 			Reminders.remove(item.id);
 			return true;
 		}
@@ -118,7 +118,7 @@ Item {
 					root.saving = false;
 					return;
 				}
-				Notifs.pushInternal("done", found.title, [found.trigger && found.trigger !== "time" ? Reminders.triggerName(found.trigger) : Reminders.whenText(found.at, found.all_day), Reminders.repeatText(found.repeat)].filter(s => s).join(" · "), { icon: "bell_plus_outline", app: "Reminders" });
+				Notifs.pushInternal("done", found.title, [found.trigger && found.trigger !== "time" ? Reminders.triggerName(found.trigger) : Reminders.whenText(found.at, found.all_day), Reminders.repeatText(found.repeat), Reminders.membersText(found.members)].filter(s => s).join(" · "), { icon: "bell_plus_outline", app: "Reminders" });
 				root.closeRequested();
 			});
 		};
@@ -191,7 +191,7 @@ Item {
 
 				StyledText {
 					Layout.fillWidth: true
-					text: root.parsed ? [root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), Reminders.levelName(root.level)].filter(s => s).join(" · ") : (root.failed !== "" ? "When?" : "")
+					text: root.parsed ? [root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), Reminders.membersText(root.parsed.members), Reminders.levelName(root.level)].filter(s => s).join(" · ") : (root.failed !== "" ? "When?" : "")
 					tone: root.parsed ? Theme.textMuted : Theme.warning
 					font.pixelSize: Theme.size.body
 				}

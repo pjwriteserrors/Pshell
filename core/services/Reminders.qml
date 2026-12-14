@@ -36,6 +36,15 @@ Singleton {
 	property var levels: ({})
 	// what core itself knows for the next days: { source, key, title, at, level, url? }
 	property var coreSources: []
+	// the other members a reminder can be shared with (core's `people`)
+	property var people: []
+	// this member's name, kept for offline (whose a shared one is)
+	property string me: ""
+	readonly property string netcoreWho: Netcore.who
+	onNetcoreWhoChanged: if (root.netcoreWho !== "" && root.netcoreWho !== root.me) {
+		root.me = root.netcoreWho;
+		saveDelay.restart();
+	}
 	// source → [{ key, title, at, detail?, icon? }] from the shell's services
 	property var provided: ({})
 	// what fired and was not done yet: { uid, id, source, key, title, body,
@@ -74,6 +83,8 @@ Singleton {
 				trigger: String(rem.trigger || "time"),
 				repeat: rem.repeat ?? null,
 				pending: (rem.pending ?? []).length > 0 || root.alerts.some(alert => alert.id === rem.id),
+				from: root.fromOf(rem),
+				members: rem.members ?? [],
 				reminder: rem
 			});
 		}
@@ -107,6 +118,25 @@ Singleton {
 	readonly property var next: root.items.find(item => item.at && item.at * 1000 > root.now) ?? null
 
 	// ── names and glyphs ───────────────────────────────────────────────────
+	// whose a reminder shared with this member is ("" for an own one)
+	function fromOf(rem) {
+		const owner = String(rem?.owner ?? "");
+		return owner && root.me && owner !== root.me && (rem?.members ?? []).length > 0 ? owner : "";
+	}
+
+	// "with EV" of a parsed line ("@EV"), or ""
+	function membersText(members) {
+		return (members ?? []).length > 0 ? `with ${members.join(", ")}` : "";
+	}
+
+	// "from lu", "with EV" or ""
+	function sharedText(rem) {
+		const from = root.fromOf(rem);
+		if (from) return `from ${from}`;
+		const members = rem?.members ?? [];
+		return members.length > 0 ? `with ${members.join(", ")}` : "";
+	}
+
 	function levelOf(source) {
 		const level = String(root.levels[String(source)] ?? "normal");
 		return root.levelIds.includes(level) ? level : "normal";
@@ -166,6 +196,8 @@ Singleton {
 		const repeat = root.repeatText(item.repeat);
 		if (repeat) parts.push(repeat);
 		if (item.kind === "source") parts.push(root.sourceName(item.source));
+		const shared = item.kind === "own" ? root.sharedText(item.reminder) : "";
+		if (shared) parts.push(shared);
 		if (item.detail) parts.push(item.detail);
 		return parts.join(" · ");
 	}
@@ -221,7 +253,7 @@ Singleton {
 			entry.toast = Notifs.pushInternal("running", entry.title, entry.body, {
 				icon: entry.icon,
 				sound: "reminder",
-				app: "Reminders",
+				app: entry.from ? `Reminders · ${entry.from}` : "Reminders",
 				sticky: level === "important",
 				// core's own ones ring on the phone by themselves (the Calendar app)
 				phone: !entry.id,
@@ -351,6 +383,7 @@ Singleton {
 			root.reminders = Array.isArray(data.reminders) ? data.reminders : [];
 			if (!root.levelsDirty && data.levels && typeof data.levels === "object") root.levels = data.levels;
 			root.coreSources = Array.isArray(data.sources) ? data.sources : [];
+			root.people = Array.isArray(data.people) ? data.people.map(String) : [];
 			root.loaded = true;
 			// what was acked elsewhere goes away here
 			for (const alert of root.alerts) {
@@ -406,6 +439,7 @@ Singleton {
 			level: escalated ? "fullscreen" : String(rem.level || "normal"),
 			occurrence: occurrence,
 			escalated: escalated,
+			from: root.fromOf(rem),
 			actions: url ? [{ label: "Open", icon: "open_in_new", run: () => {
 				if (WebLink.enabled && WebLink.connected) WebLink.open(url);
 				else Browser.open(url);
@@ -725,7 +759,7 @@ Singleton {
 		const shown = {};
 		for (const key of Object.keys(root.shown))
 			if (root.shown[key] >= cut) shown[key] = root.shown[key];
-		store.setText(JSON.stringify({ reminders: root.reminders, levels: root.levels, levelsDirty: root.levelsDirty, sources: root.coreSources, shown: shown, pendingAcks: root.pendingAcks }, null, 1) + "\n");
+		store.setText(JSON.stringify({ reminders: root.reminders, levels: root.levels, levelsDirty: root.levelsDirty, sources: root.coreSources, people: root.people, me: root.me, shown: shown, pendingAcks: root.pendingAcks }, null, 1) + "\n");
 	}
 
 	Timer {
@@ -746,6 +780,8 @@ Singleton {
 				const data = JSON.parse(String(text() || "{}")) || {};
 				root.reminders = Array.isArray(data.reminders) ? data.reminders : [];
 				root.levels = data.levels && typeof data.levels === "object" ? data.levels : {};
+				root.people = Array.isArray(data.people) ? data.people.map(String) : [];
+				if (!root.me) root.me = String(data.me ?? "");
 				root.levelsDirty = data.levelsDirty === true;
 				root.coreSources = Array.isArray(data.sources) ? data.sources : [];
 				root.shown = data.shown && typeof data.shown === "object" ? data.shown : {};

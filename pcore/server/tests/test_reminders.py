@@ -43,7 +43,7 @@ def bad(text, now=NOW):
 
 def grammar():
     # the spec's lines
-    assert p("20m Wäsche") == {"title": "Wäsche", "at": NOW + 1200, "all_day": False, "repeat": None, "level": None, "trigger": "time", "asked": False}
+    assert p("20m Wäsche") == {"title": "Wäsche", "at": NOW + 1200, "all_day": False, "repeat": None, "level": None, "trigger": "time", "asked": False, "members": []}
     assert p("in 2h Pizza holen")["at"] == NOW + 7200 and p("in 2h Pizza holen")["title"] == "Pizza holen"
     got = p("morgen 9 Arzt")
     assert (got["title"], got["at"], got["all_day"]) == ("Arzt", T(2026, 11, 25, 9), False)
@@ -248,7 +248,7 @@ def store(tmp):
     hub.take()
     daily = rems.snooze(rems.get(daily["id"]), {"minutes": 10}, T(2026, 11, 25, 8, 1))
     assert daily["pending"] == [] and daily["snoozed_until"] == T(2026, 11, 25, 8, 11)
-    assert hub.take("reminder_snooze")[0][2] == {"id": daily["id"], "until": T(2026, 11, 25, 8, 11)}
+    assert hub.take("reminder_snooze")[0][2] == {"id": daily["id"], "until": T(2026, 11, 25, 8, 11), "by": None}
     assert rems.view(daily)["next"] == T(2026, 11, 25, 8, 11)
     rems.tick(T(2026, 11, 25, 8, 5))
     assert not hub.take("reminder")
@@ -361,6 +361,47 @@ def store(tmp):
         except ValueError:
             pass
 
+    # shared: the members get it at its level, any of them acknowledges (done for all) or snoozes (for all)
+    hub.take()
+    trash = rems.create("lu", {"title": "Müll", "at": now + 60, "level": "fullscreen", "members": ["ev", "lu", "ev"]}, now)
+    assert trash["members"] == ["ev"] and hub.take("reminders")[0][1] == {"lu", "ev"}
+    assert [r["id"] for r in rems.listing("ev", now)] == [trash["id"]] and rems.view(trash)["members"] == ["ev"]
+    assert trash["id"] not in [r["id"] for r in rems.listing("anna", now)]
+    assert rems.find(trash["id"], "ev")["id"] == trash["id"]
+    for who, edit, code in (("anna", False, 404), ("ev", True, 403)):
+        try:
+            rems.find(trash["id"], who, edit=edit)
+            raise AssertionError(who)
+        except mod.Refused as error:
+            assert error.status == code, (who, error.status)
+    rems.tick(now + 61)
+    got = [e for e in hub.take("reminder") if e[2]["reminder"]["id"] == trash["id"]]
+    assert len(got) == 1 and got[0][1] == {"lu", "ev"} and got[0][2]["reminder"]["level"] == "fullscreen"
+    assert [a["reminder"]["id"] for a in rems.active("ev")] == [trash["id"]]
+    rems.snooze(rems.get(trash["id"]), {"minutes": 5}, now + 62, by="ev")
+    assert hub.take("reminder_snooze")[0][1:] == ({"lu", "ev"}, {"id": trash["id"], "until": now + 62 + 300, "by": "ev"})
+    rems.tick(now + 62 + 301)
+    rems.ack(rems.get(trash["id"]), None, "ev", now + 400)
+    assert rems.get(trash["id"])["state"] == "done" and trash["id"] not in [a["reminder"]["id"] for a in rems.active("lu")]
+    assert hub.take("reminder_ack")[0][1] == {"lu", "ev"}
+    # a trigger of a member fires a shared one; taking a member out tells them
+    door = rems.create("lu", {"title": "Schlüssel", "trigger": "leave_home", "members": ["ev"]}, now)
+    hub.take()
+    assert [r["id"] for r, _ in rems.trigger("ev", "leave_home", now + 5)] == [door["id"]]
+    hub.take()
+    rems.change(rems.get(door["id"]), {"members": []}, now + 6)
+    acks = hub.take("reminder_ack")
+    assert acks and acks[0][1] == {"ev"} and door["id"] not in [r["id"] for r in rems.listing("ev", now + 6)]
+    for bad_members in ("ev", [1], [f"x{i}" for i in range(30)]):
+        try:
+            rems.create("lu", {"title": "x", "at": now, "members": bad_members}, now)
+            raise AssertionError(bad_members)
+        except ValueError:
+            pass
+    assert mod.parse("morgen 9 Müll raus @ev !!", now)["members"] == ["ev"]
+    assert mod.parse("morgen 9 Müll raus @ev !!", now)["title"] == "Müll raus"
+    assert mod.parse("morgen 9 mail an a@b.de", now)["members"] == []
+
     # levels: per member, missing = normal, null forgets, the default of new ones is "own"
     levels = rems.levels("lu")
     assert set(mod.SOURCES) <= set(levels) and set(levels.values()) == {"normal"}
@@ -466,6 +507,20 @@ async def http():
         assert (await lu.post("/api/reminders/trigger", {"trigger": "time"}))[0] == 400
         assert (await lu.call("DELETE", f"/api/reminders/{back['id']}"))[0] == 200
         assert (await lu.post("/api/reminders", {"title": "x"}))[0] == 400
+
+        # shared with anna: she sees it and acknowledges it for both, but may not change it
+        status, data = await lu.get("/api/reminders")
+        assert data["people"] == ["anna"]
+        assert (await lu.post("/api/reminders", {"title": "x", "at": 1, "members": ["nobody"]}))[0] == 400
+        status, both = await lu.post("/api/reminders", {"title": "Müll", "at": T(2030, 1, 1, 9), "members": ["anna"], "level": "fullscreen"})
+        assert status == 200 and both["members"] == ["anna"], both
+        status, data = await anna.get("/api/reminders")
+        assert [r["id"] for r in data["reminders"]] == [both["id"]] and data["people"] == ["lu"]
+        assert (await anna.call("PATCH", f"/api/reminders/{both['id']}", {"level": "quiet"}))[0] == 403
+        assert (await anna.call("DELETE", f"/api/reminders/{both['id']}"))[0] == 403
+        status, done = await anna.post(f"/api/reminders/{both['id']}/ack")
+        assert status == 200 and done["state"] == "done"
+        assert (await lu.call("DELETE", f"/api/reminders/{both['id']}"))[0] == 200
 
         # levels
         status, data = await lu.call("PUT", "/api/reminders/levels", {"expenses": "important"})
