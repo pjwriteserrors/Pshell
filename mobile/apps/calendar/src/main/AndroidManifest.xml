@@ -103,6 +103,14 @@
 			</intent-filter>
 		</receiver>
 
+		<!-- core's reminder events, passed on by netcore while this app does not run -->
+		<receiver
+			android:name=".alarm.ReminderWake"
+			android:exported="true"
+			android:permission="dev.pshell.permission.CORE">
+			<intent-filter><action android:name="dev.pshell.action.REMINDERS" /></intent-filter>
+		</receiver>
+
 		<!-- reminders: alarms, Done and Snooze, networks, and what sets the alarms again -->
 		<receiver android:name=".alarm.AlarmReceiver" android:exported="false">
 			<intent-filter>

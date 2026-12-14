@@ -97,6 +97,12 @@ class App : Application() {
 		if (!first) wakeApps()
 	}
 
+	/** core's reminder event from the presence socket → the Calendar app (its ReminderWake), running or not. */
+	fun passReminderEvent(text: String) {
+		if (runCatching { packageManager.getPackageInfo(CALENDAR, 0) }.isFailure) return
+		sendBroadcast(android.content.Intent("dev.pshell.action.REMINDERS").setPackage(CALENDAR).putExtra("event", text), "dev.pshell.permission.CORE")
+	}
+
 	/** Wakes every installed pshell app so its widgets take the new look (lib/link LookReceiver). */
 	private fun wakeApps() {
 		val pm = packageManager
@@ -123,6 +129,7 @@ class App : Application() {
 		val KNOWN_APPS = listOf("calendar", "chat", "expenses", "files", "games", "health", "messages", "mind", "music", "nas", "remote", "rhymes", "smarthome", "streams", "system", "words", "work").map { "dev.pshell.$it" }
 
 		const val CHANNEL_VAULT = "vault"
+		const val CALENDAR = "dev.pshell.calendar"
 		lateinit var instance: App
 	}
 }

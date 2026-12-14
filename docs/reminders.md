@@ -80,6 +80,12 @@ sources, and of own ones while core is away, are kept in memory.
 
 ## Phone
 
+core also sends the reminder events (`reminder`, `reminders`, `reminder_ack`, `reminder_snooze`)
+over netcore's quiet presence socket; netcore passes them to the Calendar app
+(`dev.pshell.action.REMINDERS`, `alarm/ReminderWake.kt`), which shows a fired one at once and
+fetches the list again, so a reminder made on the PC a minute ahead rings on the phone too, with
+the app closed.
+
 The Calendar app (`mobile/apps/calendar`, docs/calendar-app.md "Alarms") rings own reminders
 by itself, offline too: exact alarms from its cached list, notifications per level, fullscreen
 over the lock screen; Done/Snooze are queued for core. So the shell does not mirror its toasts of

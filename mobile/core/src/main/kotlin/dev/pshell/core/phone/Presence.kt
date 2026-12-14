@@ -19,8 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One quiet events socket to core with the device token, open while the
- * link service runs: core counts the phone online while it is open. Nothing
- * comes over it (`quiet=1`) but the pong to the ping every 50 s; a pong that
+ * link service runs: core counts the phone online while it is open. Only the
+ * member's reminder events come over it (`quiet=1`), passed on to the
+ * Calendar app ([App.passReminderEvent]), and the pong to the ping every 50 s; a pong that
  * does not come drops it, and it comes back with a backoff and at once when
  * a network comes back ([kick]).
  */
@@ -85,6 +86,7 @@ class Presence(private val app: App, private val scope: CoroutineScope) {
 
 			override fun onMessage(webSocket: WebSocket, text: String) {
 				if (text.contains("\"pong\"")) pongs.trySend(Unit)
+				else if (text.contains("\"type\": \"reminder") || text.contains("\"type\":\"reminder")) app.passReminderEvent(text)
 			}
 
 			override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

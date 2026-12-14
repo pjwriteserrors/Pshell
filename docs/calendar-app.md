@@ -142,6 +142,9 @@ Own reminders of core ring on the phone by themselves, on time and offline
   (alarm sound, insistent, bypasses DnD) with a full-screen intent → `AlarmActivity` over the lock
   screen: badge, title, "Today 09:00", note, 5 min / 1 h / Tomorrow / At PC, Done; the next
   waiting fullscreen one follows. Notifications: Done, 5 min, 1 h; place ones say "when home".
+- Woken by netcore: core's reminder events reach netcore's presence socket, netcore sends them
+  as `dev.pshell.action.REMINDERS` (`ReminderWake`, permission `dev.pshell.permission.CORE`); a
+  fired one shows at once, any other refreshes the list and the alarms – the app need not run.
 - Done/Snooze (also from Today's sheet) act here at once and go to core through an outbox
   (`ack {occurrence}`, `snooze {until}` or `{pc: true}`), sent at once, else by WorkManager when
   there is a network, and before every refresh. `Dedupe` shows one notification per

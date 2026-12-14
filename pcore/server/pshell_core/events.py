@@ -10,8 +10,10 @@ the view gets (data, member, admin) and returns what that client may see,
 or None. A device without
 `read` (the phone's NAS token) may listen too, but hears only events `to`
 its member and gets an empty hello.
-`?quiet=1` is a presence socket (the phone's base app, open for good): no
-events, an empty hello, no heartbeat from core; the client pings and core
+`?quiet=1` is a presence socket (the phone's base app, open for good): an
+empty hello, no heartbeat from core, and of the events only QUIET_KINDS `to`
+its member (netcore wakes the Calendar app with them, so a reminder made on
+the PC rings on the phone in time); the client pings and core
 drops it after QUIET_TIMEOUT of silence. A device counts online while any of
 its sockets is open.
 """
@@ -25,11 +27,13 @@ from .auth import Refused
 
 QUEUE = 500
 QUIET_TIMEOUT = 180    # a quiet socket that sent nothing for this long is gone
+QUIET_KINDS = {"reminder", "reminders", "reminder_ack", "reminder_snooze"}
 
 
 class Hub:
     def __init__(self):
         self.clients = {}          # queue → (the member behind it or "", may read everything, admin)
+        self.quiet = {}            # queue → the member of a presence socket (QUIET_KINDS only)
         self.hello = lambda: {}
         self.views = {}            # kind → fn(data, member, admin) → data or None
         self.admin_of = lambda who: who.admin
@@ -68,6 +72,11 @@ class Hub:
             if queue.qsize() < QUEUE:
                 queue.put_nowait(out)
                 reached.add(member)
+        if to is not None and kind in QUIET_KINDS:
+            for queue, member in list(self.quiet.items()):
+                if member in to and queue.qsize() < QUEUE:
+                    queue.put_nowait(text)
+                    reached.add(member)
         return reached
 
     async def handler(self, request):
@@ -85,6 +94,8 @@ class Hub:
         queue = asyncio.Queue()
         if not quiet:
             self.clients[queue] = (owner, full, bool(self.admin_of(who)))
+        elif owner:
+            self.quiet[queue] = owner
         hello = self.hello(request) if full and not quiet else {}
         await ws.send_str(json.dumps({"type": "hello", "at": time.time(), **hello}, default=str))
 
@@ -110,6 +121,7 @@ class Hub:
         finally:
             sender.cancel()
             self.clients.pop(queue, None)
+            self.quiet.pop(queue, None)
             if device:
                 auth.socket(device, -1)
         return ws

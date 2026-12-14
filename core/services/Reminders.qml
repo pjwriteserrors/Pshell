@@ -38,13 +38,8 @@ Singleton {
 	property var coreSources: []
 	// the other members a reminder can be shared with (core's `people`)
 	property var people: []
-	// this member's name, kept for offline (whose a shared one is)
+	// this member's name from core (not the PC's device name), kept for offline
 	property string me: ""
-	readonly property string netcoreWho: Netcore.who
-	onNetcoreWhoChanged: if (root.netcoreWho !== "" && root.netcoreWho !== root.me) {
-		root.me = root.netcoreWho;
-		saveDelay.restart();
-	}
 	// source → [{ key, title, at, detail?, icon? }] from the shell's services
 	property var provided: ({})
 	// what fired and was not done yet: { uid, id, source, key, title, body,
@@ -384,6 +379,7 @@ Singleton {
 			if (!root.levelsDirty && data.levels && typeof data.levels === "object") root.levels = data.levels;
 			root.coreSources = Array.isArray(data.sources) ? data.sources : [];
 			root.people = Array.isArray(data.people) ? data.people.map(String) : [];
+			if (data.me) root.me = String(data.me);
 			root.loaded = true;
 			// what was acked elsewhere goes away here
 			for (const alert of root.alerts) {

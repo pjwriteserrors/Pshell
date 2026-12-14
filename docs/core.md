@@ -827,6 +827,8 @@ as its owner; the phone's NAS token needs no core caps, as for the calendar). Ke
   it; `PATCH`/`DELETE` by a member is a 403. A member taken out gets `reminder_ack` (if it was
   pending) and `reminders`. `parse` reads `@name` into `members`. `GET /api/reminders` also has
   `people` (the other users, to share with) and `me`
+- netcore's quiet presence socket (`/api/events?quiet=1`) gets these events too when they are `to`
+  its member (events.py `QUIET_KINDS`); it wakes the Calendar app with them
 - `GET /api/reminders/active` → `{active: [{reminder, occurrence, escalated}]}` (fired, not acknowledged)
 - `POST /api/reminders {title, note?, at?, all_day?, repeat?, level?, escalate_min?, trigger?, url?, source?, ref?}` →
   reminder (level: the member's `own` level when missing). `PATCH /api/reminders/<id>` the same
