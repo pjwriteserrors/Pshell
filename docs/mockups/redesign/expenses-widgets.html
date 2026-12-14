@@ -7,171 +7,174 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.g1 { background: #46c9a6; } .g2 { background: #86b1ff; } .g3 { background: #ffc671; } .g4 { background: #ef99dc; }
-.stack { display: flex; gap: 3px; height: 10px; }
-.stack i { border-radius: 5px; }
-.leg { display: flex; align-items: center; gap: 7px; font-size: 12px; }
-.leg i { width: 8px; height: 8px; border-radius: 3px; flex: none; }
-.leg span { flex: 1; opacity: .7; }
-.leg b { font-weight: 650; font-variant-numeric: tabular-nums; }
-.mono-l { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; font-weight: 800; font-size: 17px; flex: none; color: #fff; }
-.nf { background: #c8333a; } .sp { background: #1fae58; } .sk { background: #1d5fd1; } .ins { background: #8a6a3c; }
-.daybox { width: 46px; border-radius: 14px; text-align: center; padding: 6px 0; background: color-mix(in oklab, currentColor 8%, transparent); flex: none; }
-.daybox b { display: block; font-size: 19px; font-weight: 760; letter-spacing: -.5px; line-height: 1; }
-.daybox span { font-size: 10.5px; opacity: .65; font-weight: 650; text-transform: uppercase; letter-spacing: .4px; }
-.warnline { box-shadow: inset 0 0 0 1.5px var(--amber); }
-.tl { position: relative; padding-left: 16px; }
-.tl::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; background: color-mix(in oklab, currentColor 12%, transparent); border-radius: 1px; }
-.tl .wli::before { content: ""; position: absolute; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--app); margin-top: 2px; }
-.tl .wli { position: relative; }
+/* v2 pieces, as the Glance code draws them (widget/Band.kt) */
+.wg { padding: 14px; }
+.wg.r1 { padding: 10px 12px; flex-direction: row; align-items: center; gap: 10px; }
+.fill { flex: 1; }
+.head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.head .i { font-size: 16px; color: var(--app); }
+.hv { font-size: 44px; font-weight: 760; letter-spacing: -1.6px; line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hv small { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--muted); margin-left: 3px; }
+.t1 { font-size: 15px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.rb.q { border-radius: 36%; background: var(--surface-2); color: var(--fg); }
+.rb.n { background: var(--surface-2); color: var(--fg); }
+.ck { width: 46px; height: 46px; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.chip2 { height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); white-space: nowrap; flex: none; }
+.sw { width: 40px; height: 24px; border-radius: 12px; position: relative; flex: none; background: currentColor; }
+.sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--k, #fff); }
+.sw.off { background: var(--surface-3); }
+.sw.off::after { right: auto; left: 3px; background: var(--muted); }
+.bar2 { height: 10px; border-radius: 5px; background: color-mix(in oklab, currentColor 22%, transparent); overflow: hidden; flex: none; }
+.bar2 > i { display: block; height: 100%; border-radius: 5px; background: currentColor; }
+.bar8 { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--fg) 12%, transparent); overflow: hidden; }
+.bar8 > i { display: block; height: 100%; border-radius: 4px; background: var(--app); }
+.search { height: 46px; border-radius: 23px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 4px 0 14px; color: var(--muted); font-size: 13.5px; flex: none; }
+.search > .i { font-size: 18px; color: var(--app); }
+.search .rb { width: 38px; height: 38px; font-size: 19px; margin-left: auto; }
+.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 34%, #15110f), color-mix(in oklab, color-mix(in oklab, var(--app) 34%, #15110f) 55%, #000)); color: #f6eee8; }
+.ink .head, .ink .t2, .ink .hv small { color: rgba(246,238,232,.66); }
+[data-palette="paper"] .ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 22%, #fff), color-mix(in oklab, var(--app) 10%, #f6f1eb)); color: #1d1915; }
+[data-palette="paper"] .ink .head, [data-palette="paper"] .ink .t2 { color: rgba(29,25,21,.66); }
+.solid { background: var(--app); color: var(--on-app); }
+.round { border-radius: 50% !important; }
+.pill2 { border-radius: 999px !important; }
+.center { align-items: center; justify-content: center; text-align: center; }
+.wg.x11.round, .wg.x11.sh-cookie { height: 54px; align-self: center; padding: 4px; }
+.x21 .hv small { font-size: 12px; }
+.tile { align-items: center; justify-content: center; gap: 4px; padding: 8px; }
+.tile .i { font-size: 26px; }
+.tile b { font-size: 13px; }
+.ser { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: -.5px; }
+.sc { display: grid; justify-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; }
+.sc.on { color: var(--app); }
+.dueday { width: 40px; text-align: center; flex: none; }
+.dueday b { display: block; font-size: 10px; color: var(--muted); }
+.dueday span { font-size: 19px; font-weight: 760; }
+
 </style>
 </head>
 <body style="--app: #46c9a6; --on-app: #06241c">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="wallet_outline"></i></div>
-	<div><h1>Expenses · widgets</h1><div class="sub">This month, next due – one layout per size</div></div>
+	<div><h1>Expenses · widgets</h1><div class="sub">This month and the next due – one layout per size</div></div>
 	<a class="back" href="expenses.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
 
-<!-- Month -->
 <div class="board">
-	<div class="board-head"><h3>This month</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Your share as the hero, split by group, against last month.</span></div>
+	<div class="board-head"><h3>This month</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×3</span><span class="note">Your part as the big number, the groups as one bar.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 solid" style="padding:8px;text-align:center"><div><div style="font-size:10.5px;font-weight:700;opacity:.7">DEC</div><div style="font-size:21px;font-weight:780;letter-spacing:-.8px">1.3k</div></div></div>
+			<div class="wg x11 round center solid"><div class="hv" style="font-size:15px;letter-spacing:-.4px">€840</div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="wallet_outline"></i></div><div class="grow"><div class="wn s">€ 1,284</div><div class="ws">December</div></div></div>
+			<div class="wg x21" style="padding:12px"><div class="head"><i class="i" data-i="wallet_outline"></i>December</div><div class="fill"></div><div class="hv" style="font-size:19px;letter-spacing:-.6px">€840.20</div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1"><div class="rb"><i class="i" data-i="wallet_outline"></i></div><div class="fill" style="min-width:0"><div class="t2" style="font-weight:700">Your share · Dec</div><div class="hv" style="font-size:22px;letter-spacing:-.6px">€840.20</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1"><div class="rb" style="width:46px;height:46px"><i class="i" data-i="wallet_outline"></i></div><div><div class="t2" style="font-weight:700">December</div><div class="hv" style="font-size:22px;letter-spacing:-.6px">€840.20</div></div><div class="fill" style="margin-left:4px"><div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div><div class="t2" style="margin-top:6px">€310 left</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:16px">
-				<span class="wl">December</span>
-				<div class="wn mt8" style="font-size:36px">€1,284</div>
-				<div class="ws mt4" style="color:var(--app);opacity:1">▼ € 92 vs Nov</div>
-				<div class="stack push"><i class="g1" style="flex:52"></i><i class="g2" style="flex:18"></i><i class="g3" style="flex:14"></i><i class="g4" style="flex:10"></i></div>
+			<div class="wg x22 ink">
+				<div class="head"><i class="i" data-i="wallet_outline"></i>December</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:34px">€840</div>
+				<div class="fill"></div>
+				<div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div><div class="t2" style="margin-top:6px">€310 left</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="padding:10px 18px">
-				<div style="flex:none"><div class="ws">December</div><div class="wn s">€ 1,284</div></div>
-				<div class="grow"><div class="stack"><i class="g1" style="flex:52"></i><i class="g2" style="flex:18"></i><i class="g3" style="flex:14"></i><i class="g4" style="flex:10"></i></div><div class="ws mt8" style="text-align:right">▼ € 92 vs Nov</div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32">
+				<div class="head"><i class="i" data-i="wallet_outline"></i>Your part · December</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:44px">€840</div><div class="t2">of €2,400</div>
+				<div class="fill"></div>
+				<div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div><div class="t2" style="margin-top:6px">€310 left</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="flex-direction:row;gap:18px;padding:16px 18px">
-				<div style="display:flex;flex-direction:column;flex:none;width:130px">
-					<span class="wl"><i class="i" data-i="wallet_outline" style="color:var(--app)"></i>December</span>
-					<div class="wn mt8" style="font-size:34px">€1,284</div>
-					<div class="ws mt4">your share</div>
-					<div class="push ws" style="color:var(--app);opacity:1;font-weight:650">▼ € 92 vs Nov</div>
-				</div>
-				<svg class="grow" viewBox="0 0 170 130" height="138" preserveAspectRatio="none">
-					<g fill="currentColor" fill-opacity=".14"><rect x="2" y="34" width="20" height="96" rx="6"/><rect x="30" y="50" width="20" height="80" rx="6"/><rect x="58" y="28" width="20" height="102" rx="6"/><rect x="86" y="46" width="20" height="84" rx="6"/><rect x="114" y="20" width="20" height="110" rx="6"/></g>
-					<rect x="142" y="30" width="24" height="100" rx="7" fill="#46c9a6"/>
-					<line x1="0" y1="62" x2="170" y2="62" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 4"/>
-				</svg>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 ink" style="flex-direction:row;gap:14px">
+				<div class="col fill"><div class="head"><i class="i" data-i="wallet_outline"></i>Your part · December</div><div class="fill"></div><div class="hv" style="font-size:40px">€840</div><div class="fill"></div><div class="t2">€310 left</div></div>
+				<div class="col" style="width:130px"><div class="fill"></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="home_outline" style="font-size:15px;color:#46c9a6"></i><span class="fill" style="font-size:12.5px">Flat</span><b style="font-size:12.5px">€520</b></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="television_play" style="font-size:15px;color:#7ec8ff"></i><span class="fill" style="font-size:12.5px">Streaming</span><b style="font-size:12.5px">€38</b></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="car_outline" style="font-size:15px;color:#ffc671"></i><span class="fill" style="font-size:12.5px">Car</span><b style="font-size:12.5px">€190</b></div><div class="fill"></div><div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 ink" style="padding:20px">
-				<div class="row"><span class="wl"><i class="i" data-i="wallet_outline"></i>December · your share</span><span class="grow"></span><span class="wl" style="color:var(--app);opacity:1">▼ € 92</span></div>
-				<div class="row mt12" style="gap:18px">
-					<svg width="120" height="120" viewBox="0 0 42 42" style="flex:none;transform:rotate(-90deg)">
-						<circle cx="21" cy="21" r="15.9" fill="none" stroke="#46c9a6" stroke-width="5" stroke-dasharray="52 48" stroke-linecap="round"/>
-						<circle cx="21" cy="21" r="15.9" fill="none" stroke="#86b1ff" stroke-width="5" stroke-dasharray="16 84" stroke-dashoffset="-54" stroke-linecap="round"/>
-						<circle cx="21" cy="21" r="15.9" fill="none" stroke="#ffc671" stroke-width="5" stroke-dasharray="12 88" stroke-dashoffset="-72" stroke-linecap="round"/>
-						<circle cx="21" cy="21" r="15.9" fill="none" stroke="#ef99dc" stroke-width="5" stroke-dasharray="8 92" stroke-dashoffset="-86" stroke-linecap="round"/>
-					</svg>
-					<div class="grow"><div class="wn" style="font-size:40px">€1,284</div><div class="ws mt4">of € 1,376 in Nov</div></div>
-				</div>
-				<div class="push" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 18px">
-					<div class="leg"><i class="g1"></i><span>Flat</span><b>€ 668</b></div>
-					<div class="leg"><i class="g2"></i><span>Subscriptions</span><b>€ 231</b></div>
-					<div class="leg"><i class="g3"></i><span>Car</span><b>€ 180</b></div>
-					<div class="leg"><i class="g4"></i><span>Insurance</span><b>€ 128</b></div>
-				</div>
-				<div class="row mt16" style="gap:8px">
-					<div style="flex:1;height:40px;border-radius:14px;background:var(--app);color:var(--on-app);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:13.5px"><i class="i" data-i="plus"></i>Add</div>
-					<div style="flex:1;height:40px;border-radius:14px;background:color-mix(in oklab,currentColor 10%,transparent);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;font-size:13.5px"><i class="i" data-i="calendar_clock"></i>Due</div>
-				</div>
+		<div class="slot"><span class="sz">5×3</span>
+			<div class="wg x53">
+				<div class="head"><i class="i" data-i="wallet_outline"></i>Your part · December</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:44px">€840</div><div class="t2">of €2,400</div>
+				<div class="fill"></div><div class="row" style="gap:8px;padding:4px 0"><i class="i" data-i="home_outline" style="font-size:16px;color:#46c9a6"></i><span class="fill" style="font-size:13px">Flat</span><b style="font-size:13px">€520</b></div><div class="row" style="gap:8px;padding:4px 0"><i class="i" data-i="television_play" style="font-size:16px;color:#7ec8ff"></i><span class="fill" style="font-size:13px">Streaming</span><b style="font-size:13px">€38</b></div><div class="row" style="gap:8px;padding:4px 0"><i class="i" data-i="car_outline" style="font-size:16px;color:#ffc671"></i><span class="fill" style="font-size:13px">Car</span><b style="font-size:13px">€190</b></div><div class="fill"></div>
+				<div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div><div class="t2" style="margin-top:6px">€310 left</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Next -->
 <div class="board">
-	<div class="board-head"><h3>Next due</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Days left lead. Cancellation deadlines under 30 days get an amber edge.</span></div>
-	<div class="canvas wall2">
+	<div class="board-head"><h3>Next due</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 2×2 · cancel · 3×2 · 5×2 · 1×1 · cancel · 2×1 · cancel · 3×1 · cancel</span><span class="note">Days left lead; a notice period under 30 days turns it amber.</span></div>
+	<div class="canvas wall3">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="padding:4px"><div style="text-align:center"><div style="font-size:26px;font-weight:780;letter-spacing:-1px;line-height:1">1</div><div style="font-size:10px;font-weight:700;opacity:.65;margin-top:2px">DAY</div></div></div>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0;"><div><div class="hv" style="font-size:22px">3</div><div style="font-size:10px;font-weight:700">days</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card" style="gap:10px"><div class="mono-l nf">N</div><div class="grow"><div class="wt ell">Netflix</div><div class="ws">Tomorrow · € 13.99</div></div></div>
+			<div class="wg x21" style="padding:12px"><div class="head"><i class="i" data-i="television_play"></i>Netflix</div><div class="fill"></div><div class="hv" style="font-size:22px;letter-spacing:-.6px">3<small>days</small></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1"><div class="rb" style=""><i class="i" data-i="television_play"></i></div><div class="fill" style="min-width:0"><div class="t1" style="font-size:14.5px">Netflix</div><div class="t2">Thursday · €17.99</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1"><div class="rb" style=""><i class="i" data-i="television_play"></i></div><div class="fill" style="min-width:0"><div class="t1" style="font-size:14.5px">Netflix</div><div class="t2">Thursday</div></div><div class="hv" style="font-size:18px;letter-spacing:-.4px">€17.99</div><span class="chip2">in 3 d</span></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px">
-				<div class="row"><div class="mono-l nf" style="width:34px;height:34px;font-size:15px">N</div><span class="grow"></span><span class="wl">Mon 15</span></div>
-				<div class="push"><div class="wn" style="font-size:44px">1<small>day</small></div><div class="wt mt4">Netflix</div><div class="ws">€ 13.99</div></div>
-			</div>
+			<div class="wg x22 ink"><div class="head"><i class="i" data-i="calendar_clock"></i>Next</div><div class="fill"></div><div class="hv" style="font-size:44px">3<small>days</small></div><div class="fill"></div><div class="t1" style="font-size:14px">Netflix</div><div class="t2">€17.99</div></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="padding:10px 16px 10px 10px">
-				<div class="daybox"><span>Mon</span><b>15</b></div>
-				<div class="grow"><div class="wt ell">Netflix</div><div class="ws">Tomorrow · Subscriptions</div></div>
-				<div class="wn s" style="font-size:19px">€13.99</div>
-			</div>
+		<div class="slot"><span class="sz">2×2 · cancel</span>
+			<div class="wg x22"><div class="head" style="color:var(--amber)"><i class="i" data-i="alert_outline" style="color:var(--amber)"></i>Cancel by</div><div class="fill"></div><div class="hv" style="font-size:44px;color:var(--amber)">6<small>days</small></div><div class="fill"></div><div class="t1" style="font-size:14px">Netflix</div><div class="t2" style="color:var(--amber)">by 20 Dec</div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:14px 16px">
-				<div class="row"><span class="wl"><i class="i" data-i="calendar_clock" style="color:var(--app)"></i>Next</span><span class="grow"></span><span class="wl">€ 41.98 this week</span></div>
-				<div class="push">
-					<div class="wli"><div class="daybox"><span>Mon</span><b>15</b></div><div class="mono-l nf" style="width:30px;height:30px;font-size:14px;border-radius:10px">N</div><div class="grow"><div class="wt ell" style="font-size:14px">Netflix</div></div><span class="wt" style="font-size:14px">€ 13.99</span></div>
-					<div class="wli"><div class="daybox"><span>Thu</span><b>18</b></div><div class="mono-l sp" style="width:30px;height:30px;font-size:14px;border-radius:10px">S</div><div class="grow"><div class="wt ell" style="font-size:14px">Spotify Family</div></div><span class="wt" style="font-size:14px">€ 27.99</span></div>
-				</div>
-			</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 ink"><div class="head"><i class="i" data-i="calendar_clock"></i>Next</div><div class="fill"></div><div class="hv" style="font-size:52px">3<small>days</small></div><div class="fill"></div><div class="t1" style="font-size:14px">Netflix</div><div class="t2">€17.99</div></div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 ink" style="padding:18px 20px">
-				<div class="row"><span class="wl"><i class="i" data-i="calendar_clock"></i>Coming up</span><span class="grow"></span><span class="wl">30 days · € 482</span></div>
-				<div class="row mt12" style="gap:12px;padding:12px;border-radius:20px;background:color-mix(in oklab,var(--amber) 12%,transparent)" >
-					<i class="i" data-i="timer_sand" style="font-size:24px;color:var(--amber)"></i>
-					<div class="grow"><div class="wt" style="font-size:14px">Cancel Sky by Dec 31</div><div class="ws">17 days left</div></div>
-				</div>
-				<div class="tl mt12 push">
-					<div class="wli"><div class="grow" style="padding-left:6px"><div class="wt" style="font-size:14px">Netflix</div><div class="ws">Tomorrow</div></div><span class="wt" style="font-size:14px">€ 13.99</span></div>
-					<div class="wli"><div class="grow" style="padding-left:6px"><div class="wt" style="font-size:14px">Spotify Family</div><div class="ws">Thu 18</div></div><span class="wt" style="font-size:14px">€ 27.99</span></div>
-					<div class="wli"><div class="grow" style="padding-left:6px"><div class="wt" style="font-size:14px">Car insurance</div><div class="ws">Jan 1 · yearly</div></div><span class="wt" style="font-size:14px">€ 412</span></div>
-				</div>
-			</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52"><div class="head"><i class="i" data-i="calendar_clock"></i>Next due</div><div class="fill"></div><div class="row" style="gap:10px;padding:4px 0"><div class="dueday"><b>THU</b><span>18</span></div><span class="t1 fill" style="font-size:14px">Netflix</span><span style="font-size:14px">€17.99</span></div><div class="row" style="gap:10px;padding:4px 0"><div class="dueday"><b>MON</b><span>22</span></div><span class="t1 fill" style="font-size:14px">Rent share</span><span style="font-size:14px">€520</span></div><div class="fill"></div></div>
 		</div>
-		<div class="slot"><span class="sz">2×2 · deadline</span>
-			<div class="wg x22 card warnline" style="padding:16px">
-				<div class="row"><div class="mono-l sk" style="width:34px;height:34px;font-size:15px">S</div><span class="grow"></span><i class="i" data-i="timer_sand" style="font-size:20px;color:var(--amber)"></i></div>
-				<div class="push"><div class="wn" style="font-size:40px;color:var(--amber)">17<small>days</small></div><div class="wt mt4">Cancel Sky</div><div class="ws">by Dec 31</div></div>
-			</div>
+		<div class="slot"><span class="sz">1×1 · cancel</span>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0;background:var(--amber);color:#2b1d05"><div><div class="hv" style="font-size:22px">3</div><div style="font-size:10px;font-weight:700">days</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1 · cancel</span>
+			<div class="wg x21" style="padding:12px"><div class="head" style="color:var(--amber)"><i class="i" data-i="alert_outline" style="color:var(--amber)"></i>Cancel by</div><div class="fill"></div><div class="hv" style="font-size:20px;color:var(--amber)">20 Dec</div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1 · cancel</span>
+			<div class="wg x31 r1"><div class="rb" style="background:var(--amber);color:#2b1d05"><i class="i" data-i="alert_outline"></i></div><div class="fill" style="min-width:0"><div class="t1" style="font-size:14.5px">Cancel Netflix</div><div class="t2" style="color:var(--amber)">by 20 Dec</div></div></div>
 		</div>
 	</div>
 </div>
-
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#164a3c,#08120f 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen home">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x22 ink" style="padding:14px"><span class="wl">December</span><div class="wn mt8" style="font-size:30px">€1,284</div><div class="ws mt4" style="color:var(--app);opacity:1">▼ € 92</div><div class="stack push"><i class="g1" style="flex:52"></i><i class="g2" style="flex:18"></i><i class="g3" style="flex:14"></i><i class="g4" style="flex:10"></i></div></div>
-			<div class="wg x22 solid" style="padding:14px"><div class="row"><div class="mono-l nf" style="width:30px;height:30px;font-size:14px">N</div></div><div class="push"><div class="wn" style="font-size:38px">1<small>day</small></div><div class="wt mt4">Netflix</div><div class="ws">€ 13.99</div></div></div>
-			<div class="wg x41 ink" style="padding:10px 16px 10px 10px"><div class="daybox" style="color:var(--amber)"><span>Dec</span><b>31</b></div><div class="grow"><div class="wt ell">Cancel Sky</div><div class="ws">17 days left</div></div><i class="i" data-i="timer_sand" style="font-size:22px;color:var(--amber)"></i></div>
-			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
-			<div class="appicon"><b><i class="i" data-i="calendar_month"></i></b>Calendar</div>
-			<div class="appicon"><b><i class="i" data-i="television_play"></i></b>Streams</div>
-			<div class="wg x11 solid" style="padding:8px;text-align:center"><div><div style="font-size:10px;font-weight:700;opacity:.7">DEC</div><div style="font-size:19px;font-weight:780;letter-spacing:-.8px">1.3k</div></div></div>
+			<div class="wg x52 ink" style="flex-direction:row;gap:14px">
+				<div class="col fill"><div class="head"><i class="i" data-i="wallet_outline"></i>Your part · December</div><div class="fill"></div><div class="hv" style="font-size:40px">€840</div><div class="fill"></div><div class="t2">€310 left</div></div>
+				<div class="col" style="width:130px"><div class="fill"></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="home_outline" style="font-size:15px;color:#46c9a6"></i><span class="fill" style="font-size:12.5px">Flat</span><b style="font-size:12.5px">€520</b></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="television_play" style="font-size:15px;color:#7ec8ff"></i><span class="fill" style="font-size:12.5px">Streaming</span><b style="font-size:12.5px">€38</b></div><div class="row" style="gap:6px;padding:3px 0"><i class="i" data-i="car_outline" style="font-size:15px;color:#ffc671"></i><span class="fill" style="font-size:12.5px">Car</span><b style="font-size:12.5px">€190</b></div><div class="fill"></div><div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div></div>
+			</div>
+			<div class="wg x22 ink"><div class="head"><i class="i" data-i="calendar_clock"></i>Next</div><div class="fill"></div><div class="hv" style="font-size:44px">3<small>days</small></div><div class="fill"></div><div class="t1" style="font-size:14px">Netflix</div><div class="t2">€17.99</div></div>
+			<div class="wg x32">
+				<div class="head"><i class="i" data-i="wallet_outline"></i>Your part · December</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:44px">€840</div><div class="t2">of €2,400</div>
+				<div class="fill"></div>
+				<div class="row" style="gap:2px;height:10px;border-radius:5px;overflow:hidden;flex:none"><i style="flex:46;height:100%;background:#46c9a6"></i><i style="flex:28;height:100%;background:#7ec8ff"></i><i style="flex:16;height:100%;background:#ffc671"></i><i style="flex:10;height:100%;background:color-mix(in oklab,var(--fg) 12%,transparent)"></i></div><div class="t2" style="margin-top:6px">€310 left</div>
+			</div>
+			<div class="wg x51 r1"><div class="rb" style=""><i class="i" data-i="television_play"></i></div><div class="fill" style="min-width:0"><div class="t1" style="font-size:14.5px">Netflix</div><div class="t2">Thursday</div></div><div class="hv" style="font-size:18px;letter-spacing:-.4px">€17.99</div><span class="chip2">in 3 d</span></div>
 		</div>
 	</div></div></div>
 </div>
@@ -180,13 +183,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Month and Next get <code>SizeMode.Responsive</code>: 1×1 the number only, 4×4 the donut by group plus Add/Due.</li>
-			<li><span class="tag p1">now</span>Next shows days left as the hero; dates as day boxes, not "Mon 15 · €" text lines.</li>
+			<li>One UI 5×6: a cell 54 × 73 dp. 1×1 one action or number · 2×1/3×1 a button and two lines · 5×1 a bar · 2×2/3×2 label, hero, context · 5×2 hero with context beside it.</li>
+			<li>Drawn at the real size (Glance <code>SizeMode.Exact</code>), so corners stay round and the content fills the height.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Fixed group colours, the same in app, widget and the shell's expenses view.</li>
-			<li><span class="tag p1">now</span>Service letter tiles (N, S, …) in the service's colour as the entry's icon.</li>
-			<li><span class="tag p2">next</span>A cancel deadline under 30 days replaces the normal "next" with an amber variant.</li>
+			<li>The groups' bar is drawn at the widget's real width, so its ends stay round.</li>
+			<li>Amber only for a notice period that runs out within 30 days.</li>
 		</ul></div>
 	</div>
 </section>

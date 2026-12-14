@@ -4,7 +4,9 @@
 	android:id="@+id/clock"
 	android:layout_width="wrap_content"
 	android:layout_height="wrap_content"
+	android:fontFamily="@font/adwaita_sans"
 	android:fontFeatureSettings="tnum"
+	android:letterSpacing="-0.03"
 	android:textColor="#F5EDE7"
-	android:textSize="20sp"
+	android:textSize="22sp"
 	android:textStyle="bold" />

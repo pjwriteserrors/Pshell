@@ -145,7 +145,7 @@ private fun app(context: Context) = context.applicationContext as App
 /** `.w` */
 @Composable
 private fun Surface(palette: Palette, modifier: GlanceModifier = GlanceModifier, content: @Composable () -> Unit) {
-	Box(modifier.fillMaxSize().background(provider(palette.widget)).cornerRadius(26.dp).padding(14.dp)) { content() }
+	Box(modifier.fillMaxSize().background(provider(palette.surface.copy(alpha = palette.widgetAlpha))).cornerRadius(26.dp).padding(14.dp)) { content() }
 }
 
 /** `.w .wt` */
@@ -158,9 +158,33 @@ private fun Title(palette: Palette, icon: String, text: String) {
 	}
 }
 
-// ── a year ago: the day's photo full-bleed, 1×1 round to 4×4 ────────────────
+/** a ring with something in its middle */
+@Composable
+private fun RingBox(context: Context, fraction: Float, tone: Color, track: Color, size: Dp, stroke: Dp, content: @Composable () -> Unit) {
+	Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.ring(context, listOf(fraction to tone), size, stroke, track)), null, GlanceModifier.size(size))
+		content()
+	}
+}
+
+/** an icon on a soft accent tile */
+@Composable
+private fun Tile(context: Context, icon: String, colors: WColors, size: Dp = 40.dp) {
+	Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(context, WShape.Rounded, size, colors.accentSoft)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.52f, colors.accent)
+	}
+}
+
+/** a progress bar across the free width of a row or column */
+@Composable
+private fun Bar(context: Context, fraction: Float, color: Color, track: Color, modifier: GlanceModifier = GlanceModifier.fillMaxWidth()) {
+	Image(ImageProvider(Pics.bar(context, fraction, 200.dp, 8.dp, color, track)), null, modifier.height(8.dp), contentScale = ContentScale.FillBounds)
+}
+
+// ── a year ago: the day's photo fills every size ───────────────────────────────
 class YearAgoWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -172,58 +196,69 @@ class YearAgoWidget : GlanceAppWidget() {
 			val bitmap = cover?.let { file ->
 				val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 				BitmapFactory.decodeFile(file.path, bounds)
-				val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 600).coerceAtLeast(1)
+				val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 700).coerceAtLeast(1)
 				BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 			}
 			val open = actionStartActivity(Widgets.open(context, "year-ago") { putExtra(MainActivity.EXTRA_YEAR_AGO, true) })
-			val white = Color.White
+			val look = if (bitmap != null) WLook.Art else WLook.Ink
+			val fg = colors.content(look)
+			val soft = fg.copy(alpha = 0.85f)
 			val place = memory?.place.orEmpty()
 			val count = memory?.photos?.size ?: 0
+			val year = memory?.day?.year?.toString().orEmpty()
+			val date = memory?.day?.let { "${it.dayOfMonth} ${it.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)} ${it.year}" }.orEmpty()
+			val title = if (memory != null) "A year ago" else "No memories today"
 			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, if (bitmap != null) WLook.Art else WLook.Tone, WShape.Round, art = bitmap, onClick = open, padding = 0.dp) {
-					if (bitmap == null) Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("image_multiple_outline", 26.dp, colors.accent) }
+				WSize.S11, WSize.S12 -> WSurface(colors, look, art = bitmap, onClick = open, padding = 8.dp) {
+					Spacer(GlanceModifier.defaultWeight())
+					Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+						if (memory != null) WText(year, fg, 12f, bold = true) else WGlyph("image_multiple_outline", 22.dp, colors.accent)
+					}
 				}
-				WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = open, padding = 6.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Box(GlanceModifier.size(56.dp)) {
-							if (bitmap != null) Image(ImageProvider(round(bitmap)), null, GlanceModifier.size(56.dp))
-							else WGlyph("image_multiple_outline", 26.dp, colors.accent)
+				WSize.S21, WSize.S31 -> WSurface(colors, look, art = bitmap, onClick = open, padding = 12.dp) {
+					Spacer(GlanceModifier.defaultWeight())
+					WText(title, fg, 13.5f, bold = true)
+					if (place.isNotEmpty()) WText(place, soft, 11.5f)
+				}
+				WSize.S22 -> WSurface(colors, look, art = bitmap, onClick = open) {
+					if (year.isNotEmpty()) WLabel(year, soft, "history")
+					Spacer(GlanceModifier.defaultWeight())
+					WText(title, fg, 16f, bold = true, maxLines = 2)
+					WText(listOf(place, if (count > 0) "$count" else "").filter { it.isNotEmpty() }.joinToString(" · "), soft, 12f)
+				}
+				WSize.S32 -> WSurface(colors, look, art = bitmap, onClick = open) {
+					if (date.isNotEmpty()) WLabel(date, soft, "history")
+					Spacer(GlanceModifier.defaultWeight())
+					WText(title, fg, 19f, bold = true)
+					WText(listOf(place, if (count > 0) Format.count(count, "photo") else "").filter { it.isNotEmpty() }.joinToString(" · "), soft, 12.5f)
+				}
+				else -> {
+					val big = WSize.current == WSize.S43 || WSize.current == WSize.S44
+					WSurface(colors, look, art = bitmap, onClick = open, padding = if (big) 18.dp else 16.dp) {
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							if (date.isNotEmpty()) WLabel(date, soft, "history")
+							Spacer(GlanceModifier.defaultWeight())
+							if (count > 0) WText(Format.count(count, "photo"), fg, 12f, bold = true)
 						}
-						Spacer(GlanceModifier.width(10.dp))
-						Column(GlanceModifier.defaultWeight()) {
-							WText("A year ago", colors.fg, 14f, bold = true)
-							WText(place.ifEmpty { if (count > 0) "$count photos" else "Nothing" }, colors.muted, 12f)
+						Spacer(GlanceModifier.defaultWeight())
+						WText(title, fg, if (big) 26f else 22f, bold = true)
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WText(place, soft, 13f, modifier = GlanceModifier.defaultWeight())
+							if (big) Box(GlanceModifier.size(42.dp), contentAlignment = Alignment.Center) {
+								Image(ImageProvider(Pics.shape(context, WShape.Rounded, 42.dp, Color.White)), null, GlanceModifier.size(42.dp))
+								WGlyph("image_multiple_outline", 22.dp, Color(0xFF112233))
+							}
 						}
 					}
 				}
-				else -> WSurface(colors, if (bitmap != null) WLook.Art else WLook.Ink, art = bitmap, onClick = open, padding = 16.dp) {
-					val big = WSize.current == WSize.S44
-					Spacer(GlanceModifier.defaultWeight())
-					if (big) WLabel(memory?.day?.year?.toString().orEmpty(), white.copy(alpha = 0.75f), "history")
-					WText("A year ago", white, if (big) 24f else 17f, bold = true)
-					WText(listOf(place, if (count > 0) "$count photos" else "").filter { it.isNotEmpty() }.joinToString(" · "), white.copy(alpha = 0.85f), 12.5f)
-				}
 			}
 		}
-	}
-
-	/** the photo as a circle */
-	private fun round(bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
-		val side = minOf(bitmap.width, bitmap.height)
-		val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
-		val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-			shader = android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
-				setLocalMatrix(android.graphics.Matrix().apply { postTranslate(-(bitmap.width - side) / 2f, -(bitmap.height - side) / 2f) })
-			}
-		}
-		Canvas(out).drawCircle(side / 2f, side / 2f, side / 2f, paint)
-		return out
 	}
 }
 
-// ── the upload: 1×1 ring, 2×1 line, 2×2 count + bar, 4×1 strip ───────────────
+// ── the upload ───────────────────────────────────────────────────────────
 class UploadWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -234,68 +269,69 @@ class UploadWidget : GlanceAppWidget() {
 			val open = actionStartActivity(Widgets.open(context, "activity") { putExtra(MainActivity.EXTRA_TAB, "activity") })
 			val busy = running.isNotEmpty()
 			val done = running.sumOf { it.doneCount }
+			val total = running.sumOf { it.items.size }
 			val fraction = if (busy) running.sumOf { it.sent }.toFloat() / running.sumOf { it.total }.coerceAtLeast(1) else 1f
 			val last = jobs.filter { it.complete }.maxByOrNull { it.finished }
-			val line = if (busy) "$done of ${things(running)}" else last?.let { "${it.title} · ${Format.day(it.finished / 1000.0)}" } ?: "All saved"
-			val ring = Pics.ring(context, listOf(fraction to if (busy) colors.accent else colors.green), 60.dp, 7.dp, colors.track)
+			val what = if (running.size == 1) running[0].title else "files"
+			val tone = if (busy) colors.accent else colors.green
+			val icon = if (busy) "cloud_upload_outline" else "check"
+			val lastLine = last?.let { "${it.title} · ${Format.day(it.finished / 1000.0)}" } ?: "Nothing new"
 			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Card, WShape.Round, onClick = open, padding = 0.dp) {
+				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Card, onClick = open, padding = 6.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-						Image(ImageProvider(ring), null, GlanceModifier.size(60.dp))
-						WGlyph(if (busy) "cloud_upload_outline" else "check", 24.dp, if (busy) colors.accent else colors.green)
+						RingBox(context, fraction, tone, colors.track, 46.dp, 5.dp) { WGlyph(icon, 20.dp, tone) }
 					}
 				}
-				WSize.S21 -> WSurface(colors, if (busy) WLook.Tone else WLook.Card, WShape.Pill, onClick = open, padding = 8.dp) {
+				WSize.S21 -> WSurface(colors, if (busy) WLook.Tone else WLook.Card, onClick = open, padding = 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Box(GlanceModifier.size(52.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(ring), null, GlanceModifier.size(52.dp))
-							WGlyph(if (busy) "cloud_upload_outline" else "check", 22.dp, if (busy) colors.accent else colors.green)
-						}
+						RingBox(context, fraction, tone, colors.track, 44.dp, 5.dp) { WGlyph(icon, 18.dp, tone) }
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(if (busy) "Uploading" else "All saved", colors.fg, 14f, bold = true)
-							WText(line, colors.muted, 12f)
+							WText(if (busy) "$done of $total" else "All saved", colors.fg, 14f, bold = true)
+							WText(if (busy) what else last?.let { Format.day(it.finished / 1000.0) } ?: "NAS", colors.muted, 11.5f)
 						}
 					}
 				}
-				WSize.S22 -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
+				WSize.S31, WSize.S41 -> WSurface(colors, if (busy) WLook.Tone else WLook.Card, onClick = open, padding = 10.dp) {
+					val wide = WSize.current == WSize.S41
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RingBox(context, fraction, tone, colors.track, 46.dp, 5.dp) { WGlyph(icon, 20.dp, tone) }
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(if (busy) "Uploading" else if (wide) "All saved on the NAS" else "All saved", colors.fg, 14.5f, bold = true)
+							// narrow: only the day, never a cut-off title
+							WText(if (busy) (if (wide) "$done of $total $what" else "$done of $total") else if (wide) lastLine else last?.let { Format.day(it.finished / 1000.0) } ?: "Nothing new", colors.muted, 12f)
+						}
+						if (busy) WNumber("${(fraction * 100).toInt()}%", 22f, colors.accent)
+					}
+				}
+				else -> WSurface(colors, WLook.Card, onClick = open) {
 					WLabel(if (busy) "Uploading" else "Uploads", colors.muted, "cloud_upload_outline")
 					Spacer(GlanceModifier.defaultWeight())
 					if (busy) {
-						WNumber("$done", 40f, colors.fg)
-						WText("of ${things(running)}", colors.muted, 12.5f)
-						Image(ImageProvider(Pics.bar(context, fraction, 140.dp, 6.dp, colors.accent, colors.track)), null, GlanceModifier.fillMaxWidth().height(6.dp).padding(top = 0.dp))
+						Row(verticalAlignment = Alignment.Bottom) {
+							WNumber("$done", 44f, colors.fg)
+							Spacer(GlanceModifier.width(4.dp))
+							WText("of $total", colors.muted, 12.5f)
+						}
+						WText(what, colors.muted, 12f)
+						Spacer(GlanceModifier.height(8.dp))
+						Bar(context, fraction, colors.accent, colors.track)
 					} else {
-						WGlyph("check_circle", 34.dp, colors.green)
+						WGlyph("check_circle", 36.dp, colors.green)
+						Spacer(GlanceModifier.height(6.dp))
 						WText("All saved", colors.fg, 15f, bold = true)
-						WText(last?.let { Format.day(it.finished / 1000.0) }.orEmpty(), colors.muted, 12f)
-					}
-				}
-				else -> WSurface(colors, WLook.Card, onClick = open, padding = 10.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Box(GlanceModifier.size(52.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(ring), null, GlanceModifier.size(52.dp))
-							WGlyph(if (busy) "cloud_upload_outline" else "check", 22.dp, if (busy) colors.accent else colors.green)
-						}
-						Spacer(GlanceModifier.width(12.dp))
-						Column(GlanceModifier.defaultWeight()) {
-							WText(if (busy) "Uploading to the NAS" else "All saved on the NAS", colors.fg, 14.5f, bold = true)
-							WText(line, colors.muted, 12.5f)
-						}
-						if (busy) WNumber("${(fraction * 100).toInt()}%", 20f, colors.accent)
+						WText(last?.let { Format.day(it.finished / 1000.0) } ?: "NAS", colors.muted, 12f)
 					}
 				}
 			}
 		}
 	}
-
-	/** "14 photos" for one job, "20 files" for several */
-	private fun things(jobs: List<UploadJob>) = if (jobs.size == 1) jobs[0].title else Format.count(jobs.sumOf { it.items.size }, "file")
 }
 
-// ── the disk: 1×1 ring, 2×1 line, 2×2 percent + ring ──────────────────────────
+// ── the disk (and the backups in the big sizes) ─────────────────────────────
 class StorageWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -303,40 +339,105 @@ class StorageWidget : GlanceAppWidget() {
 			app.repo.changes.collectAsState().value
 			val colors = WColors(app.palette.collectAsState().value, AppAccent.Nas)
 			val disk = app.repo.status.collectAsState().value?.disk
+			val backups = app.repo.backups.collectAsState().value
 			val open = actionStartActivity(Widgets.open(context, "storage") { putExtra(MainActivity.EXTRA_TAB, "storage") })
 			val known = disk != null && disk.total > 0
 			val fraction = if (known) disk!!.fraction else 0f
 			val tone = if (fraction > 0.9f) colors.red else if (fraction > 0.8f) colors.amber else colors.accent
-			val percent = if (known) Format.percent(fraction.toDouble()) else "–"
+			val number = if (known) "${(fraction * 100).toInt()}" else "–"
+			val free = if (known) "${Format.size(disk!!.free)} free" else "NAS"
+			val now = System.currentTimeMillis() / 1000.0
+			fun stale(b: dev.pshell.nas.data.Backup) = !b.ok || now - b.last > 7 * 86400
 			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Card, WShape.Round, onClick = open, padding = 0.dp) {
+				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Card, onClick = open, padding = 6.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-						Image(ImageProvider(Pics.ring(context, listOf(fraction to tone), 62.dp, 7.dp, colors.track)), null, GlanceModifier.size(62.dp))
-						WText(percent, colors.fg, 12f, bold = true)
+						RingBox(context, fraction, tone, colors.track, 48.dp, 5.dp) { WText(number, colors.fg, 12f, bold = true) }
 					}
 				}
-				WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = open, padding = 8.dp) {
+				WSize.S21 -> WSurface(colors, WLook.Card, onClick = open, padding = 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Box(GlanceModifier.size(52.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.ring(context, listOf(fraction to tone), 52.dp, 6.dp, colors.track)), null, GlanceModifier.size(52.dp))
-							WGlyph("harddisk", 20.dp, tone)
-						}
+						RingBox(context, fraction, tone, colors.track, 44.dp, 5.dp) { WGlyph("harddisk", 17.dp, tone) }
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(percent, colors.fg, 15f, bold = true)
-							WText(if (known) "${Format.size(disk!!.free)} free" else "NAS", colors.muted, 12f)
+							WNumber("$number%", 22f, colors.fg)
+							WText(free, colors.muted, 11.5f)
 						}
 					}
 				}
-				else -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
+				WSize.S31 -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
+					Spacer(GlanceModifier.defaultWeight())
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+						WNumber("$number%", 24f, colors.fg)
+						Spacer(GlanceModifier.defaultWeight())
+						WText(free, colors.muted, 12f)
+					}
+					Spacer(GlanceModifier.height(6.dp))
+					Bar(context, fraction, tone, colors.track)
+					Spacer(GlanceModifier.defaultWeight())
+				}
+				WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Tile(context, "nas", colors)
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								WText("NAS", colors.fg, 14f, bold = true)
+								Spacer(GlanceModifier.defaultWeight())
+								if (known) WText("${Format.size(disk!!.used)} of ${Format.size(disk.total)}", colors.muted, 12f)
+							}
+							Spacer(GlanceModifier.height(6.dp))
+							Bar(context, fraction, tone, colors.track)
+						}
+						Spacer(GlanceModifier.width(12.dp))
+						WNumber("$number%", 22f, colors.fg)
+					}
+				}
+				WSize.S22 -> WSurface(colors, WLook.Card, onClick = open) {
 					WLabel("NAS", colors.muted, "harddisk")
 					Spacer(GlanceModifier.defaultWeight())
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						Column(GlanceModifier.defaultWeight()) {
-							WNumber(percent, 30f, colors.fg)
-							WText(if (known) "${Format.size(disk!!.free)} free" else "", colors.muted, 12f)
+					Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+						RingBox(context, fraction, tone, colors.track, 76.dp, 8.dp) { WNumber("$number%", 18f, colors.fg) }
+					}
+					Spacer(GlanceModifier.defaultWeight())
+					Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) { WText(free, colors.muted, 12f) }
+				}
+				WSize.S32 -> WSurface(colors, WLook.Card, onClick = open) {
+					WLabel("NAS", colors.muted, "harddisk")
+					Spacer(GlanceModifier.defaultWeight())
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+						WNumber("$number%", 44f, colors.fg)
+						Spacer(GlanceModifier.width(6.dp))
+						WText("used", colors.muted, 12f)
+					}
+					WText(free, colors.muted, 12f)
+					Spacer(GlanceModifier.height(8.dp))
+					Bar(context, fraction, tone, colors.track)
+					if (backups.isNotEmpty()) {
+						Spacer(GlanceModifier.height(8.dp))
+						val old = backups.count(::stale)
+						WText(if (old == 0) "${backups.size} backups OK" else "$old backup" + (if (old == 1) "" else "s") + " old", if (old == 0) colors.green else colors.amber, 12f, bold = true)
+					}
+				}
+				else -> WSurface(colors, WLook.Card, onClick = open, padding = 16.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RingBox(context, fraction, tone, colors.track, 104.dp, 10.dp) {
+							Column(horizontalAlignment = Alignment.CenterHorizontally) {
+								WNumber("$number%", 22f, colors.fg)
+								WText(free, colors.muted, 10.5f)
+							}
 						}
-						Image(ImageProvider(Pics.ring(context, listOf(fraction to tone), 54.dp, 8.dp, colors.track)), null, GlanceModifier.size(54.dp))
+						Spacer(GlanceModifier.width(16.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WLabel("Backups", colors.muted, "backup_restore")
+							Spacer(GlanceModifier.height(6.dp))
+							if (backups.isEmpty()) WText("None yet", colors.muted, 12.5f)
+							for (backup in backups.take(if (WSize.current == WSize.S42) 3 else 6)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+								Image(ImageProvider(Pics.shape(context, WShape.Round, 8.dp, if (stale(backup)) colors.amber else colors.green)), null, GlanceModifier.size(8.dp))
+								Spacer(GlanceModifier.width(8.dp))
+								WText(backup.host, colors.fg, 12.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+								WText(if (backup.last > 0) Format.day(backup.last) else "never", if (stale(backup)) colors.amber else colors.muted, 11.5f)
+							}
+						}
 					}
 				}
 			}
@@ -344,9 +445,9 @@ class StorageWidget : GlanceAppWidget() {
 	}
 }
 
-// ── recent files: 2×2 newest, 4×2 list, 4×4 longer list ──────────────────────
+// ── recent files ───────────────────────────────────────────────────────────
 class RecentWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S22, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -354,31 +455,62 @@ class RecentWidget : GlanceAppWidget() {
 			app.repo.changes.collectAsState().value
 			val colors = WColors(app.palette.collectAsState().value, AppAccent.Nas)
 			val recent = app.repo.recent.collectAsState().value
-			val size = androidx.glance.LocalSize.current
 			val files = actionStartActivity(Widgets.open(context, "files") { putExtra(MainActivity.EXTRA_TAB, "files") })
+			val first = recent.firstOrNull()
+			fun openOf(entry: Entry) = actionStartActivity(Widgets.open(context, "open/${entry.path.hashCode()}") { putExtra(MainActivity.EXTRA_OPEN, entry.path) })
 			when (WSize.current) {
-				WSize.S22 -> WSurface(colors, WLook.Card, onClick = files, padding = 14.dp) {
+				WSize.S11, WSize.S12, WSize.S21, WSize.S31 -> WSurface(colors, WLook.Card, onClick = first?.let(::openOf) ?: files, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Tile(context, first?.let { Kinds.icon(it.type) } ?: "history", colors)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(first?.name ?: "Nothing yet", colors.fg, 13.5f, bold = true)
+							if (first != null) WText(Format.day(first.mtime), colors.muted, 11.5f)
+						}
+					}
+				}
+				WSize.S41 -> WSurface(colors, WLook.Card, onClick = files, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						if (recent.isEmpty()) WText("Nothing yet", colors.muted, 13f)
+						for ((index, entry) in recent.take(2).withIndex()) {
+							if (index > 0) Spacer(GlanceModifier.width(12.dp))
+							Row(GlanceModifier.defaultWeight().clickable(openOf(entry)), verticalAlignment = Alignment.CenterVertically) {
+								Tile(context, Kinds.icon(entry.type), colors)
+								Spacer(GlanceModifier.width(8.dp))
+								Column(GlanceModifier.defaultWeight()) {
+									WText(entry.name, colors.fg, 13f, bold = true)
+									WText(sub(app, entry), colors.muted, 11.5f)
+								}
+							}
+						}
+					}
+				}
+				WSize.S22 -> WSurface(colors, WLook.Card, onClick = first?.let(::openOf) ?: files) {
 					WLabel("Recent", colors.muted, "history")
 					Spacer(GlanceModifier.defaultWeight())
-					val first = recent.firstOrNull()
 					if (first != null) {
-						Box(GlanceModifier.size(44.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.shape(context, WShape.Rounded, 44.dp, colors.accentSoft)), null, GlanceModifier.size(44.dp))
-							WGlyph(Kinds.icon(first.type), 22.dp, colors.accent)
-						}
-						WText(first.name, colors.fg, 13.5f, bold = true, maxLines = 2, modifier = GlanceModifier.padding(top = 8.dp))
+						Tile(context, Kinds.icon(first.type), colors)
+						Spacer(GlanceModifier.height(8.dp))
+						WText(first.name, colors.fg, 13.5f, bold = true, maxLines = 2)
 						WText(Format.day(first.mtime), colors.muted, 12f)
 					} else WText("Nothing yet", colors.muted, 13f)
 				}
-				else -> WSurface(colors, WLook.Card, onClick = files, padding = 14.dp) {
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Recent files", colors.muted, "history")
+				else -> {
+					val rows = when (WSize.current) { WSize.S43 -> 5; WSize.S44 -> 7; else -> 3 }
+					WSurface(colors, WLook.Card, onClick = files, padding = if (WSize.current == WSize.S32) 14.dp else 16.dp) {
+						WLabel(if (WSize.current == WSize.S32) "Recent" else "Recent files", colors.muted, "history")
+						Spacer(GlanceModifier.defaultWeight())
+						if (recent.isEmpty()) WText("Nothing yet", colors.muted, 13f)
+						for (entry in recent.take(rows)) Line(context, colors, app, entry)
 					}
-					val rows = ((size.height.value - 44f) / 40f).toInt().coerceIn(1, 8)
-					for (entry in recent.take(rows)) Line(context, colors, app, entry)
 				}
 			}
 		}
+	}
+
+	private fun sub(app: App, entry: Entry): String {
+		val seen = app.repo.seen(entry)
+		return if (entry.type == "video" && seen != null && seen.fraction in 0.01..0.97) Format.percent(seen.fraction) else Format.day(entry.mtime)
 	}
 
 	@Composable
@@ -386,15 +518,12 @@ class RecentWidget : GlanceAppWidget() {
 		val seen = app.repo.seen(entry)
 		val progress = if (entry.type == "video" && seen != null && seen.fraction in 0.01..0.97) seen.fraction.toFloat() else null
 		val open = actionStartActivity(Widgets.open(context, "open/${entry.path.hashCode()}") { putExtra(MainActivity.EXTRA_OPEN, entry.path) })
-		Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) {
-			Box(GlanceModifier.size(32.dp), contentAlignment = Alignment.Center) {
-				if (progress != null) Image(ImageProvider(Pics.ring(context, listOf(progress to colors.accent), 32.dp, 3.dp, colors.track)), null, GlanceModifier.size(32.dp))
-				else Image(ImageProvider(Pics.shape(context, WShape.Rounded, 32.dp, colors.accentSoft)), null, GlanceModifier.size(32.dp))
-				WGlyph(Kinds.icon(entry.type), 16.dp, colors.accent)
-			}
+		Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) {
+			if (progress != null) RingBox(context, progress, colors.accent, colors.track, 32.dp, 3.dp) { WGlyph(Kinds.icon(entry.type), 15.dp, colors.accent) }
+			else Tile(context, Kinds.icon(entry.type), colors, 32.dp)
 			Spacer(GlanceModifier.width(10.dp))
-			WText(entry.name, colors.fg, 13f, modifier = GlanceModifier.defaultWeight())
-			WText(if (progress != null) Format.percent(progress.toDouble()) else Format.day(entry.mtime), colors.muted, 11.5f)
+			WText(entry.name, colors.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
+			WText(if (progress != null) Format.percent(progress.toDouble()) else Format.day(entry.mtime), if (progress != null) colors.accent else colors.muted, 11.5f)
 		}
 	}
 }

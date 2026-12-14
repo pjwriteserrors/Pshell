@@ -21,6 +21,10 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.unit.ColorProvider
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.background
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -57,10 +61,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Ask (docs/mockups/redesign/chat-widgets.html): 1×1 a cookie to ask,
- * 2×1 a pill with the mic, 4×1 the bar with the model and its state (Wake
- * when its PC sleeps), 4×2 with the recent questions, 4×4 with the last
- * answer and a copy button.
+ * Ask (docs/mockups/redesign/chat-widgets.html, One UI 5×6): 1×1 ask,
+ * 2×1 ask · speak, 3×1 a pill, 5×1 the field with the model and its state
+ * (Wake when its PC sleeps), 2×2/3×2 a card, 5×2 with the recent questions,
+ * 5×3+ with the last answer and a copy button.
  */
 object Widgets {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -87,7 +91,7 @@ object Widgets {
 private val HOST = ActionParameters.Key<String>("host")
 
 class AskWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S44)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -109,43 +113,71 @@ class AskWidget : GlanceAppWidget() {
 	private fun Ask(context: Context, c: WColors, use: Use?, model: String?, asleep: String?, chats: List<Chat>, lastModel: String) {
 		val ask = actionStartActivity(Widgets.open(context, "ask"))
 		val voice = actionStartActivity(Widgets.open(context, "voice"))
-		when (WSize.current) {
-			WSize.S11 -> WSurface(c, WLook.Solid, WShape.Cookie, onClick = ask, padding = 0.dp) {
-				Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("creation", 30.dp, c.onAccent) }
+		val wake = if (asleep != null && use != null) actionRunCallback<Wake>(actionParametersOf(HOST to use.ref.pc)) else null
+		val line = asleep?.let { "$it sleeps" } ?: model ?: "Choose a model"
+		val lineColor = if (asleep != null) c.amber else c.muted
+		when (val size = WSize.current) {
+			WSize.S11, WSize.S12 -> WSurface(c, WLook.Solid, onClick = ask, padding = 4.dp) {
+				Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("creation", 28.dp, c.onAccent) }
 			}
-			WSize.S21, WSize.S12 -> WSurface(c, WLook.Solid, WShape.Pill, onClick = ask, padding = 10.dp) {
-				Row(GlanceModifier.fillMaxSize().padding(start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-					WGlyph("creation", 22.dp, c.onAccent)
-					Spacer(GlanceModifier.width(10.dp))
-					WText("Ask AI", c.onAccent, 15f, bold = true, modifier = GlanceModifier.defaultWeight())
-					Round(context, "microphone", c.onAccent.copy(alpha = 0.16f), c.onAccent, voice)
+			// two halves: ask · speak (a label would not fit)
+			WSize.S21 -> WSurface(c, WLook.Solid, padding = 0.dp) {
+				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+					Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(ask), contentAlignment = Alignment.Center) { WGlyph("creation", 26.dp, c.onAccent) }
+					Box(GlanceModifier.width(1.dp).height(32.dp).background(ColorProvider(c.onAccent.copy(alpha = 0.18f)))) {}
+					Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(wake ?: voice), contentAlignment = Alignment.Center) { WGlyph(if (wake != null) "power" else "microphone", 24.dp, c.onAccent) }
 				}
 			}
-			WSize.S41, WSize.S31 -> Bar(context, c, model, asleep, use, ask, voice)
-			WSize.S22, WSize.S32 -> WSurface(c, WLook.Ink, onClick = ask) {
-				Round(context, "creation", c.accent, c.onAccent, ask, 44.dp)
+			WSize.S31 -> WSurface(c, WLook.Solid, WShape.Pill, onClick = ask, padding = 8.dp) {
+				Row(GlanceModifier.fillMaxSize().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+					WGlyph("creation", 22.dp, c.onAccent)
+					Spacer(GlanceModifier.width(10.dp))
+					WText("Ask AI", c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+					Round(context, if (wake != null) "power" else "microphone", c.onAccent.copy(alpha = 0.14f), c.onAccent, wake ?: voice, 36.dp)
+				}
+			}
+			WSize.S41 -> WSurface(c, WLook.Card, onClick = ask, padding = 12.dp) {
+				Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) { Bar(context, c, line, lineColor, wake, ask, voice) }
+			}
+			WSize.S22, WSize.S32 -> WSurface(c, WLook.Ink, onClick = ask, padding = 14.dp) {
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					Square(context, "creation", c.accent, c.onAccent, 42.dp)
+					Spacer(GlanceModifier.defaultWeight())
+					if (size == WSize.S32) Round(context, if (wake != null) "power" else "microphone", c.content(WLook.Ink).copy(alpha = 0.14f), c.content(WLook.Ink), wake ?: voice, 34.dp)
+				}
 				Spacer(GlanceModifier.defaultWeight())
 				WText("Ask AI", c.content(WLook.Ink), 17f, bold = true)
-				WText(asleep?.let { "$it sleeps" } ?: model ?: "Choose a model", c.secondary(WLook.Ink), 12.5f)
+				if (size == WSize.S22) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					WText(line, if (asleep != null) c.amber else c.secondary(WLook.Ink), 11.5f, modifier = GlanceModifier.defaultWeight())
+					Round(context, if (wake != null) "power" else "microphone", c.content(WLook.Ink).copy(alpha = 0.14f), c.content(WLook.Ink), wake ?: voice, 34.dp)
+				} else {
+					WText(line, if (asleep != null) c.amber else c.secondary(WLook.Ink), 11.5f)
+					chats.firstOrNull()?.let {
+						Spacer(GlanceModifier.height(8.dp))
+						Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.chat(context, it.id))), verticalAlignment = Alignment.CenterVertically) {
+							WGlyph("history", 13.dp, c.secondary(WLook.Ink))
+							Spacer(GlanceModifier.width(5.dp))
+							WText(it.title.ifEmpty { "Chat" }, c.secondary(WLook.Ink), 11.5f)
+						}
+					}
+				}
 			}
-			WSize.S42, WSize.S43 -> WSurface(c, WLook.Card, padding = 12.dp) {
-				Bar(context, c, model, asleep, use, ask, voice, inner = true)
-				Spacer(GlanceModifier.height(8.dp))
-				for (chat in chats.take(if (WSize.current == WSize.S43) 4 else 2)) Recent(context, c, chat)
+			WSize.S42 -> WSurface(c, WLook.Card, padding = 12.dp) {
+				Bar(context, c, line, lineColor, wake, ask, voice)
+				Spacer(GlanceModifier.defaultWeight())
+				for (chat in chats.take(2)) Recent(context, c, chat)
 			}
-			WSize.S44 -> WSurface(c, WLook.Card, padding = 12.dp) {
-				Bar(context, c, model, asleep, use, ask, voice, inner = true)
+			else -> WSurface(c, WLook.Card, padding = 12.dp) {
+				Bar(context, c, line, lineColor, wake, ask, voice)
 				val last = chats.firstOrNull()
 				val answer = last?.messages?.lastOrNull { it.role != "user" }
 				val question = last?.messages?.lastOrNull { it.role == "user" }
 				if (last != null && answer != null) {
 					Spacer(GlanceModifier.height(12.dp))
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel(question?.content?.take(60) ?: last.title, c.muted, "chat_outline")
-					}
+					WLabel(question?.content?.take(60) ?: last.title, c.muted, "chat_outline")
 					Spacer(GlanceModifier.height(6.dp))
 					Column(GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(Widgets.chat(context, last.id)))) {
-						WText(answer.content.take(600), c.fg, 13.5f, maxLines = 9)
+						WText(answer.content.take(600), c.fg, 13.5f, maxLines = if (size == WSize.S43) 5 else 9)
 					}
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						WText(lastModel, c.faint, 11.5f, modifier = GlanceModifier.defaultWeight())
@@ -153,45 +185,37 @@ class AskWidget : GlanceAppWidget() {
 					}
 				} else {
 					Spacer(GlanceModifier.defaultWeight())
-					WText("No chats yet", c.muted, 13f)
+					for (chat in chats.take(4)) Recent(context, c, chat)
+					if (chats.isEmpty()) WText("No chats yet", c.muted, 13f)
 				}
 			}
 		}
 	}
 
-	/** the bar: the model and whether it can answer; Wake when its PC sleeps */
+	/** `.field`: the model and whether it can answer; Wake when its PC sleeps */
 	@Composable
-	private fun Bar(context: Context, c: WColors, model: String?, asleep: String?, use: Use?, ask: androidx.glance.action.Action, voice: androidx.glance.action.Action, inner: Boolean = false) {
-		val content: @Composable () -> Unit = {
-			Row(GlanceModifier.fillMaxWidth().height(if (inner) 52.dp else 56.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-				WGlyph("creation", 22.dp, c.accent)
-				Spacer(GlanceModifier.width(12.dp))
-				Column(GlanceModifier.defaultWeight().clickable(ask)) {
-					WText("Ask AI", c.fg, 15f, bold = true)
-					WText(asleep?.let { "$it sleeps" } ?: model ?: "Choose a model", if (asleep != null) c.amber else c.muted, 12f)
-				}
-				if (asleep != null && use != null) Round(context, "power", c.accent, c.onAccent, actionRunCallback<Wake>(actionParametersOf(HOST to use.ref.pc)))
-				else Round(context, "microphone", c.accentSoft, c.accent, voice)
+	private fun Bar(context: Context, c: WColors, line: String, lineColor: androidx.compose.ui.graphics.Color, wake: androidx.glance.action.Action?, ask: androidx.glance.action.Action, voice: androidx.glance.action.Action) {
+		Row(
+			GlanceModifier.fillMaxWidth().height(50.dp).background(ColorProvider(c.palette.surface2.copy(alpha = c.palette.widgetAlpha))).cornerRadius(25.dp).padding(start = 16.dp, end = 6.dp).clickable(ask),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			WGlyph("creation", 20.dp, c.accent)
+			Spacer(GlanceModifier.width(10.dp))
+			Column(GlanceModifier.defaultWeight()) {
+				WText("Ask AI", c.fg, 14f, bold = true)
+				WText(line, lineColor, 11.5f)
 			}
-		}
-		if (inner) Box(GlanceModifier.fillMaxWidth().clickable(ask)) { Pill(context, c, content) }
-		else WSurface(c, WLook.Glass, WShape.Pill, onClick = ask, padding = 6.dp) { content() }
-	}
-
-	@Composable
-	private fun Pill(context: Context, c: WColors, content: @Composable () -> Unit) {
-		Box(GlanceModifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.CenterStart) {
-			Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(300.dp, 56.dp), c.palette.surface2, WShape.Pill, null, false, c.accent)), null, GlanceModifier.fillMaxSize(), contentScale = androidx.glance.layout.ContentScale.FillBounds)
-			Box(GlanceModifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) { content() }
+			if (wake != null) Round(context, "power", c.accent, c.onAccent, wake, 36.dp)
+			else Round(context, "microphone", c.accent, c.onAccent, voice, 36.dp)
 		}
 	}
 
 	@Composable
 	private fun Recent(context: Context, c: WColors, chat: Chat) {
-		Row(GlanceModifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 6.dp).clickable(actionStartActivity(Widgets.chat(context, chat.id))), verticalAlignment = Alignment.CenterVertically) {
-			WGlyph(chat.icon, 17.dp, c.muted)
+		Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp, horizontal = 6.dp).clickable(actionStartActivity(Widgets.chat(context, chat.id))), verticalAlignment = Alignment.CenterVertically) {
+			WGlyph(chat.icon, 16.dp, c.muted)
 			Spacer(GlanceModifier.width(10.dp))
-			WText(chat.title.ifEmpty { "Chat" }, c.fg, 13.5f, modifier = GlanceModifier.defaultWeight())
+			WText(chat.title.ifEmpty { "Chat" }, c.fg, 13f, modifier = GlanceModifier.defaultWeight())
 		}
 	}
 
@@ -200,6 +224,14 @@ class AskWidget : GlanceAppWidget() {
 		Box(GlanceModifier.size(size).clickable(action), contentAlignment = Alignment.Center) {
 			Image(ImageProvider(Pics.shape(LocalContext.current, WShape.Round, size, background)), null, GlanceModifier.size(size))
 			WGlyph(icon, size * 0.5f, color)
+		}
+	}
+
+	@Composable
+	private fun Square(context: Context, icon: String, background: androidx.compose.ui.graphics.Color, color: androidx.compose.ui.graphics.Color, size: androidx.compose.ui.unit.Dp) {
+		Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+			Image(ImageProvider(Pics.shape(LocalContext.current, WShape.Rounded, size, background)), null, GlanceModifier.size(size))
+			WGlyph(icon, size * 0.55f, color)
 		}
 	}
 }

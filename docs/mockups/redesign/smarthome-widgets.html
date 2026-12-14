@@ -7,22 +7,52 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.strip { --s: linear-gradient(90deg, #ff7a3d, #ff3d7f 45%, #8a5cff); }
-.led { background: var(--s); }
-.lit { color: #fff; background: radial-gradient(120% 120% at 0% 0%, rgba(255,255,255,.18), transparent 50%), var(--s); }
-.lit.off { background: #2a2420; color: #a99f97; }
-[data-palette="paper"] .lit.off { background: #e6ddd3; color: #6f665e; }
-.dots { display: flex; gap: 4px; }
-.dots i { flex: 1; height: 10px; border-radius: 5px; }
-.sc { border-radius: 18px; display: grid; place-items: center; text-align: center; font-size: 11.5px; font-weight: 650; gap: 3px; padding: 6px 2px; background: color-mix(in oklab, currentColor 8%, transparent); }
-.sc .i { font-size: 22px; }
-.sc.on { background: var(--app); color: var(--on-app); }
-.sw { width: 30px; height: 30px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
-.phase { flex: 1; height: 8px; border-radius: 4px; background: color-mix(in oklab, currentColor 14%, transparent); }
-.phase.d { background: var(--blue); } .phase.n { background: linear-gradient(90deg, var(--blue) 55%, color-mix(in oklab, currentColor 14%, transparent) 55%); }
-.wash { --app: #7fb4ff; --on-app: #0b1a2e; }
-.vac { --app: #84d487; --on-app: #0e2210; }
-.bolt { color: var(--app); }
+/* v2 pieces, as the Glance code draws them (widget/Band.kt) */
+.wg { padding: 14px; }
+.wg.r1 { padding: 10px 12px; flex-direction: row; align-items: center; gap: 10px; }
+.fill { flex: 1; }
+.head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.head .i { font-size: 16px; color: var(--app); }
+.hv { font-size: 44px; font-weight: 760; letter-spacing: -1.6px; line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hv small { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--muted); margin-left: 3px; }
+.t1 { font-size: 15px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.rb.q { border-radius: 36%; background: var(--surface-2); color: var(--fg); }
+.rb.n { background: var(--surface-2); color: var(--fg); }
+.ck { width: 46px; height: 46px; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.chip2 { height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); white-space: nowrap; flex: none; }
+.sw { width: 40px; height: 24px; border-radius: 12px; position: relative; flex: none; background: currentColor; }
+.sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--k, #fff); }
+.sw.off { background: var(--surface-3); }
+.sw.off::after { right: auto; left: 3px; background: var(--muted); }
+.bar2 { height: 10px; border-radius: 5px; background: color-mix(in oklab, currentColor 22%, transparent); overflow: hidden; flex: none; }
+.bar2 > i { display: block; height: 100%; border-radius: 5px; background: currentColor; }
+.bar8 { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--fg) 12%, transparent); overflow: hidden; }
+.bar8 > i { display: block; height: 100%; border-radius: 4px; background: var(--app); }
+.search { height: 46px; border-radius: 23px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 4px 0 14px; color: var(--muted); font-size: 13.5px; flex: none; }
+.search > .i { font-size: 18px; color: var(--app); }
+.search .rb { width: 38px; height: 38px; font-size: 19px; margin-left: auto; }
+.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 34%, #15110f), color-mix(in oklab, color-mix(in oklab, var(--app) 34%, #15110f) 55%, #000)); color: #f6eee8; }
+.ink .head, .ink .t2, .ink .hv small { color: rgba(246,238,232,.66); }
+[data-palette="paper"] .ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 22%, #fff), color-mix(in oklab, var(--app) 10%, #f6f1eb)); color: #1d1915; }
+[data-palette="paper"] .ink .head, [data-palette="paper"] .ink .t2 { color: rgba(29,25,21,.66); }
+.solid { background: var(--app); color: var(--on-app); }
+.round { border-radius: 50% !important; }
+.pill2 { border-radius: 999px !important; }
+.center { align-items: center; justify-content: center; text-align: center; }
+.wg.x11.round, .wg.x11.sh-cookie { height: 54px; align-self: center; padding: 4px; }
+.x21 .hv small { font-size: 12px; }
+.tile { align-items: center; justify-content: center; gap: 4px; padding: 8px; }
+.tile .i { font-size: 26px; }
+.tile b { font-size: 13px; }
+.ser { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: -.5px; }
+.sc { display: grid; justify-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; }
+.sc.on { color: var(--app); }
+.dueday { width: 40px; text-align: center; flex: none; }
+.dueday b { display: block; font-size: 10px; color: var(--muted); }
+.dueday span { font-size: 19px; font-weight: 760; }
+body { --l1:#c084fc;--l2:#f0abfc; }
 </style>
 </head>
 <body style="--app: #ffd166; --on-app: #2b2006">
@@ -36,230 +66,207 @@
 
 <div class="boards">
 
-<!-- Scenes -->
 <div class="board">
-	<div class="board-head"><h3>Scenes</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Tap applies the scene. The active one is filled.</span></div>
+	<div class="board-head"><h3>Scenes</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The scene that is on is the cookie. Tap applies.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><div style="text-align:center"><i class="i" data-i="movie_open_outline" style="font-size:28px"></i><div style="font-size:10.5px;font-weight:700;margin-top:1px">Film</div></div></div>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0"><i class="i" data-i="movie_open_outline" style="font-size:30px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card pill" style="padding:8px;gap:6px">
-				<div class="sc on" style="flex:1;height:100%;border-radius:999px"><i class="i" data-i="movie_open_outline"></i></div>
-				<div class="sc" style="flex:1;height:100%;border-radius:999px"><i class="i" data-i="weather_sunset"></i></div>
-				<div class="sc" style="flex:1;height:100%;border-radius:999px"><i class="i" data-i="weather_night"></i></div>
-			</div>
+			<div class="wg x21 r1" style="padding:10px"><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:46px;height:46px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="weather_sunset"></i></div></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1" style="padding:10px"><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:46px;height:46px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="weather_sunset"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="gamepad_variant_outline"></i></div></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1" style="padding:10px"><div class="fill" style="padding-left:6px;min-width:0"><div class="head"><i class="i" data-i="lightbulb_group_outline"></i>Scenes</div><div class="t1" style="margin-top:3px">Movie</div></div><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:46px;height:46px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="weather_sunset"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="gamepad_variant_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="bed_outline"></i></div></div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-				<div class="sc on"><i class="i" data-i="movie_open_outline"></i>Film</div>
-				<div class="sc"><i class="i" data-i="weather_sunset"></i>Evening</div>
-				<div class="sc"><i class="i" data-i="weather_night"></i>Good night</div>
-				<div class="sc"><i class="i" data-i="lightbulb_off_outline"></i>All off</div>
-			</div>
+			<div class="wg x22"><div class="head"><i class="i" data-i="lightbulb_group_outline"></i>Scenes</div><div class="fill"></div><div class="row" style="gap:0"><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:44px;height:44px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="weather_sunset"></i></div></div></div></div><div class="fill"></div><div class="row" style="gap:0"><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="gamepad_variant_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="bed_outline"></i></div></div></div></div><div class="fill"></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="padding:8px;gap:8px">
-				<div class="sc on" style="flex:1.5;height:100%;grid-auto-flow:column;gap:6px;border-radius:20px"><i class="i" data-i="movie_open_outline"></i>Film</div>
-				<div class="sc" style="flex:1;height:100%;border-radius:20px"><i class="i" data-i="weather_sunset"></i></div>
-				<div class="sc" style="flex:1;height:100%;border-radius:20px"><i class="i" data-i="weather_night"></i></div>
-				<div class="sc" style="flex:1;height:100%;border-radius:20px"><i class="i" data-i="lightbulb_off_outline"></i></div>
-			</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32"><div class="head"><i class="i" data-i="lightbulb_group_outline"></i>Scenes</div><div class="fill"></div><div class="row" style="gap:0"><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:44px;height:44px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="weather_sunset"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="gamepad_variant_outline"></i></div></div></div></div><div class="fill"></div><div class="row" style="gap:0"><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="bed_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="coffee_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:44px;height:44px"><i class="i" data-i="book_open_variant"></i></div></div></div></div><div class="fill"></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px">
-				<div class="row"><span class="wl"><i class="i" data-i="movie_open_outline"></i>Film · since 20:14</span><span class="grow"></span><span class="wl">Streams</span></div>
-				<div class="push" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:96px">
-					<div class="sc on sh-squircle"><i class="i" data-i="movie_open_outline"></i>Film</div>
-					<div class="sc sh-squircle"><i class="i" data-i="weather_sunset"></i>Evening</div>
-					<div class="sc sh-squircle"><i class="i" data-i="weather_night"></i>Night</div>
-					<div class="sc sh-squircle"><i class="i" data-i="lightbulb_off_outline"></i>Off</div>
-				</div>
-			</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52"><div class="row"><div class="head fill"><i class="i" data-i="lightbulb_group_outline"></i>Scenes</div><span class="t2" style="color:var(--app);font-weight:700">On · Movie</span></div><div class="fill"></div><div class="row" style="gap:0"><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:52px;height:52px"><i class="i" data-i="movie_open_outline"></i></div><span>Movie</span></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:52px;height:52px"><i class="i" data-i="weather_sunset"></i></div><span>Evening</span></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:52px;height:52px"><i class="i" data-i="gamepad_variant_outline"></i></div><span>Game</span></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:52px;height:52px"><i class="i" data-i="bed_outline"></i></div><span>Night</span></div></div></div><div class="fill"></div></div>
 		</div>
 	</div>
 </div>
 
-<!-- Light -->
 <div class="board">
-	<div class="board-head"><h3>Light strip</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">The widget is lit in the strip's own colours; fill = brightness. Tap = on/off.</span></div>
+	<div class="board-head"><h3>Light strip</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 2×2 · off · 3×2 · 5×2</span><span class="note">Lit in the strip's own colours, dark text on it. Tap = on/off.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round strip" style="padding:0;background:conic-gradient(#ff7a3d, #ff3d7f, #8a5cff 34%, rgba(255,255,255,.1) 34%);"><div style="width:62px;height:62px;border-radius:50%;background:#1a1412;display:grid;place-items:center;color:#fff"><i class="i" data-i="led_strip_variant" style="font-size:26px"></i></div></div>
+			<div class="wg x11 round center" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)"><div><i class="i" data-i="led_strip_variant" style="font-size:22px"></i><div style="font-size:11px;font-weight:700">70%</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill strip" style="padding:0;background:#221c19;color:#fff">
-				<div class="led" style="position:absolute;inset:0;width:34%;border-radius:999px 0 0 999px"></div>
-				<div class="row" style="position:relative;padding:0 18px;width:100%"><i class="i" data-i="desk_lamp" style="font-size:22px"></i><span class="wt grow">Desk</span><span class="wn s" style="font-size:20px">34<small>%</small></span></div>
-			</div>
+			<div class="wg x21" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1);padding:12px"><div class="head" style="color:rgba(29,20,16,.7)"><i class="i" data-i="led_strip_variant" style="color:#1d1410"></i>Kitchen</div><div class="fill"></div><div class="hv" style="font-size:24px">70%</div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)"><i class="i" data-i="led_strip_variant" style="font-size:24px"></i><div class="fill" style="min-width:0"><div class="t1">Kitchen</div><div class="t2" style="color:rgba(29,20,16,.7)">70 % · Warm white</div></div><div class="sw"></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)"><i class="i" data-i="led_strip_variant" style="font-size:24px"></i><div class="fill" style="min-width:0"><div class="t1">Kitchen</div><div class="t2" style="color:rgba(29,20,16,.7)">Warm white</div></div><div class="hv" style="font-size:26px">70%</div><div class="sw"></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 lit strip" style="padding:16px">
-				<div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="led_strip_variant"></i>Desk</span><span class="grow"></span><i class="i" data-i="power" style="font-size:20px"></i></div>
-				<div class="wn xl push">34<small>%</small></div>
-				<div class="wbar mt8" style="background:rgba(0,0,0,.25)"><i style="width:34%;background:#fff"></i></div>
+			<div class="wg x22" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)">
+				<div class="row" style="gap:6px"><i class="i" data-i="led_strip_variant" style="font-size:18px"></i><span class="fill"></span><div class="sw"></div></div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:40px">70%</div><div class="t1" style="font-size:13px">Kitchen</div>
+				<div class="bar2" style="margin-top:10px"><i style="width:70%"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card strip" style="padding:10px 16px 10px 10px">
-				<div class="lit" style="width:58px;height:58px;border-radius:18px;display:grid;place-items:center;flex:none"><i class="i" data-i="desk_lamp" style="font-size:26px"></i></div>
-				<div class="grow"><div class="row"><span class="wt grow">Desk</span><span class="ws">34 %</span></div>
-					<div class="dots mt8"><i style="background:#ff7a3d"></i><i style="background:#ff5a5d"></i><i style="background:#ff3d7f"></i><i style="background:#d14ac0"></i><i style="background:#a454f0"></i><i style="background:#8a5cff"></i><i style="background:color-mix(in oklab,currentColor 12%,transparent)"></i><i style="background:color-mix(in oklab,currentColor 12%,transparent)"></i></div></div>
+		<div class="slot"><span class="sz">2×2 · off</span>
+			<div class="wg x22">
+				<div class="row" style="gap:6px"><i class="i" data-i="led_strip_variant" style="font-size:18px;color:var(--muted)"></i><span class="fill"></span><div class="sw off"></div></div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:36px;color:var(--muted)">Off</div><div class="t1" style="font-size:13px">Kitchen</div>
+				<div class="bar2" style="margin-top:10px;color:var(--muted)"><i style="width:0"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 lit strip" style="padding:16px">
-				<div class="row"><div class="grow"><div class="wt" style="font-size:17px">Desk</div><div class="ws" style="opacity:.85">Sunset gradient</div></div><div class="wn" style="font-size:38px">34<small>%</small></div></div>
-				<div class="row push" style="gap:10px">
-					<div class="sw" style="background:linear-gradient(135deg,#ff7a3d,#8a5cff);box-shadow:0 0 0 3px #fff"></div>
-					<div class="sw" style="background:#ffd9a8"></div><div class="sw" style="background:#5ec8ff"></div><div class="sw" style="background:#7cf2a0"></div><div class="sw" style="background:#ff4d4d"></div>
-					<span class="grow"></span>
-					<div class="act ghost" style="background:rgba(0,0,0,.22);color:#fff"><i class="i" data-i="power"></i></div>
-				</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)">
+				<div class="row" style="gap:6px"><i class="i" data-i="led_strip_variant" style="font-size:18px"></i><span class="t1 fill" style="font-size:13px">Kitchen</span><div class="sw"></div></div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:52px">70%</div><div class="t2" style="color:rgba(29,20,16,.7)">Warm white</div>
+				<div class="bar2" style="margin-top:10px"><i style="width:70%"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)">
+				<div class="row" style="gap:6px"><i class="i" data-i="led_strip_variant" style="font-size:18px"></i><span class="t1 fill" style="font-size:13px">Kitchen</span><div class="sw"></div></div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:52px">70%</div><div class="t2" style="color:rgba(29,20,16,.7)">Warm white</div>
+				<div class="bar2" style="margin-top:10px"><i style="width:70%"></i></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Power -->
 <div class="board">
-	<div class="board-head"><h3>Power</h3><span class="sizes">2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Live watts, this month's cost, forecast. Read only.</span></div>
-	<div class="canvas wall3">
-		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="lightning_bolt"></i></div><div class="grow"><div class="wn s">312<small>W</small></div><div class="ws">€ 41.80</div></div></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:16px">
-				<span class="wl"><i class="i bolt" data-i="lightning_bolt"></i>Now</span>
-				<div class="wn mt4" style="font-size:42px">312<small>W</small></div>
-				<svg class="push" viewBox="0 0 140 44" width="100%" height="44" preserveAspectRatio="none"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166" stop-opacity=".5"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></linearGradient></defs><path d="M0 34 L12 30 L24 32 L36 22 L48 26 L60 14 L72 18 L84 10 L96 20 L108 16 L120 24 L132 12 L140 16 L140 44 L0 44Z" fill="url(#pg)"/><path d="M0 34 L12 30 L24 32 L36 22 L48 26 L60 14 L72 18 L84 10 L96 20 L108 16 L120 24 L132 12 L140 16" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-linejoin="round"/></svg>
-				<div class="ws mt4">€ 41.80 this month</div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 solid" style="gap:0;padding:10px 6px">
-				<div style="flex:1;text-align:center"><div class="wn s">312<small>W</small></div><div class="ws">Now</div></div>
-				<div style="width:1px;height:36px;background:color-mix(in oklab,var(--on-app) 20%,transparent)"></div>
-				<div style="flex:1;text-align:center"><div class="wn s">€41.8</div><div class="ws">December</div></div>
-				<div style="width:1px;height:36px;background:color-mix(in oklab,var(--on-app) 20%,transparent)"></div>
-				<div style="flex:1;text-align:center"><div class="wn s" style="opacity:.6">€58</div><div class="ws">Forecast</div></div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="flex-direction:row;gap:14px;padding:16px">
-				<div style="display:flex;flex-direction:column;width:120px;flex:none">
-					<span class="wl"><i class="i bolt" data-i="lightning_bolt"></i>Power</span>
-					<div class="wn mt8" style="font-size:40px">312<small>W</small></div>
-					<div class="push ws">December</div><div class="wt">€ 41.80</div><div class="ws">→ € 58 forecast</div>
-				</div>
-				<div class="grow" style="display:flex;flex-direction:column">
-					<span class="wl" style="justify-content:flex-end">Today · 4.1 kWh</span>
-					<svg class="push" viewBox="0 0 190 110" width="100%" height="112" preserveAspectRatio="none"><defs><linearGradient id="pg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166" stop-opacity=".45"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></linearGradient></defs><path d="M0 96 C20 94 30 90 40 92 S60 70 72 74 S90 88 104 80 S120 40 134 46 S150 30 160 38 L160 110 L0 110Z" fill="url(#pg2)"/><path d="M0 96 C20 94 30 90 40 92 S60 70 72 74 S90 88 104 80 S120 40 134 46 S150 30 160 38" fill="none" stroke="#ffd166" stroke-width="2.5"/><circle cx="160" cy="38" r="4.5" fill="#ffd166"/><line x1="160" y1="0" x2="160" y2="110" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 4"/></svg>
-				</div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:18px">
-				<div class="row"><span class="wl"><i class="i bolt" data-i="lightning_bolt"></i>Energy · December</span><span class="grow"></span><span class="wl">312 W now</span></div>
-				<div class="row mt8" style="align-items:baseline;gap:10px"><div class="wn xl">€41.80</div><div class="ws">of € 58</div></div>
-				<svg class="mt12" viewBox="0 0 320 110" width="100%" height="110">
-					<g fill="#ffd166">
-						<rect x="0" y="40" width="14" height="70" rx="4"/><rect x="20" y="52" width="14" height="58" rx="4"/><rect x="40" y="30" width="14" height="80" rx="4"/><rect x="60" y="48" width="14" height="62" rx="4"/><rect x="80" y="36" width="14" height="74" rx="4"/><rect x="100" y="56" width="14" height="54" rx="4"/><rect x="120" y="44" width="14" height="66" rx="4"/><rect x="140" y="20" width="14" height="90" rx="4"/><rect x="160" y="38" width="14" height="72" rx="4"/><rect x="180" y="50" width="14" height="60" rx="4"/><rect x="200" y="34" width="14" height="76" rx="4"/><rect x="220" y="46" width="14" height="64" rx="4"/><rect x="240" y="28" width="14" height="82" rx="4"/><rect x="260" y="60" width="14" height="50" rx="4"/>
-					</g>
-					<g fill="#ffd166" fill-opacity=".22"><rect x="280" y="44" width="14" height="66" rx="4"/><rect x="300" y="44" width="14" height="66" rx="4"/></g>
-				</svg>
-				<div class="push">
-					<div class="wli"><span class="ico" style="width:32px;height:32px;border-radius:11px;font-size:17px"><i class="i" data-i="monitor"></i></span><span class="grow wt" style="font-size:13.5px">Desk PC</span><span class="ws">164 W</span></div>
-					<div class="wli"><span class="ico" style="width:32px;height:32px;border-radius:11px;font-size:17px"><i class="i" data-i="fridge_outline"></i></span><span class="grow wt" style="font-size:13.5px">Fridge</span><span class="ws">58 W</span></div>
-					<div class="wli"><span class="ico" style="width:32px;height:32px;border-radius:11px;font-size:17px"><i class="i" data-i="printer_3d"></i></span><span class="grow wt" style="font-size:13.5px">Printer</span><span class="ws">41 W</span></div>
-				</div>
-			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Washer -->
-<div class="board wash">
-	<div class="board-head"><h3>Washer</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Minutes left as the hero; turns green when done.</span></div>
+	<div class="board-head"><h3>Power</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">Live watts, this month's cost against the forecast. Read only.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="padding:6px"><div class="wring" style="--p:62;width:66px;height:66px;--rbg:var(--surface)"><b style="font-size:15px;font-weight:760">42<span style="font-size:9px;opacity:.6">m</span></b></div></div>
+			<div class="wg x11 round center solid"><div><div class="hv" style="font-size:20px;letter-spacing:-.5px">412</div><div style="font-size:10px;font-weight:700">W</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid pill" style="padding:0 18px 0 10px"><div class="ico" style="border-radius:50%;width:56px;height:56px;font-size:28px"><i class="i" data-i="washing_machine"></i></div><div class="grow"><div class="wn s">0:42</div><div class="ws">Rinse</div></div></div>
+			<div class="wg x21" style="padding:12px"><div class="head"><i class="i" data-i="lightning_bolt"></i>Power</div><div class="fill"></div><div class="hv" style="font-size:22px;letter-spacing:-.6px">412<small>W</small></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1"><div class="rb"><i class="i" data-i="lightning_bolt"></i></div><div class="fill" style="min-width:0"><div class="hv" style="font-size:22px;letter-spacing:-.6px">412<small>W</small></div><div class="t2">41 € this month</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1"><div class="rb"><i class="i" data-i="lightning_bolt"></i></div><div class="fill" style="min-width:0"><div class="hv" style="font-size:22px;letter-spacing:-.6px">412<small>W</small></div><div class="t2">41 € this month</div></div><div style="text-align:right"><div class="t2">forecast</div><div class="t1">58 €</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="align-items:center;justify-content:center;padding:12px">
-				<div class="wring" style="--p:62;width:124px;height:124px;--rbg:var(--surface)"><div style="text-align:center"><i class="i" data-i="washing_machine" style="font-size:22px;color:var(--app)"></i><div class="wn s" style="margin-top:2px">0:42</div><div class="ws">Cotton 40°</div></div></div>
+			<div class="wg x22 ink">
+				<div class="head"><i class="i" data-i="lightning_bolt"></i>Power now</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:36px">412<small>W</small></div>
+				<div class="fill"></div>
+				<div class="t1" style="font-size:13px">41 € month</div>
+				<div class="bar8" style="margin-top:6px"><i style="width:70%"></i></div><div class="t2" style="margin-top:4px">forecast 58 €</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink"><div class="ico"><i class="i" data-i="washing_machine"></i></div><div class="grow"><div class="row"><span class="wt grow">Rinse</span><span class="wn s" style="font-size:20px">0:42</span></div><div class="row mt8" style="gap:4px"><span class="phase d"></span><span class="phase n"></span><span class="phase"></span><span class="phase"></span></div></div></div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="flex-direction:row;gap:16px;align-items:center;padding:16px 18px">
-				<div class="wring" style="--p:62;width:116px;height:116px;--rbg:color-mix(in oklab,var(--app) 14%,#15110f)"><div class="wn s">0:42</div></div>
-				<div class="grow">
-					<span class="wl"><i class="i" data-i="washing_machine"></i>Washer</span>
-					<div class="wt mt4" style="font-size:18px">Cotton 40°</div><div class="ws">Done at 21:38</div>
-					<div class="row mt12" style="gap:4px"><span class="phase d"></span><span class="phase n"></span><span class="phase"></span><span class="phase"></span></div>
-					<div class="row ws mt4" style="justify-content:space-between"><span>Wash</span><span>Rinse</span><span>Spin</span><span>Dry</span></div>
-				</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32">
+				<div class="head"><i class="i" data-i="lightning_bolt"></i>Power now</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:48px">412<small>W</small></div>
+				<div class="fill"></div>
+				<div class="t1" style="font-size:13px">41 € month</div>
+				<div class="bar8" style="margin-top:6px"><i style="width:70%"></i></div><div class="t2" style="margin-top:4px">forecast 58 €</div>
 			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52">
+				<div class="head"><i class="i" data-i="lightning_bolt"></i>Power now</div>
+				<div class="fill"></div>
+				<div class="row" style="align-items:flex-end"><div class="hv fill" style="font-size:52px">412<small>W</small></div><div style="text-align:right"><div class="t2">this month</div><div class="hv" style="font-size:26px;letter-spacing:-.6px">41 €</div></div></div>
+				<div class="fill"></div>
+				<div class="bar8"><i style="width:70%"></i></div><div class="t2" style="margin-top:4px">forecast 58 €</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="board">
+	<div class="board-head"><h3>Washer</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 2×2 · done · 3×2 · 1×1 · done</span><span class="note">Minutes left while it runs; green when it is done.</span></div>
+	<div class="canvas wall3">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 round center solid" style=""><div><div class="hv" style="font-size:20px">42</div><div style="font-size:10px;font-weight:700">min</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21" style="padding:12px"><div class="head"><i class="i" data-i="washing_machine"></i>Washer</div><div class="fill"></div><div class="hv" style="font-size:22px;letter-spacing:-.6px">42<small>min</small></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1"><div class="rb" style=""><i class="i" data-i="washing_machine"></i></div><div class="fill"><div class="t2">Washer</div><div class="t1">42 min left</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1"><div class="rb" style=""><i class="i" data-i="washing_machine"></i></div><div class="fill"><div class="t2">Washer</div><div class="t1">42 min left</div></div><div class="t2">Cotton 40°</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink"><div class="head"><i class="i" data-i="washing_machine"></i>Cotton 40°</div><div class="fill"></div><div class="hv" style="font-size:48px">42<small>min</small></div><div class="fill"></div><div class="t2">left</div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2 · done</span>
-			<div class="wg x22" style="background:var(--green);color:#0e2210;padding:16px"><i class="i" data-i="check_circle" style="font-size:34px"></i><div class="wn push" style="font-size:30px">Done</div><div class="ws">21:38 · unload</div></div>
+			<div class="wg x22"><div class="head"><i class="i" data-i="washing_machine"></i>Washer</div><div class="fill"></div><div class="hv" style="font-size:34px;color:var(--green)">Done</div><div class="fill"></div><div class="t2">Ready to empty</div></div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 ink"><div class="head"><i class="i" data-i="washing_machine"></i>Cotton 40°</div><div class="fill"></div><div class="hv" style="font-size:48px">42<small>min</small></div><div class="fill"></div><div class="t2">left</div></div>
+		</div>
+		<div class="slot"><span class="sz">1×1 · done</span>
+			<div class="wg x11 round center " style="background:var(--green);color:#0e2210"><i class="i" data-i="check" style="font-size:28px"></i></div>
 		</div>
 	</div>
 </div>
 
-<!-- All off + Vacuum -->
 <div class="board">
-	<div class="board-head"><h3>All off · Vacuum</h3><span class="sizes">1×1 · 2×1 · 2×2</span><span class="note">One action each. All off = lights only.</span></div>
-	<div class="canvas wall2">
+	<div class="board-head"><h3>All off · Vacuum</h3><span class="sizes">All off 1×1 · All off 2×1 · All off 3×1 · Vacuum 1×1 · Vacuum 2×1 · Vacuum 3×1</span><span class="note">One tap each. No plugs here: sockets switch only in the app.</span></div>
+	<div class="canvas">
 		<div class="slot"><span class="sz">All off 1×1</span>
-			<div class="wg x11 round" style="background:#f6eee8;color:#1d1915"><i class="i" data-i="lightbulb_off_outline" style="font-size:32px"></i></div>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0"><i class="i" data-i="lightbulb_off_outline" style="font-size:30px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">All off 2×1</span>
-			<div class="wg x21 pill" style="background:#f6eee8;color:#1d1915;padding:0 20px 0 10px"><div style="width:58px;height:58px;border-radius:50%;background:#1d1915;color:#f6eee8;display:grid;place-items:center;font-size:26px"><i class="i" data-i="lightbulb_off_outline"></i></div><div><div class="wt" style="font-size:16px">All off</div><div class="ws">4 lights on</div></div></div>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="lightbulb_off_outline"></i><b>All off</b></div>
 		</div>
-		<div class="slot vac"><span class="sz">Vacuum 1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><i class="i" data-i="robot_vacuum" style="font-size:32px"></i></div>
+		<div class="slot"><span class="sz">All off 3×1</span>
+			<div class="wg x31 r1"><div class="ck sh-cookie" style="width:48px;height:48px"><i class="i" data-i="lightbulb_off_outline"></i></div><div class="fill"><div class="t1">All off</div><div class="t2">lights</div></div></div>
 		</div>
-		<div class="slot vac"><span class="sz">Vacuum 2×1</span>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="robot_vacuum"></i></div><div class="grow"><div class="wt">Docked</div><div class="ws">98 % · 9:10</div></div><div class="act" style="width:38px;height:38px;border-radius:13px;font-size:20px"><i class="i" data-i="play"></i></div></div>
+		<div class="slot"><span class="sz">Vacuum 1×1</span>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0"><i class="i" data-i="robot_vacuum" style="font-size:30px"></i></div>
 		</div>
-		<div class="slot vac"><span class="sz">Vacuum 2×2</span>
-			<div class="wg x22 ink" style="padding:16px">
-				<div class="row"><i class="i" data-i="robot_vacuum" style="font-size:26px;color:var(--app)"></i><span class="grow"></span><span class="wl"><i class="i" data-i="battery_90"></i>98 %</span></div>
-				<div class="wt push" style="font-size:17px">Docked</div><div class="ws">Last run 9:10 · 42 m²</div>
-				<div class="mt8" style="height:40px;border-radius:14px;background:var(--app);color:var(--on-app);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14px"><i class="i" data-i="play"></i>Clean</div>
-			</div>
+		<div class="slot"><span class="sz">Vacuum 2×1</span>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="robot_vacuum"></i><b>Clean</b></div>
+		</div>
+		<div class="slot"><span class="sz">Vacuum 3×1</span>
+			<div class="wg x31 r1"><div class="ck sh-cookie" style="width:48px;height:48px"><i class="i" data-i="robot_vacuum"></i></div><div class="fill"><div class="t1">Cleaning</div><div class="t2">running</div></div></div>
 		</div>
 	</div>
 </div>
-
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a3a14,#120e08 70%)">
-		<div class="status" style="color:#fff"><span>20:31</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen home">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42 ink" style="padding:12px">
-				<div class="row"><span class="wl"><i class="i" data-i="movie_open_outline"></i>Film · since 20:14</span></div>
-				<div class="push" style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;height:88px">
-					<div class="sc on sh-squircle"><i class="i" data-i="movie_open_outline"></i>Film</div>
-					<div class="sc sh-squircle"><i class="i" data-i="weather_sunset"></i>Evening</div>
-					<div class="sc sh-squircle"><i class="i" data-i="weather_night"></i>Night</div>
-					<div class="sc sh-squircle"><i class="i" data-i="lightbulb_off_outline"></i>Off</div>
-				</div>
+			<div class="wg x51 r1" style="padding:10px"><div class="fill" style="padding-left:6px;min-width:0"><div class="head"><i class="i" data-i="lightbulb_group_outline"></i>Scenes</div><div class="t1" style="margin-top:3px">Movie</div></div><div class="fill" style="display:grid;place-items:center"><div class="sc on"><div class="ck sh-cookie" style="width:46px;height:46px"><i class="i" data-i="movie_open_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="weather_sunset"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="gamepad_variant_outline"></i></div></div></div><div class="fill" style="display:grid;place-items:center"><div class="sc"><div class="rb q" style="width:46px;height:46px"><i class="i" data-i="bed_outline"></i></div></div></div></div>
+			<div class="wg x22" style="background:linear-gradient(120deg,var(--l1),var(--l2));color:#1d1410;--k:var(--l1)">
+				<div class="row" style="gap:6px"><i class="i" data-i="led_strip_variant" style="font-size:18px"></i><span class="fill"></span><div class="sw"></div></div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:40px">70%</div><div class="t1" style="font-size:13px">Kitchen</div>
+				<div class="bar2" style="margin-top:10px"><i style="width:70%"></i></div>
 			</div>
-			<div class="wg x22 lit strip" style="padding:14px"><div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="led_strip_variant"></i>Desk</span></div><div class="wn push" style="font-size:44px">34<small>%</small></div><div class="wbar mt8" style="background:rgba(0,0,0,.25)"><i style="width:34%;background:#fff"></i></div></div>
-			<div class="wg x22 card wash" style="align-items:center;justify-content:center;padding:10px"><div class="wring" style="--p:62;width:112px;height:112px;--rbg:var(--surface)"><div style="text-align:center"><i class="i" data-i="washing_machine" style="font-size:20px;color:var(--app)"></i><div class="wn s">0:42</div></div></div></div>
-			<div class="wg x21 card"><div class="ico" style="width:36px;height:36px"><i class="i" data-i="lightning_bolt"></i></div><div class="grow"><div class="wn s" style="font-size:20px">312<small>W</small></div><div class="ws">€ 41.80</div></div></div>
-			<div class="wg x11 round" style="background:#f6eee8;color:#1d1915"><i class="i" data-i="lightbulb_off_outline" style="font-size:30px"></i></div>
-			<div class="wg x11 cookie sh-cookie vac" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><i class="i" data-i="robot_vacuum" style="font-size:30px"></i></div>
+			<div class="wg x32">
+				<div class="head"><i class="i" data-i="lightning_bolt"></i>Power now</div>
+				<div class="fill"></div>
+				<div class="hv" style="font-size:48px">412<small>W</small></div>
+				<div class="fill"></div>
+				<div class="t1" style="font-size:13px">41 € month</div>
+				<div class="bar8" style="margin-top:6px"><i style="width:70%"></i></div><div class="t2" style="margin-top:4px">forecast 58 €</div>
+			</div>
+			<div class="wg x31 r1"><div class="rb" style=""><i class="i" data-i="washing_machine"></i></div><div class="fill"><div class="t2">Washer</div><div class="t1">42 min left</div></div></div>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="lightbulb_off_outline"></i><b>All off</b></div>
 		</div>
 	</div></div></div>
 </div>
@@ -268,17 +275,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Scenes, Light, Power and Washer move from <code>SizeMode.Exact</code> with one layout to <code>SizeMode.Responsive</code> with the sizes above.</li>
-			<li><span class="tag p1">now</span>All off and Vacuum stay single actions; 2×1 adds the state line, 2×2 the battery and last run.</li>
+			<li>One UI 5×6: a cell 54 × 73 dp. 1×1 one action or number · 2×1/3×1 a button and two lines · 5×1 a bar · 2×2/3×2 label, hero, context · 5×2 hero with context beside it.</li>
+			<li>Drawn at the real size (Glance <code>SizeMode.Exact</code>), so corners stay round and the content fills the height.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Light widget draws the strip's real colours (the existing <code>fill()</code> bitmap) across the whole widget, brightness as fill.</li>
-			<li><span class="tag p1">now</span>Washer turns green when done, with the finish time instead of a ring.</li>
-			<li><span class="tag p2">next</span>4×2 light: colour presets as tap targets (new callback), 4×4 power: top consumers – read only.</li>
-		</ul></div>
-		<div class="box"><h4><i class="i" data-i="shield_check_outline"></i>Rules</h4><ul>
-			<li>No widget switches a plug; sockets show up only as watts in the power widget.</li>
-			<li>Only WLED/OpenRGB strips, no Home Assistant lamps.</li>
+			<li>The light widget is lit in the strip's own colours with dark text; off it is a plain card with “Off”.</li>
+			<li>Scenes: the active one is the cookie, the others squircles.</li>
 		</ul></div>
 	</div>
 </section>

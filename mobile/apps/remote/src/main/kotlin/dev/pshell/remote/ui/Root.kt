@@ -92,6 +92,20 @@ class Nav {
 		this.tab = tab
 		pages.clear()
 	}
+
+	/** What a widget (or a link) asked for: `MainActivity.EXTRA_OPEN`; false for something unknown. */
+	fun open(what: String?): Boolean {
+		when (what) {
+			"pc" -> go(Tab.Pc)
+			"touchpad" -> { typing = false; go(Tab.Touchpad) }
+			"keyboard" -> { typing = true; go(Tab.Touchpad) }
+			"media" -> go(Tab.Media)
+			"commands" -> go(Tab.Commands)
+			"stream" -> { go(Tab.Pc); streaming = true }
+			else -> return false
+		}
+		return true
+	}
 }
 
 @Composable

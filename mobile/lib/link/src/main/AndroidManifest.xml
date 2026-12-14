@@ -8,6 +8,17 @@
 		android:protectionLevel="signature" />
 	<uses-permission android:name="dev.pshell.permission.CORE" />
 
+	<application>
+		<!-- netcore wakes the app when the colours or the widget opacity changed, so its
+		     widgets are drawn again even when it was not running (LookReceiver) -->
+		<receiver
+			android:name="dev.pshell.lib.link.LookReceiver"
+			android:exported="true"
+			android:permission="dev.pshell.permission.CORE">
+			<intent-filter><action android:name="dev.pshell.action.LOOK" /></intent-filter>
+		</receiver>
+	</application>
+
 	<queries>
 		<package android:name="dev.pshell.core" />
 	</queries>

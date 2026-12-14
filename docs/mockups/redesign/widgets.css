@@ -1,20 +1,31 @@
-/* pshell mobile – widget kit (2026-12-14), on top of kit.css
- * Home screen cells: 80 px, gap 14 px (4 columns on the phone).
- * Every widget is drawn at each size it supports, and each size has its
- * own layout: 1×1 one glance, 2×1 a line, 2×2 one hero value, 4×1 a strip,
- * 4×2 hero + context, 4×4 a small app. */
+/* pshell mobile – widget kit (2026-12-14, v2), on top of kit.css
+ * Home screen: One UI 5×6 measured on the user's phone (1080 px, density
+ * 2.625) – a cell is 67 × 83 dp, 9 dp apart across and 18 dp down. Wide widgets take all 5 columns.
+ * Every widget is drawn at each size it supports, each size its own layout,
+ * and it fills its whole height (top band · hero · bottom band).
+ * Surfaces are opaque: no see-through glass over photo wallpapers. */
 
-:root { --cell: 80px; --gap: 14px; }
-.x11 { width: var(--cell); height: var(--cell); }
-.x21 { width: calc(var(--cell) * 2 + var(--gap)); height: var(--cell); }
-.x22 { width: calc(var(--cell) * 2 + var(--gap)); height: calc(var(--cell) * 2 + var(--gap)); }
-.x31 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: var(--cell); }
-.x32 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--cell) * 2 + var(--gap)); }
-.x41 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: var(--cell); }
-.x42 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 2 + var(--gap)); }
-.x43 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 3 + var(--gap) * 2); }
-.x44 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 4 + var(--gap) * 3); }
-.x12 { width: var(--cell); height: calc(var(--cell) * 2 + var(--gap)); }
+:root { --cell: 67px; --row: 83px; --gap: 9px; --rgap: 18px; }
+.x11 { width: calc(var(--cell) * 1 + var(--gap) * 0); height: calc(var(--row) * 1 + var(--rgap) * 0); }
+.x12 { width: calc(var(--cell) * 1 + var(--gap) * 0); height: calc(var(--row) * 2 + var(--rgap) * 1); }
+.x13 { width: calc(var(--cell) * 1 + var(--gap) * 0); height: calc(var(--row) * 3 + var(--rgap) * 2); }
+.x14 { width: calc(var(--cell) * 1 + var(--gap) * 0); height: calc(var(--row) * 4 + var(--rgap) * 3); }
+.x21 { width: calc(var(--cell) * 2 + var(--gap) * 1); height: calc(var(--row) * 1 + var(--rgap) * 0); }
+.x22 { width: calc(var(--cell) * 2 + var(--gap) * 1); height: calc(var(--row) * 2 + var(--rgap) * 1); }
+.x23 { width: calc(var(--cell) * 2 + var(--gap) * 1); height: calc(var(--row) * 3 + var(--rgap) * 2); }
+.x24 { width: calc(var(--cell) * 2 + var(--gap) * 1); height: calc(var(--row) * 4 + var(--rgap) * 3); }
+.x31 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--row) * 1 + var(--rgap) * 0); }
+.x32 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--row) * 2 + var(--rgap) * 1); }
+.x33 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--row) * 3 + var(--rgap) * 2); }
+.x34 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--row) * 4 + var(--rgap) * 3); }
+.x41 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--row) * 1 + var(--rgap) * 0); }
+.x42 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--row) * 2 + var(--rgap) * 1); }
+.x43 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--row) * 3 + var(--rgap) * 2); }
+.x44 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--row) * 4 + var(--rgap) * 3); }
+.x51 { width: calc(var(--cell) * 5 + var(--gap) * 4); height: calc(var(--row) * 1 + var(--rgap) * 0); }
+.x52 { width: calc(var(--cell) * 5 + var(--gap) * 4); height: calc(var(--row) * 2 + var(--rgap) * 1); }
+.x53 { width: calc(var(--cell) * 5 + var(--gap) * 4); height: calc(var(--row) * 3 + var(--rgap) * 2); }
+.x54 { width: calc(var(--cell) * 5 + var(--gap) * 4); height: calc(var(--row) * 4 + var(--rgap) * 3); }
 
 /* ---------- boards on the page ---------- */
 .boards { display: grid; gap: 22px; }
@@ -35,11 +46,10 @@
 [data-palette="paper"] .slot > .sz { color: rgba(40,30,20,.5); }
 
 /* ---------- the widget ---------- */
-.wg { position: relative; overflow: hidden; border-radius: 28px; padding: 14px; color: var(--fg); flex: none;
-	background: var(--glass); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
-	box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; }
-.wg.x11 { border-radius: 26px; padding: 10px; align-items: center; justify-content: center; }
-.wg.x21, .wg.x31, .wg.x41 { flex-direction: row; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; }
+.wg { position: relative; overflow: hidden; border-radius: 26px; padding: 14px; color: var(--fg); flex: none;
+	background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+.wg.x11 { border-radius: 22px; padding: 10px; align-items: center; justify-content: center; }
+.wg.x21, .wg.x31, .wg.x41, .wg.x51 { flex-direction: row; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; }
 /* surfaces */
 .wg.solid { background: var(--app); color: var(--on-app); box-shadow: 0 10px 26px color-mix(in oklab, var(--app) 30%, transparent); }
 .wg.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 34%, #15110f), #120e0c); color: #f6eee8; }
@@ -78,11 +88,12 @@
 .wg .wli + .wli { border-top: 1px solid color-mix(in oklab, currentColor 9%, transparent); }
 
 /* full home screen phone at the end (smaller cells inside the phone frame) */
-.phone { --cell: 72px; }
 .homes { display: flex; flex-wrap: wrap; gap: 30px; margin-top: 30px; }
-.homegrid { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: var(--gap); padding: 16px 12px; justify-content: center; }
+.homegrid { display: grid; grid-template-columns: repeat(5, var(--cell)); grid-auto-rows: var(--row); gap: var(--rgap) var(--gap); padding: 16px 12px; justify-content: center; }
 .homegrid .wg.x11 { grid-column: span 1; } .homegrid .wg.x21 { grid-column: span 2; } .homegrid .wg.x22 { grid-column: span 2; grid-row: span 2; }
+.homegrid .wg.x31 { grid-column: span 3; } .homegrid .wg.x32 { grid-column: span 3; grid-row: span 2; }
 .homegrid .wg.x41 { grid-column: span 4; } .homegrid .wg.x42 { grid-column: span 4; grid-row: span 2; } .homegrid .wg.x44 { grid-column: span 4; grid-row: span 4; }
+.homegrid .wg.x51 { grid-column: span 5; } .homegrid .wg.x52 { grid-column: span 5; grid-row: span 2; } .homegrid .wg.x53 { grid-column: span 5; grid-row: span 3; } .homegrid .wg.x54 { grid-column: span 5; grid-row: span 4; }
 .homegrid .wg.x12 { grid-row: span 2; }
 .homegrid .appicon { display: grid; justify-items: center; gap: 6px; font-size: 11px; color: rgba(255,255,255,.8); }
 .homegrid .appicon b { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 28px; font-weight: 400; background: var(--surface-2); color: var(--fg); }

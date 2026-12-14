@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One UI home – recommended widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+/* the user's phone: 1080 × 2340 px at 2.625 = 411 × 891 dp */
+.phone { width: 429px; height: 909px; }
+
+.oneui { background: radial-gradient(120% 60% at 15% 0%, #4a3428 0%, #1d1512 45%, #0d0a09 100%); }
+.oneui.p2 { background: radial-gradient(120% 60% at 85% 0%, #263446 0%, #141a22 45%, #0a0c0f 100%); }
+[data-palette="paper"] .oneui { background: radial-gradient(120% 60% at 15% 0%, #f3ddcb 0%, #e9ddd2 50%, #ddd2c7 100%); }
+[data-palette="paper"] .oneui.p2 { background: radial-gradient(120% 60% at 85% 0%, #d6e2f0 0%, #e2e2e6 50%, #d6d4d6 100%); }
+.oneui .status { color: #fff; }
+[data-palette="paper"] .oneui .status { color: #1d1915; }
+.hg { display: grid; grid-template-columns: repeat(5, var(--cell)); grid-auto-rows: var(--row); gap: var(--rgap) var(--gap); padding: 10px 12px 0; justify-content: center; }
+.hg .wg.x11 { grid-column: span 1; }
+.hg .wg.x21 { grid-column: span 2; }
+.hg .wg.x22 { grid-column: span 2; grid-row: span 2; }
+.hg .wg.x41 { grid-column: span 4; }
+.hg .wg.x42 { grid-column: span 4; grid-row: span 2; }
+.hg .wf { border: 0; background: transparent; display: block; overflow: hidden; width: 100%; height: 100%; }
+.hg .wf.x11 { grid-column: span 1; }
+.hg .wf.x21 { grid-column: span 2; }
+.hg .wf.x22 { grid-column: span 2; grid-row: span 2; }
+.hg .wf.x41 { grid-column: span 4; }
+.hg .wf.x42 { grid-column: span 4; grid-row: span 2; }
+/* One UI: softer, slightly larger corners, no outline on solid widgets */
+.oneui .wg { border-radius: 26px; }
+.oneui .wg.x11 { border-radius: 24px; }
+.dots { position: absolute; left: 0; right: 0; bottom: 118px; display: flex; justify-content: center; gap: 7px; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.35); }
+.dots i.on { width: 18px; background: #fff; }
+[data-palette="paper"] .dots i { background: rgba(30,20,10,.25); }
+[data-palette="paper"] .dots i.on { background: #1d1915; }
+.dk { position: absolute; left: 14px; right: 14px; bottom: 26px; height: 84px; border-radius: 30px; background: rgba(255,255,255,.1); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); display: flex; justify-content: space-around; align-items: center; padding: 0 6px; }
+[data-palette="paper"] .dk { background: rgba(255,255,255,.55); }
+.dk > span, .dk > b { width: 58px; height: 58px; position: relative; }
+.dk > b { border-radius: 36%; display: grid; place-items: center; font-size: 28px; font-weight: 400; color: #fff; }
+.badge { position: absolute; right: -3px; top: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff5a4f; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; z-index: 2; }
+/* bits inside widgets */
+.cv { border-radius: 16px; background: linear-gradient(135deg, var(--c1), var(--c2)); position: relative; overflow: hidden; flex: none; }
+.cv::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.3), transparent 45%); }
+.a1 { --c1: #e0764a; --c2: #3b1408; } .a2 { --c1: #4a6fd0; --c2: #10183a; }
+.pp { width: 44px; height: 44px; border-radius: 15px; background: #fff4ee; color: #2a120a; display: grid; place-items: center; font-size: 24px; flex: none; }
+.ev { display: flex; gap: 9px; align-items: stretch; }
+.ev + .ev { margin-top: 7px; }
+.ev .bar { width: 4px; border-radius: 2px; flex: none; height: auto; }
+.ev .t { font-size: 13px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev .s { font-size: 11.5px; opacity: .65; }
+.nowline { height: 2px; border-radius: 1px; background: var(--red); position: relative; margin: 5px 0 6px; }
+.nowline::before { content: ""; position: absolute; left: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.scene { display: grid; place-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+.scene b { width: 46px; height: 46px; display: grid; place-items: center; font-weight: 400; font-size: 22px; }
+.pc { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 4px; }
+.pc + .pc { border-left: 1px solid color-mix(in oklab, currentColor 12%, transparent); padding-left: 12px; }
+.why { margin-top: 44px; max-width: 1180px; }
+.why h2 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin-bottom: 14px; }
+.why .cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.why .box { background: var(--surface); border-radius: 22px; padding: 18px 20px; box-shadow: inset 0 1px 0 var(--hi); }
+.why .box h4 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.why ul { list-style: none; display: grid; gap: 8px; }
+.why li { font-size: 13.5px; line-height: 1.45; }
+.why li b { font-weight: 650; }
+.why li span { color: var(--muted); }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="cellphone"></i></div>
+	<div><h1>One UI home</h1><div class="sub">All widgets of the pshell apps · page 1 the most used, then one page per area</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+<div><div class="cap"><b>1 · Home</b> · most used</div>
+<div class="phone"><div class="screen oneui">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="calendar-widgets.html#w=Today|5×2" title="Today"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="words-widgets.html#w=Translate|5×1" title="Translate"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="smarthome-widgets.html#w=Light strip|2×2" title="Light strip"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="health-widgets.html#w=Today|3×2" title="Today"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="calendar-widgets.html#w=Reminder|2×1" title="Reminder"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="calendar-widgets.html#w=Weather|3×1" title="Weather"></iframe>
+	</div>
+	<div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>2 · PC</b> · netcore · Remote · System</div>
+<div class="phone"><div class="screen oneui p2">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="netcore-widgets.html#w=PCs|5×1" title="PCs"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="remote-widgets.html#w=Media|3×2" title="Media"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="remote-widgets.html#w=Trackpad|2×2" title="Trackpad"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="system-widgets.html#w=PC load|3×2" title="PC load"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="system-widgets.html#w=Updates|2×2" title="Updates"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="netcore-widgets.html#w=Clipboard to PC|1×1" title="Clipboard to PC"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="netcore-widgets.html#w=Send to PC|1×1" title="Send to PC"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="netcore-widgets.html#w=netcore|1×1" title="netcore"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="remote-widgets.html#w=PC|1×1" title="PC"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="remote-widgets.html#w=Quick keys|1×1" title="Quick keys"></iframe>
+	</div>
+	<div class="dots"><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>3 · Day</b> · Calendar · Messages</div>
+<div class="phone"><div class="screen oneui">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="calendar-widgets.html#w=Month|3×2" title="Month"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="calendar-widgets.html#w=Meeting|2×2" title="Meeting"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="messages-widgets.html#w=Recent|5×2" title="Recent"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="calendar-widgets.html#w=Parcels|5×1" title="Parcels"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="calendar-widgets.html#w=Quick add|2×1" title="Quick add"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="messages-widgets.html#w=Unread|3×1" title="Unread"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>4 · Work</b> · Work · Chat · Words</div>
+<div class="phone"><div class="screen oneui p2">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="work-widgets.html#w=Timer|3×2" title="Timer"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="work-widgets.html#w=Agents|2×2" title="Agents"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="work-widgets.html#w=Todos|5×2" title="Todos"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="chat-widgets.html#w=Ask|5×1" title="Ask"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="words-widgets.html#w=Dictionary|3×1" title="Dictionary"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="work-widgets.html#w=Water|1×1" title="Water"></iframe>
+		<iframe class="wf" style="grid-column: span 1; grid-row: span 1" data-src="work-widgets.html#w=Eye break|1×1" title="Eye break"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>5 · Music</b> · Music · Rhymes</div>
+<div class="phone"><div class="screen oneui">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="music-widgets.html#w=Player|5×2" title="Player"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="music-widgets.html#w=Lyrics line|3×1" title="Lyrics line"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="music-widgets.html#w=Recognize|2×1" title="Recognize"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="rhymes-widgets.html#w=Today|3×2" title="Today"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="rhymes-widgets.html#w=Quick idea|2×2" title="Quick idea"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="rhymes-widgets.html#w=Last song|5×1" title="Last song"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>6 · Watch & play</b> · Streams · Games</div>
+<div class="phone"><div class="screen oneui p2">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="streams-widgets.html#w=Next episode|5×2" title="Next episode"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="streams-widgets.html#w=This week|3×2" title="This week"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="games-widgets.html#w=Continue|2×2" title="Continue"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="games-widgets.html#w=Free now|3×1" title="Free now"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="games-widgets.html#w=On sale|2×1" title="On sale"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="streams-widgets.html#w=Live|3×1" title="Live"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="games-widgets.html#w=This week|2×1" title="This week"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>7 · Body & mind</b> · Health · Mind</div>
+<div class="phone"><div class="screen oneui">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="health-widgets.html#w=Workout|5×2" title="Workout"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="health-widgets.html#w=Headache|3×2" title="Headache"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="health-widgets.html#w=Water|2×2" title="Water"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="mind-widgets.html#w=Check-in|5×1" title="Check-in"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>8 · Home & money</b> · Smart Home · Expenses</div>
+<div class="phone"><div class="screen oneui p2">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 2" data-src="smarthome-widgets.html#w=Scenes|5×2" title="Scenes"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="smarthome-widgets.html#w=Power|3×2" title="Power"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="smarthome-widgets.html#w=Washer|2×2" title="Washer"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="smarthome-widgets.html#w=All off · Vacuum|All off 2×1" title="All off · Vacuum"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="smarthome-widgets.html#w=All off · Vacuum|Vacuum 3×1" title="All off · Vacuum"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="expenses-widgets.html#w=This month|3×1" title="This month"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="expenses-widgets.html#w=Next due|2×1" title="Next due"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+<div><div class="cap"><b>9 · Files</b> · NAS · Files</div>
+<div class="phone"><div class="screen oneui">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="hg">
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="nas-widgets.html#w=A year ago|3×2" title="A year ago"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="nas-widgets.html#w=Storage|2×2" title="Storage"></iframe>
+		<iframe class="wf" style="grid-column: span 5; grid-row: span 1" data-src="nas-widgets.html#w=Recent|5×1" title="Recent"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 2" data-src="files-widgets.html#w=Downloads|3×2" title="Downloads"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 2" data-src="files-widgets.html#w=Shelf|2×2" title="Shelf"></iframe>
+		<iframe class="wf" style="grid-column: span 3; grid-row: span 1" data-src="files-widgets.html#w=Transfers|3×1" title="Transfers"></iframe>
+		<iframe class="wf" style="grid-column: span 2; grid-row: span 1" data-src="nas-widgets.html#w=Upload|2×1" title="Upload"></iframe>
+	</div>
+	<div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div>
+	<div class="dk">
+		<b style="background:#3a9a5b"><i class="i" data-i="phone"></i></b>
+		<span><span class="badge">3</span><span data-app="messages" style="display:block;width:58px;height:58px"></span></span>
+		<span data-app="netcore"></span>
+		<b style="background:#5a5f6a"><i class="i" data-i="camera"></i></b>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="why">
+	<h2>Pages</h2>
+	<div class="cols">
+		<div class="box" style="grid-column:1/-1"><h4>One page per area, page 1 the most used</h4><ul>
+			<li><b>1 · Home</b> <span>– Today 5×2, Translate 5×1, Light strip 2×2, Today 3×2, Reminder 2×1, Weather 3×1</span></li>
+			<li><b>2 · PC</b> <span>– PCs 5×1, Media 3×2, Trackpad 2×2, PC load 3×2, Updates 2×2, Clipboard to PC 1×1, Send to PC 1×1, netcore 1×1, PC 1×1, Quick keys 1×1</span></li>
+			<li><b>3 · Day</b> <span>– Month 3×2, Meeting 2×2, Recent 5×2, Parcels 5×1, Quick add 2×1, Unread 3×1</span></li>
+			<li><b>4 · Work</b> <span>– Timer 3×2, Agents 2×2, Todos 5×2, Ask 5×1, Dictionary 3×1, Water 1×1, Eye break 1×1</span></li>
+			<li><b>5 · Music</b> <span>– Player 5×2, Lyrics line 3×1, Recognize 2×1, Today 3×2, Quick idea 2×2, Last song 5×1</span></li>
+			<li><b>6 · Watch & play</b> <span>– Next episode 5×2, This week 3×2, Continue 2×2, Free now 3×1, On sale 2×1, Live 3×1, This week 2×1</span></li>
+			<li><b>7 · Body & mind</b> <span>– Workout 5×2, Headache 3×2, Water 2×2, Check-in 5×1</span></li>
+			<li><b>8 · Home & money</b> <span>– Scenes 5×2, Power 3×2, Washer 2×2, All 2×1, Vacuum 3×1, This month 3×1, Next due 2×1</span></li>
+			<li><b>9 · Files</b> <span>– A year ago 3×2, Storage 2×2, Recent 5×1, Downloads 3×2, Shelf 2×2, Transfers 3×1, Upload 2×1</span></li>
+			<li><span>Widgets on page 1 are not repeated in their area. Every widget is loaded from its app's widget page at the size it is designed for.</span></li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+// Firefox restores an iframe's last address by its position when the page is reloaded; set every
+// frame's address here, so a frame never shows what an older version of this page had there
+for (const f of document.querySelectorAll("iframe.wf")) f.contentWindow.location.replace(new URL(f.dataset.src, location.href).href);
+
+for (const b of document.querySelectorAll(".page-top .seg button")) b.addEventListener("click", () => { for (const f of document.querySelectorAll("iframe.wf")) f.contentWindow.location.reload(); });
+</script>
+</body>
+</html>

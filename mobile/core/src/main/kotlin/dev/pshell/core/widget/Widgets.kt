@@ -25,6 +25,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -147,22 +148,20 @@ private fun stateText(pc: Pc) = when {
 
 private fun powerAction(pc: Pc) = actionRunCallback<PcAction>(actionParametersOf(PcAction.id to pc.id, PcAction.action to if (pc.online) "lock" else "wake"))
 
-/** wake (asleep) or lock (awake) as a square key */
+/** wake (asleep) or lock (awake) as a key */
 @Composable
-private fun PowerKey(colors: WColors, pc: Pc, size: Dp) {
+private fun PowerKey(colors: WColors, pc: Pc, size: Dp = 44.dp) {
 	if (!pc.steer) return
-	val context = LocalContext.current
-	val color = if (pc.online) colors.accent else colors.green
-	Box(GlanceModifier.size(size).clickable(powerAction(pc)), contentAlignment = Alignment.Center) {
-		Image(ImageProvider(Pics.shape(context, WShape.Rounded, size, if (pc.online) color else color.copy(alpha = 0.18f))), null, GlanceModifier.size(size))
-		WGlyph(if (pc.online) "lock_outline" else "power", size * 0.5f, if (pc.online) colors.onAccent else color)
-	}
+	if (pc.online) Key("lock_outline", colors.accent, colors.onAccent, powerAction(pc), size)
+	else Key("power", colors.green.copy(alpha = 0.2f), colors.green, powerAction(pc), size)
 }
 
+private fun pcIcon(pc: Pc?) = if (pc?.kind == "laptop") "laptop" else "monitor"
+
 // ── PCs ─────────────────────────────────────────────────────────────────────
-/** The first PC's key (1×1), its name and key (2×1), its state large (2×2), two in a row (4×1), a list (4×2). */
+/** docs/mockups/redesign/netcore-widgets.html › PCs: 1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 */
 class PcsWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -174,65 +173,82 @@ class PcsWidget : GlanceAppWidget() {
 }
 
 @Composable
+private fun PcRow(colors: WColors, pc: Pc, look: WLook) {
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		Tile(pcIcon(pc), if (pc.online) colors.accent else colors.faint, 34.dp)
+		HGap(10.dp)
+		Column(GlanceModifier.defaultWeight()) {
+			WText(pc.name, colors.content(look), 14.5f, bold = true)
+			WText(stateText(pc), if (pc.online || pc.waking) stateColor(colors, pc) else colors.secondary(look), 12f, bold = pc.online)
+		}
+		PowerKey(colors, pc, 36.dp)
+	}
+}
+
+@Composable
 private fun PcsContent(colors: WColors, pcs: List<Pc>, open: androidx.glance.action.Action) {
 	val first = pcs.firstOrNull { it.online } ?: pcs.firstOrNull()
+	val others = pcs.size - 1
+	if (first == null) {
+		Line(colors, WLook.Card, open, "No PCs", lead = { Tile("devices", colors.faint) })
+		return
+	}
+	val stateSub = stateText(first)
+	val subColor = if (first.online || first.waking) stateColor(colors, first) else null
 	when (WSize.current) {
-		WSize.S11 -> WSurface(colors, if (first?.online == true) WLook.Tone else WLook.Card, WShape.Round, onClick = first?.takeIf { it.steer }?.let(::powerAction) ?: open, padding = 8.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-				WGlyph(if (first?.online == true) "lock_outline" else "power", 28.dp, if (first?.online == true) colors.accent else colors.green)
-			}
+		WSize.S11, WSize.S12 -> Single(if (first.online) colors.accent else colors.green.copy(alpha = 0.22f).compositeOverSurface(colors), WShape.Round, first.takeIf { it.steer }?.let(::powerAction) ?: open) {
+			WGlyph(if (first.online) "lock_outline" else "power", 26.dp, if (first.online) colors.onAccent else colors.green)
 		}
-		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = open, padding = 10.dp) {
+		WSize.S21 -> Line(colors, WLook.Card, open, first.name, stateSub, subColor, end = { PowerKey(colors, first, 36.dp) })
+		WSize.S31 -> Line(colors, WLook.Card, open, first.name, stateSub, subColor, lead = { Tile(pcIcon(first), if (first.online) colors.accent else colors.faint) }, end = { PowerKey(colors, first) })
+		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 10.dp) {
 			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				Spacer(GlanceModifier.width(8.dp))
-				Column(GlanceModifier.defaultWeight()) {
-					WText(first?.name ?: "PCs", colors.fg, 14f, bold = true)
-					if (first != null) WText(stateText(first), stateColor(colors, first), 12f)
-				}
-				if (first != null) PowerKey(colors, first, 40.dp)
-			}
-		}
-		WSize.S22 -> WSurface(colors, if (first?.online == true) WLook.Tone else WLook.Card, onClick = open, padding = 14.dp) {
-			WLabel(first?.name ?: "PCs", colors.muted, if (first?.kind == "laptop") "laptop" else "monitor")
-			Spacer(GlanceModifier.defaultWeight())
-			if (first != null) {
-				WText(stateText(first), stateColor(colors, first).takeIf { first.online } ?: colors.fg, 20f, bold = true)
-				if (pcs.size > 1) WText("${pcs.size - 1} more", colors.muted, 12f)
-				Spacer(GlanceModifier.height(8.dp))
-				PowerKey(colors, first, 42.dp)
-			} else WText("No PCs", colors.muted, 13f)
-		}
-		else -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
-			val shown = if (WSize.current == WSize.S41) pcs.take(2) else pcs.take(4)
-			if (WSize.current == WSize.S41) Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				for ((index, pc) in shown.withIndex()) {
-					if (index > 0) Spacer(GlanceModifier.width(10.dp))
+				for ((index, pc) in pcs.take(2).withIndex()) {
+					if (index > 0) HGap(12.dp)
 					Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-						Column(GlanceModifier.defaultWeight()) {
-							WText(pc.name, colors.fg, 13.5f, bold = true)
-							WText(stateText(pc), stateColor(colors, pc), 11.5f)
-						}
-						PowerKey(colors, pc, 34.dp)
-					}
-				}
-			} else {
-				WLabel("PCs", colors.muted, "devices")
-				for (pc in shown) {
-					Spacer(GlanceModifier.height(6.dp))
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph(if (pc.kind == "laptop") "laptop" else "monitor", 20.dp, if (pc.online) colors.accent else colors.faint)
-						Spacer(GlanceModifier.width(10.dp))
+						Tile(pcIcon(pc), if (pc.online) colors.accent else colors.faint, 34.dp)
+						HGap(8.dp)
 						Column(GlanceModifier.defaultWeight()) {
 							WText(pc.name, colors.fg, 14f, bold = true)
-							WText(stateText(pc), stateColor(colors, pc), 11.5f)
+							WText(stateText(pc), if (pc.online) colors.green else colors.muted, 11.5f, bold = pc.online)
 						}
-						PowerKey(colors, pc, 34.dp)
+						PowerKey(colors, pc, 36.dp)
 					}
 				}
 			}
+		}
+		WSize.S22, WSize.S32 -> {
+			val look = if (first.online) WLook.Tone else WLook.Card
+			val wide = WSize.current == WSize.S32
+			WSurface(colors, look, WShape.Rounded, null, open, 14.dp) {
+				Head(pcIcon(first), first.name, colors.secondary(look))
+				Fill()
+				Hero(stateSub, if (wide) 32f else 24f, if (first.online) colors.green else colors.content(look))
+				Fill()
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					if (wide && first.steer) {
+						if (first.online) WideKey("lock_outline", "Lock", colors.accent, colors.onAccent, powerAction(first))
+						else WideKey("power", "Wake", colors.green, colors.palette.bg, powerAction(first))
+					} else PowerKey(colors, first)
+					Spacer(GlanceModifier.defaultWeight())
+					if (others > 0) WText(if (wide) pcs.filter { it != first }.joinToString(" · ") { "${it.name} ${stateText(it).lowercase()}" } else "+$others", colors.secondary(look), 12f)
+				}
+			}
+		}
+		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+			Head("devices", "PCs", colors.muted) { WText("${pcs.count { it.online }} of ${pcs.size} awake", colors.muted, 12f) }
+			Fill()
+			val shown = if (WSize.current == WSize.S42) pcs.take(2) else pcs.take(4)
+			for ((index, pc) in shown.withIndex()) {
+				if (index > 0) Gap(8.dp)
+				PcRow(colors, pc, WLook.Card)
+			}
+			Fill()
 		}
 	}
 }
+
+private fun androidx.compose.ui.graphics.Color.compositeOverSurface(colors: WColors) = this.compositeOver(colors.palette.surface)
 
 class PcAction : ActionCallback {
 	override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -257,9 +273,9 @@ class PcsWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 // ── netcore (the server) ────────────────────────────────────────────────────
-/** Memory as a ring (1×1), a line (2×1), the temperature large (2×2), three numbers (4×1), three bars (4×2). */
+/** docs/mockups/redesign/netcore-widgets.html › netcore: the temperature leads, RAM and SSD beside it */
 class NetcoreWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -280,67 +296,68 @@ private fun NetcoreContent(colors: WColors, numbers: Triple<Float?, Double?, Flo
 	val tempText = temp?.let { "${it.roundToInt()}°" } ?: "–"
 	val diskText = disk?.let { "${(it * 100).roundToInt()}%" } ?: "–"
 	val tempColor = if (hot) colors.amber else null
-	@Composable
-	fun Value(value: String, label: String, color: Color?, look: WLook, modifier: GlanceModifier) {
-		Column(modifier) {
-			WNumber(value, 20f, color ?: colors.content(look))
-			WText(label, colors.secondary(look), 11f)
-		}
-	}
+	val diskColor = if (full) colors.amber else null
 	@Composable
 	fun BarRow(label: String, value: String, fill: Float, color: Color) {
 		Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-			WText(label, colors.muted, 11.5f, modifier = GlanceModifier.width(40.dp))
-			Image(ImageProvider(Pics.bar(context, fill, 150.dp, 7.dp, color, colors.track)), null, GlanceModifier.defaultWeight().height(7.dp))
-			WText(value, colors.fg, 12.5f, bold = true, modifier = GlanceModifier.width(46.dp))
+			WText(label, colors.muted, 12f, modifier = GlanceModifier.width(44.dp))
+			Bar(fill, color, colors.track, 200.dp, 6.dp, GlanceModifier.defaultWeight())
+			WText(value, colors.fg, 13.5f, bold = true, modifier = GlanceModifier.width(48.dp).padding(start = 8.dp))
 		}
 	}
 	when (WSize.current) {
-		WSize.S11 -> WSurface(colors, WLook.Ink, WShape.Round, onClick = open, padding = 8.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-				Image(ImageProvider(Pics.ring(context, listOf((mem ?: 0f) to colors.accent), 56.dp, 6.dp, colors.track)), null, GlanceModifier.size(56.dp))
-				WNumber(mem?.let { "${(it * 100).roundToInt()}" } ?: "–", 15f, colors.content(WLook.Ink))
+		WSize.S11, WSize.S12 -> Single(colors.palette.surface, WShape.Round, open) {
+			Image(ImageProvider(Pics.ring(context, listOf((mem ?: 0f) to colors.accent), 46.dp, 5.dp, colors.track)), null, GlanceModifier.size(46.dp))
+			WNumber(mem?.let { "${(it * 100).roundToInt()}" } ?: "–", 14f, colors.fg)
+		}
+		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 12.dp) {
+			Head("server_network", "netcore", colors.muted)
+			Fill()
+			Hero(tempText, 26f, tempColor ?: colors.fg, 12.dp)
+		}
+		WSize.S31 -> Line(colors, WLook.Card, open, "$tempText · $memText", "RAM $memText · SSD $diskText", lead = { Tile("server_network", colors.accent) })
+		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 10.dp) {
+			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+				Tile("server_network", colors.accent)
+				HGap(14.dp)
+				Value(tempText, "Temp", tempColor ?: colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
+				Value(memText, "RAM", colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
+				Value(diskText, "SSD", diskColor ?: colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 			}
 		}
-		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = open, padding = 10.dp) {
-			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				Spacer(GlanceModifier.width(8.dp))
-				WGlyph("server_network", 22.dp, colors.accent)
-				Spacer(GlanceModifier.width(10.dp))
-				Column(GlanceModifier.defaultWeight()) {
-					WText("$memText · $tempText", tempColor ?: colors.fg, 14f, bold = true)
-					WText("netcore", colors.muted, 11.5f)
+		WSize.S22, WSize.S32 -> {
+			val ink = colors.content(WLook.Ink)
+			val inkMuted = colors.secondary(WLook.Ink)
+			val wide = WSize.current == WSize.S32
+			WSurface(colors, WLook.Ink, WShape.Rounded, null, open, 14.dp) {
+				Head("server_network", "netcore", inkMuted)
+				Fill()
+				Hero(tempText, 44f, tempColor ?: ink)
+				Fill()
+				Row(GlanceModifier.fillMaxWidth()) {
+					Column(GlanceModifier.defaultWeight()) {
+						WNumber(memText, 15f, ink)
+						if (wide) Bar(mem ?: 0f, colors.accent, colors.track, 70.dp, 6.dp, GlanceModifier.fillMaxWidth())
+						WText("RAM", inkMuted, 11f)
+					}
+					HGap(10.dp)
+					Column(GlanceModifier.defaultWeight()) {
+						WNumber(diskText, 15f, diskColor ?: ink)
+						if (wide) Bar(disk ?: 0f, diskColor ?: colors.accent, colors.track, 70.dp, 6.dp, GlanceModifier.fillMaxWidth())
+						WText("SSD", inkMuted, 11f)
+					}
 				}
 			}
 		}
-		WSize.S22 -> WSurface(colors, WLook.Ink, onClick = open, padding = 14.dp) {
-			WLabel("netcore", colors.secondary(WLook.Ink), "server_network")
-			Spacer(GlanceModifier.defaultWeight())
-			WNumber(tempText, 40f, tempColor ?: colors.content(WLook.Ink))
-			WText("Temp", colors.secondary(WLook.Ink), 11.5f)
-			Spacer(GlanceModifier.height(6.dp))
-			Row(GlanceModifier.fillMaxWidth()) {
-				Value(memText, "RAM", null, WLook.Ink, GlanceModifier.defaultWeight())
-				Value(diskText, "SSD", if (full) colors.amber else null, WLook.Ink, GlanceModifier.defaultWeight())
-			}
-		}
-		WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
-			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				WGlyph("server_network", 24.dp, colors.accent)
-				Spacer(GlanceModifier.width(14.dp))
-				Value(memText, "RAM", null, WLook.Card, GlanceModifier.defaultWeight())
-				Value(tempText, "Temp", tempColor, WLook.Card, GlanceModifier.defaultWeight())
-				Value(diskText, "SSD", if (full) colors.amber else null, WLook.Card, GlanceModifier.defaultWeight())
-			}
-		}
-		else -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
-			WLabel("netcore", colors.muted, "server_network")
-			Spacer(GlanceModifier.defaultWeight())
-			BarRow("RAM", memText, mem ?: 0f, colors.accent)
-			Spacer(GlanceModifier.height(8.dp))
+		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+			Head("server_network", "netcore", colors.muted)
+			Fill()
 			BarRow("Temp", tempText, ((temp ?: 0.0) / 100.0).toFloat(), tempColor ?: colors.accent)
-			Spacer(GlanceModifier.height(8.dp))
-			BarRow("SSD", diskText, disk ?: 0f, if (full) colors.amber else colors.accent)
+			Gap(8.dp)
+			BarRow("RAM", memText, mem ?: 0f, colors.accent)
+			Gap(8.dp)
+			BarRow("SSD", diskText, disk ?: 0f, diskColor ?: colors.accent)
+			Fill()
 		}
 	}
 }
@@ -350,33 +367,42 @@ class NetcoreWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 // ── Clipboard to PC and Send to PC ──────────────────────────────────────────
-/** One tap that opens [ToPcActivity] with [action]: a cookie or circle (1×1), a pill with its name (2×1 and wider). */
-abstract class ToPcWidget(private val icon: String, private val label: String, private val action: String, private val solid: Boolean) : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21)
+/** One tap that opens [ToPcActivity] with [action]: 1×1 · 2×1 · 3×1 · 5×1 (docs/mockups/redesign/netcore-widgets.html). */
+abstract class ToPcWidget(private val icon: String, private val label: String, private val short: String, private val action: String, private val solid: Boolean) : GlanceAppWidget() {
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
-		val colors = colors(context.applicationContext as App)
+		val app = context.applicationContext as App
+		val colors = colors(app)
+		val pc = Widgets.pcs(context).firstOrNull { it.online }?.name
 		val intent = Intent(context, ToPcActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+		val go = actionStartActivity(intent)
 		provideContent {
 			val look = if (solid) WLook.Solid else WLook.Tone
 			val fg = if (solid) colors.onAccent else colors.accent
-			if (WSize.current == WSize.S11) WSurface(colors, look, if (solid) WShape.Cookie else WShape.Round, onClick = actionStartActivity(intent), padding = 6.dp) {
-				Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(icon, 28.dp, fg) }
-			} else WSurface(colors, look, WShape.Pill, onClick = actionStartActivity(intent), padding = 10.dp) {
-				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-					Spacer(GlanceModifier.width(8.dp))
-					WGlyph(icon, 24.dp, fg)
-					Spacer(GlanceModifier.width(10.dp))
-					WText(label, if (solid) colors.onAccent else colors.fg, 14.5f, bold = true)
+			when (WSize.current) {
+				// the two 1×1 actions (Clipboard, Send) are a pair: the same filled round button, only the icon differs
+				WSize.S11, WSize.S12 -> Single(colors.accent, WShape.Round, go) {
+					WGlyph(icon, 28.dp, colors.onAccent)
 				}
+				WSize.S21, WSize.S22 -> WSurface(colors, look, WShape.Rounded, null, go, 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+						WGlyph(icon, 22.dp, fg)
+						HGap(8.dp)
+						WText(short, colors.content(look), 15f, bold = true)
+					}
+				}
+				WSize.S31, WSize.S32 -> Line(colors, look, go, label, pc?.let { "to $it" }, lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) })
+				else -> Line(colors, look, go, label, pc?.let { "to $it" } ?: "to the PC", lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) },
+					end = { Key("arrow_right", if (solid) colors.onAccent else colors.accent, if (solid) colors.accent else colors.onAccent, go) })
 			}
 		}
 	}
 }
 
-class ClipboardWidget : ToPcWidget("content_paste", "Clipboard", ToPcActivity.ACTION_CLIPBOARD, true)
+class ClipboardWidget : ToPcWidget("content_paste", "Clipboard", "Clipboard", ToPcActivity.ACTION_CLIPBOARD, true)
 
-class SendWidget : ToPcWidget("file_send_outline", "Send to PC", ToPcActivity.ACTION_FILES, false)
+class SendWidget : ToPcWidget("file_send_outline", "Send to PC", "Send", ToPcActivity.ACTION_FILES, false)
 
 class ClipboardWidgetReceiver : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget: GlanceAppWidget = ClipboardWidget()

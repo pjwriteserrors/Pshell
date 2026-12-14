@@ -7,164 +7,219 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.p1 { --c1: #3a4f8f; --c2: #0d1020; } .p2 { --c1: #b8452f; --c2: #2a0c06; } .p3 { --c1: #2f8f7a; --c2: #06201a; } .p4 { --c1: #a3832f; --c2: #261c05; }
+/* posters and channel faces (gradients stand in for pictures) */
+.p1 { --c1: #3a4f8f; --c2: #0d1020; } .p2 { --c1: #b8452f; --c2: #2a0c06; }
 .ch1 { background: linear-gradient(135deg, #9b5ad6, #2a0f45); } .ch2 { background: linear-gradient(135deg, #3aa77d, #06231a); }
 .ch3 { background: linear-gradient(135deg, #d7a23a, #2e1d04); } .ch4 { background: linear-gradient(135deg, #4a86d8, #0c1a36); } .ch5 { background: linear-gradient(135deg, #d8508a, #36081e); }
-.av { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; position: relative; }
-.av.live { box-shadow: 0 0 0 2.5px var(--red); }
-.stack { display: flex; } .stack .av { box-shadow: 0 0 0 2.5px #1a1110; } .stack .av + .av { margin-left: -10px; }
+.av { border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; color: #fff; box-shadow: 0 0 0 2.5px var(--red); }
+.stack { display: flex; } .stack .av { box-shadow: 0 0 0 2.5px var(--surface); } .stack .av + .av { margin-left: -9px; }
 .livetag { font-size: 10px; font-weight: 800; letter-spacing: .6px; background: var(--red); color: #fff; padding: 2px 6px; border-radius: 6px; }
 .poster { position: absolute; inset: 0; background: linear-gradient(150deg, var(--c1), var(--c2)); }
-.poster::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 78% 22%, rgba(255,255,255,.22), transparent 40%), linear-gradient(180deg, transparent 35%, rgba(0,0,0,.72)); }
-.over { position: relative; z-index: 2; }
-.pbar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; } .pbar i { display: block; height: 100%; background: #fff; border-radius: 2px; }
-.playb { width: 44px; height: 44px; border-radius: 16px; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 24px; flex: none; }
-.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
-.days b { font-size: 10.5px; font-weight: 700; opacity: .55; }
-.days span { display: grid; place-items: center; height: 30px; border-radius: 10px; font-size: 13px; font-weight: 700; }
-.days span.on { background: var(--app); color: var(--on-app); }
-.days .dots { display: flex; gap: 2px; justify-content: center; height: 6px; } .days .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--app); opacity: .8; }
-.tl { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 0; }
-.tl .t { width: 40px; font-variant-numeric: tabular-nums; opacity: .6; font-size: 12px; }
-.tl .bar2 { width: 3px; height: 22px; border-radius: 2px; background: currentColor; opacity: .25; }
-.tl.now .bar2 { background: var(--app); opacity: 1; }
-.tl.now { color: var(--app); font-weight: 700; }
-.vc { font-size: 11px; opacity: .6; font-variant-numeric: tabular-nums; }
+.poster::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 78% 22%, rgba(255,255,255,.22), transparent 40%), linear-gradient(180deg, transparent 30%, rgba(0,0,0,.75)); }
+.wg > .over { position: relative; z-index: 2; }
+.over { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.pbar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; } .pbar i { display: block; height: 100%; background: #fff; border-radius: 3px; }
+.btn1 { width: 40px; height: 40px; border-radius: 14px; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 22px; flex: none; }
+.btn1.w { background: #fff; color: #1a0b07; }
+.btn1.g { background: rgba(255,255,255,.18); color: #fff; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; align-items: end; }
+.days b { font-size: 10px; font-weight: 700; opacity: .55; }
+.days span { display: block; border-radius: 5px; background: color-mix(in oklab, var(--app) 30%, transparent); }
+.days span.on { background: var(--app); }
+.sl { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.sl .t { width: 42px; font-size: 12px; font-weight: 700; color: var(--app); font-variant-numeric: tabular-nums; flex: none; }
+.sl .n { font-size: 13.5px; font-weight: 650; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body style="--app: var(--red); --on-app: #2a0808">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="television_play"></i></div>
-	<div><h1>Streams · widgets</h1><div class="sub">Who is live, the next episode, this week – one layout per size</div></div>
+	<div><h1>Streams · widgets</h1><div class="sub">Live, next episode, this week – One UI 5×6, one layout per size</div></div>
 	<a class="back" href="streams.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
 
-<!-- Live -->
+<!-- ═══ Live ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Live</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Favourite channels that are live now, most watched first.</span></div>
+	<div class="board-head"><h3>Live</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">Favourite channels live now; tap a face to watch.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="padding:0"><div class="av live ch1" style="width:58px;height:58px;font-size:20px">P</div><span class="livetag" style="position:absolute;bottom:6px">3</span></div>
+			<div class="wg x11 card" style="padding:8px 4px;justify-content:space-between">
+				<div class="av ch1" style="width:38px;height:38px;font-size:15px;margin:2px auto 0">N</div>
+				<span class="livetag" style="margin:0 auto">LIVE</span>
+			</div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill ink" style="padding-left:12px"><div class="stack"><div class="av ch1">P</div><div class="av ch2">H</div><div class="av ch3">G</div></div><div class="grow"><div class="wt">3 live</div><div class="ws ell">Papaplatte +2</div></div></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:16px">
-				<div class="row"><span class="livetag">LIVE</span></div>
-				<div class="wn xl push">3</div>
-				<div class="stack mt8"><div class="av ch1">P</div><div class="av ch2">H</div><div class="av ch3">G</div></div>
+			<div class="wg x21 card" style="padding:8px 10px 8px 12px">
+				<div class="av ch1" style="width:44px;height:44px;font-size:17px">N</div>
+				<div class="grow"><div class="wt ell" style="font-size:14px">Nanna</div><div class="ws" style="color:var(--red);opacity:1;font-weight:700">LIVE · 12k</div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card" style="padding:10px 14px;gap:14px"><span class="livetag">LIVE</span>
-				<div class="row grow" style="gap:12px"><div class="row" style="gap:6px"><div class="av live ch1">P</div><span class="ws b" style="opacity:1">Papa…</span></div><div class="row" style="gap:6px"><div class="av live ch2">H</div><span class="ws b" style="opacity:1">Hand…</span></div><div class="row" style="gap:6px"><div class="av live ch3">G</div><span class="ws b" style="opacity:1">Gron…</span></div></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 12px">
+				<div class="av ch1" style="width:46px;height:46px;font-size:17px">N</div>
+				<div class="grow"><div class="wt ell">Nanna</div><div class="ws ell">Just Chatting</div></div>
+				<div style="text-align:right"><div class="wn s" style="color:var(--red)">4</div><div class="ws" style="font-size:10.5px">live</div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 art" style="padding:0;flex-direction:row">
-				<div style="position:relative;width:200px;flex:none"><div class="poster ch1" style="--c1:#7a3fb8;--c2:#1a0830"></div>
-					<div class="over" style="position:absolute;left:14px;right:12px;bottom:12px"><span class="livetag">LIVE</span><div class="wt mt8" style="font-size:16px">Papaplatte</div><div class="ws ell">Just Chatting · 41k</div></div></div>
-				<div class="grow" style="padding:14px 14px 14px 12px;display:flex;flex-direction:column;gap:10px;background:#130c0c">
-					<div class="row"><div class="av live ch2" style="width:30px;height:30px">H</div><div class="grow"><div class="wt ell" style="font-size:13px">Hand of Blood</div><div class="vc">Elden Ring · 18k</div></div></div>
-					<div class="row"><div class="av live ch3" style="width:30px;height:30px">G</div><div class="grow"><div class="wt ell" style="font-size:13px">Gronkh</div><div class="vc">Minecraft · 9k</div></div></div>
-					<div class="ws push row" style="gap:6px;opacity:.55"><i class="i" data-i="clock_outline"></i>Rewinside at 21:00</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 14px">
+				<div style="flex:none"><div class="wl" style="color:var(--red);opacity:1"><i class="i" data-i="access_point"></i>LIVE</div><div class="wn s">4</div></div>
+				<div class="row grow" style="justify-content:flex-end;gap:10px">
+					<div class="av ch1" style="width:44px;height:44px;font-size:16px">N</div>
+					<div class="av ch2" style="width:44px;height:44px;font-size:16px">P</div>
+					<div class="av ch3" style="width:44px;height:44px;font-size:16px">G</div>
+					<div class="av ch4" style="width:44px;height:44px;font-size:16px">B</div>
 				</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 ink" style="padding:18px">
-				<div class="row"><span class="livetag">LIVE</span><span class="wt" style="font-size:16px">3 of 12 favourites</span></div>
-				<div class="mt12" style="position:relative;height:120px;border-radius:20px;overflow:hidden"><div class="poster" style="--c1:#7a3fb8;--c2:#1a0830"></div><div class="over" style="position:absolute;left:14px;bottom:12px;right:14px;display:flex;align-items:flex-end;gap:10px"><div class="grow"><div class="wt" style="font-size:18px">Papaplatte</div><div class="ws">Just Chatting · 2 h 14 m</div></div><div class="playb"><i class="i" data-i="play"></i></div></div></div>
-				<div class="mt8">
-					<div class="wli"><div class="av live ch2">H</div><div class="grow"><div class="wt" style="font-size:13.5px">Hand of Blood</div><div class="vc">Elden Ring · 48 m</div></div><span class="vc">18k</span></div>
-					<div class="wli"><div class="av live ch3">G</div><div class="grow"><div class="wt" style="font-size:13.5px">Gronkh</div><div class="vc">Minecraft · 3 h</div></div><span class="vc">9k</span></div>
-					<div class="wli" style="opacity:.5"><div class="av ch4">R</div><div class="grow"><div class="wt" style="font-size:13.5px">Rewinside</div><div class="vc">Usually at 21:00</div></div></div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card">
+				<div class="wl" style="color:var(--red);opacity:1"><i class="i" data-i="access_point"></i>Live</div>
+				<div class="wn xl push">4</div>
+				<div class="ws">channels</div>
+				<div class="stack mt8"><div class="av ch1" style="width:30px;height:30px;font-size:12px">N</div><div class="av ch2" style="width:30px;height:30px;font-size:12px">P</div><div class="av ch3" style="width:30px;height:30px;font-size:12px">G</div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card">
+				<div class="row"><span class="livetag">LIVE</span><span class="grow"></span><span class="ws">12k</span></div>
+				<div class="row push" style="gap:12px"><div class="av ch1" style="width:52px;height:52px;font-size:20px">N</div><div class="grow"><div class="wt ell" style="font-size:16px">Nanna</div><div class="ws ell">Just Chatting</div></div></div>
+				<div class="row mt12" style="gap:8px"><span class="ws">+3</span><div class="stack"><div class="av ch2" style="width:26px;height:26px;font-size:11px">P</div><div class="av ch3" style="width:26px;height:26px;font-size:11px">G</div><div class="av ch4" style="width:26px;height:26px;font-size:11px">B</div></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:14px 16px">
+				<div class="wl" style="color:var(--red);opacity:1"><i class="i" data-i="access_point"></i>Live now · 4</div>
+				<div class="push">
+					<div class="wli"><div class="av ch1" style="width:40px;height:40px;font-size:15px">N</div><div class="grow" style="min-width:0"><div class="wt ell">Nanna</div><div class="ws ell">Just Chatting</div></div><span class="wt" style="color:var(--red)">12k</span></div>
+					<div class="wli"><div class="av ch2" style="width:40px;height:40px;font-size:15px">P</div><div class="grow" style="min-width:0"><div class="wt ell">Papaplatte</div><div class="ws ell">Minecraft</div></div><span class="wt" style="color:var(--red)">31k</span></div>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Next episode -->
+<!-- ═══ Next episode ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Next episode</h3><span class="sizes">1×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">The poster carries it; play continues where you stopped.</span></div>
+	<div class="board-head"><h3>Next episode</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×3</span><span class="note">The poster is the widget. Play here; wide sizes also on the PC.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 art p1" style="--c1:#3a4f8f;--c2:#0d1020"><svg width="62" height="62" viewBox="0 0 62 62" style="position:absolute"><circle cx="31" cy="31" r="28" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="4"/><circle cx="31" cy="31" r="28" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="116" transform="rotate(-90 31 31)"/></svg><i class="i" data-i="play" style="font-size:28px"></i></div>
+			<div class="wg x11 p1" style="padding:0;align-items:center;justify-content:center"><div class="poster"></div><div class="btn1 w over" style="flex:none;width:34px;height:34px;border-radius:50%;font-size:20px"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 p1" style="color:#fff;padding:10px 10px 10px 14px"><div class="poster"></div>
+				<div class="over" style="flex-direction:row;align-items:center;gap:8px"><div class="grow"><div class="wt ell" style="font-size:14px">Severance</div><div class="ws">S2 · E6</div></div><div class="btn1 w" style="width:36px;height:36px;border-radius:50%;font-size:20px"><i class="i" data-i="play"></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 10px 8px 8px">
+				<div class="p1" style="width:46px;height:57px;border-radius:12px;position:relative;overflow:hidden;flex:none"><div class="poster"></div></div>
+				<div class="grow" style="min-width:0"><div class="wt ell">Severance</div><div class="ws ell">S2 · E6</div></div>
+				<div class="btn1" style="border-radius:50%"><i class="i" data-i="play"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 p1" style="color:#fff;padding:10px 12px 10px 16px"><div class="poster"></div>
+				<div class="over" style="flex-direction:row;align-items:center;gap:10px">
+					<div class="grow" style="min-width:0"><div class="wt ell" style="font-size:16px">Severance</div><div class="ws">S2 · E6 · 48 min</div><div class="pbar mt4" style="width:90%"><i style="width:35%"></i></div></div>
+					<div class="btn1 g"><i class="i" data-i="monitor"></i></div><div class="btn1 w"><i class="i" data-i="play"></i></div>
+				</div>
+			</div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22" style="padding:0"><div class="poster" style="--c1:#3a4f8f;--c2:#0d1020"></div>
-				<div class="over push" style="padding:14px"><div class="ws" style="opacity:.8">S2 · E5</div><div class="wt" style="font-size:16px;color:#fff">The Last Star</div><div class="pbar mt8"><i style="width:34%"></i></div></div></div>
+			<div class="wg x22 p1" style="color:#fff"><div class="poster"></div>
+				<div class="over"><div class="row"><span class="livetag" style="background:var(--red)">NEW</span></div>
+					<div class="push wt" style="font-size:15px">Severance</div>
+					<div class="row" style="justify-content:space-between"><span class="ws">S2 · E6</span><div class="btn1 w" style="width:34px;height:34px;border-radius:50%;font-size:19px"><i class="i" data-i="play"></i></div></div></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card"><div style="width:44px;height:60px;border-radius:10px;background:linear-gradient(150deg,#3a4f8f,#0d1020);flex:none"></div><div class="grow"><div class="wt ell">The Last Star</div><div class="ws">S2 · E5 · 31 min left</div></div><div class="playb"><i class="i" data-i="play"></i></div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 p1" style="color:#fff"><div class="poster"></div>
+				<div class="over"><div class="wl" style="opacity:.8"><i class="i" data-i="play_circle_outline"></i>Next episode</div>
+					<div class="push wt" style="font-size:18px;letter-spacing:-.4px">Severance</div><div class="ws">S2 · E6 · Chikhai Bardo</div>
+					<div class="row mt8"><div class="pbar grow"><i style="width:35%"></i></div><div class="btn1 w" style="width:38px;height:38px"><i class="i" data-i="play"></i></div></div></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42" style="padding:0;color:#fff"><div class="poster" style="--c1:#3a4f8f;--c2:#0d1020"></div>
-				<div class="over" style="padding:16px;display:flex;flex-direction:column;height:100%">
-					<div class="row"><span class="wl"><i class="i" data-i="television_classic"></i>Next episode</span><span class="grow"></span><span class="wl">Netflix</span></div>
-					<div class="push row" style="align-items:flex-end;gap:12px"><div class="grow"><div class="wt" style="font-size:20px;letter-spacing:-.5px">The Last Star</div><div class="ws">S2 · E5 · “Signal”</div><div class="pbar mt8"><i style="width:34%"></i></div></div><div class="playb" style="width:52px;height:52px;border-radius:18px"><i class="i" data-i="play"></i></div></div>
-				</div></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 p1" style="color:#fff;padding:16px"><div class="poster"></div>
+				<div class="over"><div class="row"><span class="wl" style="opacity:.8"><i class="i" data-i="play_circle_outline"></i>Next episode</span><span class="grow"></span><span class="livetag">NEW</span></div>
+					<div class="push wt" style="font-size:22px;letter-spacing:-.6px">Severance</div><div class="ws">S2 · E6 · Chikhai Bardo · 48 min</div>
+					<div class="row mt8" style="gap:10px"><div class="pbar grow"><i style="width:35%"></i></div><div class="btn1 g"><i class="i" data-i="monitor"></i></div><div class="btn1 w"><i class="i" data-i="play"></i></div></div></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:0">
-				<div style="position:relative;height:176px;color:#fff"><div class="poster" style="--c1:#3a4f8f;--c2:#0d1020"></div><div class="over" style="position:absolute;left:16px;right:16px;bottom:14px;display:flex;align-items:flex-end;gap:12px"><div class="grow"><div class="ws">S2 · E5</div><div class="wt" style="font-size:20px">The Last Star</div><div class="pbar mt8"><i style="width:34%"></i></div></div><div class="playb" style="width:52px;height:52px;border-radius:18px"><i class="i" data-i="play"></i></div></div></div>
-				<div style="padding:10px 16px">
-					<div class="wl" style="margin-bottom:4px">Up next</div>
-					<div class="wli"><div style="width:30px;height:42px;border-radius:8px;background:linear-gradient(150deg,#b8452f,#2a0c06)"></div><div class="grow"><div class="wt" style="font-size:13.5px">Ashfall</div><div class="ws">S1 · E8 · new today</div></div><span class="dot"></span></div>
-					<div class="wli"><div style="width:30px;height:42px;border-radius:8px;background:linear-gradient(150deg,#2f8f7a,#06201a)"></div><div class="grow"><div class="wt" style="font-size:13.5px">Low Orbit</div><div class="ws">S3 · E2</div></div></div>
-				</div>
+		<div class="slot"><span class="sz">5×3</span>
+			<div class="wg x53 p1" style="color:#fff;padding:18px"><div class="poster"></div>
+				<div class="over"><div class="row"><span class="wl" style="opacity:.8"><i class="i" data-i="play_circle_outline"></i>Next episode</span><span class="grow"></span><span class="livetag">NEW</span></div>
+					<div class="push wt" style="font-size:26px;letter-spacing:-.8px">Severance</div><div class="ws" style="font-size:13px">S2 · E6 · Chikhai Bardo · 48 min</div>
+					<div class="row mt12" style="gap:10px"><div class="pbar grow"><i style="width:35%"></i></div><div class="btn1 g"><i class="i" data-i="monitor"></i></div><div class="btn1 w"><i class="i" data-i="play"></i></div></div>
+					<div class="ws mt12" style="opacity:.7">Then · E7 · The Lonely Floor</div></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- This week -->
+<!-- ═══ This week ═══ -->
 <div class="board">
-	<div class="board-head"><h3>This week</h3><span class="sizes">2×1 · 2×2 · 4×2 · 4×4</span><span class="note">Planned streams and new episodes by day.</span></div>
+	<div class="board-head"><h3>This week</h3><span class="sizes">2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×4</span><span class="note">Planned streams: tonight's count, the next ones, the week as bars.</span></div>
 	<div class="canvas wall3">
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid" style="padding-left:16px"><div><div class="wn s" style="font-size:30px">3</div></div><div class="grow"><div class="wt">tonight</div><div class="ws ell">next 21:00 Rewinside</div></div></div>
+			<div class="wg x21 solid" style="padding:8px 14px"><div class="wn">3</div><div class="grow"><div class="wt">tonight</div><div class="ws">next 20:00</div></div></div>
 		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:14px">
-				<div class="row" style="align-items:baseline"><span class="wn s">Wed</span><span class="ws">10</span></div>
-				<div class="push">
-					<div class="tl"><span class="t">19:30</span><span class="bar2"></span><span class="ell">Kurzgesagt</span></div>
-					<div class="tl now"><span class="t">21:00</span><span class="bar2"></span><span class="ell">Rewinside</span></div>
-					<div class="tl"><span class="t">22:00</span><span class="bar2"></span><span class="ell">Arte</span></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid" style="padding:8px 14px"><div class="wn">3</div><div class="grow" style="min-width:0"><div class="wt">tonight</div><div class="ws ell">20:00 · Nanna</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 14px;gap:14px">
+				<div style="flex:none"><div class="wn s" style="color:var(--app)">3</div><div class="ws">tonight</div></div>
+				<div class="days grow" style="height:52px">
+					<div><span class="on" style="height:30px"></span><b>M</b></div><div><span style="height:12px"></span><b>T</b></div><div><span style="height:20px"></span><b>W</b></div><div><span style="height:8px"></span><b>T</b></div><div><span style="height:26px"></span><b>F</b></div><div><span style="height:16px"></span><b>S</b></div><div><span style="height:6px"></span><b>S</b></div>
 				</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px 16px">
-				<div class="days"><b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><b>S</b>
-					<span>8</span><span>9</span><span class="on">10</span><span>11</span><span>12</span><span>13</span><span>14</span>
-					<div class="dots"><i></i></div><div class="dots"><i></i><i></i></div><div class="dots"><i></i><i></i><i></i></div><div class="dots"><i></i></div><div class="dots"></div><div class="dots"><i></i><i></i></div><div class="dots"><i></i></div></div>
-				<div class="row push" style="gap:14px"><div class="tl now" style="padding:0"><span class="bar2"></span><div><div class="b">21:00 Rewinside</div><div class="vc" style="color:var(--fg)">Minecraft</div></div></div><span class="grow"></span><div class="tl" style="padding:0"><span class="bar2"></span><div><div>22:00 Arte</div><div class="vc">Doc</div></div></div></div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card">
+				<div class="wl"><i class="i" data-i="calendar_week" style="color:var(--app)"></i>This week</div>
+				<div class="wn xl push" style="color:var(--app)">3</div><div class="ws">tonight</div>
+				<div class="wt mt8 ell" style="font-size:13px">20:00 Nanna</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:16px">
-				<div class="row"><span class="wt" style="font-size:17px">This week</span><span class="grow"></span><span class="ws">9 planned</span></div>
-				<svg class="mt12" width="330" height="276" viewBox="0 0 330 276">
-					<g font-size="10.5" font-weight="700" fill="currentColor" opacity=".55" font-family="Adwaita Sans"><text x="22" y="12">M</text><text x="66" y="12">T</text><text x="112" y="12">W</text><text x="158" y="12">T</text><text x="204" y="12">F</text><text x="250" y="12">S</text><text x="296" y="12">S</text></g>
-					<g font-size="9.5" fill="currentColor" opacity=".45" font-family="Adwaita Sans"><text x="0" y="44">18</text><text x="0" y="104">20</text><text x="0" y="164">22</text><text x="0" y="224">24</text></g>
-					<g stroke="currentColor" opacity=".08"><line x1="16" x2="330" y1="40" y2="40"/><line x1="16" x2="330" y1="100" y2="100"/><line x1="16" x2="330" y1="160" y2="160"/><line x1="16" x2="330" y1="220" y2="220"/></g>
-					<rect x="102" y="20" width="44" height="256" rx="12" fill="var(--app)" opacity=".08"/>
-					<rect x="18" y="90" width="40" height="40" rx="9" fill="#9b5ad6"/>
-					<rect x="62" y="60" width="40" height="30" rx="9" fill="#4a86d8"/><rect x="62" y="130" width="40" height="50" rx="9" fill="#9b5ad6"/>
-					<rect x="106" y="85" width="36" height="30" rx="9" fill="#3aa77d"/><rect x="106" y="130" width="36" height="45" rx="9" fill="var(--app)"/><rect x="106" y="160" width="36" height="30" rx="9" fill="#d7a23a" opacity=".9"/>
-					<rect x="152" y="110" width="40" height="40" rx="9" fill="#4a86d8"/>
-					<rect x="244" y="70" width="40" height="70" rx="9" fill="#d8508a"/><rect x="244" y="150" width="40" height="30" rx="9" fill="#3aa77d"/>
-					<rect x="290" y="100" width="40" height="40" rx="9" fill="#d7a23a"/>
-					<line x1="102" x2="146" y1="137" y2="137" stroke="#fff" stroke-width="2"/><circle cx="104" cy="137" r="3.5" fill="#fff"/>
-				</svg>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card">
+				<div class="row"><span class="wl"><i class="i" data-i="calendar_week" style="color:var(--app)"></i>Tonight</span><span class="grow"></span><span class="wn s" style="color:var(--app)">3</span></div>
+				<div class="push">
+					<div class="sl"><span class="t" style="color:var(--red)">LIVE</span><span class="n">Papaplatte</span></div>
+					<div class="sl"><span class="t">20:00</span><span class="n">Nanna</span></div>
+					<div class="sl"><span class="t">22:30</span><span class="n">GronkhTV</span></div>
+				</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:14px 16px">
+				<div class="row" style="gap:14px;align-items:flex-end">
+					<div style="flex:none"><div class="wl"><i class="i" data-i="calendar_week" style="color:var(--app)"></i>This week</div><div class="wn" style="color:var(--app);margin-top:4px">3<small>tonight</small></div></div>
+					<div class="days grow" style="height:50px"><div><span class="on" style="height:30px"></span><b>M</b></div><div><span style="height:12px"></span><b>T</b></div><div><span style="height:20px"></span><b>W</b></div><div><span style="height:8px"></span><b>T</b></div><div><span style="height:26px"></span><b>F</b></div><div><span style="height:16px"></span><b>S</b></div><div><span style="height:6px"></span><b>S</b></div></div>
+				</div>
+				<div class="push"><div class="sl"><span class="t">20:00</span><span class="n">Nanna</span></div><div class="sl"><span class="t">22:30</span><span class="n">GronkhTV</span></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×4</span>
+			<div class="wg x54 card" style="padding:16px">
+				<div class="row" style="gap:14px;align-items:flex-end">
+					<div style="flex:none"><div class="wl"><i class="i" data-i="calendar_week" style="color:var(--app)"></i>This week</div><div class="wn" style="color:var(--app);margin-top:4px">3<small>tonight</small></div></div>
+					<div class="days grow" style="height:56px"><div><span class="on" style="height:34px"></span><b>M</b></div><div><span style="height:14px"></span><b>T</b></div><div><span style="height:22px"></span><b>W</b></div><div><span style="height:9px"></span><b>T</b></div><div><span style="height:28px"></span><b>F</b></div><div><span style="height:18px"></span><b>S</b></div><div><span style="height:7px"></span><b>S</b></div></div>
+				</div>
+				<div class="push">
+					<div class="sl"><span class="t" style="color:var(--red)">LIVE</span><span class="n">Papaplatte</span><span class="livetag">31k</span></div>
+					<div class="sl"><span class="t">20:00</span><span class="n">Nanna</span></div>
+					<div class="sl"><span class="t">22:30</span><span class="n">GronkhTV</span></div>
+					<div class="sl"><span class="t">Tue</span><span class="n">Bonjwa</span></div>
+					<div class="sl"><span class="t">Wed</span><span class="n">Nanna</span></div>
+					<div class="sl"><span class="t">Fri</span><span class="n">Papaplatte</span><span class="ws" style="color:var(--amber);opacity:1">missed</span></div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -173,19 +228,25 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · evening</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a1a1a,#120a0a 70%)">
-		<div class="status" style="color:#fff"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a2030,#110c10 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42" style="padding:0;color:#fff"><div class="poster" style="--c1:#3a4f8f;--c2:#0d1020"></div>
-				<div class="over" style="padding:14px;display:flex;flex-direction:column;height:100%"><span class="wl"><i class="i" data-i="television_classic"></i>Next episode</span>
-				<div class="push row" style="align-items:flex-end;gap:10px"><div class="grow"><div class="wt" style="font-size:18px">The Last Star</div><div class="ws">S2 · E5</div><div class="pbar mt8"><i style="width:34%"></i></div></div><div class="playb"><i class="i" data-i="play"></i></div></div></div></div>
-			<div class="wg x22 ink" style="padding:14px"><span class="livetag" style="align-self:flex-start">LIVE</span><div class="wn xl push">3</div><div class="stack mt8"><div class="av ch1" style="width:28px;height:28px">P</div><div class="av ch2" style="width:28px;height:28px">H</div><div class="av ch3" style="width:28px;height:28px">G</div></div></div>
-			<div class="wg x22 card" style="padding:12px"><div class="row" style="align-items:baseline"><span class="wn s">Wed</span><span class="ws">10</span></div><div class="push"><div class="tl now"><span class="t">21:00</span><span class="bar2"></span><span class="ell">Rewinside</span></div><div class="tl"><span class="t">22:00</span><span class="bar2"></span><span class="ell">Arte</span></div></div></div>
+			<div class="wg x52 p1" style="color:#fff;padding:16px"><div class="poster"></div>
+				<div class="over"><div class="row"><span class="wl" style="opacity:.8"><i class="i" data-i="play_circle_outline"></i>Next episode</span><span class="grow"></span><span class="livetag">NEW</span></div>
+					<div class="push wt" style="font-size:22px;letter-spacing:-.6px">Severance</div><div class="ws">S2 · E6 · 48 min</div>
+					<div class="row mt8" style="gap:10px"><div class="pbar grow"><i style="width:35%"></i></div><div class="btn1 g"><i class="i" data-i="monitor"></i></div><div class="btn1 w"><i class="i" data-i="play"></i></div></div></div>
+			</div>
+			<div class="wg x51 card" style="padding:8px 14px">
+				<div style="flex:none"><div class="wl" style="color:var(--red);opacity:1"><i class="i" data-i="access_point"></i>LIVE</div><div class="wn s">4</div></div>
+				<div class="row grow" style="justify-content:flex-end;gap:10px"><div class="av ch1" style="width:44px;height:44px;font-size:16px">N</div><div class="av ch2" style="width:44px;height:44px;font-size:16px">P</div><div class="av ch3" style="width:44px;height:44px;font-size:16px">G</div><div class="av ch4" style="width:44px;height:44px;font-size:16px">B</div></div>
+			</div>
+			<div class="wg x32 card">
+				<div class="row"><span class="wl"><i class="i" data-i="calendar_week" style="color:var(--app)"></i>Tonight</span><span class="grow"></span><span class="wn s" style="color:var(--app)">3</span></div>
+				<div class="push"><div class="sl"><span class="t" style="color:var(--red)">LIVE</span><span class="n">Papaplatte</span></div><div class="sl"><span class="t">20:00</span><span class="n">Nanna</span></div><div class="sl"><span class="t">22:30</span><span class="n">GronkhTV</span></div></div>
+			</div>
+			<div class="appicon" style="grid-column:span 1"><b><i class="i" data-i="television_play"></i></b>Streams</div>
 			<div class="appicon"><b><i class="i" data-i="music"></i></b>Music</div>
-			<div class="appicon"><b><i class="i" data-i="gamepad_variant_outline"></i></b>Games</div>
-			<div class="appicon"><b><i class="i" data-i="remote"></i></b>Remote</div>
-			<div class="appicon"><b><i class="i" data-i="home_lightbulb_outline"></i></b>Home</div>
 		</div>
 	</div></div></div>
 </div>
@@ -194,13 +255,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Today Live is only 4×2 and Next/Week only 2×2; with <b>SizeMode.Responsive</b> each gets the sizes above, so the 1×1 and 2×1 versions fit next to app icons.</li>
-			<li><span class="tag p2">next</span>Week 4×4 as a real timetable: one column per day, blocks in the channel's colour, a white now line.</li>
+			<li><span class="tag p1">now</span>Drawn at the real size (SizeMode.Exact); classes for One UI 5×6: 1×1, 2×1, 3×1, 5×1, 2×2, 3×2, 5×2, 5×3/5×4.</li>
+			<li><span class="tag p1">now</span>Every size fills its height: label on top, the hero in the middle, the action at the bottom.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Posters fill Next episode at every size above 1×1. They are rendered into the widget's background bitmap with the dark fade at the bottom.</li>
-			<li><span class="tag p1">now</span>Live uses one red LIVE tag and red rings around live channel avatars, nothing else red.</li>
-			<li><span class="tag p2">next</span>Tap a live avatar to start it on the PC (Remote) or in the app's player, picked by where you are.</li>
+			<li><span class="tag p1">now</span>Opaque surfaces only; the poster fills Next episode and darkens towards the text.</li>
+			<li><span class="tag p2">next</span>Thumbnail of the paused frame instead of the poster once the PC exports one.</li>
 		</ul></div>
 	</div>
 </section>

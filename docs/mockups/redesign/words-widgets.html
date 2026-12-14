@@ -7,125 +7,181 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
-.hw { font-size: 30px; font-weight: 600; letter-spacing: -.4px; line-height: 1; }
-.ipa { font-size: 12px; opacity: .6; font-style: italic; }
-.sbar { height: 52px; border-radius: 26px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; background: color-mix(in oklab, currentColor 9%, transparent); font-size: 15px; }
-.sbar .ph { flex: 1; opacity: .55; white-space: nowrap; overflow: hidden; }
-.sbar .k { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--app); color: var(--on-app); flex: none; }
-.dir { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 15px; font-size: 12px; font-weight: 750; letter-spacing: .3px; background: var(--app); color: var(--on-app); flex: none; }
-.dir .i { font-size: 14px; }
-.rc { display: inline-flex; height: 28px; align-items: center; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 600; background: color-mix(in oklab, currentColor 9%, transparent); white-space: nowrap; }
-.tr { --app: #9fc9ff; --on-app: #0b1a2e; }
-.paperw { background: #f4efe6; color: #2a241d; }
+/* v2 pieces, as the Glance code draws them (widget/Band.kt) */
+.wg { padding: 14px; }
+.wg.r1 { padding: 10px 12px; flex-direction: row; align-items: center; gap: 10px; }
+.fill { flex: 1; }
+.head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.head .i { font-size: 16px; color: var(--app); }
+.hv { font-size: 44px; font-weight: 760; letter-spacing: -1.6px; line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hv small { font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--muted); margin-left: 3px; }
+.t1 { font-size: 15px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.rb.q { border-radius: 36%; background: var(--surface-2); color: var(--fg); }
+.rb.n { background: var(--surface-2); color: var(--fg); }
+.ck { width: 46px; height: 46px; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.chip2 { height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); white-space: nowrap; flex: none; }
+.sw { width: 40px; height: 24px; border-radius: 12px; position: relative; flex: none; background: currentColor; }
+.sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--k, #fff); }
+.sw.off { background: var(--surface-3); }
+.sw.off::after { right: auto; left: 3px; background: var(--muted); }
+.bar2 { height: 10px; border-radius: 5px; background: color-mix(in oklab, currentColor 22%, transparent); overflow: hidden; flex: none; }
+.bar2 > i { display: block; height: 100%; border-radius: 5px; background: currentColor; }
+.bar8 { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--fg) 12%, transparent); overflow: hidden; }
+.bar8 > i { display: block; height: 100%; border-radius: 4px; background: var(--app); }
+.search { height: 46px; border-radius: 23px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 4px 0 14px; color: var(--muted); font-size: 13.5px; flex: none; }
+.search > .i { font-size: 18px; color: var(--app); }
+.search .rb { width: 38px; height: 38px; font-size: 19px; margin-left: auto; }
+.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 34%, #15110f), color-mix(in oklab, color-mix(in oklab, var(--app) 34%, #15110f) 55%, #000)); color: #f6eee8; }
+.ink .head, .ink .t2, .ink .hv small { color: rgba(246,238,232,.66); }
+[data-palette="paper"] .ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 22%, #fff), color-mix(in oklab, var(--app) 10%, #f6f1eb)); color: #1d1915; }
+[data-palette="paper"] .ink .head, [data-palette="paper"] .ink .t2 { color: rgba(29,25,21,.66); }
+.solid { background: var(--app); color: var(--on-app); }
+.round { border-radius: 50% !important; }
+.pill2 { border-radius: 999px !important; }
+.center { align-items: center; justify-content: center; text-align: center; }
+.wg.x11.round, .wg.x11.sh-cookie { height: 54px; align-self: center; padding: 4px; }
+.x21 .hv small { font-size: 12px; }
+.tile { align-items: center; justify-content: center; gap: 4px; padding: 8px; }
+.tile .i { font-size: 26px; }
+.tile b { font-size: 13px; }
+.ser { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: -.5px; }
+.sc { display: grid; justify-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; }
+.sc.on { color: var(--app); }
+.dueday { width: 40px; text-align: center; flex: none; }
+.dueday b { display: block; font-size: 10px; color: var(--muted); }
+.dueday span { font-size: 19px; font-weight: 760; }
+
 </style>
 </head>
 <body style="--app: #a0b4c8; --on-app: #10161c">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="book_alphabet"></i></div>
-	<div><h1>Words · widgets</h1><div class="sub">Dictionary and translate search bars, word of the day – one layout per size</div></div>
+	<div><h1>Words · widgets</h1><div class="sub">Dictionary and translate – a search pill with the mic, the last word or translation from 2×2</div></div>
 	<a class="back" href="words.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
 
-<!-- Dictionary -->
 <div class="board">
-	<div class="board-head"><h3>Dictionary</h3><span class="sizes">1×1 · 2×1 · 4×1 · 2×2 · 4×2 · 4×4</span><span class="note">Small sizes are a search bar; from 2×2 on, the word of the day joins it.</span></div>
+	<div class="board-head"><h3>Dictionary</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">1×1 to 5×1 open the search (the mic searches by voice); from 2×2 the last word in a dictionary serif.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><span class="serif" style="font-size:34px;font-weight:600">Aa</span></div>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0"><i class="i" data-i="book_open_variant" style="font-size:30px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill card" style="padding:0 8px 0 18px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:14.5px">Look up</span><div class="act" style="border-radius:50%;width:44px;height:44px"><i class="i" data-i="microphone"></i></div></div>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="book_open_variant"></i><b>Look up</b></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 pill ink" style="padding:0 10px 0 20px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:15px">Look up a word</span><i class="i" data-i="history" style="font-size:22px;opacity:.6"></i><div class="act" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="microphone"></i></div></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1 pill2" style="padding:0 10px 0 20px"><i class="i" data-i="book_open_variant" style="font-size:24px;color:var(--app)"></i><span class="fill" style="font-size:15px">Look up</span><div class="rb" style="width:42px;height:42px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1 pill2" style="padding:0 10px 0 20px"><i class="i" data-i="book_open_variant" style="font-size:24px;color:var(--app)"></i><span class="fill" style="font-size:16px">Look up a word</span><div class="rb" style="width:48px;height:48px"><i class="i" data-i="microphone"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 paperw" style="padding:16px">
-				<span class="wl" style="opacity:.55">Word of the day</span>
-				<div class="serif hw mt12">petrichor</div>
-				<div class="ipa serif mt4">/ˈpɛtrɪkɔː/ · noun</div>
-				<div class="ws push serif" style="font-size:13.5px;opacity:.8">the smell of rain on dry earth</div>
+			<div class="wg x22">
+				<div class="head"><i class="i" data-i="book_open_variant"></i>Last word</div>
+				<div class="fill"></div>
+				<div class="ser" style="font-size:26px;line-height:1.05">serendipity</div>
+				<div class="t2" style="white-space:normal;margin-top:2px">present by chance</div>
+				<div class="fill"></div>
+				<div class="row" style="flex:none"><div class="rb n" style="width:40px;height:40px"><i class="i" data-i="magnify"></i></div><div class="fill"></div><div class="rb" style="width:40px;height:40px"><i class="i" data-i="microphone"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:12px">
-				<div class="sbar"><i class="i" data-i="magnify" style="font-size:20px;opacity:.7"></i><span class="ph">Look up a word</span><div class="k"><i class="i" data-i="microphone"></i></div></div>
-				<div class="row push" style="padding:0 6px 4px;gap:12px;align-items:flex-end">
-					<div class="grow"><div class="wl" style="opacity:.55">Today</div><div class="serif" style="font-size:24px;font-weight:600;margin-top:2px">petrichor</div><div class="ws serif ell">the smell of rain on dry earth</div></div>
-					<i class="i" data-i="volume_high" style="font-size:22px;color:var(--app)"></i>
-				</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32">
+				<div class="head"><i class="i" data-i="book_open_variant"></i>Last looked up</div>
+				<div class="fill"></div>
+				<div class="ser" style="font-size:26px;line-height:1.05">serendipity</div>
+				<div class="t2" style="white-space:normal;margin-top:2px">to be present in a place unexpectedly or by chance</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="magnify"></i>Look up<div class="rb"><i class="i" data-i="microphone"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 paperw" style="padding:14px">
-				<div class="sbar" style="background:#fff;box-shadow:0 2px 8px rgba(60,40,20,.08)"><i class="i" data-i="magnify" style="font-size:20px;opacity:.6"></i><span class="ph">Look up a word</span><div class="k" style="background:#2a241d;color:#f4efe6"><i class="i" data-i="microphone"></i></div></div>
-				<div style="padding:18px 8px 0">
-					<div class="wl" style="opacity:.55">Word of the day</div>
-					<div class="row" style="align-items:baseline;gap:10px;margin-top:6px"><div class="serif" style="font-size:40px;font-weight:600;letter-spacing:-.6px">petrichor</div><i class="i" data-i="volume_high" style="font-size:20px;opacity:.6"></i></div>
-					<div class="ipa serif mt4">/ˈpɛtrɪkɔː/ · noun</div>
-					<div class="serif mt8" style="font-size:15px;line-height:1.4">1. the pleasant smell of rain falling on dry earth</div>
-				</div>
-				<div class="push" style="padding:0 6px">
-					<div class="wl" style="opacity:.55;margin-bottom:8px">Recent</div>
-					<div class="row" style="flex-wrap:wrap;gap:6px"><span class="rc">sonder</span><span class="rc">liminal</span><span class="rc">eloquent</span><span class="rc">ephemeral</span></div>
-				</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52">
+				<div class="head"><i class="i" data-i="book_open_variant"></i>Last looked up</div>
+				<div class="fill"></div>
+				<div class="ser" style="font-size:34px;line-height:1.05">serendipity</div>
+				<div class="t2" style="white-space:normal;margin-top:2px">to be present in a place unexpectedly or by chance</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="magnify"></i>Look up<div class="rb"><i class="i" data-i="microphone"></i></div></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Translate -->
-<div class="board tr">
-	<div class="board-head"><h3>Translate</h3><span class="sizes">1×1 · 2×1 · 4×1 · 2×2 · 4×2</span><span class="note">Direction chip swaps on tap. Bigger sizes keep the last translation.</span></div>
+<div class="board">
+	<div class="board-head"><h3>Translate</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">5×1 is the search pill with the direction and the mic; bigger sizes keep the last translation.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round solid"><i class="i" data-i="translate" style="font-size:32px"></i></div>
+			<div class="wg x11 sh-cookie center solid" style="border-radius:0"><i class="i" data-i="translate" style="font-size:30px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill solid" style="padding:0 8px 0 18px"><i class="i" data-i="translate" style="font-size:22px"></i><span class="grow wt" style="font-size:14.5px">Translate</span><span class="dir" style="background:var(--on-app);color:var(--app)">DE<i class="i" data-i="arrow_right"></i>EN</span></div>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="translate"></i><b>Translate</b></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="translate" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:15px">Translate</span><span class="dir">DE<i class="i" data-i="swap_horizontal"></i>EN</span><div class="act" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="microphone"></i></div></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 r1 pill2" style="padding:0 10px 0 20px"><i class="i" data-i="translate" style="font-size:24px;color:var(--app)"></i><span class="fill" style="font-size:15px">Translate</span><div class="rb" style="width:42px;height:42px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 r1 pill2" style="padding:0 10px 0 20px"><i class="i" data-i="translate" style="font-size:24px;color:var(--app)"></i><span class="fill" style="font-size:16px">Translate</span><span class="chip2">DE → EN</span><div class="rb" style="width:48px;height:48px"><i class="i" data-i="microphone"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:14px">
-				<div class="row"><span class="dir" style="height:26px">DE<i class="i" data-i="arrow_right"></i>EN</span></div>
-				<div class="ws mt12" style="font-size:13px">Feierabend</div>
-				<div class="wt" style="font-size:19px;margin-top:2px">end of the workday</div>
-				<div class="row push" style="gap:8px"><i class="i" data-i="content_copy" style="font-size:20px;opacity:.7"></i><i class="i" data-i="volume_high" style="font-size:20px;opacity:.7"></i><span class="grow"></span><div class="act" style="width:38px;height:38px;border-radius:13px;font-size:20px"><i class="i" data-i="magnify"></i></div></div>
+			<div class="wg x22">
+				<div class="row"><div class="fill"><i class="i" data-i="translate" style="font-size:18px;color:var(--app)"></i></div><span class="chip2">DE → EN</span></div>
+				<div class="fill"></div>
+				<div class="t1" style="white-space:normal;font-size:16px;line-height:1.2">Where is the train station?</div>
+				<div class="fill"></div>
+				<div class="row" style="flex:none"><div class="rb n" style="width:40px;height:40px"><i class="i" data-i="translate"></i></div><div class="fill"></div><div class="rb" style="width:40px;height:40px"><i class="i" data-i="microphone"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:12px">
-				<div class="sbar"><span class="dir">DE<i class="i" data-i="swap_horizontal"></i>EN</span><span class="ph">Translate</span><div class="k"><i class="i" data-i="microphone"></i></div></div>
-				<div class="row push" style="gap:0;padding:0 6px 4px;align-items:stretch">
-					<div class="grow"><div class="ws">Feierabend</div><div class="wt" style="font-size:18px;margin-top:2px">end of the workday</div></div>
-					<div class="row" style="gap:14px;align-items:flex-end"><i class="i" data-i="content_copy" style="font-size:20px;opacity:.7"></i><i class="i" data-i="volume_high" style="font-size:20px;opacity:.7"></i></div>
-				</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32">
+				<div class="row"><div class="head fill"><i class="i" data-i="translate"></i>Translate</div><span class="chip2">DE → EN</span></div>
+				<div class="fill"></div>
+				<div class="t1" style="white-space:normal;font-size:16px;line-height:1.2">Where is the train station?</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="translate"></i>Translate<div class="rb"><i class="i" data-i="microphone"></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52">
+				<div class="row"><div class="head fill"><i class="i" data-i="translate"></i>Translate</div><span class="chip2">DE → EN</span></div>
+				<div class="fill"></div>
+				<div class="t2">Wo ist der Bahnhof?</div><div class="t1" style="white-space:normal;font-size:20px;line-height:1.2">Where is the train station?</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="translate"></i>Translate<div class="rb"><i class="i" data-i="microphone"></i></div></div>
 			</div>
 		</div>
 	</div>
 </div>
-
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
-	<div class="phone"><div class="screen" style="background:linear-gradient(170deg,#23303c,#121519 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen home">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x41 pill ink" style="padding:0 8px 0 18px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:14.5px">Look up a word</span><div class="act" style="border-radius:50%;width:44px;height:44px"><i class="i" data-i="microphone"></i></div></div>
-			<div class="wg x22 paperw" style="padding:14px"><span class="wl" style="opacity:.55">Word of the day</span><div class="serif hw mt8" style="font-size:26px">petrichor</div><div class="ipa serif mt4">noun</div><div class="ws push serif" style="font-size:12.5px;opacity:.8">the smell of rain on dry earth</div></div>
-			<div class="wg x22 ink tr" style="padding:12px"><span class="dir" style="height:24px;align-self:flex-start">DE<i class="i" data-i="arrow_right"></i>EN</span><div class="ws mt8">Feierabend</div><div class="wt" style="font-size:16px">end of the workday</div><div class="row push"><span class="grow"></span><div class="act" style="width:34px;height:34px;border-radius:12px;font-size:18px"><i class="i" data-i="magnify"></i></div></div></div>
-			<div class="appicon"><b><i class="i" data-i="feather"></i></b>Rhymes</div>
-			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
-			<div class="wg x11 round solid tr"><i class="i" data-i="translate" style="font-size:28px"></i></div>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><span class="serif" style="font-size:30px;font-weight:600">Aa</span></div>
+			<div class="wg x51 r1 pill2" style="padding:0 10px 0 20px"><i class="i" data-i="translate" style="font-size:24px;color:var(--app)"></i><span class="fill" style="font-size:16px">Translate</span><span class="chip2">DE → EN</span><div class="rb" style="width:48px;height:48px"><i class="i" data-i="microphone"></i></div></div>
+			<div class="wg x52">
+				<div class="head"><i class="i" data-i="book_open_variant"></i>Last looked up</div>
+				<div class="fill"></div>
+				<div class="ser" style="font-size:34px;line-height:1.05">serendipity</div>
+				<div class="t2" style="white-space:normal;margin-top:2px">to be present in a place unexpectedly or by chance</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="magnify"></i>Look up<div class="rb"><i class="i" data-i="microphone"></i></div></div>
+			</div>
+			<div class="wg x32">
+				<div class="row"><div class="head fill"><i class="i" data-i="translate"></i>Translate</div><span class="chip2">DE → EN</span></div>
+				<div class="fill"></div>
+				<div class="t1" style="white-space:normal;font-size:16px;line-height:1.2">Where is the train station?</div>
+				<div class="fill"></div>
+				<div class="search"><i class="i" data-i="translate"></i>Translate<div class="rb"><i class="i" data-i="microphone"></i></div></div>
+			</div>
+			<div class="wg x21 solid tile" style=""><i class="i" data-i="book_open_variant"></i><b>Look up</b></div>
 		</div>
 	</div></div></div>
 </div>
@@ -134,14 +190,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Both widgets today are one search bar at every size; the bar stays for 2×1/4×1, 2×2 and up add content.</li>
-			<li><span class="tag p2">next</span>Word of the day (picked on pcore, same on PC and phone) for the dictionary's 2×2, 4×2 and 4×4.</li>
-			<li><span class="tag p2">next</span>Translate keeps its last result for 2×2/4×2; copy and speak as widget actions.</li>
+			<li>One UI 5×6: a cell 54 × 73 dp. 1×1 one action or number · 2×1/3×1 a button and two lines · 5×1 a bar · 2×2/3×2 label, hero, context · 5×2 hero with context beside it.</li>
+			<li>Drawn at the real size (Glance <code>SizeMode.Exact</code>), so corners stay round and the content fills the height.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Dictionary on a paper surface with a serif headword – like the entry page in the app.</li>
-			<li><span class="tag p1">now</span>Direction chip (DE → EN) as its own tap target that swaps without opening the app.</li>
-			<li><span class="tag p2">next</span>Mic button opens the app straight into voice input.</li>
+			<li>Opaque pill at 5×1: icon, prompt, direction chip, round accent mic.</li>
+			<li>The headword in a serif, drawn as a picture (Glance has no serif).</li>
 		</ul></div>
 	</div>
 </section>

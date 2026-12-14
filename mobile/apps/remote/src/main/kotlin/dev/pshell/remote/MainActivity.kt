@@ -38,14 +38,9 @@ class MainActivity : ComponentActivity(), Shell {
 	private fun handle(intent: Intent?) {
 		intent ?: return
 		intent.getStringExtra(EXTRA_PC)?.takeIf { it.isNotEmpty() }?.let { app.remote.choose(it) }
-		when (intent.getStringExtra(EXTRA_OPEN)) {
-			"pc" -> nav.go(Tab.Pc)
-			"touchpad" -> { nav.typing = false; nav.go(Tab.Touchpad) }
-			"keyboard" -> { nav.typing = true; nav.go(Tab.Touchpad) }
-			"media" -> nav.go(Tab.Media)
-			"commands" -> nav.go(Tab.Commands)
-			"stream" -> nav.go(Tab.Pc).also { nav.streaming = true }
-		}
+		// the link's path says it too (pshell-remote://touchpad/…): an extra lost on the way does not lose the target
+		nav.open(intent.getStringExtra(EXTRA_OPEN) ?: intent.data?.takeIf { it.scheme == "pshell-remote" }?.host)
+		setIntent(intent)
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {

@@ -7,140 +7,169 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.th { border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none; position: relative; overflow: hidden; }
-.th.img { background: linear-gradient(140deg, #5b8fd6, #1d2f52); color: rgba(255,255,255,.0); }
-.th.img::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(170deg, transparent 0 30%, #2e5a3a 31%); }
-.th.pdf { background: color-mix(in oklab, var(--red) 20%, var(--surface-2)); color: var(--red); }
-.th.zip { background: color-mix(in oklab, var(--violet) 20%, var(--surface-2)); color: var(--violet); }
-.th.txt { background: color-mix(in oklab, var(--blue) 20%, var(--surface-2)); color: var(--blue); }
-.th.link { background: color-mix(in oklab, var(--cyan) 20%, var(--surface-2)); color: var(--cyan); }
-.spd { font-variant-numeric: tabular-nums; }
-.dl { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
-.dl + .dl { border-top: 1px solid color-mix(in oklab, currentColor 9%, transparent); }
-.dev { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; font-size: 24px; background: color-mix(in oklab, currentColor 10%, transparent); flex: none; }
-.arrow { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--app) 0 6px, transparent 6px 11px); position: relative; }
-.arrow::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--app); }
+.tile { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; flex: none; background: color-mix(in oklab, var(--app) 18%, transparent); color: var(--app); }
+.tile.s { width: 32px; height: 32px; border-radius: 11px; font-size: 17px; }
+.tile.l { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; font-size: 22px; }
+.tile.link { background: color-mix(in oklab, var(--blue) 18%, transparent); color: var(--blue); }
+.tile.solid { background: var(--app); color: var(--on-app); }
+.ringbox { position: relative; display: grid; place-items: center; flex: none; }
+.ringbox svg { position: absolute; inset: 0; }
+.fl { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.fl .n { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl .d { font-size: 11.5px; color: var(--muted); flex: none; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dev { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: color-mix(in oklab, var(--app) 18%, transparent); color: var(--app); flex: none; }
 </style>
 </head>
-<body style="--app: var(--amber); --on-app: #2a1a02">
+<body style="--app: var(--amber); --on-app: #2a1a04">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="folder_outline"></i></div>
-	<div><h1>Files · widgets</h1><div class="sub">Shelf, downloads, transfers – one layout per size</div></div>
+	<div><h1>Files · widgets</h1><div class="sub">Shelf, downloads, transfers – One UI 5×6, one layout per size</div></div>
 	<a class="back" href="files.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
 
-<!-- Shelf -->
+<!-- ═══ Shelf ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Shelf</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">The shared tray: tap to open an item, + to put something on it.</span></div>
+	<div class="board-head"><h3>Shelf</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The open shelf; the accent button adds to it.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="tray_full" style="font-size:30px"></i><span style="position:absolute;top:13px;right:13px;font-size:12px;font-weight:800">6</span></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);padding:0;align-items:center;justify-content:center"><i class="i" data-i="tray_arrow_down" style="font-size:26px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill card" style="padding-left:10px"><div class="th img" style="width:52px;height:52px;border-radius:50%"></div><div class="grow"><div class="wt ell">IMG_4102.jpg</div><div class="ws">+5 on shelf</div></div><div class="act" style="border-radius:50%;width:38px;height:38px"><i class="i" data-i="plus"></i></div></div>
+			<div class="wg x21 solid" style="padding:8px 8px 8px 14px"><div class="grow"><div class="wt">Shelf</div><div class="ws">4 items</div></div><div class="act" style="border-radius:50%"><i class="i" data-i="plus"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 10px;gap:8px"><div class="tile solid"><i class="i" data-i="plus"></i></div><div class="tile"><i class="i" data-i="file_pdf_box"></i></div><div class="tile link"><i class="i" data-i="link_variant"></i></div><div class="ws" style="opacity:.6">+2</div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 12px;gap:10px"><div class="tile solid"><i class="i" data-i="plus"></i></div><div class="tile"><i class="i" data-i="file_pdf_box"></i></div><div class="tile link"><i class="i" data-i="link_variant"></i></div><div class="tile"><i class="i" data-i="image_outline"></i></div><div class="tile"><i class="i" data-i="text_box_outline"></i></div><span class="grow"></span><span class="ws">Work</span></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
 			<div class="wg x22 card" style="padding:12px">
-				<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1">
-					<div class="th img" style="border-radius:16px"></div>
-					<div class="th pdf" style="border-radius:16px"><i class="i" data-i="file_pdf_box"></i></div>
-					<div class="th link" style="border-radius:16px"><i class="i" data-i="link_variant"></i></div>
-					<div class="th" style="border-radius:16px;background:var(--app);color:var(--on-app);font-size:15px;font-weight:800">+3</div>
-				</div>
+				<div class="row"><span class="wl"><i class="i" data-i="tray_full" style="color:var(--app)"></i>Work</span><span class="grow"></span><i class="i" data-i="plus" style="font-size:20px;color:var(--app)"></i></div>
+				<div class="grid2 push"><div class="tile l"><i class="i" data-i="file_pdf_box"></i></div><div class="tile l link"><i class="i" data-i="link_variant"></i></div><div class="tile l"><i class="i" data-i="image_outline"></i></div><div class="tile l"><i class="i" data-i="text_box_outline"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink"><div class="ico"><i class="i" data-i="tray_full"></i></div>
-				<div class="row grow" style="gap:6px"><div class="th img" style="width:44px;height:44px"></div><div class="th pdf" style="width:44px;height:44px"><i class="i" data-i="file_pdf_box"></i></div><div class="th link" style="width:44px;height:44px"><i class="i" data-i="link_variant"></i></div><div class="th txt" style="width:44px;height:44px"><i class="i" data-i="text_box_outline"></i></div></div>
-				<div class="act"><i class="i" data-i="plus"></i></div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card" style="padding:12px">
+				<div class="row"><span class="wl"><i class="i" data-i="tray_full" style="color:var(--app)"></i>Work · 6</span><span class="grow"></span><div class="act" style="width:30px;height:30px;border-radius:10px;font-size:18px"><i class="i" data-i="plus"></i></div></div>
+				<div class="grid3 push"><div class="tile l"><i class="i" data-i="file_pdf_box"></i></div><div class="tile l link"><i class="i" data-i="link_variant"></i></div><div class="tile l"><i class="i" data-i="image_outline"></i></div><div class="tile l"><i class="i" data-i="text_box_outline"></i></div><div class="tile l"><i class="i" data-i="file_word_box"></i></div><div class="tile l link"><i class="i" data-i="link_variant"></i></div></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px 16px">
-				<div class="row"><span class="wl"><i class="i" data-i="tray_full"></i>Shelf · 6</span><span class="grow"></span><div class="act" style="width:36px;height:36px;border-radius:13px;font-size:20px"><i class="i" data-i="plus"></i></div></div>
-				<div class="row push" style="gap:10px;align-items:flex-end">
-					<div style="width:92px"><div class="th img" style="width:92px;height:76px;border-radius:18px"></div><div class="ws ell mt4">IMG_4102.jpg</div></div>
-					<div style="width:68px"><div class="th pdf" style="width:68px;height:76px;border-radius:18px"><i class="i" data-i="file_pdf_box"></i></div><div class="ws ell mt4">Invoice</div></div>
-					<div style="width:68px"><div class="th link" style="width:68px;height:76px;border-radius:18px"><i class="i" data-i="link_variant"></i></div><div class="ws ell mt4">github.com</div></div>
-					<div style="width:68px"><div class="th txt" style="width:68px;height:76px;border-radius:18px"><i class="i" data-i="text_box_outline"></i></div><div class="ws ell mt4">Notes</div></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:14px 16px">
+				<div class="row"><span class="wl"><i class="i" data-i="tray_full" style="color:var(--app)"></i>Work · 6</span><span class="grow"></span><div class="act" style="width:32px;height:32px;border-radius:11px;font-size:19px"><i class="i" data-i="plus"></i></div></div>
+				<div class="push grid2" style="gap:2px 14px">
+					<div class="fl"><div class="tile s"><i class="i" data-i="file_pdf_box"></i></div><span class="n">Offer.pdf</span></div>
+					<div class="fl"><div class="tile s link"><i class="i" data-i="link_variant"></i></div><span class="n">github.com/…</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="image_outline"></i></div><span class="n">Mockup.png</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="text_box_outline"></i></div><span class="n">Note</span></div>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Downloads -->
+<!-- ═══ Downloads ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Downloads</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">The PC's downloads live; the speed is the hero.</span></div>
+	<div class="board-head"><h3>Downloads</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The speed is the hero while something runs; calm when nothing does.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="padding:0"><svg width="70" height="70" viewBox="0 0 70 70" style="position:absolute"><circle cx="35" cy="35" r="30" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="var(--app)" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="62" transform="rotate(-90 35 35)"/></svg><span style="font-size:16px;font-weight:800" class="spd">67%</span></div>
+			<div class="wg x11 card" style="padding:6px;align-items:center;justify-content:center">
+				<div class="ringbox" style="width:46px;height:46px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="50" transform="rotate(-90 23 23)"/></svg><b style="font-size:15px">2</b></div>
+			</div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid"><div class="ico"><i class="i" data-i="download"></i></div><div class="grow"><div class="wn s spd" style="font-size:22px">18.4<small>MB/s</small></div><div class="ws">2 running</div></div></div>
+			<div class="wg x21 tone" style="padding:8px 10px">
+				<div class="ringbox" style="width:44px;height:44px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="50" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="download" style="font-size:18px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wt">12 MB/s</div><div class="ws">2 running</div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid" style="padding:10px 14px;flex-direction:column;align-items:stretch;justify-content:center;gap:5px">
+				<div class="row" style="align-items:baseline"><span class="wn s">12.4</span><span class="ws" style="margin-left:4px">MB/s</span><span class="grow"></span><span class="ws">58 %</span></div>
+				<div class="wbar" style="background:color-mix(in oklab,var(--on-app) 18%,transparent)"><i style="width:58%;background:var(--on-app)"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 14px 8px 10px">
+				<div class="tile"><i class="i" data-i="download"></i></div>
+				<div class="grow" style="min-width:0;display:flex;flex-direction:column;gap:5px"><div class="row"><span class="wt ell grow">ubuntu-26.04.iso</span><span class="ws">58 %</span></div><div class="wbar"><i style="width:58%"></i></div></div>
+				<div style="text-align:right;flex:none"><div class="wn s">12.4</div><div class="ws" style="font-size:10.5px">MB/s</div></div>
+			</div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:16px">
-				<span class="wl"><i class="i" data-i="download"></i>cogi</span>
-				<div class="push"><div class="wn spd">18.4</div><div class="ws">MB/s · 2 running</div></div>
-				<svg class="mt8" width="142" height="30" viewBox="0 0 142 30"><path d="M0 24 L12 20 L24 22 L36 12 L48 15 L60 8 L72 11 L84 6 L96 9 L108 4 L120 7 L132 3 L142 5 L142 30 L0 30Z" fill="var(--app)" opacity=".18"/><path d="M0 24 L12 20 L24 22 L36 12 L48 15 L60 8 L72 11 L84 6 L96 9 L108 4 L120 7 L132 3 L142 5" fill="none" stroke="var(--app)" stroke-width="2.2" stroke-linejoin="round"/></svg>
+			<div class="wg x22 solid">
+				<div class="wl"><i class="i" data-i="download_outline"></i>Downloads</div>
+				<div class="push row" style="align-items:baseline;gap:3px"><span class="wn xl">12</span><span class="ws">MB/s</span></div>
+				<div class="ws">58 % · 4 min</div>
+				<div class="wbar mt8" style="background:color-mix(in oklab,var(--on-app) 18%,transparent)"><i style="width:58%;background:var(--on-app)"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">2×2 · idle</span>
-			<div class="wg x22 card" style="padding:16px;align-items:flex-start"><div class="ico" style="background:color-mix(in oklab,var(--green) 18%,transparent);color:var(--green)"><i class="i" data-i="check"></i></div><div class="push wt">Nothing running</div><div class="ws">Last: ubuntu.iso · 14:02</div></div>
-		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card"><div class="th zip" style="width:52px;height:52px"><i class="i" data-i="zip_box_outline"></i></div><div class="grow"><div class="row"><span class="wt ell grow">blender-4.4.tar.xz</span><span class="ws spd">4 min</span></div><div class="wbar mt8"><i style="width:67%"></i></div><div class="ws mt4 spd">312 of 465 MB · 18.4 MB/s</div></div></div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px 16px">
-				<div class="row" style="align-items:flex-start"><div class="grow"><span class="wl"><i class="i" data-i="download"></i>cogi · 2 running</span><div class="wn spd mt8">18.4<small>MB/s</small></div></div>
-					<svg width="150" height="56" viewBox="0 0 150 56"><path d="M0 46 L15 40 L30 43 L45 26 L60 31 L75 17 L90 22 L105 12 L120 18 L135 8 L150 10 L150 56 L0 56Z" fill="var(--app)" opacity=".18"/><path d="M0 46 L15 40 L30 43 L45 26 L60 31 L75 17 L90 22 L105 12 L120 18 L135 8 L150 10" fill="none" stroke="var(--app)" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
-				<div class="push">
-					<div class="dl"><i class="i" data-i="zip_box_outline" style="font-size:20px;color:var(--violet)"></i><span class="ws b ell grow" style="opacity:1">blender-4.4.tar.xz</span><div class="wbar" style="width:80px"><i style="width:67%"></i></div><span class="ws spd">67%</span></div>
-					<div class="dl"><i class="i" data-i="magnet" style="font-size:20px;color:var(--cyan)"></i><span class="ws b ell grow" style="opacity:1">debian-13.iso</span><div class="wbar" style="width:80px"><i style="width:23%"></i></div><span class="ws spd">23%</span></div>
-				</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 solid">
+				<div class="row"><span class="wl"><i class="i" data-i="download_outline"></i>Downloads</span><span class="grow"></span><span class="ws">2 running</span></div>
+				<div class="push row" style="align-items:baseline;gap:4px"><span class="wn xl">12.4</span><span class="wt" style="opacity:.7">MB/s</span></div>
+				<div class="ws ell">ubuntu-26.04.iso · 4 min</div>
+				<div class="wbar mt8" style="background:color-mix(in oklab,var(--on-app) 18%,transparent)"><i style="width:58%;background:var(--on-app)"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:18px">
-				<div class="row"><span class="wl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span><span class="pill app">2 running</span></div>
-				<div class="row mt12" style="align-items:baseline;gap:6px"><span class="wn xl spd">18.4</span><span class="ws">MB/s</span></div>
-				<svg class="mt8" width="326" height="70" viewBox="0 0 326 70"><path d="M0 58 L25 50 L50 54 L75 34 L100 40 L125 22 L150 30 L175 16 L200 24 L225 12 L250 18 L275 8 L300 14 L326 10 L326 70 L0 70Z" fill="var(--app)" opacity=".16"/><path d="M0 58 L25 50 L50 54 L75 34 L100 40 L125 22 L150 30 L175 16 L200 24 L225 12 L250 18 L275 8 L300 14 L326 10" fill="none" stroke="var(--app)" stroke-width="2.6" stroke-linejoin="round"/></svg>
-				<div class="mt8">
-					<div class="dl"><div class="th zip" style="width:38px;height:38px;font-size:19px"><i class="i" data-i="zip_box_outline"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">blender-4.4.tar.xz</div><div class="wbar mt4"><i style="width:67%"></i></div></div><span class="ws spd">4 min</span></div>
-					<div class="dl"><div class="th link" style="width:38px;height:38px;font-size:19px"><i class="i" data-i="magnet"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">debian-13.iso</div><div class="wbar mt4"><i style="width:23%"></i></div></div><span class="ws spd">21 min</span></div>
-					<div class="dl" style="opacity:.6"><div class="th pdf" style="width:38px;height:38px;font-size:19px"><i class="i" data-i="file_pdf_box"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Invoice_Dec.pdf</div><div class="ws">Done · 13:40</div></div><i class="i" data-i="check" style="color:var(--green)"></i></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 ink" style="padding:16px;flex-direction:row;gap:16px;align-items:stretch">
+				<div class="grow" style="display:flex;flex-direction:column;min-width:0">
+					<div class="wl"><i class="i" data-i="download_outline" style="color:var(--app)"></i>Downloads · 2 running</div>
+					<div class="push row" style="align-items:baseline;gap:4px"><span class="wn xl">12.4</span><span class="wt" style="opacity:.7">MB/s</span></div>
+					<div class="ws ell">ubuntu-26.04.iso</div>
+					<div class="ws">58 % · 4 min left</div>
 				</div>
+				<div class="ringbox" style="width:96px;height:96px;align-self:center"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="10"/><circle cx="48" cy="48" r="40" fill="none" stroke="var(--app)" stroke-width="10" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="105" transform="rotate(-90 48 48)"/></svg><i class="i" data-i="download" style="font-size:30px;color:var(--app)"></i></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Transfers -->
+<!-- ═══ Transfers ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Transfers</h3><span class="sizes">2×1 · 2×2 · 4×1 · 4×2</span><span class="note">What moved between the PCs, the NAS and the phone.</span></div>
+	<div class="board-head"><h3>Transfers</h3><span class="sizes">2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">What went from which device to which; red when it failed.</span></div>
 	<div class="canvas wall3">
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="swap_horizontal"></i></div><div class="grow"><div class="wt ell">12 photos</div><div class="ws ell">Phone → NAS · 5 m</div></div></div>
+			<div class="wg x21 card" style="padding:8px 10px"><div class="dev"><i class="i" data-i="swap_horizontal"></i></div><div class="grow" style="min-width:0"><div class="wt ell" style="font-size:13px">Photos (12)</div><div class="ws">Phone → cogi</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 12px 8px 10px;gap:6px"><div class="dev"><i class="i" data-i="cellphone"></i></div><i class="i" data-i="arrow_right" style="color:var(--muted)"></i><div class="dev"><i class="i" data-i="monitor"></i></div><div class="grow" style="min-width:0;margin-left:4px"><div class="wt ell" style="font-size:13px">Photos (12)</div><div class="ws">14:02</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 14px 8px 10px;gap:6px"><div class="dev"><i class="i" data-i="cellphone"></i></div><i class="i" data-i="arrow_right" style="color:var(--muted)"></i><div class="dev"><i class="i" data-i="monitor"></i></div><div class="grow" style="min-width:0;margin-left:8px"><div class="wt ell">Photos (12)</div><div class="ws">Phone → cogi · 14:02</div></div><span class="pill ok"><i class="i" data-i="check"></i>Done</span></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px">
-				<div class="row" style="gap:6px"><div class="dev" style="width:40px;height:40px;font-size:21px"><i class="i" data-i="cellphone"></i></div><div class="arrow" style="--app:var(--on-app)"></div><div class="dev" style="width:40px;height:40px;font-size:21px"><i class="i" data-i="nas"></i></div></div>
-				<div class="push"><div class="wn">12</div><div class="ws">photos · 5 min ago</div></div>
+			<div class="wg x22 card">
+				<div class="wl"><i class="i" data-i="swap_horizontal" style="color:var(--app)"></i>Transfers</div>
+				<div class="row push" style="gap:4px"><div class="dev"><i class="i" data-i="cellphone"></i></div><i class="i" data-i="arrow_right" style="color:var(--muted);font-size:16px"></i><div class="dev"><i class="i" data-i="monitor"></i></div></div>
+				<div class="wt mt8 ell" style="font-size:13.5px">Photos (12)</div><div class="ws">14:02</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink"><div class="dev"><i class="i" data-i="monitor"></i></div><div class="arrow" style="flex:0 0 40px"></div><div class="dev"><i class="i" data-i="laptop"></i></div><div class="grow"><div class="wt ell">Project.zip</div><div class="ws">1.2 GB · 61%</div></div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card">
+				<div class="wl"><i class="i" data-i="swap_horizontal" style="color:var(--app)"></i>Transfers</div>
+				<div class="push">
+					<div class="fl"><div class="tile s"><i class="i" data-i="monitor"></i></div><div style="flex:1;min-width:0"><div class="n" style="font-size:13px;font-weight:650">Photos (12)</div><div class="d">Phone → cogi</div></div></div>
+					<div class="fl"><div class="tile s" style="background:color-mix(in oklab,var(--red) 18%,transparent);color:var(--red)"><i class="i" data-i="nas"></i></div><div style="flex:1;min-width:0"><div class="n" style="font-size:13px;font-weight:650">Backup.zip</div><div class="d" style="color:var(--red)">cogi → NAS · failed</div></div></div>
+				</div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:12px 16px">
-				<div class="dl"><div class="row" style="gap:3px;width:62px;font-size:19px"><i class="i" data-i="monitor"></i><i class="i" data-i="arrow_right" style="font-size:14px;color:var(--app)"></i><i class="i" data-i="laptop"></i></div><span class="wt ell grow" style="font-size:13.5px">Project.zip</span><div class="wbar" style="width:70px"><i style="width:61%"></i></div></div>
-				<div class="dl"><div class="row" style="gap:3px;width:62px;font-size:19px"><i class="i" data-i="cellphone"></i><i class="i" data-i="arrow_right" style="font-size:14px;color:var(--app)"></i><i class="i" data-i="nas"></i></div><span class="wt ell grow" style="font-size:13.5px">12 photos</span><span class="ws">5 m</span></div>
-				<div class="dl"><div class="row" style="gap:3px;width:62px;font-size:19px"><i class="i" data-i="nas"></i><i class="i" data-i="arrow_right" style="font-size:14px;color:var(--app)"></i><i class="i" data-i="cellphone"></i></div><span class="wt ell grow" style="font-size:13.5px">Lease_2027.pdf</span><span class="ws">1 h</span></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:14px 16px">
+				<div class="wl"><i class="i" data-i="swap_horizontal" style="color:var(--app)"></i>Transfers</div>
+				<div class="push">
+					<div class="fl"><div class="tile s"><i class="i" data-i="monitor"></i></div><span class="n">Photos (12)</span><span class="d">Phone → cogi · 14:02</span></div>
+					<div class="fl"><div class="tile s" style="background:color-mix(in oklab,var(--red) 18%,transparent);color:var(--red)"><i class="i" data-i="nas"></i></div><span class="n">Backup.zip</span><span class="d" style="color:var(--red)">cogi → NAS · failed</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="cellphone"></i></div><span class="n">Invoice.pdf</span><span class="d">cogi → Phone · 11:40</span></div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -149,16 +178,23 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · while a download runs</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a3612,#110d07 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a3020,#110e0a 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x22 ink" style="padding:14px"><span class="wl"><i class="i" data-i="download"></i>cogi</span><div class="push"><div class="wn spd">18.4</div><div class="ws">MB/s · 2 running</div></div></div>
-			<div class="wg x22 card" style="padding:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:1"><div class="th img"></div><div class="th pdf"><i class="i" data-i="file_pdf_box"></i></div><div class="th link"><i class="i" data-i="link_variant"></i></div><div class="th" style="background:var(--app);color:var(--on-app);font-size:14px;font-weight:800">+3</div></div></div>
-			<div class="wg x41 card"><div class="th zip" style="width:46px;height:46px"><i class="i" data-i="zip_box_outline"></i></div><div class="grow"><div class="wt ell">blender-4.4.tar.xz</div><div class="wbar mt8"><i style="width:67%"></i></div></div><span class="ws spd">4 min</span></div>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="swap_horizontal"></i></div><div class="grow"><div class="wt ell" style="font-size:13px">12 photos</div><div class="ws ell">→ NAS</div></div></div>
+			<div class="wg x32 solid">
+				<div class="row"><span class="wl"><i class="i" data-i="download_outline"></i>Downloads</span><span class="grow"></span><span class="ws">2</span></div>
+				<div class="push row" style="align-items:baseline;gap:4px"><span class="wn xl">12.4</span><span class="wt" style="opacity:.7">MB/s</span></div>
+				<div class="ws ell">ubuntu-26.04.iso</div>
+				<div class="wbar mt8" style="background:color-mix(in oklab,var(--on-app) 18%,transparent)"><i style="width:58%;background:var(--on-app)"></i></div>
+			</div>
+			<div class="wg x22 card" style="padding:12px">
+				<div class="row"><span class="wl"><i class="i" data-i="tray_full" style="color:var(--app)"></i>Work</span><span class="grow"></span><i class="i" data-i="plus" style="font-size:20px;color:var(--app)"></i></div>
+				<div class="grid2 push"><div class="tile l"><i class="i" data-i="file_pdf_box"></i></div><div class="tile l link"><i class="i" data-i="link_variant"></i></div><div class="tile l"><i class="i" data-i="image_outline"></i></div><div class="tile l"><i class="i" data-i="text_box_outline"></i></div></div>
+			</div>
+			<div class="wg x51 card" style="padding:8px 14px 8px 10px;gap:6px"><div class="dev"><i class="i" data-i="cellphone"></i></div><i class="i" data-i="arrow_right" style="color:var(--muted)"></i><div class="dev"><i class="i" data-i="monitor"></i></div><div class="grow" style="min-width:0;margin-left:8px"><div class="wt ell">Photos (12)</div><div class="ws">Phone → cogi · 14:02</div></div><span class="pill ok"><i class="i" data-i="check"></i>Done</span></div>
+			<div class="appicon"><b><i class="i" data-i="folder_outline"></i></b>Files</div>
 			<div class="appicon"><b><i class="i" data-i="nas"></i></b>NAS</div>
-			<div class="appicon"><b><i class="i" data-i="remote"></i></b>Remote</div>
 		</div>
 	</div></div></div>
 </div>
@@ -167,12 +203,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Downloads gets a real idle state (green check, last finished file) instead of an empty "Nothing running" box.</li>
-			<li><span class="tag p1">now</span>Shelf: 2×2 is a thumbnail grid, 4×2 a row of labelled cards; the 1×1 is just "put something on the shelf".</li>
+			<li><span class="tag p1">now</span>One UI 5×6 classes; one-row sizes are a single line with a tile, two-row sizes put the hero in the middle.</li>
+			<li><span class="tag p1">now</span>The shelf's add button is in every size.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>File types have fixed tile colours (PDF red, archive violet, link cyan, text blue), same as in the app.</li>
-			<li><span class="tag p2">next</span>Speed curve of the last minute from the watcher's samples, drawn as a bitmap.</li>
+			<li><span class="tag p1">now</span>Downloads turns solid amber while something runs; Transfers marks failures in red.</li>
+			<li><span class="tag p2">next</span>Live speed curve in 5×2 once the PC sends a short speed history.</li>
 		</ul></div>
 	</div>
 </section>

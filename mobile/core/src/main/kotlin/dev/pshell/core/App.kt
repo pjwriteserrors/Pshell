@@ -28,7 +28,7 @@ class App : Application() {
 	lateinit var links: Links
 	lateinit var appStore: dev.pshell.core.apps.AppStore
 
-	/** The colours: the wallpaper's of the PC in front (the last one heard at the start), else the default. */
+	/** The colours: the phone's wallpaper's (Android's dynamic colours), else the default. */
 	val palette = MutableStateFlow(Palette.Default)
 
 	/** in front: the event socket is open */
@@ -48,7 +48,12 @@ class App : Application() {
 		links = Links(this)
 		appStore = dev.pshell.core.apps.AppStore(this)
 		dev.pshell.core.apps.AppStore.schedule(this)
-		links.savedPalette()?.let { palette.value = it }
+		// the phone's wallpaper decides the colours of netcore, the apps and their widgets (not the PC's)
+		phonePalette()
+		getSystemService(android.app.WallpaperManager::class.java)?.addOnColorsChangedListener(
+			{ _, _ -> android.os.Handler(mainLooper).postDelayed({ phonePalette() }, 1500) },
+			android.os.Handler(mainLooper),
+		)
 		// the phone's side of the link, and the service that keeps it open
 		Phone.install(this)
 		LinkService.start(this)
@@ -75,6 +80,38 @@ class App : Application() {
 		})
 	}
 
+	/** How opaque the widgets of every app are (0…1); goes to the apps with the palette. */
+	var widgetAlpha: Float
+		get() = getSharedPreferences("look", MODE_PRIVATE).getFloat("widget-alpha", 1f)
+		set(value) {
+			getSharedPreferences("look", MODE_PRIVATE).edit().putFloat("widget-alpha", value.coerceIn(0f, 1f)).apply()
+			phonePalette()
+		}
+
+	/** The palette from the phone's wallpaper, again after it changed (or the system switched dark/light). */
+	fun phonePalette() {
+		val next = (Palette.fromSystem(this) ?: links.savedPalette() ?: return).copy(widgetAlpha = widgetAlpha)
+		if (next == palette.value) return
+		val first = palette.value == Palette.Default
+		palette.value = next
+		if (!first) wakeApps()
+	}
+
+	/** Wakes every installed pshell app so its widgets take the new look (lib/link LookReceiver). */
+	private fun wakeApps() {
+		val pm = packageManager
+		val packages = (appStore.apps.value.map { it.pkg } + KNOWN_APPS).distinct().filter { it != packageName }
+		for (pkg in packages) {
+			if (runCatching { pm.getPackageInfo(pkg, 0) }.isFailure) continue
+			sendBroadcast(android.content.Intent("dev.pshell.action.LOOK").setPackage(pkg), "dev.pshell.permission.CORE")
+		}
+	}
+
+	override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+		super.onConfigurationChanged(newConfig)
+		phonePalette()
+	}
+
 	/** A short message: the snackbar while the app is in front, a toast otherwise (widgets, shares). */
 	fun say(text: String) {
 		if (foreground.value && store.watching) store.message.value = text
@@ -82,6 +119,9 @@ class App : Application() {
 	}
 
 	companion object {
+		/** the feature apps, for waking them when the store list is not loaded yet */
+		val KNOWN_APPS = listOf("calendar", "chat", "expenses", "files", "games", "health", "messages", "mind", "music", "nas", "remote", "rhymes", "smarthome", "streams", "system", "words", "work").map { "dev.pshell.$it" }
+
 		const val CHANNEL_VAULT = "vault"
 		lateinit var instance: App
 	}

@@ -27,6 +27,7 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -84,24 +85,28 @@ object Widgets {
 			}
 }
 
-/** the groups' parts in their colours as one rounded bar */
-private fun stack(segments: List<Segment>, palette: Palette, width: Int = 600, height: Int = 24): ImageProvider {
-	val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+/** the groups' parts in their colours as one rounded bar, [width] × [height] */
+@Composable
+private fun StackBar(segments: List<Segment>, palette: Palette, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp = 10.dp) {
+	val context = androidx.glance.LocalContext.current
+	val d = context.resources.displayMetrics.density
+	val w = (width.value * d).toInt().coerceAtLeast(8)
+	val h = (height.value * d).toInt().coerceAtLeast(4)
+	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
 	val canvas = Canvas(bitmap)
-	val round = height / 2f
-	val path = android.graphics.Path().apply { addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), round, round, android.graphics.Path.Direction.CW) }
+	val path = android.graphics.Path().apply { addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, android.graphics.Path.Direction.CW) }
 	canvas.clipPath(path)
 	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	paint.color = palette.fg.copy(alpha = 0.12f).toArgb()
-	canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+	canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
 	var x = 0f
 	for ((index, segment) in segments.withIndex()) {
-		val w = segment.fraction * width
+		val sw = segment.fraction * w
 		paint.color = groupColor(segment.color, palette, index).toArgb()
-		canvas.drawRect(x, 0f, (x + w - 3f).coerceAtLeast(x + 1f), height.toFloat(), paint)
-		x += w
+		canvas.drawRect(x, 0f, (x + sw - 2 * d).coerceAtLeast(x + 1f), h.toFloat(), paint)
+		x += sw
 	}
-	return ImageProvider(bitmap)
+	Image(ImageProvider(bitmap), null, GlanceModifier.size(width, height))
 }
 
 private fun app(context: Context) = context.applicationContext as App
@@ -120,60 +125,101 @@ private fun compact(value: Double): String = if (value >= 1000) "€%.1fk".forma
 
 // ── this month ─────────────────────────────────────────────────────────────
 class MonthWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43, WSize.S44)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val palette = app.palette.collectAsState().value
-			val colors = WColors(palette, AppAccent.Expenses)
+			val c = WColors(palette, AppAccent.Expenses)
 			val overview = app.repo.overview.collectAsState().value
 			val open = actionStartActivity(Widgets.open(context, "overview"))
 			val month = Say.monthName(YearMonth.now().toString())
+			val segments = Calc.stack(overview)
 			when (val size = WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Round, onClick = open, padding = 6.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WNumber(compact(overview.part), 17f, colors.onAccent) }
+				WSize.S11 -> Panel(c.accent, open, shape = WShape.Round, padding = 6.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Hero(compact(overview.part), 18f, c.onAccent, 46.dp) }
 				}
-				WSize.S21 -> WSurface(colors, WLook.Tone, WShape.Pill, onClick = open, padding = 0.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("wallet_outline", 22.dp, colors.accent)
+				WSize.S21 -> InfoLine(palette.surface, month, c.muted, "wallet_outline", c.accent, open) {
+					Hero(Say.euro(overview.part), 24f, c.fg, inner(12.dp))
+				}
+				WSize.S31 -> Panel(palette.surface, open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RoundButton("wallet_outline", c.accent, c.onAccent, 44.dp)
 						Spacer(GlanceModifier.width(10.dp))
-						Column {
-							WNumber(Say.euro(overview.part), 20f, colors.fg)
-							WText(month, colors.muted, 11.5f)
+						// one clear number: your share this month (what is left belongs to the 5×1 and up)
+						Column(GlanceModifier.defaultWeight()) {
+							WText("Your share · ${month.take(3)}", c.muted, 11.5f, bold = true)
+							Hero(Say.euro(overview.part), 22f, c.fg, inner(10.dp) - 54.dp)
 						}
 					}
 				}
-				WSize.S41 -> WSurface(colors, WLook.Ink, onClick = open, padding = 14.dp) {
+				WSize.S41 -> Panel(palette.surface, open, padding = 12.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Column {
-							WLabel(month, colors.secondary(WLook.Ink), "wallet_outline")
-							WNumber(Say.euro(overview.part), 24f, colors.content(WLook.Ink))
+						RoundButton("wallet_outline", c.accent, c.onAccent, 46.dp)
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText("Your share · $month", c.muted, 12f, bold = true)
+							Hero(Say.euro(overview.part), 24f, c.fg, inner(12.dp) - 170.dp)
+						}
+						Spacer(GlanceModifier.width(10.dp))
+						// the rest of the month, as words: no tiny bar that reads as a second amount
+						Column(horizontalAlignment = Alignment.End) {
+							WText(leftLine(overview), if ((overview.left ?: 0.0) < 0) c.red else c.fg, 13f, bold = true)
+							WText(if (overview.left == null) "all groups" else "of your income", c.muted, 11f)
+						}
+					}
+				}
+				WSize.S42 -> Panel(c.fill(WLook.Ink), open) {
+					val fg = c.content(WLook.Ink)
+					val soft = c.secondary(WLook.Ink)
+					Row(GlanceModifier.fillMaxSize()) {
+						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+							Head("Your part · $month", soft, "wallet_outline", c.accent)
+							Fill()
+							Hero(Say.euro(overview.part), 40f, fg, 150.dp)
+							Fill()
+							WText(leftLine(overview), soft, 12f)
 						}
 						Spacer(GlanceModifier.width(14.dp))
-						Image(stack(Calc.stack(overview), palette), null, GlanceModifier.defaultWeight().height(12.dp), contentScale = ContentScale.FillBounds)
+						Column(GlanceModifier.width(130.dp).fillMaxHeight()) {
+							Fill()
+							for ((index, g) in overview.groups.take(3).withIndex()) {
+								Row(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+									WGlyph(g.icon.ifEmpty { "currency_eur" }, 15.dp, groupColor(g.color, palette, index))
+									Spacer(GlanceModifier.width(6.dp))
+									WText(g.name, fg, 12.5f, modifier = GlanceModifier.defaultWeight())
+									WText(compact(g.part), fg, 12.5f, bold = true)
+								}
+							}
+							Fill()
+							StackBar(segments, palette, 130.dp)
+						}
 					}
 				}
 				else -> {
-					val look = if (size == WSize.S22) WLook.Tone else WLook.Card
-					WSurface(colors, look, onClick = open) {
-						WLabel("Your part · $month", colors.secondary(look), "wallet_outline")
-						Spacer(GlanceModifier.height(4.dp))
-						WNumber(Say.euro(overview.part), if (size == WSize.S22) 30f else 36f, colors.content(look))
-						overview.income?.let { WText("of ${Say.euro(it)}", colors.secondary(look), 12f) }
-						Spacer(GlanceModifier.defaultWeight())
-						Image(stack(Calc.stack(overview), palette), null, GlanceModifier.fillMaxWidth().height(12.dp), contentScale = ContentScale.FillBounds)
-						Spacer(GlanceModifier.height(8.dp))
+					val ink = size == WSize.S22
+					val fill = if (ink) c.fill(WLook.Ink) else palette.surface
+					val fg = if (ink) c.content(WLook.Ink) else c.fg
+					val soft = if (ink) c.secondary(WLook.Ink) else c.muted
+					Panel(fill, open) {
+						Head(if (size == WSize.S22) month else "Your part · $month", soft, "wallet_outline", c.accent)
+						Fill()
+						Hero(Say.euro(overview.part), if (size.wide) 44f else 34f, fg, inner(14.dp))
+						overview.income?.let { if (size != WSize.S22) WText("of ${Say.euro(it)}", soft, 12f) }
+						Fill()
 						if (size.tall) {
-							for ((index, g) in overview.groups.take(5).withIndex()) Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+							for ((index, g) in overview.groups.take(if (size == WSize.S44) 5 else 3).withIndex()) Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 								WGlyph(g.icon.ifEmpty { "currency_eur" }, 16.dp, groupColor(g.color, palette, index))
 								Spacer(GlanceModifier.width(8.dp))
-								WText(g.name, colors.fg, 13f, modifier = GlanceModifier.defaultWeight())
-								WText(Say.euro(g.part), colors.fg, 13f, bold = true)
+								WText(g.name, fg, 13f, modifier = GlanceModifier.defaultWeight())
+								WText(Say.euro(g.part), fg, 13f, bold = true)
 							}
-							Spacer(GlanceModifier.height(4.dp))
+							Fill()
 						}
-						WText(leftLine(overview), colors.secondary(look), 12f)
+						StackBar(segments, palette, inner(14.dp))
+						Spacer(GlanceModifier.height(6.dp))
+						WText(leftLine(overview), soft, 12f)
 					}
 				}
 			}
@@ -190,13 +236,13 @@ private fun whenText(today: LocalDate, due: Due): String = when (val days = Chro
 }
 
 class NextWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val palette = app.palette.collectAsState().value
-			val colors = WColors(palette, AppAccent.Expenses)
+			val c = WColors(palette, AppAccent.Expenses)
 			val overview = app.repo.overview.collectAsState().value
 			val today = LocalDate.now()
 			val upcoming = overview.upcoming.filter { !it.date.isBefore(today) }
@@ -205,58 +251,96 @@ class NextWidget : GlanceAppWidget() {
 			val notice = Calc.notices(overview.groups, today).filter { !it.late && it.days <= 30 }.minByOrNull { it.days }
 			val open = actionStartActivity(Widgets.open(context, "due"))
 			val days = next?.let { ChronoUnit.DAYS.between(today, it.date) }
+			val tone = if (notice != null) c.amber else c.accent
+			val onTone = if (notice != null) onFill(c.amber) else c.onAccent
+			val icon = next?.let { Calc.icon(it.name, it.icon) } ?: "calendar_check"
 			when (val size = WSize.current) {
-				WSize.S11 -> WSurface(colors, if (notice != null) WLook.Card else WLook.Solid, WShape.Cookie, onClick = open, padding = 4.dp) {
+				WSize.S11 -> Panel(tone, open, shape = WShape.Cookie, padding = 4.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						Column(horizontalAlignment = Alignment.CenterHorizontally) {
-							WNumber(days?.toString() ?: "–", 22f, if (notice != null) colors.amber else colors.onAccent)
-							WText("days", if (notice != null) colors.amber else colors.onAccent, 10f)
+							val shown = notice?.days ?: days
+							Hero(shown?.toString() ?: "–", 22f, onTone, 40.dp)
+							WText(if (shown == 1L) "day" else "days", onTone, 10f, bold = true)
 						}
 					}
 				}
-				WSize.S21, WSize.S41 -> WSurface(colors, WLook.Glass, WShape.Pill, onClick = open, padding = 0.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph(next?.let { Calc.icon(it.name, it.icon) } ?: "calendar_check", 22.dp, colors.accent)
+				WSize.S21 -> InfoLine(palette.surface, if (notice != null) "Cancel by" else next?.name ?: "Next", if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else icon, tone, open) {
+					when {
+						notice != null -> Hero(Say.short(notice.cancelBy), 20f, c.amber, inner(12.dp))
+						days == null -> WText("Nothing due", c.fg, 14f, bold = true)
+						days == 0L -> Hero("Today", 22f, c.fg, inner(12.dp))
+						else -> Row(verticalAlignment = Alignment.Bottom) {
+							Hero(days.toString(), 24f, c.fg, 50.dp)
+							Spacer(GlanceModifier.width(3.dp))
+							WText(if (days == 1L) "day" else "days", c.muted, 12f, bold = true)
+						}
+					}
+				}
+				WSize.S31, WSize.S41 -> Panel(palette.surface, open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RoundButton(if (notice != null) "alert_outline" else icon, tone, onTone, 44.dp)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(next?.name ?: "Nothing due", colors.fg, 14f, bold = true)
-							if (next != null) WText(whenText(today, next), colors.muted, 11.5f)
+							WText(if (notice != null) "Cancel ${notice.item.name}" else next?.name ?: "Nothing due", c.fg, 14.5f, bold = true)
+							WText(
+								if (notice != null) "by ${Say.short(notice.cancelBy)}"
+								// 3×1: the day only, so nothing is cut ("Tomorrow · 5…"); 5×1 has the amount on the right
+								else next?.let { whenText(today, it) } ?: "",
+								if (notice != null) c.amber else c.muted, 12f,
+							)
 						}
-						if (next != null && size == WSize.S41) WNumber(Say.euro(next.part), 18f, colors.fg)
+						if (next != null && size == WSize.S41) Hero(Say.euro(next.part), 18f, c.fg, 90.dp)
+						if (days != null && size == WSize.S41 && notice == null) {
+							Spacer(GlanceModifier.width(10.dp))
+							Chip(if (days == 0L) "today" else "in $days d", c.accentSoft, c.accent)
+						}
 					}
 				}
+				WSize.S42, WSize.S43 -> Panel(palette.surface, open) {
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						Head(if (notice != null) "Cancel by ${Say.short(notice.cancelBy)} · ${notice.item.name}" else "Next due", if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else "calendar_clock", tone)
+					}
+					Fill()
+					if (upcoming.isEmpty()) WText("Nothing due", c.fg, 16f, bold = true)
+					for (due in upcoming.take(if (size == WSize.S43) 4 else 2)) {
+						Row(
+							GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(Widgets.open(context, "due", due.group, due.item))),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Column(GlanceModifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+								WText(Say.dayName(due.date).uppercase().take(3), c.muted, 10f, bold = true)
+								WNumber(due.date.dayOfMonth.toString(), 19f, c.fg)
+							}
+							Spacer(GlanceModifier.width(10.dp))
+							WText(due.name, c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+							WText(Say.euro(due.part), c.fg, 14f)
+						}
+					}
+					Fill()
+				}
 				else -> {
-					val look = if (notice != null) WLook.Card else WLook.Ink
-					WSurface(colors, look, onClick = open) {
-						if (notice != null) {
-							WLabel("Cancel by ${Say.short(notice.cancelBy)}", colors.amber, "alert_outline")
-							WText(notice.item.name, colors.fg, 15f, bold = true)
-							Spacer(GlanceModifier.height(6.dp))
-						} else WLabel("Next", colors.secondary(look), "calendar_clock")
-						if (next == null) WText("Nothing due", colors.secondary(look), 13f)
-						else if (size == WSize.S22 || notice != null) {
-							Spacer(GlanceModifier.defaultWeight())
-							Row(verticalAlignment = Alignment.Bottom) {
-								WNumber(days.toString(), 36f, colors.content(look))
-								Spacer(GlanceModifier.width(4.dp))
-								WText(if (days == 1L) "day" else "days", colors.secondary(look), 13f)
-							}
-							WText(next.name, colors.content(look), 14f, bold = true)
-							WText(Say.euro(next.part), colors.secondary(look), 12f)
-						} else {
-							Spacer(GlanceModifier.height(4.dp))
-							for (due in upcoming.take(3)) Row(
-								GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(Widgets.open(context, "due", due.group, due.item))),
-								verticalAlignment = Alignment.CenterVertically,
-							) {
-								Column(GlanceModifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-									WText(Say.dayName(due.date).uppercase(), colors.secondary(look), 9.5f, bold = true)
-									WNumber(due.date.dayOfMonth.toString(), 17f, colors.content(look))
-								}
-								Spacer(GlanceModifier.width(8.dp))
-								WText(due.name, colors.content(look), 13.5f, bold = true, modifier = GlanceModifier.defaultWeight())
-								WText(Say.euro(due.part), colors.content(look), 13f)
-							}
+					val warn = notice != null
+					Panel(if (warn) palette.surface else c.fill(WLook.Ink), open) {
+						val fg = if (warn) c.fg else c.content(WLook.Ink)
+						val soft = if (warn) c.muted else c.secondary(WLook.Ink)
+						if (warn) Head("Cancel by", c.amber, "alert_outline") else Head("Next", soft, "calendar_clock", c.accent)
+						Fill()
+						// amber: the days until the notice period ends, else until the next payment
+						val shown = if (warn) notice!!.days.toLong() else days
+						if (shown == null) WText("Nothing due", fg, 16f, bold = true)
+						else Row(verticalAlignment = Alignment.Bottom) {
+							Hero(shown.toString(), if (size.wide) 52f else 44f, if (warn) c.amber else fg, 70.dp)
+							Spacer(GlanceModifier.width(4.dp))
+							WText(if (shown == 1L) "day" else "days", soft, 13f, bold = true)
+						}
+						Fill()
+						if (warn) {
+							WText(notice!!.item.name, fg, 14f, bold = true)
+							WText("by ${Say.short(notice.cancelBy)}", c.amber, 12.5f)
+						}
+						else if (next != null) {
+							WText(next.name, fg, 14f, bold = true)
+							WText(Say.euro(next.part), soft, 12.5f)
 						}
 					}
 				}

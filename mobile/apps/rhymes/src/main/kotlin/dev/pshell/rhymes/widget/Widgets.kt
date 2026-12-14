@@ -26,6 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.graphics.Typeface
+import androidx.glance.layout.ContentScale
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
@@ -140,7 +145,7 @@ private fun app(context: Context) = context.applicationContext as App
 
 @Composable
 private fun Surface(palette: Palette, modifier: GlanceModifier = GlanceModifier, content: @Composable () -> Unit) {
-	Box(modifier.fillMaxSize().background(provider(palette.widget)).cornerRadius(26.dp).padding(14.dp)) { content() }
+	Box(modifier.fillMaxSize().background(provider(palette.surface.copy(alpha = palette.widgetAlpha))).cornerRadius(26.dp).padding(14.dp)) { content() }
 }
 
 @Composable
@@ -162,9 +167,59 @@ private fun Shaped(shape: WShape, size: Dp, fill: Color, icon: String, iconColor
 	}
 }
 
-// ── today's word and beat: 1×1 play, 2×1 word pill, 2×2 word + play, 4×1 strip, 4×2 with the beat ──
+@Composable
+private fun room(pad: Dp): DpSize = LocalSize.current.let { DpSize((it.width - pad * 2).coerceAtLeast(8.dp), (it.height - pad * 2).coerceAtLeast(8.dp)) }
+
+/** the daily word in serif italic, as large as fits [width] (a picture: widgets have no fonts of their own) */
+@Composable
+private fun Serif(text: String, size: Float, width: Dp, color: Color) {
+	val context = LocalContext.current
+	val density = context.resources.displayMetrics.scaledDensity
+	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC); this.color = color.toArgb() }
+	val room = width.value * context.resources.displayMetrics.density
+	var s = size
+	while (s > 12f) {
+		paint.textSize = s * density
+		if (paint.measureText(text) <= room) break
+		s -= 1f
+	}
+	paint.textSize = s * density
+	val metrics = paint.fontMetrics
+	val w = (paint.measureText(text) + 4).toInt().coerceAtLeast(1)
+	val h = (metrics.descent - metrics.ascent).toInt().coerceAtLeast(1)
+	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+	Canvas(bitmap).drawText(text, 2f, -metrics.ascent, paint)
+	val d = context.resources.displayMetrics.density
+	Image(ImageProvider(bitmap), text, GlanceModifier.size((w / d).dp, (h / d).dp))
+}
+
+/** the song's sections as a strip: verse in the accent, hook blue, bridge violet */
+private fun strip(context: Context, sections: List<String>, width: Dp, accent: Color, track: Color): Bitmap {
+	val d = context.resources.displayMetrics.density
+	val w = (width.value * d).toInt().coerceAtLeast(8)
+	val h = (6 * d).toInt()
+	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+	val canvas = Canvas(bitmap)
+	val parts = sections.ifEmpty { listOf("") }.take(16)
+	val gap = 3 * d
+	val each = (w - gap * (parts.size - 1)) / parts.size
+	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+	parts.forEachIndexed { index, name ->
+		paint.color = when {
+			name.startsWith("hook") || name.startsWith("chorus") || name.startsWith("refrain") -> 0xFF86B1FF.toInt()
+			name.startsWith("bridge") -> 0xFFB69CFF.toInt()
+			name.isEmpty() -> track.toArgb()
+			else -> accent.toArgb()
+		}
+		val x = index * (each + gap)
+		canvas.drawRoundRect(x, 0f, x + each, h.toFloat(), h / 2f, h / 2f, paint)
+	}
+	return bitmap
+}
+
+// ── today's word and beat (rhymes-widgets.html): one layout per size ──
 class TodayWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -175,71 +230,87 @@ class TodayWidget : GlanceAppWidget() {
 			val info = day?.day
 			val word = info?.word?.ifEmpty { "–" } ?: "–"
 			val kind = info?.category?.let { if (it.isNotEmpty()) "$it type" else "" }.orEmpty()
+			val line = listOf(kind, info?.credit.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
 			val open = actionStartActivity(Widgets.open(context, "daily") { putExtra(MainActivity.EXTRA_TAB, "daily") })
 			val play = actionStartActivity(Widgets.open(context, "daily/play") { putExtra(MainActivity.EXTRA_PLAY, true) })
 			val streak = library.streak()
-			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = play, padding = 0.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("play", 32.dp, colors.onAccent) }
+			val days = if (streak > 0) "$streak days" else ""
+			when (val size = WSize.current) {
+				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = play, padding = 0.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("play", 28.dp, colors.onAccent) }
 				}
-				WSize.S21 -> WSurface(colors, WLook.Ink, WShape.Pill, onClick = open, padding = 8.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Spacer(GlanceModifier.width(10.dp))
+				WSize.S21 -> WSurface(colors, WLook.Card, onClick = open, padding = 8.dp) {
+					val inner = room(8.dp)
+					Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Today", colors.secondary(WLook.Ink), 11.5f, bold = true)
-							WText(word, colors.content(WLook.Ink), 17f, bold = true)
+							WText("Today", colors.muted, 11f, bold = true)
+							Serif(word, 22f, inner.width - 56.dp, colors.fg)
 						}
-						Shaped(WShape.Round, 46.dp, colors.accent, "play", colors.onAccent, play)
+						Shaped(WShape.Round, 42.dp, colors.accent, "play", colors.onAccent, play)
 					}
 				}
-				WSize.S22 -> WSurface(colors, WLook.Ink, onClick = open, padding = 16.dp) {
-					WLabel("Today", colors.secondary(WLook.Ink), "fire")
-					Spacer(GlanceModifier.height(10.dp))
-					WNumber(word, 30f, colors.content(WLook.Ink), weight = 700)
-					WText(kind, colors.secondary(WLook.Ink), 12f)
-					Spacer(GlanceModifier.defaultWeight())
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						if (streak > 0) WText("$streak days", colors.amber, 12.5f, bold = true, modifier = GlanceModifier.defaultWeight()) else Spacer(GlanceModifier.defaultWeight())
-						Shaped(WShape.Cookie, 52.dp, colors.accent, "play", colors.onAccent, play)
-					}
-				}
-				WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 10.dp) {
+				WSize.S31, WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 8.dp) {
+					val inner = room(8.dp)
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Shaped(WShape.Cookie, 52.dp, colors.accent, "play", colors.onAccent, play)
-						Spacer(GlanceModifier.width(14.dp))
+						Shaped(WShape.Cookie, 50.dp, colors.accent, "play", colors.onAccent, play)
+						Spacer(GlanceModifier.width(12.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(word, colors.fg, 18f, bold = true)
-							WText(listOf(kind, info?.credit.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), colors.muted, 12f)
+							Serif(word, 24f, inner.width - (if (size == WSize.S41 && days.isNotEmpty()) 120.dp else 66.dp), colors.fg)
+							if (line.isNotEmpty()) WText(line, colors.muted, 11.5f)
 						}
-						if (streak > 0) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+						if (size == WSize.S41 && streak > 0) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = GlanceModifier.padding(end = 8.dp)) {
 							WNumber("$streak", 20f, colors.amber)
 							WText("days", colors.muted, 11f)
 						}
 					}
 				}
-				else -> WSurface(colors, WLook.Ink, onClick = open, padding = 18.dp) {
+				WSize.S22 -> WSurface(colors, WLook.Ink, onClick = open, padding = 12.dp) {
+					val inner = room(12.dp)
+					WLabel("Today", colors.secondary(WLook.Ink), "fire")
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						Serif(word, 32f, inner.width, colors.content(WLook.Ink))
+					}
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Today's beat", colors.secondary(WLook.Ink), "fire")
+						WText(days, colors.amber, 12f, bold = true, modifier = GlanceModifier.defaultWeight())
+						Shaped(WShape.Round, 42.dp, colors.accent, "play", colors.onAccent, play)
+					}
+				}
+				else -> WSurface(colors, WLook.Ink, onClick = open, padding = if (size == WSize.S32) 12.dp else 14.dp) {
+					val wide = size != WSize.S32
+					val inner = room(if (wide) 14.dp else 12.dp)
+					val fg = colors.content(WLook.Ink)
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						WLabel(if (wide) "Today's beat" else "Today", colors.secondary(WLook.Ink), "fire")
 						Spacer(GlanceModifier.defaultWeight())
-						if (streak > 0) WText("$streak days", colors.amber, 12f, bold = true)
+						if (days.isNotEmpty()) WText(days, colors.amber, 12f, bold = true)
 					}
-					Spacer(GlanceModifier.defaultWeight())
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+					// the word fills its band (up to the widget's room), the waveform the bottom one
+					val wave = (inner.height / 4).coerceIn(24.dp, 44.dp)
+					Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight()) {
-							WNumber(word, 36f, colors.content(WLook.Ink), weight = 700)
-							WText(listOf(kind, info?.credit.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), colors.secondary(WLook.Ink), 12.5f)
+							Serif(word, if (wide) 56f else 46f, inner.width - (if (wide) 82.dp else 0.dp), fg)
+							if (line.isNotEmpty()) WText(line, colors.secondary(WLook.Ink), 12.5f)
 						}
-						Shaped(WShape.Cookie, 64.dp, colors.accent, "play", colors.onAccent, play)
+						if (wide) Shaped(WShape.Cookie, 66.dp, colors.accent, "play", colors.onAccent, play)
 					}
+					Spacer(GlanceModifier.height(8.dp))
+					if (!wide) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						Image(ImageProvider(Pics.bars(context, WAVE, inner.width - 52.dp, wave, colors.accent)), null, GlanceModifier.defaultWeight().height(wave))
+						Spacer(GlanceModifier.width(10.dp))
+						Shaped(WShape.Round, 42.dp, colors.accent, "play", colors.onAccent, play)
+					} else Image(ImageProvider(Pics.bars(context, WAVE + WAVE, inner.width, wave, colors.accent)), null, GlanceModifier.fillMaxWidth().height(wave))
 				}
 			}
 		}
 	}
 }
 
-// ── the last song: 2×1 its name, 2×2 last lines, 4×1 strip, 4×2 with its sections ──
+/** a fixed waveform shape for the daily beat (the widget has no audio to read) */
+private val WAVE = List(32) { i -> 0.2f + kotlin.math.abs(kotlin.math.sin(i * 0.8f) * 0.6f + kotlin.math.sin(i * 2.1f) * 0.2f) }
+
+// ── the last song: name, last lines, the section strip ──
 class SongWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -250,57 +321,69 @@ class SongWidget : GlanceAppWidget() {
 			val open = actionStartActivity(Widgets.open(context, "song/${last?.id}") { putExtra(MainActivity.EXTRA_SONG, last?.id ?: "") })
 			val lines = last?.written?.lines.orEmpty()
 			val title = last?.title ?: "Songs"
-			when (WSize.current) {
-				WSize.S21 -> WSurface(colors, WLook.Tone, WShape.Pill, onClick = open, padding = 10.dp) {
+			val sections = sectionStrip(last?.text)
+			val count = "${lines.size} lines"
+			when (val size = WSize.current) {
+				WSize.S21, WSize.S31, WSize.S41, WSize.S11 -> WSurface(colors, WLook.Card, onClick = open, padding = 8.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("feather", 24.dp, colors.accent)
+						Shaped(WShape.Rounded, if (size == WSize.S41) 48.dp else 44.dp, colors.accentSoft, "feather", colors.accent)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(title, colors.fg, 14f, bold = true)
-							WText(lines.lastOrNull().orEmpty(), colors.muted, 12f)
-						}
-					}
-				}
-				WSize.S22 -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
-					WLabel(title, colors.muted, "feather")
-					Spacer(GlanceModifier.defaultWeight())
-					val shown = lines.takeLast(3)
-					shown.forEachIndexed { index, line -> WText(line, if (index == shown.lastIndex) colors.fg else colors.muted, if (index == shown.lastIndex) 14f else 12.5f, bold = index == shown.lastIndex, maxLines = 2) }
-				}
-				WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Shaped(WShape.Rounded, 48.dp, colors.accentSoft, "feather", colors.accent)
-						Spacer(GlanceModifier.width(12.dp))
-						Column(GlanceModifier.defaultWeight()) {
 							WText(title, colors.fg, 14.5f, bold = true)
-							WText(lines.lastOrNull() ?: "No lines yet", colors.muted, 12.5f)
+							WText(
+								when (size) {
+									WSize.S41 -> lines.lastOrNull() ?: "No lines yet"
+									WSize.S31 -> listOfNotNull(sections.lastOrNull()?.replaceFirstChar { it.uppercase() }, count).joinToString(" · ")
+									else -> count
+								},
+								colors.muted, 11.5f,
+							)
 						}
 					}
 				}
-				else -> WSurface(colors, WLook.Ink, onClick = open, padding = 16.dp) {
+				WSize.S22, WSize.S32 -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
+					val inner = room(12.dp)
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						WLabel(title, colors.muted, "feather")
+						if (size == WSize.S32) {
+							Spacer(GlanceModifier.defaultWeight())
+							WText(count, colors.muted, 11f)
+						}
+					}
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						val shown = lines.takeLast(if (size == WSize.S32) 3 else 2)
+						shown.forEachIndexed { index, line ->
+							val now = index == shown.lastIndex
+							WText(line, if (now) colors.fg else colors.muted, if (now) 13f else 12f, bold = now)
+						}
+					}
+					Image(ImageProvider(strip(context, sections, inner.width, colors.accent, colors.track)), null, GlanceModifier.fillMaxWidth().height(6.dp))
+				}
+				else -> WSurface(colors, WLook.Ink, onClick = open, padding = 14.dp) {
+					val inner = room(14.dp)
 					val fg = colors.content(WLook.Ink)
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						WLabel(title, colors.secondary(WLook.Ink), "feather")
 						Spacer(GlanceModifier.defaultWeight())
-						WText("${lines.size} lines", colors.secondary(WLook.Ink), 11.5f)
+						WText(listOfNotNull(sections.lastOrNull()?.replaceFirstChar { it.uppercase() }, count).joinToString(" · "), colors.secondary(WLook.Ink), 11.5f)
 					}
-					val strip = sectionStrip(last?.text)
-					if (strip.isNotEmpty()) Image(
-						ImageProvider(Pics.bars(context, strip.take(12).map { 1f }, 260.dp, 5.dp, colors.accent)), null,
-						GlanceModifier.fillMaxWidth().height(5.dp).padding(top = 0.dp),
-					)
-					Spacer(GlanceModifier.defaultWeight())
-					val shown = lines.takeLast(3)
-					shown.forEachIndexed { index, line -> WText(line, if (index == shown.lastIndex) fg else fg.copy(alpha = 0.45f), if (index == shown.lastIndex) 16f else 13.5f, bold = true, maxLines = 1) }
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						val shown = lines.takeLast(3)
+						shown.forEachIndexed { index, line ->
+							val now = index == shown.lastIndex
+							WText(line, if (now) fg else fg.copy(alpha = 0.5f), if (now) 15f else 12.5f, bold = now)
+						}
+					}
+					Image(ImageProvider(strip(context, sections, inner.width, colors.accent, colors.track)), null, GlanceModifier.fillMaxWidth().height(6.dp))
 				}
 			}
 		}
 	}
 }
 
-// ── a quick idea: 1×1 cookie mic, 2×1 pill, 4×1 line with type and voice ──
+// ── a quick idea: cookie mic, pills, a 2×2 with mic and Type ──
 class IdeaWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -308,26 +391,41 @@ class IdeaWidget : GlanceAppWidget() {
 			val colors = WColors(app.palette.collectAsState().value, AppAccent.Rhymes)
 			val type = actionStartActivity(Intent(context, IdeaActivity::class.java).setData(Uri.parse("pshell-rhymes://idea")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 			val say = actionStartActivity(Intent(context, IdeaActivity::class.java).setData(Uri.parse("pshell-rhymes://idea/voice")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(IdeaActivity.EXTRA_VOICE, true))
-			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = say, padding = 0.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("microphone", 32.dp, colors.onAccent) }
+			when (val size = WSize.current) {
+				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = say, padding = 0.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("microphone", 28.dp, colors.onAccent) }
 				}
-				WSize.S21 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = type, padding = 8.dp) {
+				WSize.S21, WSize.S31 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = type, padding = 6.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						Spacer(GlanceModifier.width(10.dp))
-						WGlyph("lightbulb_outline", 24.dp, colors.onAccent)
+						WGlyph("lightbulb_outline", 22.dp, colors.onAccent)
 						Spacer(GlanceModifier.width(8.dp))
-						WText("Idea", colors.onAccent, 16f, bold = true, modifier = GlanceModifier.defaultWeight())
-						Shaped(WShape.Round, 44.dp, colors.onAccent.copy(alpha = 0.16f), "microphone", colors.onAccent, say)
+						WText("Idea", colors.onAccent, if (size == WSize.S31) 16f else 14.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+						Shaped(WShape.Round, if (size == WSize.S31) 46.dp else 40.dp, colors.onAccent.copy(alpha = 0.16f), "microphone", colors.onAccent, say)
 					}
 				}
-				else -> WSurface(colors, WLook.Card, WShape.Pill, onClick = type, padding = 8.dp) {
+				WSize.S41 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = type, padding = 8.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						Spacer(GlanceModifier.width(12.dp))
 						WGlyph("lightbulb_outline", 22.dp, colors.accent)
-						Spacer(GlanceModifier.width(10.dp))
-						WText("Idea…", colors.muted, 14f, modifier = GlanceModifier.defaultWeight())
-						Shaped(WShape.Round, 46.dp, colors.accent, "microphone", colors.onAccent, say)
+						Spacer(GlanceModifier.width(12.dp))
+						WText("Idea…", colors.muted, 15f, modifier = GlanceModifier.defaultWeight())
+						Shaped(WShape.Round, 50.dp, colors.accent, "microphone", colors.onAccent, say)
+					}
+				}
+				else -> WSurface(colors, WLook.Solid, onClick = type, padding = 12.dp) {
+					val inner = room(12.dp)
+					WLabel("Idea", colors.onAccent, "lightbulb_outline")
+					Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+						Shaped(WShape.Cookie, 66.dp, colors.onAccent, "microphone", colors.accent, say)
+					}
+					Box(GlanceModifier.fillMaxWidth().height(36.dp).clickable(type), contentAlignment = Alignment.Center) {
+						Image(ImageProvider(Pics.surface(context, DpSize(inner.width, 36.dp), colors.onAccent.copy(alpha = 0.14f), WShape.Pill, null, false, colors.accent)), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							WGlyph("keyboard_outline", 18.dp, colors.onAccent)
+							Spacer(GlanceModifier.width(6.dp))
+							WText("Type", colors.onAccent, 13.5f, bold = true)
+						}
 					}
 				}
 			}

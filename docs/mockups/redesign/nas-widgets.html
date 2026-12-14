@@ -7,149 +7,209 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.ph { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(160deg, var(--c1), var(--c2)); flex: none; }
-.ph::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 72% 24%, rgba(255,240,200,.35), transparent 38%), linear-gradient(175deg, transparent 0 58%, rgba(0,0,0,.25) 59%); }
-.q1 { --c1: #d98a4a; --c2: #3b1c10; } .q2 { --c1: #4d7fb8; --c2: #101c2e; } .q3 { --c1: #c94a5a; --c2: #2c0c14; } .q4 { --c1: #6aa36a; --c2: #10240f; } .q5 { --c1: #e0b04a; --c2: #402406; }
-.fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.7)); z-index: 1; }
-.over { position: relative; z-index: 2; }
-.ft { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; flex: none; background: color-mix(in oklab, currentColor 9%, transparent); }
-.stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; }
-.stack i { display: block; height: 100%; }
-.lg { display: flex; align-items: center; gap: 6px; font-size: 11.5px; opacity: .8; }
-.lg i { width: 8px; height: 8px; border-radius: 3px; }
+/* the photo of "a year ago" (a gradient stands in for it) */
+.photo { position: absolute; inset: 0; background: radial-gradient(80% 70% at 70% 25%, #f2c48a 0%, #d0804a 30%, #5a3a5e 65%, #1f2340 100%); }
+.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.7)); }
+.over { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.tile { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; flex: none; background: color-mix(in oklab, var(--app) 18%, transparent); color: var(--app); }
+.tile.s { width: 32px; height: 32px; border-radius: 11px; font-size: 17px; }
+.ringbox { position: relative; display: grid; place-items: center; flex: none; }
+.ringbox svg { position: absolute; inset: 0; }
+.seg3 { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.seg3 i { display: block; height: 100%; }
+.bk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.bk b { font-weight: 650; flex: 1; }
+.fl { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.fl .n { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl .d { font-size: 11.5px; color: var(--muted); flex: none; }
 </style>
 </head>
-<body style="--app: #6cc4b8; --on-app: #06201c">
+<body style="--app: #6cc4b8; --on-app: #0a201c">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="nas"></i></div>
-	<div><h1>NAS · widgets</h1><div class="sub">A year ago, upload, storage, recent files – one layout per size</div></div>
+	<div><h1>NAS · widgets</h1><div class="sub">A year ago, upload, storage, recent – One UI 5×6, one layout per size</div></div>
 	<a class="back" href="nas.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
 
-<!-- A year ago -->
+<!-- ═══ A year ago ═══ -->
 <div class="board">
-	<div class="board-head"><h3>A year ago</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2 · 4×4</span><span class="note">Photos from this day, titled from the calendar of that day.</span></div>
+	<div class="board-head"><h3>A year ago</h3><span class="sizes">1×1 · 2×1 · 2×2 · 3×2 · 5×2 · 5×3</span><span class="note">The day's photo fills the widget.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round" style="padding:0;background:none;box-shadow:none"><div class="ph q5" style="position:absolute;inset:0;border-radius:50%"></div><span class="over" style="position:absolute;bottom:9px;font-size:11px;font-weight:800;color:#fff;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:8px">2025</span></div>
+			<div class="wg x11" style="padding:8px;color:#fff;justify-content:flex-end"><div class="photo"></div><div class="over" style="justify-content:flex-end;align-items:center"><span class="wt" style="font-size:12px">2025</span></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card" style="padding:8px 14px 8px 8px"><div class="ph q5" style="width:64px;height:64px;border-radius:20px"></div><div class="grow"><div class="wl">1 year ago</div><div class="wt ell">Christmas market</div></div></div>
+			<div class="wg x21" style="padding:10px 14px;color:#fff"><div class="photo"></div><div class="over" style="justify-content:flex-end"><div class="wt" style="font-size:13.5px">A year ago</div><div class="ws">Lisbon</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22" style="padding:0;color:#fff"><div class="ph q5" style="position:absolute;inset:0;border-radius:0"></div><div class="fade"></div>
-				<div class="over push" style="padding:14px"><div class="wl" style="opacity:.85">1 YEAR AGO</div><div class="wt" style="font-size:16px">Christmas market</div></div></div>
+			<div class="wg x22" style="color:#fff"><div class="photo"></div><div class="over"><div class="wl" style="opacity:.85"><i class="i" data-i="history"></i>2025</div><div class="push wt" style="font-size:16px">A year ago</div><div class="ws">Lisbon · 24</div></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42" style="padding:0;color:#fff;flex-direction:row;gap:3px;background:#000">
-				<div style="position:relative;flex:1.6"><div class="ph q5" style="position:absolute;inset:0;border-radius:0"></div><div class="fade"></div><div class="over" style="position:absolute;left:14px;bottom:12px;right:10px"><div class="wl" style="opacity:.85">14 DEC 2025</div><div class="wt" style="font-size:17px">Christmas market</div><div class="ws">with Lea · 23 photos</div></div></div>
-				<div style="flex:1;display:grid;grid-template-rows:1fr 1fr;gap:3px"><div class="ph q1" style="border-radius:0"></div><div class="ph q3" style="border-radius:0"></div></div>
-			</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32" style="color:#fff"><div class="photo"></div><div class="over"><div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="history"></i>14 Dec 2025</span></div><div class="push wt" style="font-size:19px;letter-spacing:-.4px">A year ago</div><div class="ws">Lisbon · 24 photos</div></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:12px">
-				<div style="position:relative;height:210px;border-radius:20px;overflow:hidden;color:#fff"><div class="ph q5" style="position:absolute;inset:0;border-radius:0"></div><div class="fade"></div><div class="over" style="position:absolute;left:16px;bottom:14px"><div class="wl" style="opacity:.85">1 YEAR AGO · 14 DEC</div><div class="wt" style="font-size:20px">Christmas market</div></div></div>
-				<div class="row mt8" style="gap:8px"><div class="ph q1 grow" style="height:66px"></div><div class="ph q3 grow" style="height:66px"></div><div class="ph q2 grow" style="height:66px"></div><div class="grow" style="height:66px;border-radius:16px;display:grid;place-items:center;background:var(--app-soft);color:var(--app);font-weight:800">+19</div></div>
-				<div class="row push" style="padding:0 4px"><span class="ws">2 years ago</span><div class="ph q2" style="width:22px;height:22px;border-radius:7px"></div><span class="ws b" style="opacity:1">Snow in Leipzig</span></div>
-			</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52" style="color:#fff;padding:16px"><div class="photo"></div><div class="over"><div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="history"></i>14 Dec 2025</span><span class="grow"></span><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">24 photos</span></div><div class="push wt" style="font-size:22px;letter-spacing:-.6px">A year ago</div><div class="ws">Lisbon</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×3</span>
+			<div class="wg x53" style="color:#fff;padding:18px"><div class="photo"></div><div class="over"><div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="history"></i>14 Dec 2025</span><span class="grow"></span><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">24 photos</span></div><div class="push wt" style="font-size:26px;letter-spacing:-.8px">A year ago</div><div class="row" style="justify-content:space-between"><span class="ws" style="font-size:13px">Lisbon</span><div class="act" style="background:#fff;color:#123;border-radius:14px"><i class="i" data-i="image_multiple_outline"></i></div></div></div></div>
 		</div>
 	</div>
 </div>
 
-<!-- Upload -->
+<!-- ═══ Upload ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Upload</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1</span><span class="note">Camera upload to the NAS; tap to send now.</span></div>
+	<div class="board-head"><h3>Upload</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2</span><span class="note">What goes to the NAS now; green when all is saved.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);flex-direction:column;gap:0"><i class="i" data-i="cloud_upload_outline" style="font-size:26px"></i><span style="font-size:13px;font-weight:800">14</span></div>
-		</div>
-		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill ink" style="padding-left:8px"><svg width="62" height="62" viewBox="0 0 62 62" style="flex:none"><circle cx="31" cy="31" r="25" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="6"/><circle cx="31" cy="31" r="25" fill="none" stroke="var(--app)" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="13" transform="rotate(-90 31 31)"/><text x="31" y="35" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor" font-family="Adwaita Sans">92%</text></svg><div class="grow"><div class="wt">Uploading</div><div class="ws">14 photos left</div></div></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px">
-				<div class="row"><i class="i" data-i="cloud_upload_outline" style="font-size:22px"></i><span class="grow"></span><span class="ws b">Wi-Fi</span></div>
-				<div class="push"><div class="wn xl">14</div><div class="ws">photos to go</div></div>
-				<div class="wbar mt8"><i style="width:92%"></i></div>
+			<div class="wg x11 card" style="padding:6px;align-items:center;justify-content:center">
+				<div class="ringbox" style="width:46px;height:46px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="45" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="cloud_upload_outline" style="font-size:19px;color:var(--app)"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">2×2 · done</span>
-			<div class="wg x22 card" style="padding:16px"><div class="ico" style="background:color-mix(in oklab,var(--green) 18%,transparent);color:var(--green)"><i class="i" data-i="cloud_check_outline"></i></div><div class="push wt">All saved</div><div class="ws">1,284 photos · 10:12</div></div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 tone" style="padding:8px 10px">
+				<div class="ringbox" style="width:44px;height:44px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="45" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="cloud_upload_outline" style="font-size:18px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wt">9 of 14</div><div class="ws">photos</div></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card"><div class="row" style="gap:0"><div class="ph q1" style="width:46px;height:46px;border-radius:14px"></div><div class="ph q4" style="width:46px;height:46px;border-radius:14px;margin-left:-14px;box-shadow:0 0 0 3px var(--surface)"></div><div class="ph q2" style="width:46px;height:46px;border-radius:14px;margin-left:-14px;box-shadow:0 0 0 3px var(--surface)"></div></div><div class="grow"><div class="row"><span class="wt grow">14 photos</span><span class="ws">2 min</span></div><div class="wbar mt8"><i style="width:92%"></i></div></div><div class="act ghost"><i class="i" data-i="pause"></i></div></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 tone" style="padding:8px 14px 8px 10px">
+				<div class="ringbox" style="width:46px;height:46px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="45" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="cloud_upload_outline" style="font-size:19px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wt">Uploading</div><div class="ws">9 of 14 photos</div></div>
+				<div class="wn s" style="color:var(--app)">62%</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 14px 8px 10px">
+				<div class="ringbox" style="width:48px;height:48px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--green)" stroke-width="5"/></svg><i class="i" data-i="check" style="font-size:22px;color:var(--green)"></i></div>
+				<div class="grow"><div class="wt">All saved on the NAS</div><div class="ws">Camera · 18 photos · today</div></div>
+				<div class="act" style="border-radius:50%;background:color-mix(in oklab,var(--app) 20%,transparent);color:var(--app)"><i class="i" data-i="plus"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card">
+				<div class="wl"><i class="i" data-i="cloud_upload_outline" style="color:var(--app)"></i>Uploading</div>
+				<div class="push row" style="align-items:baseline;gap:4px"><span class="wn xl">9</span><span class="ws">of 14</span></div>
+				<div class="ws">photos</div>
+				<div class="wbar mt8"><i style="width:62%"></i></div>
+			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Storage -->
+<!-- ═══ Storage ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Storage</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2</span><span class="note">The NAS disk; larger sizes add what fills it and the backups.</span></div>
+	<div class="board-head"><h3>Storage</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">How full the NAS is; amber above 80 %, red above 90 %. Backups per device in the big sizes.</span></div>
 	<div class="canvas wall3">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="padding:0"><svg width="72" height="72" viewBox="0 0 72 72" style="position:absolute"><circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="36" cy="36" r="30" fill="none" stroke="var(--app)" stroke-width="7" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="66" transform="rotate(-90 36 36)"/></svg><span style="font-size:15px;font-weight:800">65%</span></div>
-		</div>
-		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card" style="padding:10px 16px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px"><div class="row" style="align-items:baseline"><span class="wn s">1.4</span><span class="ws">TB free</span><span class="grow"></span><i class="i" data-i="harddisk" style="color:var(--app)"></i></div><div class="wbar"><i style="width:65%"></i></div></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:14px;align-items:center">
-				<svg width="118" height="118" viewBox="0 0 118 118"><circle cx="59" cy="59" r="48" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-width="12"/>
-					<circle cx="59" cy="59" r="48" fill="none" stroke="var(--app)" stroke-width="12" stroke-dasharray="301.6" stroke-dashoffset="181" transform="rotate(-90 59 59)"/>
-					<circle cx="59" cy="59" r="48" fill="none" stroke="var(--blue)" stroke-width="12" stroke-dasharray="301.6" stroke-dashoffset="256" transform="rotate(54 59 59)"/>
-					<circle cx="59" cy="59" r="48" fill="none" stroke="var(--amber)" stroke-width="12" stroke-dasharray="301.6" stroke-dashoffset="286" transform="rotate(108 59 59)"/>
-					<text x="59" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor" font-family="Adwaita Sans">2.6</text><text x="59" y="75" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6" font-family="Adwaita Sans">of 4 TB</text></svg>
+			<div class="wg x11 card" style="padding:6px;align-items:center;justify-content:center">
+				<div class="ringbox" style="width:48px;height:48px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="37" transform="rotate(-90 23 23)"/></svg><b style="font-size:12px">69</b></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:16px">
-				<div class="row" style="align-items:baseline"><span class="wn">2.6</span><span class="ws">of 4 TB</span><span class="grow"></span><span class="pill ok"><i class="i" data-i="check"></i>Healthy</span></div>
-				<div class="stack mt12"><i style="width:40%;background:var(--app)"></i><i style="width:15%;background:var(--blue)"></i><i style="width:7%;background:var(--amber)"></i><i style="width:3%;background:var(--violet)"></i></div>
-				<div class="row mt8" style="gap:12px"><span class="lg"><i style="background:var(--app)"></i>Photos</span><span class="lg"><i style="background:var(--blue)"></i>Video</span><span class="lg"><i style="background:var(--amber)"></i>Music</span><span class="lg"><i style="background:var(--violet)"></i>Backups</span></div>
-				<div class="row push" style="gap:8px"><span class="pill ok">cogi · today</span><span class="pill ok">Phone · 1 h</span><span class="pill warn">Laptop · 9 d</span></div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding:8px 12px 8px 10px">
+				<div class="ringbox" style="width:44px;height:44px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="37" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="harddisk" style="font-size:17px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wn s">69%</div><div class="ws">1.2 TB free</div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 14px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px">
+				<div class="row" style="align-items:baseline"><span class="wn s">69%</span><span class="grow"></span><span class="ws">1.2 TB free</span></div>
+				<div class="wbar"><i style="width:69%"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 16px">
+				<div class="tile"><i class="i" data-i="nas"></i></div>
+				<div class="grow" style="display:flex;flex-direction:column;gap:6px"><div class="row" style="align-items:baseline"><span class="wt">NAS</span><span class="grow"></span><span class="ws">2.7 of 3.9 TB</span></div><div class="wbar"><i style="width:69%"></i></div></div>
+				<div class="wn s">69%</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card" style="align-items:stretch">
+				<div class="wl"><i class="i" data-i="harddisk" style="color:var(--app)"></i>NAS</div>
+				<div class="ringbox push" style="width:76px;height:76px;margin:0 auto"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="8"/><circle cx="38" cy="38" r="32" fill="none" stroke="var(--app)" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="62" transform="rotate(-90 38 38)"/></svg><b style="font-size:19px;letter-spacing:-.5px">69%</b></div>
+				<div class="ws push" style="text-align:center">1.2 TB free</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card">
+				<div class="wl"><i class="i" data-i="harddisk" style="color:var(--app)"></i>NAS</div>
+				<div class="push row" style="align-items:flex-end;gap:6px"><span class="wn xl">69</span><span class="wt" style="opacity:.6;margin-bottom:6px">%</span><span class="grow"></span><span class="ws" style="margin-bottom:6px">1.2 TB free</span></div>
+				<div class="wbar mt8"><i style="width:69%"></i></div>
+				<div class="row mt8" style="gap:6px"><span class="pill ok">3 backups OK</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="flex-direction:row;gap:16px;align-items:center;padding:14px 18px">
+				<div class="ringbox" style="width:104px;height:104px"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="10"/><circle cx="52" cy="52" r="44" fill="none" stroke="var(--app)" stroke-width="10" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="86" transform="rotate(-90 52 52)"/></svg><div style="text-align:center"><b style="font-size:24px;letter-spacing:-.6px">69%</b><div class="ws" style="font-size:10.5px">1.2 TB free</div></div></div>
+				<div class="grow" style="min-width:0">
+					<div class="wl" style="margin-bottom:6px"><i class="i" data-i="backup_restore" style="color:var(--app)"></i>Backups</div>
+					<div class="bk"><span class="dot" style="background:var(--green)"></span><b>cogi</b><span class="ws">2 h</span></div>
+					<div class="bk"><span class="dot" style="background:var(--green)"></span><b>Laptop</b><span class="ws">yesterday</span></div>
+					<div class="bk"><span class="dot" style="background:var(--amber)"></span><b>Phone</b><span class="ws" style="color:var(--amber);opacity:1">9 days</span></div>
+				</div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Recent -->
+<!-- ═══ Recent ═══ -->
 <div class="board">
-	<div class="board-head"><h3>Recent files</h3><span class="sizes">2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Newest files on the NAS, opened in the viewer.</span></div>
+	<div class="board-head"><h3>Recent</h3><span class="sizes">2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×3</span><span class="note">Newest files on the NAS; a video shows how far you watched.</span></div>
 	<div class="canvas">
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding:8px 10px"><div class="tile"><i class="i" data-i="file_pdf_box"></i></div><div class="grow" style="min-width:0"><div class="wt ell" style="font-size:13px">Invoice.pdf</div><div class="ws">today</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 12px 8px 10px"><div class="tile"><i class="i" data-i="file_pdf_box"></i></div><div class="grow" style="min-width:0"><div class="wt ell">Invoice-12.pdf</div><div class="ws">Documents · today</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 12px;gap:14px">
+				<div class="row grow" style="min-width:0;gap:10px"><div class="tile"><i class="i" data-i="file_pdf_box"></i></div><div style="min-width:0"><div class="wt ell" style="font-size:13px">Invoice-12.pdf</div><div class="ws">today</div></div></div>
+				<div class="row grow" style="min-width:0;gap:10px"><div class="tile"><i class="i" data-i="movie_open_outline"></i></div><div style="min-width:0"><div class="wt ell" style="font-size:13px">Holiday.mp4</div><div class="ws">42 %</div></div></div>
+			</div>
+		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:12px 14px">
-				<span class="wl"><i class="i" data-i="history"></i>Recent</span>
+			<div class="wg x22 card">
+				<div class="wl"><i class="i" data-i="history" style="color:var(--app)"></i>Recent</div>
+				<div class="tile push"><i class="i" data-i="file_pdf_box"></i></div>
+				<div class="wt mt8" style="font-size:13.5px;line-height:1.2">Invoice-12.pdf</div>
+				<div class="ws">today</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card">
+				<div class="wl"><i class="i" data-i="history" style="color:var(--app)"></i>Recent</div>
 				<div class="push">
-					<div class="wli"><i class="i" data-i="file_pdf_box" style="font-size:20px;color:var(--red)"></i><span class="ws b ell" style="opacity:1">Lease_2027.pdf</span></div>
-					<div class="wli"><i class="i" data-i="file_image_outline" style="font-size:20px;color:var(--app)"></i><span class="ws b ell" style="opacity:1">IMG_4102.jpg</span></div>
-					<div class="wli"><i class="i" data-i="file_document_outline" style="font-size:20px;color:var(--blue)"></i><span class="ws b ell" style="opacity:1">Taxes.odt</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="file_pdf_box"></i></div><span class="n">Invoice-12.pdf</span><span class="d">today</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="movie_open_outline"></i></div><span class="n">Holiday.mp4</span><span class="d">42 %</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="image_outline"></i></div><span class="n">Scan 03.jpg</span><span class="d">Fri</span></div>
 				</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink"><div class="ft" style="width:52px;height:52px;border-radius:16px;font-size:26px;color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="grow"><div class="wt ell">Lease_2027.pdf</div><div class="ws">Documents · today 09:12</div></div><i class="i" data-i="chevron_right" style="opacity:.5;font-size:22px"></i></div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px;flex-direction:row;gap:14px">
-				<div style="width:110px;display:flex;flex-direction:column"><div class="ph q2" style="width:110px;height:110px;border-radius:20px"></div><div class="ws ell mt8">IMG_4102.jpg</div></div>
-				<div class="grow">
-					<div class="wli"><div class="ft" style="color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="grow"><div class="wt ell" style="font-size:13px">Lease_2027.pdf</div><div class="ws">today</div></div></div>
-					<div class="wli"><div class="ft" style="color:var(--blue)"><i class="i" data-i="file_document_outline"></i></div><div class="grow"><div class="wt ell" style="font-size:13px">Taxes.odt</div><div class="ws">yesterday</div></div></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:14px 16px">
+				<div class="wl"><i class="i" data-i="history" style="color:var(--app)"></i>Recent files</div>
+				<div class="push">
+					<div class="fl"><div class="tile s"><i class="i" data-i="file_pdf_box"></i></div><span class="n">Invoice-12.pdf</span><span class="d">today</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="movie_open_outline"></i></div><span class="n">Holiday 2025.mp4</span><span class="d" style="color:var(--app)">42 %</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="image_outline"></i></div><span class="n">Scan 03.jpg</span><span class="d">Fri</span></div>
 				</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:16px">
-				<div class="row"><span class="wt" style="font-size:17px">Recent</span><span class="grow"></span><i class="i" data-i="magnify" style="font-size:20px;opacity:.6"></i></div>
-				<div class="mt12" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><div class="ph q2" style="height:92px"></div><div class="ph q4" style="height:92px"></div><div class="ph q3" style="height:92px"></div></div>
-				<div class="mt8">
-					<div class="wli"><div class="ft" style="color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Lease_2027.pdf</div><div class="ws">Documents · today</div></div></div>
-					<div class="wli"><div class="ft" style="color:var(--blue)"><i class="i" data-i="file_document_outline"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Taxes.odt</div><div class="ws">Documents · yesterday</div></div></div>
-					<div class="wli"><div class="ft" style="color:var(--amber)"><i class="i" data-i="music_note"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">A moon you made.flac</div><div class="ws">Music · Mon</div></div></div>
+		<div class="slot"><span class="sz">5×3</span>
+			<div class="wg x53 card" style="padding:16px">
+				<div class="wl"><i class="i" data-i="history" style="color:var(--app)"></i>Recent files</div>
+				<div class="push">
+					<div class="fl"><div class="tile s"><i class="i" data-i="file_pdf_box"></i></div><span class="n">Invoice-12.pdf</span><span class="d">today</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="movie_open_outline"></i></div><span class="n">Holiday 2025.mp4</span><span class="d" style="color:var(--app)">42 %</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="image_outline"></i></div><span class="n">Scan 03.jpg</span><span class="d">Fri</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="file_document_outline"></i></div><span class="n">Notes.md</span><span class="d">Thu</span></div>
+					<div class="fl"><div class="tile s"><i class="i" data-i="music"></i></div><span class="n">Take 7.flac</span><span class="d">Wed</span></div>
 				</div>
 			</div>
 		</div>
@@ -159,19 +219,21 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · memories and the upload</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#16413b,#08120f 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#1f3a36,#0c1110 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42" style="padding:0;color:#fff;flex-direction:row;gap:3px;background:#000">
-				<div style="position:relative;flex:1.6"><div class="ph q5" style="position:absolute;inset:0;border-radius:0"></div><div class="fade"></div><div class="over" style="position:absolute;left:12px;bottom:10px"><div class="wl" style="opacity:.85">1 YEAR AGO</div><div class="wt">Christmas market</div></div></div>
-				<div style="flex:1;display:grid;grid-template-rows:1fr 1fr;gap:3px"><div class="ph q1" style="border-radius:0"></div><div class="ph q3" style="border-radius:0"></div></div>
+			<div class="wg x53" style="color:#fff;padding:18px"><div class="photo"></div><div class="over"><div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="history"></i>14 Dec 2025</span><span class="grow"></span><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">24 photos</span></div><div class="push wt" style="font-size:26px;letter-spacing:-.8px">A year ago</div><div class="ws" style="font-size:13px">Lisbon</div></div></div>
+			<div class="wg x31 tone" style="padding:8px 14px 8px 10px">
+				<div class="ringbox" style="width:46px;height:46px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="45" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="cloud_upload_outline" style="font-size:19px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wt">Uploading</div><div class="ws">9 of 14</div></div>
 			</div>
-			<div class="wg x22 solid" style="padding:14px"><i class="i" data-i="cloud_upload_outline" style="font-size:20px"></i><div class="push"><div class="wn">14</div><div class="ws">photos to go</div></div><div class="wbar mt8"><i style="width:92%"></i></div></div>
-			<div class="wg x11 round card" style="padding:0"><svg width="64" height="64" viewBox="0 0 72 72" style="position:absolute"><circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="7"/><circle cx="36" cy="36" r="30" fill="none" stroke="var(--app)" stroke-width="7" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="66" transform="rotate(-90 36 36)"/></svg><span style="font-size:13px;font-weight:800">65%</span></div>
+			<div class="wg x21 card" style="padding:8px 12px 8px 10px">
+				<div class="ringbox" style="width:44px;height:44px"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--app)" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="37" transform="rotate(-90 23 23)"/></svg><i class="i" data-i="harddisk" style="font-size:17px;color:var(--app)"></i></div>
+				<div class="grow"><div class="wn s">69%</div><div class="ws">free 1.2 TB</div></div>
+			</div>
+			<div class="appicon"><b><i class="i" data-i="nas"></i></b>NAS</div>
 			<div class="appicon"><b><i class="i" data-i="folder_outline"></i></b>Files</div>
-			<div class="appicon"><b><i class="i" data-i="music"></i></b>Music</div>
-			<div class="appicon"><b><i class="i" data-i="calendar_month"></i></b>Calendar</div>
 		</div>
 	</div></div></div>
 </div>
@@ -180,12 +242,12 @@
 	<h2>Widget notes</h2>
 	<div class="cols">
 		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>A year ago: 2×2 one photo full-bleed, 4×2 a three-photo mosaic, 4×4 adds "2 years ago" as a teaser line.</li>
-			<li><span class="tag p1">now</span>Upload and Storage get done/healthy states with their own look, not just an empty bar.</li>
+			<li><span class="tag p1">now</span>One UI 5×6 classes; every size fills its height, the photo widget at any size is the photo.</li>
+			<li><span class="tag p1">now</span>Storage shows the backups per device from 5×2 on.</li>
 		</ul></div>
 		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Storage 4×2 shows backups per device as pills: green under a day, amber when old – the stale laptop backup is visible from the home screen.</li>
-			<li><span class="tag p2">next</span>Photos are drawn edge to edge with a dark fade for the title; the widget background follows the photo's colours on the 4×4.</li>
+			<li><span class="tag p1">now</span>Opaque cards, rings and bars in the NAS teal; green when everything is saved.</li>
+			<li><span class="tag p2">next</span>"A year ago" with a title from that day's calendar events.</li>
 		</ul></div>
 	</div>
 </section>

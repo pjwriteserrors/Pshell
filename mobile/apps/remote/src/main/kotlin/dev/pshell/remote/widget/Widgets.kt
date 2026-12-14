@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -14,6 +15,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -126,12 +128,24 @@ private fun roundArt(context: Context, art: Bitmap, size: Dp): Bitmap {
 	return out
 }
 
+/** the cover darkened all over and more towards the bottom, so text on it reads */
+private fun scrimmed(art: Bitmap): Bitmap {
+	val out = art.copy(Bitmap.Config.ARGB_8888, true)
+	val canvas = android.graphics.Canvas(out)
+	canvas.drawColor(0x66000000)
+	val paint = android.graphics.Paint().apply {
+		shader = android.graphics.LinearGradient(0f, out.height * 0.3f, 0f, out.height.toFloat(), 0x00000000, 0xB3000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+	}
+	canvas.drawRect(0f, 0f, out.width.toFloat(), out.height.toFloat(), paint)
+	return out
+}
+
 private val ACTION = ActionParameters.Key<String>("action")
 private val TARGET = ActionParameters.Key<String>("target")
 
-/** a square key of a widget, filled in its colour when on */
+/** a command key that fills its cell, filled in its colour when on */
 @Composable
-private fun Key(icon: String, color: Color, on: Boolean, glyph: Dp, colors: WColors, modifier: GlanceModifier, label: String? = null) {
+private fun CmdKey(icon: String, color: Color, on: Boolean, glyph: Dp, colors: WColors, modifier: GlanceModifier, label: String? = null) {
 	val context = LocalContext.current
 	val fill = if (on) color else color.copy(alpha = 0.18f)
 	Box(modifier, contentAlignment = Alignment.Center) {
@@ -156,13 +170,9 @@ private fun tileColor(colors: WColors, id: String): Color = when (id) {
 }
 
 // ── media ───────────────────────────────────────────────────────────────────
-/**
- * What plays on the PC: play/pause on the cover (1×1), a line (2×1), the
- * cover with title and controls (2×2), a strip (4×1), cover and controls
- * with volume (4×2), a big player (4×4).
- */
+/** docs/mockups/redesign/remote-widgets.html › Media: 1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×4 */
 class MediaWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S44)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -175,14 +185,11 @@ class MediaWidget : GlanceAppWidget() {
 
 private fun control(action: String) = actionRunCallback<MediaAction>(actionParametersOf(ACTION to action))
 
+private val LIGHT = Color(0xFFFFF4EE)
+private val DARK = Color(0xFF2A120A)
+
 @Composable
-private fun PlayButton(playing: Boolean, size: Dp, colors: WColors, light: Boolean) {
-	val context = LocalContext.current
-	Box(GlanceModifier.size(size).clickable(control("playPause")), contentAlignment = Alignment.Center) {
-		Image(ImageProvider(Pics.shape(context, WShape.Rounded, size, if (light) Color(0xFFF6EEE8) else colors.accent)), null, GlanceModifier.size(size))
-		WGlyph(if (playing) "pause" else "play", size * 0.55f, if (light) Color(0xFF1A120E) else colors.onAccent)
-	}
-}
+private fun PlayKey(playing: Boolean, size: Dp = 44.dp) = Key(if (playing) "pause" else "play", LIGHT, DARK, control("playPause"), size)
 
 @Composable
 private fun ControlIcon(icon: String, action: String, size: Dp, color: Color) {
@@ -190,92 +197,92 @@ private fun ControlIcon(icon: String, action: String, size: Dp, color: Color) {
 }
 
 @Composable
-private fun MediaContent(colors: WColors, playing: WidgetCache.Playing?, art: Bitmap?, open: Action) {
+private fun Cover(art: Bitmap?, size: Dp, colors: WColors) {
 	val context = LocalContext.current
-	val size = WSize.current
+	if (art != null) Image(ImageProvider(roundArt(context, art, size)), null, GlanceModifier.size(size))
+	else Tile("music", colors.accent, size)
+}
+
+@Composable
+private fun MediaContent(colors: WColors, playing: WidgetCache.Playing?, art: Bitmap?, open: Action) {
 	val look = if (art != null) WLook.Art else WLook.Ink
 	val fg = colors.content(look)
 	val muted = colors.secondary(look)
 	val title = playing?.title ?: "Nothing plays"
-	val sub = listOfNotNull(playing?.artist?.takeIf { it.isNotEmpty() }, playing?.pc?.takeIf { it.isNotEmpty() }).joinToString(" · ")
+	val artist = playing?.artist.orEmpty()
+	val pc = playing?.pc?.ifEmpty { null } ?: "PC"
+	val sub = listOf(artist, pc).filter { it.isNotEmpty() }.joinToString(" · ")
 	val isPlaying = playing?.playing == true
-	when (size) {
-		WSize.S11 -> WSurface(colors, look, WShape.Round, art, open, 8.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { PlayButton(isPlaying, 40.dp, colors, true) }
+	when (WSize.current) {
+		WSize.S11, WSize.S12 -> Single(colors.palette.surface, WShape.Round, control("playPause"), art) {
+			Key(if (isPlaying) "pause" else "play", LIGHT, DARK, null, 34.dp, round = true)
 		}
-		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, null, open, 8.dp) {
+		WSize.S21 -> WSurface(colors, look, WShape.Rounded, art, open, 10.dp) {
 			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				if (art != null) Image(ImageProvider(roundArt(context, art, 52.dp)), null, GlanceModifier.size(52.dp))
-				else WGlyph("music", 26.dp, colors.accent, GlanceModifier.size(52.dp))
-				Spacer(GlanceModifier.width(10.dp))
+				PlayKey(isPlaying, 36.dp)
+				HGap(10.dp)
 				Column(GlanceModifier.defaultWeight()) {
-					WText(title, colors.fg, 13.5f, bold = true)
-					WText(sub, colors.muted, 11.5f)
+					WText(title, fg, 14f, bold = true)
+					WText(artist.ifEmpty { pc }, muted, 11.5f)
 				}
-				ControlIcon(if (isPlaying) "pause" else "play", "playPause", 26.dp, colors.fg)
 			}
 		}
-		WSize.S41 -> WSurface(colors, WLook.Ink, WShape.Rounded, null, open, 10.dp) {
-			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				if (art != null) Image(ImageProvider(roundArt(context, art, 54.dp)), null, GlanceModifier.size(54.dp))
-				Spacer(GlanceModifier.width(12.dp))
-				Column(GlanceModifier.defaultWeight()) {
-					WText(title, colors.content(WLook.Ink), 14f, bold = true)
-					WText(sub, colors.secondary(WLook.Ink), 11.5f)
+		WSize.S31 -> Line(colors, WLook.Ink, open, title, sub, lead = { Cover(art, 48.dp, colors) }, end = { PlayKey(isPlaying, 36.dp) })
+		WSize.S41 -> Line(colors, WLook.Ink, open, title, sub, lead = { Cover(art, 52.dp, colors) }, end = {
+			ControlIcon("skip_previous", "previous", 24.dp, colors.secondary(WLook.Ink))
+			PlayKey(isPlaying)
+			ControlIcon("skip_next", "next", 24.dp, colors.secondary(WLook.Ink))
+		})
+		WSize.S22, WSize.S32, WSize.S42, WSize.S43 -> {
+			val width = LocalSize.current.width
+			// a cover beside the text only where both have room; otherwise the cover is the background
+			val thumb = art != null && width >= 300.dp
+			val back = if (thumb) null else art?.let(::scrimmed)
+			val surface = if (thumb || art == null) WLook.Ink else WLook.Art
+			val ink = colors.content(surface)
+			val inkMuted = colors.secondary(surface)
+			val big = width >= 175.dp
+			WSurface(colors, surface, WShape.Rounded, back, open, 14.dp) {
+				Tapped(open) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						if (thumb) {
+							Cover(art, 128.dp, colors)
+							HGap(14.dp)
+						}
+						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+							Head("monitor", pc, inkMuted)
+							Fill()
+							WText(title, ink, if (big) 18f else 15f, bold = true, maxLines = 2)
+							if (sub.isNotEmpty()) WText(if (big) sub else artist.ifEmpty { pc }, inkMuted, 12f)
+							Gap(8.dp)
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								ControlIcon("skip_previous", "previous", if (big) 26.dp else 22.dp, ink)
+								Spacer(GlanceModifier.defaultWeight())
+								PlayKey(isPlaying, if (big) 48.dp else 40.dp)
+								Spacer(GlanceModifier.defaultWeight())
+								ControlIcon("skip_next", "next", if (big) 26.dp else 22.dp, ink)
+							}
+						}
+					}
 				}
-				ControlIcon("skip_previous", "previous", 22.dp, colors.secondary(WLook.Ink))
-				PlayButton(isPlaying, 42.dp, colors, true)
-				ControlIcon("skip_next", "next", 22.dp, colors.secondary(WLook.Ink))
 			}
 		}
-		WSize.S42 -> WSurface(colors, look, WShape.Rounded, art, open, 14.dp) {
-			WLabel(playing?.pc?.ifEmpty { null } ?: "PC", muted, "monitor")
-			Spacer(GlanceModifier.defaultWeight())
-			WText(title, fg, 18f, bold = true)
-			WText(sub, muted, 12.5f)
-			Spacer(GlanceModifier.height(8.dp))
-			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-				ControlIcon("skip_previous", "previous", 26.dp, fg)
-				Spacer(GlanceModifier.width(6.dp))
-				PlayButton(isPlaying, 46.dp, colors, true)
-				Spacer(GlanceModifier.width(6.dp))
-				ControlIcon("skip_next", "next", 26.dp, fg)
-				Spacer(GlanceModifier.defaultWeight())
-				Box(GlanceModifier.size(40.dp).clickable(open), contentAlignment = Alignment.Center) { WGlyph("volume_medium", 22.dp, muted) }
-			}
-		}
-		WSize.S44 -> WSurface(colors, WLook.Ink, WShape.Rounded, null, open, 18.dp) {
+		else -> WSurface(colors, WLook.Ink, WShape.Rounded, null, open, 18.dp) {
 			val ink = colors.content(WLook.Ink)
 			val inkMuted = colors.secondary(WLook.Ink)
-			WLabel(playing?.pc?.ifEmpty { null } ?: "PC", inkMuted, "monitor")
-			Spacer(GlanceModifier.height(10.dp))
-			Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-				if (art != null) Image(ImageProvider(roundArt(context, art, 150.dp)), null, GlanceModifier.size(150.dp))
-				else WGlyph("music", 64.dp, colors.accent)
-			}
-			Spacer(GlanceModifier.height(10.dp))
-			WText(title, ink, 19f, bold = true)
-			WText(sub, inkMuted, 13f)
-			Spacer(GlanceModifier.height(10.dp))
+			Head("monitor", pc, inkMuted)
+			Fill()
+			Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { Cover(art, 150.dp, colors) }
+			Gap(12.dp)
+			Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WText(title, ink, 20f, bold = true) }
+			Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WText(artist, inkMuted, 13f) }
+			Fill()
 			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 				ControlIcon("skip_previous", "previous", 30.dp, ink)
-				Spacer(GlanceModifier.width(14.dp))
-				PlayButton(isPlaying, 58.dp, colors, false)
-				Spacer(GlanceModifier.width(14.dp))
+				HGap(18.dp)
+				PlayKey(isPlaying, 58.dp)
+				HGap(18.dp)
 				ControlIcon("skip_next", "next", 30.dp, ink)
-			}
-		}
-		else -> WSurface(colors, look, WShape.Rounded, art, open, 14.dp) {
-			Spacer(GlanceModifier.defaultWeight())
-			WText(title, fg, 15f, bold = true)
-			WText(sub, muted, 11.5f)
-			Spacer(GlanceModifier.height(8.dp))
-			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-				ControlIcon("skip_previous", "previous", 22.dp, fg)
-				Spacer(GlanceModifier.defaultWeight())
-				PlayButton(isPlaying, 42.dp, colors, true)
-				Spacer(GlanceModifier.defaultWeight())
-				ControlIcon("skip_next", "next", 22.dp, fg)
 			}
 		}
 	}
@@ -302,7 +309,7 @@ class MediaWidgetReceiver : GlanceAppWidgetReceiver() {
 // ── command tiles ───────────────────────────────────────────────────────────
 /** The picked commands as coloured keys: one (1×1), two (2×1), four (2×2), four in a row (4×1), eight with names (4×2). */
 class CommandsWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -324,7 +331,6 @@ private fun tileAction(context: Context, tile: Tile): Action =
 
 @Composable
 private fun CommandsContent(colors: WColors, picked: List<Tile>, more: List<Tile>, lit: Set<String>, pc: String?, context: Context) {
-	val size = WSize.current
 	val open = actionStartActivity(Widgets.open(context, "commands"))
 	@Composable
 	fun androidx.glance.layout.ColumnScope.Keys(tiles: List<Tile>, columns: Int, labels: Boolean, glyph: Dp) {
@@ -333,7 +339,7 @@ private fun CommandsContent(colors: WColors, picked: List<Tile>, more: List<Tile
 			Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
 				row.forEachIndexed { i, tile ->
 					if (i > 0) Spacer(GlanceModifier.width(8.dp))
-					Key(tile.icon, tileColor(colors, tile.id), tile.id in lit, glyph, colors, GlanceModifier.defaultWeight().fillMaxHeight().clickable(tileAction(context, tile)), if (labels) tile.label.substringBefore(' ') else null)
+					CmdKey(tile.icon, tileColor(colors, tile.id), tile.id in lit, glyph, colors, GlanceModifier.defaultWeight().fillMaxHeight().clickable(tileAction(context, tile)), if (labels) tile.label.substringBefore(' ') else null)
 				}
 				repeat(columns - row.size) {
 					Spacer(GlanceModifier.width(8.dp))
@@ -342,29 +348,22 @@ private fun CommandsContent(colors: WColors, picked: List<Tile>, more: List<Tile
 			}
 		}
 	}
-	when (size) {
-		WSize.S11 -> {
+	val all = more
+	when (WSize.current) {
+		WSize.S11, WSize.S12 -> {
 			val tile = picked.firstOrNull() ?: Tiles.LOCK
 			val color = tileColor(colors, tile.id)
-			WSurface(colors, WLook.Card, WShape.Cookie, onClick = tileAction(context, tile), padding = 6.dp) {
-				Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(tile.icon, 30.dp, color) }
-			}
+			Single(color.copy(alpha = 0.24f).compositeOver(colors.palette.surface), WShape.Cookie, tileAction(context, tile)) { WGlyph(tile.icon, 26.dp, color) }
 		}
-		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, padding = 8.dp) {
-			Keys(picked.take(2), 2, false, 22.dp)
-		}
-		WSize.S41 -> WSurface(colors, WLook.Card, padding = 10.dp) {
-			Keys(picked.take(4), 4, false, 22.dp)
-		}
-		WSize.S42 -> WSurface(colors, WLook.Card, padding = 12.dp) {
-			Box(GlanceModifier.clickable(open)) { WLabel(pc ?: "Commands", colors.muted, "view_dashboard_outline") }
-			Spacer(GlanceModifier.height(8.dp))
-			Keys(more.take(8), 4, true, 20.dp)
-		}
-		else -> WSurface(colors, WLook.Card, padding = 12.dp) {
-			Box(GlanceModifier.clickable(open)) { WLabel(pc ?: "Commands", colors.muted, "view_dashboard_outline") }
-			Spacer(GlanceModifier.height(8.dp))
-			Keys(picked.take(4), 2, false, 22.dp)
+		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 8.dp) { Keys(all.take(2), 2, false, 22.dp) }
+		WSize.S31 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 8.dp) { Keys(all.take(3), 3, false, 22.dp) }
+		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 8.dp) { Keys(all.take(5), 5, false, 22.dp) }
+		WSize.S22 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 10.dp) { Keys(all.take(4), 2, false, 24.dp) }
+		WSize.S32 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 10.dp) { Keys(all.take(6), 3, false, 24.dp) }
+		else -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 12.dp) {
+			Box(GlanceModifier.clickable(open)) { Head("view_dashboard_outline", pc ?: "Commands", colors.muted) }
+			Gap(8.dp)
+			Keys(all.take(10), 5, true, 20.dp)
 		}
 	}
 }
@@ -402,7 +401,7 @@ class CommandsWidgetReceiver : GlanceAppWidgetReceiver() {
 // ── the PC: wake or lock ────────────────────────────────────────────────────
 /** One power key (1×1), name and key (2×1), state large (2×2), every PC with its key (4×1, 4×2). */
 class PcWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -417,49 +416,82 @@ private fun power(pc: WidgetCache.PcLook) = actionRunCallback<PcAction>(actionPa
 
 @Composable
 private fun PcContent(colors: WColors, pc: WidgetCache.PcLook?, all: List<WidgetCache.PcLook>, context: Context) {
-	val size = WSize.current
 	val open = actionStartActivity(Widgets.open(context, "pc", pc?.id.orEmpty()))
 	val awake = pc?.awake == true
-	val state = if (awake) colors.green else colors.faint
 	@Composable
-	fun PowerKey(one: WidgetCache.PcLook, size: Dp) {
+	fun PowerKey(one: WidgetCache.PcLook, size: Dp = 44.dp) {
 		if (!one.steer) return
-		Key(if (one.awake) "lock_outline" else "power", if (one.awake) colors.accent else colors.green, false, size * 0.5f, colors, GlanceModifier.size(size).clickable(power(one)))
+		if (one.awake) Key("lock_outline", colors.accent, colors.onAccent, power(one), size)
+		else Key("power", colors.green.copy(alpha = 0.2f), colors.green, power(one), size)
 	}
-	when (size) {
-		WSize.S11 -> WSurface(colors, if (awake) WLook.Tone else WLook.Card, WShape.Round, onClick = pc?.let { power(it) } ?: open, padding = 8.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(if (awake) "lock_outline" else "power", 28.dp, if (awake) colors.accent else colors.green) }
+	fun icon(one: WidgetCache.PcLook?) = if (one?.kind == "laptop") "laptop" else "monitor"
+	@Composable
+	fun Row1(one: WidgetCache.PcLook) {
+		Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+			Tile(icon(one), if (one.awake) colors.accent else colors.faint, 34.dp)
+			HGap(10.dp)
+			Column(GlanceModifier.defaultWeight()) {
+				WText(one.name, colors.fg, 14.5f, bold = true)
+				WText(if (one.awake) "Awake" else "Asleep", if (one.awake) colors.green else colors.muted, 12f, bold = one.awake)
+			}
+			PowerKey(one, 36.dp)
 		}
-		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Pill, onClick = open, padding = 10.dp) {
+	}
+	if (pc == null) {
+		Line(colors, WLook.Card, open, "No PC", lead = { Tile("monitor", colors.faint) })
+		return
+	}
+	val state = if (awake) "Awake" else "Asleep"
+	val stateColor = if (awake) colors.green else null
+	when (WSize.current) {
+		WSize.S11, WSize.S12 -> Single(if (awake) colors.accent else colors.green.copy(alpha = 0.22f).compositeOver(colors.palette.surface), WShape.Round, if (pc.steer) power(pc) else open) {
+			WGlyph(if (awake) "lock_outline" else "power", 26.dp, if (awake) colors.onAccent else colors.green)
+		}
+		WSize.S21 -> Line(colors, WLook.Card, open, pc.name, state, stateColor, end = { PowerKey(pc, 36.dp) })
+		WSize.S31 -> Line(colors, WLook.Card, open, pc.name, state, stateColor, lead = { Tile(icon(pc), if (awake) colors.accent else colors.faint) }, end = { PowerKey(pc) })
+		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 10.dp) {
 			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				Spacer(GlanceModifier.width(6.dp))
-				Column(GlanceModifier.defaultWeight()) {
-					WText(pc?.name ?: "PC", colors.fg, 14f, bold = true)
-					WText(if (awake) "Awake" else "Asleep", state, 12f)
-				}
-				if (pc != null) PowerKey(pc, 40.dp)
-			}
-		}
-		WSize.S41, WSize.S42 -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
-			val shown = if (size == WSize.S41) all.take(2) else all.take(4)
-			for ((index, one) in shown.withIndex()) {
-				if (index > 0) Spacer(GlanceModifier.height(6.dp))
-				Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-					WGlyph(if (one.kind == "laptop") "laptop" else "monitor", 20.dp, if (one.awake) colors.accent else colors.faint)
-					Spacer(GlanceModifier.width(10.dp))
-					WText(one.name, colors.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
-					WText(if (one.awake) "Awake" else "Asleep", if (one.awake) colors.green else colors.muted, 12f)
-					Spacer(GlanceModifier.width(10.dp))
-					PowerKey(one, 34.dp)
+				for ((index, one) in all.take(2).withIndex()) {
+					if (index > 0) HGap(12.dp)
+					Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						Tile(icon(one), if (one.awake) colors.accent else colors.faint, 34.dp)
+						HGap(8.dp)
+						Column(GlanceModifier.defaultWeight()) {
+							WText(one.name, colors.fg, 14f, bold = true)
+							WText(if (one.awake) "Awake" else "Asleep", if (one.awake) colors.green else colors.muted, 11.5f, bold = one.awake)
+						}
+						PowerKey(one, 36.dp)
+					}
 				}
 			}
 		}
-		else -> WSurface(colors, if (awake) WLook.Tone else WLook.Card, onClick = open, padding = 14.dp) {
-			WLabel(pc?.name ?: "PC", colors.muted, if (pc?.kind == "laptop") "laptop" else "monitor")
-			Spacer(GlanceModifier.defaultWeight())
-			WText(if (awake) "Awake" else "Asleep", if (awake) colors.green else colors.fg, 20f, bold = true)
-			Spacer(GlanceModifier.height(8.dp))
-			if (pc != null) PowerKey(pc, 44.dp)
+		WSize.S22, WSize.S32 -> {
+			val look = if (awake) WLook.Tone else WLook.Card
+			val wide = WSize.current == WSize.S32
+			val others = all.filter { it.id != pc.id }
+			WSurface(colors, look, WShape.Rounded, null, open, 14.dp) {
+				Head(icon(pc), pc.name, colors.secondary(look))
+				Fill()
+				Hero(state, if (wide) 32f else 24f, if (awake) colors.green else colors.content(look))
+				Fill()
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					if (wide && pc.steer) {
+						if (awake) WideKey("lock_outline", "Lock", colors.accent, colors.onAccent, power(pc))
+						else WideKey("power", "Wake", colors.green, colors.palette.bg, power(pc))
+					} else PowerKey(pc)
+					Spacer(GlanceModifier.defaultWeight())
+					if (others.isNotEmpty()) WText(if (wide) others.joinToString(" · ") { "${it.name} ${if (it.awake) "awake" else "asleep"}" } else "+${others.size}", colors.secondary(look), 12f)
+				}
+			}
+		}
+		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+			Head("devices", "PCs", colors.muted)
+			Fill()
+			for ((index, one) in all.take(if (WSize.current == WSize.S42) 2 else 4).withIndex()) {
+				if (index > 0) Gap(8.dp)
+				Row1(one)
+			}
+			Fill()
 		}
 	}
 }
@@ -487,7 +519,7 @@ class PcWidgetReceiver : GlanceAppWidgetReceiver() {
 // ── the trackpad ────────────────────────────────────────────────────────────
 /** Straight into the trackpad: a cookie (1×1), a pill (2×1), the pad with its name (2×2), trackpad · keyboard · media (4×1). */
 class TrackpadWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -500,33 +532,55 @@ class TrackpadWidget : GlanceAppWidget() {
 @Composable
 private fun TrackpadContent(colors: WColors, pc: String?, context: Context) {
 	val pad = actionStartActivity(Widgets.open(context, "touchpad"))
+	val keyboard = actionStartActivity(Widgets.open(context, "keyboard"))
+	val on = colors.onAccent
+	val soft = on.copy(alpha = 0.14f).compositeOver(colors.accent)
 	when (WSize.current) {
-		WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = pad, padding = 6.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("gesture_tap", 30.dp, colors.onAccent) }
-		}
-		WSize.S21 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = pad, padding = 10.dp) {
-			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-				Spacer(GlanceModifier.width(8.dp))
-				WGlyph("gesture_tap", 26.dp, colors.onAccent)
-				Spacer(GlanceModifier.width(10.dp))
-				WText("Trackpad", colors.onAccent, 15f, bold = true)
-			}
-		}
-		WSize.S41 -> WSurface(colors, WLook.Card, padding = 10.dp) {
-			Row(GlanceModifier.fillMaxSize()) {
-				for ((index, entry) in listOf(Triple("gesture_tap", "Trackpad", "touchpad"), Triple("keyboard_outline", "Keyboard", "keyboard"), Triple("music", "Media", "media")).withIndex()) {
-					if (index > 0) Spacer(GlanceModifier.width(8.dp))
-					val (icon, label, what) = entry
-					Key(icon, if (index == 0) colors.accent else colors.muted, index == 0, 20.dp, colors, GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionStartActivity(Widgets.open(context, what))), label)
+		WSize.S11, WSize.S12 -> Single(colors.accent, WShape.Cookie, pad) { WGlyph("gesture_tap", 26.dp, on) }
+		WSize.S21 -> WSurface(colors, WLook.Solid, WShape.Rounded, null, pad, 10.dp) {
+			Tapped(pad) {
+				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+					WGlyph("gesture_tap", 22.dp, on)
+					HGap(8.dp)
+					WText("Trackpad", on, 15f, bold = true)
 				}
 			}
 		}
-		else -> WSurface(colors, WLook.Ink, onClick = pad, padding = 14.dp) {
-			WLabel(pc ?: "Trackpad", colors.secondary(WLook.Ink), "monitor")
-			Spacer(GlanceModifier.defaultWeight())
-			WGlyph("gesture_tap", 40.dp, colors.accent)
-			Spacer(GlanceModifier.height(6.dp))
-			WText("Trackpad", colors.content(WLook.Ink), 16f, bold = true)
+		WSize.S31 -> Line(colors, WLook.Solid, pad, "Trackpad", pc, lead = { Tile("gesture_tap", on) }, end = { Key("keyboard_outline", on, colors.accent, keyboard) })
+		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 8.dp) {
+			Row(GlanceModifier.fillMaxSize()) {
+				for ((index, entry) in listOf(Triple("gesture_tap", "touchpad", true), Triple("keyboard_outline", "keyboard", false), Triple("play_pause", "media", false), Triple("music", "media", false)).withIndex()) {
+					if (index > 0) Spacer(GlanceModifier.width(8.dp))
+					val (icon, what, lit) = entry
+					CmdKey(icon, if (lit) colors.accent else colors.muted, lit, 22.dp, colors, GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionStartActivity(Widgets.open(context, what))))
+				}
+			}
+		}
+		WSize.S22 -> WSurface(colors, WLook.Solid, WShape.Rounded, null, pad, 14.dp) {
+			Tapped(pad) {
+				Head("monitor", pc ?: "PC", on.copy(alpha = 0.75f)) { Key("keyboard_outline", soft, on, keyboard, 30.dp) }
+				Fill()
+				Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WGlyph("gesture_tap", 44.dp, on) }
+				Fill()
+				Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WText("Trackpad", on, 15f, bold = true) }
+			}
+		}
+		else -> WSurface(colors, WLook.Solid, WShape.Rounded, null, pad, 14.dp) {
+			Tapped(pad) {
+				Head("monitor", pc ?: "PC", on.copy(alpha = 0.75f))
+				Fill()
+				Row(verticalAlignment = Alignment.CenterVertically) {
+					WGlyph("gesture_tap", 40.dp, on)
+					HGap(10.dp)
+					WText("Trackpad", on, 18f, bold = true)
+				}
+				Fill()
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					Key("keyboard_outline", on, colors.accent, keyboard, 36.dp)
+					Spacer(GlanceModifier.defaultWeight())
+					Key("play_pause", soft, on, control("playPause"), 36.dp)
+				}
+			}
 		}
 	}
 }

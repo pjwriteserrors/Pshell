@@ -60,11 +60,34 @@
 		}
 	};
 
+	// ── one widget alone ──────────────────────────────────────────────────
+	// <page>-widgets.html#w=Board|2×2[|from>to]: only that widget, on a
+	// transparent page at home screen cell size (home-oneui.html embeds it),
+	// so a home screen shows exactly the widget its page designed.
+	const isolate = () => {
+		const m = decodeURIComponent(location.hash).match(/^#w=([^|]+)\|([^|]+)(?:\|(.+)>(.+))?$/);
+		if (!m) return;
+		const [, title, size, from, to] = m;
+		const board = [...document.querySelectorAll(".board")].find(b => b.querySelector("h3")?.textContent.trim() === title.trim());
+		const slot = board && [...board.querySelectorAll(".slot")].find(sl => sl.querySelector(".sz")?.textContent.trim() === size.trim());
+		const widget = slot && slot.querySelector(".wg");
+		if (!widget) return;
+		if (from) for (const n of widget.querySelectorAll("*")) for (const t of n.childNodes) if (t.nodeType === 3 && t.textContent.includes(from)) t.textContent = t.textContent.replace(from, to);
+		const root = document.documentElement;
+		root.style.background = document.body.style.background = "transparent";
+		root.style.overflow = "hidden";
+		document.body.style.visibility = "hidden";
+		// it keeps the size it was designed at (a square 1×1 stays square) and sits in the middle of the cell
+		Object.assign(widget.style, { visibility: "visible", position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", margin: "0", boxShadow: "none" });
+		window.scrollTo(0, 0);
+	};
+
 	// ── palette ───────────────────────────────────────────────────────────
 	glyphs(document);
 	const saved = localStorage.getItem("pshell-redesign-palette");
 	if (saved) document.documentElement.dataset.palette = saved;
 	icons();
+	isolate();
 	const seg = document.querySelector(".page-top .seg");
 	if (!seg) return;
 	for (const p of ["wall", "default", "paper"]) {

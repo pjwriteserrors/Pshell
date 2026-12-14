@@ -23,6 +23,7 @@ import android.graphics.Shader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,38 +118,12 @@ fun glyph(context: Context, name: String, size: Dp, color: Color): ImageProvider
 	return ImageProvider(bitmap)
 }
 
-/** a light's fill as a picture: its colours across, [fill] of the width */
-private fun fillBitmap(colours: List<Color>, fill: Float, width: Int = 400, height: Int = 400): Bitmap {
-	val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-	val right = (width * fill.coerceIn(0.02f, 1f))
-	val list = colours.ifEmpty { listOf(Color.Gray) }.map { it.toArgb() }.let { if (it.size == 1) it + it else it }
-	val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, width.toFloat(), 0f, list.toIntArray(), null, Shader.TileMode.CLAMP); alpha = 230 }
-	val canvas = Canvas(bitmap)
-	canvas.drawColor(0xFF2A2420.toInt())
-	canvas.drawRect(RectF(0f, 0f, right, height.toFloat()), paint)
-	return bitmap
-}
-
 private fun provider(color: Color) = ColorProvider(color)
 
 private fun style(color: Color, size: Float, bold: Boolean = false) =
 	TextStyle(color = provider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
 private fun app(context: Context) = context.applicationContext as App
-
-@Composable
-private fun Surface(palette: Palette, modifier: GlanceModifier = GlanceModifier, padding: Dp = 14.dp, content: @Composable () -> Unit) {
-	Box(modifier.fillMaxSize().background(provider(palette.widget)).cornerRadius(26.dp).padding(padding)) { content() }
-}
-
-@Composable
-private fun Title(context: Context, palette: Palette, icon: String, text: String) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Image(glyph(context, icon, 14.dp, palette.muted), null, GlanceModifier.size(14.dp))
-		Spacer(GlanceModifier.width(6.dp))
-		Text(text, style = style(palette.muted, 12f), maxLines = 1)
-	}
-}
 
 private val SCENE = ActionParameters.Key<String>("scene")
 private val NODE = ActionParameters.Key<String>("node")
@@ -190,27 +165,25 @@ class StartVacuum : ActionCallback {
 
 private fun colors(app: App, palette: Palette) = WColors(palette, AppAccent.SmartHome)
 
-/** a scene as its shape: the cookie while it is on, a squircle otherwise */
+/** the average of a light's colours (its text colour follows it) */
+private fun average(list: List<Color>): Color = if (list.isEmpty()) Color.Gray else Color(list.map { it.red }.average().toFloat(), list.map { it.green }.average().toFloat(), list.map { it.blue }.average().toFloat())
+
+/** a scene button: the cookie while it is on, a squircle otherwise; its name under it where there is room */
 @Composable
-private fun SceneShape(context: Context, colors: WColors, icon: String, name: String?, on: Boolean, size: Dp, action: androidx.glance.action.Action) {
+private fun SceneButton(c: WColors, icon: String, name: String?, on: Boolean, size: Dp, action: androidx.glance.action.Action) {
 	Column(GlanceModifier.clickable(action), horizontalAlignment = Alignment.CenterHorizontally) {
-		Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
-			Image(
-				ImageProvider(Pics.shape(context, if (on) WShape.Cookie else WShape.Rounded, size, if (on) colors.accent else colors.palette.surface2)),
-				null, GlanceModifier.size(size),
-			)
-			WGlyph(icon, size * 0.42f, if (on) colors.onAccent else colors.fg)
-		}
+		if (on) CookieButton(icon, c.accent, c.onAccent, size)
+		else RoundButton(icon, c.palette.surface2, c.fg, size, squircle = true)
 		if (name != null) {
-			Spacer(GlanceModifier.height(4.dp))
-			WText(name, if (on) colors.accent else colors.fg, 11.5f, bold = true)
+			Spacer(GlanceModifier.height(5.dp))
+			WText(name, if (on) c.accent else c.fg, 11.5f, bold = true)
 		}
 	}
 }
 
 // ── scenes ─────────────────────────────────────────────────────────────────
 class ScenesWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -220,49 +193,94 @@ class ScenesWidget : GlanceAppWidget() {
 			val scenes = app.repo.scenes.collectAsState().value
 			val list = scenes.scenes
 			val openLight = actionStartActivity(Widgets.open(context, "light"))
+			val size = WSize.current
 			if (list.isEmpty()) {
-				WSurface(c, onClick = openLight) { WText("No scenes", c.muted, 13f) }
-				return@provideContent
-			}
-			fun apply(id: String) = actionRunCallback<ApplyScene>(actionParametersOf(SCENE to id))
-			when (val size = WSize.current) {
-				WSize.S11 -> {
-					val scene = list.firstOrNull { it.id in scenes.active } ?: list.first()
-					val on = scene.id in scenes.active
-					WSurface(c, if (on) WLook.Solid else WLook.Glass, WShape.Cookie, onClick = apply(scene.id), padding = 0.dp) {
-						Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(scene.icon, 30.dp, if (on) c.onAccent else c.fg) }
+				// a designed empty state: the icon, one short line, and the way to make one
+				val size0 = WSize.current
+				if (size0 == WSize.S11) {
+					Panel(palette.surface, openLight, shape = WShape.Cookie, padding = 0.dp) {
+						Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("lightbulb_group_outline", 28.dp, c.accent) }
 					}
-				}
-				else -> WSurface(c, WLook.Glass, padding = 10.dp) {
-					val count = when (size) {
-						WSize.S21 -> 2
-						WSize.S22 -> 4
-						else -> 4
-					}
-					val shown = list.take(count)
-					val big = size.rows >= 2 && size.wide
-					if (big) {
-						val active = list.firstOrNull { it.id in scenes.active }
-						WLabel(active?.let { "On · ${it.name}" } ?: "Scenes", c.muted, "lightbulb_group_outline")
-						Spacer(GlanceModifier.defaultWeight())
-					}
-					val rows = if (size == WSize.S22) shown.chunked(2) else listOf(shown)
-					for (row in rows) {
-						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-							for (scene in row) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
-								SceneShape(context, c, scene.icon, if (size.rows >= 2) scene.name else null, scene.id in scenes.active, if (big) 58.dp else 46.dp, apply(scene.id))
+				} else if (size0.rows == 1) {
+					Panel(palette.surface, openLight, padding = 12.dp) {
+						Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+							RoundButton("lightbulb_group_outline", c.accent.copy(alpha = 0.18f), c.accent, 42.dp)
+							Spacer(GlanceModifier.width(12.dp))
+							Column(GlanceModifier.defaultWeight()) {
+								WText("No scenes", c.fg, 14f, bold = true)
+								if (size0 != WSize.S21) WText("Make one in Light", c.muted, 12f)
 							}
 						}
 					}
+				} else {
+					Panel(palette.surface, openLight) {
+						Head("Scenes", c.muted, "lightbulb_group_outline", c.accent)
+						Fill()
+						Column(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+							RoundButton("lightbulb_group_outline", c.accent.copy(alpha = 0.18f), c.accent, 52.dp)
+							Spacer(GlanceModifier.height(10.dp))
+							WText("No scenes yet", c.fg, 15f, bold = true)
+							if (size0.wide) WText("Save the lights as a scene in the app", c.muted, 12f)
+							Spacer(GlanceModifier.height(10.dp))
+							Chip("Open", c.accent, c.onAccent, openLight)
+						}
+						Fill()
+					}
+				}
+				return@provideContent
+			}
+			fun apply(id: String) = actionRunCallback<ApplyScene>(actionParametersOf(SCENE to id))
+			val active = list.firstOrNull { it.id in scenes.active }
+			when (size) {
+				WSize.S11 -> {
+					val scene = active ?: list.first()
+					val on = scene.id in scenes.active
+					Panel(if (on) c.accent else palette.surface, apply(scene.id), shape = WShape.Cookie, padding = 0.dp) {
+						Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(scene.icon, 30.dp, if (on) c.onAccent else c.fg) }
+					}
+				}
+				WSize.S21, WSize.S31, WSize.S41 -> Panel(palette.surface, padding = 10.dp) {
+					val count = when (size) { WSize.S21 -> 2; WSize.S31 -> 3; else -> 4 }
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						if (size == WSize.S41) {
+							Column(GlanceModifier.defaultWeight().padding(start = 6.dp)) {
+								Head("Scenes", c.muted, "lightbulb_group_outline", c.accent)
+								Spacer(GlanceModifier.height(3.dp))
+								WText(active?.name ?: "None on", c.fg, 15f, bold = true)
+							}
+						}
+						for (scene in list.take(count)) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+							SceneButton(c, scene.icon, null, scene.id in scenes.active, 48.dp, apply(scene.id))
+						}
+					}
+				}
+				else -> Panel(palette.surface) {
+					val perRow = when (size) { WSize.S22 -> 2; WSize.S32 -> 3; else -> 4 }
+					val rows = if (size.rows >= 3 || size == WSize.S22 || size == WSize.S32) 2 else 1
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						Head("Scenes", c.muted, "lightbulb_group_outline", c.accent)
+						Spacer(GlanceModifier.defaultWeight())
+						if (active != null && size.wide) WText("On · ${active.name}", c.accent, 12f, bold = true)
+					}
+					for (row in list.take(perRow * rows).chunked(perRow)) {
+						Fill()
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							for (scene in row) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+								SceneButton(c, scene.icon, if (size.wide) scene.name else null, scene.id in scenes.active, if (size.wide) 52.dp else 44.dp, apply(scene.id))
+							}
+							repeat(perRow - row.size) { Spacer(GlanceModifier.defaultWeight()) }
+						}
+					}
+					Fill()
 				}
 			}
 		}
 	}
 }
 
-// ── a light: tap = on/off, in the strip's own colours ──────────────────────
+// ── a light: lit in its own colours, tap = on/off ──────────────────────────
 class LightWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -273,29 +291,68 @@ class LightWidget : GlanceAppWidget() {
 			val strips = app.repo.strips.collectAsState().value
 			val node = Widgets.strip(app.repo)?.let(home::node)
 			if (node == null) {
-				WSurface(c, onClick = actionStartActivity(Widgets.open(context, "light"))) { WText("No strip", c.muted, 13f) }
+				Panel(palette.surface, actionStartActivity(Widgets.open(context, "light"))) {
+					Head("Light", c.muted, "led_strip_variant", c.accent)
+					Fill()
+					WText("No strip", c.fg, 14f, bold = true)
+				}
 				return@provideContent
 			}
 			val look = stripLook(node, strips[node.id], emptyList(), palette)
 			val toggle = actionRunCallback<ToggleStrip>(actionParametersOf(NODE to node.id))
+			val on = look.on
+			val colours = look.colours.ifEmpty { listOf(c.accent) }
+			val fill = if (on) average(colours) else palette.surface
+			val fg = if (on) onFill(fill) else c.fg
+			val soft = fg.copy(alpha = 0.7f)
+			val percent = "${(look.brightness * 100).roundToInt()}%"
+			val what = if (on) look.value.substringAfter(" · ", "") else look.value
+			val name = node.name.removePrefix("WLED-").removePrefix("WLED ").ifEmpty { node.name }
+			val switchTrack = if (on) fg else palette.surface3
+			val switchKnob = if (on) fill else c.muted
 			val size = WSize.current
-			val art = if (look.on) fillBitmap(look.colours, if (size == WSize.S11) 1f else look.brightness) else null
-			val fg = if (look.on) Color.White else c.muted
-			WSurface(c, if (look.on) WLook.Art else WLook.Glass, if (size == WSize.S11) WShape.Round else WShape.Rounded, art = art, onClick = toggle, padding = if (size == WSize.S11) 0.dp else 14.dp) {
+			Panel(fill, toggle, colours = if (on) colours else null, shape = if (size == WSize.S11) WShape.Round else WShape.Rounded, padding = if (size.rows == 1) 12.dp else 14.dp) {
 				when (size) {
-					WSize.S11 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("led_strip_variant", 28.dp, fg) }
-					WSize.S41 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+					WSize.S11 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+						Column(horizontalAlignment = Alignment.CenterHorizontally) {
+							WGlyph("led_strip_variant", 22.dp, fg)
+							if (on) WText(percent, fg, 11f, bold = true)
+						}
+					}
+					WSize.S21 -> {
+						Head(name, soft, "led_strip_variant", fg)
+						Fill()
+						Hero(if (on) percent else "Off", 24f, fg, inner(12.dp))
+					}
+					WSize.S31, WSize.S41 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						WGlyph("led_strip_variant", 24.dp, fg)
-						Spacer(GlanceModifier.width(12.dp))
-						WText(node.name, fg, 15f, bold = true, modifier = GlanceModifier.defaultWeight())
-						if (look.on) WNumber("${(look.brightness * 100).roundToInt()}%", 22f, fg) else WText("Off", fg, 14f)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(name, fg, 14.5f, bold = true)
+							WText(if (!on) "Off" else if (size == WSize.S31) look.value else what, soft, 12f)
+						}
+						if (size == WSize.S41 && on) {
+							Hero(percent, 26f, fg, 80.dp)
+							Spacer(GlanceModifier.width(10.dp))
+						}
+						Switch(on, switchTrack, switchKnob)
 					}
 					else -> {
-						WGlyph("led_strip_variant", 22.dp, fg)
-						Spacer(GlanceModifier.defaultWeight())
-						if (size == WSize.S22 && look.on) WNumber("${(look.brightness * 100).roundToInt()}%", 32f, fg)
-						WText(node.name, fg, 14f, bold = true)
-						if (size != WSize.S22 || !look.on) WText(if (look.on) "${(look.brightness * 100).roundToInt()} %" else "Off", fg, 12f)
+						// 2×2 has no room for the name beside the switch: it goes under the number
+						val narrow = size == WSize.S22
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WGlyph("led_strip_variant", 18.dp, fg)
+							Spacer(GlanceModifier.width(6.dp))
+							if (narrow) Spacer(GlanceModifier.defaultWeight()) else WText(name, fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
+							Switch(on, switchTrack, switchKnob)
+						}
+						Fill()
+						if (on) Hero(percent, if (narrow) 40f else 52f, fg, inner(14.dp)) else Hero("Off", 36f, c.muted, inner(14.dp))
+						if (narrow) WText(name, fg, 13f, bold = true)
+						else if (what.isNotEmpty() && on) WText(what, soft, 12.5f)
+						Spacer(GlanceModifier.height(10.dp))
+						// soft: a deeper shade of the light itself on a lighter one, not a black slab
+						Bar(if (on) look.brightness else 0f, inner(14.dp), lerp(fill, fg, 0.42f), lerp(fill, fg, 0.14f), 8.dp)
 					}
 				}
 			}
@@ -307,7 +364,7 @@ class LightWidget : GlanceAppWidget() {
 private fun power(watts: Double) = if (watts >= 1000) "%.1f".format(watts / 1000) to "kW" else "${watts.roundToInt()}" to "W"
 
 class PowerWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -317,44 +374,71 @@ class PowerWidget : GlanceAppWidget() {
 			val p = app.repo.home.collectAsState().value.provider
 			val open = actionStartActivity(Widgets.open(context, "energy"))
 			val (value, unit) = power(p.now)
-			when (val size = WSize.current) {
-				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Round, onClick = open, padding = 4.dp) {
+			val forecast = p.forecastCost
+			val share = if (forecast != null && forecast > 0) ((p.cost ?: 0.0) / forecast).toFloat() else 0f
+			val size = WSize.current
+			when (size) {
+				WSize.S11 -> Panel(c.accent, open, shape = WShape.Round, padding = 4.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						Column(horizontalAlignment = Alignment.CenterHorizontally) {
-							WNumber(value, 20f, c.onAccent)
-							WText(unit, c.onAccent, 10f)
+							Hero(value, 20f, c.onAccent, 46.dp)
+							WText(unit, c.onAccent, 10f, bold = true)
 						}
 					}
 				}
-				WSize.S21, WSize.S41 -> WSurface(c, WLook.Glass, WShape.Pill, onClick = open, padding = 0.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("lightning_bolt", 22.dp, c.accent)
-						Spacer(GlanceModifier.width(8.dp))
-						WNumber(value, 22f, c.fg)
+				WSize.S21 -> InfoLine(palette.surface, "Power", c.muted, "lightning_bolt", c.accent, open) {
+					Row(verticalAlignment = Alignment.Bottom) {
+						Hero(value, 24f, c.fg, 70.dp)
 						Spacer(GlanceModifier.width(3.dp))
-						WText(unit, c.muted, 12f)
-						Spacer(GlanceModifier.defaultWeight())
-						if (size == WSize.S41) WText("${eurosShort(p.cost)} this month", c.muted, 13f)
+						WText(unit, c.muted, 12f, bold = true)
 					}
 				}
-				else -> {
-					val look = if (size == WSize.S22) WLook.Tone else WLook.Card
-					WSurface(c, look, onClick = open) {
-						WLabel("Power now", c.secondary(look), "lightning_bolt")
-						Row(verticalAlignment = Alignment.Bottom) {
-							WNumber(value, if (size == WSize.S22) 34f else 40f, c.content(look))
-							Spacer(GlanceModifier.width(3.dp))
-							WText(unit, c.secondary(look), 13f)
+				WSize.S31, WSize.S41 -> Panel(palette.surface, open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RoundButton("lightning_bolt", c.accent, c.onAccent, 44.dp)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							Row(verticalAlignment = Alignment.Bottom) {
+								WNumber(value, 22f, c.fg)
+								Spacer(GlanceModifier.width(3.dp))
+								WText(unit, c.muted, 12f, bold = true)
+							}
+							WText("${eurosShort(p.cost)} this month", c.muted, 12f)
 						}
-						Spacer(GlanceModifier.defaultWeight())
-						WText("${eurosShort(p.cost)} this month", c.content(look), 13.5f, bold = true)
-						val forecast = p.forecastCost
-						if (forecast != null && forecast > 0 && size.wide) {
-							Spacer(GlanceModifier.height(6.dp))
-							Image(ImageProvider(Pics.bar(context, ((p.cost ?: 0.0) / forecast).toFloat(), 260.dp, 8.dp, c.accent, c.track)), null, GlanceModifier.fillMaxWidth().height(8.dp), contentScale = ContentScale.FillBounds)
-							Spacer(GlanceModifier.height(4.dp))
+						if (size == WSize.S41 && forecast != null) Column(horizontalAlignment = Alignment.End) {
+							WText("forecast", c.muted, 11f)
+							WText(eurosShort(forecast), c.fg, 15f, bold = true)
 						}
-						WText("forecast ${eurosShort(forecast)}", c.secondary(look), 12f)
+					}
+				}
+				else -> Panel(if (size == WSize.S22) c.fill(WLook.Ink) else palette.surface, open) {
+					val ink = size == WSize.S22
+					val fg = if (ink) c.content(WLook.Ink) else c.fg
+					val soft = if (ink) c.secondary(WLook.Ink) else c.muted
+					Head("Power now", soft, "lightning_bolt", c.accent)
+					Fill()
+					if (size == WSize.S42) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+						Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Bottom) {
+							Hero(value, 52f, fg, 140.dp)
+							Spacer(GlanceModifier.width(4.dp))
+							WText(unit, soft, 15f, bold = true)
+						}
+						Column(horizontalAlignment = Alignment.End) {
+							WText("this month", soft, 11.5f)
+							WNumber(eurosShort(p.cost), 26f, fg)
+						}
+					} else Row(verticalAlignment = Alignment.Bottom) {
+						Hero(value, if (size == WSize.S22) 40f else 48f, fg, inner(14.dp) - 30.dp)
+						Spacer(GlanceModifier.width(4.dp))
+						WText(unit, soft, 14f, bold = true)
+					}
+					Fill()
+					if (size != WSize.S42) WText("${eurosShort(p.cost)} month", fg, 13f, bold = true)
+					if (forecast != null) {
+						Spacer(GlanceModifier.height(6.dp))
+						Bar(share, inner(14.dp), c.accent, c.track)
+						Spacer(GlanceModifier.height(4.dp))
+						WText("forecast ${eurosShort(forecast)}", soft, 11.5f)
 					}
 				}
 			}
@@ -364,7 +448,7 @@ class PowerWidget : GlanceAppWidget() {
 
 // ── the washer: minutes left, green when done ──────────────────────────────
 class WasherWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -375,41 +459,56 @@ class WasherWidget : GlanceAppWidget() {
 			val open = actionStartActivity(Widgets.open(context, "devices", washer?.let { "washer" }, washer?.id))
 			val head = washer?.head
 			val minutes = head?.takeIf { washer.busy && it["unit"].str == "min" }?.get("state")?.str
-			val text = when {
-				washer == null -> "–"
-				minutes != null -> minutes
-				washer.busy -> "Running"
-				else -> "Ready"
-			}
 			val running = washer?.busy == true
-			when (WSize.current) {
-				WSize.S11 -> WSurface(c, if (running) WLook.Solid else WLook.Glass, WShape.Round, onClick = open, padding = 4.dp) {
+			val state = when {
+				washer == null -> "No washer"
+				minutes != null -> "$minutes min left"
+				running -> "Running"
+				else -> "Done"
+			}
+			val program = head?.get("name")?.str?.takeIf { running && it.isNotEmpty() }
+			val size = WSize.current
+			when (size) {
+				WSize.S11 -> Panel(if (running) c.accent else c.green, open, shape = WShape.Round, padding = 4.dp) {
+					val fg = if (running) c.onAccent else onFill(c.green)
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						if (minutes != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-							WNumber(minutes, 20f, c.onAccent)
-							WText("min", c.onAccent, 10f)
-						} else WGlyph("washing_machine", 28.dp, if (running) c.onAccent else c.green)
+							Hero(minutes, 20f, fg, 46.dp)
+							WText("min", fg, 10f, bold = true)
+						} else WGlyph(if (running) "washing_machine" else "check", 28.dp, fg)
 					}
 				}
-				WSize.S21 -> WSurface(c, WLook.Glass, WShape.Pill, onClick = open, padding = 0.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("washing_machine", 22.dp, if (running) c.accent else c.green)
-						Spacer(GlanceModifier.width(10.dp))
-						Column {
-							WText("Washer", c.muted, 11.5f)
-							WText(if (minutes != null) "$minutes min" else text, c.fg, 15f, bold = true)
-						}
-					}
-				}
-				else -> WSurface(c, if (running) WLook.Ink else WLook.Card, onClick = open) {
-					val look = if (running) WLook.Ink else WLook.Card
-					WLabel(head?.get("name")?.str?.takeIf { running && it.isNotEmpty() } ?: "Washer", c.secondary(look), "washing_machine")
-					Spacer(GlanceModifier.defaultWeight())
+				WSize.S21 -> InfoLine(palette.surface, "Washer", c.muted, "washing_machine", if (running) c.accent else c.green, open) {
 					if (minutes != null) Row(verticalAlignment = Alignment.Bottom) {
-						WNumber(minutes, 40f, c.content(look))
-						Spacer(GlanceModifier.width(4.dp))
-						WText("min", c.secondary(look), 13f)
-					} else WText(text, if (running) c.content(look) else c.green, 22f, bold = true)
+						Hero(minutes, 24f, c.fg, 60.dp)
+						Spacer(GlanceModifier.width(3.dp))
+						WText("min", c.muted, 12f, bold = true)
+					} else Hero(if (running) "Running" else if (washer == null) "–" else "Done", 20f, if (running) c.fg else c.green, inner(12.dp))
+				}
+				WSize.S31, WSize.S41 -> Panel(palette.surface, open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RoundButton(if (running) "washing_machine" else "check", if (running) c.accent else c.green, if (running) c.onAccent else onFill(c.green), 44.dp)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText("Washer", c.muted, 11.5f)
+							WText(state, c.fg, 15f, bold = true)
+						}
+						if (size == WSize.S41 && program != null) WText(program, c.muted, 12.5f)
+					}
+				}
+				else -> {
+					val look = if (running) WLook.Ink else WLook.Card
+					Panel(if (running) c.fill(WLook.Ink) else palette.surface, open) {
+						Head(program ?: "Washer", c.secondary(look), "washing_machine", c.accent)
+						Fill()
+						if (minutes != null) Row(verticalAlignment = Alignment.Bottom) {
+							Hero(minutes, 48f, c.content(look), inner(14.dp) - 40.dp)
+							Spacer(GlanceModifier.width(4.dp))
+							WText("min", c.secondary(look), 14f, bold = true)
+						} else Hero(if (running) "Running" else if (washer == null) "–" else "Done", 34f, if (running) c.content(look) else c.green, inner(14.dp))
+						Fill()
+						WText(if (minutes != null) "left" else if (running) "" else "Ready to empty", c.secondary(look), 12.5f)
+					}
 				}
 			}
 		}
@@ -418,20 +517,20 @@ class WasherWidget : GlanceAppWidget() {
 
 // ── all off ────────────────────────────────────────────────────────────────
 class AllOffWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
 		provideContent {
 			val c = colors(app, app.palette.collectAsState().value)
-			Action(context, c, "lightbulb_off_outline", "All lights off", actionRunCallback<AllOff>())
+			OneTap(c, "lightbulb_off_outline", "All off", "lights", actionRunCallback<AllOff>())
 		}
 	}
 }
 
 // ── clean ──────────────────────────────────────────────────────────────────
 class VacuumWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -439,22 +538,28 @@ class VacuumWidget : GlanceAppWidget() {
 			val c = colors(app, app.palette.collectAsState().value)
 			val vacuum = app.repo.home.collectAsState().value.vacuums.firstOrNull()
 			val action = if (vacuum == null) actionStartActivity(Widgets.open(context, "devices")) else actionRunCallback<StartVacuum>(actionParametersOf(NODE to vacuum.id))
-			val label = if (vacuum?.busy == true) vacuum.head["state"].str.replaceFirstChar(Char::uppercase).ifEmpty { "Cleaning" } else "Clean"
-			Action(context, c, "robot_vacuum", label, action)
+			val busy = vacuum?.busy == true
+			val label = if (busy) vacuum!!.head["state"].str.replaceFirstChar(Char::uppercase).ifEmpty { "Cleaning" } else "Clean"
+			OneTap(c, "robot_vacuum", label, if (busy) "running" else vacuum?.name ?: "robot", action)
 		}
 	}
 }
 
-/** a one-tap action: the cookie at 1×1, a pill from 2×1 */
+/** a one-tap action: the cookie at 1×1; from 2×1 an accent button with its name */
 @Composable
-private fun Action(context: Context, c: WColors, icon: String, label: String, action: androidx.glance.action.Action) {
-	if (WSize.current == WSize.S11) WSurface(c, WLook.Solid, WShape.Cookie, onClick = action, padding = 0.dp) {
+private fun OneTap(c: WColors, icon: String, label: String, sub: String, action: androidx.glance.action.Action) {
+	val size = WSize.current
+	if (size == WSize.S11) Panel(c.accent, action, shape = WShape.Cookie, padding = 0.dp) {
 		Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(icon, 30.dp, c.onAccent) }
-	} else WSurface(c, WLook.Solid, WShape.Pill, onClick = action, padding = 0.dp) {
-		Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-			WGlyph(icon, 24.dp, c.onAccent)
+	} else if (size == WSize.S21) ActionTile(icon, label, c.accent, c.onAccent, action)
+	else Panel(c.palette.surface, action, padding = 10.dp) {
+		Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+			CookieButton(icon, c.accent, c.onAccent, 48.dp)
 			Spacer(GlanceModifier.width(10.dp))
-			WText(label, c.onAccent, 15f, bold = true)
+			Column(GlanceModifier.defaultWeight()) {
+				WText(label, c.fg, 15f, bold = true)
+				WText(sub, c.muted, 12f)
+			}
 		}
 	}
 }

@@ -62,31 +62,32 @@ import kotlin.math.min
 enum class WSize(val columns: Int, val rows: Int) {
 	S11(1, 1), S12(1, 2), S21(2, 1), S22(2, 2), S31(3, 1), S32(3, 2), S41(4, 1), S42(4, 2), S43(4, 3), S44(4, 4);
 
-	/** the smallest Glance size that counts as this one */
-	val dp: DpSize get() = DpSize(edge(columns), edge(rows))
+	/** the smallest size that counts as this one */
+	val dp: DpSize get() = DpSize(edge(columns, Companion.columns), edge(rows, Companion.rows))
 
 	val wide: Boolean get() = columns >= 3
 	val tall: Boolean get() = rows >= 3
 
 	companion object {
-		private fun edge(cells: Int): Dp = when (cells) {
-			1 -> 40.dp
-			2 -> 110.dp
-			3 -> 180.dp
-			else -> 250.dp
-		}
+		/*
+		 * One UI's 5×6 home screen, measured on the user's phone (1080 px wide,
+		 * screenshots 2026-12-14): 5 columns are 950 px, 2 columns 352 px,
+		 * 3 columns 550 px, 1 row 219 px, 2 rows 485 px. At a density of 2.25
+		 * that is 156 / 244 / 422 dp across and 97 / 216 dp down; at 2.625 it is
+		 * 134 / 209 / 362 and 83 / 185. The boundaries below sit between the
+		 * cell counts for both; four and five columns are both "wide" (S4x).
+		 */
+		private val columns = floatArrayOf(105f, 175f, 265f)
+		private val rows = floatArrayOf(125f, 240f, 345f)
 
-		private fun cells(dp: Float): Int = when {
-			dp >= 250f -> 4
-			dp >= 180f -> 3
-			dp >= 110f -> 2
-			else -> 1
-		}
+		private fun edge(cells: Int, bounds: FloatArray): Dp = if (cells <= 1) 40.dp else bounds[cells - 2].dp
 
-		/** the size class for a size Glance hands out */
+		private fun cells(dp: Float, bounds: FloatArray): Int = 1 + bounds.count { dp >= it }
+
+		/** the size class for the size the widget is drawn at */
 		fun of(size: DpSize): WSize {
-			val c = cells(size.width.value)
-			val r = cells(size.height.value)
+			val c = cells(size.width.value, columns)
+			val r = cells(size.height.value, rows)
 			// the closest declared shape that fits
 			return entries.filter { it.columns <= c && it.rows <= r }.maxByOrNull { it.columns * 10 + it.rows } ?: S11
 		}
@@ -96,13 +97,25 @@ enum class WSize(val columns: Int, val rows: Int) {
 	}
 }
 
-/** `SizeMode.Responsive` with one layout per size class */
-fun responsive(vararg sizes: WSize): SizeMode = SizeMode.Responsive(sizes.map { it.dp }.toSet())
+/**
+ * The widget is drawn at its real size ([SizeMode.Exact]) and picks its
+ * layout by [WSize.current]. ([SizeMode.Responsive] handed out the class's
+ * smallest size instead: backgrounds drawn at that size were stretched on
+ * the phone and lost their round corners.) [sizes] say which classes the
+ * widget has layouts for; it is documentation, the layout code decides.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun responsive(vararg sizes: WSize): SizeMode = SizeMode.Exact
 
 // ── colours ─────────────────────────────────────────────────────────────
 
 /** the widget's colours: the shell palette with the app's accent */
 class WColors(val palette: Palette, accentOf: AppAccent) {
+	init {
+		// the opacity of the widget being drawn, for helpers that paint their own background
+		Pics.widgetAlpha = palette.widgetAlpha
+	}
+
 	val accent: Color = accentOf.color(palette)
 	val onAccent: Color = accentOf.on(palette)
 	val fg: Color = palette.fg
@@ -127,7 +140,8 @@ class WColors(val palette: Palette, accentOf: AppAccent) {
 	fun secondary(look: WLook): Color = content(look).copy(alpha = 0.66f)
 
 	fun fill(look: WLook): Color = when (look) {
-		WLook.Glass -> palette.surface.copy(alpha = 0.86f)
+		// opaque: a see-through widget over a photo wallpaper has no contrast
+		WLook.Glass -> palette.surface
 		WLook.Card -> palette.surface
 		WLook.Tone -> accent.copy(alpha = 0.22f).compositeOver(palette.surface)
 		WLook.Solid -> accent
@@ -164,7 +178,7 @@ fun WSurface(
 ) {
 	val context = LocalContext.current
 	val size = LocalSize.current
-	val background = Pics.surface(context, size, colors.fill(look), shape, art, look == WLook.Ink, colors.accent)
+	val background = Pics.surface(context, size, colors.fill(look), shape, art, look == WLook.Ink, colors.accent, colors.palette.widgetAlpha)
 	Box(
 		GlanceModifier.fillMaxSize().then(if (onClick != null) GlanceModifier.clickable(onClick) else GlanceModifier),
 		contentAlignment = Alignment.Center,
@@ -213,6 +227,17 @@ fun WLabel(text: String, color: Color, icon: String? = null) {
 
 /** What Glance cannot draw, drawn into bitmaps at the screen's density. */
 object Pics {
+	/** the user's widget opacity (netcore's setting) of the widget being drawn; set by [WColors] */
+	@Volatile var widgetAlpha: Float = 1f
+
+	/** [bitmap] at [alpha] (a background drawn elsewhere, faded like the others) */
+	fun faded(bitmap: Bitmap, alpha: Float = widgetAlpha): Bitmap {
+		if (alpha >= 0.999f) return bitmap
+		val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+		Canvas(out).drawBitmap(bitmap, 0f, 0f, Paint().apply { this.alpha = (alpha.coerceIn(0f, 1f) * 255).toInt() })
+		return out
+	}
+
 	private fun px(context: Context, dp: Dp) = (dp.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
 	private var sans: Typeface? = null
@@ -234,6 +259,20 @@ object Pics {
 		val metrics = paint.fontMetrics
 		Canvas(bitmap).drawText(Icons[name], pixels / 2f, pixels / 2f - (metrics.ascent + metrics.descent) / 2f, paint)
 		return bitmap
+	}
+
+	/** the largest size (sp, at most [size], at least [min]) at which [text] fits in [width] */
+	fun fit(context: Context, text: String, size: Float, width: Dp, weight: Int = 760, min: Float = 11f): Float {
+		val density = context.resources.displayMetrics.scaledDensity
+		val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font(context, weight); letterSpacing = -0.035f }
+		val room = width.value * context.resources.displayMetrics.density
+		var s = size
+		while (s > min) {
+			paint.textSize = s * density
+			if (paint.measureText(text) <= room) break
+			s -= 1f
+		}
+		return s
 	}
 
 	/** [size] in sp, tight around the text */
@@ -268,13 +307,16 @@ object Pics {
 	)
 
 	/** the background of [WSurface] */
-	fun surface(context: Context, size: DpSize, fill: Color, shape: WShape, art: Bitmap?, ink: Boolean, accent: Color): Bitmap {
+	/** [alpha]: the user's widget opacity (netcore's setting) for the whole background */
+	fun surface(context: Context, size: DpSize, fill: Color, shape: WShape, art: Bitmap?, ink: Boolean, accent: Color, alpha: Float = 1f): Bitmap {
 		val w = px(context, size.width).coerceIn(8, 1400)
 		val h = px(context, size.height).coerceIn(8, 1400)
 		val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
 		val canvas = Canvas(bitmap)
 		val path = shapePath(shape, w.toFloat(), h.toFloat(), px(context, if (size.width < 100.dp || size.height < 100.dp) 26.dp else 28.dp).toFloat())
 		val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+		// drawn into a layer at the user's opacity, so art and its scrim fade together
+		val layer = if (alpha < 0.999f) canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (alpha.coerceIn(0f, 1f) * 255).toInt()) else -1
 		when {
 			art != null -> {
 				val scale = max(w.toFloat() / art.width, h.toFloat() / art.height)
@@ -295,8 +337,12 @@ object Pics {
 				canvas.drawPath(path, paint)
 			}
 		}
+		if (layer >= 0) canvas.restoreToCount(layer)
 		return bitmap
 	}
+
+	/** a background in [color] at the user's widget opacity, for widgets that draw their own surface */
+	fun tinted(color: Color, palette: Palette): Color = color.copy(alpha = color.alpha * palette.widgetAlpha)
 
 	/** filled shape (the cookie of a 1×1 action, a round button) */
 	fun shape(context: Context, shape: WShape, size: Dp, color: Color): Bitmap {
@@ -322,7 +368,11 @@ object Pics {
 			canvas.drawArc(box, 0f, 360f, false, paint)
 			paint.color = color.toArgb()
 			val sweep = 360f * value.coerceIn(0f, 1f)
-			if (sweep > 0f) canvas.drawArc(box, -90f, sweep, false, paint)
+			// round caps add half a stroke at each end: below that the arc would be a blob
+			val capDeg = Math.toDegrees((s / (box.width() / 2)).toDouble()).toFloat()
+			if (sweep >= capDeg) canvas.drawArc(box, -90f, sweep - capDeg, false, paint.apply { strokeCap = Paint.Cap.ROUND })
+			else if (sweep > 0f) canvas.drawArc(box, -90f, sweep, false, paint.apply { strokeCap = Paint.Cap.BUTT })
+			paint.strokeCap = Paint.Cap.ROUND
 		}
 		return bitmap
 	}
