@@ -76,14 +76,19 @@ interface Shell {
 	fun keepOn(on: Boolean)
 }
 
+/** The tabs (docs/mockups/health-tabs.html): training's areas, the watch as one tab of its own. */
 enum class TabId(val label: String, val icon: String) {
-	Today("Today", "heart_pulse"),
-	Train("Train", "dumbbell"),
-	Sleep("Sleep", "sleep"),
-	Body("Body", "chart_line"),
-	Insights("Insights", "lightbulb_outline"),
-	Watch("Watch", "watch"),
+	Plan("Plan", "calendar_today"),
+	Food("Food", "silverware_fork_knife"),
+	Progress("Progress", "chart_line"),
+	Album("Album", "cards_outline"),
+	Watch("Watch", "watch");
+
+	val training get() = this != Watch
 }
+
+/** The Watch tab's own tabs: what it measured and the watch itself. */
+enum class WatchTab(val label: String) { Today("Today"), Sleep("Sleep"), Body("Body"), Insights("Insights"), Device("Device") }
 
 sealed interface Page {
 	data object Water : Page
@@ -132,7 +137,8 @@ sealed interface Sheet {
 }
 
 class Nav {
-	var tab by mutableStateOf(TabId.Today)
+	var tab by mutableStateOf(TabId.Plan)
+	var watch by mutableStateOf(WatchTab.Today)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
 	val train = TrainNav()
@@ -149,6 +155,11 @@ class Nav {
 		this.tab = tab
 		pages.clear()
 		sheet = null
+	}
+
+	fun go(watch: WatchTab) {
+		this.watch = watch
+		go(TabId.Watch)
 	}
 
 	fun headache(entry: Headache? = null) {
@@ -214,19 +225,21 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	Topics(app)
 	BackHandler(nav.sheet != null) { nav.sheet = null }
 	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Today) { nav.go(TabId.Today) }
+	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Plan) { nav.go(TabId.Plan) }
 	val page = nav.pages.lastOrNull()
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize()) {
 			Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
 				when (page) {
 					null -> when (nav.tab) {
-						TabId.Today -> TodayScreen(app, nav)
-						TabId.Train -> TrainScreen(app, shell, nav)
-						TabId.Sleep -> SleepScreen(app)
-						TabId.Body -> BodyScreen(app)
-						TabId.Insights -> InsightsScreen(app, nav)
-						TabId.Watch -> WatchScreen(app, shell, nav)
+						TabId.Watch -> when (nav.watch) {
+							WatchTab.Today -> TodayScreen(app, nav)
+							WatchTab.Sleep -> SleepScreen(app, nav)
+							WatchTab.Body -> BodyScreen(app, nav)
+							WatchTab.Insights -> InsightsScreen(app, nav)
+							WatchTab.Device -> WatchScreen(app, shell, nav)
+						}
+						else -> TrainScreen(app, shell, nav)
 					}
 					Page.Water -> WaterPage(app, nav)
 					Page.Setup -> SetupPage(app, shell, nav)
@@ -259,7 +272,11 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null || nav.tab == TabId.Train && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(nav.tab) { nav.go(it) }
+			val address by app.prefs.address.flow.collectAsState()
+			val cards = remember(repo.version.collectAsState().value) { repo.train.hasProfile() && repo.train.trainer().profile.features.cards }
+			// no Watch tab without a watch (it is chosen in Train settings then); Album only with the cards
+			val tabs = TabId.entries.filter { (it != TabId.Watch || address.isNotEmpty() || nav.tab == TabId.Watch) && (it != TabId.Album || cards) }
+			if (page == null || nav.tab.training && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(tabs, nav.tab) { nav.go(it) }
 		}
 		Sheets(app, nav)
 	}
@@ -267,10 +284,10 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 
 /** `.nav` */
 @Composable
-private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
+private fun NavBar(tabs: List<TabId>, selected: TabId, onSelect: (TabId) -> Unit) {
 	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
 		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
+			for (tab in tabs) {
 				val on = tab == selected
 				Column(
 					Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },

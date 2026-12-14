@@ -559,3 +559,15 @@ anything more (own screen, a real button).
 Needs: shell reload (TrainCoach, views, `core/plugins.json`,
 `Surfaces.qml`, music settings), phone daemon restart (`features/train.py`,
 `protocol.json`), the Health APK.
+
+## Tabs (2026-12-14, docs/mockups/health-tabs.html)
+
+Die Uhr ist ein Bereich unter anderen, nicht mehr der Kern: unten Plan ·
+Food · Progress · Album (nur mit Sammelkarten) · Watch. Watch hat eigene
+Tabs Today · Sleep · Body · Insights · Device (der frühere Watch-Bildschirm).
+Watch-Today zeigt nur, was von der Uhr kommt (Schritte, Schlaf, Puls,
+Stress, Sauerstoff). Wasser, Glas, Kopfschmerz und fallender Luftdruck
+stehen oben auf Plan; die Pausen (Augen, Bewegen) auf „Water & breaks“.
+Ohne gewählte Uhr gibt es keinen Watch-Tab; die Uhr wird dann in den
+Train-Einstellungen gewählt. Widgets: Schlaf → Watch › Sleep, Heute →
+Watch › Today, Wasser und Kopfschmerz → Plan.

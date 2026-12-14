@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.pshell.health.App
@@ -40,62 +42,74 @@ fun TodayScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	val watch by Link.flow.collectAsState()
-	val live by repo.live.collectAsState()
 	Screen {
-		Head("Today") { IconBtn("refresh") { repo.refreshSoon(); Link.fetchNow() } }
+		WatchHead(nav) { IconBtn("refresh") { repo.refreshSoon(); Link.fetchNow() } }
 		val today = remember(version) { repo.today() }
 		val day = remember(version) { repo.day(today) }
 		val night = remember(version) { repo.night(today) }
 		val steps = if (watch.link == "ready" && watch.steps != null) watch.steps!! else day?.steps ?: 0
-		val water = remember(version, live) { repo.waterToday() }
-		val goal = remember(version, live) { repo.goal() }
 		Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			RingTile(Modifier.weight(1f), steps / STEPS_GOAL.toFloat(), Theme.colors.primary, Format.count(steps), "of ${Format.count(STEPS_GOAL)} steps") { nav.go(TabId.Body) }
+			RingTile(Modifier.weight(1f), steps / STEPS_GOAL.toFloat(), Theme.colors.primary, Format.count(steps), "of ${Format.count(STEPS_GOAL)} steps") { nav.go(WatchTab.Body) }
 			RingTile(Modifier.weight(1f), (night?.total ?: 0) / 480f, sleepRing, night?.let { Format.hm(it.total) } ?: "–",
-				night?.let { if (it.score > 0) "Sleep · ${it.score}" else "Sleep" } ?: "Sleep") { nav.go(TabId.Sleep) }
-			RingTile(Modifier.weight(1f), water / goal.toFloat(), Theme.colors.blue, Format.litres(water), "of ${Format.litres(goal)}") { nav.push(Page.Water) }
-		}
-		Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Button("Glass", "cup_water", Modifier.weight(1f)) { repo.glass() }
-			Button("Headache", "head_flash_outline", Modifier.weight(1f), kind = "pink") { nav.headache() }
-		}
-		Row(
-			Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.green.copy(alpha = 0.14f))
-				.clickable { nav.go(TabId.Train); nav.push(Page.AddFood()) }.padding(horizontal = 14.dp, vertical = 10.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Glyph("silverware_fork_knife", 20f, Theme.colors.green)
-			Text("Ate something", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
-			val kcal = remember(version) { repo.train.trainer().totals()["kcal"] }
-			if (kcal != null) Text("${kcalText(kcal)} kcal", color = Theme.colors.muted, style = Theme.text(12.5f))
-		}
-		val pc = live.values.maxByOrNull { it.at }
-		val change = pc?.change3h
-		if (change != null && change <= -3) {
-			Row(
-				Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.blue.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 12.dp),
-				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-			) {
-				Glyph("weather_cloudy_arrow_right", 22f, Theme.colors.blue)
-				Column {
-					Text("Pressure falling", color = Theme.colors.fg, style = Theme.text(14f, 700))
-					Text("${Format.signed(change)} hPa in 3 h", color = Theme.colors.fg, style = Theme.text(13f))
-				}
-			}
+				night?.let { if (it.score > 0) "Sleep · ${it.score}" else "Sleep" } ?: "Sleep") { nav.go(WatchTab.Sleep) }
 		}
 		val heart = day?.let { if (it.last > 0) it.last else it.resting }
 		Facts(
 			(heart?.takeIf { it > 0 }?.toString() ?: "–") to "Heart now",
 			(day?.stressNow?.takeIf { it > 0 }?.toString() ?: "–") to "Stress",
-			remember(version, live) { repo.screenToday() }.let { if (it > 0) Format.duration(it) else "–" } to "Screen",
+			(day?.oxygenNow?.takeIf { it > 0 }?.let { "$it %" } ?: "–") to "Oxygen",
 		)
-		if (pc != null) Panel(tight = true) {
-			if (pc.eyesEvery > 0) Line("eye_outline", "Eye rest", (pc.eyesEvery - pc.eyesSince).let { if (it > 60) "in ${it / 60} min" else "now" }) { SmallChip("Now") { repo.eyeRest() } }
-			if (pc.moveEvery > 0) Line("walk", "Move", "${pc.moveSince / 60} min sitting") { SmallChip("Took") { repo.took() } }
-			Line("coffee_outline", "Breaks today", "${pc.taken} taken")
-		} else {
-			val taken = remember(version) { repo.breaksToday() }
-			if (taken > 0) Panel(tight = true) { Line("coffee_outline", "Breaks today", "$taken taken") }
+	}
+}
+
+/** Above the plan: water, a glass, a headache and a falling pressure (what was on the old Today and is not the watch's). */
+@Composable
+fun DayBar(app: App, nav: Nav) {
+	val repo = app.repo
+	val version by repo.version.collectAsState()
+	val live by repo.live.collectAsState()
+	val water = remember(version, live) { repo.waterToday() }
+	val goal = remember(version, live) { repo.goal() }
+	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().height(50.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+		Row(
+			Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Water) }.padding(horizontal = 10.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+		) {
+			RingArc(water / goal.toFloat(), Theme.colors.blue, Modifier.size(32.dp), 5f)
+			Column {
+				Text(Format.litres(water), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 1)
+				Text("of ${Format.litres(goal)}", color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1)
+			}
+		}
+		Button("Glass", "cup_water", kind = "tonal", height = 50) { repo.glass() }
+		Button("Headache", "head_flash_outline", kind = "pink", height = 50) { nav.headache() }
+	}
+	val change = live.values.maxByOrNull { it.at }?.change3h
+	if (change != null && change <= -3) {
+		Row(
+			Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.blue.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 12.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Glyph("weather_cloudy_arrow_right", 22f, Theme.colors.blue)
+			Column {
+				Text("Pressure falling", color = Theme.colors.fg, style = Theme.text(14f, 700))
+				Text("${Format.signed(change)} hPa in 3 h", color = Theme.colors.fg, style = Theme.text(13f))
+			}
+		}
+	}
+}
+
+/** The Watch tab's head: "Watch", [trailing], and its tabs under it. */
+@Composable
+fun WatchHead(nav: Nav, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+	Head("Watch", trailing = trailing)
+	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.CircleShape).background(Theme.colors.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+		for (t in WatchTab.entries) {
+			val on = t == nav.watch
+			Box(
+				Modifier.weight(1f).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) Theme.colors.primarySoft else Color.Transparent).clickable { nav.go(t) }.padding(vertical = 8.dp),
+				contentAlignment = Alignment.Center,
+			) { Text(t.label, color = if (on) Theme.colors.primary else Theme.colors.muted, style = Theme.text(12.5f, if (on) 700 else 400), maxLines = 1) }
 		}
 	}
 }
@@ -206,6 +220,15 @@ fun WaterPage(app: App, nav: Nav) {
 				if (pc != null) Button("Refill", kind = "tonal", height = 40) { repo.refill() }
 				Button("Undo", kind = "tonal", height = 40) { repo.undoGlass() }
 			}
+		}
+		// the breaks now (what the old Today showed)
+		if (pc != null) Panel(tight = true) {
+			if (pc.eyesEvery > 0) Line("eye_outline", "Eye rest", (pc.eyesEvery - pc.eyesSince).let { if (it > 60) "in ${it / 60} min" else "now" }) { SmallChip("Now") { repo.eyeRest() } }
+			if (pc.moveEvery > 0) Line("walk", "Move", "${pc.moveSince / 60} min sitting") { SmallChip("Took") { repo.took() } }
+			Line("coffee_outline", "Breaks today", "${pc.taken} taken")
+		} else {
+			val taken = remember(version) { repo.breaksToday() }
+			if (taken > 0) Panel(tight = true) { Line("coffee_outline", "Breaks today", "$taken taken") }
 		}
 		if (pc != null) {
 			val plugins = pcs.firstOrNull { it.id == pc.pc }?.plugins.orEmpty()

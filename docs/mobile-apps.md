@@ -225,6 +225,7 @@ Endpunkte, melden Änderungen aber genauso.
 | 14 | Spiele | Bibliothek wie am PC, Start über Sunshine/Moonlight, Gratis-Spiele, Wunschliste | Spielstatistik, Gratis-Spiele, Angebote |
 | 15 | Wörterbuch & Übersetzung | Wörterbuch und Übersetzer wie am PC | Suchleiste Wörterbuch, Suchleiste Übersetzung |
 | 16 | KI-Chat | lokale Modelle aller PCs, Modelle installieren | Schnellfrage |
+| 17 | Mind | Stimmung, Tagebuch, Zusammenhänge, Ende-zu-Ende-verschlüsselt | neutraler Check-in (ohne Inhalt) |
 
 ### 0. pcore (Basis-App)
 
@@ -1036,6 +1037,46 @@ Gebaut 2026-12-09 als `:apps:chat` (`dev.pshell.chat`, „AI Chat“, docs/chat-
   Standard und gesyncte Chats erreichbar), Stream-Recaps (`streams`-Daemon)
   folgen dem Standard noch nicht, Bilder werden nicht gesynct (wie bisher am
   PC), Rahmen des Mail-Assistenten bleibt beim schnellsten lokalen Modell.
+
+### 17. Mind (Stimmung und Tagebuch)
+
+Eigene App statt Tab in Health, weil sie andere Datenschutz-Regeln braucht
+als alles andere. Nur auf dem Handy, kein PC-Teil (keine Shell-Ansicht,
+kein Launcher-Eintrag).
+
+- **Ende-zu-Ende-verschlüsselt** wie `vault`: eigene Sync-Sammlung `mind`,
+  `data` nur Chiffretext, Schlüssel im Android Keystore, verpackt nur für
+  die Handys des Nutzers. pcore, NAS-Backups und der Admin-Lesezugriff der
+  Nutzerverwaltung sehen nur Chiffretext. Wiederherstellungsschlüssel
+  (12 Wörter) in den Einstellungen.
+- **App-Sperre** mit Fingerabdruck oder PIN, sperrt nach 30 s im
+  Hintergrund wieder; `FLAG_SECURE` (keine Screenshots, leere Vorschau in
+  den letzten Apps); Erinnerungen ohne Inhalt („Time to check in“); das
+  Widget zeigt nichts außer dem Check-in-Knopf.
+- **Keine Cloud-KI**, keine Analyse außerhalb des Handys; Sprachnotizen
+  werden auf dem Handy in Text umgewandelt.
+- **Check-in**: Stimmung (5 Stufen), Energie, Angst, Stress, Gefühle,
+  was eine Rolle gespielt hat (Tags, eigene möglich), Notiz; morgens und
+  abends erinnert, ohne Serien.
+- **Journal**: Tagebuch mit wechselnder Einstiegsfrage, Dankbarkeit (drei
+  Dinge), Gedanken-Protokoll (Situation, Gedanke, Gefühl mit Stärke, dafür/
+  dagegen, ausgewogener Gedanke, Gefühl danach), Sprachnotiz.
+- **Insights**: Jahr in Pixeln, Tag mit allem, was die anderen Apps an dem
+  Tag wussten; Muster über 30/90 Tage/Jahr aus Uhr (Schlaf, HRV, Stress,
+  Schritte), Health (Kopfschmerzen, Bildschirmzeit, Training, Essen),
+  Kalender (Termine pro Tag) und eigenen Tags.
+- **Nur lesen**: Mind liest diese Quellen (je Quelle abschaltbar), nichts
+  geht zurück; „Mood to Health“ ist aus, bis man es einschaltet.
+- **Export** (nur auf Wunsch, in Downloads) und **Alles löschen** (auf allen
+  Geräten, mit Fingerabdruck).
+- Später vielleicht: Notfallplan und Übungen, Therapie-Notizen (bewusst
+  nicht in Runde 1).
+
+Entwurf: `docs/mockups/mind-app.html` (freigegeben 2026-12-12).
+
+Gebaut 2026-12-12 als `:apps:mind` (`dev.pshell.mind`, docs/mind-app.md): 15 Wörter als
+Wiederherstellungsschlüssel, Admin-Lesezugriff auf `mind` gesperrt (`access.PRIVATE_COLS`),
+Sprachnotizen nur mit On-Device-Erkennung.
 
 ### Nicht geplant
 

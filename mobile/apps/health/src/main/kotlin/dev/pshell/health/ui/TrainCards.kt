@@ -599,8 +599,7 @@ fun RevealPage(app: App, nav: Nav, ids: List<String>) {
 					if (!last) index++
 					else {
 						train.apply(train.trainer().seen(ids))
-						nav.go(TabId.Train)
-						nav.train.tab = TrainTab.Album
+						nav.go(TabId.Album)
 						card.group?.let { nav.train.albumGroup = it.key } ?: run { if (card.kind == CardKind.ACHIEVEMENT) nav.train.albumGroup = ACHIEVEMENTS }
 					}
 				}, Modifier.weight(1f), height = 52.dp, padding = 8.dp)

@@ -57,6 +57,7 @@ AREAS = {
     "identities": (USER, "sync"),
     "vault": (USER, "/api/vault"),
     "chats": (USER, "sync"),
+    "mind": (USER, "sync"),            # sealed on the phone (Mind app); not even the admin reads its records
     "words": (USER, "sync"),
     "rhymes": (USER, "sync"),
     "music": (USER, "sync"),
@@ -286,11 +287,16 @@ def _browse(app, user, query):
     return {"browse": rows}
 
 
+PRIVATE_COLS = ("mind",)     # end-to-end encrypted and private beyond that: not in an admin read at all
+
+
 def _sync(app, user, query):
     col = query.get("col")
     if not col:
-        return {"collections": app["sync"].collections(user)}
+        return {"collections": [c for c in app["sync"].collections(user) if c.get("col") not in PRIVATE_COLS]}
     from .sync import collection
+    if col in PRIVATE_COLS:
+        raise Refused(403, "Private to its member", "forbidden")
     return app["sync"].pull(user, collection(col), "user", query.get("since", 0))
 
 

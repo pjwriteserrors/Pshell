@@ -86,7 +86,7 @@ fun WatchScreen(app: App, shell: Shell, nav: Nav) {
 	val ready = state.link == "ready"
 	Box(Modifier.fillMaxSize()) {
 		Screen {
-			Head("Watch") { IconBtn("cog_outline") { nav.push(Page.Setup) } }
+			WatchHead(nav) { IconBtn("cog_outline") { nav.push(Page.Setup) } }
 			if (address.isEmpty()) {
 				Empty("watch", "No watch chosen") { Button("Choose the watch", "bluetooth_connect") { nav.push(Page.Setup) } }
 				return@Screen

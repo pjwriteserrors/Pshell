@@ -46,12 +46,8 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
-enum class TrainTab(val label: String) { Plan("Plan"), Food("Food"), Progress("Progress"), Album("Album") }
-
-/** What the Train tab keeps while the app runs: the area, today's chosen variants, the running session, the dish being built. */
+/** What training keeps while the app runs: today's chosen variants, the running session, the dish being built. */
 class TrainNav {
-	var tab by mutableStateOf(TrainTab.Plan)
-
 	/** ladder key → the variant picked for today (Levels) */
 	val swaps = mutableStateMapOf<String, String>()
 	var swapsDay by mutableStateOf("")
@@ -78,7 +74,7 @@ class TrainNav {
 	}
 }
 
-/** Train: Plan · Food · Progress, profile and settings in the head; a first start asks for the profile. */
+/** Plan · Food · Progress · Album (each a tab), profile and settings in the head; a first start asks for the profile. */
 @Composable
 fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
@@ -89,7 +85,7 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 		return
 	}
 	val cards = trainer.profile.features.cards
-	if (!cards && nav.train.tab == TrainTab.Album) nav.train.tab = TrainTab.Plan
+	if (!cards && nav.tab == TabId.Album) nav.tab = TabId.Plan
 	// cards earned by a workout just finished open by themselves
 	val pending = if (cards) trainer.album.pending else emptyList()
 	LaunchedEffect(pending.map { it.id }) {
@@ -99,31 +95,25 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 		nav.push(CardsPage.Reveal(pending.map { it.id }))
 	}
 	Screen {
-		TrainHead(nav, cards)
-		when (nav.train.tab) {
-			TrainTab.Plan -> PlanTab(app, nav, trainer)
-			TrainTab.Food -> FoodTab(app, shell, nav, trainer)
-			TrainTab.Progress -> ProgressTab(app, nav, trainer)
-			TrainTab.Album -> AlbumTab(app, nav, trainer)
+		TrainHead(nav)
+		when (nav.tab) {
+			TabId.Food -> FoodTab(app, shell, nav, trainer)
+			TabId.Progress -> ProgressTab(app, nav, trainer)
+			TabId.Album -> AlbumTab(app, nav, trainer)
+			else -> {
+				DayBar(app, nav)
+				PlanTab(app, nav, trainer)
+			}
 		}
 	}
 }
 
 @Composable
-private fun TrainHead(nav: Nav, cards: Boolean) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Text("Train", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.4).sp))
+private fun TrainHead(nav: Nav) {
+	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		Text(nav.tab.label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.4).sp))
 		SmallIcon("account_outline") { nav.push(Page.Profile) }
 		SmallIcon("cog_outline") { nav.push(Page.TrainSettings) }
-	}
-	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(CircleShape).background(Theme.colors.surface).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		for (t in TrainTab.entries.filter { cards || it != TrainTab.Album }) {
-			val on = t == nav.train.tab
-			Box(
-				Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Color.Transparent).clickable { nav.train.tab = t }.padding(vertical = 8.dp),
-				contentAlignment = Alignment.Center,
-			) { Text(t.label, color = if (on) Theme.colors.primary else Theme.colors.muted, style = Theme.text(13f, if (on) 700 else 400)) }
-		}
 	}
 }
 

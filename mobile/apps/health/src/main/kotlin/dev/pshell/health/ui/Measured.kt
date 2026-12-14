@@ -39,13 +39,13 @@ import java.time.Instant
 
 /** mockup screen 3: last night with its stages, 14 nights with the headache days */
 @Composable
-fun SleepScreen(app: App) {
+fun SleepScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	val nights = remember(version) { repo.nights() }
 	val hurt = remember(version) { repo.headaches().map { it.date }.toSet() }
 	Screen {
-		Head("Sleep")
+		WatchHead(nav)
 		val night = nights.lastOrNull()
 		if (night == null) {
 			Empty("sleep", "No night from the watch yet")
@@ -130,13 +130,13 @@ private fun Hypnogram(night: Night) {
 
 /** mockup screen 4: heart, stress, SpO2, HRV, skin, steps and PAI; a day, a week or a month */
 @Composable
-fun BodyScreen(app: App) {
+fun BodyScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	var span by remember { mutableStateOf(1) }
 	val days = remember(version) { repo.days().associateBy { it.date } }
 	Screen {
-		Head("Body")
+		WatchHead(nav)
 		ChipRow {
 			Pill("Day", on = span == 1) { span = 1 }
 			Pill("Week", on = span == 7) { span = 7 }
@@ -221,7 +221,7 @@ fun InsightsScreen(app: App, nav: Nav) {
 	var period by remember { mutableStateOf(90) }
 	val result = remember(version, period) { Insights.compute(repo.facts(), repo.today(), period) }
 	Screen {
-		Head("Insights") { dev.pshell.lib.ui.IconBtn("head_flash_outline") { nav.push(Page.Headaches) } }
+		WatchHead(nav) { dev.pshell.lib.ui.IconBtn("head_flash_outline") { nav.push(Page.Headaches) } }
 		ChipRow {
 			Pill("30 days", on = period == 30) { period = 30 }
 			Pill("90 days", on = period == 90) { period = 90 }

@@ -51,6 +51,10 @@ include(":apps:music")
 // drafts, notify levels and customers through sync (`mail`, `customers`), the mail
 // assistant, identities from the vault (docs/messages-app.md, docs/mockups/messages-app.html)
 include(":apps:messages")
+// Mind: mood check-ins, journal, gratitude, thought records, voice notes, the year in
+// pixels and patterns from the watch, Health and the calendar; end-to-end encrypted
+// (sync collection `mind` holds only ciphertext), app lock (docs/mind-app.md)
+include(":apps:mind")
 include(":apps:nas")
 include(":apps:remote")
 include(":apps:rhymes")

@@ -217,7 +217,7 @@ fun FuelTodayPage(app: App, nav: Nav) {
 			}
 		}
 		if (!day.rest) Panel(tight = true) {
-			Line("dumbbell", "Today's workout", "${day.name} · about ${day.minutes} min · eat 1–4 h before", onClick = { nav.train.tab = TrainTab.Plan; nav.pop() }) {
+			Line("dumbbell", "Today's workout", "${day.name} · about ${day.minutes} min · eat 1–4 h before", onClick = { nav.tab = TabId.Plan; nav.pop() }) {
 				Glyph("chevron_right", 19f, Theme.colors.muted)
 			}
 		}
