@@ -3,6 +3,10 @@ package dev.pshell.games.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +34,13 @@ import dev.pshell.games.data.Format
 import dev.pshell.games.data.FreeGame
 import dev.pshell.games.data.Share
 import dev.pshell.games.data.Wish
+import dev.pshell.lib.ui.BigNumber
 import dev.pshell.lib.ui.Btn
+import dev.pshell.lib.ui.Hero
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
@@ -49,18 +56,38 @@ fun FreeScreen(app: App, shell: Shell) {
 	var telling by remember { mutableStateOf(repo.prefs.getBoolean("tell-free", true)) }
 	val now = System.currentTimeMillis() / 1000
 	Body({ repo.refreshDeals() }) {
-		Head("Free") {
+		BigHead("Free") {
 			IconBtn(if (telling) "bell_outline" else "bell_off_outline") {
 				telling = !telling
 				repo.prefs.edit().putBoolean("tell-free", telling).apply()
 			}
 		}
-		Label("Free now")
 		if (free.isEmpty()) Quiet("Nothing free right now")
-		else Card(tight = true) { for (game in free) FreeRow(app, game, now) { shell.open(game.url) } }
+		else {
+			FreeHero(app, free.first(), now) { shell.open(free.first().url) }
+			if (free.size > 1) Card(tight = true) { for (game in free.drop(1)) FreeRow(app, game, now) { shell.open(game.url) } }
+		}
 		if (soon.isNotEmpty()) {
 			Label("Next week")
 			Card(tight = true) { for (game in soon) FreeRow(app, game, now, null) }
+		}
+	}
+}
+
+/** the first free game, big: its picture, a countdown, Get */
+@Composable
+private fun FreeHero(app: App, game: FreeGame, now: Long, onGet: () -> Unit) {
+	Box(Modifier.padding(bottom = 12.dp).fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(30.dp)).clickable(onClick = onGet)) {
+		Picture(app, game.image, game.title, Modifier.fillMaxSize(), radius = 0.dp)
+		Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color(0xD9000000))))
+		val left = if (game.until > 0) Format.left(game.until, now) else ""
+		if (left.isNotEmpty()) KitPill("$left left", Tone.Ok, "timer_outline", Modifier.align(Alignment.TopStart).padding(14.dp))
+		Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+			Column(Modifier.weight(1f)) {
+				StoreTag(game.store)
+				Text(game.title, Modifier.padding(top = 6.dp), color = androidx.compose.ui.graphics.Color.White, style = Theme.text(22f, 750, (-0.5).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+			}
+			Btn("Get", onGet, height = 42.dp, size = 14f, padding = 18.dp)
 		}
 	}
 }
@@ -106,8 +133,20 @@ fun WishlistScreen(app: App, shell: Shell) {
 	val sale = wishes.filter { it.onSale || it.atTarget }.sortedByDescending { it.discount }
 	val watching = wishes.filter { it !in sale }
 	Body({ repo.refreshDeals() }) {
-		Head("Wishlist") { IconBtn("plus") { adding = true } }
+		BigHead("Wishlist") { IconBtn("plus") { adding = true } }
 		if (wishes.isEmpty()) Quiet("Nothing wished for")
+		sale.firstOrNull()?.takeIf { it.onSale }?.let { best ->
+			Hero(Modifier.padding(bottom = 12.dp), accent = Theme.colors.green, onClick = { open = best }) {
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+					Picture(app, best.image.ifEmpty { steamHeader(best) }, best.title, Modifier.size(96.dp, 64.dp), radius = 16.dp)
+					Column(Modifier.weight(1f)) {
+						BigNumber("−${best.discount} %", size = 32f, color = Theme.colors.green)
+						Text(best.title, color = Theme.colors.fg, style = Theme.text(14.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+						Text(listOfNotNull(best.text.ifEmpty { null }, if (best.atTarget) "target reached" else null).joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+					}
+				}
+			}
+		}
 		if (sale.isNotEmpty()) {
 			Label("On sale")
 			Card(tight = true) { for (wish in sale) WishRow(app, wish) { open = wish } }

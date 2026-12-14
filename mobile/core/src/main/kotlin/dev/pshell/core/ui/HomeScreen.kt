@@ -1,5 +1,8 @@
 package dev.pshell.core.ui
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.sp
+
 import dev.pshell.lib.ui.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,7 +69,7 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 				Text(name.take(1).uppercase(), color = Theme.colors.onPrimary, style = Theme.text(16f, 700))
 			}
 			Column(Modifier.weight(1f)) {
-				Text(name, color = Theme.colors.fg, style = Theme.text(17f, 700))
+				Text(name, color = Theme.colors.fg, style = Theme.text(22f, 750, (-0.5).sp))
 				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 					Dot(if (live) DotState.On else DotState.Warn)
 					val where = when (Addresses.where(base, vpn)) {
@@ -110,7 +113,7 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 
 		val shown = apps.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
 		if (shown.isNotEmpty()) {
-			Label("Apps")
+			dev.pshell.lib.ui.Section("Apps")
 			Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 				shown.chunked(4).forEach { row ->
 					Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -127,15 +130,23 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 @Composable
 private fun PcCard(app: App, shell: Shell, pc: Pc, view: LinkView?, modifier: Modifier) {
 	val awake = pc.online || view?.linked == true
-	Column(modifier.clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 13.dp)) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Glyph(Format.kindIcon(pc.kind), 18f, Theme.colors.muted)
-			Text(pc.name, color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+	// the state reads before the text: green wash when open, amber when locked, flat asleep
+	val tone = when {
+		awake && view?.locked == true -> Theme.colors.amber
+		awake -> Theme.colors.green
+		pc.waking -> Theme.colors.amber
+		else -> null
+	}
+	val background = if (tone != null) Brush.linearGradient(listOf(tone.copy(alpha = 0.22f).compositeOver(Theme.colors.surface), Theme.colors.surface), Offset.Zero, Offset(500f, 700f))
+	else Brush.linearGradient(listOf(Theme.colors.surface, Theme.colors.surface))
+	Column(modifier.clip(RoundedCornerShape(26.dp)).background(background).padding(horizontal = 16.dp, vertical = 15.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background((tone ?: Theme.colors.faint).copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+				Glyph(Format.kindIcon(pc.kind), 21f, tone ?: Theme.colors.muted)
+			}
+			Text(pc.name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
-		Row(Modifier.padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			Dot(pcDot(pc, view))
-			Text(pcState(pc, view), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
-		}
+		Text(pcState(pc, view), Modifier.padding(top = 10.dp, bottom = 12.dp), color = tone ?: Theme.colors.muted, style = Theme.text(12.5f, 600), maxLines = 1)
 		Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			if (awake) {
 				Act("content_paste", view?.clipboard == true) { app.links.forPc(pc)?.let { app.links.clipboard(it, shell.clipboardText()) } }
@@ -166,7 +177,7 @@ fun pcState(pc: Pc, view: LinkView? = null) = when {
 @Composable
 private fun Act(icon: String, enabled: Boolean, onClick: () -> Unit) {
 	Box(
-		Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2).clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else 0.4f),
+		Modifier.size(36.dp).clip(RoundedCornerShape(13.dp)).background(Theme.colors.surface3).clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else 0.4f),
 		contentAlignment = Alignment.Center,
 	) { Glyph(icon, 17f) }
 }
@@ -175,7 +186,7 @@ private fun Act(icon: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AppTile(item: LauncherApp, modifier: Modifier, onClick: () -> Unit) {
 	Column(modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-		Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface2)) {
+		Box(Modifier.size(60.dp).clip(RoundedCornerShape(21.dp)).background(Theme.colors.surface2)) {
 			Image(item.icon.asImageBitmap(), item.label, Modifier.size(58.dp), contentScale = ContentScale.Crop)
 		}
 		Text(item.label, color = Theme.colors.fg, style = Theme.text(11.5f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

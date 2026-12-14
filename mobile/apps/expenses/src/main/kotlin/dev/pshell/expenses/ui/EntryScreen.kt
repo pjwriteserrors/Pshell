@@ -381,7 +381,7 @@ fun NewScreen(app: App, nav: Nav, page: Page.New) {
 				}
 			}, height = 38.dp, enabled = form.ok && g != null && !busy)
 		}
-		if (page.mail != null) MailCard(page.mail.from.ifEmpty { draft?.sender.orEmpty() }, page.mail.subject, draft?.summary().orEmpty())
+		if (page.mail != null) MailCard(page.mail.from.ifEmpty { draft?.sender.orEmpty() }, page.mail.subject, draft?.summary().orEmpty(), page.mail.body, draft)
 		FormFields(form, g, overview, full = more)
 		if (!more) Opt(Modifier.padding(bottom = 4.dp)) { Pill("Term, notice, note", icon = "plus") { more = true } }
 		Label("Group")
@@ -409,7 +409,7 @@ fun NewScreen(app: App, nav: Nav, page: Page.New) {
 
 /** `.mail`: where the entry came from */
 @Composable
-private fun MailCard(from: String, subject: String, summary: String) {
+private fun MailCard(from: String, subject: String, summary: String, body: String = "", draft: dev.pshell.expenses.data.MailDraft? = null) {
 	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2).padding(horizontal = 14.dp, vertical = 12.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			Glyph("email_outline", 14f, Theme.colors.muted)
@@ -417,5 +417,17 @@ private fun MailCard(from: String, subject: String, summary: String) {
 		}
 		if (subject.isNotBlank()) Text(subject, Modifier.padding(vertical = 2.dp), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 2)
 		if (summary.isNotBlank()) Text(summary, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+		// what was found, marked in the mail's own words: a wrong amount shows before saving
+		val excerpt = remember(body, draft) { dev.pshell.expenses.data.MailMarks.excerpt(body, draft) }
+		if (excerpt != null) {
+			val mark = Theme.colors.primary
+			Text(
+				androidx.compose.ui.text.buildAnnotatedString {
+					append(excerpt.text)
+					for (range in excerpt.marks) addStyle(androidx.compose.ui.text.SpanStyle(background = mark.copy(alpha = 0.28f), color = Theme.colors.fg, fontWeight = androidx.compose.ui.text.font.FontWeight(700)), range.first, range.last + 1)
+				},
+				Modifier.padding(top = 8.dp), color = Theme.colors.muted, style = Theme.text(12.5f).copy(lineHeight = 18.sp), maxLines = 6,
+			)
+		}
 	}
 }

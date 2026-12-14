@@ -74,6 +74,17 @@ import dev.pshell.calendar.ui.Look
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.ui.Icons
 import dev.pshell.lib.ui.Palette
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.widget.Pics
+import dev.pshell.lib.widget.WColors
+import dev.pshell.lib.widget.WGlyph
+import dev.pshell.lib.widget.WLabel
+import dev.pshell.lib.widget.WLook
+import dev.pshell.lib.widget.WNumber
+import dev.pshell.lib.widget.WShape
+import dev.pshell.lib.widget.WSize
+import dev.pshell.lib.widget.WSurface
+import dev.pshell.lib.widget.WText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -147,19 +158,26 @@ private fun provider(color: Color) = ColorProvider(color)
 private fun style(color: Color, size: Float, bold: Boolean = false, align: TextAlign = TextAlign.Start) =
 	TextStyle(color = provider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = align)
 
-/** `.w` */
+/** the redesign's widget surface (docs/mockups/redesign/calendar-widgets.html) */
 @Composable
-private fun Surface(palette: Palette, padding: Dp = 14.dp, modifier: GlanceModifier = GlanceModifier, content: @Composable () -> Unit) {
-	Box(modifier.fillMaxSize().background(provider(palette.widget)).cornerRadius(26.dp).padding(padding)) { content() }
+private fun Surface(palette: Palette, padding: Dp = 14.dp, modifier: GlanceModifier = GlanceModifier, look: WLook = WLook.Card, shape: WShape = WShape.Rounded, content: @Composable () -> Unit) {
+	Box(modifier.fillMaxSize()) {
+		WSurface(colors(palette), look, shape, padding = padding) { content() }
+	}
 }
+
+private fun colors(palette: Palette) = WColors(palette, AppAccent.Calendar)
+
+/** the size class of an exact-size widget */
+private val size: WSize @Composable get() = WSize.of(LocalSize.current)
 
 /** `.w .wt` */
 @Composable
 private fun Title(palette: Palette, icon: String, text: String) {
 	Row(verticalAlignment = Alignment.CenterVertically) {
-		Image(glyph(LocalContext.current, icon, 14.dp, palette.muted), null, GlanceModifier.size(14.dp))
+		Image(glyph(LocalContext.current, icon, 14.dp, colors(palette).accent), null, GlanceModifier.size(14.dp))
 		Spacer(GlanceModifier.width(6.dp))
-		Text(text, style = style(palette.muted, 12f), maxLines = 1)
+		Text(text, style = style(palette.muted, 12f, bold = true), maxLines = 1)
 	}
 }
 
@@ -190,7 +208,12 @@ class MonthWidget : GlanceAppWidget() {
 			val offset = currentState<Preferences>()[OFFSET] ?: 0
 			val month = YearMonth.now().plusMonths(offset.toLong())
 			if (!app.repo.hasMonth(month)) app.repo.ensureMonth(month)
-			Month(context, palette, month, app.repo)
+			when (size) {
+				WSize.S11, WSize.S12 -> DateTile(context, palette, app.repo, false)
+				WSize.S21, WSize.S31 -> DateTile(context, palette, app.repo, true)
+				WSize.S22, WSize.S32 -> MiniMonth(context, palette, YearMonth.now())
+				else -> Month(context, palette, month, app.repo)
+			}
 		}
 	}
 
@@ -224,6 +247,60 @@ class MonthWidget : GlanceAppWidget() {
 					}
 				}
 				for (week in layout) WeekRow(context, palette, month, week, today, cell, weekHeight, rows)
+			}
+		}
+	}
+
+	/** 1×1: the weekday and the day's number; 2×1: and the next entry */
+	@Composable
+	private fun DateTile(context: Context, palette: Palette, repo: dev.pshell.calendar.data.Repo, wide: Boolean) {
+		val c = colors(palette)
+		val today = LocalDate.now()
+		val open = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
+		val now = LocalDateTime.now()
+		val next = repo.eventsIn(today, today).filter { !it.allDay && it.end.isAfter(now) }.minByOrNull { it.start }
+		Box(GlanceModifier.fillMaxSize().clickable(open)) {
+			WSurface(c, WLook.Solid, if (wide) WShape.Rounded else WShape.Rounded, padding = 10.dp) {
+				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+					Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (wide) GlanceModifier.padding(start = 6.dp) else GlanceModifier.fillMaxWidth()) {
+						WText(Say.weekdayShort(today).uppercase(), c.onAccent, 11f, bold = true)
+						WNumber("${today.dayOfMonth}", 30f, c.onAccent)
+					}
+					if (wide) {
+						Spacer(GlanceModifier.width(12.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(next?.title ?: "Nothing left", c.onAccent, 13.5f, bold = true, maxLines = 2)
+							if (next != null) WText(Say.time(next.start), c.onAccent.copy(alpha = 0.7f), 12f)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/** 2×2: the month as numbers, today marked */
+	@Composable
+	private fun MiniMonth(context: Context, palette: Palette, month: YearMonth) {
+		val c = colors(palette)
+		val today = LocalDate.now()
+		val weeks = MonthGrid.weeks(month)
+		val open = actionStartActivity(Widgets.open(context, "month/$month") { putExtra(MainActivity.EXTRA_DAY, month.atDay(1).toString()) })
+		Box(GlanceModifier.fillMaxSize().clickable(open)) {
+			WSurface(c, WLook.Card, padding = 10.dp) {
+				WText(Say.monthYear(month).substringBefore(' '), c.accent, 12.5f, bold = true, modifier = GlanceModifier.padding(start = 4.dp, bottom = 2.dp))
+				for (week in weeks) Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+					for ((i, day) in week.withIndex()) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+						val isToday = day == today
+						if (isToday) Image(ImageProvider(Pics.shape(context, WShape.Round, 18.dp, c.accent)), null, GlanceModifier.size(18.dp))
+						Text(day.dayOfMonth.toString(), style = style(
+							when {
+								isToday -> c.onAccent
+								YearMonth.from(day) != month -> palette.faint
+								i == 6 -> palette.red
+								else -> palette.fg
+							}, 9.5f, bold = isToday, align = TextAlign.Center))
+					}
+				}
 			}
 		}
 	}
@@ -332,6 +409,37 @@ class TodayWidget : GlanceAppWidget() {
 			val now = LocalDateTime.now()
 			val events = MonthGrid.dayList(today, app.repo.eventsIn(today, today)).filter { it.allDay || !it.end.isBefore(now) || it.end == it.start && !it.start.isBefore(now.minusHours(1)) }
 			val fits = ((LocalSize.current.height.value - 28 - 20) / 33).toInt().coerceAtLeast(1)
+			val c = colors(palette)
+			val openToday = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
+			val timed = events.filter { !it.allDay }
+			val next = timed.firstOrNull()
+			when (size) {
+				WSize.S11 -> {
+					Box(GlanceModifier.fillMaxSize().clickable(openToday)) {
+						WSurface(c, WLook.Tone, WShape.Round, padding = 2.dp) {
+							Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+								WNumber("${events.size}", 26f, c.fg)
+								WText("left", c.muted, 10f)
+							}
+						}
+					}
+					return@provideContent
+				}
+				WSize.S21, WSize.S22, WSize.S12 -> {
+					Box(GlanceModifier.fillMaxSize().clickable(openToday)) {
+						WSurface(c, WLook.Ink, padding = 14.dp) {
+							val ink = c.content(WLook.Ink)
+							WLabel(if (next != null) Say.until(next.start, now) else "Today", c.secondary(WLook.Ink), "calendar_today")
+							Spacer(GlanceModifier.defaultWeight())
+							WText(next?.title ?: "Nothing left today", ink, if (size == WSize.S22) 16f else 14f, bold = true, maxLines = 2)
+							if (next != null) WText(Look.agendaLine(next), c.secondary(WLook.Ink), 12f)
+							if (size == WSize.S22 && timed.size > 1) WText("+${timed.size - 1} more", c.accent, 12f, bold = true)
+						}
+					}
+					return@provideContent
+				}
+				else -> Unit
+			}
 			Surface(palette, modifier = GlanceModifier.clickable(actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") }))) {
 				Column(GlanceModifier.fillMaxSize()) {
 					val count = MonthGrid.dayList(today, app.repo.eventsIn(today, today)).size
@@ -366,6 +474,83 @@ class WeatherWidget : GlanceAppWidget() {
 			val weather = app.repo.weather.value
 			val tall = LocalSize.current.height.value >= 120
 			val open = actionStartActivity(Widgets.open(context, "weather") { putExtra(MainActivity.EXTRA_TAB, "weather") })
+			val c = colors(palette)
+			val sky = WColors(palette, AppAccent.Calendar)
+			if (weather != null) when (size) {
+				WSize.S11 -> {
+					Box(GlanceModifier.fillMaxSize().clickable(open)) {
+						WSurface(sky, WLook.Ink, WShape.Round, padding = 2.dp) {
+							Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+								WGlyph(weather.icon, 20.dp, palette.amber)
+								WNumber(Weather.deg(weather.temp), 20f, sky.content(WLook.Ink))
+							}
+						}
+					}
+					return@provideContent
+				}
+				WSize.S22, WSize.S12 -> {
+					Box(GlanceModifier.fillMaxSize().clickable(open)) {
+						WSurface(sky, WLook.Ink, padding = 16.dp) {
+							val ink = sky.content(WLook.Ink)
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								WText(weather.place?.name ?: "Weather", sky.secondary(WLook.Ink), 12f, bold = true, modifier = GlanceModifier.defaultWeight())
+								WGlyph(weather.icon, 26.dp, palette.amber)
+							}
+							Spacer(GlanceModifier.defaultWeight())
+							WNumber(Weather.deg(weather.temp), 46f, ink)
+							WText(weather.text, ink, 12.5f, bold = true)
+							weather.today?.let { WText("${Weather.deg(it.max)} / ${Weather.deg(it.min)}", sky.secondary(WLook.Ink), 12f) }
+						}
+					}
+					return@provideContent
+				}
+				WSize.S42, WSize.S43, WSize.S44, WSize.S32 -> {
+					Box(GlanceModifier.fillMaxSize().clickable(open)) {
+						WSurface(sky, WLook.Ink, padding = 16.dp) {
+							val ink = sky.content(WLook.Ink)
+							val now = LocalDateTime.now()
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								WNumber(Weather.deg(weather.temp), 40f, ink)
+								Spacer(GlanceModifier.width(10.dp))
+								Column(GlanceModifier.defaultWeight()) {
+									WText(weather.text, ink, 13.5f, bold = true)
+									WText(listOfNotNull(weather.place?.name, weather.today?.let { "${Weather.deg(it.max)} / ${Weather.deg(it.min)}" }).joinToString(" · "), sky.secondary(WLook.Ink), 12f)
+								}
+								WGlyph(weather.icon, 34.dp, palette.amber)
+							}
+							val hours = weather.from(now).take(13)
+							val width = LocalSize.current.width - 32.dp
+							if (hours.size > 2) {
+								Spacer(GlanceModifier.height(8.dp))
+								Image(ImageProvider(Pics.line(context, hours.map { it.temp.toFloat() }, width, 34.dp, palette.amber)), null, GlanceModifier.fillMaxWidth().height(34.dp))
+								Row(GlanceModifier.fillMaxWidth()) {
+									for (hour in hours.filterIndexed { i, _ -> i % 3 == 0 }) Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+										WText("${hour.at.hour}", sky.secondary(WLook.Ink), 10.5f)
+										WGlyph(hour.icon, 16.dp, ink)
+									}
+								}
+							}
+							if (size == WSize.S43 || size == WSize.S44) {
+								Spacer(GlanceModifier.height(8.dp))
+								val days = weather.days.take(if (size == WSize.S44) 6 else 3)
+								val low = days.minOfOrNull { it.min } ?: 0.0
+								val high = days.maxOfOrNull { it.max } ?: 1.0
+								val span = (high - low).coerceAtLeast(1.0)
+								for (day in days) Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+									WText(Say.weekdayShort(day.date), ink, 12f, bold = true, modifier = GlanceModifier.width(36.dp))
+									WGlyph(day.icon, 16.dp, palette.amber)
+									Spacer(GlanceModifier.width(6.dp))
+									WText(Weather.deg(day.min), sky.secondary(WLook.Ink), 11.5f, modifier = GlanceModifier.width(32.dp))
+									Image(ImageProvider(rangeBar(context, ((day.min - low) / span).toFloat(), ((day.max - low) / span).toFloat(), width - 140.dp, 6.dp, palette.amber, sky.track)), null, GlanceModifier.defaultWeight().height(6.dp))
+									WText(" " + Weather.deg(day.max), ink, 11.5f, bold = true)
+								}
+							}
+						}
+					}
+					return@provideContent
+				}
+				else -> Unit
+			}
 			Surface(palette, modifier = GlanceModifier.clickable(open)) {
 				Column(GlanceModifier.fillMaxSize()) {
 					Title(palette, weather?.icon ?: "weather_cloudy", weather?.place?.name ?: "Weather")
@@ -413,6 +598,18 @@ class ParcelsWidget : GlanceAppWidget() {
 				.sortedWith(compareByDescending<Watch> { it.state == "out" }.thenByDescending { it.state == "pickup" }.thenBy { it.expectedDay ?: LocalDate.MAX })
 			val arriving = parcels.firstOrNull()?.let { it.state == "out" || it.expectedDay == today } == true
 			val fits = ((LocalSize.current.height.value - 28 - 18) / 34).toInt().coerceAtLeast(1)
+			if (size == WSize.S11) {
+				val c = colors(palette)
+				Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity(Widgets.open(context, "tracking") { putExtra(MainActivity.EXTRA_TAB, "tracking") }))) {
+					WSurface(c, if (arriving) WLook.Solid else WLook.Card, WShape.Round, padding = 2.dp) {
+						Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+							WGlyph(if (arriving) "truck_delivery_outline" else "package_variant_closed", 20.dp, c.content(if (arriving) WLook.Solid else WLook.Card))
+							WNumber("${parcels.size}", 22f, c.content(if (arriving) WLook.Solid else WLook.Card))
+						}
+					}
+				}
+				return@provideContent
+			}
 			Surface(palette, modifier = GlanceModifier.clickable(actionStartActivity(Widgets.open(context, "tracking") { putExtra(MainActivity.EXTRA_TAB, "tracking") }))) {
 				Column(GlanceModifier.fillMaxSize()) {
 					if (fits == 1 && arriving) Title(palette, "truck_delivery_outline", "Today") else Title(palette, "package_variant_closed", "Parcels")
@@ -438,6 +635,32 @@ class ReminderWidget : GlanceAppWidget() {
 			val active = app.repo.active.value
 			val open = app.repo.reminders.value.filter { it.open }
 			val next = open.firstOrNull { it.id in active } ?: open.filter { it.next != null }.minByOrNull { it.next!! } ?: open.firstOrNull { it.trigger != "time" }
+			val c = colors(palette)
+			val openToday = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
+			if (size == WSize.S11) {
+				Box(GlanceModifier.fillMaxSize().clickable(openToday)) {
+					WSurface(c, WLook.Solid, WShape.Cookie, padding = 2.dp) {
+						Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+							WGlyph("bell_ring_outline", 22.dp, c.onAccent)
+							WNumber("${open.size}", 18f, c.onAccent)
+						}
+					}
+				}
+				return@provideContent
+			}
+			if (size == WSize.S22 || size == WSize.S42) {
+				val hot = next != null && next.id in active
+				Box(GlanceModifier.fillMaxSize().clickable(openToday)) {
+					WSurface(c, if (hot) WLook.Solid else WLook.Ink, padding = 16.dp) {
+						val look = if (hot) WLook.Solid else WLook.Ink
+						WLabel(next?.let { Look.reminderWhen(it) } ?: "Reminders", c.secondary(look), "bell_ring_outline")
+						Spacer(GlanceModifier.defaultWeight())
+						WText(next?.title ?: "Nothing to remember", c.content(look), 17f, bold = true, maxLines = 3)
+						if (open.size > 1) WText("+${open.size - 1} more", c.secondary(look), 12f)
+					}
+				}
+				return@provideContent
+			}
 			Surface(palette, modifier = GlanceModifier.clickable(actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") }))) {
 				Column(GlanceModifier.fillMaxSize()) {
 					Title(palette, "bell_ring_outline", next?.let { Look.reminderWhen(it) } ?: "Reminders")
@@ -463,6 +686,25 @@ class QuickWidget : GlanceAppWidget() {
 			val next = if (rows > 0) Quick.upcoming(app.repo.reminders.value, app.repo.active.value, rows) else emptyList()
 			val type = actionStartActivity(dev.pshell.calendar.quick.QuickActivity.intent(context, voice = false))
 			val speak = actionStartActivity(dev.pshell.calendar.quick.QuickActivity.intent(context, voice = true))
+			if (WSize.of(size) == WSize.S11 || WSize.of(size) == WSize.S21) {
+				val c = colors(palette)
+				Box(GlanceModifier.fillMaxSize().clickable(type)) {
+					if (WSize.of(size) == WSize.S11) WSurface(c, WLook.Solid, WShape.Cookie, padding = 2.dp) {
+						Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("bell_plus_outline", 30.dp, c.onAccent) }
+					} else WSurface(c, WLook.Solid, WShape.Pill, padding = 8.dp) {
+						Row(GlanceModifier.fillMaxSize().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+							WGlyph("bell_plus_outline", 22.dp, c.onAccent)
+							Spacer(GlanceModifier.width(8.dp))
+							WText("Remind me", c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+							Box(GlanceModifier.size(40.dp).clickable(speak), contentAlignment = Alignment.Center) {
+								Image(ImageProvider(Pics.shape(context, WShape.Round, 40.dp, c.onAccent.copy(alpha = 0.16f))), null, GlanceModifier.size(40.dp))
+								WGlyph("microphone", 20.dp, c.onAccent)
+							}
+						}
+					}
+				}
+				return@provideContent
+			}
 			Surface(palette, padding = 10.dp) {
 				Column(GlanceModifier.fillMaxSize(), verticalAlignment = if (next.isEmpty()) Alignment.CenterVertically else Alignment.Top) {
 					// .fld
@@ -509,6 +751,39 @@ class MeetingWidget : GlanceAppWidget() {
 			val now = LocalDateTime.now()
 			val meeting = app.repo.eventsIn(now.toLocalDate(), now.toLocalDate().plusDays(1))
 				.filter { it.join.isNotEmpty() && !it.allDay && it.end.isAfter(now) }.minByOrNull { it.start }
+			val c = colors(palette)
+			val joinAction = meeting?.let { actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.join)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+			val minutes = meeting?.let { java.time.Duration.between(now, it.start).toMinutes() } ?: 0
+			if (size == WSize.S11 || size == WSize.S22 || size == WSize.S42) {
+				val openToday = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
+				Box(GlanceModifier.fillMaxSize().clickable(joinAction ?: openToday)) {
+					if (size == WSize.S11) WSurface(c, if (meeting != null && minutes <= 5) WLook.Solid else WLook.Card, WShape.Round, padding = 2.dp) {
+						val look = if (meeting != null && minutes <= 5) WLook.Solid else WLook.Card
+						Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+							WGlyph("video_outline", 20.dp, c.content(look))
+							WText(if (meeting == null) "–" else if (minutes <= 0) "now" else "${minutes}m", c.content(look), 12f, bold = true)
+						}
+					} else WSurface(c, WLook.Ink, padding = 16.dp) {
+						val ink = c.content(WLook.Ink)
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							Box(GlanceModifier.size(58.dp), contentAlignment = Alignment.Center) {
+								val fill = if (meeting == null) 0f else (1f - minutes.coerceIn(0, 60) / 60f)
+								Image(ImageProvider(Pics.ring(context, listOf(fill to c.accent), 58.dp, 6.dp, c.track)), null, GlanceModifier.size(58.dp))
+								Column(horizontalAlignment = Alignment.CenterHorizontally) {
+									WNumber(if (meeting == null) "–" else if (minutes <= 0) "now" else "$minutes", 17f, ink)
+									if (meeting != null && minutes > 0) WText("min", c.secondary(WLook.Ink), 9.5f)
+								}
+							}
+							Spacer(GlanceModifier.defaultWeight())
+							if (meeting != null) WGlyph("video_outline", 22.dp, c.accent)
+						}
+						Spacer(GlanceModifier.defaultWeight())
+						WText(meeting?.title ?: "No meeting", ink, 14.5f, bold = true, maxLines = 2)
+						if (meeting != null) WText(Say.time(meeting.start) + " · " + Meetings.kindOf(meeting.join), c.secondary(WLook.Ink), 12f)
+					}
+				}
+				return@provideContent
+			}
 			Surface(palette, modifier = GlanceModifier.clickable(actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") }))) {
 				Column(GlanceModifier.fillMaxSize()) {
 					Title(palette, "video_outline", meeting?.let { Say.until(it.start, now) } ?: "Meetings")
@@ -553,4 +828,21 @@ class QuickWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class MeetingWidgetReceiver : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget: GlanceAppWidget = MeetingWidget()
+}
+
+/** a day's range between the week's low and high */
+private fun rangeBar(context: Context, from: Float, to: Float, width: Dp, height: Dp, color: Color, track: Color): Bitmap {
+	val density = context.resources.displayMetrics.density
+	val w = (width.value * density).toInt().coerceAtLeast(8)
+	val h = (height.value * density).toInt().coerceAtLeast(2)
+	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+	val canvas = Canvas(bitmap)
+	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+	paint.color = track.toArgb()
+	canvas.drawRoundRect(android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, paint)
+	paint.color = color.toArgb()
+	val left = w * from.coerceIn(0f, 1f)
+	val right = (w * to.coerceIn(0f, 1f)).coerceAtLeast(left + h)
+	canvas.drawRoundRect(android.graphics.RectF(left, 0f, right, h.toFloat()), h / 2f, h / 2f, paint)
+	return bitmap
 }

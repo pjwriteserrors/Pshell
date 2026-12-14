@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+[data-palette="paper"] body { --app: #4a63d6 !important; --on-app: #fff !important; }
+.av { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 750; flex: none; position: relative; }
+.av .mb { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; box-shadow: 0 0 0 2.5px var(--bg); }
+.conv { display: flex; gap: 12px; align-items: center; padding: 10px 4px; }
+.conv .tt { font-size: 15px; font-weight: 650; }
+.conv .pv { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.conv.unread .pv { color: var(--fg); }
+.conv .tm { font-size: 11.5px; color: var(--faint); }
+.conv.unread .tm { color: var(--app); font-weight: 700; }
+.badge { min-width: 20px; height: 20px; border-radius: 10px; background: var(--app); color: var(--on-app); font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 6px; margin-top: 4px; margin-left: auto; }
+.stories { display: flex; gap: 14px; margin: 6px -18px 4px; padding: 0 18px; overflow: hidden; }
+.stories > div { text-align: center; width: 60px; flex: none; }
+.stories .av { width: 58px; height: 58px; margin: 0 auto; font-size: 18px; box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px var(--app); }
+.stories .tiny { margin-top: 6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bub { max-width: 82%; padding: 10px 14px; border-radius: 22px; font-size: 14.5px; line-height: 1.4; margin-bottom: 6px; }
+.bub.in { background: var(--surface-2); border-bottom-left-radius: 8px; }
+.bub.out { background: var(--app); color: var(--on-app); margin-left: auto; border-bottom-right-radius: 8px; }
+.bub .meta { font-size: 11px; opacity: .6; margin-top: 4px; }
+.subj { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; letter-spacing: .2px; }
+.day { text-align: center; font-size: 11.5px; color: var(--faint); font-weight: 600; margin: 12px 0; }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 16px; display: flex; align-items: flex-end; gap: 8px; z-index: 8; }
+.composer .in { flex: 1; min-height: 50px; border-radius: 25px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; color: var(--muted); font-size: 15px; }
+.att { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 16px; background: color-mix(in oklab, var(--on-app) 14%, transparent); margin-top: 8px; }
+.ass .opt { padding: 14px; border-radius: 20px; background: var(--surface-2); margin-top: 8px; }
+.ass .opt.on { background: var(--app-soft); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.check { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: none; background: var(--surface-3); }
+.check.on { background: var(--app); color: var(--on-app); }
+.code { font-family: "Adwaita Mono", monospace; font-size: 30px; font-weight: 700; letter-spacing: 6px; }
+</style>
+</head>
+<body style="--app: #8fa8ff; --on-app: #0d1433">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="email_outline"></i></div>
+	<div><h1>Messages</h1><div class="sub">Redesign · mail as chats, customers, newsletters, identities</div></div>
+	<a class="back" href="messages-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Chats -->
+<div><div class="cap"><b>Chats</b> · important first, every mailbox in one list</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div><div class="ib sm"><i class="i" data-i="tray_full"></i></div></div>
+		<div class="large">Messages</div>
+		<div class="chips mt8"><span class="chip on">All</span><span class="chip"><span class="dot" style="background:#ff9971"></span>Gmail</span><span class="chip"><span class="dot" style="background:#86b1ff"></span>Work</span><span class="chip"><i class="i" data-i="clock_outline"></i>Snoozed · 2</span></div>
+		<div class="stories mt12">
+			<div><div class="av" style="background:#2f4f7a;color:#dce9ff">AB</div><div class="tiny">Brandt</div></div>
+			<div><div class="av" style="background:#6a3d7a;color:#f6e3ff">ML</div><div class="tiny">Mara</div></div>
+			<div><div class="av" style="background:#4b6b3f;color:#e8f7e0">ST</div><div class="tiny">Studio T.</div></div>
+			<div><div class="av" style="background:#7a4f2f;color:#fff0e0">DHL</div><div class="tiny">DHL</div></div>
+		</div>
+		<div class="sect" style="margin-top:16px"><h3>Important</h3><span>3 new</span></div>
+		<div class="conv unread"><div class="av" style="background:#2f4f7a;color:#dce9ff">AB<span class="mb" style="background:#86b1ff;color:#0b1838"><i class="i" data-i="briefcase_outline"></i></span></div><div class="grow" style="min-width:0"><div class="row"><div class="tt grow ell">Andreas Brandt</div><span class="tm">9:12</span></div><div class="row"><div class="pv grow">Re: Relaunch – can we move the call to Wed?</div><span class="badge">2</span></div></div></div>
+		<div class="conv unread"><div class="av" style="background:#6a3d7a;color:#f6e3ff">ML<span class="mb" style="background:#ff9971;color:#2a0f05"><i class="i" data-i="google"></i></span></div><div class="grow" style="min-width:0"><div class="row"><div class="tt grow ell">Mara Lenz</div><span class="tm">8:40</span></div><div class="pv">Lunch still on? I booked for 1 pm 🙂</div></div></div>
+		<div class="sect"><h3>Everything else</h3></div>
+		<div class="conv"><div class="av" style="background:#7a4f2f;color:#fff0e0">DHL</div><div class="grow" style="min-width:0"><div class="row"><div class="tt grow ell">DHL Paket</div><span class="tm">7:02</span></div><div class="row" style="gap:6px"><span class="pill" style="height:20px;font-size:11px;background:color-mix(in oklab,var(--amber) 16%,transparent);color:var(--amber)"><i class="i" data-i="package_variant_closed"></i>Tracked</span><div class="pv grow">Your parcel arrives today</div></div></div></div>
+		<div class="conv"><div class="av" style="background:var(--surface-3);color:var(--muted)"><i class="i" data-i="newspaper_variant_outline" style="font-size:22px"></i></div><div class="grow" style="min-width:0"><div class="row"><div class="tt grow ell">Newsletters</div><span class="tm">Yesterday</span></div><div class="pv">12 new · Figma, Heise, Hetzner …</div></div></div>
+	</div>
+	<div class="fab round"><i class="i" data-i="pencil_outline"></i></div>
+	<div class="dock"><div class="on"><i class="i" data-i="email_outline"></i><span>Chats</span></div><div><i class="i" data-i="account_group_outline"></i></div><div><i class="i" data-i="newspaper_variant_outline"></i></div><div><i class="i" data-i="incognito"></i></div></div>
+</div></div></div>
+
+<!-- 2 Chat -->
+<div><div class="cap"><b>Chat</b> · subject as a quiet line, files and parcels inline</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="row" style="padding:6px 14px 10px;border-bottom:1px solid var(--line)">
+		<div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div>
+		<div class="av" style="width:40px;height:40px;font-size:14px;background:#2f4f7a;color:#dce9ff">AB</div>
+		<div class="grow"><div class="b" style="font-size:15.5px">Andreas Brandt</div><div class="tiny muted">Customer · Brandt GmbH · Work</div></div>
+		<div class="ib sm ghost"><i class="i" data-i="clock_outline"></i></div>
+	</div>
+	<div class="scroll" style="padding:0 14px">
+		<div class="day">Friday</div>
+		<div class="bub in"><div class="subj">RELAUNCH · NEXT STEPS</div>Here are the final texts for the start page. Images follow Monday.<div class="att" style="background:var(--surface-3)"><i class="i" data-i="file_pdf_box" style="font-size:26px;color:var(--red)"></i><div class="grow"><div class="small b">Texte_Start.pdf</div><div class="tiny muted">2.1 MB</div></div><i class="i muted" data-i="download_outline" style="font-size:20px"></i></div><div class="meta">16:20</div></div>
+		<div class="bub out">Thanks! I'll put them in today and send you a preview link.<div class="meta">16:42 · read</div></div>
+		<div class="day">Today</div>
+		<div class="bub in">Can we move the call to Wednesday 11:00? Something came up.<div class="meta">9:12</div></div>
+		<div class="card flat" style="padding:10px 12px;border-radius:18px;margin:8px 0"><div class="row"><i class="i" data-i="calendar_clock" style="font-size:22px;color:var(--app)"></i><div class="grow"><div class="small b">Wed 11:00 · Call with Brandt</div><div class="tiny muted">Free in your calendar</div></div><div class="btn sm tonal" style="height:32px">Add</div></div></div>
+		<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip" style="height:32px"><i class="i" data-i="auto_fix" style="color:var(--app)"></i>Reply</span><span class="chip" style="height:32px">Sure, Wednesday works.</span></div>
+	</div>
+	<div class="composer"><div class="ib"><i class="i" data-i="paperclip"></i></div><div class="in">Message<div class="grow"></div><i class="i" data-i="microphone" style="font-size:21px"></i></div><div class="ib app"><i class="i" data-i="send"></i></div></div>
+</div></div></div>
+
+<!-- 3 Assistant -->
+<div><div class="cap"><b>Mail assistant</b> · written on the PC, you pick the tone</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.4">
+		<div class="bub in mt20">Can we move the call to Wednesday 11:00? Something came up.</div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet ass">
+		<div class="grab"></div>
+		<div class="row"><div class="grow" style="font-size:20px;font-weight:750;letter-spacing:-.4px">Draft a reply</div><span class="pill"><i class="i" data-i="monitor"></i>cogi · llama3.2</span></div>
+		<div class="seg mt12"><button class="on">Whole mail</button><button>Greeting only</button><button>Summary</button></div>
+		<div class="chips mt12"><span class="chip on">Friendly</span><span class="chip">Short</span><span class="chip">Formal</span><span class="chip line">Fast</span></div>
+		<div class="opt on mt12">
+			<div style="font-size:14.5px;line-height:1.5">Hi Andreas,<br><br>Wednesday at 11:00 works for me – I've moved the call. I'll have the preview of the start page ready by then.<br><br>Best,<br>Philipp</div>
+		</div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet grow"><i class="i" data-i="refresh"></i>Again</div><div class="btn grow"><i class="i" data-i="pencil_outline"></i>Use</div></div>
+	</div>
+</div></div></div>
+
+<!-- 4 Customers -->
+<div><div class="cap"><b>Customer</b> · every mail, event and hour in one place</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="row" style="gap:14px;margin-top:4px"><div class="sh-cookie" style="width:68px;height:68px;background:#2f4f7a;color:#dce9ff;display:grid;place-items:center;font-size:22px;font-weight:800">BG</div><div><div style="font-size:24px;font-weight:750;letter-spacing:-.6px">Brandt GmbH</div><div class="muted small">3 people · since 2023</div></div></div>
+		<div class="grid3 mt16">
+			<div class="card" style="padding:12px"><div class="mid">48</div><div class="tiny muted">mails</div></div>
+			<div class="card" style="padding:12px"><div class="mid">31h</div><div class="tiny muted">this month</div></div>
+			<div class="card" style="padding:12px"><div class="mid" style="color:var(--amber)">1</div><div class="tiny muted">waiting</div></div>
+		</div>
+		<div class="card mt8" style="padding:14px 10px 8px">
+			<div class="lbl" style="padding:0 6px">Hours per week · Teamwork</div>
+			<svg viewBox="0 0 300 70" width="100%" height="70" style="margin-top:8px">
+				<g fill="var(--app)"><rect x="8" y="40" width="22" height="30" rx="6" opacity=".45"/><rect x="45" y="28" width="22" height="42" rx="6" opacity=".45"/><rect x="82" y="46" width="22" height="24" rx="6" opacity=".45"/><rect x="119" y="20" width="22" height="50" rx="6" opacity=".45"/><rect x="156" y="34" width="22" height="36" rx="6" opacity=".45"/><rect x="193" y="12" width="22" height="58" rx="6" opacity=".45"/><rect x="230" y="24" width="22" height="46" rx="6" opacity=".45"/><rect x="267" y="8" width="22" height="62" rx="6"/></g>
+			</svg>
+		</div>
+		<div class="sect"><h3>History</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="email_outline"></i></div><div class="tx"><div class="tt">Move the call to Wed?</div><div class="st">Andreas · today</div></div><span class="pill warn">Reply</span></div>
+			<div class="li"><div class="ic"><i class="i" data-i="calendar_outline"></i></div><div class="tx"><div class="tt">Client call</div><div class="st">Wed 11:00</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="timer_outline"></i></div><div class="tx"><div class="tt">Relaunch · 3h 20m</div><div class="st">Yesterday · sent to Teamwork</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="email_outline"></i></div><div class="on"><i class="i" data-i="account_group_outline"></i><span>Customers</span></div><div><i class="i" data-i="newspaper_variant_outline"></i></div><div><i class="i" data-i="incognito"></i></div></div>
+</div></div></div>
+
+<!-- 5 Newsletters -->
+<div><div class="cap"><b>Newsletters</b> · how often each one comes, leave in one go</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="sort_variant"></i></div></div>
+		<div class="large">Letters</div>
+		<div class="hero mt12"><div class="row"><div class="grow"><div class="big">34</div><div class="small muted mt4">senders · 212 mails this month</div></div><svg width="110" height="50" viewBox="0 0 110 50"><path d="M0 40 L15 34 L30 36 L45 22 L60 26 L75 14 L90 18 L110 6" fill="none" stroke="var(--app)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+		<div class="sect"><h3>Never opened</h3><span>Select all</span></div>
+		<div class="list">
+			<div class="li"><div class="check on"><i class="i" data-i="check"></i></div><div class="ic" style="width:38px;height:38px;background:#3a2a5a;color:#d8c9ff;font-weight:800;font-size:14px">S</div><div class="tx"><div class="tt">Shopify Weekly</div><div class="st">4 a week · 0 opened</div></div></div>
+			<div class="li"><div class="check on"><i class="i" data-i="check"></i></div><div class="ic" style="width:38px;height:38px;background:#5a2a2a;color:#ffd2c9;font-weight:800;font-size:14px">M</div><div class="tx"><div class="tt">MediaMarkt</div><div class="st">daily · 0 opened</div></div></div>
+			<div class="li"><div class="check"></div><div class="ic" style="width:38px;height:38px;background:#2a4a5a;color:#c9eeff;font-weight:800;font-size:14px">H</div><div class="tx"><div class="tt">Heise</div><div class="st">daily · 40% opened</div></div></div>
+			<div class="li"><div class="check"></div><div class="ic" style="width:38px;height:38px;background:#2a5a3e;color:#c9ffdd;font-weight:800;font-size:14px">F</div><div class="tx"><div class="tt">Figma</div><div class="st">monthly · 80% opened</div></div></div>
+		</div>
+	</div>
+	<div class="fab" style="bottom:100px"><i class="i" data-i="email_remove_outline"></i>Leave 2</div>
+	<div class="dock"><div><i class="i" data-i="email_outline"></i></div><div><i class="i" data-i="account_group_outline"></i></div><div class="on"><i class="i" data-i="newspaper_variant_outline"></i><span>Letters</span></div><div><i class="i" data-i="incognito"></i></div></div>
+</div></div></div>
+
+<!-- 6 Identities -->
+<div><div class="cap"><b>Identities</b> · aliases from the vault, codes arrive live</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="plus"></i></div></div>
+		<div class="large">Identities</div>
+		<div class="hero glow mt12">
+			<div class="row"><i class="i" data-i="shield_key_outline" style="font-size:22px;color:var(--app)"></i><div class="grow small muted">Code · Hetzner · just now</div><i class="i" data-i="content_copy" style="font-size:20px"></i></div>
+			<div class="code mt12 num">482 913</div>
+			<div class="bar mt12" style="height:4px"><i style="width:70%"></i></div>
+		</div>
+		<div class="sect"><h3>Aliases</h3><span>12</span></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="at"></i></div><div class="tx"><div class="tt mono" style="font-size:13.5px">shop.k3x9@…</div><div class="st">Zalando · 4 mails</div></div><div class="toggle on"></div></div>
+			<div class="li"><div class="ic app"><i class="i" data-i="at"></i></div><div class="tx"><div class="tt mono" style="font-size:13.5px">news.p2m7@…</div><div class="st">Heise · 31 mails</div></div><div class="toggle on"></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="at"></i></div><div class="tx"><div class="tt mono" style="font-size:13.5px">trial.a8q1@…</div><div class="st">Spam since Nov</div></div><div class="toggle"></div></div>
+		</div>
+		<div class="btn block tonal mt16"><i class="i" data-i="dice_multiple_outline"></i>New alias</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="email_outline"></i></div><div><i class="i" data-i="account_group_outline"></i></div><div><i class="i" data-i="newspaper_variant_outline"></i></div><div class="on"><i class="i" data-i="incognito"></i><span>Identities</span></div></div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · unread, recent chats, code</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#eef2ff;--glass:rgba(12,14,30,.55);--line:rgba(255,255,255,.08);--muted:rgba(238,242,255,.6)">
+		<div class="w s42" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px">
+			<div class="row"><b style="font-size:14px">Messages</b><div class="grow"></div><span class="badge" style="margin:0">5</span></div>
+			<div class="row"><div class="av" style="width:34px;height:34px;font-size:12px;background:#2f4f7a;color:#dce9ff">AB</div><div class="grow" style="min-width:0"><div class="small b">Andreas Brandt</div><div class="tiny ell" style="opacity:.6">Can we move the call to Wed?</div></div></div>
+			<div class="row"><div class="av" style="width:34px;height:34px;font-size:12px;background:#6a3d7a;color:#f6e3ff">ML</div><div class="grow" style="min-width:0"><div class="small b">Mara Lenz</div><div class="tiny ell" style="opacity:.6">Lunch still on?</div></div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="star_outline" style="font-size:24px;color:var(--app)"></i><div><div class="big">3</div><div class="small" style="opacity:.6">important</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="shield_key_outline" style="font-size:22px;color:var(--app)"></i><span class="tiny" style="opacity:.6">Hetzner</span></div><div class="mono" style="font-size:24px;font-weight:700;letter-spacing:3px">482 913</div></div>
+		<div class="w s11" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="pencil_outline" style="font-size:28px"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Mailbox badge on the avatar</b> (Gmail/Work colour dot) instead of a text label – one list for every account stays readable.</li>
+			<li><span class="tag p1">now</span>Subject as a small caps line above the first bubble of a thread; quoted history folded away.</li>
+			<li><span class="tag p1">now</span>Newsletters grouped into one row in Chats; the Letters tab shows frequency and open rate per sender.</li>
+			<li><span class="tag p2">next</span>Customer page as a dashboard (mails, hours, waiting) with the Teamwork hours chart.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Swipe</b> right = archive, left = snooze (with the last used time as the first choice).</li>
+			<li><span class="tag p1">now</span>Reply suggestion chips under the last mail; the assistant sheet opens from the ✨ chip with tone chips.</li>
+			<li><span class="tag p2">next</span>Detected dates in a mail become an inline "Add to calendar" card that already checks if you're free.</li>
+			<li><span class="tag p2">next</span>"Waiting for reply" list: sent mails without an answer after N days.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Calendar</b>: parcel numbers already go to Tracking – show the stage live on the mail ("Out for delivery").</li>
+			<li><span class="tag p1">now</span><b>Work</b>: the customer page shows Teamwork hours of the month; "Start timer for Brandt" from a chat.</li>
+			<li><span class="tag p2">next</span><b>Expenses</b>: invoices/receipts in mail become a draft expense (the PC reads the PDF).</li>
+			<li><span class="tag p2">next</span><b>NAS</b>: "Save attachment to NAS" in the attachment menu, into the customer's folder.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Recent chats with avatars and unread count, important only by default.</li>
+			<li><span class="tag p2">next</span>2FA code widget that shows the newest code for 2 minutes, tap to copy.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

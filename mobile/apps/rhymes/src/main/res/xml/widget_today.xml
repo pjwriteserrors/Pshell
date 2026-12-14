@@ -4,7 +4,7 @@
 	android:initialLayout="@layout/glance_default_loading_layout"
 	android:minWidth="110dp"
 	android:minHeight="110dp"
-	android:minResizeWidth="110dp"
+	android:minResizeWidth="40dp"
 	android:minResizeHeight="40dp"
 	android:maxResizeWidth="2000dp"
 	android:maxResizeHeight="2000dp"

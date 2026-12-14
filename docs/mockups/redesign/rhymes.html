@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhymes – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --rA: #f2b880; --rB: #86b1ff; --rC: #ef99dc; --rD: #84d487; }
+.song { border-radius: 24px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.song .bars { display: flex; gap: 3px; margin-top: 12px; height: 6px; }
+.song .bars i { border-radius: 3px; }
+.ln { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: 16.5px; line-height: 1.35; }
+.ln .t { flex: 1; }
+.ln .s { width: 22px; text-align: right; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; flex: none; }
+.ln.cur { background: var(--surface); margin: 0 -10px; padding: 7px 10px; border-radius: 14px; }
+.r { border-radius: 6px; padding: 0 3px; margin: 0 -1px; }
+.rA { background: color-mix(in oklab, var(--rA) 28%, transparent); box-shadow: inset 0 -2px 0 var(--rA); }
+.rB { background: color-mix(in oklab, var(--rB) 26%, transparent); box-shadow: inset 0 -2px 0 var(--rB); }
+.rC { background: color-mix(in oklab, var(--rC) 26%, transparent); box-shadow: inset 0 -2px 0 var(--rC); }
+.secl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; letter-spacing: .6px; color: var(--app); margin: 14px 0 4px; text-transform: uppercase; }
+.caret { display: inline-block; width: 2px; height: 18px; background: var(--app); vertical-align: -3px; margin-left: 1px; }
+.strip { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 26px 26px 0 0; padding: 12px 14px 22px; box-shadow: 0 -8px 30px rgba(0,0,0,.25); z-index: 6; }
+.wchip { height: 36px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); display: inline-flex; align-items: center; font-size: 14.5px; font-weight: 600; flex: none; }
+.wchip.best { background: var(--app); color: var(--on-app); }
+.wchip.used { color: var(--faint); text-decoration: line-through; }
+.cloud { display: flex; flex-wrap: wrap; gap: 8px; }
+.wave { display: flex; align-items: center; gap: 2px; height: 90px; position: relative; }
+.wave i { flex: 1; border-radius: 2px; background: var(--app); opacity: .9; }
+.wave i.f { opacity: .3; }
+.bars-ruler { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.loop { position: absolute; top: -6px; bottom: -6px; border-radius: 10px; background: color-mix(in oklab, var(--app) 14%, transparent); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.marker { position: absolute; top: -14px; bottom: -4px; width: 2px; background: var(--fg); border-radius: 1px; }
+.marker b { position: absolute; top: -4px; left: -7px; width: 16px; height: 16px; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: 9.5px; display: grid; place-items: center; }
+.rec { width: 104px; height: 104px; margin: 0 auto; background: var(--red); display: grid; place-items: center; color: #fff; font-size: 44px; box-shadow: 0 0 0 10px color-mix(in oklab, var(--red) 18%, transparent), 0 0 0 22px color-mix(in oklab, var(--red) 8%, transparent); }
+.take { display: flex; align-items: center; gap: 12px; padding: 10px 6px; }
+.take + .take { border-top: 1px solid var(--line); }
+.mw { flex: 1; height: 26px; display: flex; align-items: center; gap: 1.5px; }
+.mw i { flex: 1; background: var(--muted); border-radius: 1px; opacity: .6; }
+.along p { font-size: 30px; font-weight: 800; letter-spacing: -.8px; line-height: 1.18; margin-bottom: 20px; color: color-mix(in oklab, var(--fg) 28%, transparent); }
+.along p.now { background: linear-gradient(90deg, var(--app) 0 58%, var(--fg) 58%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+</style>
+</head>
+<body style="--app: #f2b880; --on-app: #2a1606">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="feather"></i></div>
+	<div><h1>Rhymes</h1><div class="sub">Redesign · lyrics with rhyme colours, beats, takes, daily beat and word</div></div>
+	<a class="back" href="rhymes-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Songs -->
+<div><div class="cap"><b>Songs</b> · today's beat and word, songs, ideas</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Rhymes</div>
+		<div class="grid2 mt12">
+			<div class="hero glow span2" style="padding:16px">
+				<div class="row"><div class="grow"><div class="kicker" style="margin:0">Today's beat</div><div style="font-size:19px;font-weight:750;letter-spacing:-.4px;margin-top:4px">Velvet Smoke</div><div class="small muted">Boom bap · 88 BPM · free for profit</div></div><div class="ib app sh-cookie" style="width:52px;height:52px;font-size:26px"><i class="i" data-i="play"></i></div></div>
+				<div class="wave mt12" id="w0" style="height:34px"></div>
+			</div>
+			<div class="card" style="background:var(--surface)"><div class="lbl"><i class="i" data-i="format_letter_case"></i>Word</div><div style="font-size:22px;font-weight:750;letter-spacing:-.5px;margin-top:8px">ember</div><div class="tiny muted mt4">remember · December</div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="lightbulb_outline"></i>Ideas</div><div class="mid mt8">12</div><div class="tiny muted mt4">"a moon you made…"</div></div>
+		</div>
+		<div class="sect"><h3>Songs</h3><a>All</a></div>
+		<div class="song"><div class="row"><div class="grow"><div class="b">A moon you made</div><div class="small muted">Verse 2 · 7 takes · edited on the PC</div></div><span class="pill app">Mixdown</span></div><div class="bars"><i style="flex:3;background:var(--rB)"></i><i style="flex:2;background:var(--app)"></i><i style="flex:3;background:var(--rB)"></i><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:var(--surface-3)"></i></div></div>
+		<div class="song mt8"><div class="row"><div class="grow"><div class="b">Concrete Garden</div><div class="small muted">Hook · 2 takes</div></div></div><div class="bars"><i style="flex:2;background:var(--app)"></i><i style="flex:4;background:var(--rB)"></i><i style="flex:3;background:var(--surface-3)"></i></div></div>
+	</div>
+	<div class="fab round"><i class="i" data-i="plus"></i></div>
+	<div class="dock"><div class="on"><i class="i" data-i="notebook_outline"></i><span>Songs</span></div><div><i class="i" data-i="pencil_outline"></i></div><div><i class="i" data-i="waveform"></i></div><div><i class="i" data-i="microphone_outline"></i></div></div>
+</div></div></div>
+
+<!-- 2 Sheet -->
+<div><div class="cap"><b>Sheet</b> · rhyme scheme in colours, syllables, rhymes above the keyboard</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding-bottom:0">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"><div class="t">A moon you made</div><div class="tiny muted">Saved · version 14</div></div><div class="ib sm"><i class="i" data-i="play"></i></div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="secl"><i class="i" data-i="music_note" style="font-size:14px"></i>Hook</div>
+		<div class="ln"><span class="t">City sleeps, I keep the <span class="r rA">fire</span></span><span class="s">7</span></div>
+		<div class="ln"><span class="t">Every step a little <span class="r rA">higher</span></span><span class="s">7</span></div>
+		<div class="secl" style="color:var(--rB)"><i class="i" data-i="text" style="font-size:14px"></i>Verse 2</div>
+		<div class="ln"><span class="t">Woke up with the <span class="r rB">night</span> on my <span class="r rC">sleeve</span></span><span class="s">8</span></div>
+		<div class="ln"><span class="t">Counting all the <span class="r rB">lights</span> I can't <span class="r rC">leave</span></span><span class="s">8</span></div>
+		<div class="ln cur"><span class="t">Holding on to <span class="r rB">ember</span>s, <span class="r rB">bright</span><span class="caret"></span></span><span class="s" style="color:var(--app)">7</span></div>
+	</div>
+	<div class="strip">
+		<div class="row small muted" style="justify-content:space-between"><span>Rhymes with <b style="color:var(--fg)">bright</b></span><span class="appc b">More</span></div>
+		<div class="row mt8" style="gap:8px;overflow:hidden"><span class="wchip best">tonight</span><span class="wchip">ignite</span><span class="wchip">in sight</span><span class="wchip used">light</span></div>
+		<div class="row mt12" style="justify-content:space-between;color:var(--muted)"><i class="i" data-i="format_header_pound" style="font-size:22px"></i><i class="i" data-i="lightbulb_outline" style="font-size:22px"></i><i class="i" data-i="history" style="font-size:22px"></i><i class="i" data-i="microphone_outline" style="font-size:22px"></i><i class="i" data-i="keyboard_close" style="font-size:22px"></i></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Words -->
+<div><div class="cap"><b>Rhymes &amp; words</b> · perfect, near, synonyms, worn out</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="search mt12" style="color:var(--fg)"><i class="i muted" data-i="magnify"></i><span class="grow b">ember</span><span class="pill">2 syl</span></div>
+		<div class="seg mt12"><div class="on">Rhymes</div><div>Synonyms</div><div>My words</div></div>
+		<div class="sect"><h3>Perfect</h3><span>14</span></div>
+		<div class="cloud"><span class="wchip best">remember</span><span class="wchip">December</span><span class="wchip">member</span><span class="wchip">September</span><span class="wchip">dismember</span><span class="wchip">November</span></div>
+		<div class="sect"><h3>Near</h3><span>32</span></div>
+		<div class="cloud"><span class="wchip">tender</span><span class="wchip">surrender</span><span class="wchip">splendor</span><span class="wchip">render</span><span class="wchip">defender</span></div>
+		<div class="sect"><h3>Used again and again</h3></div>
+		<div class="card">
+			<div class="row"><span class="b grow">night</span><div class="bar" style="width:120px;height:6px"><i style="width:90%;background:var(--red)"></i></div><span class="small muted num" style="width:28px;text-align:right">23×</span></div>
+			<div class="row mt8"><span class="b grow">fire</span><div class="bar" style="width:120px;height:6px"><i style="width:55%;background:var(--amber)"></i></div><span class="small muted num" style="width:28px;text-align:right">14×</span></div>
+			<div class="row mt8"><span class="b grow">soul</span><div class="bar" style="width:120px;height:6px"><i style="width:35%"></i></div><span class="small muted num" style="width:28px;text-align:right">9×</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="notebook_outline"></i></div><div class="on"><i class="i" data-i="format_letter_case"></i><span>Words</span></div><div><i class="i" data-i="waveform"></i></div><div><i class="i" data-i="microphone_outline"></i></div></div>
+</div></div></div>
+
+<!-- 4 Beat -->
+<div><div class="cap"><b>Beat</b> · bars, line marks, loop, tap tempo</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Beat</div>
+		<div class="lede">Velvet Smoke · 88 BPM · 3:12</div>
+		<div class="card" style="padding:22px 14px 12px">
+			<div style="position:relative">
+				<div class="loop" style="left:34%;width:28%"></div>
+				<div class="wave" id="w1"></div>
+				<div class="marker" style="left:36%"><b>5</b></div>
+				<div class="marker" style="left:48%"><b>6</b></div>
+				<div class="marker" style="left:58%;background:var(--app)"><b style="background:var(--app);color:var(--on-app)">7</b></div>
+			</div>
+			<div class="bars-ruler"><span>1</span><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span></div>
+		</div>
+		<div class="row mt16" style="justify-content:center;gap:24px"><i class="i" data-i="skip_previous" style="font-size:30px"></i><div class="sh-squircle" style="width:72px;height:72px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:36px"><i class="i" data-i="pause"></i></div><i class="i" data-i="repeat" style="font-size:28px;color:var(--app)"></i></div>
+		<div class="grid3 mt16">
+			<div class="card flat" style="text-align:center;padding:12px 6px"><div class="mid">88</div><div class="tiny muted">BPM · tap</div></div>
+			<div class="card flat" style="text-align:center;padding:12px 6px"><div class="mid">0.9×</div><div class="tiny muted">Speed</div></div>
+			<div class="card flat" style="text-align:center;padding:12px 6px;background:var(--app-soft)"><i class="i appc" data-i="metronome" style="font-size:28px"></i><div class="tiny muted mt4">Click</div></div>
+		</div>
+		<div class="btn block tonal mt12"><i class="i" data-i="ray_start_arrow"></i>Line starts now</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="notebook_outline"></i></div><div><i class="i" data-i="pencil_outline"></i></div><div class="on"><i class="i" data-i="waveform"></i><span>Beat</span></div><div><i class="i" data-i="microphone_outline"></i></div></div>
+</div></div></div>
+
+<!-- 5 Record -->
+<div><div class="cap"><b>Record a take</b> · count-in, monitor, takes to compare</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="t grow">Verse 2</div><span class="pill"><i class="i" data-i="headphones"></i>Monitor</span></div>
+		<div style="text-align:center;margin-top:24px"><div class="small muted">Counting in</div><div style="font-size:64px;font-weight:800;letter-spacing:-2px;color:var(--app)">3</div></div>
+		<div class="rec sh-cookie mt12"><i class="i" data-i="microphone"></i></div>
+		<div class="row mt20" style="justify-content:center;gap:10px"><span class="pill">Latency −42 ms</span><span class="pill">Loop bars 5–8</span></div>
+		<div class="sect"><h3>Takes</h3><span>7</span></div>
+		<div class="card" style="padding:4px 12px">
+			<div class="take"><i class="i appc" data-i="star" style="font-size:20px"></i><span class="b small" style="width:44px">Take 7</span><div class="mw" id="t1"></div><span class="small muted num">0:42</span></div>
+			<div class="take"><i class="i faint" data-i="star_outline" style="font-size:20px"></i><span class="b small" style="width:44px">Take 6</span><div class="mw" id="t2"></div><span class="small muted num">0:39</span></div>
+			<div class="take"><i class="i faint" data-i="star_outline" style="font-size:20px"></i><span class="b small" style="width:44px">Take 5</span><div class="mw" id="t3"></div><span class="small muted num">0:44</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="notebook_outline"></i></div><div><i class="i" data-i="pencil_outline"></i></div><div><i class="i" data-i="waveform"></i></div><div class="on"><i class="i" data-i="microphone_outline"></i><span>Record</span></div></div>
+</div></div></div>
+
+<!-- 6 Rap along -->
+<div><div class="cap"><b>Rap along</b> · the line fills with the beat</div>
+<div class="phone"><div class="screen" style="background:radial-gradient(120% 70% at 50% 0%,#3b2814,var(--bg) 70%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding:20px 26px">
+		<div class="row small muted"><span class="dot" style="background:var(--red)"></span><span>Recording · bar 6</span><span class="grow"></span><i class="i" data-i="close" style="font-size:22px"></i></div>
+		<div class="along mt20">
+			<p>Woke up with the night on my sleeve</p>
+			<p>Counting all the lights I can't leave</p>
+			<p class="now">Holding on to embers, bright</p>
+			<p>City sleeps, I keep the fire</p>
+		</div>
+	</div>
+	<div style="position:absolute;left:20px;right:20px;bottom:30px">
+		<div class="row" style="gap:6px">
+			<div style="flex:1;height:8px;border-radius:4px;background:var(--app)"></div><div style="flex:1;height:8px;border-radius:4px;background:var(--app)"></div><div style="flex:1;height:8px;border-radius:4px;background:var(--app);opacity:.5"></div><div style="flex:1;height:8px;border-radius:4px;background:var(--surface-3)"></div>
+		</div>
+		<div class="row tiny muted mt8" style="justify-content:space-between"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+	</div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · beat and word of the day, last song, quick idea</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f8efe6;--glass:rgba(24,16,8,.55);--line:rgba(255,255,255,.08);--muted:rgba(255,240,225,.6)">
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,rgba(242,184,128,.35),rgba(24,16,8,.6))">
+			<div class="row"><div class="grow"><div class="tiny" style="font-weight:800;letter-spacing:.6px;opacity:.75">TODAY</div><div style="font-size:18px;font-weight:750">Velvet Smoke</div><div class="small muted">Word: <b style="color:#f8efe6">ember</b></div></div><div class="ib app sh-cookie" style="width:48px;height:48px"><i class="i" data-i="play"></i></div></div>
+			<div class="wave" id="w2" style="height:30px"></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="feather" style="font-size:22px;color:var(--app)"></i><div><div class="small b">A moon you made</div><div class="tiny muted mt4" style="line-height:1.35">Holding on to embers, bright…</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between;background:var(--app);color:var(--on-app)"><i class="i" data-i="lightbulb_on_outline" style="font-size:24px"></i><div><div class="b">Idea…</div><div class="tiny" style="opacity:.7">one line into Ideas</div></div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Rhyme scheme as highlighter marks</b> (tinted background + underline) instead of coloured text – readable on every palette and the same colour per rhyme family across the song.</li>
+			<li><span class="tag p1">now</span>Song cards show the song's structure as a coloured section strip (verse/hook), so a half-finished song is visible at a glance.</li>
+			<li><span class="tag p1">now</span>Beat page as one big card: waveform, bar ruler, loop region and numbered line markers together.</li>
+			<li><span class="tag p2">next</span>Rap along with a karaoke fill and a 4-beat bar meter at the bottom.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Rhymes above the keyboard</b> for the word at the cursor, already-used words struck through – no switching to the Words tab while writing.</li>
+			<li><span class="tag p1">now</span>Syllable count per line at the right edge, the current line highlighted.</li>
+			<li><span class="tag p2">next</span>Star the best take; the mixdown uses the starred takes and shows up in Music.</li>
+			<li><span class="tag p2">next</span>"Used again and again" as a bar list with counts, tap to see every line with that word.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Music</b>: mixdowns with timed lyrics appear in Music's "My songs" (exists) – link back from there into the sheet.</li>
+			<li><span class="tag p2">next</span><b>Words</b>: the dictionary app's definition/translation inline when long-pressing a rhyme.</li>
+			<li><span class="tag p2">next</span><b>Files</b>: beat packs downloaded on the PC offered as "Import beats".</li>
+			<li><span class="tag p3">later</span><b>Work/Calendar</b>: an optional daily "write 8 bars" reminder when Today's beat is drawn.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Today widget: beat + word in one, play button in the expressive shape.</li>
+			<li><span class="tag p1">now</span>Quick idea as a solid accent tile – one tap, one line.</li>
+			<li><span class="tag p2">next</span>Last song shows the last written line, opens the sheet at that spot.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+function wave(id, n, played, amp) {
+	const w = document.getElementById(id); if (!w) return;
+	for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.style.height = (14 + Math.abs(Math.sin(i * .55) * (amp || 60) + Math.sin(i * 2.1) * 20)) + "%"; if (i > played) b.className = "f"; w.appendChild(b); }
+}
+wave("w0", 60, 60, 50); wave("w1", 72, 40, 70); wave("w2", 60, 60, 50);
+for (const id of ["t1", "t2", "t3"]) { const w = document.getElementById(id); for (let i = 0; i < 36; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * (id === "t1" ? .8 : .6) + id.length) * 70)) + "%"; w.appendChild(b); } }
+</script>
+<script src="kit.js"></script>
+</body>
+</html>

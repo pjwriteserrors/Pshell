@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +91,7 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	val pad = remember { Pad(remote, metrics.density, metrics.xdpi, metrics.ydpi) }
 	var air by remember { mutableStateOf(false) }
 	var launcher by remember { mutableStateOf(false) }
+	var gestures by remember { mutableStateOf(false) }
 	val keys = remember(pcId) { Keys(remote, pad) }
 
 	// the PC's touchpad exists while this screen is open
@@ -109,11 +112,13 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	Column(Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
 		PcSwitch(app) {
 			if (pad.mode == Pad.Mode.Relative && pad.hasGyro(context)) Pill("Air mouse", air, "rotate_3d_variant", 34) { air = !air }
+			dev.pshell.lib.ui.RoundIcon("gesture", size = 38.dp) { gestures = true }
 		}
-		Surface(pad, Modifier.weight(1f).fillMaxWidth().padding(bottom = 10.dp))
-		Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			MouseButton(0, Modifier.weight(1f), pad)
-			MouseButton(1, Modifier.weight(1f), pad)
+		// one glass surface with a faint click strip at its bottom, like a laptop's pad
+		Surface(pad, Modifier.weight(1f).fillMaxWidth())
+		Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+			MouseButton(0, Modifier.weight(1f), pad, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 6.dp))
+			MouseButton(1, Modifier.weight(1f), pad, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 22.dp))
 		}
 		KeyRow(keys)
 		Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,6 +132,7 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 		if (nav.typing) KeyboardField(keys, Modifier.padding(top = 10.dp))
 	}
 	if (launcher) LauncherSheet(app) { launcher = false }
+	if (gestures) GestureSheet { gestures = false }
 }
 
 /** `.pad`: the large surface, no strip: everything is a gesture. */
@@ -136,13 +142,16 @@ private fun Surface(pad: Pad, modifier: Modifier) {
 	val primary = Theme.colors.primary
 	val dots = Theme.colors.faint
 	Box(
-		modifier.clip(RoundedCornerShape(28.dp)).background(Theme.colors.surface)
+		modifier.clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 6.dp, bottomEnd = 6.dp))
+			.background(Brush.linearGradient(listOf(Theme.colors.primary.copy(alpha = 0.10f).compositeOver(Theme.colors.surface), Theme.colors.surface), Offset.Zero, Offset(400f, 1400f)))
 			.pointerInput(pad.mode) {
 				val raw = pad.mode == Pad.Mode.Raw
 				val slots = HashMap<Long, Int>()
 				awaitPointerEventScope {
 					while (true) {
 						val event = awaitPointerEvent()
+						pad.surfaceWidth = size.width
+						pad.surfaceHeight = size.height
 						if (event.changes.any { it.pressed && !it.previousPressed }) pad.touched()
 						if (pad.mode == Pad.Mode.Relative) {
 							for (change in event.changes) {
@@ -187,7 +196,7 @@ private fun Surface(pad: Pad, modifier: Modifier) {
 			while (y < size.height) {
 				var x = step
 				while (x < size.width) {
-					drawCircle(dots, 1.2.dp.toPx(), Offset(x, y), alpha = 0.35f)
+					drawCircle(dots, 1.dp.toPx(), Offset(x, y), alpha = 0.18f)
 					x += step
 				}
 				y += step
@@ -210,11 +219,11 @@ private fun Surface(pad: Pad, modifier: Modifier) {
 
 /** `.btns span`: a mouse button, held as long as the finger is on it */
 @Composable
-private fun MouseButton(index: Int, modifier: Modifier, pad: Pad) {
+private fun MouseButton(index: Int, modifier: Modifier, pad: Pad, shape: androidx.compose.ui.graphics.Shape) {
 	var held by remember { mutableStateOf(false) }
 	val feedback = LocalHapticFeedback.current
 	Box(
-		modifier.height(46.dp).clip(RoundedCornerShape(16.dp)).background(if (held) Theme.colors.primarySoft else Theme.colors.surface2)
+		modifier.height(48.dp).clip(shape).background(if (held) Theme.colors.primary.copy(alpha = 0.3f) else Theme.colors.surface2)
 			.pointerInput(index) {
 				awaitEachGesture {
 					awaitFirstDown().consume()
@@ -359,6 +368,30 @@ private fun LauncherSheet(app: App, onDismiss: () -> Unit) {
 					onDismiss()
 				})
 			}
+		}
+	}
+}
+
+/** What the pad does with how many fingers (the gesture button's sheet). */
+@Composable
+private fun GestureSheet(onDismiss: () -> Unit) {
+	val gestures = listOf(
+		Triple("gesture_tap", "Tap", "Click"),
+		Triple("gesture_double_tap", "Tap, then drag", "Drag"),
+		Triple("gesture_two_tap", "Two-finger tap", "Right click"),
+		Triple("gesture_tap_hold", "Three-finger tap", "Middle click"),
+		Triple("gesture_swipe_vertical", "Two fingers", "Scroll"),
+		Triple("gesture_pinch", "Pinch", "Zoom"),
+		Triple("gesture_swipe_horizontal", "Three fingers sideways", "Workspaces · columns"),
+		Triple("gesture_swipe_up", "Three fingers up/down", "Workspace above · below"),
+		Triple("view_dashboard_variant_outline", "Four fingers", "Overview"),
+	)
+	Sheet(onDismiss) {
+		SheetTitle("Gestures")
+		for ((icon, how, what) in gestures) Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+			Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Glyph(icon, 21f, Theme.colors.primary) }
+			Text(how, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
+			Text(what, color = Theme.colors.muted, style = Theme.text(13f), maxLines = 1)
 		}
 	}
 }

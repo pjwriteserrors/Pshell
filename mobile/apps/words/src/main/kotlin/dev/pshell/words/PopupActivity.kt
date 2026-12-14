@@ -28,6 +28,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,17 +61,21 @@ class PopupActivity : ComponentActivity() {
 			finish()
 			return
 		}
-		val lookUp = intent.component?.className?.endsWith(".LookUp") == true && isWord(text)
+		val word = isWord(text)
+		val startWithMeaning = intent.component?.className?.endsWith(".LookUp") == true && word
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) {
+			// one selection, both answers: a word can switch between its meaning and the translation
+			var meaning by remember { mutableStateOf(startWithMeaning) }
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Words) {
 				Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { finish() }) {
 					Column(
 						Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 16.dp).fillMaxWidth()
 							.shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface)
 							.clickable(remember { MutableInteractionSource() }, null) {}.padding(horizontal = 16.dp, vertical = 14.dp),
 					) {
-						if (lookUp) LookUpCard(text) else TranslateCard(text)
+						if (word) dev.pshell.lib.ui.Segmented(listOf("Meaning", "Translation"), if (meaning) 0 else 1, { meaning = it == 0 }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+						if (meaning) LookUpCard(text) else TranslateCard(text)
 					}
 				}
 			}

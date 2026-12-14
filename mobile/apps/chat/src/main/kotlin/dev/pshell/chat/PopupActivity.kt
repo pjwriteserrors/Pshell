@@ -75,7 +75,7 @@ class PopupActivity : ComponentActivity() {
 		}
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) {
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Chat) {
 				Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { finish() }) {
 					Column(
 						Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(start = 10.dp, end = 10.dp, bottom = 16.dp).fillMaxWidth()
@@ -123,7 +123,7 @@ class PopupActivity : ComponentActivity() {
 		}
 
 		Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Glyph("creation", 14f, Theme.colors.muted)
+			Glyph("creation", 14f, Theme.colors.primary)
 			val ref = use?.ref
 			Text(
 				listOfNotNull("Ask AI", ref?.let { Names.model(it, tools) }, ref?.pc?.takeIf { it.isNotEmpty() }).joinToString(" · "),
@@ -133,6 +133,10 @@ class PopupActivity : ComponentActivity() {
 				Glyph("content_copy", 18f)
 			}
 		}
+		Text(
+			"“$text”", Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2).padding(12.dp, 9.dp),
+			color = Theme.colors.muted, style = Theme.text(13f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+		)
 		val target = use
 		when {
 			!ready -> CircularProgressIndicator(Modifier.padding(4.dp).size(18.dp), color = Theme.colors.primary, strokeWidth = 2.dp)
@@ -180,6 +184,21 @@ class PopupActivity : ComponentActivity() {
 							else -> CircularProgressIndicator(Modifier.size(16.dp), color = Theme.colors.primary, strokeWidth = 2.dp)
 						}
 					}
+				}
+				// keeps the selection (and the answer, when there is one) as a chat
+				Row(
+					Modifier.padding(top = 8.dp).fillMaxWidth().height(42.dp).clip(CircleShape).background(Theme.colors.primarySoft).clickable {
+						val done = answer?.takeIf { !it.running && it.text.isNotEmpty() }
+						if (done != null) {
+							val id = repo.keepAsChat(done.ref, asked, done.text, done.thinking)
+							openApp { putExtra(MainActivity.EXTRA_CHAT, id) }
+						} else openApp { action = Intent.ACTION_SEND; type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+					},
+					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+				) {
+					Glyph("chat_outline", 17f, Theme.colors.primary)
+					Spacer(Modifier.size(8.dp))
+					Text("Continue in chat", color = Theme.colors.primary, style = Theme.text(13.5f, 650))
 				}
 				// `.ask2`
 				Row(

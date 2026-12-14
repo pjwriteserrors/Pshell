@@ -176,6 +176,11 @@ fun TrainSettingsPage(app: App, nav: Nav) {
 	}
 	Screen {
 		SubHead("Train settings", nav)
+		// without a watch there is no Watch tab: it is chosen here
+		val address by app.prefs.address.flow.collectAsState()
+		if (address.isEmpty()) Panel(tight = true) {
+			Line("watch", "Watch", "None", onClick = { nav.push(Page.Setup) }) { dev.pshell.lib.ui.Chevron() }
+		}
 		Panel(tight = true) {
 			Line("cards_outline", "Collection cards") { Switch(profile.features.cards) { set("cards", it) } }
 			Line("creation", "Reveal effects") { Switch(profile.features["effects"], enabled = profile.features.cards) { set("effects", it) } }

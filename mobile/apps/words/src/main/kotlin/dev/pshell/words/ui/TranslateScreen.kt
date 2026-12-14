@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import dev.pshell.words.App
@@ -89,7 +88,7 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 	val detected = result?.source.orEmpty()
 	Box {
 		Body {
-			Head("Translate")
+			dev.pshell.lib.ui.LargeTitle("Translate", Modifier.padding(bottom = 10.dp))
 			// `.langs`
 			Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				LangButton(if (source == "auto") detected.takeIf { it.isNotEmpty() }?.let(Languages::name) ?: "Auto" else Languages.name(source), Modifier.weight(1f)) { picking = "from" }
@@ -145,7 +144,7 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 			if (recent.isNotEmpty()) {
-				Label("Recent")
+				dev.pshell.lib.ui.Section("Recent")
 				val now = System.currentTimeMillis()
 				Card(tight = true) {
 					Column {

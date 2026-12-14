@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Home – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.scn { width: 76px; flex: none; text-align: center; }
+.scn .s { width: 64px; height: 64px; margin: 0 auto; display: grid; place-items: center; font-size: 28px; }
+.scn .n { font-size: 12.5px; font-weight: 600; margin-top: 6px; }
+.lt { border-radius: 26px; padding: 14px; height: 132px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; color: #1a1208; }
+.lt .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.22); }
+.lt > * { position: relative; }
+.lt .nm { font-size: 15px; font-weight: 700; }
+.lt .pc { font-size: 26px; font-weight: 750; letter-spacing: -.8px; }
+.lt.off { background: var(--surface-2); color: var(--muted); }
+.wheel { width: 230px; height: 230px; border-radius: 50%; margin: 10px auto 0; position: relative;
+	background: radial-gradient(circle, #fff 0%, rgba(255,255,255,0) 68%), conic-gradient(from 90deg, #ff3b3b, #ffd23b, #5bff3b, #3bffe1, #3b6bff, #c43bff, #ff3b3b); }
+.wheel .k { position: absolute; left: 62%; top: 22%; width: 30px; height: 30px; border-radius: 50%; border: 4px solid #fff; background: #ff9a3b; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.slide { height: 52px; border-radius: 26px; background: var(--surface-2); position: relative; overflow: hidden; display: flex; align-items: center; padding: 0 18px; gap: 10px; font-weight: 650; }
+.slide i.f { position: absolute; left: 0; top: 0; bottom: 0; background: var(--app); opacity: .9; }
+.slide > :not(.f) { position: relative; }
+.fx { border-radius: 20px; padding: 12px; height: 74px; display: flex; flex-direction: column; justify-content: space-between; font-size: 13.5px; font-weight: 650; background: var(--surface-2); }
+.fx.on { background: var(--app); color: #2a1f00; }
+.fx .sw { height: 8px; border-radius: 4px; }
+.plug { background: var(--surface); border-radius: 24px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.plug + .plug { margin-top: 10px; }
+.plug .dv { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.wash { width: 220px; height: 220px; margin: 10px auto 0; --p: 64; --w: 16px; }
+</style>
+</head>
+<body style="--app: #ffd166; --on-app: #2a1f00">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="home_lightbulb_outline"></i></div>
+	<div><h1>Smart Home</h1><div class="sub">Redesign · LED strips, PC lighting, scenes, sockets, energy, washer, vacuum, printer</div></div>
+	<a class="back" href="smarthome-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Home -->
+<div><div class="cap"><b>Home</b> · what is happening, scenes, devices you set</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="bell_outline"></i></div></div>
+		<div class="kicker">Sunday evening</div>
+		<div class="large">Home</div>
+		<div class="hero glow mt12">
+			<div class="row"><div class="pill app"><i class="i" data-i="movie_open_outline"></i>Film</div><span class="small muted">since 19:52</span></div>
+			<div style="font-size:19px;font-weight:750;letter-spacing:-.4px;margin-top:10px">Severance · S2 E4 on cogi</div>
+			<div class="small muted mt4">Strips dimmed, PC lights off · back when the episode ends</div>
+		</div>
+		<div class="sect"><h3>Scenes</h3><a>Edit</a></div>
+		<div class="row" style="gap:6px">
+			<div class="scn"><div class="s sh-cookie" style="background:#ffb347;color:#2a1600"><i class="i" data-i="weather_sunset"></i></div><div class="n">Evening</div></div>
+			<div class="scn"><div class="s sh-squircle" style="background:var(--app);color:#2a1f00;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--app)"><i class="i" data-i="movie_open_outline"></i></div><div class="n">Film</div></div>
+			<div class="scn"><div class="s sh-squircle" style="background:#5d6bd8;color:#fff"><i class="i" data-i="weather_night"></i></div><div class="n">Good night</div></div>
+			<div class="scn"><div class="s sh-squircle" style="background:var(--surface-2)"><i class="i" data-i="power"></i></div><div class="n">All off</div></div>
+		</div>
+		<div class="sect"><h3>Running</h3></div>
+		<div class="grid2">
+			<div class="card"><div class="lbl"><i class="i" data-i="washing_machine"></i>Washer</div><div class="mid mt8">0:42</div><div class="small muted">Cotton 40° · spin next</div><div class="bar mt8" style="height:6px"><i style="width:64%"></i></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="printer_3d_nozzle"></i>Printer</div><div class="mid mt8">78<small style="font-size:14px" class="muted">%</small></div><div class="small muted">Bracket.gcode · 0:31</div><div class="bar mt8" style="height:6px"><i style="width:78%;background:var(--cyan)"></i></div></div>
+			<div class="card span2 row" style="gap:12px"><div class="li ic" style="width:42px;height:42px;border-radius:14px;background:var(--surface-2);display:grid;place-items:center;font-size:22px"><i class="i" data-i="robot_vacuum"></i></div><div class="grow"><div class="b">Vacuum</div><div class="small muted">Docked · 98% · last run 9:10</div></div><div class="btn sm tonal"><i class="i" data-i="play"></i>Clean</div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_variant"></i><span>Home</span></div><div><i class="i" data-i="lightbulb_group_outline"></i><span>Light</span></div><div><i class="i" data-i="lightning_bolt_outline"></i><span>Energy</span></div><div><i class="i" data-i="power_socket_eu"></i><span>Sockets</span></div></div>
+</div></div></div>
+
+<!-- 2 Light -->
+<div><div class="cap"><b>Light</b> · tiles in their real colour, swipe = brightness</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="plus"></i></div></div>
+		<div class="large">Light</div>
+		<div class="chips mt8"><div class="chip on">Strips</div><div class="chip">PC</div><div class="chip">Scenes</div></div>
+		<div class="grid2 mt8">
+			<div class="lt" style="background:linear-gradient(160deg,#ffb15c,#ff7a3d)"><i class="fill" style="height:34%"></i><div class="row"><i class="i" data-i="led_strip_variant" style="font-size:22px"></i></div><div><div class="nm">Desk</div><div class="pc">34%</div></div></div>
+			<div class="lt" style="background:linear-gradient(160deg,#7e8bff,#b45cff);color:#fff"><i class="fill" style="height:70%;background:rgba(255,255,255,.16)"></i><div class="row"><i class="i" data-i="led_strip_variant" style="font-size:22px"></i><span class="tiny" style="margin-left:auto;opacity:.8">Aurora</span></div><div><div class="nm">Bed</div><div class="pc">70%</div></div></div>
+			<div class="lt off"><div class="row"><i class="i" data-i="led_strip_variant" style="font-size:22px"></i></div><div><div class="nm" style="color:var(--fg)">Kitchen</div><div class="small">Off</div></div></div>
+			<div class="lt" style="background:linear-gradient(160deg,#5ee0c4,#2f9fd8)"><i class="fill" style="height:100%;background:rgba(255,255,255,.12)"></i><div class="row"><i class="i" data-i="led_strip_variant" style="font-size:22px"></i></div><div><div class="nm">Shelf</div><div class="pc">100%</div></div></div>
+		</div>
+		<div class="sect"><h3>PC lighting</h3><span>cogi</span></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="background:linear-gradient(135deg,#ff9971,#ef99dc);color:#1d0f08"><i class="i" data-i="wallpaper"></i></div><div class="tx"><div class="tt">Wallpaper colours</div><div class="st">5 devices</div></div><span class="pill">Off now</span></div>
+			<div class="li"><div class="ic"><i class="i" data-i="monitor_screenshot"></i></div><div class="tx"><div class="tt">Screen colours</div><div class="st">Live · 30 FPS · smooth</div></div><i class="i end" data-i="chevron_right" style="font-size:20px"></i></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div class="on"><i class="i" data-i="lightbulb_group_outline"></i><span>Light</span></div><div><i class="i" data-i="lightning_bolt_outline"></i></div><div><i class="i" data-i="power_socket_eu"></i></div></div>
+</div></div></div>
+
+<!-- 3 Strip -->
+<div><div class="cap"><b>LED strip</b> · colour, brightness, most used effects</div>
+<div class="phone"><div class="screen" style="background:radial-gradient(90% 45% at 50% 18%,rgba(255,154,59,.35),var(--bg) 70%)">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="t grow">Desk</div><div class="pill ok"><i class="i" data-i="lan"></i>LAN</div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="wheel"><div class="k"></div></div>
+		<div class="slide mt20"><i class="f" style="width:34%"></i><i class="i" data-i="brightness_6" style="font-size:20px;color:#2a1f00"></i><span style="color:#2a1f00">34%</span></div>
+		<div class="sect"><h3>Effects</h3><a>All 118</a></div>
+		<div class="grid3">
+			<div class="fx on">Solid<i class="sw" style="background:#2a1f00;opacity:.25"></i></div>
+			<div class="fx">Breathe<i class="sw" style="background:linear-gradient(90deg,#ff9a3b,transparent,#ff9a3b)"></i></div>
+			<div class="fx">Colorloop<i class="sw" style="background:linear-gradient(90deg,#f33,#ff3,#3f3,#3ff,#33f)"></i></div>
+			<div class="fx">Fade<i class="sw" style="background:linear-gradient(90deg,#ff9a3b,#7e8bff)"></i></div>
+			<div class="fx">Aurora<i class="sw" style="background:linear-gradient(90deg,#2fd8a0,#7e8bff,#b45cff)"></i></div>
+			<div class="fx">Rainbow<i class="sw" style="background:linear-gradient(90deg,#f33,#fa3,#ff3,#3f3,#33f,#a3f)"></i></div>
+		</div>
+		<div class="list mt12"><div class="li plain"><div class="tx"><div class="tt">Segments · presets · setup</div></div><i class="i end" data-i="chevron_right" style="font-size:20px"></i></div></div>
+	</div>
+</div></div></div>
+
+<!-- 4 Scene editor -->
+<div><div class="cap"><b>Scene</b> · lights, when, back afterwards</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.35"><div class="large" style="margin-top:60px">Light</div></div>
+	<div class="scrim"></div>
+	<div class="sheet" style="top:70px">
+		<div class="grab"></div>
+		<div class="row"><div class="s sh-squircle" style="width:52px;height:52px;background:var(--app);color:#2a1f00;display:grid;place-items:center;font-size:26px"><i class="i" data-i="movie_open_outline"></i></div><div class="grow"><div style="font-size:22px;font-weight:750;letter-spacing:-.5px">Film</div><div class="small muted">3 strips · PC off</div></div><div class="btn sm">Save</div></div>
+		<div class="row mt16" style="gap:6px">
+			<div style="flex:1;height:46px;border-radius:14px;background:linear-gradient(160deg,#ff9a3b,#8a3a10)"></div>
+			<div style="flex:1;height:46px;border-radius:14px;background:linear-gradient(160deg,#7e8bff,#2b1d60)"></div>
+			<div style="flex:1;height:46px;border-radius:14px;background:var(--surface-2)"></div>
+			<div style="flex:1;height:46px;border-radius:14px;background:linear-gradient(160deg,#2f9fd8,#103040)"></div>
+		</div>
+		<div class="btn quiet sm block mt8"><i class="i" data-i="camera_iris"></i>Take lights as they are now</div>
+		<div class="sect" style="margin-top:18px"><h3>When</h3></div>
+		<div class="list" style="background:var(--surface-2)">
+			<div class="li plain"><div class="ic" style="background:var(--surface-3)"><i class="i" data-i="weather_sunset"></i></div><div class="tx"><div class="tt">From sunset</div><div class="st">Every day · until 23:30</div></div></div>
+			<div class="li plain"><div class="ic" style="background:var(--surface-3)"><i class="i" data-i="television_play"></i></div><div class="tx"><div class="tt">Any series</div><div class="st">Streams on cogi</div></div></div>
+			<div class="li plain"><div class="ic" style="background:var(--surface-3)"><i class="i" data-i="gamepad_variant_outline"></i></div><div class="tx"><div class="tt">Games</div><div class="st">Elden Ring, Hades II</div></div></div>
+		</div>
+		<div class="row mt16"><div class="grow b">Back afterwards</div><div class="toggle on"></div></div>
+	</div>
+</div></div></div>
+
+<!-- 5 Energy -->
+<div><div class="cap"><b>Energy</b> · forecast, 30 days, by plug</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Energy</div>
+		<div class="hero mt12">
+			<div class="lbl small muted">December · forecast</div>
+			<div class="big mt8">€ 41.80</div>
+			<div class="small muted mt4">€ 23.10 so far · 96 kWh · 31 ct/kWh</div>
+			<svg viewBox="0 0 300 80" width="100%" height="80" class="mt12">
+				<g fill="var(--app)">
+					<rect x="0" y="40" width="7" height="40" rx="3"/><rect x="10" y="34" width="7" height="46" rx="3"/><rect x="20" y="44" width="7" height="36" rx="3"/><rect x="30" y="30" width="7" height="50" rx="3"/><rect x="40" y="38" width="7" height="42" rx="3"/><rect x="50" y="26" width="7" height="54" rx="3"/><rect x="60" y="36" width="7" height="44" rx="3"/><rect x="70" y="42" width="7" height="38" rx="3"/><rect x="80" y="32" width="7" height="48" rx="3"/><rect x="90" y="22" width="7" height="58" rx="3"/><rect x="100" y="36" width="7" height="44" rx="3"/><rect x="110" y="40" width="7" height="40" rx="3"/><rect x="120" y="28" width="7" height="52" rx="3"/><rect x="130" y="18" width="7" height="62" rx="3"/>
+				</g>
+				<g fill="var(--app)" opacity=".22">
+					<rect x="140" y="34" width="7" height="46" rx="3"/><rect x="150" y="36" width="7" height="44" rx="3"/><rect x="160" y="34" width="7" height="46" rx="3"/><rect x="170" y="36" width="7" height="44" rx="3"/><rect x="180" y="34" width="7" height="46" rx="3"/><rect x="190" y="36" width="7" height="44" rx="3"/><rect x="200" y="34" width="7" height="46" rx="3"/><rect x="210" y="36" width="7" height="44" rx="3"/><rect x="220" y="34" width="7" height="46" rx="3"/><rect x="230" y="36" width="7" height="44" rx="3"/><rect x="240" y="34" width="7" height="46" rx="3"/><rect x="250" y="36" width="7" height="44" rx="3"/><rect x="260" y="34" width="7" height="46" rx="3"/><rect x="270" y="36" width="7" height="44" rx="3"/><rect x="280" y="34" width="7" height="46" rx="3"/><rect x="290" y="36" width="7" height="44" rx="3"/>
+				</g>
+			</svg>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="flash"></i>Now</div><div class="mid mt8">312 <small class="muted" style="font-size:13px">W</small></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="calendar_today"></i>Today</div><div class="mid mt8">2.9 <small class="muted" style="font-size:13px">kWh</small></div></div>
+		</div>
+		<div class="sect"><h3>By plug</h3><span>Month</span></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="desktop_tower_monitor"></i></div><div class="tx"><div class="tt">Desk</div><div class="bar mt4" style="height:5px"><i style="width:72%"></i></div></div><div class="end" style="color:var(--fg)"><b>€ 12.40</b></div></div>
+			<div class="li"><div class="ic app"><i class="i" data-i="fridge_outline"></i></div><div class="tx"><div class="tt">Fridge</div><div class="bar mt4" style="height:5px"><i style="width:38%"></i></div></div><div class="end" style="color:var(--fg)"><b>€ 6.10</b></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="lightbulb_group_outline"></i></div><div class="on"><i class="i" data-i="lightning_bolt_outline"></i><span>Energy</span></div><div><i class="i" data-i="power_socket_eu"></i></div></div>
+</div></div></div>
+
+<!-- 6 Sockets -->
+<div><div class="cap"><b>Sockets</b> · the only place plugs are switched</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify_scan"></i></div></div>
+		<div class="large">Sockets</div>
+		<div class="plug mt12" style="box-shadow:inset 0 0 0 1.5px var(--app-line)">
+			<div class="row"><div class="ic sh-squircle" style="width:44px;height:44px;background:var(--app);color:#2a1f00;display:grid;place-items:center;font-size:22px"><i class="i" data-i="power_socket_eu"></i></div><div class="grow"><div class="b">Desk</div><div class="small muted"><span class="appc b">186 W</span> · 1.9 kWh today</div></div><div class="toggle on"></div></div>
+			<div class="dv"><span class="pill"><i class="i" data-i="desktop_tower"></i>cogi</span><span class="pill"><i class="i" data-i="monitor"></i>2 monitors</span><span class="pill"><i class="i" data-i="speaker"></i>Speakers</span></div>
+			<div class="row mt12" style="gap:6px"><div class="chip line">Off after…</div><div class="chip line">Off at…</div><div class="chip line"><i class="i" data-i="alert_outline"></i>Above 400 W</div></div>
+		</div>
+		<div class="plug"><div class="row"><div class="ic sh-squircle" style="width:44px;height:44px;background:var(--surface-2);display:grid;place-items:center;font-size:22px"><i class="i" data-i="fridge_outline"></i></div><div class="grow"><div class="b">Fridge</div><div class="small muted">64 W · 0.9 kWh today</div></div><div class="toggle on"></div></div></div>
+		<div class="plug"><div class="row"><div class="ic sh-squircle" style="width:44px;height:44px;background:var(--surface-2);display:grid;place-items:center;font-size:22px"><i class="i" data-i="printer_3d"></i></div><div class="grow"><div class="b">Printer</div><div class="small muted">Off · off at 23:00</div></div><div class="toggle"></div></div></div>
+		<div class="plug"><div class="row"><div class="ic sh-squircle" style="width:44px;height:44px;background:var(--surface-2);display:grid;place-items:center;font-size:22px"><i class="i" data-i="kettle_outline"></i></div><div class="grow"><div class="b">Kitchen</div><div class="small muted">0 W</div></div><div class="toggle on"></div></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="lightbulb_group_outline"></i></div><div><i class="i" data-i="lightning_bolt_outline"></i></div><div class="on"><i class="i" data-i="power_socket_eu"></i><span>Sockets</span></div></div>
+</div></div></div>
+
+<!-- 7 Washer -->
+<div><div class="cap"><b>Washing machine</b> · running, presets first</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="t grow">Washer</div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="ring wash" style="--rbg:var(--bg)"><div style="text-align:center"><i class="i appc" data-i="washing_machine" style="font-size:28px"></i><div class="big mt8">0:42</div><div class="small muted mt4">ends 20:56</div></div></div>
+		<div class="row mt16" style="justify-content:center;gap:6px"><span class="pill">Wash</span><span class="pill">Rinse</span><span class="pill app">Spin</span><span class="pill">Done</span></div>
+		<div class="card mt16"><div class="row"><div class="grow"><div class="b">Cotton 40°</div><div class="small muted">1200 rpm · Extra rinse · Anti-crease</div></div></div>
+			<div class="row mt12"><div class="btn quiet sm grow"><i class="i" data-i="pause"></i>Pause</div><div class="btn quiet sm grow"><i class="i" data-i="stop"></i>Stop</div></div></div>
+		<div class="sect"><h3>My presets</h3><a>New</a></div>
+		<div class="chips"><div class="chip"><i class="i" data-i="tshirt_crew_outline"></i>Shirts</div><div class="chip"><i class="i" data-i="bed_outline"></i>Bedding 60°</div><div class="chip"><i class="i" data-i="run"></i>Sport</div></div>
+	</div>
+</div></div></div>
+
+<!-- 8 Widgets -->
+<div><div class="cap"><b>Widgets</b> · scenes, strip, power, washer, printer (no plug switches)</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#fff6f0;--glass:rgba(20,16,10,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><span class="b">Scenes</span><span class="small" style="margin-left:auto;opacity:.6">Film on</span></div>
+			<div class="row" style="justify-content:space-between">
+				<div class="sh-cookie" style="width:58px;height:58px;background:#ffb347;color:#2a1600;display:grid;place-items:center;font-size:26px"><i class="i" data-i="weather_sunset"></i></div>
+				<div class="sh-squircle" style="width:58px;height:58px;background:var(--app);color:#2a1f00;display:grid;place-items:center;font-size:26px"><i class="i" data-i="movie_open_outline"></i></div>
+				<div class="sh-squircle" style="width:58px;height:58px;background:#5d6bd8;display:grid;place-items:center;font-size:26px"><i class="i" data-i="weather_night"></i></div>
+				<div class="sh-squircle" style="width:58px;height:58px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:26px"><i class="i" data-i="power"></i></div>
+			</div>
+		</div>
+		<div class="w s22" style="background:linear-gradient(160deg,#ffb15c,#ff7a3d);color:#2a1600;display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="led_strip_variant" style="font-size:24px"></i><div><div class="b">Desk</div><div class="big" style="font-size:32px">34%</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="lightning_bolt" style="font-size:20px;color:var(--app)"></i><span class="small" style="opacity:.7">Power</span></div><div><div class="big" style="font-size:32px">312<small style="font-size:13px;color:inherit;opacity:.6">W</small></div><div class="small" style="opacity:.7">€ 41.80 forecast</div></div></div>
+		<div class="w s41"><i class="i" data-i="washing_machine" style="font-size:26px;color:var(--app)"></i><div class="grow"><div class="b">Washer · 0:42</div><div class="bar mt4" style="height:5px;background:rgba(255,255,255,.12)"><i style="width:64%"></i></div></div><i class="i" data-i="printer_3d_nozzle" style="font-size:24px;opacity:.7"></i><span class="b">78%</span></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Light tiles are the light</b>: gradient of the strip's real colours, the brightness as a lighter fill rising from the bottom; off = plain surface.</li>
+			<li><span class="tag p1">now</span>Scenes as big expressive shapes (cookie / squircle) with a ring on the active one, the same on Home and in the widget.</li>
+			<li><span class="tag p1">now</span>Strip screen glows in the current colour; effects as tiles with a tiny preview stripe of their colours.</li>
+			<li><span class="tag p2">next</span>Washer and printer as a big progress ring with phase pills, the controls below in one card.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>"Now" hero on Home</b>: which scene is on, why (series, game, sunset) and when it goes back – answers "why is my light like this".</li>
+			<li><span class="tag p1">now</span>Sockets get their devices as pills and their schedule as chips right on the card (Off after / Off at / Above n W), no extra page.</li>
+			<li><span class="tag p2">next</span>Energy: past days solid, the rest of the month as faded forecast bars – the forecast becomes visible, not only a number.</li>
+			<li><span class="tag p2">next</span>Long-press a light tile = colour sheet in place; double-tap = last effect.</li>
+			<li><span class="tag p3">later</span>Edit WLED segments one by one (open in the plan).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Streams / Games</b>: the hero links to the running episode or game; scene triggers pick series and games from those apps' data.</li>
+			<li><span class="tag p2">next</span><b>Calendar</b>: "washer done" and "print done" as entries on today's timeline; vacuum schedule shows in the calendar.</li>
+			<li><span class="tag p2">next</span><b>Expenses</b>: the electricity entry takes the month forecast automatically (amount from smart home already exists – show it on both sides).</li>
+			<li><span class="tag p2">next</span><b>Music</b>: optional scene trigger "music plays on the PC" with cover colours for the strips.</li>
+			<li><span class="tag p3">later</span>Real push from pcore instead of the 15-minute poll for washer / robot / printer notices.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Scenes widget with the same shapes as the app, active one marked.</li>
+			<li><span class="tag p1">now</span>One "running" strip: washer, printer and vacuum in one line, only what runs.</li>
+			<li><span class="tag p2">next</span>Strip widget in the strip's colour, swipe up/down for brightness.</li>
+			<li>No plug switches on widgets or Home – they stay on Sockets.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

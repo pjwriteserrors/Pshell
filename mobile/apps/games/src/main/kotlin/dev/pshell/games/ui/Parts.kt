@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.pshell.games.App
 import dev.pshell.games.data.Game
+import dev.pshell.lib.ui.DockSpace
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import kotlinx.coroutines.launch
@@ -109,11 +111,11 @@ fun RunningTag(modifier: Modifier = Modifier) {
 @Composable
 fun Pill(text: String, on: Boolean, icon: String? = null, onClick: () -> Unit) {
 	Row(
-		Modifier.height(28.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 11.dp),
+		Modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Theme.colors.primary else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 13.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		if (icon != null) Glyph(icon, 15f, if (on) Theme.colors.primary else Theme.colors.fg)
-		Text(text, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(12.5f, if (on) 600 else 400), maxLines = 1)
+		if (icon != null) Glyph(icon, 16f, if (on) Theme.colors.onPrimary else Theme.colors.fg)
+		Text(text, color = if (on) Theme.colors.onPrimary else Theme.colors.fg, style = Theme.text(13.5f, 550), maxLines = 1)
 	}
 }
 
@@ -130,7 +132,7 @@ fun Body(onRefresh: suspend () -> Unit, content: @Composable ColumnScope.() -> U
 			refreshing = false
 		}
 	}, Modifier.fillMaxSize()) {
-		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)), content = content)
+		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = DockSpace + 16.dp)), content = content)
 	}
 }
 
@@ -168,24 +170,12 @@ fun SheetTitle(text: String) {
 	Text(text, Modifier.padding(bottom = 6.dp), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** `.nav` */
+/** `.large` with what sits at its end (search, add) */
 @Composable
-fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(68.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+fun BigHead(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		LargeTitle(title, Modifier.weight(1f))
+		trailing()
 	}
 }
 

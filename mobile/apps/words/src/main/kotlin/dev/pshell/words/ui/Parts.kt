@@ -47,7 +47,7 @@ import dev.pshell.lib.ui.Theme
 
 /** `.body`: a scrolling column with the mockup's padding */
 @Composable
-fun Body(bottom: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Body(bottom: Dp = dev.pshell.lib.ui.DockSpace + 12.dp, content: @Composable ColumnScope.() -> Unit) {
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom)), content = content)
 }
 

@@ -58,12 +58,6 @@ class App : Application() {
 				Widgets.update(this@App)
 			}
 		}
-		scope.launch {
-			remote.canvas.drop(1).collect { state ->
-				if (state != null) cache.scenes(state.scenes)
-				Widgets.update(this@App)
-			}
-		}
 		ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
 			override fun onStart(owner: LifecycleOwner) {
 				core.connect()

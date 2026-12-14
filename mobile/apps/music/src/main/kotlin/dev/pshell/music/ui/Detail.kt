@@ -95,7 +95,8 @@ fun AlbumScreen(app: App, nav: Nav, id: String) {
 	val library by app.repo.library.collectAsState()
 	val now by app.player.now.collectAsState()
 	val album = library.albumById[id]
-	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = MINI)) {
+	val tint = pageTint(coverColor(app, album?.cover.orEmpty(), id))
+	LazyColumn(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to tint, 0.45f to Theme.colors.bg)).padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = MINI)) {
 		item { PageHead(nav, album?.let { { nav.sheet = Sheet.Song(it.songs.map { s -> s.path }, it.title) } }) }
 		if (album == null) {
 			item { Quiet("This album is gone") }
@@ -114,8 +115,10 @@ fun AlbumScreen(app: App, nav: Nav, id: String) {
 						song.artist.takeIf { it.isNotEmpty() && it != album.artist && !album.own },
 						"lyrics".takeIf { song.lrc || song.lines.isNotEmpty() },
 					).joinToString(" · ").ifEmpty { null }
-					TrackRow(number, song, song.path == now.path, sub, { app.player.play(album.songs.map { it.path }, index) }) {
-						nav.sheet = Sheet.Song(listOf(song.path), song.title)
+					Swipe({ app.player.add(listOf(song.path), next = true) }, { nav.sheet = Sheet.AddTo(listOf(song.path)) }) {
+						TrackRow(number, song, song.path == now.path, sub, { app.player.play(album.songs.map { it.path }, index) }) {
+							nav.sheet = Sheet.Song(listOf(song.path), song.title)
+						}
 					}
 				}
 			}

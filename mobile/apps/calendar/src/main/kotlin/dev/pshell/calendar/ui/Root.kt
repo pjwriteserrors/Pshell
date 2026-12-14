@@ -124,7 +124,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Calendar) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -179,33 +179,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Tab.Weather -> WeatherScreen(app, shell)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null && (nav.tab == Tab.Calendar || nav.tab == Tab.People || nav.tab == Tab.Tracking)) 84.dp else 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null && (nav.tab == Tab.Calendar || nav.tab == Tab.People || nav.tab == Tab.Tracking)) 80.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
+		if (page == null) dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) })
 		else Box(Modifier.navigationBarsPadding().imePadding())
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in Tab.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(62.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
 	}
 }
 

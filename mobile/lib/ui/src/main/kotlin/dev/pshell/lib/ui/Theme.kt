@@ -54,9 +54,13 @@ object Theme {
 	}
 }
 
-/** Provides the palette; a new one (a wallpaper palette later) fades in. */
+/**
+ * Provides the palette; a new one (a wallpaper palette later) fades in.
+ * [accent]: the app's own colour, which becomes the palette's primary.
+ */
 @Composable
-fun PshellTheme(target: Palette, content: @Composable () -> Unit) {
+fun PshellTheme(palette: Palette, accent: AppAccent? = null, content: @Composable () -> Unit) {
+	val target = accent?.apply(palette) ?: palette
 	var shown by remember { mutableStateOf(target) }
 	var from by remember { mutableStateOf(target) }
 	val progress = remember { Animatable(1f) }

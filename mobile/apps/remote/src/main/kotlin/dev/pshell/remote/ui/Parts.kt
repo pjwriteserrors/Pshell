@@ -38,6 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -54,19 +57,20 @@ import dev.pshell.remote.data.Pc
 /** `.body`: a scrolling column with the mockup's padding. */
 @Composable
 fun Body(content: @Composable ColumnScope.() -> Unit) {
-	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)), content = content)
+	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 16.dp)), content = content)
 }
 
 /** `.chip`, lit when [on] (`.chip.on`) */
 @Composable
 fun Pill(text: String, on: Boolean = false, icon: String? = null, height: Int = 28, onClick: (() -> Unit)? = null) {
 	val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+	val fg = if (on) Theme.colors.onPrimary else Theme.colors.fg
 	Row(
-		Modifier.height(height.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface2).then(click).padding(horizontal = 11.dp),
+		Modifier.height((height + 4).dp).clip(RoundedCornerShape(12.dp)).background(if (on) Theme.colors.primary else Theme.colors.surface2).then(click).padding(horizontal = 13.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		if (icon != null) Glyph(icon, 15f, if (on) Theme.colors.primary else Theme.colors.fg)
-		Text(text, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(if (height > 30) 13.5f else 12.5f, if (on) 600 else 400), maxLines = 1)
+		if (icon != null) Glyph(icon, 16f, fg)
+		Text(text, color = fg, style = Theme.text(if (height > 30) 13.5f else 12.5f, if (on) 650 else 550), maxLines = 1)
 	}
 }
 
@@ -115,15 +119,35 @@ fun PageHead(title: String, onBack: () -> Unit, back: String = "chevron_left", t
 
 /** A slider in the app's colours (volume, brightness), set when let go and while dragging at most every so often. */
 @Composable
-fun Level(value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+fun Level(value: Float, modifier: Modifier = Modifier, seek: Boolean = false, onChange: (Float) -> Unit) {
 	var shown by remember { mutableStateOf(value) }
 	var dragging by remember { mutableStateOf(false) }
 	LaunchedEffect(value) { if (!dragging) shown = value }
-	Slider(
-		shown, { shown = it; dragging = true; onChange(it) }, modifier.height(28.dp),
-		onValueChangeFinished = { dragging = false; onChange(shown) },
-		colors = SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary, inactiveTrackColor = Theme.colors.surface3),
-	)
+	if (seek) {
+		Slider(
+			shown, { shown = it; dragging = true; onChange(it) }, modifier.height(28.dp),
+			onValueChangeFinished = { dragging = false; onChange(shown) },
+			colors = SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary, inactiveTrackColor = Theme.colors.surface3),
+		)
+		return
+	}
+	// a big fill bar: drag (or tap) anywhere on it
+	androidx.compose.foundation.layout.BoxWithConstraints(
+		modifier.height(44.dp).clip(RoundedCornerShape(16.dp)).background(Theme.colors.surface3)
+			.pointerInput(Unit) {
+				detectTapGestures { offset -> shown = (offset.x / size.width).coerceIn(0f, 1f); onChange(shown) }
+			}
+			.pointerInput(Unit) {
+				detectHorizontalDragGestures(
+					onDragStart = { offset -> dragging = true; shown = (offset.x / size.width).coerceIn(0f, 1f) },
+					onDragEnd = { dragging = false; onChange(shown) },
+					onDragCancel = { dragging = false },
+				) { change, _ -> shown = (change.position.x / size.width).coerceIn(0f, 1f); onChange(shown) }
+			},
+	) {
+		Box(Modifier.fillMaxSize().fillMaxWidth(shown.coerceIn(0f, 1f)).background(Theme.colors.primary))
+		Text("${(shown * 100).toInt()}", Modifier.align(Alignment.CenterEnd).padding(end = 14.dp), color = Theme.colors.fg, style = Theme.text(13f, 650))
+	}
 }
 
 /** A picture a PC offers (`/blob/…`), fetched through the base app. */
@@ -193,12 +217,12 @@ fun time(seconds: Double): String {
 @Composable
 fun SquareTile(label: String, icon: String, on: Boolean, modifier: Modifier = Modifier, dim: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
 	Column(
-		modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Theme.colors.primarySoft else Theme.colors.surface)
+		modifier.clip(RoundedCornerShape(22.dp)).background(if (on) Theme.colors.primary else Theme.colors.surface)
 			.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(6.dp),
 		horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
 	) {
-		Glyph(icon, 23f, if (on) Theme.colors.primary else if (dim) Theme.colors.faint else Theme.colors.fg)
-		Text(label, color = if (dim) Theme.colors.faint else Theme.colors.muted, style = Theme.text(11f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+		Glyph(icon, 24f, if (on) Theme.colors.onPrimary else if (dim) Theme.colors.faint else Theme.colors.fg)
+		Text(label, color = if (on) Theme.colors.onPrimary else if (dim) Theme.colors.faint else Theme.colors.muted, style = Theme.text(11f), maxLines = 2, overflow = TextOverflow.Ellipsis,
 			textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 	}
 }

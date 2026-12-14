@@ -59,7 +59,7 @@ class IdeaActivity : ComponentActivity() {
 		if (intent?.getBooleanExtra(EXTRA_VOICE, false) == true && savedInstanceState == null) listen()
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) {
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Rhymes) {
 				Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { finish() }, contentAlignment = Alignment.BottomCenter) {
 					Column(
 						Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Theme.colors.surface)

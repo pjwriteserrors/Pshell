@@ -225,6 +225,7 @@ Endpunkte, melden Änderungen aber genauso.
 | 14 | Spiele | Bibliothek wie am PC, Start über Sunshine/Moonlight, Gratis-Spiele, Wunschliste | Spielstatistik, Gratis-Spiele, Angebote |
 | 15 | Wörterbuch & Übersetzung | Wörterbuch und Übersetzer wie am PC | Suchleiste Wörterbuch, Suchleiste Übersetzung |
 | 16 | KI-Chat | lokale Modelle aller PCs, Modelle installieren | Schnellfrage |
+| 17 | Mind | Stimmung, Tagebuch, Zusammenhänge, Ende-zu-Ende-verschlüsselt | neutraler Check-in (ohne Inhalt) |
 
 ### 0. pcore (Basis-App)
 
@@ -272,6 +273,38 @@ entfernen) und „Share with…“ (Nutzer aus `/api/users`, Stufe view), über 
 angemeldete Sitzung. View = nur Status: kein Wecken/Sperren auf Home, im
 PC-Widget und in Remote (Power-Knopf, Widget), `access` aus `/api/power`.
 
+- **App Store** (Tab „Apps“, Entwurf `docs/mockups/netcore-apps.html`): alle
+  APKs liegen auf pcore (die letzten 3 Builds je App), jeder Build an einem PC
+  lädt sich selbst hoch; netcore installiert per Klick (PackageInstaller) und
+  aktualisiert automatisch (Standard an, nur im WLAN, eine Benachrichtigung
+  danach). Ab dem ersten Update über netcore ist netcore der Installer der
+  Apps, dann fragt Android nicht mehr nach. Die Build-Nummer kommt aus git
+  (Anzahl der Commits), „What’s new“ aus den Commits der App.
+  Gebaut 2026-12-14: pcore `pshell_core/appstore.py` (`/api/apps`, Event `apps`),
+  `scripts/apps/publish.py` (läuft nach jedem `mobile/build.sh … assemble…`,
+  `PSHELL_NO_PUBLISH=1` lässt es; Zertifikat per apksigner, ein anders
+  signierter Build wird mit 409 abgelehnt), versionCode = Minute des Builds
+  seit 2026-01-01 und versionName = Anzahl der Commits (`mobile/build.gradle.kts`),
+  netcore `apps/AppStore.kt` + `ui/AppsScreen.kt` (stündlich im WLAN und nach dem
+  Event, PackageInstaller mit `USER_ACTION_NOT_REQUIRED` und Update-Ownership).
+  Korrigiert 2026-12-14: eine Warteschlange für alles (ein zweiter Klick,
+  „Update all“ oder der Hintergrund-Check reihen eine App, die schon wartet
+  oder lädt, nicht noch einmal ein), vor jeder Installation wird geprüft, ob
+  der Build schon drauf ist, eine fertig geladene APK bleibt bis zur
+  erfolgreichen Installation liegen (ein neuer Versuch lädt nicht neu), und
+  neue Veröffentlichungen brechen einen laufenden Check nicht mehr ab
+  (`APPEND_OR_REPLACE` statt `REPLACE`).
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/netcore.html`,
+`netcore-widgets.html`): Akzent `AppAccent.Netcore`, schwebendes Dock mit
+Update-Zähler am Apps-Tab, große Titel, PC-Karten färben sich nach Zustand
+(grün offen, amber gesperrt/weckend, flach schlafend), Server als Hero mit
+Ring (RAM/SSD) und Temperatur; die vier Widgets (PCs, netcore, Zwischenablage,
+Senden) mit eigenem Layout je Größe über `:lib:widget`. Offen: Suche als
+Launcher mit Treffern aus den anderen Apps (braucht Such-Provider der Apps),
+ein Benachrichtigungs-Eingang für pcore-Ereignisse aller Apps (Glocke),
+24-h-Lastkurve im netcore-Widget (pcore hält keine Historie für Geräte).
+
 ### 1. Remote
 
 Heute: Touchpad, Tastatur, Befehle, Terminal, Fenster, Launcher, Radialmenü,
@@ -289,13 +322,12 @@ Neu/besser:
   nicht installiert, bietet die App die Installation an. Die JPEG-Ansicht
   bleibt als Vorschau/Notlösung.
 - Medien-Fernbedienung als Vollbild (Player, Lautstärke pro App, Ausgabe).
-- Canvas (aus dem Portal): Monitore als Karte, Szenen, Verlauf.
 - Air-Mouse per Gyro, Präsentationsmodus (Laserpointer = `Laser.qml`),
   Gamepad-Modus.
 - PC wecken/ausschalten über pcore `/api/power`, schneller PC-Wechsel.
 - Bluetooth, Helligkeit/DDC, Energieprofil, Nicht stören.
 
-Widgets: Mediensteuerung, Befehls-Kacheln, PC wecken/sperren, Canvas-Szenen.
+Widgets: Mediensteuerung, Befehls-Kacheln, PC wecken/sperren.
 
 Stand 2026-12-08: native App `:apps:remote` (`dev.pshell.remote`) nach dem
 freigegebenen Entwurf gebaut (docs/remote-app.md, Testliste
@@ -303,11 +335,29 @@ docs/testing/remote-app.md): PC-Start, Stream-Sheet (Sunshine starten/wecken,
 Koppeln per PIN aus Moonlight über `power_pair`, Übergabe an Moonlights
 `ShortcutTrampoline`), Touchpad ohne Scroll-Leiste (Gesten auf dem Handy,
 neuer Binär-Frame `0x04` im Phone-Daemon, Air-Mouse per Gyro), Tastatur,
-Medien, Befehle & Fenster, Canvas, Präsentieren (Laser über neue
+Medien, Befehle & Fenster, Präsentieren (Laser über neue
 `session`-Aktion `laser`), vier Widgets. ICore Version 2 (`send`,
 `sendBytes`, `blob`) in der Basis-App. Offen: Gamepad-Modus,
 Auflösung/FPS an Moonlight (nimmt es nur aus den eigenen Einstellungen),
 Terminal und Radialmenü aus der alten App.
+
+Stand 2026-12-14: Canvas und das Szenen-Widget entfernt (Wunsch des Users).
+Touchpad wie ein echtes Trackpad: ein Finger auf dem Handy wie bisher, ab dem
+zweiten Finger gehen alle Finger roh an das virtuelle Clickpad am PC, libinput
+und niri machen daraus Scrollen mit Schwung, Pinch, Zwei-/Drei-Finger-Taps und
+niris Drei-/Vier-Finger-Wischgesten. Redesign-Entwürfe für alle Apps:
+`docs/mockups/redesign/index.html` – Design, Widgets und die
+Verbesserungsideen aller Apps am 2026-12-14 vom User freigegeben.
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/remote.html`,
+`remote-widgets.html`): Akzent `AppAccent.Remote`, schwebendes Dock; PC-Tab mit
+dem Bild des PC-Bildschirms als Hero (alle 20 s über `capture screen`, nur mit
+Screenshot-Plugin) und „Stream“ darauf, Kacheln in ihren Farben; Trackpad als
+eine Glasfläche mit Klickleiste und Gesten-Sheet; Lautstärke/Helligkeit als
+große Füllbalken; Widgets Media, Commands, PC und neu Trackpad mit eigenem
+Layout je Größe. Offen: Qualitäts-Chips an Moonlight (nimmt sie nur aus den
+eigenen Einstellungen), Anzeige „Workspace 2“ bei Gesten (bräuchte Rückmeldung
+von niri über den Daemon), Spielmodus-Befehl gemeinsam mit Games.
 
 ### 2. Streams
 
@@ -350,6 +400,17 @@ laufen noch am PC; PC aus = letzter Stand + Abspielen + Fortschritt), yt-dlp
 auf dem Pi braucht für YouTube evtl. eine JS-Runtime/Anmeldung, Twitch-Chat,
 Together, Offline/Nachtladen, Ton/Untertitel/Qualität pro Serie, Teile und
 Kanäle zusammenlegen in Entdecken.
+
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/streams.html): Akzent
+Rot, schwebendes Dock, große Titel, „Continue“ als großes Bild oben bei Tonight.
+Echtes Pausenmenü im Player (hoch und quer): abgedunkeltes Bild, Titel/Folge,
+dicke Suchleiste mit Intro/Outro (grün), Sponsor (gelb) und Highlights,
+Zeit-Blase beim Ziehen, ±10 s, vorige/nächste Folge, Stop, Play on PC,
+Audio/Untertitel/Qualität (Tracks des Players), Tempo, Sleep-Timer (15/30/60 min,
+Ende der Folge). Widgets neu mit `:lib:widget` (Live 1×1–4×4 mit Avataren,
+Nächste Folge im Poster, Diese Woche). Offen: Vorschaubilder in der
+Suchleiste (Storyboards müsste der PC exportieren), Recaps über das
+Standardmodell (KI-Chat), Widgets ausblenden wenn leer.
 
 ### 3. Kalender & Wetter
 
@@ -432,6 +493,17 @@ Widgets:
 - Heute, Agenda (gibt es), kleiner Monat, Wetter jetzt + Stunden, nächste
   Erinnerung, Pakete (was heute kommt, Stufe als Balken), nächstes Meeting.
 
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/calendar.html`,
+Build 499150): Akzentfarbe, schwebendes Dock, große Titel, „Up next“-Hero mit
+Countdown und Join, Tages-Zeitleiste mit Jetzt-Linie, Wetter mit großer Zahl;
+alle sieben Widgets mit eigenem Layout je Größe (`:lib:widget`): Monat
+(1×1 Datum, 2×1 Datum + nächster Termin, 2×2 Mini-Monat, groß wie bisher),
+Heute (1×1 Anzahl, 2×2 nächster Termin), Wetter (1×1, 2×2, 4×2 Stundenkurve,
+4×3/4×4 Wochen-Spannweiten), Pakete, Erinnerung (Cookie, 2×2), Schnell-Erinnerung
+(Cookie, Pille mit Mikro), Meeting (Countdown-Ring). Offen: Wetter am Ort jedes
+Termins im Zeitstrahl-Widget, „Add to calendar“-Karte aus Mails (braucht
+Messages/pcore), Abfahrtszeit-Hinweis über pcore.
+
 ### 4. Musik
 
 Heute: NAS-Musik, PC-Player, Lyrics, „Was läuft?“, Ton, Sounds.
@@ -471,6 +543,21 @@ auch ohne PC und kennt die Bibliothek), drei Widgets. Offen: Wiedergabe-Stand
 (`music-session.json`) über `progress`, Playlist-Ansicht im Desktop-Player,
 Erkennen über den PC, wenn die NAS weg ist.
 
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/music.html,
+music-widgets.html; Build 499142): Akzent Music, schwebendes Dock mit neuem
+Tab „Listen“ (Weiter-Karte in der Cover-Farbe mit „Resume here“/„On PC“,
+Neu auf der NAS, eigene Songs, Playlists), Mini-Player über dem Dock (hoch
+wischen = Now playing, seitlich = Song vor/zurück), Now playing und Album in
+der Cover-Farbe (androidx.palette), eckiger Play-Knopf, Zeilen wischen
+(rechts = als Nächstes, links = zur Playlist), Lyrics-Zeile lang drücken =
+teilen, Sleep-Timer (15/30/60 min, Ende des Songs) im ⋮-Menü; drei Widgets
+mit eigenem Layout je Größe (Player 1×1–4×4 in Cover-Farbe, Lyrics 4×1/2×2/4×2
+mit Zeilen davor/danach, Erkennen 1×1-Cookie/2×1/2×2 mit zuletzt gefunden).
+Offen: Lyrics-Zeile als Bild teilen (jetzt Text); „Licht folgt dem Cover“
+(Smart Home); Workout-Playlist zum Training (Health); nicht vorhandene
+erkannte Songs als „Wanted“-Liste zum Holen am PC; Shared-Element-Übergang
+Cover → Now playing.
+
 ### 5. Rhymes (Lyrics-Editor)
 
 Heute: nur am Desktop (`Rhymes.qml`, `scripts/rhymes/`, `docs/rhymes.md`).
@@ -499,6 +586,17 @@ denselben Song bearbeiten), Tondateien auf der NAS, Versionen als Datensätze
 (jedes Gerät macht weiter seine automatischen), Wörterbuch in der App,
 Thesaurus (19 MB) wird beim ersten Öffnen von „Words“ geladen. Zeichnen des
 Tagesbeats und „Behalten“ macht ein PC; ohne PC zeigt die App den letzten Tag.
+
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/rhymes.html,
+rhymes-widgets.html; Build 499145): Akzent Rhymes, Dock, große Titel, FAB,
+Reimschema als Textmarker (weicher Farbstreifen hinter dem Wort plus
+Unterstrich), Songkarten mit Abschnitts-Streifen (Verse/Hook/Bridge in
+Farben); Widgets je Größe (Heute 1×1–4×2 mit Cookie-Play und Serie, letzter
+Song 2×1–4×2 mit Abschnitten und letzten Zeilen, Idee 1×1-Mikro/2×1/4×1).
+Offen: Take mit Stern → Mixdown nur aus Stern-Takes; „immer wieder benutzt“
+als Balkenliste; Rap-along mit Karaoke-Füllung und 4-Schlag-Takt; Words-
+Definition beim langen Druck auf einen Reim (Words-App); Beat-Packs aus Files
+importieren; Link aus Music zurück in den Sheet.
 
 ### 6. NAS
 
@@ -548,6 +646,19 @@ vier Widgets. Offen: „Jetzt sichern“ braucht `nas backup` im Phone-Daemon,
 Intro-Marken auf dem NAS, Bewertungen/Bearbeiten/Upscale für Bilder,
 Upload-Links aus der App, Karte für Orte, PC wecken, Musik, Web-Teil.
 
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/nas.html,
+nas-widgets.html; Build 499152): Akzent NAS, Photos ist der erste Tab, Dock,
+große Titel, „Vor einem Jahr“ als großer Hero, Personen als Cookie-Formen und
+Orte als Kachel über der Zeitleiste, Speicher mit Duplikaten und Papierkorb
+als zwei Bento-Kacheln; Teilen wählt das Ziel schon vor (zuletzt benutzt /
+nach Datum, gab es schon). Widgets je Größe (Vor einem Jahr 1×1 rund bis 4×4
+Foto vollflächig, Upload mit Ring/Balken, Speicher mit Ring, Zuletzt mit
+Video-Fortschrittsring).
+Offen: Titel von „Vor einem Jahr“ aus den Kalender-Ereignissen des Tages
+(Calendar-App/pcore); Backups pro Gerät als Statuskarte mit OK/Alt-Pills und
+Warn-Widget (braucht `nas backup` im Phone-Daemon); Filme/Musik der NAS in
+Streams/Music verlinken; NAS-Transfers in Files.
+
 ### 7. Dateien (PC)
 
 Heute: PC-Dateien, Dateimanager (Tags, Favoriten, Sammlungen), Regale,
@@ -594,6 +705,20 @@ Teilen-Ziel (Dateien an einen Ort, Magnet an den PC, Link am PC öffnen).
 Offen: eigene Downloads des Handys, Tags ohne PC (von pcore lesen),
 NAS-Status, Video-Streaming statt ganz laden.
 
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/files.html,
+files-widgets.html; Build 499152): Akzent Files, Dock, große Titel, Orte als
+Bento (Downloads voll in der Akzentfarbe), laufender Download als Hero mit
+Live-Geschwindigkeitskurve, Ordner zeigen sich von selbst als Raster (Bilder,
+Videos) oder Liste (Dokumente), pro Ordner umschaltbar und gemerkt; Datei-
+Sheet mit 8 Knöpfen und „View“ farbig (gab es schon). Widgets je Größe
+(Regal 1×1-Cookie/2×2-Raster/4×1/4×2, Downloads mit Ring und Geschwindigkeit,
+Transfers Gerät → Gerät).
+Offen: „Add to Expenses“ für PDFs mit Tag Rechnungen (Expenses-App, Betrag
+vom PC); „Retry“/„Wecken und wiederholen“ bei fehlgeschlagenen Transfers
+(pcore weckt); Videos streamen statt ganz laden; „Move to NAS“ und NAS-Knoten
+in Transfers; Watcher-Benachrichtigung mit Pause/Abbrechen/„To phone“;
+Auswahl-Aktionen im Dock statt eigener Leiste.
+
 ### 8. Nachrichten
 
 Heute: Mail als Chats, Newsletter, Identitäten.
@@ -638,6 +763,14 @@ bleiben auf dem Handy (der Text-Entwurf weiter auf allen Geräten). Bleibt in
 der Nachrichten-App: Anhänge gehören zur Mail, keine eigene App.
 Offen: eigene Ordner außer Posteingang/Gesendet/Archiv, Outlook-Aliasse als
 Absender, Anhänge in neuen Mails (nur im Chat).
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/messages.html`,
+Build 499146): Akzentfarbe, Dock, große Titel mit Ungelesen-Zahl, Wischen nach
+rechts archiviert, nach links öffnet Snooze, „Write“-FAB; Widgets Unread
+(1×1, 2×1, 4×1, 2×2 je Identität) und Recent (2×1 Avatare, 2×2, 4×2, 4×4 mit
+Schreiben). Offen: Termine aus Mails als „Add to calendar“-Karte mit
+Frei/Belegt (braucht Kalenderdaten in Messages), Kundenseite mit
+Teamwork-Stunden (braucht Work/pcore), Antwortfeld direkt im Widget.
 
 ### 9. Arbeit
 
@@ -697,6 +830,16 @@ Gebaut 2026-12-09 (docs/work-app.md, Testliste docs/testing/work-app.md):
   Teilen/Markieren „Read“, weiterlesen über Sammlung `progress` (reader.json
   `texts`), am PC weiterlesen über Topic `reader` (`read` mit `index`).
 - Offen: Push für wartende Agenten, KI-Kategorie ohne PC.
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/work.html`,
+Build 499141): Akzentfarbe, Dock, laufender Timer als Hero mit großer Zeit,
+Kacheln Heute/Wasser/Augenpause mit großen Zahlen, Tag als Farbstreifen je
+Projekt, Woche als Hero mit Tagesbalken, Fokus-Ring; Widgets Timer (2×1 Pille,
+2×2, 4×1, 4×2 mit Projektstreifen), Todos (auf dem Widget abhaken), Agents
+(„Yes“ direkt auf dem Widget), Wasser (Glas-Ring, +1 per Tipp, 2×2 mit
+Augenpause), Augenpause (Ring, Pille). Offen: gerundete neben echter Zeit im
+Tagesrückblick vor dem Senden an Teamwork, Pausen/Bildschirmzeit in Health
+(braucht Health).
 
 ### 10. Smart Home (mit Licht)
 
@@ -793,6 +936,21 @@ unverändert (Lighting/Printer dort wie bei Games/Remote nicht entfernt).
 Offen: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne laufende App (die
 App fragt alle 15 min), Segmente einzeln bearbeiten, Raumkarte (bewusst nicht).
 
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/smarthome.html`,
+Build 499151): Akzent SmartHome, schwebendes Dock, große Titel, „Now“-Karte auf
+Home (aktive Szene, warum – Serie/Spiel/Sonnenuntergang/Zeit –, „geht danach
+zurück“), Szenen als Cookie/Squircle mit Ring, Zeitpläne der Steckdosen als
+Chips direkt auf der Karte (geschaltet wird weiter nur unter Sockets). Widgets
+mit `:lib:widget`, je Größe eigenes Layout (Szenen 1×1–4×2, Licht in den
+Streifenfarben 1×1–4×1, Strom mit Prognose-Balken, Waschmaschine grün wenn
+fertig, Alles aus/Saugen als Cookie oder Pille); keine Steckdose in Widgets.
+Offen: Energie-Prognose als blasse Balken für den Rest des Monats, Licht-Kachel
+Long-Press = Farbsheet, „läuft gerade“-Streifen (Waschmaschine/Drucker/Sauger
+in einer Zeile) als Widget, Waschmaschine/Drucker als großer Ring mit Phasen;
+Verbindungen: Hero-Link in die laufende Folge/das Spiel (Streams/Games),
+„Waschmaschine fertig“ im Kalender, Strom-Prognose in Ausgaben, Szenen-Trigger
+„Musik am PC“ – brauchen pcore bzw. die anderen Apps.
+
 ### 11. Ausgaben
 
 Heute: nur im Portal (`expenses.py`): Gruppen, Anteile, Preise mit
@@ -830,6 +988,19 @@ Vertragsende, Tippen öffnet den Eintrag in Ausgaben, Heute-Seite „Debited thi
 week“. pcore unverändert. Offen: die Mail der Shell direkt ans Handy geben (heute
 nur `.eml` übers Teilen ans Handy), Abos in der Mailliste erkennen, Icon je
 Eintrag auf pcore.
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/expenses.html`,
+Build 499146): Akzent Expenses, Dock, große Titel, Hero mit dem Monatsanteil als
+große Zahl und „± vs last month“, Gruppen als 2×2-Kacheln in ihren Farben,
+Fällig als Tages-Zeitleiste (Datum als Spalte), beim Import aus einer Mail die
+gefundenen Felder (Betrag, Name) im Mailtext markiert (`MailMarks`, getestet).
+Widgets je Größe: Monat (1×1 bis 4×4 mit Gruppenliste), Nächste Fälligkeit
+(Tage-Countdown, Liste mit Datumsspalte, gelbe „Cancel by“-Variante bei
+Kündigungsfrist ≤ 30 Tage).
+Offen: Jahresansicht mit 12 Balken, Wischen auf Einträgen (Pause/neuer Betrag),
+Preisverlauf als Stufen-Diagramm, Anbieter-Initialen als Icon; Verbindungen:
+„Add to Expenses“ in Messages, Strom aus Smart Home mit Monatsprognose,
+ungenutzte Abos aus Streams/Games – brauchen die anderen Apps/pcore.
 
 ### 12. System
 
@@ -873,6 +1044,16 @@ oder ihr 15-Minuten-Job `system` liest, und per Push über Daemon und netcore
 über WallpaperManager, täglich per WorkManager. Zwei Widgets (PC, Updates).
 Offen: Push für Alarme, Wallpaper beim Übernehmen vom anderen PC holen, Look
 des Handys.
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/system.html`,
+`system-widgets.html`): Akzent `AppAccent.System`, schwebendes Dock, große
+Titel; Monitor mit einer großen Live-CPU-Kurve als Hero und Kacheln für
+RAM/GPU, Farbe nur bei echtem Alarm; Updates mit Zahl als Hero, Balken nach
+Quelle (Repo/AUR) und Filter; Task-Sheet mit eigener CPU-/RAM-Kurve (RAM
+amber, wenn er stetig wächst); Widgets PC und Updates mit eigenem Layout je
+Größe. Offen: Flatpak als dritte Quelle (Updates-Topic der Shell), Schalter
+„melden, wenn es leckt“ je Prozess (Shell), Alarme in netcores Eingang
+(pcore), VPN als Karte, zwischen Rechnern wischen.
 
 ### 13. Uhr & Gesundheit
 
@@ -925,6 +1106,39 @@ Workout Planners (Liste, ein Workout mit Pulszonen und Sätzen, Wochenlast).
 
 Idee Sport: siehe „Ideen & offen“.
 
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/health.html`,
+`health-widgets.html`, Build 499151): Akzent `AppAccent.Health`, schwebendes
+Dock, eine feste Farbe pro Messwert überall (`ui/Parts.kt` `Metric`: Schritte
+grün, Schlaf periwinkle, Wasser himmelblau, Herz koralle, Stress amber, kcal
+orange, Protein pink), Ringe füllen sich beim Öffnen. Plan: Heute-Hero, Wochen-
+streifen (erledigte Tage als Cookie-Form), Wasser- und Kopfschmerz-Karten
+(„days clear“). Watch: Unter-Tabs als leichte Textzeile, Today mit drei
+verschachtelten Ringen. Food: kcal- und Protein-Ringe. Workout: für **jede**
+Übung eine Form-Karte (animierte Figur in Compose je Bewegungsmuster,
+`train/Form.kt` ordnet alle 880 Übungen einem von 22 Mustern zu; Hinweise,
+Fehler, Tempo je Muster, Schritte aus dem `how`-Text der Datenbank) und ein
+Form-Sheet (Cues/Muscles/Mistakes/Steps, Muskeln auf der Körperfigur); in der
+Pause zeigt die Karte schon die nächste Übung. Progress: die Körper-Heatmap ist
+wieder Mittelpunkt (This week / Level / Recovery, Muskel antippen). Kopfschmerz-
+Sheet zeigt Schlaf, Wasser, Bildschirmzeit, Pause und Luftdruck vor dem
+Speichern. Widgets über `:lib:widget` mit eigenem Layout je Größe: Today
+(1×1 bis 4×4), Water (Glas, „+ Glass“ ohne App), Headache (Cookie-Knopf,
+14-Tage-Punkte, Druck), neu: Workout des Tages.
+
+Offen (braucht andere Apps/Server):
+- Music: „Start“ eines Workouts startet die Workout-Playlist (Music-App/PC).
+- Work/Shell: Pausen und Bildschirmzeit in den Insights, nach Kopfschmerz-Tag
+  längere Pausen vorschlagen.
+- Calendar: Workouts als Blöcke, bei Terminen automatisch verschieben.
+- Mind (opt-in): Stimmung neben der Trainingslast in Progress.
+- Smart Home: Weck-Licht vom Smart-Wake der Uhr.
+- Pause-Ring auf der Uhr, Workout-Widget als Pausen-Countdown während eines
+  Workouts, Druckwarnung nur bei bekanntem Kopfschmerz-Zusammenhang,
+  „Ate something“ öffnet direkt die Kamera / Long-Press wiederholt Frühstück,
+  Sätze per Wischen rückgängig/kopieren, Zoom-Animation Karte → Workout.
+- Figuren der Form-Anleitung sind schematische Strichfiguren je Muster
+  (keine eigene Figur pro Übung).
+
 ### 14. Spiele
 
 Heute: nur am Desktop (`Games.qml`, `GameMode.qml`, `Party.qml`,
@@ -958,6 +1172,19 @@ Store, Party-Lobby über den PC, Anleitungen, vier Widgets,
 Benachrichtigungen (stündlich in der App, pcore meldet dem Handy nichts).
 `:lib:stream` aus Remote herausgezogen (Remote nutzt es unverändert).
 
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/games.html): Akzent
+Indigo, Dock, große Titel, „Continue“-Hero mit Play here / On PC, Suche findet
+auch Guides, „Recent“ sortiert nach zuletzt gespielt, Spielseite mit großem
+Hero, Stats mit großen Zahlen und heutigem Balken, Free mit großem Bild und
+Countdown, Wunschliste mit bestem Rabatt oben, Play-Sheet zeigt den
+verbundenen Controller (warnt ohne). Widgets neu mit `:lib:widget` (Continue
+1×1–4×2 im Cover mit Play here/On PC, Woche mit Vergleich zur Vorwoche, Free
+now mit Countdown, On sale mit Rabatt-Cookie). Offen: pcore schickt
+Gratis-Spiele und Preisstürze als Event statt stündlich abzufragen,
+Preisverlauf gegen Zielpreis (pcore-Preisdaten), Erinnerung für kommende
+Gratis-Spiele, Licht-Szene „Gaming“ (Smart Home), Spielzeiten im Kalender,
+gekauftes Wunschspiel als Ausgabe.
+
 ### 15. Wörterbuch & Übersetzung
 
 Heute: am PC (`Dictionary.qml`, `Translator.qml`); Übersetzen in
@@ -986,6 +1213,19 @@ Gebaut 2026-12-09 als `:apps:words` (`dev.pshell.words`, „Words“; docs/words
   Wörter vom Handy. `>t` zeigt (noch) keinen Verlauf – das wäre neue Oberfläche.
 - Textauswahl „Look up“/„Translate“ als Popup über der anderen App, zwei Such-Widgets.
 - Die alte App behält „Translate (AI)“ (nichts entfernt, wie bei den anderen Apps).
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/words.html`,
+Build 499146): Akzent Words, Dock, große Titel, letzte Wörter als Karten mit
+erster Bedeutung, Eintrag mit Stichwort in Serifenschrift und Sprache als
+Kicker, Umrechner mit zwei Wertkarten (Ergebnis getönt, Tippen kopiert), im
+Textauswahl-Popup ein Umschalter Meaning/Translation. Widgets je Größe:
+Cookie-Knopf, Pille, Suchleiste mit Mikrofon (spricht direkt ins Wörterbuch
+bzw. den Übersetzer), ab 2×2 das zuletzt nachgeschlagene Wort bzw. die letzte
+Übersetzung.
+Offen: Umrechner-Kategorien als Raster und Eingaben wie „250 € in $“,
+Merkliste mit Karteikarten, Wort des Tages (von pcore, gleich in Shell und
+Handy), Rhymes-Verknüpfung („Rhymes for this word“), Übersetzen in
+Messages/Chat.
 
 ### 16. KI-Chat
 
@@ -1036,6 +1276,70 @@ Gebaut 2026-12-09 als `:apps:chat` (`dev.pshell.chat`, „AI Chat“, docs/chat-
   Standard und gesyncte Chats erreichbar), Stream-Recaps (`streams`-Daemon)
   folgen dem Standard noch nicht, Bilder werden nicht gesynct (wie bisher am
   PC), Rahmen des Mail-Assistenten bleibt beim schnellsten lokalen Modell.
+
+Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/chat.html): Akzent
+Sand, Dock, Chats mit Frage-Feld oben (startet sofort einen Chat), Antworten
+über die volle Breite, Codeblöcke mit Kopieren-Knopf, Modellwahl mit
+Awake/Asleep und Symbolen (sieht Bilder, denkt, schnell), Models mit
+„Used by“ (Ask AI, Todo-Kategorien, Mail-Assistent, Stream-Recaps) und
+Hinweis auf 3 Monate ungenutzte Modelle, Ask AI zeigt die Auswahl und
+„Continue in chat“. Widget Ask neu mit `:lib:widget` (1×1 Cookie, 2×1 Pille mit
+Mikro → Diktat, 4×1 Leiste mit Modellzustand und Wake, 4×2 letzte Fragen, 4×4
+letzte Antwort mit Kopieren). Offen: Spracheingabe über Whisper am PC (jetzt
+Androids Spracherkennung), Dateien/PDFs von NAS und Files in einen Chat,
+„Explain in context“ aus Words, GPU-Last des PCs während er antwortet (Remote).
+
+### 17. Mind (Stimmung und Tagebuch)
+
+Eigene App statt Tab in Health, weil sie andere Datenschutz-Regeln braucht
+als alles andere. Nur auf dem Handy, kein PC-Teil (keine Shell-Ansicht,
+kein Launcher-Eintrag).
+
+- **Ende-zu-Ende-verschlüsselt** wie `vault`: eigene Sync-Sammlung `mind`,
+  `data` nur Chiffretext, Schlüssel im Android Keystore, verpackt nur für
+  die Handys des Nutzers. pcore, NAS-Backups und der Admin-Lesezugriff der
+  Nutzerverwaltung sehen nur Chiffretext. Wiederherstellungsschlüssel
+  (12 Wörter) in den Einstellungen.
+- **App-Sperre** mit Fingerabdruck oder PIN, sperrt nach 30 s im
+  Hintergrund wieder; `FLAG_SECURE` (keine Screenshots, leere Vorschau in
+  den letzten Apps); Erinnerungen ohne Inhalt („Time to check in“); das
+  Widget zeigt nichts außer dem Check-in-Knopf.
+- **Keine Cloud-KI**, keine Analyse außerhalb des Handys; Sprachnotizen
+  werden auf dem Handy in Text umgewandelt.
+- **Check-in**: Stimmung (5 Stufen), Energie, Angst, Stress, Gefühle,
+  was eine Rolle gespielt hat (Tags, eigene möglich), Notiz; morgens und
+  abends erinnert, ohne Serien.
+- **Journal**: Tagebuch mit wechselnder Einstiegsfrage, Dankbarkeit (drei
+  Dinge), Gedanken-Protokoll (Situation, Gedanke, Gefühl mit Stärke, dafür/
+  dagegen, ausgewogener Gedanke, Gefühl danach), Sprachnotiz.
+- **Insights**: Jahr in Pixeln, Tag mit allem, was die anderen Apps an dem
+  Tag wussten; Muster über 30/90 Tage/Jahr aus Uhr (Schlaf, HRV, Stress,
+  Schritte), Health (Kopfschmerzen, Bildschirmzeit, Training, Essen),
+  Kalender (Termine pro Tag) und eigenen Tags.
+- **Nur lesen**: Mind liest diese Quellen (je Quelle abschaltbar), nichts
+  geht zurück; „Mood to Health“ ist aus, bis man es einschaltet.
+- **Export** (nur auf Wunsch, in Downloads) und **Alles löschen** (auf allen
+  Geräten, mit Fingerabdruck).
+- Später vielleicht: Notfallplan und Übungen, Therapie-Notizen (bewusst
+  nicht in Runde 1).
+
+Entwurf: `docs/mockups/mind-app.html` (freigegeben 2026-12-12).
+
+Gebaut 2026-12-12 als `:apps:mind` (`dev.pshell.mind`, docs/mind-app.md): 15 Wörter als
+Wiederherstellungsschlüssel, Admin-Lesezugriff auf `mind` gesperrt (`access.PRIVATE_COLS`),
+Sprachnotizen nur mit On-Device-Erkennung.
+
+Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/mind.html`,
+Build 499146): Akzent Mind, Dock, große Titel, ruhige Stimmungsskala (Indigo →
+Blau → Sand → Salbei → warmes Gelb, kein Rot/Grün), fälliger Check-in als
+Hero mit Cookie-Knopf, „A year/month ago“-Karte auf Today, Journal als ein
+Strom nach Tagen mit Stimmungspunkt, „New“ als FAB über dem Dock. Widget neu
+in Glance mit `:lib:widget` (1×1 Cookie bis 4×2): nur Begrüßung und Wege
+hinein (Check-in, Journal, Voice, Gratitude, Thought) – nie Stimmung, Eintrag
+oder Serie; alles öffnet hinter der Sperre.
+Offen: Stimmungsformen als weiche Blobs, Gedankenprotokoll eine Frage pro
+Screen, Atemübung bei hoher Angst; Verbindungen (Kalender-Tage, Musik des
+Tages, „Mood to Health“) nur nach Freigabe.
 
 ### Nicht geplant
 

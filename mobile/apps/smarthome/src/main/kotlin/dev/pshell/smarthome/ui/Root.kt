@@ -92,7 +92,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.SmartHome) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -132,8 +132,8 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		CameraScreen(app, nav, page.pc)
 		return
 	}
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+	Box(Modifier.fillMaxSize()) {
+		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 			when (page) {
 				is Page.Strip -> StripScreen(app, nav, page.id)
 				is Page.StripSetup -> StripSetupScreen(app, nav, page.id)
@@ -153,11 +153,13 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					TabId.Devices -> DevicesScreen(app, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) dev.pshell.lib.ui.DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
-		else Box(Modifier.navigationBarsPadding())
+		if (page == null) dev.pshell.lib.ui.Dock(
+			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter),
+		)
 	}
 }

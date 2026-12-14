@@ -46,6 +46,9 @@ import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.PshellTheme
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.ui.Dock
+import dev.pshell.lib.ui.DockItem
 import dev.pshell.lib.ui.Theme
 import dev.pshell.messages.App
 
@@ -101,7 +104,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, AppAccent.Messages) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -173,30 +176,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null) NavBar(nav.tab) { nav.go(it) } else Box(Modifier.navigationBarsPadding())
+			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }) else Box(Modifier.navigationBarsPadding())
 		}
 		SnoozeSheet(app, shell, nav)
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(70.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
 	}
 }
 

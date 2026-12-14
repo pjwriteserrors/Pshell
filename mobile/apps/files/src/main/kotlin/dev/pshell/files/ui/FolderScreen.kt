@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.files.data.Layouts
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -65,7 +67,9 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 	var listing by remember(page) { mutableStateOf<Listing?>(null) }
 	var failed by remember(page) { mutableStateOf("") }
 	var reload by remember(page) { mutableIntStateOf(0) }
-	var grid by remember { mutableStateOf(repo.prefs.getBoolean("grid", true)) }
+	// grid or list per folder: pictures and videos as thumbnails, documents as a list, unless chosen
+	val gridKey = "grid:" + when (page) { is Page.Folder -> page.path; else -> page::class.simpleName.orEmpty() }
+	var chosenGrid by remember(page) { mutableStateOf(if (repo.prefs.contains(gridKey)) repo.prefs.getBoolean(gridKey, true) else null) }
 	var sort by remember { mutableStateOf(Sort.entries.getOrElse(repo.prefs.getInt("sort", 0)) { Sort.Name }) }
 	var selected by remember(page) { mutableStateOf(setOf<String>()) }
 	LaunchedEffect(page, reload) {
@@ -102,6 +106,7 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 			Sort.Size -> list.sortedByDescending { it.size }
 		}
 	}
+	val grid = chosenGrid ?: Layouts.media(files.map { it.kind })
 	val chosen = entries.filter { it.path in selected }
 	fun tap(entry: Entry) {
 		if (selected.isNotEmpty()) selected = if (entry.path in selected) selected - entry.path else selected + entry.path
@@ -120,8 +125,8 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 				repo.say(sort.label)
 			}
 			IconBtn(if (grid) "view_list" else "view_grid_outline") {
-				grid = !grid
-				repo.prefs.edit().putBoolean("grid", grid).apply()
+				chosenGrid = !grid
+				repo.prefs.edit().putBoolean(gridKey, !grid).apply()
 			}
 		}
 		if (page is Page.Folder) Crumb(pcs.firstOrNull { it.id == pc }?.let(::pcIcon) ?: "monitor", repo.name(pc), page.path, library?.home.orEmpty()) { nav.push(Page.Folder(pc, it)) }

@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind – app (draft)</title>
+<style>
+
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+
+/* palette: wallust (wallpaper) – the app derives its roles from it like the shell */
+:root, [data-palette="wall"] {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--blue: #86B1FF; --green: #84D487; --amber: #FFC671; --pink: #EF99DC; --cyan: #29DEE6; --red: #ff7a7a;
+	--wall: radial-gradient(120% 80% at 20% 10%, #3b2a20 0%, #1a1410 55%, #0c0a09 100%);
+}
+[data-palette="default"] {
+	--bg: #151312; --fg: #EAE3D9;
+	--surface: #1e1b19; --surface-2: #272321; --surface-3: #312c29; --line: #3d3733;
+	--muted: #a59d94; --faint: #6c655f;
+	--primary: #6F9FD8; --on-primary: #0b1422; --primary-soft: rgba(111,159,216,.15);
+	--blue: #6F9FD8; --green: #8FB573; --amber: #E0A458; --pink: #B58BD6; --cyan: #5FB3B3; --red: #E07A5F;
+	--wall: radial-gradient(120% 80% at 20% 10%, #23303f 0%, #161a20 55%, #0d0f12 100%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0a0908; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); min-height: 100vh; padding: 28px 32px 60px; background: #0a0908; }
+.i { font-family: "Symbols"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; }
+
+/* the page around the phones */
+.top { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; color: #d8d0c8; }
+.top h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.top .seg { margin-left: auto; display: flex; background: #1a1715; border-radius: 999px; padding: 3px; }
+.top .seg button { font: inherit; font-size: 13px; color: #b9b0a8; background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.top .seg button.on { background: #2e2823; color: #f5ede7; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; letter-spacing: .2px; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.status .i { font-size: 15px; margin-left: 4px; }
+.body { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.nav { flex: none; height: 74px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); padding-bottom: 8px; }
+.nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); width: 72px; }
+.nav .pill { width: 56px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.nav .pill .i { font-size: 21px; }
+.nav .on { color: var(--fg); font-weight: 600; }
+.nav .on .pill { background: var(--primary-soft); color: var(--primary); }
+
+/* common pieces */
+.head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 14px; }
+.head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.head .sp { flex: 1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-size: 19px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+.chip .i { font-size: 15px; }
+.chip.ok .i { color: var(--green); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.dot.off { background: var(--faint); }
+.dot.warn { background: var(--amber); }
+.card { background: var(--surface); border-radius: 26px; padding: 16px; margin-bottom: 12px; }
+.card.tight { padding: 6px; }
+.label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .3px; margin: 14px 4px 8px; text-transform: none; }
+.search { height: 48px; border-radius: 999px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.search .i { font-size: 20px; }
+.btn { font: inherit; border: 0; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.tonal { background: var(--surface-3); color: var(--fg); }
+.btn .i { font-size: 18px; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+
+/* list rows */
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 18px; }
+.li + .li { margin-top: 2px; }
+.li .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); font-size: 21px; flex: none; }
+.li .tx { flex: 1; min-width: 0; }
+.li .t1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li .t2 { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.li .end { color: var(--faint); font-size: 20px; }
+
+/* the sheet over the vault screen */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 30px 30px 0 0; padding: 12px 22px 30px; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 18px; }
+.sheet .who { display: flex; align-items: center; gap: 14px; }
+.sheet .who .ic { width: 52px; height: 52px; border-radius: 18px; background: var(--surface-2); display: grid; place-items: center; font-size: 26px; }
+.sheet h3 { font-size: 20px; letter-spacing: -.3px; }
+.sheet .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 22px; }
+.words span { background: var(--surface-2); border-radius: 14px; padding: 11px 0; text-align: center; font-size: 15px; font-weight: 600; font-family: "Adwaita Mono", ui-monospace, monospace; letter-spacing: .5px; }
+.sheet .acts { display: flex; gap: 10px; }
+.sheet .acts .btn { flex: 1; height: 52px; font-size: 15px; }
+/* home screen with widgets */
+.home { background: var(--wall); }
+.home .body { padding: 14px 14px 0; }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 78px; gap: 14px 12px; }
+.w { border-radius: 26px; background: rgba(27,23,20,.86); backdrop-filter: blur(12px); padding: 14px; color: var(--fg); position: relative; overflow: hidden; }
+[data-palette="default"] .w { background: rgba(30,27,25,.88); }
+.w.s22 { grid-column: span 2; grid-row: span 2; }
+.w.s21 { grid-column: span 2; }
+.w.s41 { grid-column: span 4; }
+.w.s11 { display: grid; place-items: center; padding: 0; }
+.w .wt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.w .wt .i { font-size: 14px; }
+.w .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 4px; }
+.w .pcl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 9px; }
+.w .pcl .i { font-size: 17px; color: var(--muted); }
+.w .pcl .sp { flex: 1; }
+.w .pcl .lk { width: 30px; height: 30px; border-radius: 11px; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; color: var(--fg); }
+.w.s11 .i { font-size: 26px; color: var(--primary); }
+.w .twin { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.w .twin b { color: var(--fg); font-size: 15px; display: block; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; justify-content: space-around; }
+.dock span { width: 54px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 25px; }
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2px; padding: 26px 4px 2px; }
+.date { font-size: 14px; color: var(--muted); padding: 0 6px 22px; }
+
+
+:root { --m1: #ff7a7a; --m2: #ffa46e; --m3: #ffd26e; --m4: #84d487; --m5: #4fd6e0; }
+.face { display: block; flex: none; }
+.head.sub { padding: 6px 0 12px; }
+.head h3 { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
+.step { font-size: 13px; color: var(--muted); padding-right: 6px; }
+.btn.sm { height: 34px; padding: 0 14px; font-size: 13px; }
+.btn.wide { width: 100%; height: 52px; font-size: 15px; }
+.btn.danger { background: var(--red); color: #1d0808; }
+[data-go], [data-back], [data-say], [data-mood], [data-dot], .chip.t, .sw, [data-unlock], [data-reveal-btn], [data-pause], [data-prompt] { cursor: pointer; }
+/* home */
+.notif { display: flex; align-items: center; gap: 12px; background: rgba(27,23,20,.9); border-radius: 22px; padding: 12px 14px; }
+.notif .nic { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 19px; }
+.notif .tx { flex: 1; } .notif b { display: block; font-size: 13.5px; } .notif span { font-size: 13px; color: var(--muted); }
+.notif .tm { font-size: 11.5px; color: var(--faint); }
+/* lock */
+.lockscr { height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 150px; gap: 14px; }
+.lockscr .lk { width: 76px; height: 76px; border-radius: 26px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 38px; }
+.lockscr b { font-size: 22px; }
+.lockscr .fp { margin-top: 190px; width: 74px; height: 74px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 40px; color: var(--primary); }
+.lockscr .pin { font-size: 13px; color: var(--muted); }
+/* today */
+.ci { padding: 6px 14px; }
+.cirow { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.cirow + .cirow { border-top: 1px solid var(--line); }
+.cirow .tod { font-size: 20px; color: var(--muted); width: 22px; }
+.cirow .tx { flex: 1; } .cirow b { display: block; font-size: 15px; } .cirow span { font-size: 12.5px; color: var(--muted); }
+.week { display: flex; justify-content: space-between; padding: 12px 12px 10px; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); width: 38px; padding: 4px 0; border-radius: 14px; }
+.wd.today { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.noface { width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed var(--line); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tiles div { background: var(--surface); border-radius: 20px; padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; text-align: center; line-height: 1.15; }
+.tiles .i2 { width: 40px; height: 40px; border-radius: 14px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 21px; }
+.li .face { margin-right: 4px; }
+.hint { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 18px; padding: 11px 12px; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.hint .i { font-size: 18px; color: var(--blue); } .hint span { flex: 1; } .hint .i:last-child { color: var(--faint); }
+/* check-in */
+.q { font-size: 24px; font-weight: 700; letter-spacing: -.4px; padding: 14px 4px 18px; }
+.faces { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.fpick { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); padding: 8px 4px; border-radius: 20px; width: 64px; }
+.fpick .face { opacity: .45; transition: .15s; }
+.fpick.on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.fpick.on .face { opacity: 1; transform: scale(1.08); }
+.scales { padding: 6px 14px; margin-bottom: 18px; }
+.scale { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
+.scale + .scale { border-top: 1px solid var(--line); }
+.scale .i { font-size: 19px; color: var(--muted); } .scale b { flex: 1; font-size: 15px; font-weight: 600; }
+.dots { display: flex; gap: 7px; } .dots span { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); }
+.dots span.on { background: var(--primary); }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip.t { height: 32px; padding: 0 13px; font-size: 13px; }
+.chip.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.note { position: relative; background: var(--surface); border-radius: 18px; padding: 13px 44px 13px 14px; font-size: 14px; min-height: 76px; margin: 16px 0 16px; line-height: 1.4; }
+.note .i { position: absolute; right: 14px; bottom: 13px; font-size: 20px; color: var(--muted); }
+.cur { display: inline-block; width: 1.5px; height: 1.05em; background: var(--primary); vertical-align: text-bottom; margin-left: 1px; }
+/* journal */
+.je { display: flex; gap: 12px; background: var(--surface); border-radius: 20px; padding: 12px 13px; margin-bottom: 8px; }
+.je .ic { width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 19px; flex: none; }
+.je .tx { flex: 1; min-width: 0; }
+.je .t1 { font-size: 14.5px; font-weight: 600; display: flex; justify-content: space-between; }
+.je .t1 span { font-size: 12px; color: var(--faint); font-weight: 400; }
+.je .sn { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shift { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 7px; color: var(--muted); }
+.shift span { background: var(--surface-2); padding: 2px 8px; border-radius: 999px; } .shift .i { font-size: 13px; }
+.sheet .li { padding: 9px 4px; } .sheet .li .ic { background: var(--primary-soft); color: var(--primary); }
+/* editors */
+.when { font-size: 12.5px; color: var(--muted); padding: 0 4px 12px; }
+.prompt { display: flex; align-items: center; gap: 10px; background: var(--primary-soft); border-radius: 18px; padding: 12px 14px; font-size: 14.5px; font-weight: 600; margin-bottom: 16px; }
+.prompt .i { color: var(--primary); font-size: 18px; } .prompt span { flex: 1; }
+.write { font-size: 16px; line-height: 1.55; padding: 0 4px; min-height: 360px; }
+.tools { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.tools > span:not(.sp):not(.moodlink) { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; }
+.tools .sp { flex: 1; }
+.moodlink { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 13px; }
+.gr { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 20px; padding: 16px; margin-bottom: 10px; font-size: 15.5px; }
+.gr b { width: 30px; height: 30px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 14px; flex: none; }
+.gr.empty { outline: 1.5px solid var(--primary); outline-offset: -1.5px; }
+.trb { background: var(--surface); border-radius: 18px; padding: 10px 14px; margin-bottom: 8px; }
+.tl { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+.tt { font-size: 14px; line-height: 1.35; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .two .trb { margin-bottom: 8px; }
+.fl { display: flex; align-items: center; gap: 10px; font-size: 13.5px; padding: 3px 0; }
+.fl span { width: 70px; } .fl .bar { flex: 1; } .fl em { font-style: normal; font-size: 12.5px; color: var(--muted); width: 22px; text-align: right; }
+.vtime { font-size: 46px; font-weight: 300; text-align: center; padding: 26px 0 16px; letter-spacing: -1px; }
+.wave { display: flex; align-items: center; justify-content: center; gap: 4px; height: 60px; margin-bottom: 22px; }
+.wave i { width: 5px; border-radius: 3px; background: var(--primary); opacity: .85; }
+.trans { background: var(--surface); border-radius: 20px; padding: 16px; font-size: 15px; line-height: 1.5; min-height: 220px; }
+.vctl { display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 34px; }
+.iconbtn.big { width: 52px; height: 52px; font-size: 23px; }
+.rec { width: 76px; height: 76px; border-radius: 50%; background: var(--red); color: #1d0808; display: grid; place-items: center; font-size: 34px; }
+/* insights */
+.subnav { display: flex; background: var(--surface); border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+.subnav span { flex: 1; text-align: center; padding: 8px 0; border-radius: 999px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.subnav span.on { background: var(--surface-3); color: var(--fg); font-weight: 600; }
+.ycard { padding: 12px 12px 10px; }
+.ypx { display: grid; grid-template-columns: 16px repeat(12, 1fr); gap: 2.5px 3px; }
+.ypx span { height: 11px; border-radius: 3px; }
+.ypx .mh { font-size: 10px; color: var(--muted); text-align: center; height: 14px; }
+.ypx .dh { font-size: 8.5px; color: var(--faint); line-height: 11px; }
+.ypx .m1 { background: var(--m1); } .ypx .m2 { background: var(--m2); } .ypx .m3 { background: var(--m3); } .ypx .m4 { background: var(--m4); } .ypx .m5 { background: var(--m5); }
+.ypx .e { background: var(--surface-3); } .ypx .x { background: none; }
+.ypx .sel { outline: 2px solid var(--fg); outline-offset: 1px; }
+.legend { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; }
+.legend .sp { flex: 1; } .legend b { font-size: 16px; } .mu { color: var(--muted); font-size: 12px; }
+.pat { display: flex; align-items: center; gap: 12px; padding: 9px 8px; }
+.pat + .pat { border-top: 1px solid var(--line); }
+.pat .ic { width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; flex: none; }
+.pat .tx { flex: 1; min-width: 0; } .pat .t1 { font-size: 14px; font-weight: 600; } .pat .t2 { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.eff { display: flex; align-items: center; gap: 8px; }
+.eff .track { width: 64px; height: 6px; border-radius: 3px; background: var(--surface-3); position: relative; }
+.eff .track::after { content: ""; position: absolute; left: 50%; top: -3px; width: 1px; height: 12px; background: var(--faint); }
+.eff .track b { position: absolute; top: 0; height: 100%; border-radius: 3px; }
+.eff.neg .track b { right: 50%; background: var(--m1); } .eff.pos .track b { left: 50%; background: var(--m4); }
+.eff em { font-style: normal; font-size: 13px; font-weight: 600; width: 32px; text-align: right; }
+.eff.neg em { color: var(--m1); } .eff.pos em { color: var(--m4); }
+.big1 { padding: 4px 4px 14px; } .big1 b { font-size: 42px; font-weight: 700; color: var(--m1); letter-spacing: -1px; display: block; } .big1 span { font-size: 13px; color: var(--muted); }
+.buckets { display: flex; justify-content: space-around; align-items: flex-end; height: 168px; }
+.bk { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.bk i { width: 34px; border-radius: 10px 10px 4px 4px; } .bk em { font-style: normal; color: var(--fg); font-weight: 600; font-size: 12.5px; }
+.lg { display: flex; gap: 14px; align-items: center; font-size: 12px; margin-bottom: 8px; } .lg i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .lg .sp { flex: 1; }
+.ctx { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
+.ctx div { background: var(--surface); border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ctx .i { font-size: 17px; color: var(--muted); } .ctx b { font-size: 14px; } .ctx span { font-size: 10.5px; color: var(--muted); }
+/* settings */
+.card.tight .li { padding: 9px 10px; } .card.tight .li .ic { width: 36px; height: 36px; border-radius: 12px; font-size: 18px; }
+.li.danger .t1, .li.danger .ic { color: var(--red); }
+.sw { width: 44px; height: 26px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; transition: .15s; }
+.sw b { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: .15s; }
+.sw.on { background: var(--primary); } .sw.on b { left: 21px; background: var(--on-primary); }
+.src { padding: 12px 14px; } .src .sh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; } .src .sh .i { font-size: 19px; color: var(--muted); } .src .sh b { font-size: 15px; } .src .sh .sp { flex: 1; }
+.src.off .chips { opacity: .4; pointer-events: none; }
+.sheet .ic.red { color: var(--red); }
+.words.hidden span { filter: blur(6px); }
+/* click-through */
+.pbar { display: flex; flex-wrap: wrap; gap: 6px; margin: -10px 0 22px; }
+.pbar button { font: inherit; font-size: 12.5px; color: #b9b0a8; background: #1a1715; border: 0; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.pbar button.on { background: #2e2823; color: #f5ede7; }
+.pbar .gap { width: 14px; }
+body:not(.all) .pscr { display: none; } body:not(.all) .pscr.cur { display: block; }
+.ptoast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: #2e2823; color: #f5ede7; font-size: 13px; padding: 10px 16px; border-radius: 999px; opacity: 0; transition: .2s; pointer-events: none; }
+.ptoast.show { opacity: 1; transform: translateX(-50%); }
+
+</style>
+</head>
+<body data-palette="wall">
+<div class="top">
+	<h1>Mind · mood and journal</h1>
+	<span style="font-size:13px;color:#8d847d">Approved · click-through</span>
+	<div class="seg">
+		<button class="on" data-p="wall">Wallpaper colours</button>
+		<button data-p="default">Default</button>
+	</div>
+</div>
+<div class="pbar"></div>
+<div class="row">
+<div class="pscr" data-k="Home"><div class="cap">Phone · reminder without content, neutral widget</div><div class="phone"><div class="screen home"><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="clock">21:30</div><div class="date">Saturday, 12 December</div>
+<div class="notif" data-go="Lock" data-next="Check-in">
+  <span class="nic"><i class="i" data-i="brain"></i></span>
+  <div class="tx"><b>Mind</b><span>Time to check in</span></div><span class="tm">now</span>
+</div>
+<div class="wgrid" style="margin-top:14px">
+  <div class="w s11" data-go="Lock" data-next="Check-in"><i class="i" data-i="brain"></i></div>
+</div>
+<div class="dock"><span><i class="i" data-i="cellphone"></i></span><span><i class="i" data-i="calendar"></i></span><span><i class="i" data-i="book_open_variant"></i></span><span><i class="i" data-i="view_grid_outline"></i></span></div>
+</div></div></div></div><div class="pscr" data-k="Lock"><div class="cap">App lock · fingerprint or PIN, locks again after 30 s in the background</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="lockscr">
+  <div class="lk"><i class="i" data-i="brain"></i></div>
+  <b>Mind</b>
+  <div class="fp" data-unlock="1"><i class="i" data-i="fingerprint"></i></div>
+  <span class="pin" data-say="PIN">Use PIN</span>
+</div></div></div></div></div><div class="pscr" data-k="Today"><div class="cap">Today · morning done, evening due, write something</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head"><h2>Today</h2><span class="sp"></span><span class="iconbtn" data-go="Settings"><i class="i" data-i="cog_outline"></i></span></div>
+<div class="card ci">
+  <div class="cirow"><i class="i tod" data-i="weather_sunny"></i><div class="tx"><b>Morning</b><span>08:41 · calm, rested</span></div><svg class="face " width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></div>
+  <div class="cirow"><i class="i tod" data-i="weather_night"></i><div class="tx"><b>Evening</b><span>due</span></div><button class="btn primary sm" data-go="Check-in">Check in</button></div>
+</div>
+<div class="card week"><div class="wd"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Mon</span></div><div class="wd"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m2)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 16.5 Q12 14.3 15.5 16.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Tue</span></div><div class="wd"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m3)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 15.5 L15.5 15.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Wed</span></div><div class="wd"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Thu</span></div><div class="wd"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m5)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M7.5 13.8 Q12 19.5 16.5 13.8 Z" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="#1a120c"/></svg><span>Fri</span></div><div class="wd today"><svg class="face " width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Sat</span></div><div class="wd"><span class=noface></span><span>Sun</span></div></div>
+<div class="label">Write</div>
+<div class="tiles">
+  <div data-go="Journal entry"><span class="i2"><i class="i" data-i="pencil_outline"></i></span>Journal</div>
+  <div data-go="Gratitude"><span class="i2"><i class="i" data-i="flower_outline"></i></span>Gratitude</div>
+  <div data-go="Thought record"><span class="i2"><i class="i" data-i="brain"></i></span>Thought record</div>
+  <div data-go="Voice note"><span class="i2"><i class="i" data-i="microphone_outline"></i></span>Voice note</div>
+</div>
+<div class="label">Today</div>
+<div class="li " data-go="Day"><span class="ic"><i class="i" data-i="weather_sunny"></i></span><div class="tx"><div class="t1">Morning check-in</div><div class="t2">08:41 · Good · Work, Sleep</div></div><svg class="face " width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></div>
+<div class="li " data-go="Gratitude"><span class="ic"><i class="i" data-i="flower_outline"></i></span><div class="tx"><div class="t1">Gratitude</div><div class="t2">12:05 · 3 things</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div>
+<div class="hint" data-go="Pattern"><i class="i" data-i="sleep"></i><span>5 h 40 min sleep · on short nights your mood is 1.5 lower</span><i class="i" data-i="chevron_right"></i></div>
+</div><div class="nav"><div class="on" data-go="Today" data-reset="1"><span class="pill"><i class="i" data-i="emoticon_outline"></i></span>Today</div><div class="" data-go="Journal" data-reset="1"><span class="pill"><i class="i" data-i="book_open_page_variant"></i></span>Journal</div><div class="" data-go="Insights" data-reset="1"><span class="pill"><i class="i" data-i="chart_timeline_variant"></i></span>Insights</div></div></div></div></div><div class="pscr" data-k="Check-in"><div class="cap">Check-in 1/2 · mood, energy, anxiety, stress</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="close"></i></span><h3>Evening check-in</h3><span class="sp"></span><span class="step">1/2</span></div>
+<div class="q">How are you?</div>
+<div class="faces"><div class="fpick" data-mood="1"><svg class="face " width="52" height="52" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m1)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8 17.5 Q12 13 16 17.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Awful</span></div><div class="fpick" data-mood="2"><svg class="face " width="52" height="52" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m2)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 16.5 Q12 14.3 15.5 16.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Low</span></div><div class="fpick on" data-mood="3"><svg class="face " width="52" height="52" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m3)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 15.5 L15.5 15.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Okay</span></div><div class="fpick" data-mood="4"><svg class="face " width="52" height="52" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span>Good</span></div><div class="fpick" data-mood="5"><svg class="face " width="52" height="52" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m5)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M7.5 13.8 Q12 19.5 16.5 13.8 Z" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="#1a120c"/></svg><span>Great</span></div></div>
+<div class="card scales">
+  <div class="scale"><i class="i" data-i="lightning_bolt"></i><b>Energy</b><div class="dots"><span class="on" data-dot="1"></span><span class="on" data-dot="2"></span><span class="" data-dot="3"></span><span class="" data-dot="4"></span><span class="" data-dot="5"></span></div></div>
+  <div class="scale"><i class="i" data-i="weather_partly_cloudy"></i><b>Anxiety</b><div class="dots"><span class="on" data-dot="1"></span><span class="on" data-dot="2"></span><span class="on" data-dot="3"></span><span class="" data-dot="4"></span><span class="" data-dot="5"></span></div></div>
+  <div class="scale"><i class="i" data-i="thermometer"></i><b>Stress</b><div class="dots"><span class="on" data-dot="1"></span><span class="on" data-dot="2"></span><span class="on" data-dot="3"></span><span class="on" data-dot="4"></span><span class="" data-dot="5"></span></div></div>
+</div>
+<button class="btn primary wide" data-go="Check-in 2">Next</button>
+</div></div></div></div><div class="pscr" data-k="Check-in 2"><div class="cap">Check-in 2/2 · feelings, what played a part, a note</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Evening check-in</h3><span class="sp"></span><span class="step">2/2</span></div>
+<div class="label">Feelings</div>
+<div class="chips"><span class="chip t">Calm</span><span class="chip t">Content</span><span class="chip t">Proud</span><span class="chip t">Grateful</span><span class="chip t on">Hopeful</span><span class="chip t on">Tired</span><span class="chip t on">Restless</span><span class="chip t">Irritated</span><span class="chip t">Sad</span><span class="chip t">Lonely</span><span class="chip t">Anxious</span><span class="chip t">Overwhelmed</span><span class="chip t"><i class="i" data-i="plus"></i></span></div>
+<div class="label">What played a part</div>
+<div class="chips"><span class="chip t on"><i class="i" data-i="briefcase_outline"></i>Work</span><span class="chip t on"><i class="i" data-i="sleep"></i>Sleep</span><span class="chip t"><i class="i" data-i="account_group_outline"></i>People</span><span class="chip t"><i class="i" data-i="dumbbell"></i>Training</span><span class="chip t"><i class="i" data-i="heart_pulse"></i>Health</span><span class="chip t"><i class="i" data-i="weather_partly_cloudy"></i>Weather</span><span class="chip t"><i class="i" data-i="cellphone"></i>Screen time</span><span class="chip t"><i class="i" data-i="coffee_outline"></i>Coffee</span><span class="chip t"><i class="i" data-i="plus"></i></span></div>
+<div class="note">Long meeting ran over, skipped lunch.<span class="cur"></span><i class="i" data-i="microphone_outline"></i></div>
+<button class="btn primary wide" data-go="Today" data-reset="1" data-say="Saved" data-done="evening">Save</button>
+</div></div></div></div><div class="pscr" data-k="Journal"><div class="cap">Journal · everything written, by day</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head"><h2>Journal</h2><span class="sp"></span><span class="iconbtn" data-say="Search"><i class="i" data-i="magnify"></i></span></div>
+<div class="flt chips one"><span class="chip t on">All</span><span class="chip t">Journal</span><span class="chip t">Gratitude</span><span class="chip t">Thoughts</span><span class="chip t">Voice</span></div>
+<div class="label">Today</div>
+<div class="je" data-go="Gratitude"><span class="ic"><i class="i" data-i="flower_outline"></i></span><div class="tx"><div class="t1">Gratitude<span>12:05</span></div><div class="sn">Sun on the balcony · call with mum · the new running shoes</div></div></div>
+<div class="label">Yesterday</div>
+<div class="je" data-go="Journal entry"><span class="ic"><i class="i" data-i="pencil_outline"></i></span><div class="tx"><div class="t1">Journal<span>22:31</span></div><div class="sn">Friday finally. The release went out and nobody called. I noticed I relax only once the laptop is closed …</div></div></div>
+<div class="je" data-go="Thought record"><span class="ic"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Thought record<span>14:10</span></div><div class="sn">“They think I’m slow” → Two people asked me for help this week.</div><div class="shift"><span>Anxious 70</span><i class="i" data-i="arrow_right"></i><span>40</span></div></div></div>
+<div class="label">Thu 10 Dec</div>
+<div class="je" data-go="Voice note"><span class="ic"><i class="i" data-i="microphone_outline"></i></span><div class="tx"><div class="t1">Voice note<span>19:48 · 1:42</span></div><div class="sn">Walked home the long way, needed the air. Kept thinking about …</div></div></div>
+</div><div class="nav"><div class="" data-go="Today" data-reset="1"><span class="pill"><i class="i" data-i="emoticon_outline"></i></span>Today</div><div class="on" data-go="Journal" data-reset="1"><span class="pill"><i class="i" data-i="book_open_page_variant"></i></span>Journal</div><div class="" data-go="Insights" data-reset="1"><span class="pill"><i class="i" data-i="chart_timeline_variant"></i></span>Insights</div></div><div class="fab" data-go="New"><i class="i" data-i="plus"></i>New</div></div></div></div><div class="pscr" data-k="New"><div class="cap">New entry</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head"><h2>Journal</h2></div>
+<div class="label">Today</div>
+<div class="je" data-go="Gratitude"><span class="ic"><i class="i" data-i="flower_outline"></i></span><div class="tx"><div class="t1">Gratitude<span>12:05</span></div><div class="sn">Sun on the balcony · call with mum · the new running shoes</div></div></div>
+</div><div class="nav"><div class="" data-go="Today" data-reset="1"><span class="pill"><i class="i" data-i="emoticon_outline"></i></span>Today</div><div class="on" data-go="Journal" data-reset="1"><span class="pill"><i class="i" data-i="book_open_page_variant"></i></span>Journal</div><div class="" data-go="Insights" data-reset="1"><span class="pill"><i class="i" data-i="chart_timeline_variant"></i></span>Insights</div></div><div class="scrim" data-back="1"></div><div class="sheet"><div class="grab"></div>
+<div class="li" data-go="Journal entry"><span class="ic"><i class="i" data-i="pencil_outline"></i></span><div class="tx"><div class="t1">Journal</div></div></div><div class="li" data-go="Gratitude"><span class="ic"><i class="i" data-i="flower_outline"></i></span><div class="tx"><div class="t1">Gratitude</div></div></div>
+<div class="li" data-go="Thought record"><span class="ic"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Thought record</div></div></div><div class="li" data-go="Voice note"><span class="ic"><i class="i" data-i="microphone_outline"></i></span><div class="tx"><div class="t1">Voice note</div></div></div>
+<div class="li" data-go="Check-in"><span class="ic"><i class="i" data-i="emoticon_outline"></i></span><div class="tx"><div class="t1">Check-in</div></div></div></div></div></div></div><div class="pscr" data-k="Journal entry"><div class="cap">Journal · with a prompt to start, swap it or ignore it</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="close"></i></span><h3></h3><span class="sp"></span><button class="btn tonal sm" data-back="1" data-say="Saved">Done</button></div>
+<div class="when">Sat 12 Dec · 21:14</div>
+<div class="prompt" data-prompt="1"><i class="i" data-i="format_quote_open"></i><span>What took most of your energy today?</span><i class="i swap" data-i="swap_horizontal"></i></div>
+<div class="write">The meeting. Not the meeting itself, more the hour before it where I kept going over what I’d say. When it finally happened it was fine. I want to notice that next time: the waiting is worse than the thing.<span class="cur"></span></div>
+<div class="tools">
+  <span data-go="Voice note"><i class="i" data-i="microphone_outline"></i></span><span data-say="Tags"><i class="i" data-i="tag_outline"></i></span>
+  <span class="sp"></span><span class="moodlink" data-go="Check-in"><svg class="face " width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m3)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 15.5 L15.5 15.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>Okay</span>
+</div>
+</div></div></div></div><div class="pscr" data-k="Gratitude"><div class="cap">Gratitude · three things</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="close"></i></span><h3>Gratitude</h3><span class="sp"></span><button class="btn tonal sm" data-back="1" data-say="Saved">Done</button></div>
+<div class="when">Sat 12 Dec</div>
+<div class="gr"><b>1</b><span>Sun on the balcony with coffee</span></div>
+<div class="gr"><b>2</b><span>Call with mum, she sounded good</span></div>
+<div class="gr empty"><b>3</b><span><span class="cur"></span></span></div>
+</div></div></div></div><div class="pscr" data-k="Thought record"><div class="cap">Thought record · situation to a more balanced view</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="close"></i></span><h3>Thought record</h3><span class="sp"></span><button class="btn tonal sm" data-back="1" data-say="Saved">Done</button></div>
+<div class="trb "><div class="tl">Situation</div><div class="tt">Review meeting, my part was moved to next week</div></div>
+<div class="trb "><div class="tl">Thought</div><div class="tt">They think I’m slow</div></div>
+<div class="trb"><div class="tl">Feeling</div><div class="fl"><span>Anxious</span><div class="bar"><b style="width:70%;background:var(--m1)"></b></div><em>70</em></div><div class="fl"><span>Ashamed</span><div class="bar"><b style="width:45%;background:var(--m2)"></b></div><em>45</em></div></div>
+<div class="two"><div class="trb "><div class="tl">For</div><div class="tt">No feedback yet</div></div><div class="trb "><div class="tl">Against</div><div class="tt">Two people asked me for help this week</div></div></div>
+<div class="trb "><div class="tl">Balanced thought</div><div class="tt">The plan moved because of the backend, not because of me</div></div>
+<div class="trb"><div class="tl">Feeling now</div><div class="fl"><span>Anxious</span><div class="bar"><b style="width:40%;background:var(--m3)"></b></div><em>40</em></div></div>
+</div></div></div></div><div class="pscr" data-k="Voice note"><div class="cap">Voice note · transcribed on the phone while you speak</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="close"></i></span><h3>Voice note</h3><span class="sp"></span></div>
+<div class="vtime">1:42</div>
+<div class="wave"><i style="height:8px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:18px"></i><i style="height:26px"></i><i style="height:40px"></i><i style="height:34px"></i><i style="height:20px"></i><i style="height:12px"></i><i style="height:28px"></i><i style="height:44px"></i><i style="height:36px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:30px"></i><i style="height:24px"></i><i style="height:12px"></i><i style="height:8px"></i><i style="height:18px"></i><i style="height:32px"></i><i style="height:26px"></i><i style="height:14px"></i><i style="height:10px"></i></div>
+<div class="trans">Walked home the long way, needed the air. Kept thinking about the review and then about nothing, which was nice. I think I should do that more often on Fridays<span class="cur"></span></div>
+<div class="vctl">
+  <span class="iconbtn big" data-say="Deleted" data-back="1"><i class="i" data-i="trash_can_outline"></i></span>
+  <span class="rec" data-pause="1"><i class="i" data-i="pause"></i></span>
+  <span class="iconbtn big" data-back="1" data-say="Saved"><i class="i" data-i="check"></i></span>
+</div>
+</div></div></div></div><div class="pscr" data-k="Insights"><div class="cap">Insights · year in pixels, tap a day</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head"><h2>Insights</h2><span class="sp"></span><span class="chip">2026 <i class="i" data-i="chevron_left"></i></span></div>
+<div class="subnav"><span class="on">Year</span><span data-go="Patterns" data-replace="1">Patterns</span></div>
+<div class="card ycard"><div class="ypx"><span></span><span class="mh">J</span><span class="mh">F</span><span class="mh">M</span><span class="mh">A</span><span class="mh">M</span><span class="mh">J</span><span class="mh">J</span><span class="mh">A</span><span class="mh">S</span><span class="mh">O</span><span class="mh">N</span><span class="mh">D</span><span class="dh">1</span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="dh"></span><span class="m1" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="dh">5</span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2 sel" data-go="Day"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="dh">10</span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="m5" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="dh"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="dh"></span><span class="m1" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="e"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh">15</span><span class="m1" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="e"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="e"></span><span class="dh">20</span><span class="m3" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m1" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="e"></span><span class="dh">25</span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m1" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="m1" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="e"></span><span class="x"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m2" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="e"></span><span class="dh">30</span><span class="m2" data-go="Day"></span><span class="x"></span><span class="e"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m5" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m4" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="e"></span><span class="dh"></span><span class="e"></span><span class="x"></span><span class="m3" data-go="Day"></span><span class="x"></span><span class="m5" data-go="Day"></span><span class="x"></span><span class="m5" data-go="Day"></span><span class="m3" data-go="Day"></span><span class="x"></span><span class="m5" data-go="Day"></span><span class="x"></span><span class="e"></span></div><div class="legend"><span><svg class="face " width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m1)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8 17.5 Q12 13 16 17.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span><span><svg class="face " width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m2)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 16.5 Q12 14.3 15.5 16.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span><span><svg class="face " width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m3)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 15.5 L15.5 15.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span><span><svg class="face " width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m4)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 14.5 Q12 17.5 15.5 14.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span><span><svg class="face " width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m5)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M7.5 13.8 Q12 19.5 16.5 13.8 Z" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="#1a120c"/></svg></span><span class="sp"></span><b>3.6</b><span class="mu">avg</span></div></div>
+</div><div class="nav"><div class="" data-go="Today" data-reset="1"><span class="pill"><i class="i" data-i="emoticon_outline"></i></span>Today</div><div class="" data-go="Journal" data-reset="1"><span class="pill"><i class="i" data-i="book_open_page_variant"></i></span>Journal</div><div class="on" data-go="Insights" data-reset="1"><span class="pill"><i class="i" data-i="chart_timeline_variant"></i></span>Insights</div></div></div></div></div><div class="pscr" data-k="Patterns"><div class="cap">Patterns · what goes with better and worse days, from the watch, Health and the calendar</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head"><h2>Insights</h2></div>
+<div class="subnav"><span data-go="Insights" data-replace="1">Year</span><span class="on">Patterns</span></div>
+<div class="flt chips one"><span class="chip t">30 days</span><span class="chip t on">90 days</span><span class="chip t">Year</span></div>
+<div class="card tight">
+<div class="pat" data-go="Pattern"><span class="ic"><i class="i" data-i="sleep"></i></span><div class="tx"><div class="t1">Under 6 h sleep</div><div class="t2">Watch · 28 nights</div></div><div class="eff neg"><div class="track"><b style="width:50%"></b></div><em>−1.5</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="heart_pulse"></i></span><div class="tx"><div class="t1">Headache</div><div class="t2">Health · 9 days</div></div><div class="eff neg"><div class="track"><b style="width:40%"></b></div><em>−1.2</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="heart_pulse"></i></span><div class="tx"><div class="t1">Low HRV</div><div class="t2">Watch · 17 days</div></div><div class="eff neg"><div class="track"><b style="width:30%"></b></div><em>−0.9</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="calendar"></i></span><div class="tx"><div class="t1">5+ events</div><div class="t2">Calendar · 14 days</div></div><div class="eff neg"><div class="track"><b style="width:23%"></b></div><em>−0.7</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="cellphone"></i></span><div class="tx"><div class="t1">Over 5 h screen time</div><div class="t2">Health · 22 days</div></div><div class="eff neg"><div class="track"><b style="width:13%"></b></div><em>−0.4</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="walk"></i></span><div class="tx"><div class="t1">8,000+ steps</div><div class="t2">Watch · 51 days</div></div><div class="eff pos"><div class="track"><b style="width:20%"></b></div><em>+0.6</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="dumbbell"></i></span><div class="tx"><div class="t1">Training day</div><div class="t2">Health · 31 days</div></div><div class="eff pos"><div class="track"><b style="width:27%"></b></div><em>+0.8</em></div></div>
+<div class="pat"><span class="ic"><i class="i" data-i="account_group_outline"></i></span><div class="tx"><div class="t1">People</div><div class="t2">Tag · 26 days</div></div><div class="eff pos"><div class="track"><b style="width:23%"></b></div><em>+0.7</em></div></div>
+</div>
+</div><div class="nav"><div class="" data-go="Today" data-reset="1"><span class="pill"><i class="i" data-i="emoticon_outline"></i></span>Today</div><div class="" data-go="Journal" data-reset="1"><span class="pill"><i class="i" data-i="book_open_page_variant"></i></span>Journal</div><div class="on" data-go="Insights" data-reset="1"><span class="pill"><i class="i" data-i="chart_timeline_variant"></i></span>Insights</div></div></div></div></div><div class="pscr" data-k="Pattern"><div class="cap">Pattern · sleep against mood</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Sleep</h3><span class="sp"></span></div>
+<div class="big1"><b>−1.5</b><span>after nights under 6 h</span></div>
+<div class="card"><div class="buckets"><div class="bk"><em>2.1</em><i style="height:50px;background:var(--m2)"></i><span><5 h</span></div><div class="bk"><em>2.8</em><i style="height:67px;background:var(--m3)"></i><span>5–6</span></div><div class="bk"><em>3.5</em><i style="height:84px;background:var(--m4)"></i><span>6–7</span></div><div class="bk"><em>3.9</em><i style="height:94px;background:var(--m4)"></i><span>7–8</span></div><div class="bk"><em>3.8</em><i style="height:91px;background:var(--m4)"></i><span>8+</span></div></div></div>
+<div class="card">
+  <div class="lg"><span><i style="background:var(--blue)"></i>Sleep</span><span><i style="background:var(--m4)"></i>Mood</span><span class="sp"></span><span class="mu">30 days</span></div>
+  <svg width="100%" height="96" viewBox="0 -3 300 96" preserveAspectRatio="none"><polyline points="0.0,61.2 10.3,41.4 20.7,52.2 31.0,37.8 41.4,37.8 51.7,72.0 62.1,75.6 72.4,25.2 82.8,59.4 93.1,61.2 103.4,14.4 113.8,46.8 124.1,25.2 134.5,46.8 144.8,36.0 155.2,66.6 165.5,36.0 175.9,21.6 186.2,43.2 196.6,30.6 206.9,34.2 217.2,72.0 227.6,28.8 237.9,39.6 248.3,57.6 258.6,73.8 269.0,23.4 279.3,46.8 289.7,32.4 300.0,21.6" fill="none" stroke="var(--blue)" stroke-width="2"/><polyline points="0.0,54.6 10.3,27.7 20.7,51.6 31.0,26.3 41.4,34.3 51.7,61.7 62.1,67.1 72.4,28.0 82.8,65.6 93.1,65.8 103.4,0.0 113.8,44.6 124.1,16.1 134.5,47.7 144.8,30.9 155.2,68.0 165.5,34.4 175.9,12.9 186.2,37.3 196.6,15.9 206.9,24.9 217.2,61.9 227.6,14.9 237.9,24.1 248.3,51.5 258.6,81.2 269.0,8.8 279.3,32.7 289.7,17.9 300.0,13.3" fill="none" stroke="var(--m4)" stroke-width="2"/></svg>
+</div>
+<div class="chips"><span class="chip"><i class="i" data-i="sleep"></i>Watch · sleep</span><span class="chip">90 days</span></div>
+</div></div></div></div><div class="pscr" data-k="Day"><div class="cap">Day · check-ins, entries and what the other apps knew that day</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Tue 8 Dec</h3><span class="sp"></span></div>
+<div class="card ci">
+  <div class="cirow"><i class="i tod" data-i="weather_sunny"></i><div class="tx"><b>Morning · Low</b><span>07:55 · tired, anxious</span></div><svg class="face " width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m2)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 16.5 Q12 14.3 15.5 16.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></div>
+  <div class="cirow"><i class="i tod" data-i="weather_night"></i><div class="tx"><b>Evening · Okay</b><span>21:30 · Work, Sleep</span></div><svg class="face " width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--m3)"/><circle cx="8.6" cy="9.6" r="1.35" fill="#1a120c"/><circle cx="15.4" cy="9.6" r="1.35" fill="#1a120c"/><path d="M8.5 15.5 L15.5 15.5" stroke="#1a120c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></div>
+</div>
+<div class="ctx"><div><i class="i" data-i="sleep"></i><b>5 h 12</b><span>Sleep</span></div><div><i class="i" data-i="heart_pulse"></i><b>38 ms</b><span>HRV</span></div><div><i class="i" data-i="thermometer"></i><b>61</b><span>Stress</span></div><div><i class="i" data-i="walk"></i><b>4,210</b><span>Steps</span></div><div><i class="i" data-i="calendar"></i><b>6</b><span>Events</span></div><div><i class="i" data-i="cellphone"></i><b>6 h 10</b><span>Screen</span></div><div><i class="i" data-i="dumbbell"></i><b>–</b><span>Training</span></div><div><i class="i" data-i="heart_pulse"></i><b>Yes</b><span>Headache</span></div></div>
+<div class="label">Written</div>
+<div class="je" data-go="Thought record"><span class="ic"><i class="i" data-i="brain"></i></span><div class="tx"><div class="t1">Thought record<span>14:10</span></div><div class="sn">“They think I’m slow” → Two people asked me for help this week.</div></div></div>
+</div></div></div></div><div class="pscr" data-k="Settings"><div class="cap">Settings · lock, reminders, sources, key, data</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Settings</h3><span class="sp"></span></div>
+<div class="label">Privacy</div>
+<div class="card tight">
+<div class="li " data-say="Fingerprint · PIN"><span class="ic"><i class="i" data-i="fingerprint"></i></span><div class="tx"><div class="t1">App lock</div><div class="t2">Fingerprint</div></div></div>
+<div class="li " data-say="Immediately · 30 s · 5 min"><span class="ic"><i class="i" data-i="lock_outline"></i></span><div class="tx"><div class="t1">Lock after</div><div class="t2">30 s</div></div></div>
+<div class="li " data-go="Recovery"><span class="ic"><i class="i" data-i="key_outline"></i></span><div class="tx"><div class="t1">Recovery key</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div>
+</div>
+<div class="label">Check-ins</div>
+<div class="card tight">
+<div class="li " ><span class="ic"><i class="i" data-i="weather_sunny"></i></span><div class="tx"><div class="t1">Morning</div><div class="t2">08:30</div></div><span class="sw on"><b></b></span></div>
+<div class="li " ><span class="ic"><i class="i" data-i="weather_night"></i></span><div class="tx"><div class="t1">Evening</div><div class="t2">21:30</div></div><span class="sw on"><b></b></span></div>
+</div>
+<div class="label">Insights</div>
+<div class="card tight">
+<div class="li " data-go="Sources"><span class="ic"><i class="i" data-i="swap_horizontal"></i></span><div class="tx"><div class="t1">Sources</div><div class="t2">Watch, Health, Calendar</div></div><span class="end"><i class="i" data-i="chevron_right"></i></span></div>
+</div>
+<div class="label">Data</div>
+<div class="card tight">
+<div class="li " data-say="Saved to Downloads · mind-2026-12-12.zip"><span class="ic"><i class="i" data-i="download"></i></span><div class="tx"><div class="t1">Export</div></div></div>
+<div class="li danger" data-go="Delete"><span class="ic"><i class="i" data-i="trash_can_outline"></i></span><div class="tx"><div class="t1">Delete everything</div></div></div>
+</div>
+</div></div></div></div><div class="pscr" data-k="Sources"><div class="cap">Sources · Mind reads, nothing goes back unless switched on</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Sources</h3><span class="sp"></span></div>
+<div class="label">Read</div>
+<div class="card src"><div class="sh"><i class="i" data-i="heart_pulse"></i><b>Watch</b><span class="sp"></span><span class="sw on"><b></b></span></div><div class="chips"><span class="chip t on">Sleep</span><span class="chip t on">HRV</span><span class="chip t on">Stress</span><span class="chip t on">Steps</span></div></div>
+<div class="card src"><div class="sh"><i class="i" data-i="dumbbell"></i><b>Health</b><span class="sp"></span><span class="sw on"><b></b></span></div><div class="chips"><span class="chip t on">Headaches</span><span class="chip t on">Screen time</span><span class="chip t on">Training</span><span class="chip t">Food</span></div></div>
+<div class="card src"><div class="sh"><i class="i" data-i="calendar"></i><b>Calendar</b><span class="sp"></span><span class="sw on"><b></b></span></div><div class="chips"><span class="chip t on">Events per day</span></div></div>
+<div class="label">Share</div>
+<div class="card tight">
+<div class="li " ><span class="ic"><i class="i" data-i="emoticon_outline"></i></span><div class="tx"><div class="t1">Mood to Health</div></div><span class="sw"><b></b></span></div>
+</div>
+</div></div></div></div><div class="pscr" data-k="Recovery"><div class="cap">Recovery key · the only way back in on a new phone</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Settings</h3><span class="sp"></span></div>
+<div class="label">Privacy</div>
+<div class="card tight"><div class="li " ><span class="ic"><i class="i" data-i="fingerprint"></i></span><div class="tx"><div class="t1">App lock</div><div class="t2">Fingerprint</div></div></div><div class="li " ><span class="ic"><i class="i" data-i="lock_outline"></i></span><div class="tx"><div class="t1">Lock after</div><div class="t2">30 s</div></div></div></div>
+</div><div class="scrim" data-back="1"></div><div class="sheet">
+<div class="grab"></div>
+<div class="who"><span class="ic"><i class="i" data-i="key_outline"></i></span><div><h3>Recovery key</h3><div class="meta">Created 12 Dec 2026</div></div></div>
+<div class="words hidden" data-reveal="1"><span>amber</span><span>otter</span><span>violin</span><span>harbor</span><span>maple</span><span>quiet</span><span>ridge</span><span>lantern</span><span>cobalt</span><span>meadow</span><span>pixel</span><span>saffron</span></div>
+<div class="acts"><button class="btn tonal" data-reveal-btn="1">Show</button><button class="btn primary" data-back="1">Done</button></div>
+</div></div></div></div><div class="pscr" data-k="Delete"><div class="cap">Delete everything · on every device, with fingerprint</div><div class="phone"><div class="screen "><div class="status"><span>21:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery"></i></span></div><div class="body">
+<div class="head sub"><span class="iconbtn" data-back="1"><i class="i" data-i="arrow_left"></i></span><h3>Settings</h3><span class="sp"></span></div>
+<div class="label">Data</div>
+<div class="card tight"><div class="li " ><span class="ic"><i class="i" data-i="download"></i></span><div class="tx"><div class="t1">Export</div></div></div><div class="li danger" ><span class="ic"><i class="i" data-i="trash_can_outline"></i></span><div class="tx"><div class="t1">Delete everything</div></div></div></div>
+</div><div class="scrim" data-back="1"></div><div class="sheet">
+<div class="grab"></div>
+<div class="who"><span class="ic red"><i class="i" data-i="trash_can_outline"></i></span><div><h3>Delete everything?</h3><div class="meta">412 check-ins · 96 entries · all devices</div></div></div>
+<div class="acts" style="margin-top:22px"><button class="btn tonal" data-back="1">Cancel</button><button class="btn danger" data-go="Lock" data-reset="1" data-say="Deleted"><i class="i" data-i="fingerprint"></i>Delete</button></div>
+</div></div></div></div>
+</div>
+<div class="ptoast"></div>
+<script>
+
+const glyphs = {"account_group_outline": "f0b58", "arrow_left": "f004d", "arrow_right": "f0054", "battery": "f0079", "book_open_page_variant": "f05da", "book_open_variant": "f14f7", "brain": "f09d1", "briefcase_outline": "f0814", "calendar": "f00ed", "cellphone": "f011c", "chart_timeline_variant": "f0e93", "check": "f012c", "chevron_left": "f0141", "chevron_right": "f0142", "close": "f0156", "coffee_outline": "f06ca", "cog_outline": "f08bb", "download": "f01da", "dumbbell": "f01e6", "emoticon_outline": "f01f2", "fingerprint": "f0237", "flower_outline": "f09f0", "format_quote_open": "f0757", "heart_pulse": "f05f6", "key_outline": "f0dd6", "lightning_bolt": "f140b", "lock_outline": "f0341", "magnify": "f0349", "microphone_outline": "f036e", "pause": "f03e4", "pencil_outline": "f0cb6", "play": "f040a", "plus": "f0415", "sleep": "f04b2", "swap_horizontal": "f04e1", "tag_outline": "f04fc", "thermometer": "f050f", "trash_can_outline": "f0a7a", "view_grid_outline": "f11d9", "walk": "f0583", "weather_night": "f0594", "weather_partly_cloudy": "f0595", "weather_sunny": "f0599", "wifi": "f05a9"};
+for (const el of document.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+for (const button of document.querySelectorAll(".top .seg button"))
+	button.addEventListener("click", () => { document.body.dataset.palette = button.dataset.p; for (const o of document.querySelectorAll(".top .seg button")) o.classList.toggle("on", o === button); });
+(() => {
+const by = {}; document.querySelectorAll('.pscr').forEach(d => by[d.dataset.k] = d);
+let cur = 'Home', hist = [], next = null;
+const bar = document.querySelector('.pbar'), jump = {};
+const mode = document.createElement('button'); mode.textContent = 'All screens'; bar.append(mode, Object.assign(document.createElement('span'), {className: 'gap'}));
+['Home', 'Lock', 'Today', 'Check-in', 'Journal', 'Insights', 'Patterns', 'Settings'].forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => go(k, true); bar.append(b); jump[k] = b; });
+const toast = document.querySelector('.ptoast'); let tt;
+const say = t => { toast.textContent = t; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 1600); };
+function go(k, reset, nopush) {
+  if (!by[k]) return;
+  if (reset) hist = []; else if (!nopush && k !== cur) hist.push(cur);
+  cur = k; Object.values(by).forEach(d => d.classList.toggle('cur', d.dataset.k === k));
+  Object.entries(jump).forEach(([n, b]) => b.classList.toggle('on', n === k));
+}
+const back = () => hist.length ? go(hist.pop(), false, true) : go('Today', true);
+mode.onclick = () => { const on = document.body.classList.toggle('all'); mode.textContent = on ? 'Click-through' : 'All screens'; };
+const prompts = ['What took most of your energy today?', 'What would you tell a friend in your place?', 'What went better than expected?', 'What do you need more of this week?'];
+let pi = 0;
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  let e;
+  if ((e = t.closest('[data-mood]'))) { [...e.parentElement.children].forEach(c => c.classList.toggle('on', c === e)); return; }
+  if ((e = t.closest('[data-dot]'))) { const v = +e.dataset.dot; [...e.parentElement.children].forEach((c, i) => c.classList.toggle('on', i < v)); return; }
+  if ((e = t.closest('.sw'))) { e.classList.toggle('on'); const s = e.closest('.src'); if (s) s.classList.toggle('off', !e.classList.contains('on')); return; }
+  if ((e = t.closest('.chip.t'))) { if (e.parentElement.classList.contains('one')) [...e.parentElement.children].forEach(c => c.classList.toggle('on', c === e)); else if (e.querySelector('[data-i="plus"]')) say('Add your own'); else e.classList.toggle('on'); return; }
+  if ((e = t.closest('[data-prompt]'))) { pi = (pi + 1) % prompts.length; e.querySelector('span').textContent = prompts[pi]; return; }
+  if ((e = t.closest('[data-reveal-btn]'))) { const w = by[cur].querySelector('[data-reveal]'); const h = w.classList.toggle('hidden'); e.textContent = h ? 'Show' : 'Hide'; return; }
+  if ((e = t.closest('[data-pause]'))) { const p = e.querySelector('.i'); const paused = p.dataset.i === 'pause'; p.dataset.i = paused ? 'play' : 'pause'; p.textContent = String.fromCodePoint(parseInt(glyphs[p.dataset.i], 16)); say(paused ? 'Paused' : 'Recording'); return; }
+  if ((e = t.closest('[data-unlock]'))) { const n = next || 'Today'; next = null; go(n, true); return; }
+  if (!(e = t.closest('[data-go],[data-back],[data-say]'))) return;
+  if (e.dataset.say) say(e.dataset.say);
+  if (e.dataset.done === 'evening') { const b = by['Today'].querySelector('.cirow:nth-child(2)'); b.querySelector('.tx span').textContent = '21:16 · tired, restless · Work, Sleep'; b.querySelector('button')?.replaceWith(document.querySelector('.pscr[data-k="Day"] .cirow:nth-child(2) .face').cloneNode(true)); }
+  if (e.dataset.next) next = e.dataset.next;
+  if (e.dataset.back) back();
+  else if (e.dataset.go) (!e.dataset.reset && (e.dataset.replace || e.closest('.sheet'))) ? go(e.dataset.go, false, true) : go(e.dataset.go, !!e.dataset.reset);
+});
+go('Home', true);
+})();
+
+</script>
+</body>
+</html>

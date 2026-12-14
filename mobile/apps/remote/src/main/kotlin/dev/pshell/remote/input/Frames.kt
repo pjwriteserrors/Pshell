@@ -93,6 +93,7 @@ class Batcher(var speed: Float, var notchPx: Float, private val send: (ByteArray
 		is PadOut.Move -> move(out.dx, out.dy)
 		is PadOut.Scroll -> scroll(out.dx, out.dy)
 		is PadOut.Button -> button(out.index, out.down)
+		is PadOut.Fingers -> Unit // they go as 0x01 contacts (Pad.fingers), not through the mouse
 	}
 
 	/** Sends what made whole units, in frames of at most a short each; the rest waits. */

@@ -78,5 +78,9 @@
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_headache" />
 		</receiver>
+		<receiver android:name=".widget.WorkoutWidgetReceiver" android:exported="true" android:label="@string/widget_workout">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_workout" />
+		</receiver>
 	</application>
 </manifest>

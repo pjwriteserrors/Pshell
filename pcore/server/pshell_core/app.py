@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import VERSION, access, account, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
+from . import VERSION, access, account, appstore, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
 from .auth import Auth, Refused, need
 from .db import Db
 from .docker import Docker
@@ -209,6 +209,7 @@ def build(config):
     app["games"] = gamedeals.GameDeals(state, hub, lambda: {user["name"] for user in a.users()})
     app["watches"] = watches.Watches(state, hub, app["reminders"], a)
     app["words"] = words.Words(state)
+    app["appstore"] = appstore.AppStore(state, hub)
     app["contacts"] = contacts.Contacts(app)
     app["calendar_changes"] = calendar.Changes(app)
     app["smarthome"].on_washer_done = app["reminders"].washer_done
@@ -245,6 +246,7 @@ def build(config):
     contacts.routes(app)
     streams.routes(app)
     words.routes(app)
+    appstore.routes(app)
     app.router.add_get("/api/health", health_public)
     app.router.add_get("/api/health/now", health_now)
     app.router.add_get("/api/health/history", health_history)

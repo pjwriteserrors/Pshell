@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +22,13 @@ import dev.pshell.lib.link.CoreConnection
 class MainActivity : ComponentActivity(), Shell {
 	private val app get() = application as App
 	private val nav = Nav()
+
+	/** the widget's mic: what was said becomes the new chat's text */
+	private val dictation = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+		nav.sharedText = said
+		nav.open(app.repo.newChat(), focus = true)
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		enableEdgeToEdge()
@@ -49,6 +58,9 @@ class MainActivity : ComponentActivity(), Shell {
 		when {
 			chat.isNotEmpty() -> nav.open(chat)
 			intent.getStringExtra(EXTRA_FOCUS) == "ask" -> nav.open(app.repo.newChat(), focus = true)
+			intent.getStringExtra(EXTRA_FOCUS) == "voice" -> runCatching {
+				dictation.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+			}.onFailure { nav.open(app.repo.newChat(), focus = true) }
 			intent.getStringExtra(EXTRA_FOCUS) == "models" -> nav.go(TabId.Models)
 		}
 	}

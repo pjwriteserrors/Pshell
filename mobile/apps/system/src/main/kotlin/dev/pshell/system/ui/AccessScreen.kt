@@ -44,7 +44,6 @@ import dev.pshell.lib.ui.Chevron
 import dev.pshell.lib.ui.Dot
 import dev.pshell.lib.ui.DotState
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow

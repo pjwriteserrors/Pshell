@@ -76,14 +76,19 @@ interface Shell {
 	fun keepOn(on: Boolean)
 }
 
+/** The tabs (docs/mockups/health-tabs.html): training's areas, the watch as one tab of its own. */
 enum class TabId(val label: String, val icon: String) {
-	Today("Today", "heart_pulse"),
-	Train("Train", "dumbbell"),
-	Sleep("Sleep", "sleep"),
-	Body("Body", "chart_line"),
-	Insights("Insights", "lightbulb_outline"),
-	Watch("Watch", "watch"),
+	Plan("Plan", "calendar_today"),
+	Food("Food", "silverware_fork_knife"),
+	Progress("Progress", "chart_line"),
+	Album("Album", "cards_outline"),
+	Watch("Watch", "watch");
+
+	val training get() = this != Watch
 }
+
+/** The Watch tab's own tabs: what it measured and the watch itself. */
+enum class WatchTab(val label: String) { Today("Today"), Sleep("Sleep"), Body("Body"), Insights("Insights"), Device("Device") }
 
 sealed interface Page {
 	data object Water : Page
@@ -129,10 +134,14 @@ sealed interface Sheet {
 
 	/** a saved dish or ingredient (`dish:…` / `ing:…` of `food`) eaten */
 	data class Eat(val ref: String) : Sheet
+
+	/** how to do an exercise right (the active workout) */
+	data class Form(val exercise: String) : Sheet
 }
 
 class Nav {
-	var tab by mutableStateOf(TabId.Today)
+	var tab by mutableStateOf(TabId.Plan)
+	var watch by mutableStateOf(WatchTab.Today)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
 	val train = TrainNav()
@@ -151,6 +160,11 @@ class Nav {
 		sheet = null
 	}
 
+	fun go(watch: WatchTab) {
+		this.watch = watch
+		go(TabId.Watch)
+	}
+
 	fun headache(entry: Headache? = null) {
 		sheet = Sheet.Headache(entry)
 	}
@@ -163,7 +177,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Health) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -214,19 +228,21 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	Topics(app)
 	BackHandler(nav.sheet != null) { nav.sheet = null }
 	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Today) { nav.go(TabId.Today) }
+	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Plan) { nav.go(TabId.Plan) }
 	val page = nav.pages.lastOrNull()
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize()) {
 			Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
 				when (page) {
 					null -> when (nav.tab) {
-						TabId.Today -> TodayScreen(app, nav)
-						TabId.Train -> TrainScreen(app, shell, nav)
-						TabId.Sleep -> SleepScreen(app)
-						TabId.Body -> BodyScreen(app)
-						TabId.Insights -> InsightsScreen(app, nav)
-						TabId.Watch -> WatchScreen(app, shell, nav)
+						TabId.Watch -> when (nav.watch) {
+							WatchTab.Today -> TodayScreen(app, nav)
+							WatchTab.Sleep -> SleepScreen(app, nav)
+							WatchTab.Body -> BodyScreen(app, nav)
+							WatchTab.Insights -> InsightsScreen(app, nav)
+							WatchTab.Device -> WatchScreen(app, shell, nav)
+						}
+						else -> TrainScreen(app, shell, nav)
 					}
 					Page.Water -> WaterPage(app, nav)
 					Page.Setup -> SetupPage(app, shell, nav)
@@ -259,30 +275,21 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null || nav.tab == TabId.Train && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(nav.tab) { nav.go(it) }
+			val address by app.prefs.address.flow.collectAsState()
+			val cards = remember(repo.version.collectAsState().value) { repo.train.hasProfile() && repo.train.trainer().profile.features.cards }
+			// no Watch tab without a watch (it is chosen in Train settings then); Album only with the cards
+			val tabs = TabId.entries.filter { (it != TabId.Watch || address.isNotEmpty() || nav.tab == TabId.Watch) && (it != TabId.Album || cards) }
+			if (page == null || nav.tab.training && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(tabs, nav.tab) { nav.go(it) }
 		}
 		Sheets(app, nav)
 	}
 }
 
-/** `.nav` */
+/** the redesign's floating dock */
 @Composable
-private fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+private fun NavBar(tabs: List<TabId>, selected: TabId, onSelect: (TabId) -> Unit) {
+	Box(Modifier.fillMaxWidth().background(Theme.colors.bg)) {
+		dev.pshell.lib.ui.Dock(tabs.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, tabs.indexOf(selected).coerceAtLeast(0), { onSelect(tabs[it]) })
 	}
 }
 
@@ -298,14 +305,15 @@ private fun Sheets(app: App, nav: Nav) {
 			var last by remember { mutableStateOf(sheet) }
 			if (sheet != null) last = sheet
 			Column(
-				Modifier.fillMaxWidth().heightIn(max = 680.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
+				Modifier.fillMaxWidth().heightIn(max = 720.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Theme.colors.surface)
 					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 20.dp),
 			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
+				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 5.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
 				when (val shown = last) {
 					is Sheet.Headache -> key(shown) { HeadacheSheet(app, nav, shown.entry) }
 					is Sheet.Alarm -> key(shown) { AlarmSheet(app, nav, shown.alarm) }
 					is Sheet.Eat -> key(shown) { EatSheet(app, nav, shown.ref) }
+					is Sheet.Form -> key(shown) { FormSheet(app, nav, shown.exercise) }
 					null -> Unit
 				}
 			}

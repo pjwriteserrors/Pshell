@@ -54,7 +54,7 @@ fun TransfersScreen(app: App, shell: Shell, nav: Nav) {
 	val lines = Repo.recent(views.filterKeys { id -> pcs.any { it.id == id && it.linked } }, names, mine)
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-			Head("Transfers")
+			TabHead("Transfers")
 			// `.devs`
 			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				for (pc in pcs) Device(pcIcon(pc), pc.name, if (pc.linked) "Online" else Repo.offline(pc), pc.linked) { repo.select(pc.id); nav.go(TabId.Files) }
@@ -88,7 +88,7 @@ fun TransfersScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 			if (now.isEmpty() && running.isEmpty() && lines.isEmpty()) Muted("Nothing sent lately", Modifier.padding(8.dp))
-			Gap(96)
+			Gap(190)
 		}
 		// `.fab`
 		Row(

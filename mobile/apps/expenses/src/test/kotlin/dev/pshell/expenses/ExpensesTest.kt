@@ -229,3 +229,30 @@ class ExpensesTest {
 		assertEquals("currency_eur", Calc.icon("Something", ""))
 	}
 }
+
+class ChangeTest {
+	@org.junit.Test
+	fun `the change is this month's part against last month's`() {
+		val now = java.time.YearMonth.now()
+		val months = listOf(dev.pshell.expenses.data.MonthSum(now.toString(), 500.0, 300.0), dev.pshell.expenses.data.MonthSum(now.minusMonths(1).toString(), 480.0, 280.0))
+		org.junit.Assert.assertEquals(20.0, dev.pshell.expenses.data.Calc.change(months)!!, 0.001)
+		org.junit.Assert.assertNull(dev.pshell.expenses.data.Calc.change(months.take(1)))
+	}
+}
+
+class MailMarksTest {
+	private fun draft(amount: Double?, name: String) = dev.pshell.expenses.data.MailDraft("s", "subj", name, amount, "monthly", null, null)
+
+	@org.junit.Test
+	fun `the amount and the name are marked in the mail`() {
+		val body = "Hallo,\nIhr Netflix Abo kostet ab sofort 13,99 € im Monat. Ref 113,99"
+		val ex = dev.pshell.expenses.data.MailMarks.excerpt(body, draft(13.99, "Netflix"))!!
+		val marked = ex.marks.map { ex.text.substring(it) }
+		org.junit.Assert.assertEquals(listOf("Netflix", "13,99"), marked)
+	}
+
+	@org.junit.Test
+	fun `nothing found, nothing shown`() {
+		org.junit.Assert.assertNull(dev.pshell.expenses.data.MailMarks.excerpt("no numbers", draft(9.99, "xy")))
+	}
+}

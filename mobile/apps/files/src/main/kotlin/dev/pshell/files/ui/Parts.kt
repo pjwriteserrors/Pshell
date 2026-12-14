@@ -366,3 +366,12 @@ object Actions {
 		}
 	}
 }
+
+/** a tab's head: icons on the right, then the large title */
+@Composable
+fun TabHead(title: String, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
+	Column {
+		Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = trailing)
+		dev.pshell.lib.ui.LargeTitle(title, Modifier.padding(bottom = 12.dp))
+	}
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+.bar { height: 54px; border-radius: 27px; display: flex; align-items: center; gap: 12px; padding: 0 7px 0 18px; background: color-mix(in oklab, currentColor 8%, transparent); }
+.mchip { height: 28px; padding: 0 11px; border-radius: 14px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; background: color-mix(in oklab, currentColor 10%, transparent); white-space: nowrap; flex: none; }
+.mchip .d { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.q { height: 32px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 600; background: color-mix(in oklab, currentColor 8%, transparent); white-space: nowrap; }
+.ans { font-size: 13px; line-height: 1.45; opacity: .85; }
+.code { font-family: "Adwaita Mono", monospace; font-size: 11.5px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+</style>
+</head>
+<body style="--app: #e8b98a; --on-app: #2a1808">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="chat_outline"></i></div>
+	<div><h1>Chat · widgets</h1><div class="sub">Ask – one layout per size</div></div>
+	<a class="back" href="chat.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<div class="board">
+	<div class="board-head"><h3>Ask</h3><span class="sizes">1×1 · 2×1 · 4×1 · 4×2 · 4×4</span><span class="note">Small: one tap to ask. Wide: the bar with the model. Large: recent questions and the last answer.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="creation" style="font-size:32px"></i></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 pill solid" style="padding:0 10px 0 18px"><i class="i" data-i="creation" style="font-size:22px"></i><span class="wt grow">Ask</span><div class="act" style="border-radius:50%;width:52px;height:52px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="creation" style="font-size:22px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3 · cogi</span></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="padding:12px">
+				<div class="bar"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3</span><div class="act" style="border-radius:50%;width:40px;height:40px;font-size:20px"><i class="i" data-i="microphone"></i></div></div>
+				<div class="push row" style="gap:8px;overflow:hidden;padding:0 4px"><span class="q">Regex for dates</span><span class="q">Explain this error</span><span class="q">Translate</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×4</span>
+			<div class="wg x44 card" style="padding:16px">
+				<div class="row"><span class="wl"><i class="i" data-i="history"></i>Last answer</span><span class="grow"></span><span class="mchip"><span class="d"></span>qwen3 · cogi</span></div>
+				<div class="wt mt12" style="font-size:16px">Regex for German dates?</div>
+				<div class="ans mt8">Matches 14.12.2026 and 1.1.26 – day and month one or two digits, year two or four:</div>
+				<div class="code">\b\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})\b</div>
+				<div class="row mt12" style="gap:8px"><span class="q"><i class="i" data-i="content_copy" style="font-size:14px;margin-right:5px"></i>Copy</span><span class="q">Continue</span></div>
+				<div class="push bar" style="height:50px"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:14.5px;opacity:.6">Ask AI</span><div class="act" style="border-radius:50%;width:38px;height:38px;font-size:19px"><i class="i" data-i="microphone"></i></div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="board">
+	<div class="board-head"><h3>Ask · model state</h3><span class="sizes">4×1 · 2×2</span><span class="note">When no PC is awake the chip says so and offers Wake.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">4×1 · asleep</span>
+			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="creation" style="font-size:22px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip" style="background:color-mix(in oklab,var(--amber) 18%,transparent);color:var(--amber)"><i class="i" data-i="power" style="font-size:14px"></i>Wake cogi</span></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 solid" style="padding:16px">
+				<i class="i" data-i="creation" style="font-size:30px"></i>
+				<div class="wt push" style="font-size:18px">Ask</div>
+				<div class="row mt8"><span class="mchip" style="background:rgba(42,24,8,.14)"><span class="d" style="background:#2d6b2f"></span>qwen3 · cogi</span></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · ask on top</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a3420,#120d09 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x42 ink" style="padding:10px">
+				<div class="bar" style="height:50px"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:14.5px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3</span></div>
+				<div class="push row" style="gap:7px;overflow:hidden;padding:0 4px"><span class="q">Regex for dates</span><span class="q">Explain error</span></div>
+			</div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="creation" style="font-size:28px"></i></div>
+			<div class="appicon"><b><i class="i" data-i="book_alphabet"></i></b>Words</div>
+			<div class="appicon"><b><i class="i" data-i="briefcase_outline"></i></b>Work</div>
+			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span>Ask becomes resizable: 1×1 cookie, 2×1 pill with mic, 4×1 bar (today's widget), 4×2 with recent questions, 4×4 with the last answer.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Actions</h4><ul>
+			<li><span class="tag p1">now</span>Mic button opens the ask sheet with dictation already listening.</li>
+			<li><span class="tag p2">next</span>Model chip shows reachability; "Wake cogi" when the default model's PC sleeps.</li>
+			<li><span class="tag p2">next</span>Copy on the 4×4 copies the code block of the last answer without opening the app.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

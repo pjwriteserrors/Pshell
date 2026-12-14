@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.alarm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; background: color-mix(in oklab, var(--amber) 15%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--amber) 30%, transparent); }
+.alarm .ic { width: 38px; height: 38px; display: grid; place-items: center; font-size: 20px; background: var(--amber); color: #2a1a00; flex: none; }
+.proc { display: flex; align-items: center; gap: 12px; padding: 10px 6px; }
+.proc + .proc { border-top: 1px solid var(--line); }
+.proc .ic { width: 38px; height: 38px; border-radius: 13px; background: var(--surface-2); display: grid; place-items: center; font-size: 19px; flex: none; }
+.proc .cpu { width: 64px; text-align: right; }
+.proc .cpu b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.proc .cpu .bar { height: 5px; margin-top: 4px; }
+.upd { display: flex; align-items: center; gap: 10px; }
+.upd .k { flex: 1; }
+.node { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; }
+.node > span { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: var(--surface-2); }
+.node.on > span { background: var(--app-soft); color: var(--app); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.look { border-radius: 24px; overflow: hidden; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.look .wp { height: 128px; position: relative; }
+.sw { display: flex; gap: 0; height: 14px; border-radius: 7px; overflow: hidden; }
+.sw i { flex: 1; }
+</style>
+</head>
+<body style="--app: var(--cyan); --on-app: #002a2c">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="chart_line"></i></div>
+	<div><h1>System</h1><div class="sub">Redesign · monitor, tasks, updates, access, studio – for every PC and the server</div></div>
+	<a class="back" href="system-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Monitor -->
+<div><div class="cap"><b>Monitor</b> · alarms on top, one big live chart, bento below</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="chips mt8"><span class="chip on"><i class="i" data-i="monitor"></i>cogi</span><span class="chip"><i class="i" data-i="laptop"></i>iseeu</span><span class="chip"><i class="i" data-i="server_network"></i>pi</span></div>
+		<div class="alarm mt8"><div class="ic sh-cookie"><i class="i" data-i="thermometer"></i></div><div class="grow"><div class="b" style="font-size:14px">Heat · 89 °C</div><div class="small muted">Near the CPU's limit for 20 s</div></div><i class="i muted" data-i="close" style="font-size:18px"></i></div>
+		<div class="card mt12" style="padding:16px 16px 8px">
+			<div class="row"><div class="lbl grow"><i class="i" data-i="chip"></i>CPU</div><span class="small muted">60 s</span></div>
+			<div class="row" style="align-items:flex-end;gap:10px;margin-top:6px"><div class="big">72<small>%</small></div><div class="small muted" style="margin-bottom:4px">16 threads · 4.6 GHz</div></div>
+			<svg viewBox="0 0 300 70" width="100%" height="70" style="margin-top:8px"><defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--app)" stop-opacity=".5"/><stop offset="1" stop-color="var(--app)" stop-opacity="0"/></linearGradient></defs><path d="M0 52 C20 50 30 40 50 44 S80 30 100 34 S130 20 150 26 S180 14 200 22 S230 8 250 16 S280 18 300 20 L300 70 L0 70Z" fill="url(#g1)"/><path d="M0 52 C20 50 30 40 50 44 S80 30 100 34 S130 20 150 26 S180 14 200 22 S230 8 250 16 S280 18 300 20" fill="none" stroke="var(--app)" stroke-width="2.4"/></svg>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="memory"></i>RAM</div><div class="mid mt8">21.4<small class="muted" style="font-size:13px"> / 32 GB</small></div><div class="bar mt8"><i style="width:67%;background:var(--blue)"></i></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="expansion_card"></i>GPU</div><div class="mid mt8">64 °C</div><div class="bar mt8"><i style="width:38%;background:var(--green)"></i></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="swap_vertical"></i>Network</div><div class="row mt8" style="gap:4px"><i class="i" data-i="arrow_down" style="font-size:15px;color:var(--app)"></i><b class="num">48 MB/s</b></div><div class="row small muted" style="gap:4px"><i class="i" data-i="arrow_up" style="font-size:14px"></i>1.2 MB/s</div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="harddisk"></i>Disks</div><div class="row small mt8"><span class="grow">/</span><span class="num muted">71 %</span></div><div class="bar" style="height:5px;margin-top:3px"><i style="width:71%"></i></div><div class="row small mt4"><span class="grow">/data</span><span class="num muted">92 %</span></div><div class="bar" style="height:5px;margin-top:3px"><i style="width:92%;background:var(--amber)"></i></div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="chart_line"></i><span>Monitor</span></div><div><i class="i" data-i="format_list_bulleted"></i></div><div><i class="i" data-i="update"></i></div><div><i class="i" data-i="lan"></i></div><div><i class="i" data-i="palette_outline"></i></div></div>
+</div></div></div>
+
+<!-- 2 Tasks -->
+<div><div class="cap"><b>Tasks</b> · every process, the heavy ones first</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="row" style="margin-top:14px"><div class="large grow" style="margin:0 2px">Tasks</div><span class="pill">cogi · 312</span></div>
+		<div class="search mt12"><i class="i" data-i="magnify"></i><span class="grow">Name or pid</span></div>
+		<div class="seg mt12"><span class="on">CPU</span><span>Memory</span><span>Name</span></div>
+		<div class="card mt12" style="padding:4px 10px">
+			<div class="proc"><div class="ic"><i class="i" data-i="steam"></i></div><div class="grow"><div class="b ell">eldenring.exe</div><div class="small muted">2.8 GB · pid 48211</div></div><div class="cpu"><b style="color:var(--amber)">41 %</b><div class="bar"><i style="width:82%;background:var(--amber)"></i></div></div></div>
+			<div class="proc"><div class="ic"><i class="i" data-i="firefox"></i></div><div class="grow"><div class="b ell">firefox</div><div class="small muted">3.4 GB · 24 threads</div></div><div class="cpu"><b>12 %</b><div class="bar"><i style="width:24%"></i></div></div></div>
+			<div class="proc"><div class="ic"><i class="i" data-i="cast"></i></div><div class="grow"><div class="b ell">sunshine</div><div class="small muted">410 MB</div></div><div class="cpu"><b>8 %</b><div class="bar"><i style="width:16%"></i></div></div></div>
+			<div class="proc"><div class="ic"><i class="i" data-i="hexagon_multiple_outline"></i></div><div class="grow"><div class="b ell">quickshell</div><div class="small muted">620 MB</div></div><div class="cpu"><b>3 %</b><div class="bar"><i style="width:6%"></i></div></div></div>
+			<div class="proc" style="opacity:.55"><div class="ic"><i class="i" data-i="pause"></i></div><div class="grow"><div class="b ell">blender</div><div class="small muted">Paused · 1.9 GB</div></div><div class="cpu"><b>0 %</b></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chart_line"></i></div><div class="on"><i class="i" data-i="format_list_bulleted"></i><span>Tasks</span></div><div><i class="i" data-i="update"></i></div><div><i class="i" data-i="lan"></i></div><div><i class="i" data-i="palette_outline"></i></div></div>
+</div></div></div>
+
+<!-- 3 Task sheet -->
+<div><div class="cap"><b>Task</b> · its own chart, pause, end, kill</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll"><div class="large" style="margin-top:14px">Tasks</div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div style="width:52px;height:52px;border-radius:18px;background:var(--surface-2);display:grid;place-items:center;font-size:26px"><i class="i" data-i="firefox"></i></div><div class="grow"><div style="font-size:20px;font-weight:750;letter-spacing:-.4px">firefox</div><div class="small muted">pid 2210 · 24 threads · 3 h 12</div></div><div class="ib sm"><i class="i" data-i="eye_outline"></i></div></div>
+		<div class="grid2 mt16">
+			<div class="card flat"><div class="lbl">CPU</div><div class="mid mt4">12 %</div><svg viewBox="0 0 120 30" width="100%" height="30" style="margin-top:6px"><path d="M0 24 L15 20 L30 22 L45 12 L60 18 L75 10 L90 16 L105 14 L120 18" fill="none" stroke="var(--app)" stroke-width="2"/></svg></div>
+			<div class="card flat"><div class="lbl">Memory</div><div class="mid mt4">3.4 GB</div><svg viewBox="0 0 120 30" width="100%" height="30" style="margin-top:6px"><path d="M0 26 L20 24 L40 22 L60 19 L80 15 L100 12 L120 8" fill="none" stroke="var(--amber)" stroke-width="2"/></svg></div>
+		</div>
+		<div class="pill warn mt12"><i class="i" data-i="trending_up"></i>Keeps growing · +600 MB in 1 h</div>
+		<div class="grid3 mt16" style="gap:8px">
+			<div class="btn quiet" style="padding:0"><i class="i" data-i="pause"></i>Pause</div>
+			<div class="btn tonal" style="padding:0">End</div>
+			<div class="btn" style="padding:0;background:var(--red);color:#2a0606">Kill</div>
+		</div>
+		<div class="row mt20" style="padding:4px 2px"><i class="i muted" data-i="bell_outline" style="font-size:20px"></i><span class="grow b" style="font-size:14px">Tell me when it leaks</span><div class="toggle on"></div></div>
+	</div>
+</div></div></div>
+
+<!-- 4 Updates -->
+<div><div class="cap"><b>Updates</b> · news before you update, then per PC</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Updates</div>
+		<div class="hero glow mt12">
+			<div class="row"><div class="grow"><div class="big">57</div><div class="small muted mt4">on 2 PCs · 1.3 GB</div></div><div class="btn"><i class="i" data-i="download"></i>Update all</div></div>
+			<div class="sw mt16" style="height:10px"><i style="flex:38;background:var(--app)"></i><i style="flex:12;background:var(--violet)"></i><i style="flex:7;background:var(--amber)"></i></div>
+			<div class="row small muted mt8" style="gap:14px"><span><span class="dot" style="background:var(--app)"></span> Repo 38</span><span><span class="dot" style="background:var(--violet)"></span> AUR 12</span><span><span class="dot" style="background:var(--amber)"></span> Flatpak 7</span></div>
+		</div>
+		<div class="card mt12" style="display:flex;gap:12px;align-items:flex-start">
+			<div style="width:38px;height:38px;border-radius:13px;background:color-mix(in oklab,var(--amber) 20%,transparent);color:var(--amber);display:grid;place-items:center;font-size:20px;flex:none"><i class="i" data-i="newspaper_variant_outline"></i></div>
+			<div class="grow"><div class="small muted">Arch news · 2 days ago</div><div class="b" style="font-size:14.5px;margin-top:2px;line-height:1.3">linux-firmware split needs manual intervention</div></div>
+		</div>
+		<div class="sect"><h3>Per PC</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="tt">cogi</div><div class="st">41 · kernel 7.3.7</div></div><div class="btn sm tonal">Update</div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="tx"><div class="tt">iseeu</div><div class="st">16 · asleep</div></div><span class="pill">Wake</span></div>
+			<div class="li"><div class="ic" style="color:var(--amber)"><i class="i" data-i="restart"></i></div><div class="tx"><div class="tt">Restart cogi</div><div class="st">For the new kernel</div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="format_list_bulleted"></i></div><div class="on"><i class="i" data-i="update"></i><span>Updates</span></div><div><i class="i" data-i="lan"></i></div><div><i class="i" data-i="palette_outline"></i></div></div>
+</div></div></div>
+
+<!-- 5 Access -->
+<div><div class="cap"><b>Access</b> · the VPN as a map, SSH, VMs</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Access</div>
+		<div class="card tint mt12" style="height:220px;padding:0">
+			<svg viewBox="0 0 336 220" width="100%" height="220" style="position:absolute;inset:0"><g stroke="var(--app)" stroke-width="1.6" stroke-dasharray="4 4" opacity=".55" fill="none"><path d="M168 96 L60 50"/><path d="M168 96 L276 50"/><path d="M168 96 L70 170"/><path d="M168 96 L266 170"/></g></svg>
+			<div class="row" style="position:absolute;left:16px;top:14px"><span class="pill ok"><span class="dot" style="background:var(--green)"></span>VPN connected</span></div>
+			<div class="node on" style="left:146px;top:72px"><span class="sh-cookie" style="width:46px;height:46px;background:var(--app);color:var(--on-app)"><i class="i" data-i="server_network"></i></span>pi</div>
+			<div class="node on" style="left:40px;top:44px"><span><i class="i" data-i="monitor"></i></span>cogi</div>
+			<div class="node" style="left:256px;top:44px"><span><i class="i" data-i="laptop"></i></span>iseeu</div>
+			<div class="node on" style="left:50px;top:150px"><span><i class="i" data-i="cellphone"></i></span>Phone</div>
+			<div class="node" style="left:244px;top:150px"><span><i class="i" data-i="cellphone"></i></span>EV</div>
+		</div>
+		<div class="sect"><h3>SSH</h3><a>Add</a></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="console"></i></div><div class="tx"><div class="tt">lu@cogi</div><div class="st">Last 2 h ago</div></div><div class="btn sm tonal">Terminal</div></div>
+		</div>
+		<div class="sect"><h3>Virtual machines</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic"><i class="i" data-i="microsoft_windows"></i></div><div class="tx"><div class="tt">win11</div><div class="st">Running · Looking Glass</div></div><div class="toggle on"></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="format_list_bulleted"></i></div><div><i class="i" data-i="update"></i></div><div class="on"><i class="i" data-i="lan"></i><span>Access</span></div><div><i class="i" data-i="palette_outline"></i></div></div>
+</div></div></div>
+
+<!-- 6 Studio -->
+<div><div class="cap"><b>Studio</b> · the look of each device, take one over</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Studio</div>
+		<div class="look mt12">
+			<div class="wp" style="background:radial-gradient(90% 120% at 20% 10%,#c96a3a,#3a1d10 60%,#120a06)"><span class="pill" style="position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);color:#fff">cogi</span></div>
+			<div style="padding:12px 14px"><div class="row"><div class="grow"><div class="b">Ember dunes</div><div class="small muted">Wallpaper colours · Soft · Bibata</div></div><span class="pill app">Here</span></div>
+			<div class="sw mt12"><i style="background:#0f0d0b"></i><i style="background:#ff9971"></i><i style="background:#86b1ff"></i><i style="background:#84d487"></i><i style="background:#ffc671"></i><i style="background:#ef99dc"></i></div></div>
+		</div>
+		<div class="look mt12">
+			<div class="wp" style="height:96px;background:radial-gradient(90% 120% at 70% 10%,#3a7bd5,#102040 60%,#060a14)"><span class="pill" style="position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);color:#fff">iseeu</span></div>
+			<div style="padding:12px 14px" class="row"><div class="grow"><div class="b">Deep blue</div><div class="small muted">Default · Glass</div></div><div class="btn sm tonal">Take</div></div>
+		</div>
+		<div class="sect"><h3>Picture of the day</h3><a>Sources</a></div>
+		<div class="card" style="padding:0;height:110px;background:linear-gradient(135deg,#1f3b5a,#0a1626)"><div style="position:absolute;left:14px;bottom:12px;right:14px" class="row"><div class="grow"><div class="b" style="color:#fff">Pillars of Creation</div><div class="small" style="color:rgba(255,255,255,.7)">NASA</div></div><div class="ib sm" style="background:rgba(255,255,255,.15);color:#fff"><i class="i" data-i="cellphone"></i></div></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="format_list_bulleted"></i></div><div><i class="i" data-i="update"></i></div><div><i class="i" data-i="lan"></i></div><div class="on"><i class="i" data-i="palette_outline"></i><span>Studio</span></div></div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · each PC, updates</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f6eee8;--glass:rgba(10,20,22,.55);--line:rgba(255,255,255,.08);--muted:rgba(246,238,232,.62);--surface-3:rgba(255,255,255,.12)">
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="monitor" style="font-size:20px;color:var(--app)"></i><span class="b grow">cogi</span><span class="pill warn">89 °C</span></div>
+			<div class="grid3" style="gap:10px">
+				<div><div class="small muted">CPU</div><div class="mid">72%</div><div class="bar mt4" style="height:5px"><i style="width:72%"></i></div></div>
+				<div><div class="small muted">RAM</div><div class="mid">67%</div><div class="bar mt4" style="height:5px"><i style="width:67%;background:var(--blue)"></i></div></div>
+				<div><div class="small muted">GPU</div><div class="mid">64°</div><div class="bar mt4" style="height:5px"><i style="width:38%;background:var(--green)"></i></div></div>
+			</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="update" style="font-size:20px;color:var(--app)"></i><span class="small muted">Updates</span></div>
+			<div><div class="big" style="font-size:38px">57</div><div class="small muted">2 PCs · news</div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+			<div class="ring" style="--p:18;--w:8px;width:80px;height:80px;--rbg:rgba(20,26,28,.9)"><div class="b num">18%</div></div><div class="small muted">pi · 41 °C</div>
+		</div>
+		<div class="w s41"><div class="sh-cookie" style="width:38px;height:38px;background:var(--amber);color:#2a1a00;display:grid;place-items:center;font-size:20px;flex:none"><i class="i" data-i="trending_up"></i></div><div class="grow"><div class="b">firefox keeps growing</div><div class="small muted">cogi · 3.4 GB</div></div><i class="i" data-i="chevron_right" style="font-size:20px;opacity:.6"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>One big live chart per machine</b> (CPU, 60 s, area gradient) and a bento for RAM, GPU, network and disks – numbers large, labels small.</li>
+			<li><span class="tag p1">now</span><b>Colour means load</b>: bars and numbers turn amber/red only when they matter (heat, full disk, heavy task), everything else stays in the accent.</li>
+			<li><span class="tag p1">now</span>Machine chips at the top instead of a separate picker; swipe the page sideways to the next machine.</li>
+			<li><span class="tag p2">next</span>Studio shows looks as real wallpaper cards with their palette strip, not as text rows.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span>Task sheet with its own CPU/memory sparkline and a "tell me when it leaks" switch per process.</li>
+			<li><span class="tag p1">now</span>Updates split by source (repo, AUR, Flatpak) and Arch news pinned above "Update all".</li>
+			<li><span class="tag p2">next</span>Swipe a task left to end, long-press to kill; pull-to-refresh with the M3 expressive indicator.</li>
+			<li><span class="tag p2">next</span>History per machine (24 h / 7 d) from what the PC already samples.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>netcore inbox</b>: alarms (heat, leak, memory) land there with a link back to the task.</li>
+			<li><span class="tag p2">next</span><b>Games</b>: during a streamed game, Monitor shows the game's process and GPU temp first.</li>
+			<li><span class="tag p2">next</span><b>Remote</b>: "Show" on a task focuses its window and opens Remote's touchpad.</li>
+			<li><span class="tag p3">later</span><b>Studio</b> look of the phone itself (open item): the phone's Material You colours follow the PC's palette.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>PC widget with three numbers and bars, amber pill only when an alarm is open.</li>
+			<li><span class="tag p2">next</span>Alarm widget with the last open alarm and one action (end / dismiss).</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

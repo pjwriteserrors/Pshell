@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -26,9 +27,12 @@ import dev.pshell.lib.core.long
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import dev.pshell.lib.ui.Bar
+import dev.pshell.lib.ui.BigNumber
+import dev.pshell.lib.ui.Hero
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Chevron
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
@@ -85,13 +89,16 @@ private fun PcView(stats: Stats, nav: Nav, connections: Boolean) {
 			Pill("Tasks") { nav.go(TabId.Tasks) }
 		}
 	}
-	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		Meter(Modifier.weight(1f), "cpu_64_bit", "CPU", Format.percent(stats.cpu), if (stats.cores > 0) "${stats.cores} cores" else "", stats.cpuHistory, Theme.colors.primary)
-		Meter(Modifier.weight(1f), "memory", "Memory", Format.kib(stats.memoryUsed), "of ${Format.kib(stats.memoryTotal)}", stats.memoryHistory, Theme.colors.blue)
+	CpuHero(Format.percent(stats.cpu), if (stats.cores > 0) "${stats.cores} cores" else "", stats.cpuHistory, stats.cpu >= 0.9f)
+	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		val memory = if (stats.memoryTotal > 0) stats.memoryUsed.toFloat() / stats.memoryTotal else 0f
+		Meter(Modifier.weight(1f), "memory", "Memory", Format.kib(stats.memoryUsed), "of ${Format.kib(stats.memoryTotal)}", stats.memoryHistory, if (memory > 0.9f) Theme.colors.amber else Theme.colors.primary)
+		stats.gpu?.let { gpu ->
+			Meter(Modifier.weight(1f), "expansion_card", "GPU", Format.percent(gpu), stats.gpuTemp?.let { "${it.roundToInt()} °C" } ?: "", emptyList(), Theme.colors.primary)
+		}
 	}
 	val facts = ArrayList<Triple<String, String, Color?>>()
 	stats.temp?.let { facts += Triple("${it.roundToInt()} °C", "CPU", if (it >= 85) Theme.colors.amber else null) }
-	stats.gpu?.let { gpu -> facts += Triple(Format.percent(gpu), listOfNotNull("GPU", stats.gpuTemp?.let { "${it.roundToInt()} °C" }).joinToString(" · "), null) }
 	if (stats.tasks) {
 		val (down, unit) = Format.rate(stats.down)
 		facts += Triple("↓ $down", "$unit · ↑ ${Format.rate(stats.up).first}", null)
@@ -105,6 +112,20 @@ private fun PcView(stats: Stats, nav: Nav, connections: Boolean) {
 	}
 	if (connections) Card(tight = true) {
 		ListRow("lan_connect", "Connections", onClick = { nav.push(Page.Connections) }) { Chevron() }
+	}
+}
+
+/** One big live chart (the last minute of CPU), the number leading; amber only when it matters. */
+@Composable
+private fun CpuHero(value: String, cores: String, history: List<Float>, busy: Boolean) {
+	val color = if (busy) Theme.colors.amber else Theme.colors.primary
+	Hero(Modifier.padding(bottom = 10.dp), accent = color) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text("CPU", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f, 600))
+			if (busy) KitPill("Busy", Tone.Warn, "speedometer") else if (cores.isNotEmpty()) Text(cores, color = Theme.colors.muted, style = Theme.text(12.5f))
+		}
+		BigNumber(value.removeSuffix(" %").removeSuffix("%"), Modifier.padding(top = 6.dp), unit = "%", size = 56f)
+		Sparkline(history, color, Modifier.padding(top = 12.dp).fillMaxWidth().height(110.dp), fill = true)
 	}
 }
 

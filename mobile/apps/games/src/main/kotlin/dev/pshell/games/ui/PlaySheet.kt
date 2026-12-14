@@ -1,5 +1,13 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.Glyph
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,8 +78,17 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 
 	LaunchedEffect(play) { react(launch.run(ops)) }
 
+	val controller = remember(play) { if (play.stream) controller() else null }
 	Sheet(onDismiss) {
 		SheetTitle(game.name)
+		if (play.stream) Row(
+			Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+				.background(if (controller != null) Theme.colors.surface2 else Theme.colors.amber.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			Glyph(if (controller != null) "controller_classic_outline" else "alert_circle_outline", 20f, if (controller != null) Theme.colors.primary else Theme.colors.amber)
+			Text(controller ?: "No controller connected", color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1)
+		}
 		Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 18.dp)) {
 			for (step in steps) {
 				val phase = when (step.phase) {
@@ -147,3 +164,12 @@ private fun ops(app: App, shell: Shell, game: Game, stream: Stream, here: Boolea
 		return shell.start(Moonlight.intent(launch))
 	}
 }
+
+/** the name of a game controller connected to the phone, null when there is none */
+private fun controller(): String? = android.view.InputDevice.getDeviceIds().asSequence()
+	.mapNotNull { android.view.InputDevice.getDevice(it) }
+	.firstOrNull { device ->
+		val sources = device.sources
+		!device.isVirtual && (sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD ||
+			sources and android.view.InputDevice.SOURCE_JOYSTICK == android.view.InputDevice.SOURCE_JOYSTICK)
+	}?.name

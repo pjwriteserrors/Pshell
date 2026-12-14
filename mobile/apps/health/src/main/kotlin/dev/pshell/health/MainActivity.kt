@@ -17,6 +17,7 @@ import dev.pshell.health.ui.Page
 import dev.pshell.health.ui.Root
 import dev.pshell.health.ui.Shell
 import dev.pshell.health.ui.TabId
+import dev.pshell.health.ui.WatchTab
 import android.graphics.Bitmap
 import android.view.WindowManager
 import com.journeyapps.barcodescanner.ScanContract
@@ -92,26 +93,27 @@ class MainActivity : ComponentActivity(), Shell {
 	/** a tab or a sheet from a widget */
 	private fun handle(intent: Intent?) {
 		when (intent?.getStringExtra(EXTRA_OPEN)) {
-			OPEN_SLEEP -> nav.go(TabId.Sleep)
+			OPEN_SLEEP -> nav.go(WatchTab.Sleep)
 			OPEN_WATER -> {
-				nav.go(TabId.Today)
+				nav.go(TabId.Plan)
 				nav.push(Page.Water)
 			}
 			OPEN_HEADACHE -> {
-				nav.go(TabId.Today)
+				nav.go(TabId.Plan)
 				nav.headache()
 			}
-			OPEN_TODAY -> nav.go(TabId.Today)
+			OPEN_TODAY -> nav.go(WatchTab.Today)
+			OPEN_PLAN -> nav.go(TabId.Plan)
 			OPEN_PHOTO -> {
-				nav.go(TabId.Train)
+				nav.go(TabId.Plan)
 				nav.push(Page.Camera)
 			}
 			OPEN_MEASURE -> {
-				nav.go(TabId.Train)
+				nav.go(TabId.Plan)
 				nav.push(Page.Measure())
 			}
 			OPEN_WEEK -> {
-				nav.go(TabId.Train)
+				nav.go(TabId.Plan)
 				nav.push(CardsPage.Week)
 			}
 		}
@@ -167,5 +169,6 @@ class MainActivity : ComponentActivity(), Shell {
 		const val OPEN_SLEEP = "sleep"
 		const val OPEN_WATER = "water"
 		const val OPEN_HEADACHE = "headache"
+		const val OPEN_PLAN = "plan"
 	}
 }

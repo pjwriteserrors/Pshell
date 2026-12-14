@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +33,6 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -153,10 +153,19 @@ fun TaskSheet(app: App, nav: Nav, pc: String, task: Task) {
 	val repo = app.repo
 	var detail by remember(pc, task.key) { mutableStateOf<TaskDetail?>(null) }
 	var gone by remember(pc, task.key) { mutableStateOf(false) }
+	// its own load while the sheet is open
+	val cpuLine = remember(pc, task.key) { androidx.compose.runtime.mutableStateListOf<Float>() }
+	val memLine = remember(pc, task.key) { androidx.compose.runtime.mutableStateListOf<Float>() }
 	LaunchedEffect(pc, task.key) {
 		while (true) {
 			try {
 				detail = TaskDetail.of(repo.call(pc, "system", "task", obj("key" to task.key), 10))
+				detail?.let { d ->
+					cpuLine += d.cpu.toFloat()
+					memLine += d.mem.toFloat()
+					if (cpuLine.size > 40) cpuLine.removeAt(0)
+					if (memLine.size > 40) memLine.removeAt(0)
+				}
 			} catch (failure: LinkError) {
 				if (failure.code != "timeout" && failure.code != "offline") gone = true
 			}
@@ -183,6 +192,19 @@ fun TaskSheet(app: App, nav: Nav, pc: String, task: Task) {
 			Triple(Format.bytes(now?.mem ?: task.mem), "RAM", null),
 			Triple("${now?.threads ?: task.threads}", "Threads", null),
 		)
+	}
+	if (cpuLine.size >= 2) Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		val cpuTop = (cpuLine.max()).coerceAtLeast(1f)
+		val memTop = memLine.max().coerceAtLeast(1f)
+		Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface2).padding(12.dp)) {
+			Text("CPU", color = Theme.colors.muted, style = Theme.text(12f, 600))
+			Sparkline(cpuLine.map { it / cpuTop }, Theme.colors.primary, Modifier.padding(top = 6.dp).fillMaxWidth().height(40.dp), fill = true)
+		}
+		Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface2).padding(12.dp)) {
+			Text("RAM", color = Theme.colors.muted, style = Theme.text(12f, 600))
+			val growing = memLine.size >= 10 && memLine.last() > memLine.first() * 1.2f
+			Sparkline(memLine.map { 0.15f + 0.85f * it / memTop }, if (growing) Theme.colors.amber else Theme.colors.blue, Modifier.padding(top = 6.dp).fillMaxWidth().height(40.dp), fill = true)
+		}
 	}
 	if (now != null && now.command.isNotEmpty()) Text(now.command, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), color = Theme.colors.faint, style = Theme.text(11.5f).copy(fontFamily = Theme.mono), maxLines = 2, overflow = TextOverflow.Ellipsis)
 	fun act(action: String, said: String) {

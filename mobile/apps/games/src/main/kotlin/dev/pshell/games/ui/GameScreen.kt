@@ -130,7 +130,7 @@ private fun Hero(app: App, game: Game, version: Int) {
 	var index by remember(models) { mutableStateOf(0) }
 	LaunchedEffect(game.key, index) { if (game.hero.isEmpty() || index > 0) app.repo.ensureArt(game, "hero") }
 	val model = models.getOrNull(index)
-	Box(Modifier.fillMaxWidth().height(200.dp).padding(bottom = 0.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(shades(game.name)))) {
+	Box(Modifier.fillMaxWidth().height(260.dp).padding(bottom = 0.dp).clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(shades(game.name)))) {
 		if (model != null) AsyncImage(model, null, imageLoader = app.images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { index += 1 })
 		Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000))))
 		Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {

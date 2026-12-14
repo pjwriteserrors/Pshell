@@ -176,6 +176,13 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 	var answer by remember(page) { mutableStateOf<Answer?>(null) }
 	var moments by remember(page) { mutableStateOf<List<Moment>>(emptyList()) }
 	var tool by remember(page) { mutableStateOf("") }
+	// the pause menu: shown while paused, until hidden with its chevron
+	var wants by remember(player) { mutableStateOf(true) }
+	var hidden by remember(page) { mutableStateOf(false) }
+	var ended by remember(page) { mutableStateOf(false) }
+	var speed by remember { mutableFloatStateOf(1f) }
+	var sleep by remember { mutableIntStateOf(0) }
+	var sleepAt by remember { mutableLongStateOf(0L) }
 
 	fun report(send: Boolean) {
 		if (live || inRecap || player.duration <= 0) return
@@ -189,6 +196,11 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 				if (!isPlaying) report(true)
 			}
 
+			override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+				wants = playWhenReady
+				if (playWhenReady) hidden = false
+			}
+
 			override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
 				inRecap = player.currentMediaItemIndex == 0 && recap != null && player.mediaItemCount > 1
 			}
@@ -196,7 +208,10 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 			override fun onPlaybackStateChanged(state: Int) {
 				if (state == Player.STATE_ENDED && !live) {
 					report(true)
-					upNext = Playback.next(repo.snapshot.value, page.video, Format.today())
+					ended = true
+					// the sleep timer said: until the end of this one
+					if (sleep == Playback.END) sleep = 0
+					else upNext = Playback.next(repo.snapshot.value, page.video, Format.today())
 				}
 			}
 
@@ -225,7 +240,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 			if (!inRecap && !live) {
 				val seconds = position / 1000.0
 				Playback.skip(seconds, segments, skipped)?.let { player.seekTo((it * 1000).toLong()) }
-				val rate = if (repo.snapshot.value.settings.trimSilence && Playback.silent(seconds, marks)) 2f else 1f
+				val rate = (if (repo.snapshot.value.settings.trimSilence && Playback.silent(seconds, marks)) 2f else 1f) * speed
 				if (player.playbackParameters.speed != rate) player.setPlaybackSpeed(rate)
 				if (player.isPlaying && now - told > 10_000) {
 					told = now
@@ -233,6 +248,11 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 					if (send) sent = now
 					report(send)
 				}
+			}
+			if (sleep > 0 && sleepAt in 1..now) {
+				player.pause()
+				sleep = 0
+				sleepAt = 0
 			}
 			delay(250)
 		}
@@ -258,15 +278,62 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 	val inOutro = !inRecap && outro != null && seconds >= outro.start && seconds < outro.endInclusive - 1
 	val skipTo = if (inIntro) intro.endInclusive else if (inOutro) outro.endInclusive else null
 
+	fun playOnPc() {
+		player.pause()
+		report(true)
+		scope.launch {
+			runCatching {
+				if (live) repo.pcCall("play", mapOf("source" to page.source)) else repo.pcCall("play", mapOf("video" to page.video, "at" to position / 1000.0))
+			}.onSuccess { nav.pop() }.onFailure { repo.message.value = it.message }
+		}
+	}
+
+	fun switchTo(video: String) {
+		report(true)
+		nav.pop()
+		nav.push(Page.Play(video = video))
+	}
+
+	val previous = series?.let { Playback.neighbour(it, page.video, -1) }
+	val next = series?.let { Playback.neighbour(it, page.video, 1) }
+	val menu = !live && !wants && !hidden && !ended && upNext == null && !shell.inPip && failed.isEmpty()
+	val paused = Paused(
+		title = series?.name ?: title,
+		subtitle = episode?.let { listOf(Format.episode(it), it.title).filter { s -> s.isNotEmpty() && s != series?.name }.joinToString(" · ") }.orEmpty(),
+		channel = channel?.name.orEmpty(),
+		position = position, duration = duration,
+		stretches = stretches(intro, outro, segments), highlights = moments.map { it.at },
+		speed = speed, sleep = sleep,
+		onPlay = { player.play() },
+		onSeek = { player.seekTo(it) },
+		onStop = {
+			report(true)
+			player.stop()
+			nav.pop()
+		},
+		onBack = { hidden = true },
+		onSpeed = { speed = Playback.nextSpeed(speed) },
+		onSleep = {
+			sleep = Playback.nextSleep(sleep)
+			sleepAt = if (sleep > 0) System.currentTimeMillis() + sleep * 60_000L else 0L
+			if (sleep != 0) repo.message.value = if (sleep == Playback.END) "Stops at the end of this episode" else "Stops in $sleep min"
+		},
+		onPrevious = previous?.let { { switchTo(it.id) } },
+		onNext = next?.let { { switchTo(it.id) } },
+		onPc = if (pc != null) ({ playOnPc() }) else null,
+	)
+
 	if (shell.inPip || landscape) {
 		Box(Modifier.fillMaxSize().background(Color.Black)) {
 			Picture(player, Modifier.fillMaxSize())
 			if (!shell.inPip && skipTo != null) SkipButton(if (inIntro) "Skip intro" else "Skip outro", Modifier.align(Alignment.BottomEnd).padding(24.dp)) { player.seekTo((skipTo * 1000).toLong()) }
 			if (!shell.inPip) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { if (player.isPlaying) player.pause() else player.play() })
+			if (menu) PauseMenu(player, paused, wide = true)
 		}
 		return
 	}
 
+	Box(Modifier.fillMaxSize()) {
 	Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
 		// .vid
 		Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(218.dp).background(Brush.linearGradient(listOf(Color(0xFF2B3D2A), Color(0xFF0C120B), Color(0xFF3A2A18))))) {
@@ -352,15 +419,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 						}
 					}
 				}
-				ToolTile("monitor", "On PC", false) {
-					player.pause()
-					report(true)
-					scope.launch {
-						runCatching {
-							if (live) repo.pcCall("play", mapOf("source" to page.source)) else repo.pcCall("play", mapOf("video" to page.video, "at" to position / 1000.0))
-						}.onSuccess { nav.pop() }.onFailure { repo.message.value = it.message }
-					}
-				}
+				ToolTile("monitor", "On PC", false) { playOnPc() }
 			}
 		}
 		answer?.let { found ->
@@ -378,6 +437,9 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 				}
 			}
 		}
+	}
+
+	if (menu) PauseMenu(player, paused, wide = false)
 	}
 
 	if (asking && series != null) {

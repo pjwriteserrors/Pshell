@@ -1,5 +1,7 @@
 package dev.pshell.core.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+
 import dev.pshell.lib.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -135,7 +137,7 @@ fun DevicesScreen(app: App, shell: Shell, confirmer: Confirmer, onPhone: () -> U
 
 		// .fab
 		Row(
-			Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp).height(56.dp)
+			Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = dev.pshell.lib.ui.DockSpace).height(56.dp)
 				.shadow(12.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Theme.colors.primary)
 				.clickable { shell.scan { text -> store.message.value = text } }.padding(horizontal = 20.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),

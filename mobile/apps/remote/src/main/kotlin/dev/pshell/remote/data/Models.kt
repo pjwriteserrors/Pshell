@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 // The topics of the phone daemon and the shell (mobile/protocol/protocol.json,
-// core/phone/*Topic.qml) and pcore's power and canvas, read without a schema.
+// core/phone/*Topic.qml) and pcore's power, read without a schema.
 
 /** a `{"$blob"}` of the shell, as the daemon hands it out: `/blob/<token>` */
 private fun blob(json: JsonElement?): String? = json.str.takeIf { it.startsWith("/blob/") }
@@ -157,56 +157,3 @@ data class UserCommand(
 
 /** a PC as pcore's remote power sees it (`:lib:stream`) */
 typealias PowerPc = dev.pshell.lib.stream.PowerPc
-
-/** pcore's canvas (`GET /api/canvas`, docs/core.md "Canvas") */
-data class CanvasState(val devices: List<Device>, val scenes: List<Scene>) {
-	/** [raw]: the monitors as pcore keeps them, for saving them as a scene */
-	data class Device(val id: String, val name: String, val online: Boolean, val outputs: List<Output>, val history: List<Snapshot>, val raw: JsonElement? = null)
-
-	/** a monitor: a canvas (camera, zoom, windows) or tiling (the active workspace's windows) */
-	data class Output(
-		val name: String, val canvas: Boolean, val viewW: Double, val viewH: Double, val zoom: Double,
-		val cameraX: Double, val cameraY: Double, val windows: List<Win>, val workspace: String,
-	) {
-		/** the world rectangle the monitor shows */
-		val worldW get() = if (canvas) viewW / zoom.coerceAtLeast(0.05) else viewW
-		val worldH get() = if (canvas) viewH / zoom.coerceAtLeast(0.05) else viewH
-	}
-
-	data class Win(val id: Long, val app: String, val title: String, val x: Double, val y: Double, val w: Double, val h: Double, val focused: Boolean)
-	data class Snapshot(val id: String, val at: Double, val windows: Int)
-	data class Scene(val id: String, val name: String)
-
-	fun device(id: String) = devices.firstOrNull { it.id == id }
-
-	companion object {
-		private fun pair(json: JsonElement?): Pair<Double, Double> = (json.list.getOrNull(0).num ?: 0.0) to (json.list.getOrNull(1).num ?: 0.0)
-
-		private fun win(it: JsonElement): Win {
-			val (x, y) = pair(it["pos"])
-			val (w, h) = pair(it["size"])
-			return Win(it["id"].long, it["app_id"].str, it["title"].str, x, y, w, h, it["focused"].bool)
-		}
-
-		fun output(o: JsonElement): Output {
-			val (vw, vh) = pair(o["view"])
-			val canvas = o["mode"].str == "canvas"
-			return if (canvas) {
-				val (cx, cy) = pair(o["camera"])
-				Output(o["output"].str, true, vw, vh, o["zoom"].num ?: 1.0, cx, cy, o["windows"].list.map(::win), "")
-			} else {
-				val active = o["workspaces"].list.firstOrNull { it["active"].bool }
-				Output(o["output"].str, false, vw, vh, 1.0, 0.0, 0.0, active?.get("windows").list.map(::win),
-					active?.let { it["name"].str.ifEmpty { it["idx"].str } }.orEmpty())
-			}
-		}
-
-		fun of(json: JsonElement?): CanvasState = CanvasState(
-			json["devices"].list.map { d ->
-				Device(d["id"].str, d["name"].str, d["online"].bool, d["outputs"].list.map(::output),
-					d["history"].list.map { Snapshot(it["id"].str, it["at"].num ?: 0.0, it["windows"].long.toInt()) }, d["outputs"])
-			},
-			json["scenes"].list.map { Scene(it["id"].str, it["name"].str) },
-		)
-	}
-}

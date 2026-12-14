@@ -1,6 +1,7 @@
 package dev.pshell.chat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,7 @@ import dev.pshell.lib.ui.Theme
 
 /** An answer's Markdown, the common part: fenced code, headings, lists, `code`, **bold**, *italic*. */
 @Composable
-fun Markdown(text: String, modifier: Modifier = Modifier, trailing: String = "") {
+fun Markdown(text: String, modifier: Modifier = Modifier, trailing: String = "", onCopyCode: ((String) -> Unit)? = null) {
 	val blocks = remember(text) { blocks(text) }
 	val code = SpanStyle(fontFamily = Theme.mono, fontSize = 12.5.sp, background = Theme.colors.surface2)
 	SelectionContainer(modifier) {
@@ -36,10 +37,16 @@ fun Markdown(text: String, modifier: Modifier = Modifier, trailing: String = "")
 			blocks.forEachIndexed { index, block ->
 				val last = index == blocks.lastIndex
 				when (block) {
-					is Block.Code -> Text(
-						block.text, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2).horizontalScroll(rememberScrollState()).padding(10.dp),
-						color = Theme.colors.fg, style = Theme.text(12.5f).copy(fontFamily = Theme.mono, lineHeight = 1.4.em), softWrap = false,
-					)
+					is Block.Code -> androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2)) {
+						Text(
+							block.text, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 44.dp),
+							color = Theme.colors.fg, style = Theme.text(12.5f).copy(fontFamily = Theme.mono, lineHeight = 1.4.em), softWrap = false,
+						)
+						if (onCopyCode != null) androidx.compose.foundation.layout.Box(
+							Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp).clip(androidx.compose.foundation.shape.CircleShape)
+								.clickable { onCopyCode(block.text) }.padding(8.dp),
+						) { dev.pshell.lib.ui.Glyph("content_copy", 16f, Theme.colors.muted) }
+					}
 					is Block.Item -> Row {
 						Text(block.mark, Modifier.width(if (block.mark.length > 2) 24.dp else 16.dp), color = Theme.colors.muted, style = Theme.text(14f).copy(lineHeight = 1.55.em))
 						Text(inline(block.text + if (last) trailing else "", code), color = Theme.colors.fg, style = Theme.text(14f).copy(lineHeight = 1.55.em))

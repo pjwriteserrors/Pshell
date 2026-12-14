@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+[data-palette="paper"] body { --app: #b06a26 !important; --on-app: #fff !important; }
+.model { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; background: var(--surface-2); font-size: 13.5px; font-weight: 650; }
+.model .mk { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; background: var(--app); color: var(--on-app); }
+.ask { font-size: 15px; line-height: 1.45; background: var(--surface-2); border-radius: 22px 22px 8px 22px; padding: 11px 15px; margin-left: 50px; }
+.ans { font-size: 14.5px; line-height: 1.55; margin-top: 16px; }
+.ans p + p, .ans p + pre, .ans pre + p { margin-top: 10px; }
+.ans pre { font-family: "Adwaita Mono", monospace; font-size: 12px; line-height: 1.5; background: var(--surface); border-radius: 16px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--line); white-space: pre; overflow: hidden; }
+.ans pre .k { color: var(--pink); } .ans pre .s { color: var(--green); } .ans pre .c { color: var(--faint); }
+.ans code { font-family: "Adwaita Mono", monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 6px; }
+.acts { display: flex; gap: 16px; margin-top: 10px; color: var(--faint); font-size: 19px; }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 16px; border-radius: 28px; background: var(--surface-2); padding: 12px 10px 10px 16px; z-index: 8; box-shadow: inset 0 0 0 1px var(--line); }
+.thread { padding: 12px 4px; display: flex; gap: 12px; align-items: flex-start; }
+.thread + .thread { border-top: 1px solid var(--line); }
+.thread .mk { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; flex: none; }
+.pc { margin-top: 14px; }
+.pc .hd { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 0 4px 8px; letter-spacing: .3px; text-transform: uppercase; }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 18px; }
+.mrow.on { background: var(--app-soft); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.mrow .tt { font-size: 14.5px; font-weight: 650; }
+.mrow .st { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.cap2 { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-3); font-size: 13px; color: var(--muted); }
+.other { background: #f4f1ec; color: #222; }
+.other .doc p { font-size: 14px; line-height: 1.6; color: #333; margin-bottom: 12px; }
+.other mark { background: color-mix(in oklab, #e8b98a 55%, white); color: #222; padding: 1px 0; }
+</style>
+</head>
+<body style="--app: #e8b98a; --on-app: #2a1606">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="chat_processing_outline"></i></div>
+	<div><h1>AI Chat</h1><div class="sub">Redesign · every local model of every PC, Claude Code, Codex, the default for other apps</div></div>
+	<a class="back" href="chat-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Chats -->
+<div><div class="cap"><b>Chats</b> · the same as the launcher's &gt;chats</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="tune_variant"></i></div></div>
+		<div class="large">Chats</div>
+		<div class="search mt12"><i class="i" data-i="magnify"></i>Search chats</div>
+		<div class="hero glow mt16">
+			<div class="lbl" style="color:var(--muted);font-size:12.5px;display:flex;gap:6px;align-items:center"><i class="i" data-i="lightning_bolt" style="color:var(--app)"></i>Ask</div>
+			<div style="font-size:20px;font-weight:700;letter-spacing:-.4px;margin-top:8px;color:var(--muted)">What's on your mind?</div>
+			<div class="row mt16"><div class="model"><span class="mk"><i class="i" data-i="monitor"></i></span>qwen3 14b · cogi</div><div class="grow"></div><div class="ib sm"><i class="i" data-i="image_outline"></i></div><div class="ib sm app"><i class="i" data-i="arrow_up"></i></div></div>
+		</div>
+		<div class="sect"><h3>Today</h3></div>
+		<div class="thread"><div class="mk" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="code_braces"></i></div><div class="grow" style="min-width:0"><div class="row"><div class="b grow ell" style="font-size:15px">Kotlin flow vs channel</div><span class="tiny faint">9:20</span></div><div class="small muted ell mt4">A Flow is cold – it starts when collected…</div><div class="row mt8" style="gap:6px"><span class="pill" style="height:20px;font-size:11px">qwen3 14b</span><span class="pill" style="height:20px;font-size:11px"><i class="i" data-i="monitor"></i>cogi</span></div></div></div>
+		<div class="thread"><div class="mk" style="background:color-mix(in oklab,var(--violet) 18%,transparent);color:var(--violet)"><i class="i" data-i="console"></i></div><div class="grow" style="min-width:0"><div class="row"><div class="b grow ell" style="font-size:15px">Rewrite the offer text</div><span class="tiny faint">8:05</span></div><div class="small muted ell mt4">Here is a shorter version with the price…</div><div class="row mt8" style="gap:6px"><span class="pill" style="height:20px;font-size:11px">Claude Code · sonnet</span></div></div></div>
+		<div class="sect"><h3>This week</h3></div>
+		<div class="thread"><div class="mk" style="background:color-mix(in oklab,var(--green) 18%,transparent);color:var(--green)"><i class="i" data-i="image_outline"></i></div><div class="grow" style="min-width:0"><div class="row"><div class="b grow ell" style="font-size:15px">What plant is this?</div><span class="tiny faint">Thu</span></div><div class="small muted ell mt4">Looks like a Monstera deliciosa…</div></div></div>
+	</div>
+	<div class="fab round"><i class="i" data-i="plus"></i></div>
+	<div class="dock"><div class="on"><i class="i" data-i="chat_processing_outline"></i><span>Chats</span></div><div><i class="i" data-i="cube_outline"></i><span>Models</span></div></div>
+</div></div></div>
+
+<!-- 2 Chat -->
+<div><div class="cap"><b>Chat</b> · answers as text, not bubbles; code you can copy</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="row" style="padding:4px 12px 8px"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow" style="text-align:center"><div class="model" style="background:transparent"><span class="mk"><i class="i" data-i="monitor"></i></span>qwen3 14b · cogi<i class="i muted" data-i="chevron_down" style="font-size:18px"></i></div></div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+	<div class="scroll" style="padding:0 18px">
+		<div class="ask">When should I use a Channel instead of a Flow in Kotlin?</div>
+		<div class="ans">
+			<p>A <code>Flow</code> is <b>cold</b>: it does nothing until someone collects it, and each collector gets its own run. A <code>Channel</code> is <b>hot</b>: values are sent whether anyone listens or not, and each value goes to exactly one receiver.</p>
+			<pre><span class="c">// one producer, one consumer</span>
+<span class="k">val</span> jobs = Channel&lt;Job&gt;(<span class="s">BUFFERED</span>)
+launch { <span class="k">for</span> (j <span class="k">in</span> jobs) run(j) }</pre>
+			<p>Use a Channel for work queues between coroutines; use Flow (or <code>SharedFlow</code>) for streams of state.</p>
+		</div>
+		<div class="acts"><i class="i" data-i="content_copy"></i><i class="i" data-i="refresh"></i><i class="i" data-i="share_variant_outline"></i><div class="grow"></div><span class="tiny" style="font-size:11px;align-self:center">38 tok/s</span></div>
+	</div>
+	<div class="composer">
+		<div class="muted" style="font-size:15px">Ask a follow-up</div>
+		<div class="row mt12"><div class="ib sm" style="background:var(--surface-3)"><i class="i" data-i="plus"></i></div><div class="ib sm" style="background:var(--surface-3)"><i class="i" data-i="microphone"></i></div><div class="grow"></div><div class="ib sm app"><i class="i" data-i="arrow_up"></i></div></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Picker -->
+<div><div class="cap"><b>Pick a model</b> · grouped by PC, asleep ones can be woken</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.3"><div class="ask mt20">When should I use…</div></div>
+	<div class="scrim"></div>
+	<div class="sheet" style="top:70px">
+		<div class="grab"></div>
+		<div style="font-size:20px;font-weight:750;letter-spacing:-.4px">Model</div>
+		<div class="chips mt12"><span class="chip on">All</span><span class="chip"><i class="i" data-i="eye_outline"></i>Sees images</span><span class="chip"><i class="i" data-i="lightning_bolt"></i>Fast</span></div>
+		<div class="pc"><div class="hd"><i class="i" data-i="monitor" style="font-size:16px"></i>cogi<span class="pill ok" style="height:20px;text-transform:none;letter-spacing:0">Awake</span></div>
+			<div class="mrow on"><div class="grow"><div class="tt">qwen3 14b</div><div class="st">9.3 GB · default</div></div><i class="i appc" data-i="check_circle" style="font-size:22px"></i></div>
+			<div class="mrow"><div class="grow"><div class="tt">gemma3 12b</div><div class="st">8.1 GB</div></div><span class="cap2"><i class="i" data-i="eye_outline"></i></span></div>
+			<div class="mrow"><div class="grow"><div class="tt">llama3.2 3b</div><div class="st">2.0 GB</div></div><span class="cap2"><i class="i" data-i="lightning_bolt"></i></span></div>
+		</div>
+		<div class="pc"><div class="hd"><i class="i" data-i="console" style="font-size:16px"></i>Claude Code · Codex</div>
+			<div class="mrow"><div class="grow"><div class="tt">Claude · sonnet</div><div class="st">cogi · no tools</div></div></div>
+			<div class="mrow"><div class="grow"><div class="tt">Codex · gpt-5</div><div class="st">cogi · read-only</div></div></div>
+		</div>
+		<div class="pc"><div class="hd"><i class="i" data-i="laptop" style="font-size:16px"></i>laptop<span class="pill" style="height:20px;text-transform:none;letter-spacing:0">Asleep</span></div>
+			<div class="mrow" style="opacity:.6"><div class="grow"><div class="tt">mistral 7b</div><div class="st">4.4 GB</div></div><div class="btn sm tonal" style="height:32px"><i class="i" data-i="power"></i>Wake</div></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 4 Models -->
+<div><div class="cap"><b>Models</b> · default for other apps, install, space</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="download_outline"></i></div></div>
+		<div class="large">Models</div>
+		<div class="hero mt12">
+			<div class="lbl" style="color:var(--muted);font-size:12.5px">Default for other apps</div>
+			<div class="row mt8"><div class="sh-cookie" style="width:46px;height:46px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:22px"><i class="i" data-i="star_four_points_outline"></i></div><div class="grow"><div class="b" style="font-size:17px">qwen3 14b · cogi</div><div class="small muted">Else llama3.2 3b · laptop</div></div><i class="i faint" data-i="chevron_right" style="font-size:20px"></i></div>
+			<div class="row mt12" style="gap:6px;flex-wrap:wrap"><span class="pill">Ask AI</span><span class="pill">Todo categories</span><span class="pill">Mail assistant</span></div>
+		</div>
+		<div class="sect"><h3>cogi</h3><span class="num" style="color:var(--muted)">41 / 120 GB</span></div>
+		<div class="bar" style="height:10px;border-radius:5px;display:flex;gap:2px;background:var(--surface-2)"><i style="width:8%;border-radius:5px"></i><i style="width:7%;border-radius:5px;opacity:.7"></i><i style="width:4%;border-radius:5px;opacity:.5"></i><i style="width:15%;border-radius:5px;background:var(--surface-3)"></i></div>
+		<div class="list mt12">
+			<div class="li"><div class="ic app"><i class="i" data-i="cube_outline"></i></div><div class="tx"><div class="tt">deepseek-r1 14b</div><div class="st">Installing · 5.1 of 9.0 GB</div><div class="bar mt4" style="height:5px"><i style="width:57%"></i></div></div><i class="i muted" data-i="close" style="font-size:20px"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="cube_outline"></i></div><div class="tx"><div class="tt">qwen3 14b</div><div class="st">9.3 GB · used today</div></div><i class="i faint" data-i="dots_vertical" style="font-size:20px"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="cube_outline"></i></div><div class="tx"><div class="tt">codellama 13b</div><div class="st">7.4 GB · unused 3 months</div></div><span class="pill warn">Remove?</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chat_processing_outline"></i><span>Chats</span></div><div class="on"><i class="i" data-i="cube_outline"></i><span>Models</span></div></div>
+</div></div></div>
+
+<!-- 5 Ask AI -->
+<div><div class="cap"><b>Ask AI</b> · on selected text in any app</div>
+<div class="phone"><div class="screen other">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll doc" style="padding:10px 22px">
+		<div style="font-size:22px;font-weight:750;margin-bottom:14px;color:#111">Terms of service</div>
+		<p>§ 7 Liability. <mark>The provider is liable without limitation for intent and gross negligence, and for slight negligence only in case of breach of a material contractual obligation, limited to the foreseeable damage typical for the contract.</mark></p>
+		<p>§ 8 Term. The contract runs for 12 months and renews automatically.</p>
+	</div>
+	<div class="sheet" style="--surface:#1c1713;color:#f6eee8;--muted:#ab9f96;--surface-2:#28211c;--surface-3:#352c26">
+		<div class="grab"></div>
+		<div class="row"><i class="i appc" data-i="star_four_points_outline" style="font-size:22px"></i><div class="grow b" style="font-size:17px">Ask AI</div><span class="pill"><i class="i" data-i="monitor"></i>qwen3 14b</span></div>
+		<div class="grid2 mt16" style="gap:8px">
+			<div class="card flat" style="padding:14px;border-radius:20px;background:var(--app-soft);box-shadow:inset 0 0 0 1.5px var(--app-line)"><i class="i appc" data-i="lightbulb_on_outline" style="font-size:22px"></i><div class="b mt8">Explain</div></div>
+			<div class="card flat" style="padding:14px;border-radius:20px"><i class="i" data-i="text_short" style="font-size:22px"></i><div class="b mt8">Summarize</div></div>
+			<div class="card flat" style="padding:14px;border-radius:20px"><i class="i" data-i="auto_fix" style="font-size:22px"></i><div class="b mt8">Improve</div></div>
+			<div class="card flat" style="padding:14px;border-radius:20px"><i class="i" data-i="translate" style="font-size:22px"></i><div class="b mt8">Translate</div></div>
+		</div>
+		<div class="ans" style="margin-top:14px;font-size:14px">They pay any damage if they acted on purpose or very carelessly. For small mistakes they only pay if they broke a core duty – and only typical, foreseeable damage.</div>
+		<div class="row mt12" style="gap:8px"><div class="btn sm quiet"><i class="i" data-i="content_copy"></i>Copy</div><div class="btn sm quiet"><i class="i" data-i="open_in_new"></i>Continue in chat</div></div>
+	</div>
+</div></div></div>
+
+<!-- 6 Widgets -->
+<div><div class="cap"><b>Widgets</b> · quick question, last chat</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#fbf3ea;--glass:rgba(24,16,10,.55);--line:rgba(255,255,255,.08);--muted:rgba(251,243,234,.6)">
+		<div class="w s41" style="height:64px;border-radius:32px;padding:0 8px 0 18px"><i class="i" data-i="star_four_points_outline" style="font-size:22px;color:var(--app)"></i><div class="grow" style="opacity:.6;font-size:15px">Ask anything</div><i class="i" data-i="microphone" style="font-size:22px;opacity:.8"></i><div style="width:44px;height:44px;border-radius:50%;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:22px"><i class="i" data-i="image_outline"></i></div></div>
+		<div class="w s42" style="display:flex;flex-direction:column">
+			<div class="row"><i class="i" data-i="code_braces" style="font-size:18px;color:var(--app)"></i><b class="small grow">Kotlin flow vs channel</b><span class="tiny" style="opacity:.5">9:20</span></div>
+			<div class="small mt8" style="opacity:.8;line-height:1.45">A Flow is cold – it starts when collected. A Channel is hot: each value goes to exactly one receiver…</div>
+			<div class="grow"></div>
+			<div class="row tiny" style="opacity:.55"><i class="i" data-i="monitor" style="font-size:14px"></i>qwen3 14b · cogi</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="monitor" style="font-size:20px"></i><span class="tiny" style="opacity:.6">cogi</span></div><div><div class="big" style="font-size:32px">5</div><div class="small" style="opacity:.6">models ready</div></div></div>
+		<div class="w s11" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="plus" style="font-size:30px"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Answers as plain text, questions as bubbles</b> – long answers read like an article; code blocks with syntax colours and a copy button.</li>
+			<li><span class="tag p1">now</span>Model chip in the chat header (model · PC), tap to switch mid-chat.</li>
+			<li><span class="tag p1">now</span>Picker grouped by PC with Awake/Asleep, capability icons (sees images, fast) instead of text.</li>
+			<li><span class="tag p2">next</span>Chat icons by topic (code, image, writing) so the list scans faster.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Ask box on the Chats page</b>: start a question without opening a new chat first.</li>
+			<li><span class="tag p1">now</span>Ask AI sheet with four big actions plus "Continue in chat" (keeps the text as context).</li>
+			<li><span class="tag p2">next</span>Models: "unused for 3 months – remove?" hint with the freed space; install with a progress row.</li>
+			<li><span class="tag p2">next</span>Voice input that runs Whisper on the PC (fits "computed on the PC").</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span>The "Default for other apps" card lists who uses it (Ask AI, todo categories, mail assistant) – one place to understand the setting.</li>
+			<li><span class="tag p2">next</span><b>Files / NAS</b>: share a text or PDF into a chat; the PC reads it locally.</li>
+			<li><span class="tag p2">next</span><b>Streams</b>: recaps follow the default (open point in the plan).</li>
+			<li><span class="tag p2">next</span><b>Words</b>: "Explain in context" from the dictionary hands the sentence to the default model.</li>
+			<li><span class="tag p3">later</span><b>Remote</b>: show GPU load of the PC while it answers.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Quick question as a pill-shaped search bar with mic and image.</li>
+			<li><span class="tag p2">next</span>Last answer widget (4×2), tap to continue.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

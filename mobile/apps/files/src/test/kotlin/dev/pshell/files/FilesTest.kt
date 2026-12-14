@@ -202,3 +202,12 @@ class TransfersTest {
 		assertEquals(Move.RUNNING, back.state)
 	}
 }
+
+class LayoutsTest {
+	@Test
+	fun `a folder of pictures shows as thumbnails, documents as a list`() {
+		org.junit.Assert.assertTrue(dev.pshell.files.data.Layouts.media(listOf(dev.pshell.files.data.Kind.Image, dev.pshell.files.data.Kind.Image, dev.pshell.files.data.Kind.Pdf)))
+		org.junit.Assert.assertFalse(dev.pshell.files.data.Layouts.media(listOf(dev.pshell.files.data.Kind.Pdf, dev.pshell.files.data.Kind.Image)))
+		org.junit.Assert.assertFalse(dev.pshell.files.data.Layouts.media(emptyList()))
+	}
+}

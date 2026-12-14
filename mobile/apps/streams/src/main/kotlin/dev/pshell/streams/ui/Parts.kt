@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import kotlinx.coroutines.launch
@@ -169,7 +170,7 @@ fun Tab(text: String, on: Boolean, leading: (@Composable () -> Unit)? = null, on
 /** `.body`: a scrolling column with the mockup's padding, pulled down to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Body(onRefresh: suspend () -> Unit, bottom: Int = 16, content: @Composable ColumnScope.() -> Unit) {
+fun Body(onRefresh: suspend () -> Unit, bottom: Int = 120, content: @Composable ColumnScope.() -> Unit) {
 	var refreshing by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 	PullToRefreshBox(refreshing, onRefresh = {
@@ -199,23 +200,11 @@ fun Quiet(text: String) {
 	Text(text, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f))
 }
 
-/** `.nav` */
+/** `.large` with what sits at its end */
 @Composable
-fun NavBar(selected: TabId, onSelect: (TabId) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in TabId.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(68.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
+fun BigHead(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		LargeTitle(title, Modifier.weight(1f))
+		trailing()
 	}
 }

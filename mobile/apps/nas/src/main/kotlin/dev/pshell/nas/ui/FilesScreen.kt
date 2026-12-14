@@ -90,7 +90,7 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 	}
 
 	Box(Modifier.fillMaxSize()) {
-		Body(onRefresh = { repo.refreshFiles(); load() }, bottom = 96) {
+		Body(onRefresh = { repo.refreshFiles(); load() }, bottom = 190) {
 			if (searching) {
 				Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Field(query, { query = it }, "Search", Modifier.weight(1f), icon = "magnify")
@@ -103,7 +103,7 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 				}
 				return@Body
 			}
-			Head("Files") {
+			TabHead("Files") {
 				IconBtn("magnify") { searching = true }
 				Box {
 					IconBtn("dots_vertical") { menu = true }

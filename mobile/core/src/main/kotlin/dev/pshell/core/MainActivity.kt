@@ -46,6 +46,7 @@ class MainActivity : FragmentActivity(), Shell {
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
 		approve = intent?.getStringExtra(EXTRA_APPROVE)
+		intent?.getStringExtra(EXTRA_TAB)?.let { app.openTab.value = it }
 		askForNotifications()
 		setContent {
 			Root(app, this, approve) { approve = null }
@@ -55,6 +56,7 @@ class MainActivity : FragmentActivity(), Shell {
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
 		intent.getStringExtra(EXTRA_APPROVE)?.let { approve = it }
+		intent.getStringExtra(EXTRA_TAB)?.let { app.openTab.value = it }
 	}
 
 	override fun onStart() {
@@ -122,6 +124,7 @@ class MainActivity : FragmentActivity(), Shell {
 
 	companion object {
 		const val EXTRA_APPROVE = "approve"
+		const val EXTRA_TAB = "tab"
 
 		/** Only the app with the focus may read the clipboard. */
 		fun clipboardOf(context: android.content.Context): String = runCatching {

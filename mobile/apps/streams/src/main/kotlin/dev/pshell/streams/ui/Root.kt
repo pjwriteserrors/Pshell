@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.ui.Dock
+import dev.pshell.lib.ui.DockItem
+import dev.pshell.lib.ui.DockSpace
 import dev.pshell.lib.ui.PshellTheme
 import dev.pshell.lib.ui.Theme
 import dev.pshell.streams.App
@@ -82,7 +86,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, AppAccent.Streams) {
 		val status by app.core.status.collectAsState()
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
@@ -136,11 +140,11 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					TabId.Channels -> ChannelsScreen(app, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) NavBar(nav.tab) { nav.go(it) }
-		else Box(Modifier.navigationBarsPadding())
+		if (page != null) Box(Modifier.navigationBarsPadding())
 	}
 }

@@ -87,7 +87,7 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 
 	Box(Modifier.fillMaxSize()) {
 		Body(onRefresh = { repo.refreshAll() }, bottom = 90) {
-			Head("Tracking") {
+			Title("Tracking") {
 				IconBtn("barcode_scan") {
 					shell.scan { scanned ->
 						number = Parcels.numberIn(scanned) ?: Parcels.clean(scanned)

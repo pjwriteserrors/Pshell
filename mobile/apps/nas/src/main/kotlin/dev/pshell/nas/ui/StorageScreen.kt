@@ -66,7 +66,7 @@ fun StorageScreen(app: App, nav: Nav) {
 	LaunchedEffect(Unit) { repo.refreshStorage() }
 
 	Body(onRefresh = { repo.refreshStorage() }) {
-		dev.pshell.lib.ui.Head("Storage")
+		TabHead("Storage")
 		status?.disk?.let { disk ->
 			Card {
 				Text(buildAnnotatedString {
@@ -98,10 +98,22 @@ fun StorageScreen(app: App, nav: Nav) {
 				}
 			}
 		} ?: Unreachable(app)
+		val (extra, wasted) = DupeGroup.total(dupes.orEmpty())
+		// two bento tiles, one action each
+		Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			dev.pshell.lib.ui.KitCard(Modifier.weight(1f), onClick = { nav.push(Page.Dupes) }) {
+				dev.pshell.lib.ui.Label("Duplicates", icon = "content_copy", color = Theme.colors.amber)
+				dev.pshell.lib.ui.BigNumber(if (dupes == null) "–" else Format.size(wasted).substringBefore(' '), Modifier.padding(top = 10.dp), unit = if (dupes == null) null else Format.size(wasted).substringAfter(' ', ""), size = 28f)
+				Text(if (dupes == null) "" else if (extra == 0) "None" else Format.count(extra, "file"), color = Theme.colors.muted, style = Theme.text(12.5f))
+			}
+			dev.pshell.lib.ui.KitCard(Modifier.weight(1f), onClick = { nav.push(Page.Trash) }) {
+				dev.pshell.lib.ui.Label("Trash", icon = "delete_outline")
+				val bytes = trash?.sumOf { it.size } ?: 0L
+				dev.pshell.lib.ui.BigNumber(if (trash == null) "–" else Format.size(bytes).substringBefore(' '), Modifier.padding(top = 10.dp), unit = if (trash == null) null else Format.size(bytes).substringAfter(' ', ""), size = 28f)
+				Text(trash?.let { Format.count(it.size, "file") }.orEmpty(), color = Theme.colors.muted, style = Theme.text(12.5f))
+			}
+		}
 		Card(tight = true) {
-			val (extra, wasted) = DupeGroup.total(dupes.orEmpty())
-			Row2("content_copy", Theme.colors.amber, "Duplicates", onClick = { nav.push(Page.Dupes) },
-				lines = { if (dupes != null) Line2(if (extra == 0) "None" else "${Format.count(extra, "file")} · ${Format.size(wasted)}") }, end = { Chevron() })
 			val now = System.currentTimeMillis() / 1000.0
 			val active = shares.filter { it.active(now) }
 			val uploads = active.count { it.kind == "upload" }
@@ -109,8 +121,6 @@ fun StorageScreen(app: App, nav: Nav) {
 				lines = { Line2(listOf("${active.size - uploads} active", if (uploads > 0) Format.count(uploads, "upload link") else "").filter { it.isNotEmpty() }.joinToString(" · ")) }, end = { Chevron() })
 			Row2("arrow_collapse_down", Theme.colors.fg, "Offline on this phone", onClick = { nav.push(Page.Offline) },
 				lines = { Line2("${Format.count(pinned.size, "file")} · ${Format.size(pinned.values.sumOf { it.size })}") }, end = { Chevron() })
-			Row2("delete_outline", Theme.colors.fg, "Trash", onClick = { nav.push(Page.Trash) },
-				lines = { trash?.let { Line2("${Format.count(it.size, "file")} · ${Format.size(it.sumOf { item -> item.size })}") } }, end = { Chevron() })
 		}
 		du?.let { root ->
 			val largest = Du.largest(root)

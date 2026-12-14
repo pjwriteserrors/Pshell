@@ -105,7 +105,7 @@ class QuickActivity : ComponentActivity() {
 		if (savedInstanceState == null && intent.wantsVoice) listen()
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) { Sheet() }
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Calendar) { Sheet() }
 		}
 	}
 

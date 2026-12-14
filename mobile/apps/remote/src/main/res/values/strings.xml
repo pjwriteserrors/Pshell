@@ -3,6 +3,6 @@
 	<string name="app_name">Remote</string>
 	<string name="widget_media">Media</string>
 	<string name="widget_commands">Commands</string>
-	<string name="widget_scenes">Scenes</string>
 	<string name="widget_pc">PC</string>
+	<string name="widget_trackpad">Trackpad</string>
 </resources>

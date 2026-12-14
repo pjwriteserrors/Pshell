@@ -38,7 +38,7 @@ data class Pc(val id: String, val name: String, val kind: String, val link: PcSt
 
 /**
  * The app's state and its ways to the PC: the PC in front, the topics of it
- * (through the base app's link), pcore's power and canvas, the tiles kept on
+ * (through the base app's link), pcore's power, the tiles kept on
  * the phone, and a message line for what failed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,7 +51,6 @@ class Remote(context: Context, val core: CoreConnection) {
 	/** pcore's power (`:lib:stream`): the looks, waking, commands, pairing */
 	val powerClient = Power(core.api) { say(describe(it)) }
 	val power: MutableStateFlow<List<PowerPc>> = powerClient.devices
-	val canvas = MutableStateFlow<CanvasState?>(null)
 	private val chosen = MutableStateFlow(prefs.getString("pc", "").orEmpty())
 
 	/** the member's PCs: linked ones first, as the base app knows them, with pcore's power look */
@@ -132,13 +131,6 @@ class Remote(context: Context, val core: CoreConnection) {
 
 	/** shutdown, reboot, lock or sunshine, relayed by pcore to the PC's shell */
 	suspend fun powerCommand(id: String, action: String): Boolean = powerClient.command(id, action)
-
-	suspend fun refreshCanvas() {
-		runCatching { core.api.call("GET", "/api/canvas") }.onSuccess { canvas.value = CanvasState.of(it) }
-	}
-
-	suspend fun canvasCommand(device: String, args: Map<String, JsonElement>): Boolean =
-		powerApi("POST", "/api/canvas/$device/command", JsonObject(args)) != null
 
 	// ── tiles ──────────────────────────────────────────────────────────────
 	val hidden = MutableStateFlow(Tiles.decode(prefs.getString("hidden", null)).toSet())

@@ -51,7 +51,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pshell.lib.link.PcState
+import dev.pshell.lib.ui.BigNumber
+import dev.pshell.lib.ui.DockSpace
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.KitToggle
+import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.Icons
 import dev.pshell.lib.ui.Theme
 import dev.pshell.system.App
@@ -63,13 +67,14 @@ import kotlinx.coroutines.withContext
 /** `.chip` that can be on, with an optional leading icon and a live dot. */
 @Composable
 fun Pill(text: String, on: Boolean = false, icon: String? = null, live: Boolean? = null, onClick: () -> Unit = {}) {
+	val fg = if (on) Theme.colors.onPrimary else Theme.colors.fg
 	Row(
-		Modifier.height(34.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 13.dp),
+		Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Theme.colors.primary else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 14.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
 	) {
-		if (icon != null) Glyph(icon, 16f, if (on) Theme.colors.primary else Theme.colors.fg)
-		Text(text, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(13f, if (on) 600 else 400), maxLines = 1)
-		if (live != null) Box(Modifier.size(7.dp).clip(CircleShape).background(if (live) Theme.colors.green else Theme.colors.faint))
+		if (icon != null) Glyph(icon, 16f, fg)
+		Text(text, color = fg, style = Theme.text(13.5f, if (on) 650 else 550), maxLines = 1)
+		if (live != null) Box(Modifier.size(7.dp).clip(CircleShape).background(if (live) (if (on) Theme.colors.onPrimary else Theme.colors.green) else Theme.colors.faint))
 	}
 }
 
@@ -93,14 +98,14 @@ fun PcChips(pcs: List<PcState>, selected: String, server: Boolean = false, label
 
 /** `.sw` */
 @Composable
-fun Switch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-	val track = if (on) Theme.colors.primary else Theme.colors.surface3
-	Box(
-		Modifier.size(44.dp, 26.dp).clip(CircleShape).background(track.copy(alpha = if (enabled) 1f else 0.45f))
-			.clickable(enabled = enabled) { onChange(!on) }.padding(3.dp),
-		contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-	) {
-		Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) Theme.colors.onPrimary else Theme.colors.muted))
+fun Switch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = KitToggle(on, onChange, enabled = enabled)
+
+/** `.large` with what sits at its end (the tab's title) */
+@Composable
+fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+	Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		LargeTitle(title, Modifier.weight(1f))
+		trailing()
 	}
 }
 
@@ -133,7 +138,11 @@ fun PageHead(title: String, back: () -> Unit, trailing: @Composable RowScope.() 
 /** A page's scrolling column with the mockup's gutter. */
 @Composable
 fun Screen(content: @Composable ColumnScope.() -> Unit) {
-	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp)) {
+		content()
+		// room for the floating dock
+		Spacer(Modifier.navigationBarsPadding().height(DockSpace + 12.dp))
+	}
 }
 
 /** `.alert`: amber card with an icon, a bold line, a muted one, and something at the end. */
@@ -158,9 +167,9 @@ fun AlertBox(icon: String, title: String, text: String, color: Color = Theme.col
 fun Facts(vararg facts: Triple<String, String, Color?>) {
 	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		for ((value, label, color) in facts) {
-			Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(color?.copy(alpha = 0.13f) ?: Theme.colors.surface).padding(horizontal = 12.dp, vertical = 10.dp)) {
-				Text(value, color = color ?: Theme.colors.fg, style = Theme.text(17f, 700), maxLines = 1)
-				Text(label, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(color?.copy(alpha = 0.14f) ?: Theme.colors.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+				Text(value, color = color ?: Theme.colors.fg, style = Theme.text(20f, 750, (-0.5).sp), maxLines = 1)
+				Text(label, Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
 	}
@@ -168,7 +177,7 @@ fun Facts(vararg facts: Triple<String, String, Color?>) {
 
 /** A line of values over time, 0…1. */
 @Composable
-fun Sparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
+fun Sparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier, fill: Boolean = false) {
 	Canvas(modifier) {
 		if (values.size < 2) return@Canvas
 		val step = size.width / (values.size - 1)
@@ -177,21 +186,25 @@ fun Sparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier) 
 			val point = Offset(index * step, size.height * (1f - value.coerceIn(0f, 1f)) * 0.92f + size.height * 0.04f)
 			if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
 		}
-		drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
+		if (fill) {
+			val area = Path().apply { addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+			drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f))))
+		}
+		drawPath(path, color, style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
 	}
 }
 
 /** `.meter`: a tile with a key, the value, a small line and its graph. */
 @Composable
 fun Meter(modifier: Modifier, icon: String, key: String, value: String, small: String, history: List<Float>, color: Color) {
-	Column(modifier.clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(14.dp)) {
+	Column(modifier.clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(16.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			Glyph(icon, 15f, Theme.colors.muted)
-			Text(key, color = Theme.colors.muted, style = Theme.text(12f))
+			Glyph(icon, 16f, Theme.colors.muted)
+			Text(key, color = Theme.colors.muted, style = Theme.text(12.5f, 550))
 		}
-		Text(value, Modifier.padding(top = 6.dp), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.3).sp), maxLines = 1)
+		BigNumber(value, Modifier.padding(top = 8.dp), size = 26f)
 		Text(small, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
-		Sparkline(history, color, Modifier.padding(top = 8.dp).fillMaxWidth().height(34.dp))
+		Sparkline(history, color, Modifier.padding(top = 10.dp).fillMaxWidth().height(36.dp), fill = true)
 	}
 }
 

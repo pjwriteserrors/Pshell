@@ -41,7 +41,6 @@ import dev.pshell.lib.ui.Chevron
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Gap
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
@@ -159,7 +158,21 @@ private fun Socket(
 				for (node in kids) Kid(deviceIcon(node), node.name, nodeState(node, strips[node.id]), onKid?.let { { it(node) } })
 			}
 		}
+		// the plug's schedule right on the card; a tap edits it on the plug's page
+		val rules = scheduleChips(plug.schedule)
+		if (rules.isNotEmpty()) Row(Modifier.padding(top = 10.dp).clickable(onClick = onClick), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			for ((icon, text) in rules) dev.pshell.lib.ui.KitPill(text, dev.pshell.lib.ui.Tone.Neutral, icon)
+		}
 	}
+}
+
+/** "Off after 2 h", "Off at 23:00", "Above 2000 W" */
+internal fun scheduleChips(schedule: dev.pshell.smarthome.data.Schedule): List<Pair<String, String>> = buildList {
+	schedule.offAfter?.takeIf { it > 0 }?.let { minutes ->
+		add("timer_outline" to "Off after " + if (minutes >= 60 && minutes % 60 == 0) "${minutes / 60} h" else "$minutes min")
+	}
+	schedule.offAt?.takeIf { it.isNotBlank() }?.let { add("clock_outline" to "Off at $it") }
+	schedule.alertAbove?.takeIf { it > 0 }?.let { add("alert_outline" to "Above ${it.toInt()} W") }
 }
 
 @Composable

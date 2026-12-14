@@ -40,7 +40,7 @@ base app (debug key, like `:apps:nas`).
 1. **PC** – PC chips, the PC card (awake/asleep, locked, LAN/VPN, power sheet:
    Wake / Lock / Sleep / Restart / Shut down, restart and shutdown confirmed by
    a second button; through the link, else pcore's `/api/power/{id}/command`),
-   "Stream screen", tiles (Touchpad, Keyboard, Media, Commands, Canvas,
+   "Stream screen", tiles (Touchpad, Keyboard, Media, Commands,
    Present), the mini player.
 2. **Stream** (sheet) – see below.
 3. **Touchpad & keyboard** – a large pad **without a scroll strip**, two
@@ -58,27 +58,32 @@ base app (debug key, like `:apps:nas`).
    in a dialog, output shown). The pencil hides/shows tiles (kept on the phone).
    The mockup's "Night light" has no source in the shell: "Keep awake" takes its
    place. Windows (topic `windows`): tap focuses, ⇄ moves to a workspace, × closes.
-6. **Canvas** – pcore `GET /api/canvas` every 2 s while open: the PC's monitors
-   as a map (placed as niri arranges them when `windows` says so), a canvas
-   monitor shows what its camera sees; tap a window: `focus`, tap free canvas:
-   `camera` there. Scenes as chips (`scene`), "Save" stores the monitors as a
-   scene (`POST /api/canvas/scenes`). History sheet: `restore`.
-7. **Present** – hold the pad: the shell's laser pointer turns on (session
+6. **Present** – hold the pad: the shell's laser pointer turns on (session
    `laser {on}`) and the phone steers the pointer, tilted (gyroscope) or with
    the finger; release: off. ‹ / › and the phone's volume keys send Left/Right.
    Title and "Slide n / m" come from session `slides` while the PDF presents;
    the timer counts from opening (tap: from zero).
-8. **Widgets** (Glance) – Media 4×2 (art, title, previous/play/next, volume
+7. **Widgets** (Glance) – Media 4×2 (art, title, previous/play/next, volume
    opens the app), Commands 2×2 (four tiles, picked in `TilesSetup` when placed
-   and from the widget's settings; Stream opens the stream sheet), Scenes 2×1,
+   and from the widget's settings; Stream opens the stream sheet),
    PC 2×1 (wake when asleep, lock when awake). They draw `WidgetCache` (what the
    app saw last) and refresh after their own buttons.
 
 ## Touchpad
 
-The user wants: one finger moves, tap = left click, two-finger tap = right
-click, two-finger drag = scroll, tap-and-drag = drag. The phone reads that
-itself (`input/Gestures.kt`, pure, JVM-tested):
+It behaves like a real laptop trackpad. **One finger** is read on the phone
+(`input/Gestures.kt`, pure, JVM-tested): it moves, a tap is a left click,
+tap-and-drag drags, the air mouse works. **From the second finger on** the
+whole touch goes to the PC's virtual clickpad as raw contacts (`0x01`, one
+slot per finger, `Pad.fingers`) until the last finger lifts, and libinput
+reads it like a built-in touchpad: two-finger scrolling with kinetic
+scrolling in the apps, pinch, two/three-finger tap = right/middle click (needs
+`tap` in niri's `touchpad` section), and niri's three- and four-finger swipes
+(workspaces, columns, overview). The phone sends no clicks or wheels of its
+own then. A drag that holds the button stays on the phone even when a second
+finger lands. (Removed 2026-12-14: Canvas, the Scenes widget.)
+
+Without `rawMulti` (JVM tests only) the phone reads two fingers itself:
 
 - slop 7 dp; a tap lasts at most 220 ms; three fingers tapped = middle click;
 - a tap's click waits 170 ms: a finger down within that holds the left button
@@ -166,15 +171,15 @@ mockup's "1080p · 60" chip is not there.
   daemon on every PC.
 - Shell (`core/phone/SessionTopic.qml`): action `laser {on}`, data `canLaser`,
   `laser`, `slides {title, page, pages}`. Needs a shell reload.
-- pcore: nothing new (`/api/power`, `/api/canvas` as they are).
+- pcore: nothing new (`/api/power` as it is).
 - Base app (`mobile/core`, `mobile/lib/link`): ICore version 2.
 
 ## Files
 
 `App.kt` (connection, palette, image cache), `MainActivity.kt` (widget
 intents, volume keys), `data/` (`Models.kt` topic parsing, `Remote.kt` state and
-calls, `Tiles.kt`, `CanvasMap.kt`), `input/` (`Gestures.kt`, `Frames.kt` with
+calls, `Tiles.kt`), `input/` (`Gestures.kt`, `Frames.kt` with
 `Batcher` and `AirMouse`, `Pad.kt`), `stream/`, `ui/` (one file per screen),
 `widget/` (`Widgets.kt`, `WidgetCache.kt`, `TilesSetup.kt`). Tests:
 `src/test/.../InputTest.kt` (gestures, batching, frames, air mouse),
-`DataTest.kt` (Moonlight intent and serverinfo, topic parsing, canvas map).
+`DataTest.kt` (Moonlight intent and serverinfo, topic parsing).

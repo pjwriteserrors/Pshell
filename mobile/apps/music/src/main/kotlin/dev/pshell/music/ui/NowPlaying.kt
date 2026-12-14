@@ -3,6 +3,7 @@ package dev.pshell.music.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -88,17 +89,20 @@ fun NowScreen(app: App, nav: Nav) {
 		LaunchedEffect(Unit) { nav.pop() }
 		return
 	}
-	Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+	val tint = pageTint(coverColor(app, now.cover, now.seed))
+	val sleep by app.sleep.collectAsState()
+	Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to tint, 0.62f to Theme.colors.bg)).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
 		Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-			IconBtn("chevron_down") { nav.pop() }
+			Tap("chevron_down", 26f, Theme.colors.fg) { nav.pop() }
 			Spacer(Modifier.weight(1f))
-			if (now.path.isNotEmpty()) IconBtn("dots_vertical") { nav.sheet = Sheet.Song(listOf(now.path), now.title) }
+			if (sleep != null) Glyph("sleep", 18f, Theme.colors.primary, Modifier.padding(end = 6.dp))
+			if (now.path.isNotEmpty() || !now.pc) Tap("dots_vertical", 24f, Theme.colors.fg) { nav.sheet = Sheet.Song(listOf(now.path).filter { it.isNotEmpty() }, now.title, now = true) }
 		}
 		Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-			Cover(app, now.cover, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true), 28.dp, seed = now.seed, big = true)
+			Cover(app, now.cover, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true), 34.dp, seed = now.seed, big = true)
 		}
-		Text(now.title, color = Theme.colors.fg, style = Theme.text(21f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Text(now.sub, color = Theme.colors.muted, style = Theme.text(13.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(now.title, color = Theme.colors.fg, style = Theme.text(24f, 750), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(now.sub, color = Theme.colors.muted, style = Theme.text(15f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		val points by produceState(emptyList<Float>(), now.path) { value = if (now.path.isNotEmpty()) app.repo.wave(now.path) else emptyList() }
 		val fraction = if (now.length > 0) (now.position / now.length).toFloat() else 0f
 		Wave(points, fraction, Modifier.padding(top = 14.dp, bottom = 4.dp).fillMaxWidth().height(44.dp)) { app.seek(it * now.length) }
@@ -110,8 +114,8 @@ fun NowScreen(app: App, nav: Nav) {
 		Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
 			Tap("shuffle_variant", 26f, if (!now.pc && phone.shuffle) Theme.colors.primary else Theme.colors.muted) { if (!now.pc) app.player.shuffle(!phone.shuffle) }
 			Tap("skip_previous", 34f, Theme.colors.fg) { app.previous() }
-			Box(Modifier.size(70.dp).clip(CircleShape).background(Theme.colors.primary).clickable { app.toggle() }, contentAlignment = Alignment.Center) {
-				Glyph(if (now.playing) "pause" else "play", 36f, Theme.colors.onPrimary)
+			Box(Modifier.size(80.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Theme.colors.primary).clickable { app.toggle() }, contentAlignment = Alignment.Center) {
+				Glyph(if (now.playing) "pause" else "play", 40f, Theme.colors.onPrimary)
 			}
 			Tap("skip_next", 34f, Theme.colors.fg) { app.next() }
 			Tap(if (!now.pc && phone.repeat == "one") "repeat_once" else "repeat", 26f, if (!now.pc && phone.repeat != "off") Theme.colors.primary else Theme.colors.muted) { if (!now.pc) app.player.cycleRepeat() }
@@ -184,9 +188,11 @@ fun FoundWordsScreen(app: App, nav: Nav, found: Found) {
 	Lyrics(app, found.title, found.artist, found.title, words, -1, { nav.pop() }) {}
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Lyrics(app: App, title: String, artist: String, seed: String, words: Words, current: Int, onBack: () -> Unit, onLine: (dev.pshell.music.data.Line) -> Unit) {
 	val list = rememberLazyListState()
+	val context = androidx.compose.ui.platform.LocalContext.current
 	LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem((current - 2).coerceAtLeast(0)) }
 	Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to coverTint(seed), 0.7f to Theme.colors.bg)).statusBarsPadding().navigationBarsPadding()) {
 		Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -208,13 +214,21 @@ private fun Lyrics(app: App, title: String, artist: String, seed: String, words:
 						else -> Theme.colors.faint
 					}
 					Text(
-						line.text.ifEmpty { "♪" }, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onLine(line) }.padding(bottom = 12.dp),
-						color = color, style = Theme.text(22f, 700).copy(lineHeight = androidx.compose.ui.unit.TextUnit(1.45f, androidx.compose.ui.unit.TextUnitType.Em)),
+						line.text.ifEmpty { "♪" }, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).combinedClickable(onClick = { onLine(line) }, onLongClick = { shareLine(context, line.text, title, artist) }).padding(bottom = 12.dp),
+						color = color, style = Theme.text(26f, 750).copy(lineHeight = androidx.compose.ui.unit.TextUnit(1.45f, androidx.compose.ui.unit.TextUnitType.Em)),
 					)
 				}
 			}
 		}
 	}
+}
+
+/** a line of the lyrics to another app, with where it is from */
+private fun shareLine(context: android.content.Context, line: String, title: String, artist: String) {
+	if (line.isBlank()) return
+	val text = "\u201C$line\u201D\n\u2014 " + listOf(title, artist).filter { it.isNotEmpty() }.joinToString(", ")
+	val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+	context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** the lyrics' background: the song's colour faded into the page */

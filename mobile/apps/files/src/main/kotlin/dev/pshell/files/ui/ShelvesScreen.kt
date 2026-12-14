@@ -63,7 +63,7 @@ fun ShelvesScreen(app: App, shell: Shell, nav: Nav) {
 	val shelves by repo.shelves.collectAsState()
 	val pc = Repo.choose(if (selected == Repo.PHONE) "" else selected, pcs)
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-		Head("Shelves") {
+		TabHead("Shelves") {
 			if (pc != null && shelves.closed.isNotEmpty()) IconBtn("history") {
 				nav.choose("Closed", shelves.closed.map { closed ->
 					Choice("tray", closed.name, "${closed.count} items") { repo.act(pc.id, "shelves", "reopen", obj("id" to idArg(closed.id))) }
@@ -85,7 +85,7 @@ fun ShelvesScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		Gap(16)
+		Gap(120)
 	}
 }
 

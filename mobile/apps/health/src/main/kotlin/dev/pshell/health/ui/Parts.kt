@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +46,36 @@ import dev.pshell.lib.ui.Theme
 
 /** the mockup's sleep colours: deep is its own violet, the rest the palette's */
 val deepColor = Color(0xFF6A5ACD)
-val sleepRing = Color(0xFF8F80E8)
+val sleepRing: Color @Composable get() = Metric.sleep
+
+/**
+ * One colour per metric, everywhere (docs/mockups/redesign/health.html):
+ * rings, charts, chips and widgets. Darker on a light palette so it reads.
+ */
+object Metric {
+	val steps: Color @Composable get() = Theme.colors.primary
+	val sleep: Color @Composable get() = tone(0xFF8FA8FF, 0xFF4F66C9)
+	val water: Color @Composable get() = tone(0xFF5EC8F0, 0xFF1E86B0)
+	val heart: Color @Composable get() = tone(0xFFFF7A8A, 0xFFD0404F)
+	val stress: Color @Composable get() = tone(0xFFFFC671, 0xFFB07A10)
+	val kcal: Color @Composable get() = tone(0xFFFFA06B, 0xFFC8602A)
+	val protein: Color @Composable get() = tone(0xFFE58BDC, 0xFFA8429E)
+	val headache: Color @Composable get() = Theme.colors.pink
+
+	@Composable
+	private fun tone(dark: Long, light: Long): Color = Color(if (Theme.colors.dark) dark else light)
+
+	/** the same for widgets (no composition) */
+	fun of(name: String, dark: Boolean): Color = when (name) {
+		"sleep" -> Color(if (dark) 0xFF8FA8FF else 0xFF4F66C9)
+		"water" -> Color(if (dark) 0xFF5EC8F0 else 0xFF1E86B0)
+		"heart" -> Color(if (dark) 0xFFFF7A8A else 0xFFD0404F)
+		"stress" -> Color(if (dark) 0xFFFFC671 else 0xFFB07A10)
+		"kcal" -> Color(if (dark) 0xFFFFA06B else 0xFFC8602A)
+		"protein" -> Color(if (dark) 0xFFE58BDC else 0xFFA8429E)
+		else -> Color(if (dark) 0xFF9BE36B else 0xFF4E8F25)
+	}
+}
 
 @Composable
 fun stageColor(kind: String): Color = when (kind) {
@@ -64,8 +95,11 @@ fun Screen(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun Head(title: String, back: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
 	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		if (back != null) dev.pshell.lib.ui.IconBtn("chevron_left", back)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(if (back != null) 22f else 26f, 700, (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		if (back != null) dev.pshell.lib.ui.RoundIcon("chevron_left", size = 38.dp, onClick = back)
+		Text(
+			title, Modifier.weight(1f), color = Theme.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+			style = if (back != null) Theme.text(20f, 700, (-0.3).sp) else Theme.text(34f, 750, (-1.1).sp),
+		)
 		trailing()
 	}
 }
@@ -74,7 +108,7 @@ fun Head(title: String, back: (() -> Unit)? = null, trailing: @Composable RowSco
 @Composable
 fun Panel(tight: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
 	Column(
-		modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface)
+		modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface)
 			.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
 			.padding(horizontal = if (tight) 10.dp else 16.dp, vertical = if (tight) 6.dp else 14.dp),
 		content = content,
@@ -85,7 +119,7 @@ fun Panel(tight: Boolean = false, modifier: Modifier = Modifier, onClick: (() ->
 @Composable
 fun CardTop(value: String, line: String, end: @Composable RowScope.() -> Unit = {}) {
 	Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Text(value, color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.4).sp), maxLines = 1)
+		Text(value, color = Theme.colors.fg, style = Theme.text(28f, 750, (-0.9).sp), maxLines = 1)
 		Text(line, Modifier.weight(1f).padding(bottom = 3.dp), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		end()
 	}
@@ -96,11 +130,12 @@ fun CardTop(value: String, line: String, end: @Composable RowScope.() -> Unit = 
 fun Pill(text: String, on: Boolean = false, icon: String? = null, pink: Boolean = false, onClick: () -> Unit = {}) {
 	val accent = if (pink) Theme.colors.pink else Theme.colors.primary
 	Row(
-		Modifier.height(34.dp).clip(CircleShape).background(if (on) accent.copy(alpha = 0.16f) else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 13.dp),
+		Modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(if (on) accent else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 14.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		if (icon != null) Glyph(icon, 16f, if (on) accent else Theme.colors.fg)
-		if (text.isNotEmpty()) Text(text, color = if (on) accent else Theme.colors.fg, style = Theme.text(13f, if (on) 600 else 400), maxLines = 1)
+		val fg = if (on) (if (pink) Color(0xFF2A0A22) else Theme.colors.onPrimary) else Theme.colors.fg
+		if (icon != null) Glyph(icon, 16f, fg)
+		if (text.isNotEmpty()) Text(text, color = fg, style = Theme.text(13.5f, if (on) 600 else 500), maxLines = 1)
 	}
 }
 
@@ -115,18 +150,9 @@ fun Chips(bottom: Int = 12, content: @Composable () -> Unit) {
 	FlowRow(Modifier.fillMaxWidth().padding(bottom = bottom.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-/** `.sw` */
+/** `.toggle` of the redesign */
 @Composable
-fun Switch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-	val track = if (on) Theme.colors.primary else Theme.colors.surface3
-	Box(
-		Modifier.size(44.dp, 26.dp).clip(CircleShape).background(track.copy(alpha = if (enabled) 1f else 0.45f))
-			.clickable(enabled = enabled) { onChange(!on) }.padding(3.dp),
-		contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-	) {
-		Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) Theme.colors.onPrimary else Theme.colors.muted))
-	}
-}
+fun Switch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = dev.pshell.lib.ui.KitToggle(on, onChange, enabled = enabled)
 
 /** `.brk`: an icon, a line with a muted one under it, something at the end */
 @Composable
@@ -135,9 +161,9 @@ fun Line(icon: String?, title: String, sub: String = "", onClick: (() -> Unit)? 
 		Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 6.dp, vertical = 9.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		if (icon != null) Glyph(icon, 19f, Theme.colors.muted)
+		if (icon != null) Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) { Glyph(icon, 20f, Theme.colors.fg) }
 		Column(Modifier.weight(1f)) {
-			Text(title, color = Theme.colors.fg, style = Theme.text(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(title, color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			if (sub.isNotEmpty()) Text(sub, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 2, overflow = TextOverflow.Ellipsis)
 		}
 		end()
@@ -157,18 +183,19 @@ fun SmallChip(text: String, onClick: () -> Unit) {
 fun Button(text: String, icon: String? = null, modifier: Modifier = Modifier, kind: String = "primary", height: Int = 50, onClick: () -> Unit) {
 	val (bg, fg) = when (kind) {
 		"pink" -> Theme.colors.pink.copy(alpha = 0.16f) to Theme.colors.pink
-		"tonal" -> Theme.colors.surface3 to Theme.colors.fg
+		"tonal" -> Theme.colors.primary.copy(alpha = 0.16f) to Theme.colors.primary
+		"quiet" -> Theme.colors.surface2 to Theme.colors.fg
 		else -> Theme.colors.primary to Theme.colors.onPrimary
 	}
 	Row(
-		modifier.height(height.dp).clip(RoundedCornerShape(18.dp)).background(bg).clickable(onClick = onClick).padding(horizontal = 16.dp),
+		modifier.height(height.dp).clip(CircleShape).background(bg).clickable(onClick = onClick).padding(horizontal = 16.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
 	) {
 		if (icon != null) {
 			Glyph(icon, 19f, fg)
 			Spacer(Modifier.width(8.dp))
 		}
-		Text(text, color = fg, style = Theme.text(14f, 600), maxLines = 1)
+		Text(text, color = fg, style = Theme.text(15f, 650), maxLines = 1)
 	}
 }
 
@@ -177,9 +204,9 @@ fun Button(text: String, icon: String? = null, modifier: Modifier = Modifier, ki
 fun Facts(vararg facts: Pair<String, String>) {
 	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		for ((value, label) in facts) {
-			Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 10.dp)) {
-				Text(value, color = Theme.colors.fg, style = Theme.text(17f, 700), maxLines = 1)
-				Text(label, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 11.dp)) {
+				Text(value, color = Theme.colors.fg, style = Theme.text(21f, 750, (-0.6).sp), maxLines = 1)
+				Text(label, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
 	}
@@ -189,12 +216,16 @@ fun Facts(vararg facts: Pair<String, String>) {
 @Composable
 fun RingArc(fill: Float, color: Color, modifier: Modifier = Modifier.size(70.dp), width: Float = 8f) {
 	val track = Theme.colors.surface3
+	// the rings fill when they appear
+	var target by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+	androidx.compose.runtime.LaunchedEffect(fill) { target = fill }
+	val shown by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(900, easing = Theme.Motion.standard), label = "ring")
 	Canvas(modifier) {
 		val stroke = width.dp.toPx()
 		val inset = stroke / 2
 		val box = Size(size.width - stroke, size.height - stroke)
 		drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
-		val sweep = 360f * fill.coerceIn(0f, 1f)
+		val sweep = 360f * shown.coerceIn(0f, 1f)
 		if (sweep > 0f) drawArc(color, -90f, sweep, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
 	}
 }
@@ -203,12 +234,12 @@ fun RingArc(fill: Float, color: Color, modifier: Modifier = Modifier.size(70.dp)
 @Composable
 fun RingTile(modifier: Modifier, fill: Float, color: Color, value: String, line: String, onClick: (() -> Unit)? = null) {
 	Column(
-		modifier.clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+		modifier.clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
 			.padding(top = 14.dp, bottom = 12.dp, start = 6.dp, end = 6.dp),
 		horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		RingArc(fill, color)
-		Text(value, color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1)
+		RingArc(fill, color, width = 9f)
+		Text(value, color = Theme.colors.fg, style = Theme.text(19f, 750, (-0.5).sp), maxLines = 1)
 		Text(line, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 	}
 }
@@ -232,7 +263,7 @@ fun Bars(values: List<BarValue>, letters: List<String>, height: Int = 70, color:
 				v.low -> low
 				else -> color.copy(alpha = 0.85f)
 			}
-			drawRoundRect(c, Offset(i * (w + gap), size.height - h), Size(w, h), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+			drawRoundRect(c, Offset(i * (w + gap), size.height - h), Size(w, h), CornerRadius(minOf(w, h) / 2, minOf(w, h) / 2))
 		}
 	}
 	Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -267,14 +298,12 @@ fun Chart(values: List<Double>, color: Color, height: Int = 64, low: Double? = n
 /** `.bar` */
 @Composable
 fun Meter(fill: Float, color: Color) {
-	Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(Theme.colors.surface3)) {
-		Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).height(6.dp).clip(CircleShape).background(color))
-	}
+	dev.pshell.lib.ui.KitBar(fill, Modifier.padding(top = 8.dp).fillMaxWidth(), color)
 }
 
 @Composable
 fun Label(text: String) {
-	Text(text, Modifier.padding(start = 6.dp, top = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12.5f, 600))
+	Text(text, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 10.dp), color = Theme.colors.fg, style = Theme.text(17f, 700, (-0.3).sp))
 }
 
 @Composable

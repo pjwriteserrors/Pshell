@@ -39,13 +39,13 @@ import java.time.Instant
 
 /** mockup screen 3: last night with its stages, 14 nights with the headache days */
 @Composable
-fun SleepScreen(app: App) {
+fun SleepScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	val nights = remember(version) { repo.nights() }
 	val hurt = remember(version) { repo.headaches().map { it.date }.toSet() }
 	Screen {
-		Head("Sleep")
+		WatchHead(nav)
 		val night = nights.lastOrNull()
 		if (night == null) {
 			Empty("sleep", "No night from the watch yet")
@@ -130,13 +130,13 @@ private fun Hypnogram(night: Night) {
 
 /** mockup screen 4: heart, stress, SpO2, HRV, skin, steps and PAI; a day, a week or a month */
 @Composable
-fun BodyScreen(app: App) {
+fun BodyScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	var span by remember { mutableStateOf(1) }
 	val days = remember(version) { repo.days().associateBy { it.date } }
 	Screen {
-		Head("Body")
+		WatchHead(nav)
 		ChipRow {
 			Pill("Day", on = span == 1) { span = 1 }
 			Pill("Week", on = span == 7) { span = 7 }
@@ -175,11 +175,11 @@ private fun DayBody(d: WatchDay) {
 			d.resting.takeIf { it > 0 }?.let { "resting $it" },
 			d.max.takeIf { it > 0 }?.let { "max $it" + if (d.maxAt > 0) " at ${Format.clock(d.maxAt)}" else "" },
 		).joinToString(" · "))
-		Chart(d.heart, Theme.colors.red)
+		Chart(d.heart, Metric.heart)
 	}
 	if (d.stress.any { it > 0 }) Panel {
 		CardTop(if (d.stressNow > 0) "${d.stressNow}" else "–", "stress · day ${d.stressDay}")
-		Chart(d.stress, Theme.colors.amber, low = 0.0)
+		Chart(d.stress, Metric.stress, low = 0.0)
 	}
 	Facts(
 		(if (d.oxygenNow > 0) "${d.oxygenNow} %" else "–") to "SpO₂",
@@ -195,12 +195,12 @@ private fun SpanBody(list: List<WatchDay>, dates: List<String>) {
 	Panel {
 		val resting = list.mapNotNull { it.resting.takeIf { r -> r > 0 } }
 		CardTop(if (resting.isEmpty()) "–" else "${resting.average().toInt()}", "bpm resting · max ${list.maxOfOrNull { it.max } ?: 0}")
-		Chart(series { it.resting }, Theme.colors.red)
+		Chart(series { it.resting }, Metric.heart)
 	}
 	val stress = list.mapNotNull { it.stressDay.takeIf { s -> s > 0 } }
 	if (stress.isNotEmpty()) Panel {
 		CardTop("${stress.average().toInt()}", "stress a day")
-		Chart(series { it.stressDay }, Theme.colors.amber, low = 0.0)
+		Chart(series { it.stressDay }, Metric.stress, low = 0.0)
 	}
 	fun avg(values: List<Double>) = values.filter { it > 0 }.let { if (it.isEmpty()) 0.0 else it.average() }
 	val oxygen = avg(list.map { it.oxygenDay.toDouble() })
@@ -221,7 +221,7 @@ fun InsightsScreen(app: App, nav: Nav) {
 	var period by remember { mutableStateOf(90) }
 	val result = remember(version, period) { Insights.compute(repo.facts(), repo.today(), period) }
 	Screen {
-		Head("Insights") { dev.pshell.lib.ui.IconBtn("head_flash_outline") { nav.push(Page.Headaches) } }
+		WatchHead(nav) { dev.pshell.lib.ui.IconBtn("head_flash_outline") { nav.push(Page.Headaches) } }
 		ChipRow {
 			Pill("30 days", on = period == 30) { period = 30 }
 			Pill("90 days", on = period == 90) { period = 90 }

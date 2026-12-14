@@ -44,6 +44,9 @@ class App : Application() {
 			}
 		}
 		scope.launch { repo.lastDirection.drop(1).collect { Widgets.update(this@App) } }
+		// the larger widgets show the last word and the last translation
+		scope.launch { repo.words.drop(1).collect { Widgets.update(this@App) } }
+		scope.launch { repo.translations.drop(1).collect { Widgets.update(this@App) } }
 		ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
 			override fun onStart(owner: LifecycleOwner) {
 				core.connect()

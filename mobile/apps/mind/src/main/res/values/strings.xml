@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Mind</string>
+	<string name="widget_checkin">Check in</string>
+	<string name="channel_checkin">Check-ins</string>
+</resources>

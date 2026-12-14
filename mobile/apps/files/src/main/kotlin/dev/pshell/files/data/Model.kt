@@ -269,3 +269,9 @@ fun obj(vararg pairs: Pair<String, Any?>): JsonObject = JsonObject(pairs.associa
 		else -> JsonPrimitive(value.toString())
 	}
 })
+
+/** How a folder shows by itself, before it was switched by hand. */
+object Layouts {
+	/** thumbnails when most files are pictures or videos */
+	fun media(kinds: List<Kind>): Boolean = kinds.isNotEmpty() && kinds.count { it == Kind.Image || it == Kind.Video } * 2 > kinds.size
+}

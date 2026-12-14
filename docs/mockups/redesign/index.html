@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pshell mobile – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { max-width: 1320px; margin: 0 auto; }
+.intro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; margin-bottom: 40px; }
+.intro .card { padding: 24px; }
+.intro h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.intro ol { margin-left: 18px; display: grid; gap: 9px; font-size: 14px; line-height: 1.5; }
+.intro ol b { font-weight: 650; }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+.tile { display: block; text-decoration: none; color: var(--fg); background: var(--surface); border-radius: 26px; padding: 18px; box-shadow: inset 0 1px 0 var(--hi); position: relative; overflow: hidden; transition: transform .15s; }
+.tile:hover { transform: translateY(-2px); }
+.tile::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--app) 45%, transparent), transparent 70%); opacity: .5; }
+.tile .m { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--app); color: #111; font-size: 26px; }
+.tile .n { font-size: 17px; font-weight: 700; margin-top: 14px; letter-spacing: -.3px; }
+.tile .d { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.tile .wl { --app-soft: color-mix(in oklab, var(--app) 18%, transparent); position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--app-soft); color: var(--app); font-size: 12px; font-weight: 650; }
+.tile .wl .i { font-size: 15px; }
+.tile.wip { opacity: .45; pointer-events: none; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; }
+.parts .card { padding: 20px; }
+.parts .card > .lbl { margin-bottom: 14px; }
+.sw { display: flex; gap: 8px; flex-wrap: wrap; }
+.sw span { width: 34px; height: 34px; border-radius: 12px; }
+h2.s { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 44px 0 14px; }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="cellphone"></i></div>
+	<div><h1>pshell mobile – redesign</h1><div class="sub">netcore and 17 feature apps · one design language · 2026-12-14</div></div>
+	<a class="back" href="icons.html" style="margin-left:auto">App icons</a><div class="seg"></div>
+</div>
+
+<div class="intro">
+	<div class="card">
+		<h2>Principles</h2>
+		<ol>
+			<li><b>Each app has its own accent</b> on top of the shell's wallust roles – the apps feel related but you know where you are at a glance.</li>
+			<li><b>Numbers lead.</b> The most important value of a screen is the biggest thing on it (Fitbit, Gentler Streak); labels shrink, values grow.</li>
+			<li><b>Editorial large titles</b> and a calm top; actions as round icon buttons, not toolbars.</li>
+			<li><b>Floating dock</b> instead of a flat bottom bar: the active tab expands into a labelled pill; mini player / running timer sits above it.</li>
+			<li><b>Bento home tabs</b>: cards of different sizes for "today", one hero card for "continue / now", lists below.</li>
+			<li><b>Expressive shapes</b> (squircle, cookie) for the one primary action of a screen – play, record, check in.</li>
+			<li><b>Content colour</b>: covers, posters and photos tint their own page (like Tide Guide's sky palette).</li>
+			<li><b>Sheets, not pages</b>, for quick actions (hand-over, add, filter); full pages only for real content.</li>
+			<li><b>Light theme</b> as a first-class variant – every mockup switches with the toggle above.</li>
+		</ol>
+	</div>
+	<div class="card tint">
+		<h2>References (non-AI, hand-designed)</h2>
+		<ol>
+			<li><b>Tide Guide</b> – ADA 2026 visuals winner: full-screen charts, palette that follows the content.</li>
+			<li><b>Fitbit (M3 Expressive)</b> – rings that fill on open, colour-coded metric shapes, FAB that shrinks on scroll.</li>
+			<li><b>Gentler Streak / Structured</b> – soft timelines, generous whitespace, one strong colour per category.</li>
+			<li><b>Apple Music / Plexamp</b> – cover-tinted now playing, big timed lyrics.</li>
+			<li><b>How We Feel / Daylio</b> – calm mood grids, year in pixels.</li>
+			<li><b>Things 3 / Fantastical</b> – agenda typography, quick-add sheets.</li>
+			<li><b>Home (Apple) / Nothing</b> – tile grids with state colour, bold numerals.</li>
+		</ol>
+	</div>
+</div>
+
+<h2 class="s">Apps</h2>
+<div class="apps" id="apps"></div>
+
+<h2 class="s">Parts</h2>
+<div class="parts">
+	<div class="card"><div class="lbl">Accents</div><div class="sw" id="sw"></div></div>
+	<div class="card"><div class="lbl">Type</div><div class="large" style="margin:0">Large title</div><div class="sect" style="margin:10px 0 6px"><h3>Section</h3><a>All</a></div><div class="big">72<small>bpm</small></div><div class="muted small mt8">Body muted · 12.5</div></div>
+	<div class="card"><div class="lbl">Buttons</div><div class="row" style="flex-wrap:wrap"><div class="btn"><i class="i" data-i="play"></i>Primary</div><div class="btn tonal">Tonal</div><div class="btn quiet">Quiet</div><div class="ib"><i class="i" data-i="magnify"></i></div><div class="ib app"><i class="i" data-i="plus"></i></div></div><div class="chips mt12"><div class="chip on">On</div><div class="chip">Chip</div><div class="chip line">Outline</div></div></div>
+	<div class="card"><div class="lbl">State</div><div class="row" style="flex-wrap:wrap"><span class="pill ok"><i class="i" data-i="check"></i>Online</span><span class="pill warn">Asleep</span><span class="pill bad">Down</span><span class="pill app">New</span></div><div class="row mt16"><div class="toggle on"></div><div class="toggle"></div><div class="bar grow"><i style="width:62%"></i></div></div><div class="row mt16"><div class="ring" style="--p:72"><b>72%</b></div><div class="sh-cookie" style="width:64px;height:64px;background:var(--app);display:grid;place-items:center;color:var(--on-app);font-size:28px"><i class="i" data-i="microphone"></i></div><div class="sh-squircle" style="width:64px;height:64px;background:var(--app-soft);display:grid;place-items:center;color:var(--app);font-size:28px"><i class="i" data-i="pause"></i></div></div></div>
+	<div class="card"><div class="lbl">List</div><div class="list" style="background:var(--surface-2)"><div class="li"><div class="ic app"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="tt">cogi</div><div class="st">Awake · 4 min</div></div><span class="pill ok">Online</span></div><div class="li"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="tx"><div class="tt">Laptop</div><div class="st">Asleep</div></div><i class="i end" data-i="chevron_right"></i></div></div></div>
+	<div class="card" style="height:190px;padding:0"><div class="dock" style="position:absolute;bottom:18px"><div class="on"><i class="i" data-i="home_variant"></i><span>Home</span></div><div><i class="i" data-i="magnify"></i></div><div><i class="i" data-i="bell_outline"></i></div><div><i class="i" data-i="cog_outline"></i></div></div><div class="lbl" style="padding:20px">Dock</div></div>
+</div>
+
+<script>
+const apps = [
+	["netcore", "netcore", "lan", "var(--primary)", "Account, sync, vault, PC link, app store"],
+	["remote", "Remote", "remote", "var(--blue)", "Control the PC, screen via Moonlight"],
+	["streams", "Streams", "television_play", "var(--red)", "Live, next episode, own player"],
+	["calendar", "Calendar", "calendar_month", "#7ec8ff", "Calendar, reminders, weather, packages"],
+	["music", "Music", "music", "var(--pink)", "NAS library, lyrics, hand-over"],
+	["rhymes", "Rhymes", "feather", "#f2b880", "Lyrics editor, beats, takes"],
+	["nas", "NAS", "nas", "#6cc4b8", "Files, photos, backups"],
+	["files", "Files", "folder_outline", "var(--amber)", "PC files, shelves, downloads, torrents"],
+	["messages", "Messages", "email_outline", "#8fa8ff", "Mail, newsletters, identities"],
+	["work", "Work", "briefcase_outline", "#c8d86a", "Time tracking, todos, notes, agents"],
+	["smarthome", "Smart Home", "home_lightbulb_outline", "#ffd166", "Lights, sockets, energy, devices"],
+	["expenses", "Expenses", "wallet_outline", "#46c9a6", "Groups, shares, due dates"],
+	["system", "System", "chip", "var(--cyan)", "Monitor, tasks, updates, SSH, VMs"],
+	["health", "Health", "heart_pulse", "#9be36b", "Watch, training, food, water"],
+	["games", "Games", "gamepad_variant_outline", "#8b7bff", "Library, stream via Sunshine, free games"],
+	["words", "Words", "book_alphabet", "#a0b4c8", "Dictionary and translator"],
+	["chat", "Chat", "chat_outline", "#e8b98a", "Local models of all PCs"],
+	["mind", "Mind", "head_heart_outline", "#c4a7ff", "Mood, journal, patterns – encrypted"],
+];
+const box = document.getElementById("apps"), sw = document.getElementById("sw");
+for (const [file, name, icon, color, d] of apps) {
+	box.insertAdjacentHTML("beforeend", `<a class="tile" data-f="${file}" href="${file}.html" style="--app:${color}"><div class="m" data-app="${file}" style="background:none;overflow:hidden"></div><div class="n">${name}</div><div class="d">${d}</div><span class="wl" onclick="event.preventDefault();location.href='${file}-widgets.html'"><i class="i" data-i="widgets_outline"></i>Widgets</span></a>`);
+	sw.insertAdjacentHTML("beforeend", `<span title="${name}" style="background:${color}"></span>`);
+}
+</script>
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

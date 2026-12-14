@@ -65,20 +65,19 @@ fun FuelCard(app: App, nav: Nav, trainer: Trainer) {
 	val t = remember(trainer) { trainer.targets }
 	val kcal = totals["kcal"] ?: 0.0
 	val protein = totals["protein"] ?: 0.0
+	// kcal and protein against today's target: two rings in their own colours, the numbers beside them
 	Panel(onClick = { nav.push(Page.FuelToday) }) {
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-			Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-				RingArc(pct(kcal, t.kcal), Theme.colors.primary, Modifier.size(52.dp), 6f)
-				Text("${Math.round(pct(kcal, t.kcal) * 100)}%", color = Theme.colors.fg, style = Theme.text(11.5f, 700))
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+			dev.pshell.lib.ui.Ring(
+				listOf(pct(kcal, t.kcal) to Metric.kcal, pct(protein, t.protein) to Metric.protein),
+				size = 112.dp, stroke = 12.dp, gap = 4.dp,
+			)
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+				val left = t.kcal?.let { it - kcal }
+				MetricLine(Metric.kcal, if (left != null && left >= 0) k(left) else k(kcal), if (left != null && left >= 0) "kcal left" else "kcal")
+				MetricLine(Metric.protein, "${protein.toInt()}" + (t.protein?.let { " / $it g" } ?: " g"), "protein")
+				Text(if (t.trainingDay) "Training day" else "Rest day", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
-			Column(Modifier.weight(1f)) {
-				Text(k(kcal) + (t.kcal?.let { " of ${k(it.toDouble())}" } ?: "") + " kcal", color = Theme.colors.fg, style = Theme.text(15f, 700))
-				Text(
-					"Protein ${protein.toInt()}" + (t.protein?.let { " of $it" } ?: "") + " g · " + if (t.trainingDay) "training day" else "rest day",
-					color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-				)
-			}
-			Glyph("chevron_right", 19f, Theme.colors.muted)
 		}
 	}
 	val summary = remember(trainer) { weekSummary(app, trainer) }
@@ -217,7 +216,7 @@ fun FuelTodayPage(app: App, nav: Nav) {
 			}
 		}
 		if (!day.rest) Panel(tight = true) {
-			Line("dumbbell", "Today's workout", "${day.name} · about ${day.minutes} min · eat 1–4 h before", onClick = { nav.train.tab = TrainTab.Plan; nav.pop() }) {
+			Line("dumbbell", "Today's workout", "${day.name} · about ${day.minutes} min · eat 1–4 h before", onClick = { nav.tab = TabId.Plan; nav.pop() }) {
 				Glyph("chevron_right", 19f, Theme.colors.muted)
 			}
 		}

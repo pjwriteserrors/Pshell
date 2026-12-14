@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+.g1 { --c1: #c2552e; --c2: #1d0a14; } .g2 { --c1: #3b8f6a; --c2: #08201a; } .g3 { --c1: #6a5ad8; --c2: #120c33; } .g4 { --c1: #d0a33b; --c2: #2b1b05; }
+.cv { border-radius: 14px; background: linear-gradient(150deg, var(--c1), var(--c2)); position: relative; overflow: hidden; flex: none; }
+.cv::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 25%, rgba(255,255,255,.28), transparent 45%); }
+.disc { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #120c33; display: grid; place-items: center; font-size: 26px; flex: none; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.bars { display: flex; align-items: flex-end; gap: 6px; }
+.bars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
+.bars i { width: 100%; border-radius: 6px; background: color-mix(in oklab, var(--app) 35%, transparent); }
+.bars i.t { background: var(--app); }
+.bars span { font-size: 10px; opacity: .6; font-weight: 600; }
+.off { display: inline-grid; place-items: center; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--green); color: #082010; font-size: 12.5px; font-weight: 800; }
+.price { font-size: 12px; opacity: .6; text-decoration: line-through; }
+.free { display: flex; gap: 10px; align-items: center; }
+.tag2 { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); letter-spacing: .3px; }
+</style>
+</head>
+<body style="--app: #8b7bff; --on-app: #120c33">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="gamepad_variant_outline"></i></div>
+	<div><h1>Games · widgets</h1><div class="sub">Continue, this week, free now, on sale – one layout per size</div></div>
+	<a class="back" href="games.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Continue -->
+<div class="board">
+	<div class="board-head"><h3>Continue</h3><span class="sizes">1×1 · 1×2 · 2×2 · 4×1 · 4×2</span><span class="note">The last game as full-bleed cover; play starts the stream.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 art g1"><div class="disc" style="width:40px;height:40px;font-size:22px"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">1×2</span>
+			<div class="wg x12 art g1" style="padding:10px;justify-content:flex-end;align-items:center"><div class="disc" style="width:44px;height:44px;font-size:24px"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 art g1" style="padding:14px">
+				<span class="wl" style="opacity:.85">Continue</span>
+				<div class="row push" style="align-items:flex-end"><div class="grow"><div class="wt" style="font-size:16px">Hades II</div><div class="ws">2 h ago</div></div><div class="disc"><i class="i" data-i="play"></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card"><div class="cv g1" style="width:60px;height:60px"></div><div class="grow"><div class="wt ell">Hades II</div><div class="ws">32 h · 2 h ago</div></div><div class="act" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 art g1" style="padding:16px">
+				<div class="row"><span class="wl" style="opacity:.85"><i class="i" data-i="monitor"></i>cogi · Steam</span></div>
+				<div class="push"><div class="wt" style="font-size:22px;letter-spacing:-.6px">Hades II</div><div class="ws">32 h played · 2 h ago</div></div>
+				<div class="row mt12" style="gap:8px"><div class="btn sm" style="background:#fff;color:#120c33;height:38px"><i class="i" data-i="cellphone"></i>Play here</div><div class="btn sm" style="background:rgba(255,255,255,.18);color:#fff;height:38px"><i class="i" data-i="monitor"></i>On PC</div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Week -->
+<div class="board">
+	<div class="board-head"><h3>This week</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2</span><span class="note">Play time per day, today lit.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card"><div style="text-align:center"><div class="wn s num" style="font-size:24px">9h</div><div class="ws" style="font-size:10.5px">week</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding-left:14px"><div><div class="wn s num" style="font-size:22px">9 h 20</div><div class="ws">this week</div></div><div class="bars grow" style="height:44px;gap:3px"><div><i style="height:30%"></i></div><div><i style="height:60%"></i></div><div><i style="height:15%"></i></div><div><i style="height:80%"></i></div><div><i class="t" style="height:50%"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="padding:14px">
+				<span class="wl"><i class="i" data-i="chart_bar"></i>This week</span>
+				<div class="wn mt4 num" style="font-size:30px">9 h 20</div>
+				<div class="bars push" style="height:62px"><div><i style="height:30%"></i><span>M</span></div><div><i style="height:60%"></i><span>T</span></div><div><i style="height:12%"></i><span>W</span></div><div><i style="height:80%"></i><span>T</span></div><div><i class="t" style="height:50%"></i><span>F</span></div><div><i style="height:4%"></i><span>S</span></div><div><i style="height:4%"></i><span>S</span></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="flex-direction:row;gap:18px;padding:16px">
+				<div style="flex:none;display:flex;flex-direction:column;width:120px">
+					<span class="wl"><i class="i" data-i="chart_bar"></i>This week</span>
+					<div class="wn mt8 num" style="font-size:32px">9 h 20</div>
+					<div class="ws mt4">+1 h 40 vs last</div>
+					<div class="row push"><div class="cv g1" style="width:26px;height:26px;border-radius:8px"></div><span class="ws ell">Hades II · 6 h</span></div>
+				</div>
+				<div class="bars grow" style="height:100%"><div><i style="height:30%"></i><span>M</span></div><div><i style="height:60%"></i><span>T</span></div><div><i style="height:12%"></i><span>W</span></div><div><i style="height:80%"></i><span>T</span></div><div><i class="t" style="height:50%"></i><span>F</span></div><div><i style="height:4%"></i><span>S</span></div><div><i style="height:4%"></i><span>S</span></div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Free -->
+<div class="board">
+	<div class="board-head"><h3>Free now</h3><span class="sizes">2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Free-to-keep games and how long they stay free.</span></div>
+	<div class="canvas wall3">
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 solid" style="padding-left:14px"><i class="i" data-i="gift_outline" style="font-size:28px"></i><div class="grow"><div class="wt ell">2 free</div><div class="ws ell">until Thu</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 art g2" style="padding:14px">
+				<span class="wl" style="opacity:.9"><i class="i" data-i="gift_outline"></i>Free · Epic</span>
+				<div class="push"><div class="wt" style="font-size:16px">Outer Wilds</div><div class="ws">until Thu 17:00</div></div>
+				<div class="row mt8" style="gap:5px"><span style="width:16px;height:4px;border-radius:2px;background:#fff"></span><span style="width:6px;height:4px;border-radius:2px;background:rgba(255,255,255,.45)"></span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card"><div class="ico" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="gift_outline"></i></div><div class="grow"><div class="wt ell">Outer Wilds · Tunic</div><div class="ws">Epic · until Thu</div></div><div class="cv g2" style="width:40px;height:52px;border-radius:10px"></div><div class="cv g4" style="width:40px;height:52px;border-radius:10px"></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:14px">
+				<div class="row"><span class="wl"><i class="i" data-i="gift_outline"></i>Free now</span><span class="grow"></span><span class="tag2">2</span></div>
+				<div class="grow" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+					<div class="free"><div class="cv g2" style="width:56px;height:76px;border-radius:12px"></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Outer Wilds</div><div class="ws">Epic</div><div class="ws" style="color:var(--app);opacity:1">3 days</div></div></div>
+					<div class="free"><div class="cv g4" style="width:56px;height:76px;border-radius:12px"></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Tunic</div><div class="ws">GOG</div><div class="ws" style="color:var(--app);opacity:1">18 h</div></div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Sale -->
+<div class="board">
+	<div class="board-head"><h3>On sale</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2</span><span class="note">Wishlist games that are cheaper; the best discount leads.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--green);color:#082010"><div class="wn s" style="font-size:20px">−60%</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding-left:10px"><div class="cv g3" style="width:44px;height:60px;border-radius:10px"></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Hollow Knight: Silksong</div><div class="row" style="gap:6px;margin-top:3px"><span class="off">−60%</span><span class="ws">+3</span></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 art g3" style="padding:14px">
+				<div class="row"><span class="off" style="height:28px;font-size:15px">−60%</span></div>
+				<div class="push"><div class="wt ell" style="font-size:15px">Silksong</div><div class="row" style="gap:8px"><b style="font-size:17px">7.99 €</b><span class="price">19.99 €</span></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="flex-direction:row;gap:14px;padding:14px">
+				<div class="cv g3" style="width:100px;height:146px;border-radius:16px"></div>
+				<div class="grow" style="display:flex;flex-direction:column">
+					<div class="row"><span class="off">−60%</span><span class="ws">lowest ever</span></div>
+					<div class="wt mt8 ell" style="font-size:16px">Silksong</div>
+					<div class="row" style="gap:8px"><b style="font-size:18px">7.99 €</b><span class="price">19.99 €</span></div>
+					<svg class="push" viewBox="0 0 200 40" style="width:100%;height:38px"><path d="M0 8 L60 8 L60 14 L110 14 L110 8 L160 8 L160 32 L200 32" fill="none" stroke="var(--app)" stroke-width="2.2" stroke-linejoin="round"/><line x1="0" y1="26" x2="200" y2="26" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 4"/><circle cx="200" cy="32" r="3.5" fill="var(--green)"/></svg>
+					<div class="ws">+3 more on sale</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#2e2466,#0c0a18 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x42 art g1" style="padding:14px">
+				<span class="wl" style="opacity:.85"><i class="i" data-i="monitor"></i>cogi · Steam</span>
+				<div class="push"><div class="wt" style="font-size:20px">Hades II</div><div class="ws">2 h ago</div></div>
+				<div class="row mt8" style="gap:8px"><div class="btn sm" style="background:#fff;color:#120c33;height:34px"><i class="i" data-i="play"></i>Play here</div></div>
+			</div>
+			<div class="wg x22 ink" style="padding:13px">
+				<span class="wl"><i class="i" data-i="chart_bar"></i>Week</span>
+				<div class="wn mt4 num" style="font-size:26px">9 h 20</div>
+				<div class="bars push" style="height:52px"><div><i style="height:30%"></i></div><div><i style="height:60%"></i></div><div><i style="height:12%"></i></div><div><i style="height:80%"></i></div><div><i class="t" style="height:50%"></i></div><div><i style="height:4%"></i></div><div><i style="height:4%"></i></div></div>
+			</div>
+			<div class="wg x22 art g3" style="padding:13px"><span class="off" style="height:26px;font-size:14px;align-self:flex-start">−60%</span><div class="push"><div class="wt ell">Silksong</div><div class="row" style="gap:6px"><b>7.99 €</b><span class="price">19.99</span></div></div></div>
+			<div class="wg x21 solid" style="padding-left:12px"><i class="i" data-i="gift_outline" style="font-size:24px"></i><div class="grow"><div class="wt">2 free</div><div class="ws">until Thu</div></div></div>
+			<div class="appicon"><b><i class="i" data-i="remote"></i></b>Remote</div>
+			<div class="appicon"><b><i class="i" data-i="television_play"></i></b>Streams</div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span>Continue: 1×1/1×2 cover with play only, 4×2 adds "Play here" (Moonlight) and "On PC".</li>
+			<li><span class="tag p1">now</span>Week: bars from the existing day totals; 4×2 adds the most played game and the change against last week.</li>
+			<li><span class="tag p2">next</span>Free now at 4×2 shows covers and a countdown per game; 2×2 pages through them.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
+			<li><span class="tag p1">now</span>Discount as a green badge, the 1×1 a cookie with only the percent.</li>
+			<li><span class="tag p2">next</span>Sale 4×2 draws the price history against the target price (dashed) from pcore's price data.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

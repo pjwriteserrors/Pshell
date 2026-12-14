@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+[data-palette="paper"] body { --app: #6b7f12 !important; --on-app: #fff !important; }
+.clock { font-size: 64px; font-weight: 300; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
+.clock b { font-weight: 750; }
+.segs { display: flex; height: 26px; border-radius: 9px; overflow: hidden; gap: 2px; background: var(--surface-3); }
+.segs i { display: block; height: 100%; }
+.proj { --pc: var(--app); }
+.pdot { width: 10px; height: 10px; border-radius: 3px; background: var(--pc); flex: none; }
+.entry { display: grid; grid-template-columns: 6px 1fr auto; gap: 12px; align-items: center; padding: 11px 6px; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry .rail { width: 6px; height: 36px; border-radius: 3px; background: var(--pc); }
+.entry .r { text-align: right; font-variant-numeric: tabular-nums; }
+.entry .r .t { font-weight: 700; font-size: 15px; }
+.entry .r .o { font-size: 11.5px; color: var(--faint); text-decoration: line-through; }
+.todo { display: flex; gap: 12px; align-items: flex-start; padding: 11px 6px; }
+.todo + .todo { border-top: 1px solid var(--line); }
+.cb { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--faint); flex: none; display: grid; place-items: center; font-size: 15px; margin-top: 1px; }
+.cb.on { background: var(--app); box-shadow: none; color: var(--on-app); }
+.todo.done .tt { color: var(--faint); text-decoration: line-through; }
+.agent { background: var(--surface); border-radius: 26px; padding: 16px; box-shadow: inset 0 1px 0 var(--hi); }
+.agent + .agent { margin-top: 10px; }
+.q { background: var(--surface-2); border-radius: 18px 18px 18px 6px; padding: 12px 14px; font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.focus { background: radial-gradient(90% 60% at 50% 35%, color-mix(in oklab, var(--app) 22%, var(--bg)), var(--bg) 70%); }
+.wk { display: flex; align-items: flex-end; gap: 10px; height: 120px; padding: 0 4px; }
+.wk > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.wk .b2 { width: 100%; border-radius: 10px; background: var(--surface-3); position: relative; overflow: hidden; }
+.wk .b2 i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--app); border-radius: 10px; }
+.wk .b2.sent i { background: color-mix(in oklab, var(--app) 55%, var(--surface-3)); }
+.wk span { font-size: 11px; color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body style="--app: #c8d86a; --on-app: #1d2205">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="briefcase_outline"></i></div>
+	<div><h1>Work</h1><div class="sub">Redesign · Teamwork tracking, days, todos, agents, focus, notes</div></div>
+	<a class="back" href="work-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Track -->
+<div><div class="cap"><b>Track</b> · the running timer is the page, the day as a strip</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="note_text_outline"></i></div><div class="ib sm"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="hero glow" style="padding:22px">
+			<div class="row"><span class="pill app"><span class="dot"></span>Running · also on cogi</span></div>
+			<div class="clock mt16"><b>1:24</b>:08</div>
+			<div style="font-size:17px;font-weight:700;margin-top:12px;letter-spacing:-.2px">Relaunch · Start page texts</div>
+			<div class="small muted mt4">Brandt GmbH · #4821</div>
+			<div class="row mt16" style="gap:8px"><div class="btn" style="flex:1"><i class="i" data-i="stop"></i>Stop</div><div class="ib" style="width:48px;height:48px"><i class="i" data-i="pause"></i></div><div class="ib" style="width:48px;height:48px"><i class="i" data-i="swap_horizontal"></i></div></div>
+		</div>
+		<div class="sect"><h3>Today</h3><span class="num">5h 12m / 8h</span></div>
+		<div class="segs"><i style="width:18%;background:#86b1ff"></i><i style="width:6%;background:transparent"></i><i style="width:22%;background:#ef99dc"></i><i style="width:19%;background:var(--app)"></i></div>
+		<div class="row tiny muted mt4" style="justify-content:space-between"><span>8:00</span><span>12:00</span><span>16:00</span></div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="cup_water" style="color:var(--blue)"></i>Water</div><div class="row mt8" style="align-items:baseline"><div class="mid">5</div><span class="small muted">/ 8</span><div class="grow"></div><div class="ib sm" style="background:color-mix(in oklab,var(--blue) 18%,transparent);color:var(--blue)"><i class="i" data-i="plus"></i></div></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="eye_outline" style="color:var(--green)"></i>Eye break</div><div class="mid mt8">in 6m</div></div>
+		</div>
+		<div class="card mt8 row" style="padding:12px 14px"><i class="i" data-i="monitor_eye" style="font-size:22px;color:var(--muted)"></i><div class="grow"><div class="small b">Screen time · all devices</div><div class="tiny muted">PC 4h 50m · phone 1h 12m</div></div><i class="i faint" data-i="chevron_right" style="font-size:20px"></i></div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="timer_outline"></i><span>Track</span></div><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="format_list_checks"></i></div><div><i class="i" data-i="robot_outline"></i></div></div>
+</div></div></div>
+
+<!-- 2 Start -->
+<div><div class="cap"><b>Start a timer</b> · "looks like" first, then tickets</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.35"><div class="hero" style="height:280px;margin-top:50px"></div></div>
+	<div class="scrim"></div>
+	<div class="sheet" style="top:90px">
+		<div class="grab"></div>
+		<div class="search" style="background:var(--surface-2)"><i class="i" data-i="magnify"></i>Search tickets<div class="grow"></div><i class="i" data-i="microphone" style="font-size:20px"></i></div>
+		<div class="card tint mt16" style="padding:14px">
+			<div class="lbl" style="color:var(--app)"><i class="i" data-i="auto_fix"></i>Looks like</div>
+			<div class="row mt8"><div class="grow"><div class="b" style="font-size:15.5px">Relaunch · Start page texts</div><div class="small muted">Brandt GmbH · #4821 · VS Code open</div></div><div class="ib app"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="sect" style="margin-top:18px"><h3 style="font-size:15px">Recent</h3></div>
+		<div class="list" style="background:transparent;box-shadow:none;padding:0">
+			<div class="li proj" style="--pc:#86b1ff"><div class="ic" style="background:color-mix(in oklab,var(--pc) 18%,transparent);color:var(--pc)"><i class="i" data-i="ticket_outline"></i></div><div class="tx"><div class="tt">Newsletter template</div><div class="st">Studio Lehmann · #4790</div></div><i class="i muted" data-i="play_circle_outline" style="font-size:26px"></i></div>
+			<div class="li proj" style="--pc:#ef99dc"><div class="ic" style="background:color-mix(in oklab,var(--pc) 18%,transparent);color:var(--pc)"><i class="i" data-i="ticket_outline"></i></div><div class="tx"><div class="tt">Shop · checkout bug</div><div class="st">Kerner Shop · #4802</div></div><i class="i muted" data-i="play_circle_outline" style="font-size:26px"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="account_voice"></i></div><div class="tx"><div class="tt">Internal · Meeting</div><div class="st">No ticket</div></div><i class="i muted" data-i="play_circle_outline" style="font-size:26px"></i></div>
+		</div>
+		<div class="row mt12" style="gap:8px"><div class="chip line"><i class="i" data-i="clock_edit_outline"></i>Started 20 min ago</div></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Day -->
+<div><div class="cap"><b>Day</b> · rounded like qtrack, check and send once</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="calendar_month"></i></div></div>
+		<div class="large">Days</div>
+		<div class="card mt12" style="padding:16px 12px 12px">
+			<div class="row" style="padding:0 4px"><div class="grow"><div class="lbl">This week</div><div class="mid mt4">32h 40m</div></div><span class="pill ok"><i class="i" data-i="check"></i>3 sent</span></div>
+			<div class="wk mt12">
+				<div><div class="b2 sent" style="height:92%"><i style="height:100%"></i></div><span>Mon</span></div>
+				<div><div class="b2 sent" style="height:100%"><i style="height:100%"></i></div><span>Tue</span></div>
+				<div><div class="b2 sent" style="height:84%"><i style="height:100%"></i></div><span>Wed</span></div>
+				<div><div class="b2" style="height:96%;box-shadow:inset 0 0 0 2px var(--app)"><i style="height:100%"></i></div><span style="color:var(--app)">Thu</span></div>
+				<div><div class="b2" style="height:46%"><i style="height:100%;opacity:.5"></i></div><span>Fri</span></div>
+			</div>
+		</div>
+		<div class="row mt16" style="padding:0 4px"><div class="grow"><div class="b" style="font-size:17px">Thursday, Dec 10</div><div class="small muted">7h 45m · 4 entries</div></div><span class="pill warn">To check</span></div>
+		<div class="card mt8" style="padding:4px 12px">
+			<div class="entry proj" style="--pc:#86b1ff"><div class="rail"></div><div><div class="b" style="font-size:14.5px">Newsletter template</div><div class="small muted">Studio Lehmann · 8:02–9:51</div></div><div class="r"><div class="t">1:45</div><div class="o">1:49</div></div></div>
+			<div class="entry proj"><div class="rail"></div><div><div class="b" style="font-size:14.5px">Relaunch texts</div><div class="small muted">Brandt · 10:05–13:12</div></div><div class="r"><div class="t">3:15</div><div class="o">3:07</div></div></div>
+			<div class="entry proj" style="--pc:#ef99dc"><div class="rail"></div><div><div class="b" style="font-size:14.5px">Checkout bug</div><div class="small muted">Kerner · 14:00–16:44</div></div><div class="r"><div class="t">2:45</div><div class="o">2:44</div></div></div>
+		</div>
+		<div class="btn block mt12"><i class="i" data-i="send"></i>Send to Teamwork</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="timer_outline"></i></div><div class="on"><i class="i" data-i="calendar_today"></i><span>Days</span></div><div><i class="i" data-i="format_list_checks"></i></div><div><i class="i" data-i="robot_outline"></i></div></div>
+</div></div></div>
+
+<!-- 4 Todos -->
+<div><div class="cap"><b>Todos</b> · sorted into categories, notes and reading beside</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Todos</div>
+		<div class="chips mt8"><span class="chip on">Todos · 9</span><span class="chip"><i class="i" data-i="note_text_outline"></i>Notes</span><span class="chip"><i class="i" data-i="book_open_page_variant_outline"></i>Reading · 3</span></div>
+		<div class="sect"><h3><span style="color:#86b1ff">●</span> Brandt</h3><span class="muted" style="color:var(--muted)">3</span></div>
+		<div class="card" style="padding:2px 12px">
+			<div class="todo"><div class="cb"></div><div class="grow"><div class="tt b" style="font-size:14.5px">Send preview link</div><div class="small muted">Today</div></div></div>
+			<div class="todo"><div class="cb"></div><div class="grow"><div class="tt b" style="font-size:14.5px">Ask for the image licences</div></div></div>
+			<div class="todo done"><div class="cb on"><i class="i" data-i="check"></i></div><div class="grow"><div class="tt b" style="font-size:14.5px">Start page texts in</div></div></div>
+		</div>
+		<div class="sect"><h3><span style="color:#ffc671">●</span> Home</h3><span style="color:var(--muted)">2</span></div>
+		<div class="card" style="padding:2px 12px">
+			<div class="todo"><div class="cb"></div><div class="grow"><div class="tt b" style="font-size:14.5px">Book winter tyres</div><div class="small" style="color:var(--amber)">Fri</div></div></div>
+			<div class="todo"><div class="cb"></div><div class="grow"><div class="tt b" style="font-size:14.5px">Return the headphones box</div></div></div>
+		</div>
+	</div>
+	<div style="position:absolute;left:14px;right:14px;bottom:96px;z-index:7" class="search"><i class="i" data-i="plus" style="color:var(--app)"></i>Add a todo</div>
+	<div class="dock"><div><i class="i" data-i="timer_outline"></i></div><div><i class="i" data-i="calendar_today"></i></div><div class="on"><i class="i" data-i="format_list_checks"></i><span>Todos</span></div><div><i class="i" data-i="robot_outline"></i></div></div>
+</div></div></div>
+
+<!-- 5 Agents -->
+<div><div class="cap"><b>Agents</b> · their question, answered in one tap</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="filter_variant"></i></div></div>
+		<div class="large">Agents</div>
+		<div class="row mt8" style="gap:8px"><span class="pill warn"><span class="dot" style="background:var(--amber)"></span>2 waiting</span><span class="pill">3 working</span></div>
+		<div class="agent mt16" style="box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--amber) 45%,transparent)">
+			<div class="row"><div class="sh-cookie" style="width:40px;height:40px;background:var(--amber);color:#2a1a00;display:grid;place-items:center;font-size:20px"><i class="i" data-i="robot_outline"></i></div><div class="grow"><div class="b">shell · streams</div><div class="tiny muted">cogi · waiting 4 min</div></div></div>
+			<div class="q">Restart the streams daemon so the new export code runs? It will stop the current playback.</div>
+			<div class="row mt12" style="gap:8px"><div class="btn sm quiet grow">No</div><div class="btn sm grow">Yes</div><div class="ib sm"><i class="i" data-i="reply_outline"></i></div></div>
+		</div>
+		<div class="agent">
+			<div class="row"><div class="sh-cookie" style="width:40px;height:40px;background:var(--amber);color:#2a1a00;display:grid;place-items:center;font-size:20px"><i class="i" data-i="robot_outline"></i></div><div class="grow"><div class="b">kerner-shop</div><div class="tiny muted">laptop · waiting 12 min</div></div></div>
+			<div class="q">Which payment provider should the fallback use?</div>
+			<div class="row mt12" style="gap:8px"><div class="search grow" style="height:42px;font-size:14px">Reply…</div><div class="ib sm app"><i class="i" data-i="send"></i></div></div>
+		</div>
+		<div class="list mt12">
+			<div class="li plain"><div class="ic"><i class="i" data-i="progress_clock" style="color:var(--app)"></i></div><div class="tx"><div class="tt">pcore · sync</div><div class="st">Working · 18 min</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="timer_outline"></i></div><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="format_list_checks"></i></div><div class="on"><i class="i" data-i="robot_outline"></i><span>Agents</span></div></div>
+</div></div></div>
+
+<!-- 6 Focus -->
+<div><div class="cap"><b>Focus</b> · do-not-disturb on PC and phone, break after</div>
+<div class="phone"><div class="screen focus">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="minus_circle" style="color:var(--app)"></i><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_down"></i></div><div class="grow"></div></div>
+		<div class="ring" style="--p:62;--w:14px;width:250px;height:250px;margin:30px auto 0;--rbg:var(--bg);background:conic-gradient(var(--app) 62%, var(--surface-2) 0)">
+			<div style="text-align:center"><div class="clock" style="font-size:58px"><b>18:42</b></div><div class="small muted mt4">of 50 min</div></div>
+		</div>
+		<div style="text-align:center;margin-top:24px"><div style="font-size:19px;font-weight:700">Relaunch · Start page texts</div><div class="small muted mt4">Timer runs with it</div></div>
+		<div class="row mt20" style="justify-content:center;gap:8px"><span class="pill"><i class="i" data-i="monitor"></i>PC quiet</span><span class="pill"><i class="i" data-i="cellphone"></i>Phone priority</span></div>
+		<div class="row mt20" style="justify-content:center;gap:12px"><div class="ib" style="width:56px;height:56px;font-size:24px"><i class="i" data-i="plus"></i></div><div class="sh-squircle" style="width:76px;height:76px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:36px"><i class="i" data-i="pause"></i></div><div class="ib" style="width:56px;height:56px;font-size:24px"><i class="i" data-i="stop"></i></div></div>
+		<div class="row mt20" style="justify-content:center;gap:6px"><i class="dot"></i><i class="dot"></i><i class="dot" style="opacity:.3"></i><i class="dot" style="opacity:.3"></i></div>
+	</div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · timer, todos, agents, water</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f6f8e8;--glass:rgba(16,18,8,.55);--line:rgba(255,255,255,.08);--muted:rgba(246,248,232,.6)">
+		<div class="w s42" style="background:linear-gradient(135deg,color-mix(in oklab,var(--app) 40%,#1a1d0a),#14160a);display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><span class="dot"></span><span class="small" style="opacity:.7">Brandt · #4821</span><div class="grow"></div><span class="tiny" style="opacity:.6">5h 12m today</span></div>
+			<div class="row" style="align-items:flex-end"><div class="grow"><div class="clock" style="font-size:44px"><b>1:24</b></div><div class="small b mt4">Start page texts</div></div><div style="width:52px;height:52px;border-radius:18px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:26px"><i class="i" data-i="stop"></i></div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;gap:7px">
+			<div class="row"><i class="i" data-i="format_list_checks" style="font-size:20px;color:var(--app)"></i><b class="small">Todos</b></div>
+			<div class="row small"><div class="cb" style="width:18px;height:18px"></div>Preview link</div>
+			<div class="row small"><div class="cb" style="width:18px;height:18px"></div>Licences</div>
+			<div class="row small"><div class="cb" style="width:18px;height:18px"></div>Winter tyres</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--amber) 50%,transparent)">
+			<div class="row"><i class="i" data-i="robot_outline" style="font-size:22px;color:var(--amber)"></i><span class="tiny" style="opacity:.6">streams</span></div>
+			<div class="small" style="line-height:1.35">Restart the streams daemon?</div>
+			<div class="row" style="gap:6px"><div style="flex:1;height:30px;border-radius:15px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:12px;font-weight:700">No</div><div style="flex:1;height:30px;border-radius:15px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:12px;font-weight:700">Yes</div></div>
+		</div>
+		<div class="w s21"><i class="i" data-i="cup_water" style="font-size:24px;color:var(--blue)"></i><div class="grow"><div class="b">5 / 8</div><div class="tiny" style="opacity:.6">Water</div></div><i class="i" data-i="plus_circle" style="font-size:28px;color:var(--blue)"></i></div>
+		<div class="w s21"><i class="i" data-i="eye_outline" style="font-size:24px;color:var(--green)"></i><div class="grow"><div class="b">6 min</div><div class="tiny" style="opacity:.6">Eye break</div></div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>The running timer is the hero</b>: big clock, ticket, stop as the main button; "also on cogi" shows the cross-device run at a glance.</li>
+			<li><span class="tag p1">now</span>Today as one colour strip per project (gaps = untracked) – replaces the list of sessions on the start page.</li>
+			<li><span class="tag p1">now</span>Day review: rounded time big, raw time struck through small – the rounding becomes visible before sending.</li>
+			<li><span class="tag p2">next</span>Week bars with sent days dimmed and the open day outlined.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>"Started 20 min ago"</b> chip in the start sheet for when you forgot to start the timer.</li>
+			<li><span class="tag p1">now</span>Swap button on the running timer: switch ticket without stop + start.</li>
+			<li><span class="tag p2">next</span>Long-press an entry in a day to split it at a time; drag the edge of a strip segment to correct.</li>
+			<li><span class="tag p2">next</span>Push for waiting agents through netcore (open point in the plan) – Yes/No right in the notification.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Calendar</b>: meetings that ended show "Track 45 min to …?" as a chip; meeting notes live in Work notes.</li>
+			<li><span class="tag p1">now</span><b>Messages</b>: customer of the running ticket → its unread mails as a small row on Track.</li>
+			<li><span class="tag p2">next</span><b>Health</b>: water and eye breaks count into the health app's day; long sitting from the watch nudges a break.</li>
+			<li><span class="tag p2">next</span><b>Music</b>: focus session can start a focus playlist on the PC.</li>
+			<li><span class="tag p3">later</span><b>Expenses</b>: monthly hours × rate per customer as an income estimate.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Timer widget in project colour, stop/start without opening the app.</li>
+			<li><span class="tag p1">now</span>Waiting-agent widget with Yes/No when the question allows it.</li>
+			<li><span class="tag p2">next</span>Lock-screen/Live-update chip for the running timer (Android 16 progress-centric notification).</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

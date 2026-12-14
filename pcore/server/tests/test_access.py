@@ -167,6 +167,13 @@ async def main():
     assert status == 200 and [r["title"] for r in data["reminders"]] == ["ev's own"], data
     status, data = await lu.get("/api/admin/users/ev/sync?col=notes")
     assert [r["id"] for r in data["records"]] == ["e1"]
+    # Mind's records: not even sealed ones go out in an admin read
+    await ev.call("POST", "/api/sync/mind", {"records": [{"id": "ci:1", "fields": {"n": "x", "c": "y"}, "clocks": {"n": "000001700000000-0000-ev", "c": "000001700000000-0000-ev"}}]})
+    assert (await lu.get("/api/admin/users/ev/sync?col=mind"))[0] == 403
+    status, data = await lu.get("/api/admin/users/ev/sync")
+    assert status == 200 and "mind" not in {c["col"] for c in data["collections"]} and "notes" in {c["col"] for c in data["collections"]}
+    status, data = await ev.get("/api/sync/mind?since=0")
+    assert status == 200 and [r["id"] for r in data["records"]] == ["ci:1"]
     status, data = await lu.get("/api/admin/users/ev/sessions")
     assert {s["user"] for s in data["sessions"]} == {"ev"}
     status, data = await lu.get("/api/admin/users/ev/devices")

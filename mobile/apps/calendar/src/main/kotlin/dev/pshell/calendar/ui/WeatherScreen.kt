@@ -56,7 +56,7 @@ fun WeatherScreen(app: App, shell: Shell) {
 	val scope = rememberCoroutineScope()
 
 	Body(onRefresh = { scope.launch { repo.refreshWeather() } }) {
-		Head(weather?.place?.name ?: "Weather") { IconBtn("map_marker_radius_outline") { placing = true } }
+		Title(weather?.place?.name ?: "Weather", "Weather") { IconBtn("map_marker_radius_outline") { placing = true } }
 		val w = weather
 		if (w == null) {
 			PlaceForm(app, shell) {}

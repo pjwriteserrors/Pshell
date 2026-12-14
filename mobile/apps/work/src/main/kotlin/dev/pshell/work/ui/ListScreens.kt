@@ -77,7 +77,7 @@ fun TodosScreen(app: App, nav: Nav) {
 	if (notes) NotesPull(app)
 	Box(Modifier.fillMaxSize()) {
 		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = if (notes) 96.dp else 24.dp)) {
-			item { Head("Todos") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; filter = "" } } }
+			item { Title("Todos") { IconBtn(if (searching) "close" else "magnify") { searching = !searching; filter = "" } } }
 			if (searching) item { Field(filter, { filter = it }, "Search", Modifier.padding(bottom = 10.dp), icon = "magnify") }
 			item {
 				Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 0.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -174,7 +174,7 @@ fun AgentsScreen(app: App, nav: Nav) {
 	val agents by repo.agents.collectAsState()
 	val now = nowSeconds(true) * 1000
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-		item { Head("Agents") }
+		item { Title("Agents") }
 		if (agents.isEmpty()) item { Text("No agents", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
 		for (agent in agents) item(key = "${agent.pc}:${agent.window}") { AgentCard(app, agent, now) { nav.push(Page.Agent(agent)) } }
 	}

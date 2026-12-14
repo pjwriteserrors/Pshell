@@ -1,5 +1,7 @@
 package dev.pshell.work.widget
 
+import dev.pshell.work.data.TodoText
+
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -216,6 +218,15 @@ class TimerReceiver : BroadcastReceiver() {
 					"stop" -> app.repo.stop()
 					"pause" -> app.repo.pause()
 					"resume" -> app.repo.resume()
+					"drink" -> app.repo.drink()
+					"todo" -> {
+						val key = intent.getStringExtra("key").orEmpty()
+						val raw = intent.getStringExtra("raw").orEmpty()
+						app.repo.editTodo { text ->
+							val task = TodoText.board(text).tasks.firstOrNull { it.key == key && it.raw == raw } ?: return@editTodo text
+							TodoText.toggled(text, task.line)
+						}
+					}
 				}
 				Widgets.update(context)
 			} finally {

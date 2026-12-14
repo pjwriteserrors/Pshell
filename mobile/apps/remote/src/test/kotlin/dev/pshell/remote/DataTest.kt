@@ -1,8 +1,6 @@
 package dev.pshell.remote
 
 import dev.pshell.lib.core.parseJson
-import dev.pshell.remote.data.CanvasMap
-import dev.pshell.remote.data.CanvasState
 import dev.pshell.remote.data.Media
 import dev.pshell.remote.data.PowerPc
 import dev.pshell.remote.data.Quick
@@ -103,53 +101,5 @@ class TopicsTest {
 			"session":true,"stream":true,"host":"iseeu","waking":false}]}"""))
 		assertTrue(pcs.single().stream)
 		assertEquals("192.168.178.30", pcs.single().ip)
-	}
-}
-
-class CanvasTest {
-	private val state = CanvasState.of(parseJson("""{"devices":[{"id":"d1","name":"iseeu","online":true,"outputs":[
-		{"output":"DP-1","mode":"canvas","view":[2000,1000],"zoom":0.5,"camera":[1000,0],
-		 "windows":[{"id":1,"app_id":"firefox","title":"x","pos":[1000,0],"size":[1000,1000],"focused":true},
-		            {"id":2,"app_id":"kitty","title":"y","pos":[-5000,0],"size":[100,100]}]},
-		{"output":"HDMI-1","mode":"tiling","view":[1920,1080],"workspaces":[{"id":3,"idx":1,"active":true,
-		 "windows":[{"id":4,"app_id":"spotify","pos":[0,0],"size":[1920,1080]}]}]}],
-		"history":[{"id":"s1","at":1765000000,"windows":3}]}],"scenes":[{"id":"w","name":"Work"}]}"""))
-
-	@Test
-	fun `canvas and tiling monitors are read`() {
-		val device = state.device("d1")!!
-		val canvas = device.outputs[0]
-		assertTrue(canvas.canvas)
-		assertEquals(4000.0, canvas.worldW, 0.001)
-		assertEquals("spotify", device.outputs[1].windows.single().app)
-		assertEquals("1", device.outputs[1].workspace)
-		assertEquals("s1", device.history.single().id)
-		assertEquals("Work", state.scenes.single().name)
-	}
-
-	@Test
-	fun `monitors are scaled into the map, side by side without positions`() {
-		val outputs = state.device("d1")!!.outputs
-		val boxes = CanvasMap.monitors(outputs, emptyList(), 400.0, 300.0, 10.0)
-		assertEquals(2, boxes.size)
-		assertTrue(boxes[1].x > boxes[0].x + boxes[0].w)
-		assertTrue(boxes.all { it.x >= 9.99 && it.x + it.w <= 390.01 && it.y >= 0 && it.y + it.h <= 300.0 })
-		// placed as niri arranges them
-		val placed = listOf(Windows.Output("DP-1", 0, 0, 2000, 1000), Windows.Output("HDMI-1", 0, 1000, 1920, 1080))
-		val stacked = CanvasMap.monitors(outputs, placed, 400.0, 300.0, 10.0)
-		assertTrue(stacked[1].y >= stacked[0].y + stacked[0].h - 0.01)
-	}
-
-	@Test
-	fun `windows the camera sees, and where a tap sends it`() {
-		val output = state.device("d1")!!.outputs[0]
-		val on = dev.pshell.remote.data.Box(0.0, 0.0, 400.0, 100.0)
-		val seen = CanvasMap.window(output, output.windows[0], on)!!
-		assertEquals(0.0, seen.x, 0.001)
-		assertEquals(100.0, seen.w, 0.001)
-		assertNull(CanvasMap.window(output, output.windows[1], on))
-		val (x, y) = CanvasMap.cameraFor(output, on, 200.0, 50.0)
-		assertEquals(1000.0, x, 0.001)
-		assertEquals(0.0, y, 0.001)
 	}
 }

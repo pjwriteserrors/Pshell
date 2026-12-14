@@ -50,7 +50,15 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.ui.Dock
+import dev.pshell.lib.ui.DockItem
 import dev.pshell.lib.ui.PshellTheme
+import dev.pshell.lib.ui.SquircleShape
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInput
 import dev.pshell.lib.ui.Theme
 import dev.pshell.music.App
 import dev.pshell.music.Shown
@@ -64,7 +72,8 @@ interface Shell {
 }
 
 enum class Tab(val label: String, val icon: String) {
-	Library("Library", "music"),
+	Listen("Listen", "home_variant"),
+	Library("Library", "bookshelf"),
 	Recognize("Recognize", "ear_hearing"),
 	Offline("Offline", "download_circle_outline"),
 }
@@ -86,7 +95,7 @@ sealed interface Page {
 /** A sheet over everything. */
 sealed interface Sheet {
 	data object PlayOn : Sheet
-	data class Song(val paths: List<String>, val title: String, val playlist: String = "", val index: Int = -1) : Sheet
+	data class Song(val paths: List<String>, val title: String, val playlist: String = "", val index: Int = -1, val now: Boolean = false) : Sheet
 	data class AddTo(val paths: List<String>) : Sheet
 	data class NewPlaylist(val paths: List<String>) : Sheet
 	data class Rename(val id: String, val name: String) : Sheet
@@ -94,7 +103,7 @@ sealed interface Sheet {
 }
 
 class Nav {
-	var tab by mutableStateOf(Tab.Library)
+	var tab by mutableStateOf(Tab.Listen)
 	var chip by mutableStateOf(Chip.Albums)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
@@ -116,7 +125,7 @@ class Nav {
 @Composable
 fun Root(app: App, shell: Shell, nav: Nav) {
 	val palette by app.palette.collectAsState()
-	PshellTheme(palette) {
+	PshellTheme(palette, AppAccent.Music) {
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) { Main(app, shell, nav) }
 	}
 }
@@ -133,13 +142,13 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	}
 	BackHandler(nav.sheet != null) { nav.sheet = null }
 	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != Tab.Library) { nav.go(Tab.Library) }
+	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != Tab.Listen) { nav.go(Tab.Listen) }
 	val page = nav.pages.lastOrNull()
 	val full = page == Page.Now || page == Page.Lyrics || page is Page.FoundWords
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize()) {
 			Box(Modifier.weight(1f).fillMaxWidth()) {
-				Box(Modifier.fillMaxSize().then(if (full) Modifier else Modifier.statusBarsPadding())) {
+				Box(Modifier.fillMaxSize().then(if (full) Modifier else Modifier.statusBarsPadding()).then(if (page != null && !full) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
 					when (page) {
 						is Page.Album -> AlbumScreen(app, nav, page.id)
 						is Page.Artist -> ArtistScreen(app, nav, page.name)
@@ -150,42 +159,21 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 						Page.Queue -> QueueScreen(app, nav)
 						is Page.FoundWords -> FoundWordsScreen(app, nav, page.found)
 						null -> when (nav.tab) {
+							Tab.Listen -> ListenScreen(app, nav)
 							Tab.Library -> LibraryScreen(app, nav)
 							Tab.Recognize -> RecognizeScreen(app, shell, nav)
 							Tab.Offline -> OfflineScreen(app, nav)
 						}
 					}
 				}
-				if (!full) MiniPlayer(app, nav, Modifier.align(Alignment.BottomCenter))
-				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (full) 24.dp else 76.dp)) {
+				if (!full) MiniPlayer(app, nav, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) 92.dp else 14.dp))
+				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (full) 24.dp else 170.dp)) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
+				if (page == null) Dock(Tab.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter))
 			}
-			if (page == null) NavBar(nav.tab) { nav.go(it) }
-			else if (!full) Box(Modifier.navigationBarsPadding().imePadding())
 		}
 		Sheets(app, nav)
-	}
-}
-
-/** `.nav` */
-@Composable
-private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
-	Box(Modifier.fillMaxWidth().background(Theme.colors.surface).navigationBarsPadding()) {
-		Row(Modifier.fillMaxWidth().height(74.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-			for (tab in Tab.entries) {
-				val on = tab == selected
-				Column(
-					Modifier.width(90.dp).clickable(remember { MutableInteractionSource() }, null) { onSelect(tab) },
-					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-				) {
-					Box(Modifier.size(56.dp, 30.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface), contentAlignment = Alignment.Center) {
-						Glyph(tab.icon, 21f, if (on) Theme.colors.primary else Theme.colors.muted)
-					}
-					Text(tab.label, color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11.5f, if (on) 600 else 400))
-				}
-			}
-		}
 	}
 }
 
@@ -218,21 +206,34 @@ private fun MiniPlayer(app: App, nav: Nav, modifier: Modifier) {
 			if (s.play.length > 0) (s.play.positionNow() / s.play.length).toFloat() else 0f)
 		Shown.Nothing -> Triple("", "", 0f)
 	}
+	val c = Theme.colors
 	Box(
-		modifier.padding(horizontal = 10.dp, vertical = 10.dp).fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2)
-			.clickable { nav.push(Page.Now) },
+		modifier.padding(horizontal = 14.dp).fillMaxWidth().height(62.dp).shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+			.background(c.surface2.copy(alpha = 0.96f).compositeOver(c.bg)).clickable { nav.push(Page.Now) }
+			.pointerInput(Unit) {
+				// up: now playing; sideways: the next or the previous song
+				var dx = 0f
+				var dy = 0f
+				detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
+					when {
+						dy < -60f && -dy > kotlin.math.abs(dx) -> nav.push(Page.Now)
+						dx < -80f -> app.next()
+						dx > 80f -> app.previous()
+					}
+				}) { change, drag -> change.consume(); dx += drag.x; dy += drag.y }
+			},
 	) {
-		Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			val cover = song?.let { app.repo.library.value.albumOf(it)?.cover ?: it.path }.orEmpty()
-			Cover(app, cover, Modifier.size(42.dp), 10.dp, seed = song?.albumId ?: title)
+			Cover(app, cover, Modifier.size(42.dp), 12.dp, seed = song?.albumId ?: title)
 			Column(Modifier.weight(1f)) {
-				Text(title, color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (sub.isNotEmpty()) Text(sub, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(title, color = c.fg, style = Theme.text(14f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				if (sub.isNotEmpty()) Text(sub, color = c.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
-			Tap(if (playing) "pause" else "play", 24f, Theme.colors.fg) { app.toggle() }
-			Tap("skip_next", 24f, Theme.colors.fg) { app.next() }
+			Tap(if (playing) "pause" else "play", 26f, c.fg) { app.toggle() }
+			Tap("skip_next", 26f, c.fg) { app.next() }
 		}
-		Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(Theme.colors.primary))
+		Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp).fillMaxWidth(fraction.coerceIn(0f, 1f)).height(2.dp).clip(CircleShape).background(c.primary))
 	}
 }
 
@@ -241,7 +242,7 @@ private fun MiniPlayer(app: App, nav: Nav, modifier: Modifier) {
 fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
 	Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
 		Column(
-			Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
+			Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Theme.colors.surface)
 				.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp),
 		) {
 			Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
@@ -292,19 +293,27 @@ private fun SongSheet(app: App, nav: Nav, sheet: Sheet.Song) {
 	SheetFrame({ nav.sheet = null }) {
 		Text(sheet.title, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		Column(Modifier.verticalScroll(rememberScrollState())) {
-			MenuRow("playlist_play", "Play next") {
-				app.player.add(sheet.paths, next = true)
-				nav.sheet = null
+			if (sheet.paths.isNotEmpty() && !sheet.now) {
+				MenuRow("playlist_play", "Play next") {
+					app.player.add(sheet.paths, next = true)
+					nav.sheet = null
+				}
+				MenuRow("playlist_plus", "Add to queue") {
+					app.player.add(sheet.paths, next = false)
+					nav.sheet = null
+				}
 			}
-			MenuRow("playlist_plus", "Add to queue") {
-				app.player.add(sheet.paths, next = false)
-				nav.sheet = null
-			}
-			MenuRow("playlist_music", "Add to playlist") { nav.sheet = Sheet.AddTo(sheet.paths) }
+			if (sheet.paths.isNotEmpty()) MenuRow("playlist_music", "Add to playlist") { nav.sheet = Sheet.AddTo(sheet.paths) }
 			if (sheet.playlist.isNotEmpty() && sheet.index >= 0) MenuRow("playlist_remove", "Remove from playlist") {
 				val list = app.repo.playlists.value.firstOrNull { it.id == sheet.playlist }
 				if (list != null) app.repo.setSongs(list.id, list.songs.filterIndexed { i, _ -> i != sheet.index })
 				nav.sheet = null
+			}
+			if (sheet.now && app.shown.value is dev.pshell.music.Shown.Phone) {
+				val sleep = app.sleep.value
+				if (sleep != null) MenuRow("sleep_off", "Sleep timer off") { app.sleepIn(null); nav.sheet = null }
+				for (minutes in listOf(15, 30, 60)) MenuRow("sleep", "Sleep in $minutes min") { app.sleepIn(minutes); nav.sheet = null }
+				MenuRow("timer_sand_complete", "Sleep at the end of the song") { app.sleepIn(0); nav.sheet = null }
 			}
 			val song = sheet.paths.singleOrNull()?.let(library::song)
 			if (song != null && nav.pages.lastOrNull() !is Page.Album) MenuRow("album", "Go to album") {

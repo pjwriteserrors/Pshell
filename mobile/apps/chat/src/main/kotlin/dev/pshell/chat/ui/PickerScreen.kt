@@ -19,6 +19,7 @@ import dev.pshell.chat.data.Names
 import dev.pshell.chat.data.Ref
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
+import dev.pshell.lib.ui.KitPill
 import dev.pshell.lib.ui.Theme
 
 /** Screen 3: every PC's models, Claude Code and Codex in one list; a PC that is off can be woken. */
@@ -57,7 +58,7 @@ fun PickerScreen(app: App, nav: Nav, page: Page.Picker) {
 					PickFor.Default -> "Default"
 					PickFor.Fallback -> "Fallback"
 				},
-				color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp),
+				color = Theme.colors.fg, style = Theme.text(28f, 750, (-0.9).sp),
 			)
 		}
 		if (page.mode == PickFor.Fallback && setting.fallback != null) PcCard("close", "None", "") {
@@ -67,16 +68,19 @@ fun PickerScreen(app: App, nav: Nav, page: Page.Picker) {
 		for (pc in ordered) {
 			val models = pc.models
 			if (!pc.linked) {
-				PcCard(pc.icon, pc.name, "", off = true, end = { WakeButton { repo.wake(pc.host) } })
+				PcCard(pc.icon, pc.name, "", off = true, end = {
+					KitPill("Asleep")
+					WakeButton { repo.wake(pc.host) }
+				})
 				continue
 			}
 			if (models == null || models.models.isEmpty()) {
-				PcCard(pc.icon, pc.name, models?.gpu.orEmpty()) {
+				PcCard(pc.icon, pc.name, models?.gpu.orEmpty(), awake = true) {
 					if (models != null && !models.ollama) Row(Modifier.padding(6.dp)) { Small("Ollama is not running") }
 				}
 				continue
 			}
-			PcCard(pc.icon, pc.name, models.gpu) {
+			PcCard(pc.icon, pc.name, models.gpu, awake = true) {
 				for (model in models.models.sortedBy { it.name }) {
 					val ref = Ref(Ref.OLLAMA, model.name, pc.host)
 					val sel = same(current, ref)
@@ -86,10 +90,9 @@ fun PickerScreen(app: App, nav: Nav, page: Page.Picker) {
 					) {
 						Small(listOf(Names.bytes(model.size), if (model.loaded) "loaded" else "").filter { it.isNotEmpty() }.joinToString(" · "))
 						if (isDefault(ref) && page.mode != PickFor.Default) Tag("Default", on = true)
-						if (model.vision) {
-							Glyph("eye_outline", 13f, Theme.colors.muted)
-							Small("sees images")
-						}
+						if (model.vision) Glyph("eye_outline", 14f, Theme.colors.muted)
+						if (model.thinking) Glyph("brain", 14f, Theme.colors.muted)
+						if (model.size in 1 until FAST_BYTES) Glyph("lightning_bolt_outline", 14f, Theme.colors.muted)
 					}
 				}
 			}
@@ -114,3 +117,6 @@ fun PickerScreen(app: App, nav: Nav, page: Page.Picker) {
 		}
 	}
 }
+
+/** a model under this size answers quickly on any of the PCs (the lightning icon) */
+private const val FAST_BYTES = 5_000_000_000L

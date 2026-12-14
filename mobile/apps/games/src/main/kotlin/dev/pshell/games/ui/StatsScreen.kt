@@ -31,8 +31,8 @@ import dev.pshell.games.App
 import dev.pshell.games.data.Format
 import dev.pshell.games.data.Stats
 import dev.pshell.lib.ui.Bar
+import dev.pshell.lib.ui.BigNumber
 import dev.pshell.lib.ui.Card
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import java.time.Instant
@@ -50,7 +50,7 @@ fun StatsScreen(app: App, nav: Nav) {
 	val top = week.days.maxOrNull()?.coerceAtLeast(1) ?: 1
 
 	Body({ app.repo.refresh() }) {
-		Head("Stats") { Pill(if (back == 0) "This week" else "Last week", false) { back = 1 - back } }
+		BigHead("Stats") { Pill(if (back == 0) "This week" else "Last week", false) { back = 1 - back } }
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Big(Format.duration(today), "Today", Modifier.weight(1f))
 			Big(Format.duration(week.total), if (back == 0) "This week" else "Last week", Modifier.weight(1f))
@@ -63,7 +63,7 @@ fun StatsScreen(app: App, nav: Nav) {
 						Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
 							if (fill > 0f) Box(
 								Modifier.fillMaxWidth().fillMaxHeight(fill.coerceIn(0.02f, 1f)).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-									.alpha(0.85f).background(if (index == week.today) Theme.colors.amber else Theme.colors.primary),
+									.background(if (index == week.today) Theme.colors.primary else Theme.colors.primary.copy(alpha = 0.4f)),
 							)
 						}
 						Text(Format.weekday(week.start.plusDays(index.toLong())), Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(10.5f))
@@ -95,8 +95,8 @@ fun StatsScreen(app: App, nav: Nav) {
 /** `.big2 div` */
 @Composable
 private fun Big(value: String, label: String, modifier: Modifier) {
-	Column(modifier.clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(14.dp)) {
-		Text(value, color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.6).sp), maxLines = 1)
-		Text(label, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+	Column(modifier.clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(16.dp)) {
+		Text(label, color = Theme.colors.muted, style = Theme.text(12.5f, 550), maxLines = 1)
+		BigNumber(value, Modifier.padding(top = 6.dp), size = 32f)
 	}
 }

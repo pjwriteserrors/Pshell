@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Field
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
@@ -53,7 +56,7 @@ import dev.pshell.music.data.Keep
 import dev.pshell.music.data.Song
 
 /** bottom room for the mini player */
-val MINI = 80.dp
+val MINI = 180.dp
 
 /** Screen 1: the library – albums, artists, playlists, songs and own songs. */
 @Composable
@@ -70,9 +73,10 @@ fun LibraryScreen(app: App, nav: Nav) {
 	LaunchedEffect(showOther) { if (showOther && repo.other.value == null) repo.fetchOther() }
 	val head: @Composable () -> Unit = {
 		Column {
-			Head("Music") { IconBtn("magnify") { nav.push(Page.Search) } }
-			Row(Modifier.padding(top = 0.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				for (chip in Chip.entries) Choice(chip.label, chip == nav.chip, chip.icon) { nav.chip = chip }
+			TopIcons(nav)
+			LargeTitle("Library")
+			ChipRow(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
+				for (chip in Chip.entries) KitChip(chip.label, chip == nav.chip, chip.icon) { nav.chip = chip }
 			}
 		}
 	}
@@ -117,7 +121,11 @@ fun LibraryScreen(app: App, nav: Nav) {
 		Chip.Songs -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = MINI)) {
 			item { head() }
 			val songs = library.songs.sortedBy { it.title.lowercase() }
-			items(songs, key = { it.path }) { song -> SongRow(app, song, song.path == now.path, { play(songs, songs.indexOf(song)) }, { menu(song) }) }
+			items(songs, key = { it.path }) { song ->
+				Swipe({ app.player.add(listOf(song.path), next = true) }, { nav.sheet = Sheet.AddTo(listOf(song.path)) }) {
+					SongRow(app, song, song.path == now.path, { play(songs, songs.indexOf(song)) }, { menu(song) })
+				}
+			}
 			item { OtherHead(app, showOther) { showOther = !showOther } }
 			if (showOther) items(other.orEmpty(), key = { "other:" + it.path }) { OtherRow(it) }
 		}

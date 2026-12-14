@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+body { --m1: #7f86c9; --m2: #8fb3d9; --m3: #c9c3ae; --m4: #b5d98c; --m5: #ffd27a; }
+.calm { background: radial-gradient(70% 80% at 85% 15%, color-mix(in oklab, var(--m5) 45%, transparent), transparent 60%), radial-gradient(80% 90% at 10% 100%, color-mix(in oklab, var(--m2) 50%, transparent), transparent 65%), linear-gradient(160deg, #2a2142, #17122a); color: #f2ecff; }
+[data-palette="paper"] .calm { background: radial-gradient(70% 80% at 85% 15%, color-mix(in oklab, var(--m5) 55%, transparent), transparent 60%), radial-gradient(80% 90% at 10% 100%, color-mix(in oklab, var(--m2) 55%, transparent), transparent 65%), linear-gradient(160deg, #efe8ff, #e3dbf6); color: #241a3a; }
+.blob { border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%; }
+.blob2 { border-radius: 42% 58% 38% 62% / 55% 40% 60% 45%; }
+.entry { display: grid; justify-items: center; gap: 5px; font-size: 11px; font-weight: 600; opacity: .9; }
+.entry b { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 400; background: color-mix(in oklab, currentColor 12%, transparent); }
+.breathe { display: grid; place-items: center; position: relative; }
+.breathe i.r { position: absolute; border-radius: 50%; border: 1.5px solid color-mix(in oklab, var(--app) 60%, transparent); }
+</style>
+</head>
+<body style="--app: #c4a7ff; --on-app: #1d1233">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="head_heart_outline"></i></div>
+	<div><h1>Mind · widgets</h1><div class="sub">Check-in – one layout per size, never any content</div></div>
+	<a class="back" href="mind.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Check-in -->
+<div class="board">
+	<div class="board-head"><h3>Check-in</h3><span class="sizes">1×1 · 2×1 · 2×2 · 1×2 · 4×1 · 4×2</span><span class="note">Only ways in, never a mood, entry or streak. Wording follows the time of day.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="flower_tulip_outline" style="font-size:34px"></i></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 calm pill" style="padding:0 20px 0 12px"><div class="blob" style="width:54px;height:54px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:26px;flex:none"><i class="i" data-i="flower_tulip_outline"></i></div><div class="wt" style="font-size:16px">Check in</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 calm" style="padding:16px">
+				<div class="blob" style="width:70px;height:70px;background:color-mix(in oklab,var(--app) 85%,#fff);color:var(--on-app);display:grid;place-items:center;font-size:32px"><i class="i" data-i="flower_tulip_outline"></i></div>
+				<div class="wt push" style="font-size:18px;letter-spacing:-.4px">Good evening</div>
+				<div class="btn sm mt8" style="height:36px;width:100%">Check in</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">1×2</span>
+			<div class="wg x12 calm" style="padding:10px;align-items:center;border-radius:40px">
+				<div class="blob2" style="width:52px;height:52px;background:var(--m5);color:#2a2008;display:grid;place-items:center;font-size:24px"><i class="i" data-i="hand_heart_outline"></i></div>
+				<div class="push blob" style="width:56px;height:56px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:26px"><i class="i" data-i="plus"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card" style="padding:8px 14px;justify-content:space-between">
+				<div class="entry" style="color:var(--app)"><b style="background:var(--app);color:var(--on-app)"><i class="i" data-i="flower_tulip_outline"></i></b></div>
+				<div class="entry" style="color:var(--m2)"><b><i class="i" data-i="microphone_outline"></i></b></div>
+				<div class="entry" style="color:var(--m5)"><b><i class="i" data-i="hand_heart_outline"></i></b></div>
+				<div class="entry" style="color:var(--m4)"><b><i class="i" data-i="book_open_page_variant_outline"></i></b></div>
+				<div class="entry" style="color:var(--m1)"><b><i class="i" data-i="head_lightbulb_outline"></i></b></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 calm" style="padding:18px 20px">
+				<div class="row" style="align-items:flex-start">
+					<div class="grow"><div class="wl">Mind</div><div class="wt mt4" style="font-size:22px;letter-spacing:-.6px">How's your evening?</div></div>
+					<div class="blob" style="width:56px;height:56px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:28px"><i class="i" data-i="flower_tulip_outline"></i></div>
+				</div>
+				<div class="row push" style="gap:8px">
+					<div class="btn sm" style="height:38px;flex:1.4">Check in</div>
+					<div class="ib sm" style="width:38px;height:38px;background:rgba(255,255,255,.14);color:inherit"><i class="i" data-i="microphone_outline"></i></div>
+					<div class="ib sm" style="width:38px;height:38px;background:rgba(255,255,255,.14);color:inherit"><i class="i" data-i="hand_heart_outline"></i></div>
+					<div class="ib sm" style="width:38px;height:38px;background:rgba(255,255,255,.14);color:inherit"><i class="i" data-i="book_open_page_variant_outline"></i></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- New: Breathe -->
+<div class="board" style="--app:#8fb3d9;--on-app:#0c1a2a">
+	<div class="board-head"><h3>Breathe <span class="pill app" style="margin-left:6px;vertical-align:2px">new</span></h3><span class="sizes">1×1 · 2×2</span><span class="note">A minute of paced breathing; no data, so safe on the home screen.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 round card"><div class="breathe" style="width:60px;height:60px"><i class="r" style="inset:0"></i><i class="r" style="inset:9px;opacity:.7"></i><i class="i" data-i="weather_windy" style="font-size:22px;color:var(--app)"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="padding:14px;align-items:center">
+				<div class="breathe push" style="width:104px;height:104px;margin-top:4px"><i class="r" style="inset:0"></i><i class="r" style="inset:14px;opacity:.7"></i><i class="r" style="inset:28px;background:color-mix(in oklab,var(--app) 40%,transparent);border:0"></i><span class="wt" style="position:relative;font-size:13px">Breathe</span></div>
+				<div class="ws push">1 min · 4-7-8</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3b2c5c,#120d1e 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x42 calm" style="padding:16px 18px">
+				<div class="row" style="align-items:flex-start"><div class="grow"><div class="wl">Mind</div><div class="wt mt4" style="font-size:20px;letter-spacing:-.5px">How's your evening?</div></div><div class="blob" style="width:50px;height:50px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:26px"><i class="i" data-i="flower_tulip_outline"></i></div></div>
+				<div class="row push" style="gap:8px"><div class="btn sm" style="height:36px;flex:1">Check in</div><div class="ib sm" style="width:36px;height:36px;background:rgba(255,255,255,.14);color:inherit"><i class="i" data-i="microphone_outline"></i></div><div class="ib sm" style="width:36px;height:36px;background:rgba(255,255,255,.14);color:inherit"><i class="i" data-i="hand_heart_outline"></i></div></div>
+			</div>
+			<div class="wg x22 ink" style="padding:12px;align-items:center;--app:#8fb3d9"><div class="breathe push" style="width:92px;height:92px"><i class="r" style="inset:0"></i><i class="r" style="inset:13px;opacity:.7"></i><i class="r" style="inset:26px;background:color-mix(in oklab,var(--app) 40%,transparent);border:0"></i><span class="wt" style="position:relative;font-size:12px">Breathe</span></div><div class="push"></div></div>
+			<div class="appicon"><b><i class="i" data-i="heart_pulse"></i></b>Health</div>
+			<div class="appicon"><b><i class="i" data-i="music"></i></b>Music</div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="flower_tulip_outline" style="font-size:30px"></i></div>
+			<div class="appicon"><b><i class="i" data-i="calendar_month"></i></b>Calendar</div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="shield_lock_outline"></i>Privacy</h4><ul>
+			<li><span class="tag p1">now</span>Every size shows only ways in: no mood colour, no last entry, no streak – the home screen must stay readable by anyone.</li>
+			<li><span class="tag p1">now</span>Each entry button opens the app straight at that flow (check-in, voice note, gratitude, journal, thought record), behind the app lock.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span>Today's RemoteViews widget becomes Glance with SizeMode.Responsive; the soft blob shapes are background drawables.</li>
+			<li><span class="tag p2">next</span>Greeting by time of day only (morning / afternoon / evening), never by data.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="plus_box_multiple_outline"></i>New</h4><ul>
+			<li><span class="tag p2">next</span><b>Breathe</b> (drawn above): one-minute paced breathing, offered after a low check-in inside the app too.</li>
+			<li><span class="tag p3">later</span>A "discreet" option: just the flower, no word "Mind" anywhere.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

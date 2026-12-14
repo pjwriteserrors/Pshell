@@ -189,3 +189,25 @@ class StreamsTest {
 		assertEquals("Today 17:00", Format.day(Instant.parse("2026-12-08T16:00:00Z").epochSecond.toDouble(), now, zone, withTime = true))
 	}
 }
+
+class PauseMenuTest {
+	private fun episode(id: String, n: Int) = dev.pshell.streams.data.Episode(id, n, n, id, 600.0, 0.0, "", false, false)
+
+	@Test
+	fun `previous and next follow the series order, watched or not`() {
+		val series = dev.pshell.streams.data.Series.of("s", null, listOf(episode("c", 3), episode("a", 1), episode("b", 2)))
+		assertEquals("a", dev.pshell.streams.data.Playback.neighbour(series, "b", -1)?.id)
+		assertEquals("c", dev.pshell.streams.data.Playback.neighbour(series, "b", 1)?.id)
+		assertEquals(null, dev.pshell.streams.data.Playback.neighbour(series, "c", 1))
+		assertEquals(null, dev.pshell.streams.data.Playback.neighbour(series, "x", 1))
+	}
+
+	@Test
+	fun `speed and sleep go round`() {
+		assertEquals(1.25f, dev.pshell.streams.data.Playback.nextSpeed(1f))
+		assertEquals(1f, dev.pshell.streams.data.Playback.nextSpeed(0.75f))
+		assertEquals(15, dev.pshell.streams.data.Playback.nextSleep(0))
+		assertEquals(dev.pshell.streams.data.Playback.END, dev.pshell.streams.data.Playback.nextSleep(60))
+		assertEquals(0, dev.pshell.streams.data.Playback.nextSleep(dev.pshell.streams.data.Playback.END))
+	}
+}

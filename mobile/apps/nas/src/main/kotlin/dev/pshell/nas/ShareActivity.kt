@@ -44,7 +44,7 @@ class ShareActivity : ComponentActivity() {
 		}
 		setContent {
 			val palette by app.palette.collectAsState()
-			PshellTheme(palette) {
+			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Nas) {
 				ShareSheet(app, uris) { saved ->
 					if (saved) Toast.makeText(this, getString(R.string.saving), Toast.LENGTH_SHORT).show()
 					finish()

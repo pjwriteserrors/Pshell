@@ -193,6 +193,6 @@ private fun LevelRow(icon: String, name: String, value: Double, onChange: (Float
 	Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 		Glyph(icon, 20f, Theme.colors.muted)
 		Text(name, Modifier.weight(0.35f), color = Theme.colors.fg, style = Theme.text(13.5f), maxLines = 1)
-		Column(Modifier.weight(0.65f)) { Level(value.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth(), onChange) }
+		Column(Modifier.weight(0.65f)) { Level(value.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth(), onChange = onChange) }
 	}
 }

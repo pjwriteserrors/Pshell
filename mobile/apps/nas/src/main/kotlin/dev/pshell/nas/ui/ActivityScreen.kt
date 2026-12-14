@@ -70,7 +70,7 @@ fun ActivityScreen(app: App, shell: Shell, nav: Nav) {
 	}
 
 	Body(onRefresh = { repo.refreshActivity() }) {
-		Head("Activity")
+		TabHead("Activity")
 		Text("Uploads", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12f, 600))
 		Card(tight = true) {
 			for (job in jobs.sortedByDescending { it.created }) {
