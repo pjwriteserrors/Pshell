@@ -20,6 +20,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -43,7 +44,7 @@ import java.time.LocalTime
  * in, never a mood, an entry or a streak; everything opens behind the lock.
  */
 class CheckInGlance : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -56,42 +57,51 @@ class CheckInGlance : GlanceAppWidget() {
 				in 12..17 -> "Good afternoon"
 				else -> "Good evening"
 			}
+			val palette = colors.palette
+			val pill = @Composable { modifier: GlanceModifier -> Pill(colors, checkIn, modifier) }
 			when (val size = WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = checkIn, padding = 0.dp) {
+				WSize.S11 -> Panel(colors.accent, checkIn, shape = WShape.Cookie, padding = 0.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("emoticon_outline", 30.dp, colors.onAccent) }
 				}
-				WSize.S21 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = checkIn, padding = 0.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("emoticon_outline", 24.dp, colors.onAccent)
-						Spacer(GlanceModifier.width(10.dp))
-						WText("Check in", colors.onAccent, 16f, bold = true)
+				WSize.S21 -> ActionTile("emoticon_outline", "Check in", colors.accent, colors.onAccent, checkIn)
+				WSize.S31 -> Panel(palette.surface, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Row(GlanceModifier.defaultWeight().fillMaxHeight().clickable(checkIn), verticalAlignment = Alignment.CenterVertically) {
+							CookieButton("emoticon_outline", colors.accent, colors.onAccent, 46.dp)
+							Spacer(GlanceModifier.width(10.dp))
+							Column {
+								WText("Check in", colors.fg, 15f, bold = true)
+								WText(greeting.substringAfter(" ").replaceFirstChar(Char::uppercase), colors.muted, 12f)
+							}
+						}
+						if (size == WSize.S31) RoundButton(WRITES[0].first, palette.surface2, colors.fg, 40.dp, actionStartActivity(open(context, WRITES[0].second)))
 					}
 				}
-				WSize.S41 -> WSurface(colors, WLook.Ink, padding = 10.dp) {
+				WSize.S41 -> Panel(palette.surface, padding = 12.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Spacer(GlanceModifier.width(6.dp))
+						WText(greeting, colors.fg, 15f, bold = true, modifier = GlanceModifier.defaultWeight())
+						RoundButton(WRITES[0].first, palette.surface2, colors.fg, 42.dp, actionStartActivity(open(context, WRITES[0].second)))
 						Spacer(GlanceModifier.width(8.dp))
-						WText(greeting, colors.content(WLook.Ink), 15f, bold = true, modifier = GlanceModifier.defaultWeight())
-						for ((icon, write) in WRITES.take(2)) {
-							Round(colors, icon, actionStartActivity(open(context, write)), WLook.Ink)
-							Spacer(GlanceModifier.width(8.dp))
-						}
-						Pill(colors, checkIn)
+						pill(GlanceModifier)
 					}
 				}
 				else -> {
-					val look = if (size == WSize.S22) WLook.Tone else WLook.Ink
-					WSurface(colors, look) {
-						WText(greeting, colors.content(look), if (size.wide) 22f else 18f, bold = true)
-						Spacer(GlanceModifier.defaultWeight())
-						if (size.wide) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							for ((icon, write) in WRITES) {
-								Round(colors, icon, actionStartActivity(open(context, write)), look)
-								Spacer(GlanceModifier.width(8.dp))
+					val ink = size != WSize.S22
+					val fill = if (ink) colors.fill(WLook.Ink) else palette.surface
+					val fg = if (ink) colors.content(WLook.Ink) else colors.fg
+					val ways = when (size) { WSize.S22 -> 2; WSize.S32 -> 3; else -> 4 }
+					Panel(fill) {
+						if (size == WSize.S22) WText(greeting, fg, 13f, bold = true)
+						else Head(greeting, fg, "weather_night".takeIf { LocalTime.now().hour !in 6..18 } ?: "white_balance_sunny", colors.accent)
+						Fill()
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							for ((icon, write) in WRITES.take(ways)) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+								RoundButton(icon, fg.copy(alpha = 0.12f), fg, if (size.wide) 50.dp else 44.dp, actionStartActivity(open(context, write)))
 							}
-							Spacer(GlanceModifier.defaultWeight())
 						}
-						Spacer(GlanceModifier.height(10.dp))
-						Pill(colors, checkIn, GlanceModifier.fillMaxWidth())
+						Fill()
+						Pill(colors, checkIn, GlanceModifier.fillMaxWidth(), icon = size != WSize.S22)
 					}
 				}
 			}
@@ -99,21 +109,15 @@ class CheckInGlance : GlanceAppWidget() {
 	}
 
 	@Composable
-	private fun Round(colors: WColors, icon: String, action: Action, look: WLook) {
-		Box(
-			GlanceModifier.size(44.dp).background(colors.provider(colors.content(look).copy(alpha = 0.12f))).cornerRadius(22.dp).clickable(action),
-			contentAlignment = Alignment.Center,
-		) { WGlyph(icon, 20.dp, colors.content(look)) }
-	}
-
-	@Composable
-	private fun Pill(colors: WColors, action: Action, modifier: GlanceModifier = GlanceModifier) {
+	private fun Pill(colors: WColors, action: Action, modifier: GlanceModifier = GlanceModifier, icon: Boolean = true) {
 		Row(
-			modifier.height(44.dp).background(colors.provider(colors.accent)).cornerRadius(22.dp).padding(horizontal = 16.dp).clickable(action),
+			modifier.height(46.dp).background(colors.provider(colors.accent)).cornerRadius(23.dp).padding(horizontal = if (icon) 16.dp else 10.dp).clickable(action),
 			verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally,
 		) {
-			WGlyph("emoticon_outline", 20.dp, colors.onAccent)
-			Spacer(GlanceModifier.width(8.dp))
+			if (icon) {
+				WGlyph("emoticon_outline", 20.dp, colors.onAccent)
+				Spacer(GlanceModifier.width(8.dp))
+			}
 			WText("Check in", colors.onAccent, 14.5f, bold = true)
 		}
 	}

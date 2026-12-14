@@ -6,6 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.glance.layout.ContentScale
+import androidx.glance.action.Action
+import androidx.glance.LocalSize
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -100,22 +105,73 @@ private fun open(context: Context, what: String) = actionStartActivity(Widgets.o
 @Composable
 private fun Gap(dp: Int) = Spacer(GlanceModifier.size(dp.dp))
 
-/** a value and its small line, side by side with a colour swatch (`.metric`) */
+/** the room inside a widget drawn with [pad] all round */
 @Composable
-private fun MetricRow(color: Color, value: String, line: String, fg: Color, muted: Color, size: Float = 22f) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Image(ImageProvider(Pics.bar(LocalContext.current, 1f, 6.dp, 24.dp, color, color)), null, GlanceModifier.size(6.dp, 24.dp))
-		Gap(8)
+private fun room(pad: Dp): DpSize = LocalSize.current.let { DpSize((it.width - pad * 2).coerceAtLeast(8.dp), (it.height - pad * 2).coerceAtLeast(8.dp)) }
+
+/** 7240 → "7.2k" for the narrow sizes */
+private fun compact(n: Int): String = when {
+	n >= 10_000 -> "${n / 1000}k"
+	n >= 1_000 -> "%.1fk".format(java.util.Locale.ROOT, n / 1000.0)
+	else -> n.toString()
+}
+
+/** a big number that never gets cut: as large as fits [width] */
+@Composable
+private fun Big(text: String, size: Float, width: Dp, color: Color) {
+	WNumber(text, Pics.fit(LocalContext.current, text, size, width), color)
+}
+
+/** a value with its line and a colour bar before it (`.met`) */
+@Composable
+private fun Met(color: Color, value: String, line: String?, fg: Color, muted: Color, size: Float = 20f, modifier: GlanceModifier = GlanceModifier) {
+	Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+		Image(ImageProvider(Pics.bar(LocalContext.current, 1f, 5.dp, if (line != null) 26.dp else 20.dp, color, color)), null, GlanceModifier.size(5.dp, if (line != null) 26.dp else 20.dp))
+		Gap(9)
 		Column {
 			WNumber(value, size, fg)
-			WText(line, muted, 11.5f)
+			if (line != null) WText(line, muted, 11f)
 		}
 	}
 }
 
-/** Today: rings for steps, sleep and heart (PAI); the larger sizes add heart rate, stress, water and headache. */
+/** a round button with an icon */
+@Composable
+private fun RoundBtn(icon: String, size: Dp, fill: Color, fg: Color, action: Action?) {
+	Box(GlanceModifier.size(size).then(if (action != null) GlanceModifier.clickable(action) else GlanceModifier), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(LocalContext.current, WShape.Round, size, fill)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.5f, fg)
+	}
+}
+
+/** the full-width pill button of the tall sizes ("+ Glass", "Log", "Start") */
+@Composable
+private fun PillBtn(text: String, icon: String, width: Dp, fill: Color, fg: Color, action: Action?) {
+	val context = LocalContext.current
+	Box(GlanceModifier.fillMaxWidth().height(36.dp).then(if (action != null) GlanceModifier.clickable(action) else GlanceModifier), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.surface(context, DpSize(width, 36.dp), fill, WShape.Pill, null, false, fill)), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			WGlyph(icon, 18.dp, fg)
+			Gap(5)
+			WText(text, fg, 13.5f, bold = true)
+		}
+	}
+}
+
+/** the rings: steps, sleep, water from the outside in */
+private class Rings(val parts: List<Pair<Float, Color>>)
+
+@Composable
+private fun RingsPic(rings: Rings, size: Dp, stroke: Dp, track: Color, take: Int = 3, center: (@Composable () -> Unit)? = null) {
+	Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.ring(LocalContext.current, rings.parts.take(take), size, stroke, track, (stroke.value * 0.28f).coerceAtLeast(2f).dp)), "Today", GlanceModifier.size(size))
+		center?.invoke()
+	}
+}
+
+/** Today: steps, sleep and water as nested rings, the numbers in the metric colours. */
 class TodayWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -127,79 +183,102 @@ class TodayWidget : GlanceAppWidget() {
 			val day = app.repo.day(today)
 			val night = app.repo.night(today)
 			val steps = day?.steps ?: 0
-			val pai = day?.pai ?: 0
+			val water = app.repo.waterToday()
+			val goal = app.repo.goal().coerceAtLeast(1)
 			val stepsC = metric(app, "steps")
 			val sleepC = metric(app, "sleep")
-			val heartC = metric(app, "heart")
-			val rings = listOf(steps / STEPS_GOAL.toFloat() to stepsC, (night?.total ?: 0) / 480f to sleepC, pai / 100f to heartC)
-			val sleep = night?.let { Format.hm(it.total) } ?: "–"
+			val waterC = metric(app, "water")
+			val rings = Rings(listOf(steps / STEPS_GOAL.toFloat() to stepsC, (night?.total ?: 0) / 480f to sleepC, water / goal.toFloat() to waterC))
+			val sleep = night?.let { Format.hm(it.total).replace(" h ", "h ") } ?: "–"
+			val glasses = "${water / 250}/${goal / 250}"
 			val size = WSize.current
-			val look = if (size == WSize.S11) WLook.Card else WLook.Glass
-			WSurface(c, look, if (size == WSize.S11) WShape.Round else WShape.Rounded, onClick = open(context, MainActivity.OPEN_TODAY), padding = if (size == WSize.S11) 8.dp else 14.dp) {
+			val look = WLook.Card
+			val pad = when (size) { WSize.S11 -> 4.dp; WSize.S21, WSize.S31, WSize.S41 -> 8.dp; else -> 12.dp }
+			WSurface(c, look, onClick = open(context, MainActivity.OPEN_TODAY), padding = pad) {
 				val fg = c.content(look)
 				val muted = c.secondary(look)
+				val inner = room(pad)
 				when (size) {
-					WSize.S11 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-						Image(ImageProvider(Pics.ring(context, rings, 56.dp, 6.dp, c.track, 2.dp)), "Today", GlanceModifier.size(56.dp))
+					WSize.S11, WSize.S12 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+						RingsPic(rings, minOf(inner.width, inner.height), 5.dp, c.track)
 					}
 					WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Image(ImageProvider(Pics.ring(context, rings.take(2), 48.dp, 6.dp, c.track, 2.dp)), null, GlanceModifier.size(48.dp))
-						Gap(10)
-						Column {
-							WNumber(Format.count(steps), 20f, fg)
-							WText("steps · $sleep", muted, 11.5f)
+						RingsPic(rings, 52.dp, 6.dp, c.track, take = 2)
+						Gap(9)
+						Column(GlanceModifier.defaultWeight()) {
+							Big(compact(steps), 20f, inner.width - 62.dp, fg)
+							WText("steps", muted, 11.5f)
 						}
+					}
+					WSize.S31 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RingsPic(rings, 56.dp, 5.dp, c.track)
+						Gap(11)
+						Column(GlanceModifier.defaultWeight()) {
+							Met(stepsC, compact(steps), null, fg, muted, 17f)
+							Gap(4)
+							Met(sleepC, sleep, null, fg, muted, 17f)
+						}
+					}
+					WSize.S41 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RingsPic(rings, 58.dp, 5.dp, c.track)
+						Gap(14)
+						Met(stepsC, compact(steps), "steps", fg, muted, 18f, GlanceModifier.defaultWeight())
+						Met(sleepC, sleep, "sleep", fg, muted, 18f, GlanceModifier.defaultWeight())
+						Met(waterC, glasses, "water", fg, muted, 18f)
 					}
 					WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
 						WLabel("Today", muted, "heart_pulse")
 						Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.ring(context, rings, 92.dp, 9.dp, c.track, 3.dp)), null, GlanceModifier.size(92.dp))
+							RingsPic(rings, minOf(inner.width, inner.height - 46.dp).coerceAtLeast(40.dp), 8.dp, c.track)
 						}
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							WNumber(Format.count(steps), 17f, fg)
+							WText(compact(steps), stepsC, 14f, bold = true)
 							Spacer(GlanceModifier.defaultWeight())
-							WText(sleep, sleepC, 12f, bold = true)
+							WText(sleep, sleepC, 14f, bold = true)
 						}
 					}
-					WSize.S41, WSize.S31 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Image(ImageProvider(Pics.ring(context, rings, 52.dp, 6.dp, c.track, 2.dp)), null, GlanceModifier.size(52.dp))
-						Gap(14)
-						MetricRow(stepsC, Format.count(steps), "steps", fg, muted, 18f)
-						Spacer(GlanceModifier.defaultWeight())
-						MetricRow(sleepC, sleep, "sleep", fg, muted, 18f)
-						Spacer(GlanceModifier.defaultWeight())
-						MetricRow(heartC, if (pai > 0) "$pai" else "–", "PAI", fg, muted, 18f)
+					WSize.S32 -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel("Today", muted, "heart_pulse")
+						Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+							RingsPic(rings, minOf(inner.width, inner.height - 56.dp).coerceAtLeast(40.dp), 9.dp, c.track)
+						}
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+							Small(compact(steps), "steps", stepsC, muted, GlanceModifier.defaultWeight())
+							Small(sleep, "sleep", sleepC, muted, GlanceModifier.defaultWeight())
+							Small(glasses, "water", waterC, muted)
+						}
+					}
+					WSize.S42 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RingsPic(rings, inner.height.coerceAtMost(150.dp), 12.dp, c.track) { WGlyph("heart_pulse", 22.dp, c.accent) }
+						Gap(18)
+						Column(GlanceModifier.defaultWeight()) {
+							Met(stepsC, Format.count(steps), "steps · ${steps * 100 / STEPS_GOAL} %", fg, muted)
+							Gap(10)
+							Met(sleepC, sleep, night?.let { if (it.score > 0) "sleep · ${it.score}" else "sleep" } ?: "sleep", fg, muted)
+							Gap(10)
+							Met(waterC, Format.litres(water), "water · ${water / 250} of ${goal / 250}", fg, muted)
+						}
 					}
 					else -> Column(GlanceModifier.fillMaxSize()) {
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							Image(ImageProvider(Pics.ring(context, rings, 110.dp, 11.dp, c.track, 3.dp)), null, GlanceModifier.size(110.dp))
-							Gap(16)
+							WLabel("Today", muted, "heart_pulse")
+							Spacer(GlanceModifier.defaultWeight())
+							WText(LocalDate.now().let { "${it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)} ${it.dayOfMonth}" }, muted, 11.5f)
+						}
+						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							RingsPic(rings, (inner.height - 70.dp).coerceIn(60.dp, 140.dp), 11.dp, c.track)
+							Gap(18)
 							Column(GlanceModifier.defaultWeight()) {
-								MetricRow(stepsC, Format.count(steps), "steps", fg, muted, 20f)
-								Gap(8)
-								MetricRow(sleepC, sleep, night?.let { if (it.score > 0) "sleep · ${it.score}" else "sleep" } ?: "sleep", fg, muted, 20f)
-								Gap(8)
-								MetricRow(heartC, if (pai > 0) "PAI $pai" else "–", "7 days", fg, muted, 20f)
+								Met(stepsC, Format.count(steps), "steps", fg, muted)
+								Gap(9)
+								Met(sleepC, sleep, "sleep", fg, muted)
+								Gap(9)
+								Met(waterC, glasses, "water", fg, muted)
 							}
 						}
-						if (size == WSize.S44 || size == WSize.S43) {
-							Gap(14)
-							val heart = day?.let { if (it.last > 0) it.last else it.resting } ?: 0
-							Row(GlanceModifier.fillMaxWidth()) {
-								Fact(context, "heart_pulse", "Heart", if (heart > 0) "$heart" else "–", heartC, fg, GlanceModifier.defaultWeight())
-								Gap(8)
-								Fact(context, "weather_lightning", "Stress", day?.stressNow?.takeIf { it > 0 }?.toString() ?: "–", metric(app, "stress"), fg, GlanceModifier.defaultWeight())
-							}
-							Gap(8)
-							val water = app.repo.waterToday()
-							val goal = app.repo.goal()
-							Row(GlanceModifier.fillMaxWidth()) {
-								Fact(context, "cup_water", "Water", Format.litres(water), metric(app, "water"), fg, GlanceModifier.defaultWeight(), water / goal.toFloat())
-								Gap(8)
-								val clear = daysClear(app.repo.headaches(), LocalDate.now())
-								Fact(context, "head_flash_outline", "Days clear", clear?.toString() ?: "–", c.pink, fg, GlanceModifier.defaultWeight())
-							}
-						}
+						Image(ImageProvider(Pics.bar(context, steps / STEPS_GOAL.toFloat(), inner.width, 8.dp, stepsC, c.track)), null, GlanceModifier.fillMaxWidth().height(8.dp))
+						Gap(4)
+						WText("${Format.count(steps)} of ${Format.count(STEPS_GOAL)} steps", muted, 11f)
 					}
 				}
 			}
@@ -207,20 +286,12 @@ class TodayWidget : GlanceAppWidget() {
 	}
 }
 
-/** a small inner card of the 4×4 */
+/** a small number with its word under it (the bottom band of 3×2) */
 @Composable
-private fun Fact(context: Context, icon: String, label: String, value: String, color: Color, fg: Color, modifier: GlanceModifier, fill: Float? = null) {
-	Column(
-		modifier.height(66.dp).background(ColorProvider(color.copy(alpha = 0.14f))).cornerRadius(18.dp).padding(horizontal = 10.dp, vertical = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			WGlyph(icon, 14.dp, color)
-			Gap(5)
-			WText(label, color, 11.5f, bold = true)
-		}
-		WNumber(value, 19f, fg)
-		if (fill != null) Image(ImageProvider(Pics.bar(context, fill, 100.dp, 5.dp, color, color.copy(alpha = 0.25f))), null, GlanceModifier.size(100.dp, 5.dp))
+private fun Small(value: String, line: String, color: Color, muted: Color, modifier: GlanceModifier = GlanceModifier) {
+	Column(modifier) {
+		WNumber(value, 15f, color)
+		WText(line, muted, 10.5f)
 	}
 }
 
@@ -236,9 +307,9 @@ class AddGlass : ActionCallback {
 	}
 }
 
-/** Water: a glass that fills; the larger sizes count the glasses and keep "+ Glass" one tap away. */
+/** Water: a glass that fills; "+" adds a glass without opening the app. */
 class WaterWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -250,63 +321,81 @@ class WaterWidget : GlanceAppWidget() {
 			val goal = app.repo.goal().coerceAtLeast(1)
 			val fill = water / goal.toFloat()
 			val blue = metric(app, "water")
+			val onBlue = Color(0xFF04202B)
 			val size = WSize.current
 			val add = actionRunCallback<AddGlass>(actionParametersOf())
-			val look = WLook.Glass
-			WSurface(c, look, if (size == WSize.S11) WShape.Round else WShape.Rounded, onClick = open(context, MainActivity.OPEN_WATER), padding = if (size == WSize.S11) 6.dp else 14.dp) {
+			val look = WLook.Card
+			val litres = Format.litres(water).removeSuffix(" L")
+			val glasses = "${water / 250} of ${goal / 250} glasses"
+			val pad = when (size) { WSize.S11 -> 4.dp; WSize.S21, WSize.S31, WSize.S41 -> 8.dp; else -> 12.dp }
+			WSurface(c, look, onClick = open(context, MainActivity.OPEN_WATER), padding = pad) {
 				val fg = c.content(look)
 				val muted = c.secondary(look)
+				val inner = room(pad)
 				when (size) {
-					WSize.S11 -> Box(GlanceModifier.fillMaxSize().clickable(add), contentAlignment = Alignment.Center) {
-						Image(ImageProvider(Pics.ring(context, listOf(fill to blue), 58.dp, 6.dp, c.track)), null, GlanceModifier.size(58.dp))
-						WGlyph("plus", 24.dp, blue)
+					WSize.S11, WSize.S12 -> Box(GlanceModifier.fillMaxSize().clickable(add), contentAlignment = Alignment.Center) {
+						val r = minOf(inner.width, inner.height)
+						Image(ImageProvider(Pics.ring(context, listOf(fill to blue), r, 5.dp, c.track)), null, GlanceModifier.size(r))
+						WGlyph("plus", 20.dp, blue)
 					}
-					WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Glass(context, fill, blue, c.track, 34.dp, 48.dp)
+					WSize.S21 -> Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+						Column(GlanceModifier.defaultWeight()) {
+							Big("$litres l", 20f, inner.width - 54.dp, fg)
+							WText("of ${Format.litres(goal).lowercase()}", muted, 11.5f)
+						}
+						RoundBtn("plus", 42.dp, blue, onBlue, add)
+					}
+					WSize.S31 -> Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+						Glass(context, fill, blue, blue.copy(alpha = 0.18f), 30.dp, 44.dp)
 						Gap(10)
 						Column(GlanceModifier.defaultWeight()) {
-							WNumber(Format.litres(water), 19f, fg)
-							WText("of ${Format.litres(goal)}", muted, 11.5f)
+							Big("$litres l", 20f, inner.width - 100.dp, fg)
+							WText(glasses, muted, 11f)
 						}
-						PlusButton(context, blue, add)
+						RoundBtn("plus", 42.dp, blue, onBlue, add)
+					}
+					WSize.S41 -> Row(GlanceModifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+						Column {
+							WNumber("$litres l", 20f, fg)
+							WText("of ${Format.litres(goal).lowercase()}", muted, 11.5f)
+						}
+						Row(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) { Cups(water, goal, blue, muted, 20.dp) }
+						RoundBtn("plus", 44.dp, blue, onBlue, add)
 					}
 					WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
 						WLabel("Water", blue, "cup_water")
-						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-							Glass(context, fill, blue, c.track, 48.dp, 70.dp)
-							Gap(12)
+						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+							Glass(context, fill, blue, blue.copy(alpha = 0.18f), 34.dp, 52.dp)
+							Gap(10)
 							Column {
-								WNumber(Format.litres(water), 22f, fg)
-								WText("of ${Format.litres(goal)}", muted, 11.5f)
+								Big(litres, 22f, inner.width - 48.dp, fg)
+								WText("of ${Format.litres(goal).lowercase()}", muted, 11f)
 							}
 						}
-						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							Spacer(GlanceModifier.defaultWeight())
-							PlusButton(context, blue, add)
-						}
+						PillBtn("Glass", "plus", inner.width, blue, onBlue, add)
 					}
-					else -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Column(GlanceModifier.defaultWeight()) {
-							WLabel("Water", blue, "cup_water")
-							Gap(4)
-							Row(verticalAlignment = Alignment.Bottom) {
-								WNumber(Format.litres(water), if (size == WSize.S42) 30f else 20f, fg)
-								Gap(4)
-								WText("/ ${Format.litres(goal)}", muted, 12f)
-							}
-							if (size == WSize.S42) {
-								Gap(10)
-								// one cup per glass of 250 ml
-								val cups = (goal / 250).coerceIn(4, 12)
-								val full = (water / 250).coerceAtMost(cups)
-								Row {
-									for (i in 0 until cups) {
-										WGlyph(if (i < full) "cup_water" else "cup_outline", 20.dp, if (i < full) blue else muted)
-									}
-								}
+					WSize.S32 -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel("Water", blue, "cup_water")
+						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							Glass(context, fill, blue, blue.copy(alpha = 0.18f), 42.dp, 62.dp)
+							Gap(16)
+							Column(GlanceModifier.defaultWeight()) {
+								Big("$litres l", 30f, inner.width - 60.dp, fg)
+								WText(glasses, muted, 11.5f)
 							}
 						}
-						PlusButton(context, blue, add, if (size == WSize.S42) 54.dp else 44.dp)
+						PillBtn("Glass", "plus", inner.width, blue, onBlue, add)
+					}
+					else -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel("Water", blue, "cup_water")
+						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							Column(GlanceModifier.defaultWeight()) {
+								WNumber("$litres l", 40f, fg)
+								WText("of ${Format.litres(goal).lowercase()} · $glasses", muted, 11.5f)
+							}
+							RoundBtn("plus", 56.dp, blue, onBlue, add)
+						}
+						Cups(water, goal, blue, muted, 22.dp)
 					}
 				}
 			}
@@ -314,9 +403,22 @@ class WaterWidget : GlanceAppWidget() {
 	}
 }
 
+/** one cup per glass of 250 ml */
+@Composable
+private fun Cups(water: Int, goal: Int, blue: Color, muted: Color, size: Dp) {
+	val cups = (goal / 250).coerceIn(4, 10)
+	val full = (water / 250).coerceAtMost(cups)
+	Row {
+		for (i in 0 until cups) {
+			WGlyph(if (i < full) "cup_water" else "cup_outline", size, if (i < full) blue else muted.copy(alpha = 0.35f))
+			if (i < cups - 1) Spacer(GlanceModifier.width(3.dp))
+		}
+	}
+}
+
 /** the glass: filled to [fill] from the bottom */
 @Composable
-private fun Glass(context: Context, fill: Float, color: Color, track: Color, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
+private fun Glass(context: Context, fill: Float, color: Color, track: Color, width: Dp, height: Dp) {
 	Image(ImageProvider(glass(context, fill, color, track, width, height)), null, GlanceModifier.size(width, height))
 }
 
@@ -344,14 +446,6 @@ private fun glass(context: Context, fill: Float, color: Color, track: Color, wid
 
 private fun Color.toArgbInt(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
 
-@Composable
-private fun PlusButton(context: Context, color: Color, action: androidx.glance.action.Action, size: androidx.compose.ui.unit.Dp = 40.dp) {
-	Box(GlanceModifier.size(size).clickable(action), contentAlignment = Alignment.Center) {
-		Image(ImageProvider(Pics.shape(context, WShape.Round, size, color)), "Glass", GlanceModifier.size(size))
-		WGlyph("plus", size * 0.5f, Color(0xFF06202B))
-	}
-}
-
 /** One tap: a headache now, with the moment's numbers; the app fills in the rest later. */
 class LogHeadache : ActionCallback {
 	override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -362,9 +456,9 @@ class LogHeadache : ActionCallback {
 	}
 }
 
-/** Headache: days clear, one tap logs one; larger sizes show the last 14 days and the pressure. */
+/** Headache: days clear as the hero; one tap logs one; larger sizes show the last days and the pressure. */
 class HeadacheWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -372,56 +466,85 @@ class HeadacheWidget : GlanceAppWidget() {
 			app.palette.collectAsState().value
 			app.repo.version.collectAsState().value
 			val c = colors(app)
-			val pink = c.pink
+			val red = metric(app, "heart")
+			val onRed = Color(0xFF2A0A10)
 			val log = actionRunCallback<LogHeadache>(actionParametersOf())
 			val headaches = app.repo.headaches()
 			val today = LocalDate.now()
-			val clear = daysClear(headaches, today)
+			val clear = daysClear(headaches, today)?.toString() ?: "–"
 			val days = headaches.map { it.date }.toSet()
 			val change = app.repo.live.value.values.maxByOrNull { it.at }?.change3h
+			val pressure = change?.takeIf { it <= -3 }?.let { "${Format.signed(it)} hPa" }
+			// the last 3 h: "steady" when it barely moved (no "−0")
+			val trend = change?.let { if (kotlin.math.abs(it) < 0.5) "Pressure steady" else "${Format.signed(it)} hPa / 3 h" }
 			val size = WSize.current
-			when (size) {
-				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Cookie, onClick = log, padding = 6.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("head_flash_outline", 30.dp, c.onAccent) }
+			if (size == WSize.S11 || size == WSize.S12) {
+				WSurface(c, WLook.Solid, WShape.Cookie, onClick = log, padding = 4.dp) {
+					Box(GlanceModifier.fillMaxSize().background(ColorProvider(Color.Transparent)), contentAlignment = Alignment.Center) { WGlyph("head_flash_outline", 26.dp, c.onAccent) }
 				}
-				else -> WSurface(c, WLook.Glass, if (size == WSize.S21) WShape.Pill else WShape.Rounded, onClick = open(context, MainActivity.OPEN_HEADACHE)) {
-					val fg = c.content(WLook.Glass)
-					val muted = c.secondary(WLook.Glass)
-					when (size) {
-						WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-							Box(GlanceModifier.size(44.dp).clickable(log), contentAlignment = Alignment.Center) {
-								Image(ImageProvider(Pics.shape(context, WShape.Round, 44.dp, pink.copy(alpha = 0.2f))), null, GlanceModifier.size(44.dp))
-								WGlyph("head_flash_outline", 22.dp, pink)
-							}
-							Gap(10)
-							Column {
-								WNumber(clear?.toString() ?: "–", 20f, fg)
-								WText("days clear", muted, 11.5f)
-							}
+				return@provideContent
+			}
+			val look = WLook.Card
+			val pad = if (size == WSize.S21 || size == WSize.S31 || size == WSize.S41) 8.dp else 12.dp
+			WSurface(c, look, onClick = open(context, MainActivity.OPEN_HEADACHE), padding = pad) {
+				val fg = c.content(look)
+				val muted = c.secondary(look)
+				val inner = room(pad)
+				when (size) {
+					WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						RoundBtn("head_flash_outline", 42.dp, red, onRed, log)
+						Gap(9)
+						Column(GlanceModifier.defaultWeight()) {
+							WNumber(clear, 20f, fg)
+							WText("days clear", muted, 11.5f)
 						}
-						else -> Column(GlanceModifier.fillMaxSize()) {
-							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-								WLabel("Headache", pink, "head_flash_outline")
-								Spacer(GlanceModifier.defaultWeight())
-								if (change != null && size == WSize.S41) WText("${Format.signed(change)} hPa", if (change <= -3) c.amber else muted, 11.5f, bold = change <= -3)
-							}
-							Gap(4)
-							Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-								WNumber(clear?.toString() ?: "–", if (size == WSize.S22) 34f else 26f, fg)
-								Gap(6)
+					}
+					WSize.S31 -> Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+						Column(GlanceModifier.defaultWeight()) {
+							WNumber(clear, 20f, fg)
+							WText("days clear", muted, 11.5f)
+						}
+						if (pressure != null) {
+							WText(pressure, c.amber, 11.5f, bold = true)
+							Gap(8)
+						}
+						RoundBtn("plus", 42.dp, red, onRed, log)
+					}
+					WSize.S41 -> Row(GlanceModifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+						Column {
+							WNumber(clear, 20f, fg)
+							WText("days clear", muted, 11.5f)
+						}
+						Gap(14)
+						Row(GlanceModifier.defaultWeight()) { Dots(context, days, today, red, c.track, 14, ((inner.width - 150.dp) / 14 - 3.dp).coerceIn(6.dp, 12.dp)) }
+						RoundBtn("plus", 42.dp, red, onRed, log)
+					}
+					WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel("Headache", red, "head_flash_outline")
+						Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+							Big(clear, 40f, inner.width, fg)
+							WText("days clear", muted, 11.5f)
+						}
+						PillBtn("Log", "plus", inner.width, red, onRed, log)
+					}
+					// 3×2 and wider: label and the pressure on top, the days clear with Log, two weeks of dots across the width
+					else -> Column(GlanceModifier.fillMaxSize()) {
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WLabel("Headache", red, "head_flash_outline")
+							Spacer(GlanceModifier.defaultWeight())
+							if (trend != null) WText(if (inner.width < 220.dp) trend.removeSuffix(" / 3 h").removePrefix("Pressure ") else trend,
+								if ((change ?: 0.0) <= -3) c.amber else muted, 11.5f, bold = (change ?: 0.0) <= -3)
+						}
+						Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							Column(GlanceModifier.defaultWeight()) {
+								Big(clear, 40f, inner.width - 60.dp, fg)
 								WText("days clear", muted, 12f)
-								Spacer(GlanceModifier.defaultWeight())
-								if (size != WSize.S22) Dots(context, days, today, pink, c.track, 14)
 							}
-							if (size == WSize.S22) {
-								Dots(context, days, today, pink, c.track, 7)
-								Gap(8)
-								Box(GlanceModifier.fillMaxWidth().height(36.dp).clickable(log), contentAlignment = Alignment.Center) {
-									Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(140.dp, 36.dp), pink.copy(alpha = 0.2f), WShape.Pill, null, false, pink)), null, GlanceModifier.fillMaxSize())
-									WText("+ Log", pink, 13f, bold = true)
-								}
-							}
+							if (inner.width >= 220.dp) Box(GlanceModifier.width(96.dp)) { PillBtn("Log", "plus", 96.dp, red, onRed, log) }
+							else RoundBtn("plus", 44.dp, red, onRed, log)
 						}
+						val gap = 3.dp
+						Dots(context, days, today, red, c.track, 14, ((inner.width - gap * 13) / 14).coerceIn(5.dp, 16.dp))
 					}
 				}
 			}
@@ -429,13 +552,13 @@ class HeadacheWidget : GlanceAppWidget() {
 	}
 }
 
-/** the last [n] days as dots, a headache day in pink */
+/** the last [n] days as dots, a headache day in red */
 @Composable
-private fun Dots(context: Context, days: Set<String>, today: LocalDate, pink: Color, track: Color, n: Int) {
+private fun Dots(context: Context, days: Set<String>, today: LocalDate, red: Color, track: Color, n: Int, dot: Dp) {
 	Row(verticalAlignment = Alignment.CenterVertically) {
 		for (i in n - 1 downTo 0) {
 			val hit = today.minusDays(i.toLong()).toString() in days
-			Image(ImageProvider(Pics.shape(context, WShape.Round, 9.dp, if (hit) pink else track)), null, GlanceModifier.size(9.dp))
+			Image(ImageProvider(Pics.shape(context, WShape.Round, dot, if (hit) red else track)), null, GlanceModifier.size(dot))
 			if (i > 0) Spacer(GlanceModifier.width(3.dp))
 		}
 	}
@@ -443,51 +566,92 @@ private fun Dots(context: Context, days: Set<String>, today: LocalDate, pink: Co
 
 /** The workout of the day: what, how long, Start; a rest day says so. */
 class WorkoutWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
 			app.palette.collectAsState().value
 			app.repo.version.collectAsState().value
-			val c = colors(app)
+			val palette = app.palette.value
+			val c = WColors(palette, AppAccent.Health)
+			// the action is the Health accent (the play button was the kcal orange, which did not belong)
+			val orange = c.accent
+			val onOrange = c.onAccent
 			val today = runCatching { if (app.repo.train.hasProfile()) app.repo.train.trainer().today() else null }.getOrNull()
+			val active = today != null && !today.rest
+			val name = when {
+				today == null -> "No plan yet"
+				today.rest -> "Rest day"
+				else -> today.name.ifEmpty { "Workout" }
+			}
+			val minutes = if (active) "${today!!.minutes} min" else ""
+			val meta = if (active) "${today!!.items.size} exercises · ${today.minutes} min" else ""
+			val start = open(context, MainActivity.OPEN_PLAN)
+			val icon = if (today?.rest == true) "sofa_outline" else "dumbbell"
 			val size = WSize.current
-			val look = if (today == null || today.rest) WLook.Glass else WLook.Ink
-			WSurface(c, look, onClick = open(context, MainActivity.OPEN_PLAN)) {
+			if (size == WSize.S11 || size == WSize.S12) {
+				WSurface(c, WLook.Card, onClick = start, padding = 4.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { RoundBtn(icon, 46.dp, orange, onOrange, null) }
+				}
+				return@provideContent
+			}
+			val tall = size.rows >= 2
+			val look = if (tall && active) WLook.Ink else WLook.Card
+			val pad = if (tall) 12.dp else 8.dp
+			WSurface(c, look, onClick = start, padding = pad) {
 				val fg = c.content(look)
 				val muted = c.secondary(look)
-				val name = when {
-					today == null -> "No plan yet"
-					today.rest -> "Rest day"
-					else -> today.name.ifEmpty { "Workout" }
-				}
-				val line = if (today == null || today.rest) "" else "${today.items.size} exercises · ${today.minutes} min"
+				val inner = room(pad)
 				when (size) {
 					WSize.S21 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph(if (today?.rest == true) "sofa_outline" else "dumbbell", 26.dp, c.accent)
-						Gap(10)
+						RoundBtn(if (active) "play" else icon, 42.dp, orange, onOrange, null)
+						Gap(9)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(name, fg, 14.5f, bold = true)
-							if (line.isNotEmpty()) WText(line, muted, 11.5f)
+							WText(name.substringBefore(" day"), fg, 14.5f, bold = true)
+							if (minutes.isNotEmpty()) WText(minutes, muted, 11.5f)
 						}
 					}
+					WSize.S31, WSize.S41 -> Row(GlanceModifier.fillMaxSize().padding(start = if (size == WSize.S41) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+						if (size == WSize.S41) {
+							Box(GlanceModifier.size(46.dp), contentAlignment = Alignment.Center) {
+								Image(ImageProvider(Pics.shape(context, WShape.Rounded, 46.dp, orange.copy(alpha = 0.2f))), null, GlanceModifier.size(46.dp))
+								WGlyph(icon, 24.dp, orange)
+							}
+							Gap(12)
+						}
+						Column(GlanceModifier.defaultWeight()) {
+							WText(name, fg, 14.5f, bold = true)
+							val line = if (size == WSize.S41 && active) today!!.items.take(3).joinToString(" · ") { it.name } + " · ${today.minutes} min" else meta
+							if (line.isNotEmpty()) WText(line, muted, 11.5f)
+						}
+						if (active) RoundBtn("play", if (size == WSize.S41) 48.dp else 42.dp, orange, onOrange, start)
+					}
+					WSize.S22, WSize.S32 -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel("Today", orange, icon)
+						Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							WText(name, fg, if (size == WSize.S32) 21f else 19f, bold = true, maxLines = 2)
+							val line = if (size == WSize.S32) meta else minutes
+							if (line.isNotEmpty()) WText(line, muted, 11.5f)
+						}
+						if (active) PillBtn("Start", "play", inner.width, orange, onOrange, start)
+					}
+					// wide: label and length on top, the plan as the hero, the exercises and Start at the bottom
 					else -> Column(GlanceModifier.fillMaxSize()) {
-						WLabel("Today", muted, "dumbbell")
-						Gap(6)
-						WText(name, fg, if (size == WSize.S42) 20f else 16f, bold = true, maxLines = 2)
-						if (line.isNotEmpty()) WText(line, muted, 12f)
-						if (size == WSize.S42 && today != null && !today.rest) {
-							Gap(6)
-							WText(today.items.take(3).joinToString(" · ") { it.name }, muted, 12f, maxLines = 1)
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WLabel("Today", orange, icon)
+							Spacer(GlanceModifier.defaultWeight())
+							if (minutes.isNotEmpty()) WText(minutes, muted, 11.5f, bold = true)
 						}
 						Spacer(GlanceModifier.defaultWeight())
-						if (today != null && !today.rest) Box(GlanceModifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(if (size == WSize.S42) 300.dp else 140.dp, 38.dp), c.accent, WShape.Pill, null, false, c.accent)), null, GlanceModifier.fillMaxSize())
-							Row(verticalAlignment = Alignment.CenterVertically) {
-								WGlyph("play", 18.dp, c.onAccent)
-								Gap(4)
-								WText("Start", c.onAccent, 14f, bold = true)
+						WText(name, fg, 22f, bold = true)
+						if (active) WText("${today!!.items.size} exercises", muted, 12f)
+						Spacer(GlanceModifier.defaultWeight())
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WText(if (active) today!!.items.take(3).joinToString(" · ") { it.name } else "", muted, 12f, modifier = GlanceModifier.defaultWeight())
+							if (active) {
+								Gap(10)
+								Box(GlanceModifier.width(104.dp)) { PillBtn("Start", "play", 104.dp, orange, onOrange, start) }
 							}
 						}
 					}

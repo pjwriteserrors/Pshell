@@ -269,11 +269,24 @@ private fun AppSettings(app: App, onBack: () -> Unit) {
 	val total by store.size.collectAsState()
 	BackHandler(onBack = onBack)
 	Body(onRefresh = {}) {
-		BackHead("App updates", onBack)
+		BackHead("Settings", onBack)
 		Card(tight = true) {
 			ListRow("update", "Auto-update") { Toggle(auto) { auto = it; store.auto = it } }
 			ListRow("wifi", "Only on Wi‑Fi") { Toggle(wifi) { wifi = it; store.wifiOnly = it } }
 			ListRow("bell_outline", "Notify after updates") { Toggle(notify) { notify = it; store.notifyAfter = it } }
+		}
+		Label("Widgets")
+		Card {
+			var alpha by remember { mutableStateOf(app.widgetAlpha) }
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+				Glyph("opacity", 20f, Theme.colors.muted)
+				Text("Background", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
+				Text("${(alpha * 100).toInt()} %", color = Theme.colors.muted, style = Theme.text(13f))
+			}
+			androidx.compose.material3.Slider(
+				alpha, { alpha = it }, onValueChangeFinished = { app.widgetAlpha = alpha }, valueRange = 0f..1f, steps = 9,
+				colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary, inactiveTrackColor = Theme.colors.surface3),
+			)
 		}
 		Card(tight = true) {
 			ListRow("sync", "Check now", subtitle = { Sub(if (checked > 0) "Last ${stamp(checked)}" else "Never") }, onClick = {

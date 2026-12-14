@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity(), Shell {
 				nav.sheet = null
 				nav.push(Page.Lyrics)
 			}
+			"listen" -> {
+				nav.sheet = null
+				nav.go(Tab.Listen)
+			}
 			"recognize" -> {
 				nav.sheet = null
 				nav.go(Tab.Recognize)

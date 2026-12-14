@@ -21,6 +21,8 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.unit.ColorProvider
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
@@ -78,58 +80,59 @@ object Widgets {
 			.putExtra(MainActivity.EXTRA_TEXT, item.text).setIdentifier("text:${item.id}")
 }
 
-private val SIZES = arrayOf(WSize.S11, WSize.S21, WSize.S41, WSize.S22, WSize.S42)
+private val SIZES = arrayOf(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
-/** `.w` search bar: icon, words, an end chip, the microphone */
+/** the one-line sizes: the search pill (5×1), a shorter row (2×1, 3×1), the cookie (1×1) */
 @Composable
-private fun Bar(context: Context, colors: WColors, icon: String, text: String, focus: String, end: String?, look: WLook = WLook.Glass) {
-	WSurface(colors, look, WShape.Pill, padding = 0.dp) {
-		Row(GlanceModifier.fillMaxSize().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-			Row(GlanceModifier.defaultWeight().fillMaxSize().clickable(actionStartActivity(Widgets.open(context, focus))), verticalAlignment = Alignment.CenterVertically) {
-				WGlyph(icon, 22.dp, colors.accent)
-				Spacer(GlanceModifier.width(12.dp))
-				WText(text, colors.muted, 15f, modifier = GlanceModifier.defaultWeight())
-				if (end != null) WText(end, colors.fg, 12.5f, bold = true)
-			}
-			Spacer(GlanceModifier.width(8.dp))
-			Box(GlanceModifier.size(40.dp).clickable(actionStartActivity(Widgets.open(context, "$focus-voice"))), contentAlignment = Alignment.Center) {
-				WGlyph("microphone_outline", 22.dp, colors.fg)
+private fun Line(context: Context, c: WColors, icon: String, label: String, prompt: String, focus: String, chip: String?) {
+	val open = actionStartActivity(Widgets.open(context, focus))
+	val voice = actionStartActivity(Widgets.open(context, "$focus-voice"))
+	val palette = c.palette
+	when (val size = WSize.current) {
+		WSize.S11 -> Panel(c.accent, open, shape = WShape.Cookie, padding = 0.dp) {
+			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(icon, 30.dp, c.onAccent) }
+		}
+		WSize.S21 -> ActionTile(icon, label, c.accent, c.onAccent, open)
+		else -> Panel(palette.surface, shape = WShape.Pill, padding = 0.dp) {
+			Row(GlanceModifier.fillMaxSize().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+				Row(GlanceModifier.defaultWeight().fillMaxHeight().clickable(open), verticalAlignment = Alignment.CenterVertically) {
+					WGlyph(icon, 24.dp, c.accent)
+					Spacer(GlanceModifier.width(12.dp))
+					WText(if (size == WSize.S41) prompt else label, c.fg, if (size == WSize.S41) 16f else 15f, modifier = GlanceModifier.defaultWeight())
+					if (chip != null && size == WSize.S41) {
+						Chip(chip, c.accent.copy(alpha = 0.16f), c.accent)
+						Spacer(GlanceModifier.width(10.dp))
+					}
+				}
+				RoundButton("microphone", c.accent, c.onAccent, if (size == WSize.S41) 48.dp else 42.dp, voice)
 			}
 		}
 	}
 }
 
-/** the search line at the foot of a larger widget */
+/** the foot of a 2×2: search and voice as two round buttons (a search line would not fit) */
 @Composable
-private fun InnerBar(context: Context, colors: WColors, icon: String, text: String, focus: String) {
+private fun SearchButtons(context: Context, c: WColors, icon: String, focus: String) {
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		RoundButton(icon, c.palette.surface2, c.fg, 40.dp, actionStartActivity(Widgets.open(context, focus)))
+		Spacer(GlanceModifier.defaultWeight())
+		RoundButton("microphone", c.accent, c.onAccent, 40.dp, actionStartActivity(Widgets.open(context, "$focus-voice")))
+	}
+}
+
+/** the search line at the foot of the larger sizes */
+@Composable
+private fun SearchLine(context: Context, c: WColors, icon: String, text: String, focus: String) {
 	Row(
-		GlanceModifier.fillMaxWidth().height(44.dp).background(colors.provider(colors.palette.surface2)).cornerRadius(22.dp).padding(start = 14.dp, end = 4.dp),
+		GlanceModifier.fillMaxWidth().height(46.dp).background(ColorProvider(c.palette.surface2.copy(alpha = c.palette.widgetAlpha))).cornerRadius(23.dp).padding(start = 14.dp, end = 4.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Row(GlanceModifier.defaultWeight().clickable(actionStartActivity(Widgets.open(context, focus))), verticalAlignment = Alignment.CenterVertically) {
-			WGlyph(icon, 18.dp, colors.accent)
+		Row(GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionStartActivity(Widgets.open(context, focus))), verticalAlignment = Alignment.CenterVertically) {
+			WGlyph(icon, 18.dp, c.accent)
 			Spacer(GlanceModifier.width(8.dp))
-			WText(text, colors.muted, 13.5f)
+			WText(text, c.muted, 13.5f)
 		}
-		Box(GlanceModifier.size(36.dp).clickable(actionStartActivity(Widgets.open(context, "$focus-voice"))), contentAlignment = Alignment.Center) {
-			WGlyph("microphone_outline", 18.dp, colors.fg)
-		}
-	}
-}
-
-@Composable
-private fun Small(context: Context, colors: WColors, icon: String, label: String, focus: String) {
-	when (WSize.current) {
-		WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = actionStartActivity(Widgets.open(context, focus)), padding = 0.dp) {
-			Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph(icon, 30.dp, colors.onAccent) }
-		}
-		else -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = actionStartActivity(Widgets.open(context, focus)), padding = 0.dp) {
-			Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-				WGlyph(icon, 24.dp, colors.onAccent)
-				Spacer(GlanceModifier.width(10.dp))
-				WText(label, colors.onAccent, 16f, bold = true)
-			}
-		}
+		RoundButton("microphone", c.accent, c.onAccent, 38.dp, actionStartActivity(Widgets.open(context, "$focus-voice")))
 	}
 }
 
@@ -139,21 +142,25 @@ class DictionaryWidget : GlanceAppWidget() {
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
-			val colors = WColors(app.palette.collectAsState().value, AppAccent.Words)
+			val c = WColors(app.palette.collectAsState().value, AppAccent.Words)
 			val last = app.repo.words.collectAsState().value.firstOrNull()
 			val size = WSize.current
-			when {
-				size == WSize.S11 || size == WSize.S21 -> Small(context, colors, "book_open_variant", "Look up", "dictionary")
-				size.rows == 1 || last == null -> Bar(context, colors, "book_open_variant", "Look up a word", "dictionary", null)
-				else -> WSurface(colors, if (size.wide) WLook.Ink else WLook.Card) {
-					Column(GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(Widgets.word(context, last)))) {
-						WLabel("Last looked up", colors.secondary(if (size.wide) WLook.Ink else WLook.Card), "book_open_variant")
-						Spacer(GlanceModifier.height(6.dp))
-						WText(last.word, colors.content(if (size.wide) WLook.Ink else WLook.Card), if (size.wide) 26f else 21f, bold = true)
-						if (last.gloss.isNotEmpty()) WText(last.gloss, colors.secondary(if (size.wide) WLook.Ink else WLook.Card), 13f, maxLines = if (size.wide) 2 else 3)
+			if (size.rows == 1 || size == WSize.S11) {
+				Line(context, c, "book_open_variant", "Look up", "Look up a word", "dictionary", null)
+				return@provideContent
+			}
+			Panel(c.palette.surface) {
+				Head(if (size == WSize.S22) "Last word" else if (last != null) "Last looked up" else "Dictionary", c.muted, "book_open_variant", c.accent)
+				Fill()
+				if (last != null) Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.word(context, last)))) {
+					SerifWord(last.word, if (size.wide) 34f else 26f, c.fg, inner(14.dp))
+					if (last.gloss.isNotEmpty()) {
+						Spacer(GlanceModifier.height(2.dp))
+						WText(last.gloss, c.muted, 12.5f, maxLines = if (size.tall) 4 else 2)
 					}
-					InnerBar(context, colors, "magnify", "Look up", "dictionary")
-				}
+				} else WText("Look up a word", c.fg, 16f, bold = true)
+				Fill()
+				if (size == WSize.S22) SearchButtons(context, c, "magnify", "dictionary") else SearchLine(context, c, "magnify", "Look up", "dictionary")
 			}
 		}
 	}
@@ -165,26 +172,27 @@ class TranslateWidget : GlanceAppWidget() {
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
 		provideContent {
-			val colors = WColors(app.palette.collectAsState().value, AppAccent.Words)
+			val c = WColors(app.palette.collectAsState().value, AppAccent.Words)
 			val direction = app.repo.lastDirection.collectAsState().value
 			val last = app.repo.translations.collectAsState().value.firstOrNull()
 			val size = WSize.current
-			when {
-				size == WSize.S11 || size == WSize.S21 -> Small(context, colors, "translate", "Translate", "translate")
-				size.rows == 1 || last == null -> Bar(context, colors, "translate", "Translate", "translate", direction)
-				else -> {
-					val look = if (size.wide) WLook.Tone else WLook.Card
-					WSurface(colors, look) {
-						Column(GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(Widgets.text(context, last)))) {
-							val way = if (last.source.isEmpty()) Languages.label(last.target) else "${Languages.label(last.source)} → ${Languages.label(last.target)}"
-							WLabel(way, colors.secondary(look), "translate")
-							Spacer(GlanceModifier.height(6.dp))
-							WText(last.text, colors.secondary(look), 13f, maxLines = 1)
-							WText(last.result, colors.content(look), if (size.wide) 20f else 17f, bold = true, maxLines = if (size.wide) 2 else 3)
-						}
-						InnerBar(context, colors, "translate", direction, "translate")
-					}
+			if (size.rows == 1 || size == WSize.S11) {
+				Line(context, c, "translate", "Translate", "Translate", "translate", direction)
+				return@provideContent
+			}
+			Panel(c.palette.surface) {
+				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+					if (size == WSize.S22) WGlyph("translate", 18.dp, c.accent) else Head("Translate", c.muted, "translate", c.accent)
+					Spacer(GlanceModifier.defaultWeight())
+					Chip(direction, c.accentSoft.copy(alpha = 0.28f), c.accent, actionStartActivity(Widgets.open(context, "translate")))
 				}
+				Fill()
+				if (last != null) Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.text(context, last)))) {
+					if (size.wide) WText(last.text, c.muted, 12.5f, maxLines = 1)
+					WText(last.result, c.fg, if (size.wide) 20f else 16f, bold = true, maxLines = if (size.tall) 4 else if (size.wide) 2 else 3)
+				} else WText("Type or speak", c.fg, 16f, bold = true)
+				Fill()
+				if (size == WSize.S22) SearchButtons(context, c, "translate", "translate") else SearchLine(context, c, "translate", "Translate", "translate")
 			}
 		}
 	}

@@ -2,6 +2,8 @@ package dev.pshell.messages.widget
 
 import androidx.glance.LocalContext
 import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.LocalSize
 import dev.pshell.lib.ui.AppAccent
 import dev.pshell.lib.widget.Pics
 import dev.pshell.lib.widget.WColors
@@ -100,9 +102,59 @@ private fun Avatar(c: WColors, name: String, size: Dp) {
 	}
 }
 
-/** Unread: 1×1 · 2×1 · 2×2 · 4×1 (the count split by identity) */
+@Composable
+private fun androidx.glance.layout.ColumnScope.Fill() = Spacer(GlanceModifier.defaultWeight())
+
+@Composable
+private fun androidx.glance.layout.RowScope.Fill() = Spacer(GlanceModifier.defaultWeight())
+
+@Composable
+private fun Gap(size: Dp) = Spacer(GlanceModifier.size(size))
+
+/** a round button */
+@Composable
+private fun Btn(icon: String, size: Dp, fill: Color, ink: Color, action: androidx.glance.action.Action) {
+	Box(GlanceModifier.size(size).clickable(action), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(LocalContext.current, WShape.Round, size, fill)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.5f, ink)
+	}
+}
+
+/** the identities' colours, in the order the app shows them */
+private fun idColors(c: WColors) = listOf(c.accent, c.amber, c.green, c.pink, c.cyan, c.blue)
+
+/** `.stack`: unread split by identity as one bar */
+private fun stack(context: Context, parts: List<Int>, colors: List<Color>, width: Dp, height: Dp, track: Color): Bitmap {
+	val density = context.resources.displayMetrics.density
+	val w = (width.value * density).toInt().coerceAtLeast(4)
+	val h = (height.value * density).toInt().coerceAtLeast(2)
+	val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+	val canvas = Canvas(bitmap)
+	val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+	val total = parts.sum()
+	if (total <= 0) {
+		paint.color = track.toArgb()
+		canvas.drawRoundRect(android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, paint)
+		return bitmap
+	}
+	val gap = 2 * density
+	var x = 0f
+	val usable = w - gap * (parts.size - 1)
+	parts.forEachIndexed { index, count ->
+		val part = usable * count / total
+		paint.color = colors[index % colors.size].toArgb()
+		canvas.drawRoundRect(android.graphics.RectF(x, 0f, x + part, h.toFloat()), h / 2f, h / 2f, paint)
+		x += part + gap
+	}
+	return bitmap
+}
+
+/** "10:42" today, else the weekday */
+private fun stamp(seconds: Long) = dev.pshell.messages.data.Threads.short(seconds, java.time.ZoneId.systemDefault(), java.time.Instant.now())
+
+/** Unread: the count leads; bigger sizes split it by identity (docs/mockups/redesign/messages-widgets.html) */
 class UnreadWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -113,43 +165,90 @@ class UnreadWidget : GlanceAppWidget() {
 			val by = Threads.unreadBy(snapshot.chats, emptyMap(), 0L)
 			val total = by.values.sum()
 			val open = actionStartActivity(Widgets.open(context))
+			val compose = actionStartActivity(Widgets.open(context, "compose"))
 			val accounts = snapshot.accounts.mapNotNull { account -> by[account.id]?.takeIf { it > 0 }?.let { account.title to it } }
+			val colors = idColors(c)
+			val size = LocalSize.current
+			@Composable
+			fun Stack(width: Dp) = Image(ImageProvider(stack(context, accounts.map { it.second }, colors, width, 8.dp, c.track)), null, GlanceModifier.fillMaxWidth().height(8.dp))
+			@Composable
+			fun Rows(ink: Color, sub: Color, count: Int) {
+				for ((index, account) in accounts.take(count).withIndex()) Row(GlanceModifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+					Image(ImageProvider(Pics.shape(context, WShape.Round, 8.dp, colors[index % colors.size])), null, GlanceModifier.size(8.dp))
+					Gap(8.dp)
+					WText(account.first, sub, 12f, modifier = GlanceModifier.defaultWeight())
+					WText("${account.second}", ink, 12f, bold = true)
+				}
+			}
 			when (WSize.current) {
-				WSize.S11 -> WSurface(c, if (total > 0) WLook.Solid else WLook.Card, WShape.Round, onClick = open, padding = 2.dp) {
+				WSize.S11, WSize.S12 -> WSurface(c, if (total > 0) WLook.Solid else WLook.Card, onClick = open, padding = 4.dp) {
+					val look = if (total > 0) WLook.Solid else WLook.Card
 					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-						val look = if (total > 0) WLook.Solid else WLook.Card
-						WGlyph("email_outline", 18.dp, c.content(look))
-						WNumber("$total", 24f, c.content(look))
+						WGlyph("email_outline", 20.dp, if (total > 0) c.onAccent else c.accent)
+						Gap(3.dp)
+						WNumber("$total", 20f, c.content(look))
 					}
 				}
-				WSize.S21 -> WSurface(c, WLook.Tone, WShape.Pill, onClick = open, padding = 8.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-						WNumber("$total", 30f, c.fg)
-						Spacer(GlanceModifier.width(8.dp))
-						WText("unread", c.muted, 13f, modifier = GlanceModifier.defaultWeight())
-						WGlyph("email_outline", 24.dp, c.accent)
+				WSize.S21 -> WSurface(c, WLook.Tone, onClick = open, padding = 14.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						WNumber("$total", 28f, c.fg)
+						Gap(10.dp)
+						WText("unread", c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WGlyph("email_outline", 22.dp, c.accent)
 					}
 				}
-				WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 10.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-						WNumber("$total", 32f, c.accent)
-						Spacer(GlanceModifier.width(10.dp))
+				WSize.S31 -> WSurface(c, WLook.Tone, onClick = open, padding = 14.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						WNumber("$total", 28f, c.fg)
+						Gap(12.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Unread", c.fg, 14f, bold = true)
-							WText(accounts.joinToString(" · ") { "${it.second} ${it.first}" }.ifEmpty { "All read" }, c.muted, 12f)
+							WText("unread", c.fg, 14f, bold = true)
+							Gap(4.dp)
+							Stack(size.width - 100.dp)
 						}
 					}
 				}
-				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
-					val ink = c.content(WLook.Ink)
+				WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
+					Row(GlanceModifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+						WNumber("$total", 28f, c.accent)
+						Gap(12.dp)
+						Column(GlanceModifier.defaultWeight()) {
+							WText("Unread", c.fg, 14f, bold = true)
+							WText(accounts.joinToString(" · ") { "${it.second} ${it.first}" }.ifEmpty { "All read" }, c.muted, 11.5f)
+						}
+						Btn("pencil_outline", 34.dp, c.accent, c.onAccent, compose)
+					}
+				}
+				WSize.S22 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
 					WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
-					Spacer(GlanceModifier.defaultWeight())
-					WNumber("$total", 48f, ink)
-					val top = accounts.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
-					for ((name, count) in accounts.take(3)) Row(GlanceModifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-						WText(name, c.secondary(WLook.Ink), 11.5f, modifier = GlanceModifier.defaultWeight())
-						Image(ImageProvider(Pics.bar(context, count / top.toFloat(), 50.dp, 5.dp, c.accent, c.track)), null, GlanceModifier.size(50.dp, 5.dp))
-						WText(" $count", ink, 11.5f, bold = true)
+					Fill()
+					WNumber("$total", 54f, c.content(WLook.Ink))
+					Gap(8.dp)
+					Stack(size.width - 28.dp)
+				}
+				WSize.S32 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
+					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
+						Fill()
+						WNumber("$total", 28f, c.content(WLook.Ink))
+					}
+					Fill()
+					Stack(size.width - 28.dp)
+					Rows(c.content(WLook.Ink), c.secondary(WLook.Ink), 3)
+				}
+				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
+					Row(GlanceModifier.fillMaxSize()) {
+						Column(GlanceModifier.width(96.dp).fillMaxHeight()) {
+							WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
+							Fill()
+							WNumber("$total", 54f, c.content(WLook.Ink))
+						}
+						Gap(16.dp)
+						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+							Fill()
+							Stack(size.width - 144.dp)
+							Rows(c.content(WLook.Ink), c.secondary(WLook.Ink), if (WSize.current == WSize.S42) 3 else 6)
+						}
 					}
 				}
 			}
@@ -157,9 +256,9 @@ class UnreadWidget : GlanceAppWidget() {
 	}
 }
 
-/** Recent: 2×1 (avatars) · 2×2 · 4×2 · 4×4 (a small inbox) */
+/** Recent: the latest chats; tap opens one, the pencil writes a new one */
 class RecentWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S44)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -169,44 +268,77 @@ class RecentWidget : GlanceAppWidget() {
 			val snapshot = app.repo.snapshot.collectAsState().value
 			val customers = app.repo.customers.collectAsState().value
 			val chats = snapshot.chats
+			val unread = chats.count { it.unread > 0 }
 			val open = actionStartActivity(Widgets.open(context))
+			val compose = actionStartActivity(Widgets.open(context, "compose"))
 			fun nameOf(chat: dev.pshell.messages.data.Chat) = dev.pshell.messages.ui.customerOf(chat, customers)?.name ?: chat.title
-			val size = WSize.current
-			if (size == WSize.S21) {
-				WSurface(c, WLook.Card, WShape.Pill, onClick = open, padding = 8.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						for (chat in chats.take(3)) {
-							Box(GlanceModifier.clickable(actionStartActivity(Widgets.open(context, chat.id)))) { Avatar(c, nameOf(chat), 44.dp) }
-							Spacer(GlanceModifier.width(4.dp))
-						}
-					}
-				}
-				return@provideContent
-			}
-			val count = when (size) { WSize.S22 -> 2; WSize.S42 -> 3; else -> 6 }
-			WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
-				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-					WLabel("Recent", c.muted, "email_open_outline")
-					Spacer(GlanceModifier.defaultWeight())
-					if (size != WSize.S22) WGlyph("pencil_outline", 18.dp, c.accent, GlanceModifier.clickable(actionStartActivity(Widgets.open(context, "compose"))))
-				}
-				Spacer(GlanceModifier.height(6.dp))
-				if (chats.isEmpty()) WText("No mail", c.muted, 13f)
-				for (chat in chats.take(count)) Row(
+			@Composable
+			fun ChatRow(chat: dev.pshell.messages.data.Chat, avatar: Dp?, time: Boolean) {
+				Row(
 					GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(Widgets.open(context, chat.id))),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
-					if (size != WSize.S22) {
-						Avatar(c, nameOf(chat), 34.dp)
-						Spacer(GlanceModifier.width(10.dp))
+					if (avatar != null) {
+						Avatar(c, nameOf(chat), avatar)
+						Gap(10.dp)
 					}
 					Column(GlanceModifier.defaultWeight()) {
 						WText(nameOf(chat), c.fg, 13f, bold = chat.unread > 0)
-						WText(chat.preview.ifEmpty { chat.subject }, c.muted, 12.5f)
+						WText(chat.preview.ifEmpty { chat.subject }, c.muted, 11.5f)
+					}
+					if (time) {
+						Gap(6.dp)
+						WText(stamp(chat.date), c.muted, 11f)
 					}
 					if (chat.unread > 0) {
-						Spacer(GlanceModifier.width(6.dp))
+						Gap(6.dp)
 						Image(ImageProvider(Pics.shape(context, WShape.Round, 8.dp, c.accent)), null, GlanceModifier.size(8.dp))
+					}
+				}
+			}
+			val first = chats.firstOrNull()
+			when (val size = WSize.current) {
+				WSize.S11, WSize.S12, WSize.S21 -> WSurface(c, WLook.Card, onClick = open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize().padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+						for (chat in chats.take(if (size == WSize.S21) 2 else 1)) {
+							Box(GlanceModifier.clickable(actionStartActivity(Widgets.open(context, chat.id)))) { Avatar(c, nameOf(chat), 34.dp) }
+							Gap(4.dp)
+						}
+						Fill()
+						if (unread > 0 && size == WSize.S21) Box(GlanceModifier.background(ColorProvider(c.accentSoft)).cornerRadius(10.dp).padding(horizontal = 8.dp, vertical = 2.dp)) {
+							WText("$unread", c.accent, 12f, bold = true)
+						}
+					}
+				}
+				WSize.S31 -> WSurface(c, WLook.Card, onClick = first?.let { actionStartActivity(Widgets.open(context, it.id)) } ?: open, padding = 10.dp) {
+					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						if (first == null) WText("No mail", c.muted, 13f) else ChatRow(first, 34.dp, false)
+					}
+				}
+				WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						Column(GlanceModifier.defaultWeight()) { if (first == null) WText("No mail", c.muted, 13f) else ChatRow(first, 34.dp, true) }
+						Gap(8.dp)
+						Btn("pencil_outline", 34.dp, c.accent, c.onAccent, compose)
+					}
+				}
+				else -> {
+					val count = when (size) { WSize.S22, WSize.S32 -> 2; WSize.S42 -> 3; else -> 6 }
+					val avatar = when (size) { WSize.S22 -> null; WSize.S32, WSize.S42 -> 28.dp; else -> 34.dp }
+					WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							if (size == WSize.S43 || size == WSize.S44) WText("Recent", c.fg, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
+							else WLabel(if (size == WSize.S42 && unread > 0) "Recent · $unread unread" else "Recent", c.muted, "email_outline")
+							if (size != WSize.S43 && size != WSize.S44) Fill()
+							when (size) {
+								WSize.S22 -> if (unread > 0) WText("$unread", c.accent, 12f, bold = true)
+								WSize.S32 -> WGlyph("pencil_outline", 18.dp, c.accent, GlanceModifier.clickable(compose))
+								else -> Btn("pencil_outline", 34.dp, c.accent, c.onAccent, compose)
+							}
+						}
+						Fill()
+						if (chats.isEmpty()) WText("No mail", c.muted, 13f)
+						for (chat in chats.take(count)) ChatRow(chat, avatar, size == WSize.S42 || size == WSize.S43 || size == WSize.S44)
 					}
 				}
 			}

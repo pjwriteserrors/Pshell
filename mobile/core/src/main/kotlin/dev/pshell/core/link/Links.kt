@@ -231,14 +231,15 @@ class Links(private val app: App) {
 				find = linked && link.on("phone-find") == true,
 			)
 		}
-		// the wallpaper's colours of the PC in front
+		// the wallpaper's colours of the PC in front (used only where Android has no dynamic colours)
 		val front = preferred(onlyLinked = true) ?: return
 		val theme = front.topic("theme").value ?: return
 		val text = theme.toString()
 		if (text == prefs.getString("theme", null)) return
 		val palette = Palette.fromTheme(theme) ?: return
 		prefs.edit().putString("theme", text).apply()
-		app.palette.value = palette
+		// the colours follow the phone's wallpaper now (App.phonePalette); the PC's are only kept
+		if (android.os.Build.VERSION.SDK_INT < 31) app.palette.value = palette
 	}
 
 	/** The palette last heard from a PC, for the start. */

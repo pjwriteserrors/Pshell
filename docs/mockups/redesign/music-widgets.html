@@ -7,16 +7,20 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.a1 { --c1: #e0764a; --c2: #3b1408; } .a2 { --c1: #4f7bd8; --c2: #0f1838; } .a3 { --c1: #d0a33b; --c2: #3a2606; }
+.a1 { --c1: #e0764a; --c2: #3b1408; } .a3 { --c1: #d0a33b; --c2: #3a2606; }
+.wg.v { display: flex; flex-direction: column; }
+.wg .mid { flex: 1; display: flex; align-items: center; min-height: 0; }
 .cv { border-radius: 16px; background: linear-gradient(135deg, var(--c1), var(--c2)); position: relative; overflow: hidden; flex: none; }
 .cv::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.3), transparent 45%); }
-.wave { display: flex; align-items: center; gap: 2px; height: 30px; }
+.wave { display: flex; align-items: center; gap: 2px; }
 .wave i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.9); }
 .wave i.f { background: rgba(255,255,255,.3); }
-.pp { width: 48px; height: 48px; border-radius: 17px; background: #fff4ee; color: #2a120a; display: grid; place-items: center; font-size: 26px; flex: none; }
+.pp { width: 46px; height: 46px; border-radius: 16px; background: #fff4ee; color: #2a120a; display: grid; place-items: center; font-size: 24px; flex: none; }
+.ctl { display: flex; align-items: center; justify-content: space-between; }
+.ctl > .i { font-size: 26px; }
 .lyl { font-weight: 760; letter-spacing: -.4px; line-height: 1.18; }
 .lyl.dim { opacity: .38; }
-.eq { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
+.eq { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
 .eq i { width: 3px; border-radius: 2px; background: currentColor; }
 </style>
 </head>
@@ -24,7 +28,7 @@
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="music"></i></div>
-	<div><h1>Music · widgets</h1><div class="sub">Player, lyrics line, recognize – one layout per size</div></div>
+	<div><h1>Music · widgets</h1><div class="sub">Player, lyrics line, recognize – One UI 5×6, one layout per size</div></div>
 	<a class="back" href="music.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
@@ -33,42 +37,49 @@
 
 <!-- Player -->
 <div class="board">
-	<div class="board-head"><h3>Player</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Cover colour is the widget. Shows which device plays.</span></div>
+	<div class="board-head"><h3>Player</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×3</span><span class="note">The cover colour is the widget; it says which device plays.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 art a1 round"><div class="pp" style="width:44px;height:44px;border-radius:50%;font-size:24px"><i class="i" data-i="pause"></i></div></div>
+			<div class="wg x11 art a1" style="border-radius:22px"><div class="pp" style="width:38px;height:38px;border-radius:50%;font-size:20px"><i class="i" data-i="pause"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 art a1 pill" style="padding-left:8px"><div class="cv a1" style="width:62px;height:62px;border-radius:50%"></div><div class="grow"><div class="wt ell">Night Drive</div><div class="ws ell">Kavinsky</div></div><i class="i" data-i="pause" style="font-size:28px;margin-right:4px"></i></div>
+			<div class="wg x21 art a1" style="padding:8px 8px 8px 14px;gap:6px"><div class="grow" style="min-width:0"><div class="wt">Night Drive</div><div class="ws">Kavinsky</div></div><div class="pp" style="width:40px;height:40px;border-radius:50%;font-size:22px"><i class="i" data-i="pause"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 art a1" style="padding:8px 8px 8px 8px;gap:10px"><div class="cv a1" style="width:56px;height:56px;border-radius:14px"></div><div class="grow" style="min-width:0"><div class="wt">Night Drive</div><div class="ws">Kavinsky</div></div><div class="pp" style="width:42px;height:42px;border-radius:50%;font-size:22px"><i class="i" data-i="pause"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 art a1" style="padding:8px 12px 8px 8px;gap:10px"><div class="cv a1" style="width:57px;height:57px;border-radius:14px"></div><div class="grow" style="min-width:0"><div class="wt">Night Drive</div><div class="ws">Kavinsky · cogi</div></div><i class="i" data-i="skip_previous" style="font-size:24px"></i><div class="pp" style="width:44px;height:44px;font-size:22px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 art a1" style="padding:16px">
-				<div class="row"><span class="wl"><i class="i" data-i="monitor"></i>cogi</span></div>
-				<div class="push"><div class="wt" style="font-size:17px">Night Drive</div><div class="ws">Kavinsky</div></div>
-				<div class="row mt12" style="justify-content:space-between"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div class="pp"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i></div>
+			<div class="wg x22 art a1 v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="monitor"></i>cogi</span>
+				<div class="mid" style="flex-direction:column;align-items:flex-start;justify-content:flex-end"><div class="wt" style="font-size:15px">Night Drive</div><div class="ws">Kavinsky</div></div>
+				<div class="ctl mt8"><i class="i" data-i="skip_previous"></i><div class="pp" style="width:42px;height:42px;font-size:22px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="--app:#e0764a"><div class="cv a1" style="width:60px;height:60px"></div><div class="grow"><div class="wt ell">Night Drive</div><div class="row"><span class="eq" style="color:var(--pink)"><i style="height:60%"></i><i style="height:100%"></i><i style="height:40%"></i><i style="height:80%"></i></span><span class="ws ell">Kavinsky · cogi</span></div></div><i class="i" data-i="skip_previous" style="font-size:24px;opacity:.7"></i><div class="pp" style="width:44px;height:44px;border-radius:15px;font-size:22px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px;opacity:.7"></i></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 art a1 v" style="padding:12px 14px">
+				<div class="row" style="gap:10px"><div class="cv a1" style="width:58px;height:58px;border-radius:14px"></div><div class="grow" style="min-width:0"><span class="wl"><i class="i" data-i="monitor"></i>cogi</span><div class="wt mt4">Night Drive</div><div class="ws">Kavinsky</div></div></div>
+				<div class="mid"><div class="wave grow" id="w0" style="height:22px"></div></div>
+				<div class="ctl"><i class="i" data-i="skip_previous"></i><div class="pp"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next"></i></div>
+			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 art a1" style="flex-direction:row;gap:16px;align-items:stretch;padding:14px">
-				<div class="cv a1" style="width:146px;height:146px;border-radius:22px;box-shadow:0 10px 24px rgba(0,0,0,.35)"></div>
-				<div class="grow" style="display:flex;flex-direction:column">
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 art a1" style="flex-direction:row;gap:14px;align-items:stretch;padding:14px">
+				<div class="cv a1" style="width:134px;height:134px;border-radius:22px;box-shadow:0 10px 24px rgba(0,0,0,.35)"></div>
+				<div class="grow" style="display:flex;flex-direction:column;min-width:0">
 					<span class="wl"><i class="i" data-i="monitor"></i>cogi · Desk</span>
-					<div class="wt mt8" style="font-size:19px;letter-spacing:-.5px">Night Drive</div><div class="ws">Kavinsky · OutRun</div>
-					<div class="wave push" id="w1"></div>
-					<div class="row mt8" style="justify-content:space-between"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div class="pp" style="width:44px;height:44px;font-size:24px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i><i class="i" data-i="swap_horizontal" style="font-size:22px;opacity:.7"></i></div>
+					<div class="wt mt8" style="font-size:18px;letter-spacing:-.4px">Night Drive</div><div class="ws">Kavinsky</div>
+					<div class="ctl push"><i class="i" data-i="skip_previous"></i><div class="pp"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next"></i></div>
 				</div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 art a1" style="padding:20px">
-				<div class="row"><span class="wl"><i class="i" data-i="monitor"></i>cogi · Desk</span><span class="grow"></span><span class="wl"><i class="i" data-i="playlist_music"></i>OutRun</span></div>
-				<div class="cv a1" style="width:150px;height:150px;border-radius:26px;margin:14px auto 0;box-shadow:0 16px 34px rgba(0,0,0,.4)"></div>
-				<div style="text-align:center;margin-top:14px"><div class="wt" style="font-size:21px;letter-spacing:-.6px">Night Drive</div><div class="ws" style="font-size:13px">Kavinsky</div></div>
-				<div class="wave push" id="w2" style="height:34px"></div>
-				<div class="row mt8" style="justify-content:space-between;padding:0 10px"><i class="i" data-i="shuffle_variant" style="font-size:22px;opacity:.6"></i><i class="i" data-i="skip_previous" style="font-size:32px"></i><div class="pp" style="width:60px;height:60px;border-radius:21px;font-size:30px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:32px"></i><i class="i" data-i="cellphone_arrow_down" style="font-size:22px;opacity:.6"></i></div>
+		<div class="slot"><span class="sz">5×3</span>
+			<div class="wg x53 art a1 v" style="padding:16px">
+				<div class="row" style="gap:14px"><div class="cv a1" style="width:96px;height:96px;border-radius:20px;box-shadow:0 10px 24px rgba(0,0,0,.35)"></div><div class="grow" style="min-width:0"><span class="wl"><i class="i" data-i="monitor"></i>cogi · Desk</span><div class="wt mt8" style="font-size:20px;letter-spacing:-.5px">Night Drive</div><div class="ws">Kavinsky · OutRun</div></div></div>
+				<div class="mid"><div class="wave grow" id="w1" style="height:30px"></div></div>
+				<div class="ctl" style="padding:0 6px"><i class="i" data-i="shuffle_variant" style="font-size:20px;opacity:.6"></i><i class="i" data-i="skip_previous" style="font-size:30px"></i><div class="pp" style="width:56px;height:56px;border-radius:19px;font-size:28px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:30px"></i><i class="i" data-i="swap_horizontal" style="font-size:20px;opacity:.6"></i></div>
 			</div>
 		</div>
 	</div>
@@ -76,20 +87,30 @@
 
 <!-- Lyrics line -->
 <div class="board">
-	<div class="board-head"><h3>Lyrics line</h3><span class="sizes">4×1 · 2×2 · 4×2</span><span class="note">The current line, big. Larger sizes add the lines around it.</span></div>
+	<div class="board-head"><h3>Lyrics line</h3><span class="sizes">3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The line sung now, big; larger sizes add the lines around it.</span></div>
 	<div class="canvas wall2">
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card" style="padding:12px 18px"><i class="i" data-i="format_quote_open" style="font-size:28px;color:var(--app)"></i><div class="grow lyl" style="font-size:16px">Hands on the wheel, the radio is ours</div></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 14px;gap:8px"><i class="i" data-i="format_quote_open" style="font-size:22px;color:var(--app)"></i><div class="grow lyl" style="font-size:13.5px">Hands on the wheel</div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 18px;gap:10px"><i class="i" data-i="format_quote_open" style="font-size:26px;color:var(--app)"></i><div class="grow lyl" style="font-size:16px">Hands on the wheel, the radio is ours</div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px"><i class="i" data-i="format_quote_open" style="font-size:30px"></i><div class="lyl push" style="font-size:19px">Hands on the wheel, the radio is ours</div><div class="ws mt8">Night Drive</div></div>
+			<div class="wg x22 solid v" style="padding:12px"><i class="i" data-i="format_quote_open" style="font-size:24px"></i><div class="mid"><div class="lyl" style="font-size:16px">Hands on the wheel, the radio is ours</div></div><div class="ws">Night Drive</div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:18px 20px">
-				<div class="lyl dim" style="font-size:16px">City lights are fading out behind us</div>
-				<div class="lyl mt8" style="font-size:22px">Hands on the wheel, the radio is ours</div>
-				<div class="lyl dim mt8" style="font-size:16px">We don't need a map tonight</div>
-				<div class="row push"><div class="cv a1" style="width:22px;height:22px;border-radius:7px"></div><span class="ws">Night Drive · Kavinsky</span></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 ink v" style="padding:12px 14px">
+				<div class="lyl dim" style="font-size:12.5px">City lights fading behind us</div>
+				<div class="mid"><div class="lyl" style="font-size:18px">Hands on the wheel, the radio is ours</div></div>
+				<div class="row"><div class="cv a1" style="width:20px;height:20px;border-radius:6px"></div><span class="ws">Night Drive</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 ink v" style="padding:14px 18px">
+				<div class="lyl dim" style="font-size:14px">City lights are fading out behind us</div>
+				<div class="mid"><div class="lyl" style="font-size:21px">Hands on the wheel, the radio is ours</div></div>
+				<div class="lyl dim" style="font-size:14px">We don't need a map tonight</div>
+				<div class="row mt8"><div class="cv a1" style="width:20px;height:20px;border-radius:6px"></div><span class="ws">Night Drive · Kavinsky</span></div>
 			</div>
 		</div>
 	</div>
@@ -97,19 +118,21 @@
 
 <!-- Recognize -->
 <div class="board">
-	<div class="board-head"><h3>Recognize</h3><span class="sizes">1×1 · 2×1 · 2×2</span><span class="note">One tap starts listening. The 2×2 also shows the last song found.</span></div>
+	<div class="board-head"><h3>Recognize</h3><span class="sizes">1×1 · 2×1 · 3×1 · 2×2</span><span class="note">One tap listens; the 2×2 shows the last song found.</span></div>
 	<div class="canvas wall3">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="ear_hearing" style="font-size:34px"></i></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="ear_hearing" style="font-size:28px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid pill" style="padding:0 20px 0 12px"><div class="ico" style="border-radius:50%;width:54px;height:54px;font-size:28px"><i class="i" data-i="ear_hearing"></i></div><div class="wt" style="font-size:16px">Recognize</div></div>
+			<div class="wg x21 solid pill" style="padding:0 14px 0 8px;gap:8px"><div class="ico" style="border-radius:50%;width:46px;height:46px;font-size:24px"><i class="i" data-i="ear_hearing"></i></div><div class="wt">Listen</div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid pill" style="padding:0 16px 0 8px;gap:10px"><div class="ico" style="border-radius:50%;width:52px;height:52px;font-size:26px"><i class="i" data-i="ear_hearing"></i></div><div class="wt" style="font-size:16px">Recognize</div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:14px">
-				<div class="sh-cookie" style="width:74px;height:74px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:34px"><i class="i" data-i="ear_hearing"></i></div>
-				<div class="push wl">Last found</div>
-				<div class="row mt4"><div class="cv a3" style="width:34px;height:34px;border-radius:10px"></div><div class="grow"><div class="wt ell" style="font-size:13px">Tieduprightnow</div><div class="ws ell">Parcels</div></div></div>
+			<div class="wg x22 card v" style="padding:12px">
+				<div class="mid" style="justify-content:center"><div class="sh-cookie" style="width:70px;height:70px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:32px"><i class="i" data-i="ear_hearing"></i></div></div>
+				<div class="row"><div class="cv a3" style="width:30px;height:30px;border-radius:9px"></div><div class="grow" style="min-width:0"><div class="wt ell" style="font-size:12.5px">Tieduprightnow</div><div class="ws ell">Parcels</div></div></div>
 			</div>
 		</div>
 	</div>
@@ -118,16 +141,16 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
 	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#5a2a3a,#140c10 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42 art a1" style="flex-direction:row;gap:14px;align-items:stretch;padding:14px">
-				<div class="cv a1" style="width:146px;height:146px;border-radius:22px"></div>
-				<div class="grow" style="display:flex;flex-direction:column"><span class="wl"><i class="i" data-i="cellphone"></i>Phone</span><div class="wt mt8" style="font-size:18px">Night Drive</div><div class="ws">Kavinsky</div><div class="row push" style="justify-content:space-between"><i class="i" data-i="skip_previous" style="font-size:24px"></i><div class="pp" style="width:42px;height:42px;font-size:22px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px"></i></div></div>
+			<div class="wg x52 art a1" style="flex-direction:row;gap:14px;align-items:stretch;padding:14px">
+				<div class="cv a1" style="width:134px;height:134px;border-radius:22px"></div>
+				<div class="grow" style="display:flex;flex-direction:column;min-width:0"><span class="wl"><i class="i" data-i="cellphone"></i>Phone</span><div class="wt mt8" style="font-size:18px">Night Drive</div><div class="ws">Kavinsky</div><div class="ctl push"><i class="i" data-i="skip_previous"></i><div class="pp"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next"></i></div></div>
 			</div>
-			<div class="wg x41 card" style="padding:12px 16px"><i class="i" data-i="format_quote_open" style="font-size:24px;color:var(--app)"></i><div class="grow lyl" style="font-size:14.5px">Hands on the wheel, the radio is ours</div></div>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="ear_hearing" style="font-size:32px"></i></div>
+			<div class="wg x51 card" style="padding:8px 18px;gap:10px"><i class="i" data-i="format_quote_open" style="font-size:26px;color:var(--app)"></i><div class="grow lyl" style="font-size:16px">Hands on the wheel, the radio is ours</div></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="ear_hearing" style="font-size:28px"></i></div>
 			<div class="appicon"><b><i class="i" data-i="feather"></i></b>Rhymes</div>
 			<div class="appicon"><b><i class="i" data-i="nas"></i></b>NAS</div>
 			<div class="appicon"><b><i class="i" data-i="television_play"></i></b>Streams</div>
@@ -138,13 +161,9 @@
 <section class="ideas">
 	<h2>Widget notes</h2>
 	<div class="cols">
-		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span><b>Glance <code>SizeMode.Responsive</code></b> with the sizes above: each size its own composable, not one layout that stretches.</li>
-			<li><span class="tag p1">now</span>Rule of thumb: 1×1 = one action or one number, 2×1 = one line, 2×2 = one hero value, 4×1 = a strip with controls, 4×2 = hero + context, 4×4 = a small app.</li>
-		</ul></div>
-		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Cover-coloured player: the cover bitmap is drawn with a gradient into the background image (Glance has no blur).</li>
-			<li><span class="tag p2">next</span>Cookie and circle shapes as background drawables for the 1×1 actions.</li>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Layout</h4><ul>
+			<li><span class="tag p1">now</span>Drawn at the real size (SizeMode.Exact), one composition per size; the cover fills the background, darkened towards the bottom so the text reads.</li>
+			<li><span class="tag p1">now</span>Three bands on the tall sizes: device · title/wave · controls. One-row sizes: cover · title · play.</li>
 		</ul></div>
 	</div>
 </section>
@@ -152,7 +171,7 @@
 <script src="icons.js"></script>
 <script src="appicons.js"></script>
 <script>
-for (const [id, n, at] of [["w1", 40, 17], ["w2", 58, 24]]) { const w = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * .7) * 60 + Math.sin(i * 1.9) * 20)) + "%"; if (i > at) b.className = "f"; w.appendChild(b); } }
+for (const [id, n, at] of [["w0", 30, 12], ["w1", 54, 22]]) { const w = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * .7) * 60 + Math.sin(i * 1.9) * 20)) + "%"; if (i > at) b.className = "f"; w.appendChild(b); } }
 </script>
 <script src="kit.js"></script>
 </body>

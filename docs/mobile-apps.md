@@ -294,6 +294,10 @@ PC-Widget und in Remote (Power-Knopf, Widget), `access` aus `/api/power`.
   erfolgreichen Installation liegen (ein neuer Versuch lädt nicht neu), und
   neue Veröffentlichungen brechen einen laufenden Check nicht mehr ab
   (`APPEND_OR_REPLACE` statt `REPLACE`).
+  Signatur: Jeder PC, der Apps baut und veröffentlicht, braucht dieselbe
+  `~/.android/debug.keystore` (die von cogi, sha256 `2a286dae…87b9`), sonst
+  lehnt der Store den Build ab (409) und Android könnte nicht updaten.
+  2026-12-14 an iseeu geschickt (`phonectl send iseeu …`).
 
 Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/netcore.html`,
 `netcore-widgets.html`): Akzent `AppAccent.Netcore`, schwebendes Dock mit

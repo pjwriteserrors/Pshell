@@ -9,7 +9,7 @@
 	android:maxResizeWidth="2000dp"
 	android:maxResizeHeight="2000dp"
 	android:resizeMode="horizontal|vertical"
-	android:targetCellWidth="2"
+	android:targetCellWidth="3"
 	android:targetCellHeight="2"
 	android:updatePeriodMillis="1800000"
 	android:widgetCategory="home_screen" />

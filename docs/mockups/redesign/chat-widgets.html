@@ -7,19 +7,88 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.bar { height: 54px; border-radius: 27px; display: flex; align-items: center; gap: 12px; padding: 0 7px 0 18px; background: color-mix(in oklab, currentColor 8%, transparent); }
-.mchip { height: 28px; padding: 0 11px; border-radius: 14px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; background: color-mix(in oklab, currentColor 10%, transparent); white-space: nowrap; flex: none; }
-.mchip .d { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
-.q { height: 32px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 600; background: color-mix(in oklab, currentColor 8%, transparent); white-space: nowrap; }
-.ans { font-size: 13px; line-height: 1.45; opacity: .85; }
-.code { font-family: "Adwaita Mono", monospace; font-size: 11.5px; background: rgba(0,0,0,.25); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+/* v2 widgets: opaque, three bands, fill the cell */
+.wg { gap: 0; }
+.wg .top { display: flex; align-items: center; gap: 6px; }
+.wg .grow { flex: 1; min-width: 0; }
+.tile { width: 40px; height: 40px; border-radius: 36%; display: grid; place-items: center; font-size: 22px; flex: none; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); }
+.tile.sm { width: 32px; height: 32px; font-size: 18px; }
+.solid .tile { background: color-mix(in oklab, var(--on-app) 14%, transparent); color: var(--on-app); }
+.btn1 { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.btn1.sq { border-radius: 36%; }
+.btn1.sm { width: 34px; height: 34px; font-size: 18px; }
+.btn1.ghost { background: color-mix(in oklab, currentColor 14%, transparent); color: inherit; }
+.solid .btn1 { background: var(--on-app); color: var(--app); }
+.solid .btn1.ghost { background: color-mix(in oklab, var(--on-app) 14%, transparent); color: var(--on-app); }
+.pillbtn { height: 36px; padding: 0 16px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; background: var(--app); color: var(--on-app); flex: none; }
+.lbl { font-size: 11.5px; font-weight: 650; opacity: .66; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.lbl .i { font-size: 14px; }
+.big { font-size: 40px; font-weight: 760; letter-spacing: -1.4px; line-height: .95; font-variant-numeric: tabular-nums; }
+.big.xl { font-size: 54px; letter-spacing: -2.2px; }
+.big.m { font-size: 28px; letter-spacing: -.9px; }
+.big.s { font-size: 22px; letter-spacing: -.6px; }
+.big small { font-size: 13px; font-weight: 650; letter-spacing: 0; opacity: .6; margin-left: 2px; }
+.t1 { font-size: 14px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; }
+.t1.l { font-size: 17px; letter-spacing: -.4px; }
+.t2 { font-size: 11.5px; opacity: .66; line-height: 1.3; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bar4 { width: 4px; border-radius: 2px; flex: none; align-self: stretch; }
+.evr { display: flex; gap: 9px; align-items: stretch; min-height: 30px; }
+.evr + .evr { margin-top: 6px; }
+.nowl { height: 2px; border-radius: 1px; background: var(--red); position: relative; margin: 5px 0 5px 13px; }
+.nowl::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.stg { display: flex; gap: 3px; }
+.stg i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in oklab, currentColor 14%, transparent); }
+.stg i.on { background: var(--amber); }
+.sky { color: #fff; background: linear-gradient(170deg, #3a6fb0 0%, #22416e 60%, #162a48 100%); }
+.sky .lbl, .sky .t2 { opacity: .78; }
+.rng { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); flex: 1; }
+.rng i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: #ffd77a; }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.wk div { display: grid; justify-items: center; gap: 3px; font-size: 10px; font-weight: 650; }
+.wk div span { opacity: .55; }
+.wk b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.wk b.t { background: var(--app); color: var(--on-app); }
+.wk i { width: 4px; height: 4px; border-radius: 2px; background: var(--app); }
+.wk i.n { background: transparent; }
+.mg { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; align-content: space-between; flex: 1; }
+.mg span { font-size: 10px; font-weight: 600; line-height: 16px; height: 16px; position: relative; font-variant-numeric: tabular-nums; }
+.mg span.o { opacity: .3; }
+.mg span.t { background: var(--app); color: var(--on-app); border-radius: 50%; width: 16px; margin: 0 auto; }
+.mg span.e::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--app); }
+.mg.big span { font-size: 12.5px; line-height: 22px; height: 30px; }
+.mg.big span.t { width: 22px; height: 22px; }
+.mg .dw { font-size: 9.5px; opacity: .5; font-weight: 700; }
+.ebar { display: block; height: 14px; border-radius: 4px; font-size: 8.5px; font-weight: 700; line-height: 14px; padding: 0 4px; text-align: left; white-space: nowrap; overflow: hidden; color: #10131a; margin-top: 1px; }
+.ring { --p: 60; --w: 5px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
+.ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rc, var(--app)) calc(var(--p) * 1%), color-mix(in oklab, currentColor 14%, transparent) 0);
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px)); mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px)); }
+.ring > * { position: relative; text-align: center; line-height: 1; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 750; color: #10131a; flex: none; }
+.av.sm { width: 28px; height: 28px; font-size: 10.5px; }
+.av.ov { margin-left: -9px; box-shadow: 0 0 0 2px var(--surface); }
+.dotu { width: 8px; height: 8px; border-radius: 4px; background: var(--app); flex: none; }
+.stack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.stack i { display: block; height: 100%; }
+.cb { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--app); flex: none; }
+.cb.half { background: linear-gradient(90deg, var(--app) 50%, transparent 50%); }
+.cb.hi { box-shadow: inset 0 0 0 2px var(--amber); }
+.clock { font-family: "Adwaita Mono", monospace; font-weight: 700; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.strip { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 3px; }
+.strip i { display: block; height: 100%; border-radius: 4px; }
+.field { height: 46px; border-radius: 23px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; background: color-mix(in oklab, currentColor 8%, transparent); }
+.half2 { display: flex; height: 100%; width: 100%; align-items: center; }
+.half2 > div { flex: 1; display: grid; place-items: center; height: 100%; }
+.half2 > div + div { border-left: 1px solid color-mix(in oklab, var(--on-app) 18%, transparent); }
 </style>
 </head>
-<body style="--app: #e8b98a; --on-app: #2a1808">
+<body style="--app: #e8b98a; --on-app: #2a1a0a">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="chat_outline"></i></div>
-	<div><h1>Chat · widgets</h1><div class="sub">Ask – one layout per size</div></div>
+	<div><h1>Chat · widgets</h1><div class="sub">Ask – One UI 5×6</div></div>
 	<a class="back" href="chat.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
@@ -27,48 +96,31 @@
 <div class="boards">
 
 <div class="board">
-	<div class="board-head"><h3>Ask</h3><span class="sizes">1×1 · 2×1 · 4×1 · 4×2 · 4×4</span><span class="note">Small: one tap to ask. Wide: the bar with the model. Large: recent questions and the last answer.</span></div>
+	<div class="board-head"><h3>Ask</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×4</span><span class="note">Ask the default model by typing or speaking; bigger sizes show recent questions and the last answer.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="creation" style="font-size:32px"></i></div>
+			<div class="wg x11 solid" style="align-items:center;justify-content:center;padding:6px"><i class="i" data-i="creation" style="font-size:28px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill solid" style="padding:0 10px 0 18px"><i class="i" data-i="creation" style="font-size:22px"></i><span class="wt grow">Ask</span><div class="act" style="border-radius:50%;width:52px;height:52px"><i class="i" data-i="microphone"></i></div></div>
+			<div class="wg x21 solid" style="padding:0"><div class="half2"><div><i class="i" data-i="creation" style="font-size:26px"></i></div><div><i class="i" data-i="microphone" style="font-size:24px"></i></div></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="creation" style="font-size:22px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3 · cogi</span></div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid pill" style="padding:8px 10px 8px 18px"><i class="i" data-i="creation" style="font-size:22px"></i><span class="t1 grow">Ask AI</span><span class="btn1 ghost sm"><i class="i" data-i="microphone"></i></span></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:12px">
-				<div class="bar"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3</span><div class="act" style="border-radius:50%;width:40px;height:40px;font-size:20px"><i class="i" data-i="microphone"></i></div></div>
-				<div class="push row" style="gap:8px;overflow:hidden;padding:0 4px"><span class="q">Regex for dates</span><span class="q">Explain this error</span><span class="q">Translate</span></div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:16px">
-				<div class="row"><span class="wl"><i class="i" data-i="history"></i>Last answer</span><span class="grow"></span><span class="mchip"><span class="d"></span>qwen3 · cogi</span></div>
-				<div class="wt mt12" style="font-size:16px">Regex for German dates?</div>
-				<div class="ans mt8">Matches 14.12.2026 and 1.1.26 – day and month one or two digits, year two or four:</div>
-				<div class="code">\b\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})\b</div>
-				<div class="row mt12" style="gap:8px"><span class="q"><i class="i" data-i="content_copy" style="font-size:14px;margin-right:5px"></i>Copy</span><span class="q">Continue</span></div>
-				<div class="push bar" style="height:50px"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:14.5px;opacity:.6">Ask AI</span><div class="act" style="border-radius:50%;width:38px;height:38px;font-size:19px"><i class="i" data-i="microphone"></i></div></div>
-			</div>
-		</div>
-	</div>
-</div>
-
-<div class="board">
-	<div class="board-head"><h3>Ask · model state</h3><span class="sizes">4×1 · 2×2</span><span class="note">When no PC is awake the chip says so and offers Wake.</span></div>
-	<div class="canvas wall2">
-		<div class="slot"><span class="sz">4×1 · asleep</span>
-			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="creation" style="font-size:22px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Ask AI</span><span class="mchip" style="background:color-mix(in oklab,var(--amber) 18%,transparent);color:var(--amber)"><i class="i" data-i="power" style="font-size:14px"></i>Wake cogi</span></div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:0 12px"><div class="field" style="flex:1"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><div class="grow"><div class="t1" style="font-size:14px">Ask AI</div><span class="t2 ell">qwen3 · cogi</span></div><span class="btn1 sm"><i class="i" data-i="microphone"></i></span></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px">
-				<i class="i" data-i="creation" style="font-size:30px"></i>
-				<div class="wt push" style="font-size:18px">Ask</div>
-				<div class="row mt8"><span class="mchip" style="background:rgba(42,24,8,.14)"><span class="d" style="background:#2d6b2f"></span>qwen3 · cogi</span></div>
-			</div>
+			<div class="wg x22 ink" style="padding:14px"><span class="btn1 sq"><i class="i" data-i="creation"></i></span><div class="t1 l" style="margin-top:auto">Ask AI</div><div class="top"><span class="grow"><span class="t2 ell">qwen3 · cogi</span></span><span class="btn1 sm ghost"><i class="i" data-i="microphone"></i></span></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 ink" style="padding:14px"><div class="top"><span class="btn1 sq"><i class="i" data-i="creation"></i></span><span class="grow"></span><span class="btn1 sm ghost"><i class="i" data-i="microphone"></i></span></div><div class="t1 l" style="margin-top:auto">Ask AI</div><span class="t2 ell">qwen3 · cogi</span><div class="t2 ell mt8" style="opacity:.8"><i class="i" data-i="history" style="font-size:13px"></i> How do I resize a Glance widget?</div></div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card" style="padding:12px 12px 14px"><div class="field"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><div class="grow"><div class="t1" style="font-size:14px">Ask AI</div><span class="t2 ell">qwen3 · cogi</span></div><span class="btn1 sm"><i class="i" data-i="microphone"></i></span></div><div style="margin-top:auto"><div class="top" style="margin-top:6px;padding:0 6px"><i class="i" data-i="chat_outline" style="font-size:16px;opacity:.6"></i><span class="grow ell" style="font-size:13px;font-weight:550">How do I resize a Glance widget?</span></div><div class="top" style="margin-top:6px;padding:0 6px"><i class="i" data-i="code_braces" style="font-size:16px;opacity:.6"></i><span class="grow ell" style="font-size:13px;font-weight:550">Regex for German dates</span></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×4</span>
+			<div class="wg x54 card" style="padding:12px 14px"><div class="field"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><div class="grow"><div class="t1" style="font-size:14px">Ask AI</div><span class="t2 ell">qwen3 · cogi</span></div><span class="btn1 sm"><i class="i" data-i="microphone"></i></span></div><div class="lbl mt12"><i class="i" data-i="chat_outline"></i>How do I resize a Glance widget?</div><div class="t2 mt4" style="opacity:.9;font-size:13px;line-height:1.45">Use SizeMode.Exact and read LocalSize: the widget is drawn at its real size, so you can pick a layout per size class.</div><div class="top" style="margin-top:auto"><span class="t2 grow">qwen3 · 2 min ago</span><span class="btn1 sm ghost" style="color:var(--app)"><i class="i" data-i="content_copy"></i></span></div></div>
 		</div>
 	</div>
 </div>
@@ -76,18 +128,13 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · ask on top</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a3420,#120d09 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a2a22,#120e0c 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42 ink" style="padding:10px">
-				<div class="bar" style="height:50px"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:14.5px;opacity:.6">Ask AI</span><span class="mchip"><span class="d"></span>qwen3</span></div>
-				<div class="push row" style="gap:7px;overflow:hidden;padding:0 4px"><span class="q">Regex for dates</span><span class="q">Explain error</span></div>
-			</div>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="creation" style="font-size:28px"></i></div>
-			<div class="appicon"><b><i class="i" data-i="book_alphabet"></i></b>Words</div>
-			<div class="appicon"><b><i class="i" data-i="briefcase_outline"></i></b>Work</div>
-			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
+			<div class="wg x51 card" style="padding:0 12px"><div class="field" style="flex:1"><i class="i" data-i="creation" style="font-size:20px;color:var(--app)"></i><div class="grow"><div class="t1" style="font-size:14px">Ask AI</div><span class="t2 ell">qwen3 · cogi</span></div><span class="btn1 sm"><i class="i" data-i="microphone"></i></span></div></div>
+			<div class="wg x22 ink" style="padding:14px"><span class="btn1 sq"><i class="i" data-i="creation"></i></span><div class="t1 l" style="margin-top:auto">Ask AI</div><div class="top"><span class="grow"><span class="t2 ell">qwen3 · cogi</span></span><span class="btn1 sm ghost"><i class="i" data-i="microphone"></i></span></div></div>
+			<div class="wg x21 solid" style="padding:0"><div class="half2"><div><i class="i" data-i="creation" style="font-size:26px"></i></div><div><i class="i" data-i="microphone" style="font-size:24px"></i></div></div></div>
 		</div>
 	</div></div></div>
 </div>
@@ -95,13 +142,12 @@
 <section class="ideas">
 	<h2>Widget notes</h2>
 	<div class="cols">
-		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Ask becomes resizable: 1×1 cookie, 2×1 pill with mic, 4×1 bar (today's widget), 4×2 with recent questions, 4×4 with the last answer.</li>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Grid</h4><ul>
+			<li><span class="tag p1">now</span>One UI 5×6: a cell is 54 × 73 dp. Sizes 1×1, 2×1, 3×1, 5×1, 2×2, 3×2, 5×2 and up; wide widgets take all five columns.</li>
+			<li><span class="tag p1">now</span>Every widget is opaque and fills its height: label on top, the hero value in the middle, the action or context at the bottom. Small sizes drop parts instead of cutting words.</li>
 		</ul></div>
-		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Actions</h4><ul>
-			<li><span class="tag p1">now</span>Mic button opens the ask sheet with dictation already listening.</li>
-			<li><span class="tag p2">next</span>Model chip shows reachability; "Wake cogi" when the default model's PC sleeps.</li>
-			<li><span class="tag p2">next</span>Copy on the 4×4 copies the code block of the last answer without opening the app.</li>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>This app</h4><ul>
+			<li><span class="tag p1">now</span>2×1 is two buttons (ask, speak) instead of a label that would be cut; when the model's PC sleeps the mic becomes Wake.</li>
 		</ul></div>
 	</div>
 </section>

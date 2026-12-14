@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.glance.LocalSize
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
@@ -82,6 +84,10 @@ data class Look(
 	val title: String = "", val sub: String = "", val playing: Boolean = false, val cover: Bitmap? = null, val line: String = "",
 	val artist: String = "", val device: String = "", val pc: Boolean = false, val fraction: Float = 0f,
 	val before: String = "", val after: String = "", val found: String = "", val foundBy: String = "",
+	/** nothing plays anywhere (no song on the phone or a PC) */
+	val idle: Boolean = true,
+	/** [line] is a sung line (the song has timed lyrics) */
+	val lyrics: Boolean = false,
 )
 
 object Widgets {
@@ -124,6 +130,7 @@ object Widgets {
 			val last = app.repo.found.value.firstOrNull()
 			look.value = look.value.copy(
 				title = title, sub = sub, playing = app.playing(shown), cover = cover, artist = artist, device = device, pc = shown is Shown.Pc,
+				idle = shown == Shown.Nothing || title.isEmpty(),
 				fraction = fraction.coerceIn(0f, 1f), found = last?.title.orEmpty(), foundBy = last?.artist.orEmpty(),
 			)
 			runCatching { PlayerWidget().updateAll(app) }
@@ -140,7 +147,7 @@ object Widgets {
 			val index = if (words.synced) withContext(Dispatchers.Main) { Lrc.index(words.lines, app.positionOf(shown)) } else -1
 			val line = words.lines.getOrNull(index)?.text.orEmpty()
 			look.value = look.value.copy(
-				line = line.ifEmpty { app.title(shown) },
+				line = line, lyrics = line.isNotEmpty(),
 				before = words.lines.getOrNull(index - 1)?.text.orEmpty(), after = words.lines.getOrNull(index + 1)?.text.orEmpty(),
 			)
 			runCatching { LyricsWidget().updateAll(app) }
@@ -217,9 +224,100 @@ private fun rounded(cover: Bitmap, size: Dp): Bitmap {
 	return out
 }
 
-/** the cover-coloured player: 1×1 play, 2×1 pill, 2×2 cover card, 4×1 strip, 4×2 cover + controls, 4×4 big */
+/** the light play/pause button on the cover: a squircle (round when [round]) of [size] */
+@Composable
+private fun PlayBtn(icon: String, size: Dp, round: Boolean = false) {
+	Box(GlanceModifier.size(size).clickable(control("toggle")), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(LocalContext.current, if (round) WShape.Round else WShape.Rounded, size, LIGHT)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.52f, INK)
+	}
+}
+
+private val INK = Color(0xFF2A120A)
+private val LIGHT = Color(0xFFFFF4EE)
+
+/** previous · play · next, spread over the row */
+@Composable
+private fun Controls(toggle: String, fg: Color, play: Dp, keys: Dp) {
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		Key("skip_previous", keys, fg, "previous")
+		Spacer(GlanceModifier.defaultWeight())
+		PlayBtn(toggle, play)
+		Spacer(GlanceModifier.defaultWeight())
+		Key("skip_next", keys, fg, "next")
+	}
+}
+
+/** a rounded pill button that opens the app ([text] with [icon]) */
+@Composable
+private fun Pill(text: String, icon: String, fill: Color, fg: Color, width: Dp, height: Dp = 40.dp, onClick: androidx.glance.action.Action) {
+	Box(GlanceModifier.size(width, height).clickable(onClick), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.surface(LocalContext.current, DpSize(width, height), fill, WShape.Pill, null, false, fill)), null, GlanceModifier.size(width, height))
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			WGlyph(icon, 18.dp, fg)
+			Spacer(GlanceModifier.width(6.dp))
+			WText(text, fg, 13.5f, bold = true)
+		}
+	}
+}
+
+/** a round tile with an icon */
+@Composable
+private fun RoundTile(icon: String, size: Dp, fill: Color, fg: Color, onClick: androidx.glance.action.Action? = null) {
+	Box(GlanceModifier.size(size).then(if (onClick != null) GlanceModifier.clickable(onClick) else GlanceModifier), contentAlignment = Alignment.Center) {
+		Image(ImageProvider(Pics.shape(LocalContext.current, WShape.Round, size, fill)), null, GlanceModifier.size(size))
+		WGlyph(icon, size * 0.48f, fg)
+	}
+}
+
+/**
+ * The player when nothing plays: the app's colour, "Nothing playing" and a
+ * way in ("Listen" opens the app on its Listen tab; the larger sizes add
+ * Recognize) – no empty cover and no empty progress bar.
+ */
+@Composable
+private fun IdlePlayer(colors: WColors, size: WSize, inner: DpSize, open: androidx.glance.action.Action, recognize: androidx.glance.action.Action) {
+	val fg = colors.content(WLook.Ink)
+	val dim = colors.secondary(WLook.Ink)
+	when (size) {
+		WSize.S11, WSize.S12 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { RoundTile("music", 42.dp, colors.accent, colors.onAccent) }
+		WSize.S21, WSize.S31, WSize.S41 -> Row(GlanceModifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+			RoundTile("music", 44.dp, colors.accentSoft, colors.accent)
+			Spacer(GlanceModifier.width(10.dp))
+			Column(GlanceModifier.defaultWeight()) {
+				WText(if (size == WSize.S21) "Music" else "Nothing playing", fg, 14.5f, bold = true)
+				if (size != WSize.S21) WText("Music", dim, 11.5f)
+			}
+			if (size == WSize.S41) Pill("Listen", "play", colors.accent, colors.onAccent, 104.dp, onClick = open)
+		}
+		WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
+			WLabel("Music", dim, "music")
+			Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+				WText("Nothing", fg, 17f, bold = true)
+				WText("playing", fg, 17f, bold = true)
+			}
+			Pill("Listen", "play", colors.accent, colors.onAccent, inner.width, 38.dp, onClick = open)
+		}
+		else -> Column(GlanceModifier.fillMaxSize()) {
+			WLabel("Music", dim, "music")
+			Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+				WText("Nothing playing", fg, if (size == WSize.S32) 18f else 22f, bold = true)
+			}
+			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+				Pill("Listen", "play", colors.accent, colors.onAccent, if (size == WSize.S32) 112.dp else 132.dp, 44.dp, onClick = open)
+				Spacer(GlanceModifier.defaultWeight())
+				RoundTile("ear_hearing", 44.dp, colors.accentSoft, colors.accent, recognize)
+			}
+		}
+	}
+}
+
+@Composable
+private fun room(pad: Dp): DpSize = LocalSize.current.let { DpSize((it.width - pad * 2).coerceAtLeast(8.dp), (it.height - pad * 2).coerceAtLeast(8.dp)) }
+
+/** the cover-coloured player: the cover is the background; each size its own layout (music-widgets.html) */
 class PlayerWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S41, WSize.S42, WSize.S44)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42, WSize.S43)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -228,92 +326,112 @@ class PlayerWidget : GlanceAppWidget() {
 			val look = Widgets.look.collectAsStateCompat()
 			val open = actionStartActivity(Widgets.open(context, "now"))
 			val art = look.cover
-			val fg = colors.content(WLook.Art)
-			val dim = colors.secondary(WLook.Art)
+			// no cover: the app's colour (from the phone's wallpaper), not a fixed brown
+			val surface = if (art != null) WLook.Art else WLook.Ink
+			val fg = colors.content(surface)
+			val dim = colors.secondary(surface)
 			val toggle = if (look.playing) "pause" else "play"
-			val title = look.title.ifEmpty { "Music" }
-			val ink = Color(0xFF2A120A)
-			val light = Color(0xFFFFF4EE)
-			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Art, WShape.Round, art = art, padding = 0.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Key(toggle, 24.dp, ink, "toggle", light) }
+			val title = look.title
+			val device = look.device.ifEmpty { if (look.pc) "PC" else "Phone" }
+			val deviceIcon = if (look.pc) "monitor" else "cellphone"
+			val size = WSize.current
+			val pad = when (size) { WSize.S11 -> 4.dp; WSize.S21, WSize.S31, WSize.S41 -> 8.dp; WSize.S43, WSize.S44 -> 16.dp; else -> 12.dp }
+			if (look.idle) {
+				WSurface(colors, WLook.Ink, onClick = actionStartActivity(Widgets.open(context, "listen")), padding = pad) {
+					IdlePlayer(colors, size, room(pad), actionStartActivity(Widgets.open(context, "listen")), actionStartActivity(Widgets.open(context, "recognize")))
 				}
-				WSize.S21 -> WSurface(colors, WLook.Ink, WShape.Pill, onClick = open, padding = 6.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						CoverPic(look, 52.dp, colors)
+				return@provideContent
+			}
+			WSurface(colors, surface, art = art, onClick = open, padding = pad) {
+				val inner = room(pad)
+				when (size) {
+					WSize.S11, WSize.S12 -> Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { PlayBtn(toggle, 38.dp, round = true) }
+					WSize.S21 -> Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+						Column(GlanceModifier.defaultWeight()) {
+							WText(title, fg, 14f, bold = true)
+							WText(look.artist, dim, 11.5f)
+						}
+						PlayBtn(toggle, 40.dp, round = true)
+					}
+					WSize.S31 -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						CoverPic(look, inner.height.coerceAtMost(58.dp), colors)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(title, colors.content(WLook.Ink), 14f, bold = true)
-							WText(look.artist, colors.secondary(WLook.Ink), 12f)
+							WText(title, fg, 14f, bold = true)
+							WText(look.artist, dim, 11.5f)
 						}
-						Key(toggle, 26.dp, colors.content(WLook.Ink), "toggle")
-						Spacer(GlanceModifier.width(8.dp))
+						PlayBtn(toggle, 42.dp, round = true)
 					}
-				}
-				WSize.S22 -> WSurface(colors, WLook.Art, art = art, onClick = open, padding = 14.dp) {
-					WLabel(look.device, dim, if (look.pc) "monitor" else "cellphone")
-					Spacer(GlanceModifier.defaultWeight())
-					WText(title, fg, 16f, bold = true)
-					WText(look.artist, dim, 12f)
-					Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+					WSize.S41 -> Row(GlanceModifier.fillMaxSize().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+						CoverPic(look, inner.height.coerceAtMost(58.dp), colors)
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(title, fg, 14.5f, bold = true)
+							WText(listOf(look.artist, device).filter { it.isNotEmpty() }.joinToString(" · "), dim, 11.5f)
+						}
 						Key("skip_previous", 24.dp, fg, "previous")
-						Spacer(GlanceModifier.defaultWeight())
-						Key(toggle, 24.dp, ink, "toggle", light)
-						Spacer(GlanceModifier.defaultWeight())
+						Spacer(GlanceModifier.width(8.dp))
+						PlayBtn(toggle, 44.dp)
+						Spacer(GlanceModifier.width(8.dp))
 						Key("skip_next", 24.dp, fg, "next")
 					}
-				}
-				WSize.S41 -> WSurface(colors, WLook.Ink, onClick = open, padding = 10.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						CoverPic(look, 56.dp, colors)
-						Spacer(GlanceModifier.width(12.dp))
-						Column(GlanceModifier.defaultWeight()) {
-							WText(title, colors.content(WLook.Ink), 14.5f, bold = true)
-							WText(listOf(look.artist, look.device).filter { it.isNotEmpty() }.joinToString(" · "), colors.secondary(WLook.Ink), 12f)
+					WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
+						WLabel(device, dim, deviceIcon)
+						Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.Bottom) {
+							WText(title, fg, 15f, bold = true)
+							WText(look.artist, dim, 11.5f)
 						}
-						Key("skip_previous", 22.dp, colors.secondary(WLook.Ink), "previous")
-						Spacer(GlanceModifier.width(4.dp))
-						Key(toggle, 22.dp, ink, "toggle", light)
-						Spacer(GlanceModifier.width(4.dp))
-						Key("skip_next", 22.dp, colors.secondary(WLook.Ink), "next")
+						Spacer(GlanceModifier.height(8.dp))
+						Controls(toggle, fg, 42.dp, 24.dp)
 					}
-				}
-				WSize.S42 -> WSurface(colors, WLook.Art, art = art, onClick = open, padding = 14.dp) {
-					Row(GlanceModifier.fillMaxSize()) {
-						CoverPic(look, 120.dp, colors)
-						Spacer(GlanceModifier.width(14.dp))
-						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-							WLabel(look.device, dim, if (look.pc) "monitor" else "cellphone")
-							WText(title, fg, 17f, bold = true, modifier = GlanceModifier.padding(top = 6.dp))
-							WText(look.artist, dim, 12.5f)
-							Spacer(GlanceModifier.defaultWeight())
-							Image(ImageProvider(Pics.bar(context, look.fraction, 150.dp, 4.dp, light, light.copy(alpha = 0.25f))), null, GlanceModifier.fillMaxWidth().height(4.dp))
-							Row(GlanceModifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-								Key("skip_previous", 24.dp, fg, "previous")
-								Spacer(GlanceModifier.defaultWeight())
-								Key(toggle, 22.dp, ink, "toggle", light)
-								Spacer(GlanceModifier.defaultWeight())
-								Key("skip_next", 24.dp, fg, "next")
+					WSize.S32 -> Column(GlanceModifier.fillMaxSize()) {
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							CoverPic(look, 58.dp, colors)
+							Spacer(GlanceModifier.width(10.dp))
+							Column(GlanceModifier.defaultWeight()) {
+								WLabel(device, dim, deviceIcon)
+								WText(title, fg, 14.5f, bold = true)
+								WText(look.artist, dim, 11.5f)
 							}
 						}
+						Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+							Image(ImageProvider(Pics.bar(context, look.fraction, inner.width, 5.dp, LIGHT, LIGHT.copy(alpha = 0.25f))), null, GlanceModifier.fillMaxWidth().height(5.dp))
+						}
+						Controls(toggle, fg, 46.dp, 26.dp)
 					}
-				}
-				else -> WSurface(colors, WLook.Art, art = art, onClick = open, padding = 18.dp) {
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel(look.device, dim, if (look.pc) "monitor" else "cellphone")
+					WSize.S42 -> Row(GlanceModifier.fillMaxSize()) {
+						CoverPic(look, inner.height.coerceAtMost(150.dp), colors)
+						Spacer(GlanceModifier.width(14.dp))
+						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
+							WLabel(device, dim, deviceIcon)
+							WText(title, fg, 18f, bold = true, modifier = GlanceModifier.padding(top = 8.dp))
+							WText(look.artist, dim, 12f)
+							Spacer(GlanceModifier.defaultWeight())
+							Controls(toggle, fg, 46.dp, 26.dp)
+						}
 					}
-					Box(GlanceModifier.fillMaxWidth().defaultWeight().padding(vertical = 10.dp), contentAlignment = Alignment.Center) { CoverPic(look, 150.dp, colors) }
-					WText(title, fg, 20f, bold = true)
-					WText(look.artist, dim, 13f)
-					Image(ImageProvider(Pics.bar(context, look.fraction, 260.dp, 4.dp, light, light.copy(alpha = 0.25f))), null, GlanceModifier.fillMaxWidth().height(4.dp).padding(top = 0.dp))
-					Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-						Spacer(GlanceModifier.defaultWeight())
-						Key("skip_previous", 30.dp, fg, "previous")
-						Spacer(GlanceModifier.width(22.dp))
-						Key(toggle, 30.dp, ink, "toggle", light)
-						Spacer(GlanceModifier.width(22.dp))
-						Key("skip_next", 30.dp, fg, "next")
-						Spacer(GlanceModifier.defaultWeight())
+					else -> Column(GlanceModifier.fillMaxSize()) {
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							CoverPic(look, 96.dp, colors)
+							Spacer(GlanceModifier.width(14.dp))
+							Column(GlanceModifier.defaultWeight()) {
+								WLabel(device, dim, deviceIcon)
+								WText(title, fg, 20f, bold = true, modifier = GlanceModifier.padding(top = 6.dp))
+								WText(look.artist, dim, 12.5f)
+							}
+						}
+						Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+							Image(ImageProvider(Pics.bar(context, look.fraction, inner.width, 6.dp, LIGHT, LIGHT.copy(alpha = 0.25f))), null, GlanceModifier.fillMaxWidth().height(6.dp))
+						}
+						Row(GlanceModifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+							Spacer(GlanceModifier.defaultWeight())
+							Key("skip_previous", 30.dp, fg, "previous")
+							Spacer(GlanceModifier.width(22.dp))
+							PlayBtn(toggle, 56.dp)
+							Spacer(GlanceModifier.width(22.dp))
+							Key("skip_next", 30.dp, fg, "next")
+							Spacer(GlanceModifier.defaultWeight())
+						}
 					}
 				}
 			}
@@ -321,9 +439,9 @@ class PlayerWidget : GlanceAppWidget() {
 	}
 }
 
-/** the sung line: 4×1 a strip, 2×2 the line on the accent, 4×2 with the lines around it */
+/** the sung line: big; the larger sizes add the lines around it */
 class LyricsWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S41, WSize.S22, WSize.S42)
+	override val sizeMode = responsive(WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -331,27 +449,61 @@ class LyricsWidget : GlanceAppWidget() {
 			val colors = WColors(app.palette.collectAsStateCompat(), AppAccent.Music)
 			val look = Widgets.look.collectAsStateCompat()
 			val open = actionStartActivity(Widgets.open(context, "lyrics"))
-			val line = look.line.ifEmpty { "Music" }
-			when (WSize.current) {
-				WSize.S22 -> WSurface(colors, WLook.Solid, onClick = open, padding = 16.dp) {
-					WGlyph("format_quote_open", 28.dp, colors.onAccent)
-					Spacer(GlanceModifier.defaultWeight())
-					WText(line, colors.onAccent, 17f, bold = true, maxLines = 4)
-					WText(look.title, colors.onAccent.copy(alpha = 0.7f), 12f, modifier = GlanceModifier.padding(top = 6.dp))
+			val size = WSize.current
+			if (look.idle || !look.lyrics) {
+				// nothing plays, or the song has no timed lyrics: say so, never a lone word
+				val head = if (look.idle) "Nothing playing" else look.title
+				val sub = if (look.idle) "Lyrics" else "No lyrics"
+				val big = size == WSize.S22 || size == WSize.S32 || size == WSize.S42 || size == WSize.S43 || size == WSize.S44 || size == WSize.S12
+				WSurface(colors, WLook.Card, onClick = if (look.idle) actionStartActivity(Widgets.open(context, "listen")) else open, padding = if (big) 14.dp else 8.dp) {
+					if (big) {
+						WGlyph("format_quote_open", 24.dp, colors.accent)
+						Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+							WText(head, colors.fg, 16f, bold = true, maxLines = 2)
+						}
+						WText(sub, colors.muted, 12f)
+					} else Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+						WGlyph("format_quote_open", 22.dp, colors.accent.copy(alpha = 0.6f))
+						Spacer(GlanceModifier.width(10.dp))
+						Column(GlanceModifier.defaultWeight()) {
+							WText(head, colors.fg, 14f, bold = true)
+							WText(sub, colors.muted, 11.5f)
+						}
+					}
 				}
-				WSize.S42, WSize.S43, WSize.S44 -> WSurface(colors, WLook.Ink, onClick = open, padding = 18.dp) {
+				return@provideContent
+			}
+			val line = look.line
+			when (size) {
+				WSize.S22, WSize.S12 -> WSurface(colors, WLook.Solid, onClick = open, padding = 12.dp) {
+					WGlyph("format_quote_open", 24.dp, colors.onAccent)
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						WText(line, colors.onAccent, 15f, bold = true, maxLines = 4)
+					}
+					WText(look.title, colors.onAccent.copy(alpha = 0.7f), 11.5f)
+				}
+				WSize.S32 -> WSurface(colors, WLook.Ink, onClick = open, padding = 12.dp) {
 					val fg = colors.content(WLook.Ink)
-					if (look.before.isNotEmpty()) WText(look.before, fg.copy(alpha = 0.4f), 14.5f, bold = true, maxLines = 1)
-					WText(line, fg, 20f, bold = true, maxLines = 2, modifier = GlanceModifier.padding(vertical = 6.dp))
-					if (look.after.isNotEmpty()) WText(look.after, fg.copy(alpha = 0.4f), 14.5f, bold = true, maxLines = 1)
-					Spacer(GlanceModifier.defaultWeight())
-					WText(listOf(look.title, look.artist).filter { it.isNotEmpty() }.joinToString(" · "), colors.secondary(WLook.Ink), 12f)
+					WText(look.before, fg.copy(alpha = 0.4f), 12.5f, bold = true)
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						WText(line, fg, 17f, bold = true, maxLines = 3)
+					}
+					WText(look.title, colors.secondary(WLook.Ink), 11.5f)
 				}
-				else -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("format_quote_open", 26.dp, colors.accent)
-						Spacer(GlanceModifier.width(12.dp))
-						WText(line, colors.fg, 15f, bold = true, maxLines = 2, modifier = GlanceModifier.defaultWeight())
+				WSize.S42, WSize.S43, WSize.S44 -> WSurface(colors, WLook.Ink, onClick = open, padding = 14.dp) {
+					val fg = colors.content(WLook.Ink)
+					WText(look.before, fg.copy(alpha = 0.4f), 14f, bold = true)
+					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+						WText(line, fg, 20f, bold = true, maxLines = 2)
+					}
+					WText(look.after, fg.copy(alpha = 0.4f), 14f, bold = true)
+					WText(listOf(look.title, look.artist).filter { it.isNotEmpty() }.joinToString(" · "), colors.secondary(WLook.Ink), 11.5f, modifier = GlanceModifier.padding(top = 6.dp))
+				}
+				else -> WSurface(colors, WLook.Card, onClick = open, padding = if (size == WSize.S41) 8.dp else 8.dp) {
+					Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+						WGlyph("format_quote_open", if (size == WSize.S41) 26.dp else 22.dp, colors.accent)
+						Spacer(GlanceModifier.width(10.dp))
+						WText(line, colors.fg, if (size == WSize.S41) 16f else 13.5f, bold = true, maxLines = 2, modifier = GlanceModifier.defaultWeight())
 					}
 				}
 			}
@@ -359,9 +511,9 @@ class LyricsWidget : GlanceAppWidget() {
 	}
 }
 
-/** listen and name the song: 1×1 cookie, 2×1 pill, 2×2 with the last song found */
+/** listen and name the song: 1×1 cookie, 2×1/3×1 pill, 2×2 with the last song found */
 class RecognizeWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S22)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = context.applicationContext as App
@@ -369,31 +521,32 @@ class RecognizeWidget : GlanceAppWidget() {
 			val colors = WColors(app.palette.collectAsStateCompat(), AppAccent.Music)
 			val look = Widgets.look.collectAsStateCompat()
 			val open = actionStartActivity(Widgets.open(context, "recognize"))
-			when (WSize.current) {
-				WSize.S11 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = open, padding = 0.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("ear_hearing", 32.dp, colors.onAccent) }
+			when (val size = WSize.current) {
+				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = open, padding = 0.dp) {
+					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("ear_hearing", 28.dp, colors.onAccent) }
 				}
-				WSize.S21 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = open, padding = 8.dp) {
+				WSize.S21, WSize.S31, WSize.S41 -> WSurface(colors, WLook.Solid, WShape.Pill, onClick = open, padding = 8.dp) {
+					val ring = if (size == WSize.S21) 46.dp else 52.dp
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Box(GlanceModifier.size(52.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.shape(context, WShape.Round, 52.dp, colors.onAccent.copy(alpha = 0.14f))), null, GlanceModifier.size(52.dp))
-							WGlyph("ear_hearing", 28.dp, colors.onAccent)
+						Box(GlanceModifier.size(ring), contentAlignment = Alignment.Center) {
+							Image(ImageProvider(Pics.shape(context, WShape.Round, ring, colors.onAccent.copy(alpha = 0.14f))), null, GlanceModifier.size(ring))
+							WGlyph("ear_hearing", ring * 0.52f, colors.onAccent)
 						}
-						Spacer(GlanceModifier.width(12.dp))
-						WText("Recognize", colors.onAccent, 16f, bold = true)
+						Spacer(GlanceModifier.width(10.dp))
+						WText(if (size == WSize.S21) "Listen" else "Recognize", colors.onAccent, if (size == WSize.S21) 14.5f else 16f, bold = true)
 					}
 				}
-				else -> WSurface(colors, WLook.Card, onClick = open, padding = 14.dp) {
-					Box(GlanceModifier.size(72.dp), contentAlignment = Alignment.Center) {
-						Image(ImageProvider(Pics.shape(context, WShape.Cookie, 72.dp, colors.accent)), null, GlanceModifier.size(72.dp))
-						WGlyph("ear_hearing", 32.dp, colors.onAccent)
+				else -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
+					Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+						Box(GlanceModifier.size(70.dp), contentAlignment = Alignment.Center) {
+							Image(ImageProvider(Pics.shape(context, WShape.Cookie, 70.dp, colors.accent)), null, GlanceModifier.size(70.dp))
+							WGlyph("ear_hearing", 32.dp, colors.onAccent)
+						}
 					}
-					Spacer(GlanceModifier.defaultWeight())
 					if (look.found.isNotEmpty()) {
-						WText("Last found", colors.muted, 11.5f, bold = true)
-						WText(look.found, colors.fg, 13.5f, bold = true)
-						WText(look.foundBy, colors.muted, 12f)
-					} else WText("Recognize", colors.fg, 14f, bold = true)
+						WText(look.found, colors.fg, 12.5f, bold = true)
+						WText(look.foundBy, colors.muted, 11.5f)
+					} else WText("Recognize", colors.fg, 13.5f, bold = true)
 				}
 			}
 		}

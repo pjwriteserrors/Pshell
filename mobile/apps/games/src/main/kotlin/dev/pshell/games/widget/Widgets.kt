@@ -112,18 +112,10 @@ object Widgets {
 
 private fun app(context: Context) = context.applicationContext as App
 
-/** a round button (play, monitor) drawn as a picture */
-@Composable
-private fun Round(context: Context, icon: String, background: Color, color: Color, size: androidx.compose.ui.unit.Dp, action: Action? = null) {
-	Box(GlanceModifier.size(size).then(if (action != null) GlanceModifier.clickable(action) else GlanceModifier), contentAlignment = Alignment.Center) {
-		Image(ImageProvider(Pics.shape(context, WShape.Round, size, background)), null, GlanceModifier.size(size))
-		WGlyph(icon, size * 0.5f, color)
-	}
-}
-
 // ── continue: the last game in its cover, play starts the stream ──────────────────
+/** docs/mockups/redesign/games-widgets.html › Continue: 1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 */
 class ContinueWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S12, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -145,45 +137,60 @@ class ContinueWidget : GlanceAppWidget() {
 				runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
 			val look = if (cover != null) WLook.Art else WLook.Ink
 			val fg = c.content(look)
+			val muted = c.secondary(look)
 			val now = System.currentTimeMillis() / 1000
 			val name = game?.name ?: "Nothing played yet"
+			val ago = game?.let { Format.ago(it.last, now) }.orEmpty()
 			val line = game?.let { "${Format.ago(it.last, now)} · ${Format.playtime(it.playtime)}" }.orEmpty()
+			val white = Color.White
+			val ink = Color(0xFF141022)
 			when (WSize.current) {
-				WSize.S11 -> WSurface(c, look, WShape.Round, art = cover, onClick = play, padding = 0.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Round(context, "play", Color.White.copy(alpha = 0.92f), Color.Black, 36.dp) }
-				}
-				WSize.S12, WSize.S22 -> WSurface(c, look, art = cover, onClick = play) {
-					Row(GlanceModifier.fillMaxWidth()) {
-						Spacer(GlanceModifier.defaultWeight())
-						Round(context, "play", Color.White.copy(alpha = 0.92f), Color.Black, 38.dp)
-					}
-					Spacer(GlanceModifier.defaultWeight())
-					WText("Continue", fg.copy(alpha = 0.75f), 11.5f)
-					WText(name, fg, 15f, bold = true, maxLines = 2)
-				}
-				WSize.S41, WSize.S31 -> WSurface(c, WLook.Card, onClick = play, padding = 8.dp) {
+				WSize.S11, WSize.S12 -> Single(c.palette.surface, WShape.Round, play, cover) { Key("play", white, ink, null, 34.dp, round = true) }
+				WSize.S21 -> WSurface(c, look, WShape.Rounded, cover, play, 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Cover(context, cover, 60.dp, 60.dp)
-						Spacer(GlanceModifier.width(12.dp))
+						Key("play", white, ink, play, 36.dp)
+						HGap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(name, c.fg, 14.5f, bold = true)
-							WText(line, c.muted, 12f)
+							WText(name, fg, 14f, bold = true)
+							WText(ago, muted, 11.5f)
 						}
-						Round(context, "monitor", c.accentSoft, c.accent, 40.dp, onPc)
-						Spacer(GlanceModifier.width(8.dp))
-						Round(context, "play", c.accent, c.onAccent, 44.dp, play)
 					}
 				}
-				else -> WSurface(c, look, art = cover, padding = 16.dp) {
-					WLabel("Continue · ${game?.pc.orEmpty()}", fg.copy(alpha = 0.8f), "history")
-					Spacer(GlanceModifier.defaultWeight())
-					WText(name, fg, 19f, bold = true, maxLines = 2)
-					WText(line, fg.copy(alpha = 0.75f), 12.5f)
-					Spacer(GlanceModifier.height(10.dp))
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						Pill(context, "Play here", "cast_connected", c.accent, c.onAccent, play)
-						Spacer(GlanceModifier.width(8.dp))
-						Pill(context, "On PC", "monitor", Color.White.copy(alpha = 0.18f), fg, onPc)
+				WSize.S31 -> Line(c, WLook.Card, play, name, line, lead = { Cover(context, cover, 48.dp, 48.dp) }, end = { Key("play", c.accent, c.onAccent, play, 36.dp) })
+				WSize.S41 -> Line(c, WLook.Card, play, name, line, lead = { Cover(context, cover, 52.dp, 52.dp) }, end = {
+					Key("monitor", c.accentSoft, c.accent, onPc, 36.dp)
+					HGap(8.dp)
+					Key("play", c.accent, c.onAccent, play)
+				})
+				else -> {
+					val size = WSize.current
+					WSurface(c, look, WShape.Rounded, cover, play, if (size == WSize.S22) 14.dp else 16.dp) {
+						val label = if (size == WSize.S22) "Continue" else "Continue · ${game?.pc.orEmpty()}".trimEnd(' ', '·')
+						// on cover art the top is the game's logo: the label goes down to the name, on the dark part
+						if (cover == null) Head("history", label, muted)
+						Fill()
+						if (cover != null) Head("history", label, muted)
+						WText(name, fg, when (size) { WSize.S22 -> 16f; WSize.S32 -> 19f; else -> 21f }, bold = true, maxLines = 2)
+						if (size == WSize.S22) {
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								WText(ago, muted, 12f, modifier = GlanceModifier.defaultWeight())
+								Key("play", white, ink, play, 36.dp)
+							}
+						} else {
+							WText(line, muted, 12.5f)
+							Gap(10.dp)
+							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+								if (size == WSize.S32) {
+									WideKey("play", "Play", white, ink, play)
+									HGap(8.dp)
+									Key("monitor", white.copy(alpha = 0.18f), fg, onPc, 40.dp)
+								} else {
+									WideKey("cast_connected", "Play here", white, ink, play)
+									HGap(8.dp)
+									WideKey("monitor", "On PC", white.copy(alpha = 0.18f), fg, onPc)
+								}
+							}
+						}
 					}
 				}
 			}
@@ -194,24 +201,12 @@ class ContinueWidget : GlanceAppWidget() {
 @Composable
 private fun Cover(context: Context, cover: Bitmap?, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
 	if (cover != null) Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(width, height), Color.Black, WShape.Rounded, cover, false, Color.Black)), null, GlanceModifier.size(width, height), contentScale = ContentScale.FillBounds)
-	else Box(GlanceModifier.size(width, height)) {}
-}
-
-@Composable
-private fun Pill(context: Context, text: String, icon: String, background: Color, color: Color, action: Action) {
-	Box(GlanceModifier.height(38.dp).clickable(action), contentAlignment = Alignment.Center) {
-		Image(ImageProvider(Pics.surface(context, androidx.compose.ui.unit.DpSize(124.dp, 38.dp), background, WShape.Pill, null, false, background)), null, GlanceModifier.size(124.dp, 38.dp), contentScale = ContentScale.FillBounds)
-		Row(GlanceModifier.size(124.dp, 38.dp), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-			WGlyph(icon, 17.dp, color)
-			Spacer(GlanceModifier.width(6.dp))
-			WText(text, color, 13f, bold = true)
-		}
-	}
+	else Tile("gamepad_variant_outline", Color(0xFF8B7BFF), width)
 }
 
 // ── this week: play time per day, today lit ──────────────────────────────
 class WeekWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -226,43 +221,50 @@ class WeekWidget : GlanceAppWidget() {
 			val open = actionStartActivity(Widgets.open(context, "stats") { putExtra(MainActivity.EXTRA_TAB, "stats") })
 			val values = week.days.map { it.toFloat() }
 			val total = Format.duration(week.total)
+			@Composable
+			fun Chart(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, modifier: GlanceModifier) {
+				Image(ImageProvider(Pics.bars(context, values, width, height, c.accent, week.today)), null, modifier.height(height), contentScale = ContentScale.FillBounds)
+			}
+			val change = week.total - before.total
+			val changeText = if (before.total > 0) (if (change >= 0) "+" else "−") + Format.duration(kotlin.math.abs(change)) else ""
 			when (WSize.current) {
-				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Round, onClick = open, padding = 6.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WNumber(total, 17f, c.onAccent) }
+				WSize.S11, WSize.S12 -> Single(c.accent, WShape.Round, open) { WNumber(total.substringBefore(' '), 15f, c.onAccent) }
+				WSize.S21 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 12.dp) {
+					Head("chart_bar", "Week", c.muted)
+					Fill()
+					Hero(total, 24f, c.fg, 12.dp)
 				}
-				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
+				WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						if (WSize.current == WSize.S41) {
+							Tile("chart_bar", c.accent)
+							HGap(12.dp)
+						} else HGap(6.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WLabel("This week", c.muted)
-							WNumber(total, 24f, c.fg)
+							WText("This week", c.muted, 12f)
+							WNumber(total, 22f, c.fg)
 						}
-						Image(ImageProvider(Pics.bars(context, values, 64.dp, 38.dp, c.accent, week.today)), null, GlanceModifier.size(64.dp, 38.dp))
+						Chart(if (WSize.current == WSize.S41) 120.dp else 58.dp, 40.dp, GlanceModifier.width(if (WSize.current == WSize.S41) 120.dp else 58.dp))
 					}
 				}
-				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Card, onClick = open) {
-					WLabel("This week", c.muted, "chart_bar")
-					WNumber(total, 30f, c.fg)
-					Spacer(GlanceModifier.defaultWeight())
-					Image(ImageProvider(Pics.bars(context, values, 140.dp, 52.dp, c.accent, week.today)), null, GlanceModifier.fillMaxWidth().height(52.dp), contentScale = ContentScale.FillBounds)
-				}
-				else -> WSurface(c, WLook.Card, onClick = open, padding = 16.dp) {
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-						Column(GlanceModifier.defaultWeight()) {
-							WLabel("This week", c.muted, "chart_bar")
-							WNumber(total, 34f, c.fg)
-							val change = week.total - before.total
-							if (before.total > 0) WText((if (change >= 0) "+" else "−") + Format.duration(kotlin.math.abs(change)) + " vs last week", if (change >= 0) c.muted else c.green, 12f)
+				else -> {
+					val size = WSize.current
+					WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+						Head("chart_bar", "This week", c.muted) {
+							if (size == WSize.S42) week.most.firstOrNull()?.let { WText("Most: ${it.game.name} · ${Format.duration(it.seconds)}", c.muted, 12f) }
+							else if (size == WSize.S32 && changeText.isNotEmpty()) WText(changeText, c.muted, 12f)
 						}
-						week.most.firstOrNull()?.let { top ->
-							Column(horizontalAlignment = Alignment.End) {
-								WText("Most played", c.muted, 11.5f)
-								WText(top.game.name, c.fg, 13.5f, bold = true)
-								WText(Format.duration(top.seconds), c.accent, 12f, bold = true)
+						Fill()
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+							Hero(total, 32f, c.fg, share = if (size == WSize.S42) 0.5f else 1f)
+							if (size == WSize.S42 && changeText.isNotEmpty()) {
+								HGap(10.dp)
+								WText("$changeText vs last week", c.muted, 12f)
 							}
 						}
+						Fill()
+						Chart(280.dp, if (size == WSize.S22) 44.dp else 50.dp, GlanceModifier.fillMaxWidth())
 					}
-					Spacer(GlanceModifier.defaultWeight())
-					Image(ImageProvider(Pics.bars(context, values, 300.dp, 60.dp, c.accent, week.today)), null, GlanceModifier.fillMaxWidth().height(60.dp), contentScale = ContentScale.FillBounds)
 				}
 			}
 		}
@@ -271,7 +273,7 @@ class WeekWidget : GlanceAppWidget() {
 
 // ── free now: what is free to keep, and how long ─────────────────────────────
 class FreeWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S21, WSize.S22, WSize.S41, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -283,33 +285,43 @@ class FreeWidget : GlanceAppWidget() {
 			val open = actionStartActivity(Widgets.open(context, "free") { putExtra(MainActivity.EXTRA_TAB, "free") })
 			val first: FreeGame? = free.firstOrNull()
 			fun left(game: FreeGame) = Format.left(game.until, now).let { if (it.isEmpty()) game.store else "$it left" }
+			val ink = c.content(WLook.Ink)
+			val inkMuted = c.secondary(WLook.Ink)
+			val count = if (free.size == 1) "1 game" else "${free.size} games"
 			when (WSize.current) {
-				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Ink, onClick = open, padding = 12.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("gift_outline", 26.dp, c.accent)
-						Spacer(GlanceModifier.width(12.dp))
-						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.title ?: "Nothing free", c.content(WLook.Ink), 14f, bold = true)
-							WText(first?.let(::left) ?: "", c.secondary(WLook.Ink), 12f)
-						}
-						if (free.size > 1 && WSize.current != WSize.S21) WText("+${free.size - 1}", c.accent, 14f, bold = true)
-					}
+				WSize.S11, WSize.S12 -> Single(c.accent, WShape.Cookie, open) {
+					if (free.isEmpty()) WGlyph("gift_outline", 26.dp, c.onAccent) else WNumber("${free.size}", 20f, c.onAccent)
 				}
-				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Ink, onClick = open) {
-					WLabel("Free now", c.secondary(WLook.Ink), "gift_outline")
-					Spacer(GlanceModifier.defaultWeight())
-					WNumber(free.size.toString(), 40f, c.content(WLook.Ink))
-					WText(first?.title ?: "Nothing free", c.content(WLook.Ink), 13.5f, bold = true, maxLines = 2)
+				WSize.S21 -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 12.dp) {
+					Head("gift_outline", "Free", inkMuted)
+					Fill()
+					Hero(if (free.isEmpty()) "None" else count, 22f, ink, 12.dp)
+				}
+				WSize.S31 -> Line(c, WLook.Ink, open, first?.title ?: "Nothing free", first?.let(::left), lead = { Tile("gift_outline", c.accent) })
+				WSize.S41 -> Line(c, WLook.Ink, open, first?.title ?: "Nothing free", first?.let { "${it.store} · ${left(it)}" }, lead = { Tile("gift_outline", c.accent) },
+					end = { if (free.size > 1) WText("+${free.size - 1}", c.accent, 15f, bold = true) })
+				WSize.S22, WSize.S32 -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 14.dp) {
+					Head("gift_outline", "Free now", inkMuted)
+					Fill()
+					Hero("${free.size}", 44f, ink, share = 0.5f)
+					Fill()
+					WText(first?.title ?: "Nothing free", ink, 13.5f, bold = true)
 					if (first != null) WText(left(first), c.accent, 12f, bold = true)
 				}
-				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
-					WLabel("Free now", c.secondary(WLook.Ink), "gift_outline")
-					Spacer(GlanceModifier.height(8.dp))
-					if (free.isEmpty()) WText("Nothing free right now", c.secondary(WLook.Ink), 13.5f)
-					for (game in free.take(3)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-						WText(game.title, c.content(WLook.Ink), 14f, bold = true, modifier = GlanceModifier.defaultWeight())
-						WText(left(game), c.accent, 12.5f, bold = true)
+				else -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 14.dp) {
+					Head("gift_outline", "Free now", inkMuted)
+					Fill()
+					if (free.isEmpty()) WText("Nothing free right now", inkMuted, 13.5f)
+					for ((index, game) in free.take(3).withIndex()) {
+						if (index > 0) Gap(8.dp)
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							Tile("gift_outline", c.accent, 34.dp)
+							HGap(10.dp)
+							WText(game.title, ink, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+							WText(left(game), c.accent, 12.5f, bold = true)
+						}
 					}
+					Fill()
 				}
 			}
 		}
@@ -318,7 +330,7 @@ class FreeWidget : GlanceAppWidget() {
 
 // ── on sale: wishes that are cheaper, the best discount leads ──────────────────
 class SaleWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S22, WSize.S42)
+	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		val app = app(context)
@@ -330,37 +342,74 @@ class SaleWidget : GlanceAppWidget() {
 			val first = best.firstOrNull()
 			val open = actionStartActivity(Widgets.open(context, "wishlist") { putExtra(MainActivity.EXTRA_TAB, "wishlist") })
 			val percent = first?.let { "−${it.discount}%" } ?: "–"
-			when (WSize.current) {
-				WSize.S11 -> WSurface(c, WLook.Solid, WShape.Cookie, onClick = open, padding = 4.dp) {
-					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WNumber(percent, 17f, c.onAccent) }
-				}
-				WSize.S21, WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						WNumber(percent, 22f, c.green)
-						Spacer(GlanceModifier.width(10.dp))
+			val size = WSize.current
+			if (first == null && size != WSize.S11 && size != WSize.S12) {
+				// nothing on sale: a calm empty state with the wishlist's size, no dash
+				val watching = if (wishes.isEmpty()) "Wishlist empty" else "${wishes.size} on your wishlist"
+				val tall = size == WSize.S22 || size == WSize.S32 || size == WSize.S42 || size == WSize.S43 || size == WSize.S44
+				WSurface(c, WLook.Card, WShape.Rounded, null, open, if (tall) 14.dp else 10.dp) {
+					if (tall) {
+						Head("tag_outline", "On sale", c.muted)
+						Fill()
+						Tile("tag_heart_outline", c.green, 44.dp)
+						Gap(8.dp)
+						WText("Nothing on sale", c.fg, 15f, bold = true)
+						WText(watching, c.muted, 12f)
+						Fill()
+					} else Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						HGap(2.dp)
+						Tile("tag_heart_outline", c.green, 42.dp)
+						HGap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true)
-							if (first != null) WText(first.text, c.muted, 12f)
+							WText(if (size == WSize.S21) "No sales" else "Nothing on sale", c.fg, 14f, bold = true)
+							WText(if (size == WSize.S21) "${wishes.size} wished" else watching, c.muted, 11.5f)
 						}
 					}
 				}
-				WSize.S22, WSize.S32, WSize.S12 -> WSurface(c, WLook.Card, onClick = open) {
-					WLabel("On sale", c.muted, "tag_outline")
-					Spacer(GlanceModifier.defaultWeight())
-					WNumber(percent, 38f, c.green)
-					WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true, maxLines = 2)
-					if (best.size > 1) WText("${best.size - 1} more", c.muted, 11.5f)
+				return@provideContent
+			}
+			when (size) {
+				WSize.S11, WSize.S12 -> Single(if (first != null) c.green else c.palette.surface, WShape.Cookie, open) {
+					if (first != null) WNumber(percent, 14f, c.palette.bg) else WGlyph("tag_outline", 24.dp, c.muted)
 				}
-				else -> WSurface(c, WLook.Card, onClick = open, padding = 16.dp) {
-					WLabel("On sale · ${best.size}", c.muted, "tag_outline")
-					Spacer(GlanceModifier.height(8.dp))
-					if (best.isEmpty()) WText("Nothing on sale", c.muted, 13.5f)
-					for (wish in best.take(3)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-						WText("−${wish.discount}%", c.green, 14f, bold = true)
-						Spacer(GlanceModifier.width(10.dp))
-						WText(wish.title, c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
-						WText(if (wish.atTarget) "target" else wish.text, if (wish.atTarget) c.accent else c.muted, 12.5f, bold = wish.atTarget)
+				WSize.S21 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 12.dp) {
+					WText("On sale", c.muted, 12f, bold = true)
+					Fill()
+					Hero(percent, 24f, c.green, 12.dp)
+				}
+				WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 10.dp) {
+					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+						HGap(6.dp)
+						WNumber(percent, 24f, c.green)
+						HGap(12.dp)
+						Column(GlanceModifier.defaultWeight()) {
+							WText(first?.title ?: "Nothing on sale", c.fg, 14.5f, bold = true)
+							if (first != null) WText(if (WSize.current == WSize.S41 && first.atTarget) "${first.text} · at your target" else first.text, c.muted, 12f)
+						}
+						if (WSize.current == WSize.S41 && best.size > 1) WText("+${best.size - 1}", c.accent, 14f, bold = true)
 					}
+				}
+				WSize.S22, WSize.S32 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+					Head("tag_outline", "On sale", c.muted) { if (WSize.current == WSize.S32 && best.size > 1) WText("${best.size}", c.muted, 12f) }
+					Fill()
+					Hero(percent, 44f, c.green)
+					Fill()
+					WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true)
+					if (first != null) WText(first.text, c.muted, 12f)
+				}
+				else -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
+					Head("tag_outline", "On sale · ${best.size}", c.muted)
+					Fill()
+					if (best.isEmpty()) WText("Nothing on sale", c.muted, 13.5f)
+					for ((index, wish) in best.take(3).withIndex()) {
+						if (index > 0) Gap(6.dp)
+						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+							WText("−${wish.discount}%", c.green, 14f, bold = true, modifier = GlanceModifier.width(54.dp))
+							WText(wish.title, c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+							WText(if (wish.atTarget) "target" else wish.text, if (wish.atTarget) c.accent else c.muted, 12.5f, bold = wish.atTarget)
+						}
+					}
+					Fill()
 				}
 			}
 		}

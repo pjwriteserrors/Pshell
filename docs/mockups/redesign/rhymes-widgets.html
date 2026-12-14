@@ -7,23 +7,25 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.serif { font-family: Georgia, "Noto Serif", serif; font-style: italic; font-weight: 600; letter-spacing: -.5px; }
+.wg.v { display: flex; flex-direction: column; }
+.wg .mid { flex: 1; display: flex; align-items: center; min-height: 0; }
+.wg .bot { display: flex; align-items: center; gap: 8px; }
+.serif { font-family: Georgia, "Noto Serif", serif; font-style: italic; font-weight: 600; letter-spacing: -.5px; line-height: 1; }
 .wave { display: flex; align-items: center; gap: 2px; }
 .wave i { flex: 1; border-radius: 2px; background: currentColor; opacity: .85; }
-.wave i.f { opacity: .25; }
-.hl1 { background: color-mix(in oklab, #f2b880 34%, transparent); border-radius: 4px; padding: 0 2px; box-shadow: inset 0 -2px 0 #f2b880; }
-.hl2 { background: color-mix(in oklab, #86b1ff 30%, transparent); border-radius: 4px; padding: 0 2px; box-shadow: inset 0 -2px 0 #86b1ff; }
 .secs { display: flex; gap: 3px; height: 6px; } .secs i { border-radius: 3px; display: block; height: 100%; }
-.lyr { font-size: 13px; line-height: 1.55; }
-.bpm { font-size: 10.5px; font-weight: 800; letter-spacing: .5px; padding: 3px 7px; border-radius: 7px; background: color-mix(in oklab, currentColor 12%, transparent); }
-.mic { display: grid; place-items: center; background: var(--app); color: var(--on-app); flex: none; }
+.tile { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; flex: none; background: color-mix(in oklab, var(--app) 20%, transparent); color: var(--app); }
+.round { border-radius: 50% !important; }
+.pillbtn { height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 700; width: 100%; }
+.ln { font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln.dim { opacity: .5; font-size: 12px; }
 </style>
 </head>
 <body style="--app: #f2b880; --on-app: #2a1606">
 
 <div class="page-top">
 	<div class="app-mark"><i class="i" data-i="feather"></i></div>
-	<div><h1>Rhymes · widgets</h1><div class="sub">Word and beat of the day, the last song, a quick idea – one layout per size</div></div>
+	<div><h1>Rhymes · widgets</h1><div class="sub">Word and beat of the day, the last song, a quick idea – One UI 5×6</div></div>
 	<a class="back" href="rhymes.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
@@ -32,104 +34,103 @@
 
 <!-- Today -->
 <div class="board">
-	<div class="board-head"><h3>Today</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2 · 4×4</span><span class="note">The daily word as type, the daily beat as a waveform with play.</span></div>
+	<div class="board-head"><h3>Today</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The daily word as type, the daily beat with play.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 solid"><span class="serif" style="font-size:22px">ember</span></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="play" style="font-size:28px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill ink" style="padding-left:8px"><div class="mic sh-cookie" style="width:58px;height:58px;font-size:26px"><i class="i" data-i="play"></i></div><div class="grow"><div class="wt ell">Velvet Smoke</div><div class="ws">92 BPM · beat of the day</div></div></div>
+			<div class="wg x21 card" style="padding:8px 8px 8px 14px;gap:6px"><div class="grow" style="min-width:0"><div class="wl">Today</div><div class="serif" style="font-size:22px">ember</div></div><div class="act round"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 14px 8px 8px;gap:10px"><div class="act sh-cookie" style="border-radius:0;width:48px;height:48px"><i class="i" data-i="play"></i></div><div class="grow" style="min-width:0"><div class="serif" style="font-size:22px">ember</div><div class="ws">noun · 92 bpm</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 16px 8px 8px;gap:12px"><div class="act sh-cookie" style="border-radius:0;width:50px;height:50px"><i class="i" data-i="play"></i></div><div class="grow" style="min-width:0"><div class="serif" style="font-size:24px">ember</div><div class="ws">noun · lo-fi · 92 bpm</div></div><div style="text-align:center"><div class="wn s num" style="color:var(--amber)">12</div><div class="ws">days</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:16px">
-				<div class="row"><span class="wl"><i class="i" data-i="fire"></i>Word of the day</span></div>
-				<div class="serif push" style="font-size:36px;line-height:1">ember</div>
-				<div class="ws mt8">remember · december · tender</div>
+			<div class="wg x22 ink v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="fire" style="color:var(--app)"></i>Today</span>
+				<div class="mid"><div class="serif" style="font-size:32px">ember</div></div>
+				<div class="bot" style="justify-content:space-between"><span class="ws" style="color:var(--amber);opacity:1;font-weight:700">12 days</span><div class="act round"><i class="i" data-i="play"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:16px;flex-direction:row;gap:14px">
-				<div style="flex:1;display:flex;flex-direction:column"><span class="wl"><i class="i" data-i="music_note"></i>Beat of the day</span><div class="wt mt8" style="font-size:19px">Velvet Smoke</div><div class="row mt4" style="gap:6px"><span class="bpm">92 BPM</span><span class="bpm">A MIN</span></div>
-					<div class="wave push" id="w1" style="height:32px;color:var(--app)"></div></div>
-				<div style="width:1px;background:color-mix(in oklab,currentColor 12%,transparent)"></div>
-				<div style="width:112px;display:flex;flex-direction:column"><span class="wl">Word</span><div class="serif mt8" style="font-size:30px;line-height:1">ember</div><div class="mic push" style="width:52px;height:52px;border-radius:18px;font-size:26px;align-self:flex-end"><i class="i" data-i="play"></i></div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 ink v" style="padding:12px 14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="fire" style="color:var(--app)"></i>Today</span><span class="ws" style="color:var(--amber);opacity:1;font-weight:700">12 days</span></div>
+				<div class="mid" style="flex-direction:column;align-items:flex-start;justify-content:center"><div class="serif" style="font-size:36px">ember</div><div class="ws mt4">noun · 92 bpm</div></div>
+				<div class="bot"><div class="wave grow" id="w1" style="height:26px;color:var(--app)"></div><div class="act round"><i class="i" data-i="play"></i></div></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44" style="padding:20px;background:linear-gradient(160deg,#5a3a1c,#1c120a);color:#fbeee2">
-				<div class="row"><span class="wl"><i class="i" data-i="fire"></i>Today · Sun 14</span><span class="grow"></span><span class="bpm">12-day streak</span></div>
-				<div class="serif mt16" style="font-size:58px;line-height:.95">ember</div>
-				<div class="ws mt8" style="font-size:13px">remember · december · surrender · tender</div>
-				<div class="push" style="background:rgba(0,0,0,.25);border-radius:22px;padding:14px">
-					<div class="row"><div class="grow"><div class="wt">Velvet Smoke</div><div class="ws">92 BPM · A minor</div></div><div class="mic" style="width:50px;height:50px;border-radius:18px;font-size:26px"><i class="i" data-i="play"></i></div></div>
-					<div class="wave mt12" id="w2" style="height:34px;color:var(--app)"></div>
-				</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 ink v" style="padding:14px 16px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="fire" style="color:var(--app)"></i>Today's beat</span><span class="ws" style="color:var(--amber);opacity:1;font-weight:700">12 days</span></div>
+				<div class="mid" style="justify-content:space-between;gap:12px"><div><div class="serif" style="font-size:40px">ember</div><div class="ws mt4">noun · lo-fi by Kaido · 92 bpm</div></div><div class="act sh-cookie" style="border-radius:0;width:62px;height:62px;font-size:30px"><i class="i" data-i="play"></i></div></div>
+				<div class="wave" id="w2" style="height:24px;color:var(--app)"></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Song -->
+<!-- Last song -->
 <div class="board">
-	<div class="board-head"><h3>Last song</h3><span class="sizes">2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Go on writing where you stopped; the section strip shows how far the song is.</span></div>
+	<div class="board-head"><h3>Last song</h3><span class="sizes">2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">Go on writing where you stopped; the section strip shows how far the song is.</span></div>
 	<div class="canvas wall2">
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card"><div class="ico"><i class="i" data-i="feather"></i></div><div class="grow"><div class="wt ell">A moon you made</div><div class="ws">Verse 2 · 1 h</div></div></div>
+			<div class="wg x21 card" style="padding:8px 12px 8px 8px;gap:9px"><div class="tile"><i class="i" data-i="feather"></i></div><div class="grow" style="min-width:0"><div class="wt">Moonlit</div><div class="ws">24 lines</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card" style="padding:8px 14px 8px 8px;gap:10px"><div class="tile"><i class="i" data-i="feather"></i></div><div class="grow" style="min-width:0"><div class="wt">Moonlit</div><div class="ws">Verse 2 · 24 lines</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card" style="padding:8px 16px 8px 8px;gap:12px"><div class="tile" style="width:48px;height:48px"><i class="i" data-i="feather"></i></div><div class="grow" style="min-width:0"><div class="wt">Moonlit</div><div class="ws ell">a moon that you made with your fingers</div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:14px">
-				<div class="wt">A moon you made</div>
-				<div class="secs mt8"><i style="flex:3;background:var(--app)"></i><i style="flex:2;background:var(--blue)"></i><i style="flex:3;background:var(--app);opacity:.5"></i><i style="flex:2;background:currentColor;opacity:.12"></i></div>
-				<div class="lyr push" style="opacity:.8">holding on to <span class="hl1">embers</span>,<br>bright as you <span class="hl1">remember</span></div>
+			<div class="wg x22 card v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="feather" style="color:var(--app)"></i>Moonlit</span>
+				<div class="mid" style="flex-direction:column;align-items:stretch;justify-content:center"><div class="ln dim">we kept the night</div><div class="ln" style="font-weight:650">a moon you made</div></div>
+				<div class="secs"><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:#86b1ff"></i><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:color-mix(in oklab, currentColor 14%, transparent)"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink"><div class="ico"><i class="i" data-i="feather"></i></div><div class="grow"><div class="wt ell">A moon you made</div><div class="ws ell">“bright as you remember”</div></div><div class="act"><i class="i" data-i="pencil"></i></div></div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:16px">
-				<div class="row"><div class="grow"><div class="wt" style="font-size:17px">A moon you made</div><div class="ws">Verse 2 · 14 lines · 1 h ago</div></div><div class="act"><i class="i" data-i="pencil"></i></div></div>
-				<div class="lyr push">holding on to <span class="hl1">embers</span>, bright as you <span class="hl1">remember</span><br>the <span class="hl2">night</span> we let the <span class="hl2">light</span> in</div>
-				<div class="secs mt8"><i style="flex:3;background:var(--app)"></i><i style="flex:2;background:var(--blue)"></i><i style="flex:3;background:var(--app);opacity:.5"></i><i style="flex:2;background:currentColor;opacity:.12"></i></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card v" style="padding:12px 14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="feather" style="color:var(--app)"></i>Moonlit</span><span class="ws">24 lines</span></div>
+				<div class="mid" style="flex-direction:column;align-items:stretch;justify-content:center"><div class="ln dim">we kept the night in a jar</div><div class="ln dim">stars on the floor</div><div class="ln" style="font-weight:650">a moon that you made</div></div>
+				<div class="secs"><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:#86b1ff"></i><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:color-mix(in oklab, currentColor 14%, transparent)"></i></div>
 			</div>
 		</div>
-		<div class="slot"><span class="sz">4×4</span>
-			<div class="wg x44 card" style="padding:20px">
-				<div class="row"><div class="grow"><div class="wt" style="font-size:19px">A moon you made</div><div class="ws">Velvet Smoke · 92 BPM</div></div><div class="mic sh-squircle" style="width:46px;height:46px;font-size:22px"><i class="i" data-i="play"></i></div></div>
-				<div class="secs mt12"><i style="flex:3;background:var(--app)"></i><i style="flex:2;background:var(--blue)"></i><i style="flex:3;background:var(--app);opacity:.5"></i><i style="flex:2;background:currentColor;opacity:.12"></i></div>
-				<div class="row mt4 ws" style="gap:0"><span style="flex:3">Verse</span><span style="flex:2">Hook</span><span style="flex:3">Verse 2</span><span style="flex:2">Hook</span></div>
-				<div class="lyr mt12" style="font-size:14px;line-height:1.7">
-					<div style="opacity:.5">the city hums a different <span class="hl2">tune</span></div>
-					<div style="opacity:.5">we drew it on the window, <span class="hl2">soon</span></div>
-					<div>holding on to <span class="hl1">embers</span>,</div>
-					<div>bright as you <span class="hl1">remember</span></div>
-					<div style="display:flex;align-items:center;gap:4px;opacity:.5">the <span style="width:2px;height:16px;background:var(--app)"></span></div>
-				</div>
-				<div class="row push" style="gap:8px"><span class="pill app">december</span><span class="pill">tender</span><span class="pill">surrender</span></div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 ink v" style="padding:14px 16px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="feather" style="color:var(--app)"></i>Moonlit</span><span class="ws">Verse 2 · 24 lines</span></div>
+				<div class="mid" style="flex-direction:column;align-items:stretch;justify-content:center"><div class="ln dim">we kept the night in a jar by the door</div><div class="ln dim">counting the stars that fell on the floor</div><div class="ln" style="font-weight:700;font-size:15px">a moon that you made with your fingers</div></div>
+				<div class="secs"><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:#86b1ff"></i><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:#b69cff"></i><i style="flex:1;background:color-mix(in oklab, currentColor 14%, transparent)"></i></div>
 			</div>
 		</div>
 	</div>
 </div>
 
-<!-- Idea -->
+<!-- Quick idea -->
 <div class="board">
-	<div class="board-head"><h3>Quick idea</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1</span><span class="note">Say or type one line straight into Ideas.</span></div>
+	<div class="board-head"><h3>Quick idea</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2</span><span class="note">Say or type one line straight into Ideas.</span></div>
 	<div class="canvas wall3">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie mic"><i class="i" data-i="microphone_outline" style="font-size:32px"></i></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="microphone" style="font-size:28px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill solid" style="padding:0 8px 0 20px"><div class="wt grow" style="font-size:16px">Idea…</div><div style="width:58px;height:58px;border-radius:50%;background:var(--on-app);color:var(--app);display:grid;place-items:center;font-size:26px"><i class="i" data-i="microphone_outline"></i></div></div>
+			<div class="wg x21 solid pill" style="padding:0 6px 0 16px;gap:8px"><i class="i" data-i="lightbulb_outline" style="font-size:22px"></i><span class="grow wt">Idea</span><div class="act ghost round" style="width:40px;height:40px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid pill" style="padding:0 8px 0 18px;gap:10px"><i class="i" data-i="lightbulb_outline" style="font-size:22px"></i><span class="grow wt" style="font-size:16px">Idea</span><div class="act ghost round" style="width:46px;height:46px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card pill" style="padding:0 10px 0 20px;gap:12px"><i class="i" data-i="lightbulb_outline" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:15px">Idea…</span><div class="act round" style="width:50px;height:50px"><i class="i" data-i="microphone"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 ink" style="padding:14px">
-				<div class="row"><div class="mic sh-cookie" style="width:60px;height:60px;font-size:28px"><i class="i" data-i="microphone_outline"></i></div><span class="grow"></span><i class="i" data-i="keyboard_outline" style="font-size:22px;opacity:.6"></i></div>
-				<div class="push wl">Last idea · 2 h</div>
-				<div class="serif mt4" style="font-size:16px;line-height:1.2">“a moon that you made with your fingers”</div>
+			<div class="wg x22 solid v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="lightbulb_outline"></i>Idea</span>
+				<div class="mid" style="justify-content:center"><div class="sh-cookie" style="width:66px;height:66px;background:var(--on-app);color:var(--app);display:grid;place-items:center;font-size:30px"><i class="i" data-i="microphone"></i></div></div>
+				<div class="pillbtn" style="background:color-mix(in oklab, var(--on-app) 14%, transparent)"><i class="i" data-i="keyboard_outline"></i>Type</div>
 			</div>
-		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card pill" style="padding:0 8px 0 22px"><i class="i" data-i="lightbulb_on_outline" style="font-size:22px;color:var(--app)"></i><div class="grow ws" style="font-size:15px">Idea…</div><div class="act ghost" style="border-radius:50%"><i class="i" data-i="keyboard_outline"></i></div><div class="act" style="border-radius:50%;width:56px;height:56px;font-size:26px"><i class="i" data-i="microphone_outline"></i></div></div>
 		</div>
 	</div>
 </div>
@@ -137,16 +138,25 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · writing day</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#5a3a1c,#140d07 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#4a3220,#120d09 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x22 card" style="padding:14px"><span class="wl"><i class="i" data-i="fire"></i>Word</span><div class="serif push" style="font-size:32px;line-height:1">ember</div><div class="ws mt4 ell">remember · tender</div></div>
-			<div class="wg x22 card" style="padding:12px"><div class="wt" style="font-size:13.5px">A moon you made</div><div class="secs mt8"><i style="flex:3;background:var(--app)"></i><i style="flex:2;background:var(--blue)"></i><i style="flex:3;background:var(--app);opacity:.5"></i><i style="flex:2;background:currentColor;opacity:.12"></i></div><div class="lyr push" style="font-size:12px;opacity:.8">holding on to <span class="hl1">embers</span>, bright as you <span class="hl1">remember</span></div></div>
-			<div class="wg x21 pill ink" style="padding-left:6px"><div class="mic sh-cookie" style="width:52px;height:52px;font-size:22px"><i class="i" data-i="play"></i></div><div class="grow"><div class="wt ell" style="font-size:13px">Velvet Smoke</div><div class="ws">92 BPM</div></div></div>
-			<div class="wg x11 cookie sh-cookie mic"><i class="i" data-i="microphone_outline" style="font-size:28px"></i></div>
-			<div class="appicon"><b><i class="i" data-i="music"></i></b>Music</div>
-			<div class="appicon"><b><i class="i" data-i="book_alphabet"></i></b>Words</div>
+			<div class="wg x52 ink v" style="padding:14px 16px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="fire" style="color:var(--app)"></i>Today's beat</span><span class="ws" style="color:var(--amber);opacity:1;font-weight:700">12 days</span></div>
+				<div class="mid" style="justify-content:space-between;gap:12px"><div><div class="serif" style="font-size:40px">ember</div><div class="ws mt4">noun · 92 bpm</div></div><div class="act sh-cookie" style="border-radius:0;width:62px;height:62px;font-size:30px"><i class="i" data-i="play"></i></div></div>
+				<div class="wave" id="w3" style="height:24px;color:var(--app)"></div>
+			</div>
+			<div class="wg x32 card v" style="padding:12px 14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="feather" style="color:var(--app)"></i>Moonlit</span><span class="ws">24 lines</span></div>
+				<div class="mid" style="flex-direction:column;align-items:stretch;justify-content:center"><div class="ln dim">we kept the night in a jar</div><div class="ln dim">stars on the floor</div><div class="ln" style="font-weight:650">a moon that you made</div></div>
+				<div class="secs"><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:#86b1ff"></i><i style="flex:2;background:var(--app)"></i><i style="flex:1;background:color-mix(in oklab, currentColor 14%, transparent)"></i></div>
+			</div>
+			<div class="wg x22 solid v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="lightbulb_outline"></i>Idea</span>
+				<div class="mid" style="justify-content:center"><div class="sh-cookie" style="width:66px;height:66px;background:var(--on-app);color:var(--app);display:grid;place-items:center;font-size:30px"><i class="i" data-i="microphone"></i></div></div>
+				<div class="pillbtn" style="background:color-mix(in oklab, var(--on-app) 14%, transparent)"><i class="i" data-i="keyboard_outline"></i>Type</div>
+			</div>
 		</div>
 	</div></div></div>
 </div>
@@ -154,13 +164,12 @@
 <section class="ideas">
 	<h2>Widget notes</h2>
 	<div class="cols">
-		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Today splits by size: 1×1 only the word, 2×1 only the beat with play, 2×2 the word with its rhymes, 4×2 both side by side.</li>
-			<li><span class="tag p1">now</span>Last song 4×4 shows the last lines with the rhyme highlighter marks and three rhyme chips for the next line.</li>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Layout</h4><ul>
+			<li><span class="tag p1">now</span>Three bands per size: label · word or lines · play or section strip. One-row sizes: button · text · count.</li>
+			<li><span class="tag p1">now</span>The word in serif italic as a picture (the app font is not available to widgets).</li>
 		</ul></div>
-		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>The word of the day in a serif italic, the one place with a second typeface, so it reads like a dictionary entry.</li>
-			<li><span class="tag p2">next</span>Quick idea 1×1 records on long-press without opening the app; a short tap opens the keyboard line.</li>
+		<div class="box"><h4><i class="i" data-i="lightbulb_outline"></i>Idea</h4><ul>
+			<li><span class="tag p1">now</span>Mic records into Ideas, the body opens typing.</li>
 		</ul></div>
 	</div>
 </section>
@@ -168,7 +177,7 @@
 <script src="icons.js"></script>
 <script src="appicons.js"></script>
 <script>
-for (const [id, n, at] of [["w1", 40, 0], ["w2", 60, 0]]) { const w = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * .8) * 60 + Math.sin(i * 2.1) * 20)) + "%"; if (i < at) b.className = "f"; w.appendChild(b); } }
+for (const [id, n] of [["w1", 30], ["w2", 64], ["w3", 64]]) { const w = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * .8) * 60 + Math.sin(i * 2.1) * 20)) + "%"; w.appendChild(b); } }
 </script>
 <script src="kit.js"></script>
 </body>

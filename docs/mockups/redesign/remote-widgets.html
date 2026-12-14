@@ -7,144 +7,167 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="widgets.css">
 <style>
-.a1 { --c1: #2f9a8a; --c2: #082622; }
-.cv { border-radius: 14px; background: linear-gradient(135deg, var(--c1), var(--c2)); position: relative; overflow: hidden; flex: none; }
-.cv::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.3), transparent 45%); }
-.tg { border-radius: 20px; display: grid; place-items: center; background: color-mix(in oklab, currentColor 9%, transparent); }
-.tg .i { font-size: 23px; }
-.tg.on { background: var(--app); color: var(--on-app); }
-.tg.rec.on { background: var(--red); color: #2a0808; }
-.tl { font-size: 10.5px; font-weight: 600; opacity: .75; margin-top: 4px; white-space: nowrap; }
-.vol { height: 46px; border-radius: 16px; background: color-mix(in oklab, currentColor 10%, transparent); position: relative; overflow: hidden; display: flex; align-items: center; padding-left: 14px; gap: 8px; font-size: 13px; font-weight: 650; }
-.vol::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v, 60%); background: color-mix(in oklab, var(--app) 40%, transparent); }
-.vol > * { position: relative; }
-.pcrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
-.pcrow + .pcrow { border-top: 1px solid color-mix(in oklab, currentColor 9%, transparent); }
-.sd { width: 9px; height: 9px; border-radius: 50%; background: var(--green); flex: none; }
-.sd.off { background: var(--faint); }
+.wg .t1 { font-size: 15px; font-weight: 700; letter-spacing: -.2px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg .t2 { font-size: 12px; opacity: .66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.wg .t2.c { opacity: 1; font-weight: 650; }
+.wg .hv { font-size: 44px; font-weight: 760; letter-spacing: -1.8px; line-height: .95; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wg .hv.m { font-size: 32px; letter-spacing: -1.2px; }
+.wg .hv.s { font-size: 24px; letter-spacing: -.8px; }
+.wg .hv small { font-size: 14px; font-weight: 650; letter-spacing: 0; opacity: .65; margin-left: 2px; }
+.wg .lbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; opacity: .72; white-space: nowrap; }
+.wg .lbl .i { font-size: 15px; }
+.wg .fill { flex: 1; min-height: 4px; }
+.wg .rw { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wg .tile { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; flex: none; background: color-mix(in oklab, var(--t, var(--app)) 20%, transparent); color: var(--t, var(--app)); }
+.wg .tile .i { font-size: 23px; }
+.wg .tile.sm { width: 34px; height: 34px; border-radius: 12px; }
+.wg .tile.sm .i { font-size: 18px; }
+.wg .key { width: 44px; height: 44px; border-radius: 16px; display: grid; place-items: center; flex: none; background: var(--k, var(--app)); color: var(--kf, var(--on-app)); }
+.wg .key .i { font-size: 22px; }
+.wg .key.round { border-radius: 50%; }
+.wg .key.sm { width: 36px; height: 36px; border-radius: 13px; }
+.wg .key.sm .i { font-size: 19px; }
+.wg .key.lg { width: 56px; height: 56px; border-radius: 20px; }
+.wg .key.lg .i { font-size: 28px; }
+.wg .key.wide { width: auto; padding: 0 14px; gap: 6px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; }
+.wg .key.ghost { background: color-mix(in oklab, currentColor 11%, transparent); color: inherit; }
+.wg .x { display: flex; align-items: center; gap: 4px; justify-content: space-between; }
+.wg.x11.bare { background: none; box-shadow: none; padding: 0; }
+.one { width: 54px; height: 54px; display: grid; place-items: center; flex: none; position: relative; }
+.one .i { font-size: 27px; }
+.one.o-round { border-radius: 50%; } .one.o-sq { border-radius: 36%; }
+.one b { font-size: 15px; font-weight: 760; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.wg.btn { flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 10px; }
+.wg.col1 { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; padding: 10px 14px; }
+.wg .bar6 { height: 6px; border-radius: 3px; background: color-mix(in oklab, currentColor 14%, transparent); overflow: hidden; }
+.wg .bar6 > i { display: block; height: 100%; border-radius: 3px; background: var(--b, var(--app)); }
+.wg .vals { display: flex; gap: 10px; }
+.wg .vals > div { flex: 1; min-width: 0; }
+.wg .vals b { display: block; font-size: 20px; font-weight: 750; letter-spacing: -.6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wg .vals span { font-size: 11px; opacity: .65; }
+.wg .art { border-radius: 16px; flex: none; background: linear-gradient(135deg, var(--c1), var(--c2)); position: relative; overflow: hidden; }
+.wg .art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.3), transparent 45%); }
+.wg .sd { width: 9px; height: 9px; border-radius: 50%; background: var(--green); flex: none; }
+.wg .sd.off { background: var(--faint); } .wg .sd.warn { background: var(--amber); }
+.wg .div { height: 1px; background: color-mix(in oklab, currentColor 10%, transparent); margin: 6px 0; }
+.a1 { --c1: #e0764a; --c2: #3b1408; }
+.wg.art .art { box-shadow: 0 8px 18px rgba(0,0,0,.3); }
 </style>
 </head>
-<body style="--app: var(--blue); --on-app: #0a1530">
+<body style="--app: var(--blue); --on-app: #0b1730">
 
 <div class="page-top">
-	<div class="app-mark"><i class="i" data-i="remote"></i></div>
-	<div><h1>Remote · widgets</h1><div class="sub">Media, quick keys, trackpad, PC – one layout per size</div></div>
+	<div class="app-mark"><i class="i" data-i="widgets_outline"></i></div>
+	<div><h1>Remote · widgets</h1><div class="sub">Media, quick keys, trackpad and the PC – v2 for One UI 5×6</div></div>
 	<a class="back" href="remote.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
 	<div class="seg"></div>
 </div>
 
 <div class="boards">
-
-<!-- Media -->
 <div class="board">
-	<div class="board-head"><h3>Media</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Controls the PC's player; volume as a fill slider from 2×2 up.</span></div>
-	<div class="canvas wall2">
-		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 solid round"><i class="i" data-i="play_pause" style="font-size:34px"></i></div>
-		</div>
-		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid pill" style="padding:0 16px 0 10px"><div class="cv a1" style="width:60px;height:60px;border-radius:50%"></div><div class="grow"><div class="wt ell">The Expanse</div><div class="ws ell">mpv</div></div><i class="i" data-i="pause" style="font-size:26px"></i></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:14px">
-				<div class="row"><div class="cv a1" style="width:44px;height:44px;border-radius:13px"></div><div class="grow"><div class="wt ell" style="font-size:13.5px">The Expanse</div><div class="ws ell">S3 · E4</div></div></div>
-				<div class="vol push" style="--v:62%"><i class="i" data-i="volume_medium" style="font-size:20px"></i>62</div>
-				<div class="row mt8" style="justify-content:space-between"><i class="i" data-i="skip_previous" style="font-size:24px"></i><div class="act" style="border-radius:15px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px"></i></div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 card"><div class="cv a1" style="width:60px;height:60px"></div><div class="grow"><div class="wt ell">The Expanse</div><div class="ws ell">mpv · cogi</div></div><i class="i" data-i="skip_previous" style="font-size:24px;opacity:.7"></i><div class="act" style="border-radius:50%"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px;opacity:.7"></i></div>
-		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 ink" style="padding:14px 16px">
-				<div class="row"><div class="cv a1" style="width:58px;height:58px;border-radius:16px"></div><div class="grow"><div class="wt" style="font-size:17px">The Expanse</div><div class="ws">S3 · E4 · mpv on cogi</div></div><i class="i" data-i="monitor_share" style="font-size:22px;opacity:.6"></i></div>
-				<div class="row push" style="gap:10px"><div class="vol grow" style="--v:62%"><i class="i" data-i="volume_medium" style="font-size:20px"></i>62</div><div class="act ghost" style="height:46px;border-radius:16px"><i class="i" data-i="skip_previous"></i></div><div class="act" style="height:46px;width:56px;border-radius:16px"><i class="i" data-i="pause"></i></div><div class="act ghost" style="height:46px;border-radius:16px"><i class="i" data-i="skip_next"></i></div></div>
-			</div>
-		</div>
-	</div>
-</div>
-
-<!-- Commands (quick keys) -->
-<div class="board">
-	<div class="board-head"><h3>Quick keys</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Lock, screenshot, do not disturb, record, keep awake, Bluetooth, sleep, stream – lit when on.</span></div>
+	<div class="board-head"><h3>Media</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2 · 5×4</span><span class="note">What plays on the PC, in its cover's colours.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="lock_outline" style="font-size:32px"></i></div>
+			<div class="wg x11 bare "><div class="one o-round a1" style="background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--on-app)"><i class="i" data-i="pause" style="font-size:24px;color:#2a120a;background:#fff4ee;width:34px;height:34px;border-radius:50%;display:grid;place-items:center"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 card" style="padding:8px;gap:8px"><div class="tg on" style="flex:1;height:100%"><i class="i" data-i="bell_off_outline"></i></div><div class="tg" style="flex:1;height:100%"><i class="i" data-i="lock_outline"></i></div></div>
+			<div class="wg x21 art a1 " style="padding:10px 12px 10px 10px"><div class="key sm" style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><div class="grow"><div class="t1">Night Drive</div><div class="t2">Kavinsky</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 ink "><div class="art a1" style="width:48px;height:48px;border-radius:14px"></div><div class="grow"><div class="t1">Night Drive</div><div class="t2">Kavinsky · cogi</div></div><div class="key sm" style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 ink "><div class="art a1" style="width:52px;height:52px;border-radius:14px"></div><div class="grow"><div class="t1">Night Drive</div><div class="t2">Kavinsky · cogi</div></div><i class="i" data-i="skip_previous" style="font-size:24px"></i><div class="key " style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:24px"></i></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-				<div class="tg"><i class="i" data-i="lock_outline"></i></div><div class="tg on"><i class="i" data-i="bell_off_outline"></i></div>
-				<div class="tg"><i class="i" data-i="monitor_screenshot"></i></div><div class="tg on"><i class="i" data-i="coffee_outline"></i></div>
-			</div>
+			<div class="wg x22 art a1 "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span></div><div class="fill"></div><div class="t1" style="font-size:16px">Night Drive</div><div class="t2">Kavinsky</div><div class="fill"></div><div class="x"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div class="key " style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="padding:8px;gap:8px"><div class="tg" style="flex:1;height:100%"><i class="i" data-i="lock_outline"></i></div><div class="tg on" style="flex:1;height:100%"><i class="i" data-i="bell_off_outline"></i></div><div class="tg" style="flex:1;height:100%"><i class="i" data-i="monitor_screenshot"></i></div><div class="tg rec on" style="flex:1;height:100%"><i class="i" data-i="record_rec"></i></div><div class="tg" style="flex:1;height:100%"><i class="i" data-i="cast_connected"></i></div></div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 art a1 " style="background-image:linear-gradient(180deg,rgba(0,0,0,.4) 0%,rgba(0,0,0,.4) 30%,rgba(0,0,0,.75) 100%),linear-gradient(150deg,var(--c1),var(--c2))"><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span></div><div class="fill"></div><div class="t1 clamp2" style="font-size:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">E39 – Pain of the Past</div><div class="t2" style="white-space:nowrap;overflow:hidden">Attack on Titan</div><div class="fill"></div><div class="x"><i class="i" data-i="skip_previous" style="font-size:28px"></i><div class="key lg" style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:28px"></i></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-				<div class="tg"><div style="display:grid;justify-items:center"><i class="i" data-i="lock_outline"></i><span class="tl">Lock</span></div></div>
-				<div class="tg on"><div style="display:grid;justify-items:center"><i class="i" data-i="bell_off_outline"></i><span class="tl">Quiet</span></div></div>
-				<div class="tg"><div style="display:grid;justify-items:center"><i class="i" data-i="monitor_screenshot"></i><span class="tl">Shot</span></div></div>
-				<div class="tg rec on"><div style="display:grid;justify-items:center"><i class="i" data-i="record_rec"></i><span class="tl">4:12</span></div></div>
-				<div class="tg on"><div style="display:grid;justify-items:center"><i class="i" data-i="coffee_outline"></i><span class="tl">Awake</span></div></div>
-				<div class="tg"><div style="display:grid;justify-items:center"><i class="i" data-i="bluetooth"></i><span class="tl">Bluetooth</span></div></div>
-				<div class="tg"><div style="display:grid;justify-items:center"><i class="i" data-i="sleep"></i><span class="tl">Sleep</span></div></div>
-				<div class="tg"><div style="display:grid;justify-items:center"><i class="i" data-i="cast_connected"></i><span class="tl">Stream</span></div></div>
-			</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 art a1 " style="flex-direction:row;gap:14px;align-items:center"><div class="art a1" style="width:134px;height:134px;border-radius:22px"></div><div class="grow" style="display:flex;flex-direction:column;align-self:stretch"><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi · Desk</span><span class="grow"></span></div><div class="fill"></div><div class="t1" style="font-size:19px">Night Drive</div><div class="t2">Kavinsky · OutRun</div><div class="fill"></div><div class="x"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div class="key " style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i><i class="i" data-i="volume_high" style="font-size:20px"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×4</span>
+			<div class="wg x54 ink "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi · Desk</span><span class="grow"></span><i class="i" data-i="cast" style="font-size:18px"></i></div><div class="fill"></div><div style="display:grid;place-items:center"><div class="art a1" style="width:150px;height:150px;border-radius:26px"></div></div><div style="text-align:center;margin-top:12px"><div class="t1" style="font-size:20px">Night Drive</div><div class="t2">Kavinsky</div></div><div class="fill"></div><div class="bar6" style="--b:#fff"><i style="width:42%"></i></div><div class="x" style="margin-top:10px;padding:0 18px"><i class="i" data-i="skip_previous" style="font-size:30px"></i><div class="key lg" style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:30px"></i></div></div>
 		</div>
 	</div>
 </div>
 
-<!-- Trackpad -->
 <div class="board">
-	<div class="board-head"><h3>Trackpad</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1</span><span class="note">Opens straight into the pad of the chosen PC; larger sizes add the keyboard and air mouse.</span></div>
-	<div class="canvas wall3">
-		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="gesture_tap" style="font-size:32px"></i></div>
-		</div>
-		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 solid pill" style="padding:0 18px 0 12px"><div class="ico" style="border-radius:50%;width:52px;height:52px;font-size:26px"><i class="i" data-i="gesture_tap"></i></div><div class="grow"><div class="wt">Trackpad</div><div class="ws">cogi</div></div></div>
-		</div>
-		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 card" style="padding:10px;gap:8px">
-				<div style="flex:1;border-radius:20px;background:linear-gradient(170deg,color-mix(in oklab,var(--fg) 9%,transparent),transparent);box-shadow:inset 0 0 0 1px var(--line);position:relative">
-					<span style="position:absolute;left:46%;top:34%;width:22px;height:22px;border-radius:50%;background:color-mix(in oklab,var(--app) 55%,transparent)"></span>
-					<span class="wl" style="position:absolute;left:10px;bottom:8px"><i class="i" data-i="monitor"></i>cogi</span>
-				</div>
-				<div class="row" style="gap:6px"><div class="act ghost" style="flex:1;height:38px;border-radius:13px"><i class="i" data-i="keyboard_outline"></i></div><div class="act ghost" style="flex:1;height:38px;border-radius:13px"><i class="i" data-i="rotate_3d_variant"></i></div></div>
-			</div>
-		</div>
-		<div class="slot"><span class="sz">4×1</span>
-			<div class="wg x41 ink" style="gap:10px"><div class="act" style="width:56px;height:56px;border-radius:19px;font-size:26px"><i class="i" data-i="gesture_tap"></i></div><div class="grow"><div class="wt">Trackpad</div><div class="ws">cogi · awake</div></div><div class="act ghost"><i class="i" data-i="keyboard_outline"></i></div><div class="act ghost"><i class="i" data-i="rotate_3d_variant"></i></div></div>
-		</div>
-	</div>
-</div>
-
-<!-- PC -->
-<div class="board">
-	<div class="board-head"><h3>PC</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×2</span><span class="note">Awake or asleep; wake or lock in one tap. 4×2 lists every PC.</span></div>
+	<div class="board-head"><h3>Quick keys</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The picked commands as coloured keys; lit when on.</span></div>
 	<div class="canvas">
 		<div class="slot"><span class="sz">1×1</span>
-			<div class="wg x11 round card" style="box-shadow:inset 0 0 0 3px var(--green)"><i class="i" data-i="monitor" style="font-size:32px"></i></div>
+			<div class="wg x11 bare "><div class="one o-cookie sh-cookie " style="background:color-mix(in oklab, var(--blue) 24%, var(--surface));color:var(--blue)"><i class="i" data-i="lock_outline"></i></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×1</span>
-			<div class="wg x21 pill card" style="padding:0 10px 0 18px"><span class="sd off"></span><div class="grow"><div class="wt">Laptop</div><div class="ws">Asleep</div></div><div class="act" style="border-radius:50%"><i class="i" data-i="power"></i></div></div>
+			<div class="wg x21 card " style="padding:8px"><div class="grow" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card " style="padding:8px"><div class="grow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><div class="key" style="width:100%;height:100%;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card " style="padding:8px"><div class="grow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><div class="key" style="width:100%;height:100%;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--red) 20%, transparent);--kf:var(--red)"><i class="i" data-i="record_rec"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--amber) 20%, transparent);--kf:var(--amber)"><i class="i" data-i="coffee_outline"></i></div></div></div>
 		</div>
 		<div class="slot"><span class="sz">2×2</span>
-			<div class="wg x22 solid" style="padding:16px">
-				<div class="row"><i class="i" data-i="monitor" style="font-size:22px"></i><span class="wl">cogi</span></div>
-				<div class="push"><div class="wn s">Awake</div><div class="ws mt4">4 h 12 min</div></div>
-				<div class="act mt12" style="width:100%;height:44px;border-radius:16px;display:flex;gap:8px;justify-content:center;font-size:14px;font-weight:700"><i class="i" data-i="lock_outline" style="font-size:20px"></i>Lock</div>
-			</div>
+			<div class="wg x22 card " style="padding:10px"><div class="grow" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><div class="key" style="width:100%;height:100%;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--red) 20%, transparent);--kf:var(--red)"><i class="i" data-i="record_rec"></i></div></div></div>
 		</div>
-		<div class="slot"><span class="sz">4×2</span>
-			<div class="wg x42 card" style="padding:10px 16px">
-				<div class="pcrow"><div class="ico"><i class="i" data-i="monitor"></i></div><div class="grow"><div class="wt">cogi</div><div class="ws"><span class="sd" style="display:inline-block;margin-right:4px"></span>Awake · 4 h</div></div><div class="act ghost" style="border-radius:14px"><i class="i" data-i="lock_outline"></i></div></div>
-				<div class="pcrow"><div class="ico" style="opacity:.6"><i class="i" data-i="laptop"></i></div><div class="grow"><div class="wt">Laptop</div><div class="ws"><span class="sd off" style="display:inline-block;margin-right:4px"></span>Asleep</div></div><div class="act" style="border-radius:14px"><i class="i" data-i="power"></i></div></div>
-			</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 card " style="padding:10px"><div class="grow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><div class="key" style="width:100%;height:100%;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--red) 20%, transparent);--kf:var(--red)"><i class="i" data-i="record_rec"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--amber) 20%, transparent);--kf:var(--amber)"><i class="i" data-i="coffee_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="bluetooth"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card "><div class="rw"><span class="lbl"><i class="i" data-i="view_dashboard_outline"></i>cogi</span><span class="grow"></span><span class="t2">Commands</span></div><div class="fill"></div><div class="grow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-self:stretch"><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><span class="t2" style="font-size:10.5px;margin:0">Lock</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><span class="t2" style="font-size:10.5px;margin:0">Shot</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div><span class="t2" style="font-size:10.5px;margin:0">DND</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--red) 20%, transparent);--kf:var(--red)"><i class="i" data-i="record_rec"></i></div><span class="t2" style="font-size:10.5px;margin:0">Record</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--amber) 20%, transparent);--kf:var(--amber)"><i class="i" data-i="coffee_outline"></i></div><span class="t2" style="font-size:10.5px;margin:0">Awake</span></div></div><div style="height:8px"></div><div class="grow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-self:stretch"><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="bluetooth"></i></div><span class="t2" style="font-size:10.5px;margin:0">BT</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--muted) 20%, transparent);--kf:var(--muted)"><i class="i" data-i="weather_night"></i></div><span class="t2" style="font-size:10.5px;margin:0">Sleep</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--app) 20%, transparent);--kf:var(--app)"><i class="i" data-i="cast_connected"></i></div><span class="t2" style="font-size:10.5px;margin:0">Stream</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--amber) 20%, transparent);--kf:var(--amber)"><i class="i" data-i="brightness_6"></i></div><span class="t2" style="font-size:10.5px;margin:0">Light</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><div class="key" style="width:100%;height:44px;--k:color-mix(in oklab, var(--green) 20%, transparent);--kf:var(--green)"><i class="i" data-i="volume_off"></i></div><span class="t2" style="font-size:10.5px;margin:0">Mute</span></div></div></div>
+		</div>
+	</div>
+</div>
+
+<div class="board">
+	<div class="board-head"><h3>Trackpad</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2</span><span class="note">Straight into the trackpad; the keyboard and media one tap away.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 bare "><div class="one o-cookie sh-cookie " style="background:var(--app);color:var(--on-app)"><i class="i" data-i="gesture_tap"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 solid btn "><i class="i" data-i="gesture_tap" style="font-size:22px"></i><span class="t1">Trackpad</span></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 solid "><div class="tile" style="--t:var(--on-app)"><i class="i" data-i="gesture_tap"></i></div><div class="grow"><div class="t1">Trackpad</div><div class="t2">cogi</div></div><div class="key " style="--k:var(--on-app);--kf:var(--app)"><i class="i" data-i="keyboard_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card " style="padding:8px"><div class="grow" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:var(--app);--kf:var(--bg)"><i class="i" data-i="gesture_tap"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--muted) 20%, transparent);--kf:var(--muted)"><i class="i" data-i="keyboard_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--muted) 20%, transparent);--kf:var(--muted)"><i class="i" data-i="play_pause"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--muted) 20%, transparent);--kf:var(--muted)"><i class="i" data-i="music"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 solid "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span><div class="key sm" style="--k:color-mix(in oklab, var(--on-app) 14%, transparent);--kf:var(--on-app);width:30px;height:30px;font-size:16px"><i class="i" data-i="keyboard_outline"></i></div></div><div class="fill"></div><i class="i" data-i="gesture_tap" style="font-size:44px;align-self:center"></i><div class="fill"></div><span class="t1" style="align-self:center">Trackpad</span></div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 solid "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span></div><div class="fill"></div><div class="rw"><i class="i" data-i="gesture_tap" style="font-size:44px"></i><div class="t1" style="font-size:18px">Trackpad</div></div><div class="fill"></div><div class="x"><div class="key sm" style="--k:var(--on-app);--kf:var(--app)"><i class="i" data-i="keyboard_outline"></i></div><span class="grow"></span><div class="key sm" style="--k:color-mix(in oklab, var(--on-app) 14%, transparent);--kf:var(--on-app)"><i class="i" data-i="play_pause"></i></div></div></div>
+		</div>
+	</div>
+</div>
+
+<div class="board">
+	<div class="board-head"><h3>PC</h3><span class="sizes">1×1 · 2×1 · 3×1 · 5×1 · 2×2 · 3×2 · 5×2</span><span class="note">The PC in front: wake when asleep, lock when awake.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 bare "><div class="one o-round " style="background:var(--app);color:var(--on-app)"><i class="i" data-i="lock_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card " style="padding:10px 10px 10px 16px"><div class="grow"><div class="t1">cogi</div><div class="t2 c" style="color:var(--green)">Awake</div></div><div class="key sm"><i class="i" data-i="lock_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×1</span>
+			<div class="wg x31 card "><div class="tile"><i class="i" data-i="monitor"></i></div><div class="grow"><div class="t1">cogi</div><div class="t2 c" style="color:var(--green)">Awake · LAN</div></div><div class="key "><i class="i" data-i="lock_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×1</span>
+			<div class="wg x51 card "><div class="rw grow"><div class="tile sm"><i class="i" data-i="monitor"></i></div><div class="grow"><div class="t1">cogi</div><div class="t2 c" style="color:var(--green)">Awake</div></div><div class="key sm"><i class="i" data-i="lock_outline"></i></div></div><div style="width:1px;align-self:stretch;background:color-mix(in oklab,currentColor 12%,transparent)"></div><div class="rw grow"><div class="tile sm" style="--t:var(--faint)"><i class="i" data-i="laptop"></i></div><div class="grow"><div class="t1">Laptop</div><div class="t2">Asleep</div></div><div class="key sm" style="--k:color-mix(in oklab, var(--green) 20%, transparent);--kf:var(--green)"><i class="i" data-i="power"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 tone "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span></div><div class="fill"></div><div class="hv s" style="color:var(--green)">Awake</div><div class="t2">LAN</div><div class="fill"></div><div class="x"><div class="key "><i class="i" data-i="lock_outline"></i></div><span class="t2">+1</span></div></div>
+		</div>
+		<div class="slot"><span class="sz">3×2</span>
+			<div class="wg x32 tone "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span><span class="sd"></span></div><div class="fill"></div><div class="hv m">Awake</div><div class="t2">LAN · unlocked</div><div class="fill"></div><div class="rw"><div class="key wide"><i class="i" data-i="lock_outline"></i>Lock</div><span class="grow"></span><span class="t2">Laptop asleep</span></div></div>
+		</div>
+		<div class="slot"><span class="sz">5×2</span>
+			<div class="wg x52 card "><div class="rw"><span class="lbl"><i class="i" data-i="devices"></i>PCs</span><span class="grow"></span></div><div class="fill"></div><div class="rw"><div class="tile sm"><i class="i" data-i="monitor"></i></div><div class="grow"><div class="t1">cogi</div><div class="t2 c" style="color:var(--green)">Awake</div></div><div class="key sm"><i class="i" data-i="lock_outline"></i></div></div><div class="div"></div><div class="rw"><div class="tile sm" style="--t:var(--faint)"><i class="i" data-i="laptop"></i></div><div class="grow"><div class="t1">Laptop</div><div class="t2">Asleep</div></div><div class="key sm" style="--k:color-mix(in oklab, var(--green) 20%, transparent);--kf:var(--green)"><i class="i" data-i="power"></i></div></div></div>
 		</div>
 	</div>
 </div>
@@ -152,20 +175,16 @@
 </div>
 
 <div class="homes">
-	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
-	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#1d3358,#0b0f18 70%)">
+	<div><div class="cap"><b>Home screen</b> · One UI 5×6</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a2a22,#120e0c 70%)">
 		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
 		<div class="homegrid">
-			<div class="wg x42 ink" style="padding:12px 14px">
-				<div class="row"><div class="cv a1" style="width:50px;height:50px;border-radius:14px"></div><div class="grow"><div class="wt">The Expanse</div><div class="ws">mpv on cogi</div></div></div>
-				<div class="row push" style="gap:8px"><div class="vol grow" style="--v:62%;height:42px"><i class="i" data-i="volume_medium" style="font-size:18px"></i>62</div><div class="act" style="height:42px;border-radius:15px"><i class="i" data-i="pause"></i></div></div>
-			</div>
-			<div class="wg x22 card" style="padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:7px">
-				<div class="tg"><i class="i" data-i="lock_outline"></i></div><div class="tg on"><i class="i" data-i="bell_off_outline"></i></div>
-				<div class="tg"><i class="i" data-i="monitor_screenshot"></i></div><div class="tg"><i class="i" data-i="cast_connected"></i></div>
-			</div>
-			<div class="wg x22 solid" style="padding:14px"><div class="row"><i class="i" data-i="monitor" style="font-size:20px"></i><span class="wl">cogi</span></div><div class="push"><div class="wn s">Awake</div><div class="ws">4 h 12 min</div></div></div>
-			<div class="wg x41 ink" style="gap:10px"><div class="act" style="width:54px;height:54px;border-radius:18px;font-size:26px"><i class="i" data-i="gesture_tap"></i></div><div class="grow"><div class="wt">Trackpad</div><div class="ws">cogi</div></div><div class="act ghost"><i class="i" data-i="keyboard_outline"></i></div></div>
+			<div class="wg x52 art a1 " style="flex-direction:row;gap:14px;align-items:center"><div class="art a1" style="width:134px;height:134px;border-radius:22px"></div><div class="grow" style="display:flex;flex-direction:column;align-self:stretch"><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi · Desk</span><span class="grow"></span></div><div class="fill"></div><div class="t1" style="font-size:19px">Night Drive</div><div class="t2">Kavinsky · OutRun</div><div class="fill"></div><div class="x"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div class="key " style="--k:#fff4ee;--kf:#2a120a"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i><i class="i" data-i="volume_high" style="font-size:20px"></i></div></div></div>
+			<div class="wg x32 solid "><div class="rw"><span class="lbl"><i class="i" data-i="monitor"></i>cogi</span><span class="grow"></span><i class="i" data-i="gesture_two_double_tap" style="font-size:18px"></i></div><div class="fill"></div><div class="rw"><i class="i" data-i="gesture_tap" style="font-size:44px"></i><div><div class="t1" style="font-size:18px">Trackpad</div><div class="t2">2+ fingers: gestures</div></div></div><div class="fill"></div><div class="x"><div class="key sm" style="--k:var(--on-app);--kf:var(--app)"><i class="i" data-i="keyboard_outline"></i></div><div class="key sm" style="--k:color-mix(in oklab, var(--on-app) 14%, transparent);--kf:var(--on-app)"><i class="i" data-i="skip_previous"></i></div><div class="key sm" style="--k:color-mix(in oklab, var(--on-app) 14%, transparent);--kf:var(--on-app)"><i class="i" data-i="play_pause"></i></div><div class="key sm" style="--k:color-mix(in oklab, var(--on-app) 14%, transparent);--kf:var(--on-app)"><i class="i" data-i="skip_next"></i></div></div></div>
+			<div class="wg x11 bare "><div class="one o-cookie sh-cookie " style="background:color-mix(in oklab, var(--blue) 24%, var(--surface));color:var(--blue)"><i class="i" data-i="lock_outline"></i></div></div>
+			<div class="wg x11 bare "><div class="one o-round " style="background:var(--app);color:var(--on-app)"><i class="i" data-i="lock_outline"></i></div></div>
+			<div class="wg x21 card " style="padding:10px 10px 10px 16px"><div class="grow"><div class="t1">cogi</div><div class="t2 c" style="color:var(--green)">Awake</div></div><div class="key sm"><i class="i" data-i="lock_outline"></i></div></div>
+			<div class="wg x51 card " style="padding:8px"><div class="grow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-self:stretch"><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--blue) 20%, transparent);--kf:var(--blue)"><i class="i" data-i="lock_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--cyan) 20%, transparent);--kf:var(--cyan)"><i class="i" data-i="monitor_screenshot"></i></div><div class="key" style="width:100%;height:100%;--k:var(--pink);--kf:var(--bg)"><i class="i" data-i="bell_off_outline"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--red) 20%, transparent);--kf:var(--red)"><i class="i" data-i="record_rec"></i></div><div class="key" style="width:100%;height:100%;--k:color-mix(in oklab, var(--amber) 20%, transparent);--kf:var(--amber)"><i class="i" data-i="coffee_outline"></i></div></div></div>
 		</div>
 	</div></div></div>
 </div>
@@ -173,14 +192,15 @@
 <section class="ideas">
 	<h2>Widget notes</h2>
 	<div class="cols">
-		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
-			<li><span class="tag p1">now</span>Quick keys: the key count follows the size (1, 2, 4, 5, 8) in the order set in the widget setup; labels only from 4×2.</li>
-			<li><span class="tag p1">now</span>Volume as a fill slider (tap left/right half = −/+ 5) from 2×2 up.</li>
-			<li><span class="tag p1">now</span>Trackpad widget replaces the scenes widget; it opens the pad with the PC already chosen.</li>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Style v2</h4><ul>
+			<li>Opaque surfaces only – a see-through widget has no contrast over a photo wallpaper.</li>
+			<li>Every size fills its height: label on top, the hero in the middle, actions or context at the bottom; one-row sizes are icon · two lines · action.</li>
+			<li>Small sizes drop secondary bits instead of cutting words; drawn at the widget's real size (SizeMode.Exact), so corners stay round.</li>
+			<li>One UI 5×6: a cell is 54 × 73 dp; wide widgets take all five columns.</li>
 		</ul></div>
-		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
-			<li><span class="tag p1">now</span>Record key turns red and shows the running time while recording.</li>
-			<li><span class="tag p2">next</span>PC 1×1: a ring in state colour around the device glyph – green awake, none asleep.</li>
+		<div class="box"><h4><i class="i" data-i="resize"></i>Remote</h4><ul>
+			<li>Media takes the cover's colours; the play key is always the light squircle.</li>
+			<li>Quick keys keep each command's own colour; a lit command is filled.</li>
 		</ul></div>
 	</div>
 </section>
