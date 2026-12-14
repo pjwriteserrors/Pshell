@@ -33,6 +33,15 @@ NasCalendar), `ms-calendar` (MsCalendar), `expenses` (Netcore's
 rest), `updates` (Updates.remind), `invoice` (Pdf: Remind on the due date),
 `watch` (Amazfit's battery warning), `server`.
 
+## Shared
+
+A reminder can be shared with other members (`members`, the portal's "Share with", `@name` in a
+quick-add line: `morgen 9 Müll raus @ev !!`). Every member gets it on all their devices at the
+level the owner set (their own levels do not apply); Done by any of them is done for all, a
+snooze moves it for all. Only the owner changes or deletes it. The shell shows "from <owner>" on
+the overlay, in the toast's app name and in the lists, and "with <members>" on own shared ones;
+it keeps its member name (`me`) in the cache for that, offline too.
+
 ## The shell's sources
 
 `Reminders.fire(source, { key, title, body, icon, actions, post, done })`:

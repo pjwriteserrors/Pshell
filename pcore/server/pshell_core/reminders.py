@@ -1279,7 +1279,7 @@ async def list_all(request):
     now = time.time()
     levels = rems.levels(user)
     return {"reminders": rems.listing(user, now), "levels": levels, "sources": await rems.sources(user, levels, now),
-            "people": rems.people(user)}
+            "people": rems.people(user), "me": user}
 
 
 async def list_active(request):

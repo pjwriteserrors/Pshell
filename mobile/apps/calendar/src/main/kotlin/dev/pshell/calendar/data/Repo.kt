@@ -374,6 +374,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 					put("title", JsonPrimitive(parsed.title))
 					put("trigger", JsonPrimitive(parsed.trigger))
 					chosen?.let { put("level", JsonPrimitive(it)) }
+					parsed.putMembers(this)
 				}))
 				refreshReminders()
 				result = parsed.title + " · " + Reminder.triggerText(parsed.trigger)
@@ -388,6 +389,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 					put("all_day", JsonPrimitive(parsed.allDay))
 					parsed.repeat?.let { put("repeat", it) }
 					chosen?.let { put("level", JsonPrimitive(it)) }
+					parsed.putMembers(this)
 				}
 				call("POST", "/api/reminders", JsonObject(fields))
 				refreshReminders()
@@ -567,6 +569,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		val fields = buildMap<String, JsonElement> {
 			put("title", JsonPrimitive(parsed?.title ?: Quick.title(text).ifEmpty { text.trim() }))
 			level?.let { put("level", JsonPrimitive(it)) }
+			parsed?.putMembers(this)
 			when {
 				picked != null -> put("at", JsonPrimitive(picked.toLong()))
 				parsed != null && parsed.trigger.isNotEmpty() && parsed.trigger != "time" -> put("trigger", JsonPrimitive(parsed.trigger))

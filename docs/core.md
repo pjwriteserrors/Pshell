@@ -822,6 +822,11 @@ as its owner; the phone's NAS token needs no core caps, as for the calendar). Ke
   (`expenses`, at 9:00 of due − remind days; `body` the group, `due`); undelivered parcels (`parcels`, `url` the carrier's page, `state`) and
   birthdays of people with gift ideas (`gifts`) from the watches. `url` (http/https) opens with a
   reminder; `source` names whose it is (default `own`), `ref` the thing it came from
+- shared: `members` (user names, at most 20) also see it in their list and `/active`, get its
+  events and may `ack` (done for all), `snooze` (for all, `reminder_snooze` carries `by`) and `fire`
+  it; `PATCH`/`DELETE` by a member is a 403. A member taken out gets `reminder_ack` (if it was
+  pending) and `reminders`. `parse` reads `@name` into `members`. `GET /api/reminders` also has
+  `people` (the other users, to share with) and `me`
 - `GET /api/reminders/active` → `{active: [{reminder, occurrence, escalated}]}` (fired, not acknowledged)
 - `POST /api/reminders {title, note?, at?, all_day?, repeat?, level?, escalate_min?, trigger?, url?, source?, ref?}` →
   reminder (level: the member's `own` level when missing). `PATCH /api/reminders/<id>` the same
