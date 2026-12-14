@@ -93,6 +93,10 @@ class AppStore(private val context: Context) {
 	private val results = ConcurrentHashMap<Int, CompletableDeferred<Boolean>>()
 	private val sessions = ConcurrentHashMap<Int, String>()
 	private var running: Job? = null
+	/** what waits to be installed, in order; one runner works it off (see [install]) */
+	private val pending = ArrayList<StoreApp>()
+	/** packages someone asked for in front: Android's dialog may open at once for them */
+	private val front = HashSet<String>()
 
 	var auto: Boolean
 		get() = prefs.getBoolean("auto", true)
@@ -162,26 +166,45 @@ class AppStore(private val context: Context) {
 		jobs.value = if (value == null) jobs.value - pkg else jobs.value + (pkg to value)
 	}
 
-	/** [list] one after another (netcore itself last: it ends this process). */
+	/**
+	 * [list] one after another (netcore itself last: it ends this process).
+	 * An app that already waits or installs is not queued again – a second
+	 * tap, "Update all" after "Update" or the background check meanwhile
+	 * would otherwise download it once more; asked for in front, it only
+	 * becomes a front one. There is one runner for the whole queue.
+	 */
 	fun install(list: List<StoreApp>, inFront: Boolean = true) {
-		val ordered = list.sortedBy { it.pkg == context.packageName }
-		for (a in ordered) if (a.pkg !in jobs.value) job(a.pkg, AppJob.Waiting)
+		for (a in list) {
+			if (inFront) front += a.pkg
+			if (a.pkg in jobs.value) continue
+			job(a.pkg, AppJob.Waiting)
+			pending += a
+		}
+		pending.sortBy { it.pkg == context.packageName }
+		if (running?.isActive == true) return
 		running = scope.launch {
 			val done = ArrayList<String>()
-			for (a in ordered) {
+			var anyFront = false
+			while (true) {
+				val a = pending.removeFirstOrNull() ?: break
 				if (jobs.value[a.pkg] == null) continue
-				val ok = queue.withLock { runCatching { installOne(a, inFront) }.getOrDefault(false) }
+				val inFrontNow = a.pkg in front
+				anyFront = anyFront || inFrontNow
+				val ok = queue.withLock { runCatching { installOne(a, inFrontNow) }.getOrDefault(false) }
 				job(a.pkg, null)
+				front -= a.pkg
+				readInstalled()
 				if (ok) done += a.name
 			}
-			readInstalled()
-			if (!inFront && done.isNotEmpty() && notifyAfter) notifyUpdated(done)
+			if (!anyFront && done.isNotEmpty() && notifyAfter) notifyUpdated(done)
 		}
 	}
 
 	/** Stops everything: the waiting ones and the running install (its session abandoned). */
 	fun stop() {
 		running?.cancel()
+		pending.clear()
+		front.clear()
 		for (id in sessions.keys.toList()) {
 			runCatching { context.packageManager.packageInstaller.abandonSession(id) }
 			finished(id, false)
@@ -198,6 +221,9 @@ class AppStore(private val context: Context) {
 	}
 
 	private suspend fun installOne(a: StoreApp, inFront: Boolean): Boolean {
+		// already there (installed meanwhile, by another round or by hand): nothing to do
+		readInstalled()
+		if ((installed.value[a.pkg]?.code ?: -1) >= a.code) return true
 		job(a.pkg, AppJob.Downloading(0f))
 		val file = download(a) ?: run {
 			if (inFront) app.say("${a.name}: download failed")
@@ -205,7 +231,8 @@ class AppStore(private val context: Context) {
 		}
 		job(a.pkg, AppJob.Installing)
 		val ok = withContext(Dispatchers.IO) { commit(a, file) }
-		file.delete()
+		// kept when it failed or was not confirmed: trying again needs no new download
+		if (ok) file.delete()
 		if (ok && a.source.isNotEmpty()) prefs.edit().putString("src-${a.pkg}", a.source).apply()
 		return ok
 	}
@@ -216,6 +243,9 @@ class AppStore(private val context: Context) {
 		val token = core.deviceToken ?: return@withContext null
 		val dir = File(context.cacheDir, "apks").apply { mkdirs() }
 		val file = File(dir, "${a.pkg}-${a.code}.apk")
+		// older builds of this app left behind go; a complete download of this one is used as it is
+		dir.listFiles { f -> f.name.startsWith("${a.pkg}-") && f != file }?.forEach { it.delete() }
+		if (file.isFile && a.sha256.isNotEmpty() && sha256(file) == a.sha256) return@withContext file
 		val request = Request.Builder().url("$base/api/apps/${a.pkg}/apk?code=${a.code}").header("Authorization", "Bearer $token").header("X-Pshell", "1").build()
 		runCatching {
 			http.newCall(request).execute().use { response ->
@@ -245,6 +275,19 @@ class AppStore(private val context: Context) {
 				if (a.sha256.isNotEmpty() && sha != a.sha256) null else file
 			}
 		}.getOrNull().also { if (it == null) file.delete() }
+	}
+
+	private fun sha256(file: File): String {
+		val digest = MessageDigest.getInstance("SHA-256")
+		file.inputStream().use { input ->
+			val buffer = ByteArray(1 shl 16)
+			while (true) {
+				val n = input.read(buffer)
+				if (n < 0) break
+				digest.update(buffer, 0, n)
+			}
+		}
+		return digest.digest().joinToString("") { "%02x".format(it) }
 	}
 
 	private suspend fun commit(a: StoreApp, file: File): Boolean {
@@ -292,9 +335,13 @@ class AppStore(private val context: Context) {
 	/** In the background: the updates of the apps set to auto. */
 	suspend fun autoUpdate() {
 		if (!auto || !refresh()) return
-		val list = updates().filter { autoFor(it.pkg) }
-		if (list.isEmpty() || !canInstall()) return
-		install(list, inFront = false)
+		val list = updates().filter { autoFor(it.pkg) && it.pkg !in jobs.value }
+		if (list.isEmpty() || !canInstall()) {
+			running?.join()
+			return
+		}
+		// the queue lives on the main thread (the screen adds to it from there too)
+		withContext(Dispatchers.Main) { install(list, inFront = false) }
 		running?.join()
 	}
 
@@ -333,7 +380,7 @@ class AppStore(private val context: Context) {
 			val prefs = context.getSharedPreferences("apps", Context.MODE_PRIVATE)
 			if (!prefs.getBoolean("auto", true)) return
 			val constraints = Constraints.Builder().setRequiredNetworkType(if (prefs.getBoolean("wifi", true)) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
-			WorkManager.getInstance(context).enqueueUniqueWork("apps-soon", ExistingWorkPolicy.REPLACE,
+			WorkManager.getInstance(context).enqueueUniqueWork("apps-soon", ExistingWorkPolicy.APPEND_OR_REPLACE,
 				OneTimeWorkRequestBuilder<AppsCheck>().setInitialDelay(20, TimeUnit.SECONDS).setConstraints(constraints).build())
 		}
 	}

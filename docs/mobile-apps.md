@@ -287,6 +287,13 @@ PC-Widget und in Remote (Power-Knopf, Widget), `access` aus `/api/power`.
   seit 2026-01-01 und versionName = Anzahl der Commits (`mobile/build.gradle.kts`),
   netcore `apps/AppStore.kt` + `ui/AppsScreen.kt` (stündlich im WLAN und nach dem
   Event, PackageInstaller mit `USER_ACTION_NOT_REQUIRED` und Update-Ownership).
+  Korrigiert 2026-12-14: eine Warteschlange für alles (ein zweiter Klick,
+  „Update all“ oder der Hintergrund-Check reihen eine App, die schon wartet
+  oder lädt, nicht noch einmal ein), vor jeder Installation wird geprüft, ob
+  der Build schon drauf ist, eine fertig geladene APK bleibt bis zur
+  erfolgreichen Installation liegen (ein neuer Versuch lädt nicht neu), und
+  neue Veröffentlichungen brechen einen laufenden Check nicht mehr ab
+  (`APPEND_OR_REPLACE` statt `REPLACE`).
 
 Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/netcore.html`,
 `netcore-widgets.html`): Akzent `AppAccent.Netcore`, schwebendes Dock mit
