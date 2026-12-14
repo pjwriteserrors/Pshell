@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Home – energy with meter readings</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.yb { display: flex; align-items: flex-end; gap: 5px; height: 92px; margin-top: 14px; }
+.yb > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
+.yb i { display: block; width: 100%; border-radius: 5px; background: var(--app); }
+.yb i.f { opacity: .25; }
+.yb i.now { background: linear-gradient(to top, var(--app) 0 58%, color-mix(in oklab, var(--app) 25%, transparent) 58%); }
+.yb span { font-size: 10px; color: var(--faint); font-weight: 600; }
+.pay { position: relative; height: 12px; border-radius: 6px; background: color-mix(in oklab, var(--red) 55%, var(--surface-3)); overflow: hidden; margin-top: 16px; }
+.pay > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+.pay .plan { background: color-mix(in oklab, var(--app) 38%, var(--surface-3)); }
+.pay .paid { background: var(--app); }
+.legend { display: flex; gap: 14px; margin-top: 9px; font-size: 11.5px; color: var(--muted); }
+.legend b { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; vertical-align: 0; }
+.rd .tt { font-variant-numeric: tabular-nums; }
+.rd .end b { color: var(--fg); font-weight: 650; font-size: 14px; display: block; }
+.rd.est .tt, .rd.est .end b { color: var(--muted); }
+.rd.est .ic { background: transparent; box-shadow: inset 0 0 0 1.5px dashed var(--line); border: 1.5px dashed var(--faint); }
+.entry { font-size: 46px; font-weight: 750; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; text-align: center; margin-top: 6px; }
+.entry .cur { display: inline-block; width: 3px; height: 40px; background: var(--app); border-radius: 2px; vertical-align: -4px; margin-left: 3px; }
+.entry small { font-size: 18px; color: var(--muted); font-weight: 600; letter-spacing: 0; margin-left: 6px; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+.keys > div { height: 46px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; font-weight: 600; }
+.keys > div.q { background: transparent; color: var(--muted); }
+.ntf { margin: 12px 12px 0; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 24px; padding: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.ntf .in { height: 42px; border-radius: 21px; background: var(--surface-2); display: flex; align-items: center; padding: 0 6px 0 16px; gap: 8px; margin-top: 10px; font-size: 15px; }
+</style>
+</head>
+<body style="--app: #ffd166; --on-app: #2a1f00">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="meter_electric_outline"></i></div>
+	<div><h1>Smart Home · Energy with meter readings</h1><div class="sub">Mockup · readings, billing year, back payment, estimated reading between readings</div></div>
+	<a class="back" href="smarthome.html" style="margin-left:auto">Smart Home</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Energy -->
+<div><div class="cap"><b>Energy</b> · billing year from the meter, month from the plugs</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib ghost sm"><i class="i" data-i="currency_eur"></i></div></div>
+		<div class="large" style="margin-top:0">Energy</div>
+		<div class="hero mt12">
+			<div class="row"><div class="lbl small muted grow">Billing year · Mar – Feb</div><span class="pill bad">Back payment</span></div>
+			<div class="big mt8">€ 92</div>
+			<div class="small muted mt4">€ 1,112 forecast · € 1,020 payments · 3,103 kWh</div>
+			<div class="pay"><i class="plan" style="width:91.7%"></i><i class="paid" style="width:76.4%"></i></div>
+			<div class="legend"><span><b style="background:var(--app)"></b>€ 850 paid</span><span><b style="background:color-mix(in oklab, var(--app) 38%, var(--surface-3))"></b>€ 170 to come</span><span><b style="background:color-mix(in oklab, var(--red) 55%, var(--surface-3))"></b>€ 92 short</span></div>
+		</div>
+		<div class="card mt12 row"><div class="grow"><div class="lbl"><i class="i" data-i="meter_electric_outline"></i>Meter today</div><div class="mid mt8">≈ 14,101 <small class="muted" style="font-size:13px">kWh</small></div><div class="small muted mt4">read Dec 1 · 13,968</div></div><div class="btn sm tonal"><i class="i" data-i="plus"></i>Reading</div></div>
+		<div class="card mt12">
+			<div class="row"><div class="lbl grow"><i class="i" data-i="calendar_month_outline"></i>kWh by month</div><span class="small muted">9.9 kWh / day</span></div>
+			<div class="yb">
+				<div><i style="height:82%"></i><span>M</span></div><div><i style="height:71%"></i><span>A</span></div><div><i style="height:63%"></i><span>M</span></div><div><i style="height:58%"></i><span>J</span></div><div><i style="height:56%"></i><span>J</span></div><div><i style="height:58%"></i><span>A</span></div><div><i style="height:65%"></i><span>S</span></div><div><i style="height:74%"></i><span>O</span></div><div><i style="height:85%"></i><span>N</span></div><div><i class="now" style="height:91%"></i><span class="appc">D</span></div><div><i class="f" style="height:95%"></i><span>J</span></div><div><i class="f" style="height:86%"></i><span>F</span></div>
+			</div>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="flash"></i>Now</div><div class="mid mt8">312 <small class="muted" style="font-size:13px">W</small></div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="calendar_today"></i>December</div><div class="mid mt8">€ 41 <small class="muted" style="font-size:13px">≈ 133 kWh</small></div></div>
+		</div>
+		<div class="sect"><h3>December</h3><span>Readings</span></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="desktop_tower_monitor"></i></div><div class="tx"><div class="tt">Desk</div><div class="bar mt4" style="height:5px"><i style="width:31%"></i></div></div><div class="end" style="color:var(--fg)"><b>41 kWh</b></div></div>
+			<div class="li"><div class="ic app"><i class="i" data-i="fridge_outline"></i></div><div class="tx"><div class="tt">Fridge</div><div class="bar mt4" style="height:5px"><i style="width:14%"></i></div></div><div class="end" style="color:var(--fg)"><b>18 kWh</b></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="home_variant"></i></div><div class="tx"><div class="tt">Rest of the home</div><div class="bar mt4" style="height:5px"><i style="width:44%; background:var(--muted)"></i></div></div><div class="end" style="color:var(--fg)"><b>≈ 59 kWh</b></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="lightbulb_group_outline"></i></div><div class="on"><i class="i" data-i="lightning_bolt_outline"></i><span>Energy</span></div><div><i class="i" data-i="power_socket_eu"></i></div></div>
+</div></div></div>
+
+<!-- 2 Readings -->
+<div><div class="cap"><b>Readings</b> · per period kWh and kWh/day, today estimated</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib ghost sm"><i class="i" data-i="arrow_left"></i></div><div class="t grow">Readings</div><div class="ib ghost sm"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="list mt8">
+			<div class="li rd est"><div class="ic"><i class="i" data-i="history"></i></div><div class="tx"><div class="tt">≈ 14,101 kWh</div><div class="st">Today · estimated</div></div><div class="end"><b>+133</b>10.2 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">13,968 kWh</div><div class="st">Dec 1</div></div><div class="end"><b>+298</b>9.9 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">13,670 kWh</div><div class="st">Nov 1</div></div><div class="end"><b>+261</b>8.4 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">13,409 kWh</div><div class="st">Oct 1</div></div><div class="end"><b>+229</b>7.9 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">13,180 kWh</div><div class="st">Sep 2</div></div><div class="end"><b>+405</b>6.4 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">12,775 kWh</div><div class="st">Jul 1</div></div><div class="end"><b>+421</b>6.9 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="meter_electric_outline"></i></div><div class="tx"><div class="tt">12,354 kWh</div><div class="st">May 1</div></div><div class="end"><b>+534</b>8.8 / day</div></div>
+			<div class="li rd"><div class="ic app"><i class="i" data-i="flag_outline"></i></div><div class="tx"><div class="tt">11,820 kWh</div><div class="st">Mar 1 · start of billing year</div></div><div class="end"></div></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="plus"></i>Reading</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="lightbulb_group_outline"></i></div><div class="on"><i class="i" data-i="lightning_bolt_outline"></i><span>Energy</span></div><div><i class="i" data-i="power_socket_eu"></i></div></div>
+</div></div></div>
+
+<!-- 3 New reading -->
+<div><div class="cap"><b>New reading</b> · sheet, own keypad, expected value next to it</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.5">
+		<div class="large" style="margin-top:56px">Energy</div>
+		<div class="hero mt12" style="height:180px"></div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="t b grow" style="font-size:17px">Meter reading</div><div class="ib sm"><i class="i" data-i="camera_outline"></i></div></div>
+		<div class="entry">14,108<i class="cur"></i><small>kWh</small></div>
+		<div class="row" style="justify-content:center; gap:8px; margin-top:6px"><span class="pill ok"><i class="i" data-i="check"></i>expected ≈ 14,101</span></div>
+		<div class="chips mt16" style="justify-content:center"><div class="chip on"><i class="i" data-i="calendar_today"></i>Today</div><div class="chip">Yesterday</div><div class="chip line"><i class="i" data-i="calendar_month_outline"></i>Date</div></div>
+		<div class="keys">
+			<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div class="q">,</div><div>0</div><div class="q"><i class="i" data-i="backspace_outline"></i></div>
+		</div>
+		<div class="btn block mt16">Save</div>
+	</div>
+</div></div></div>
+
+<!-- 4 Too low -->
+<div><div class="cap"><b>Lower than the last one</b> · typo or a new meter</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.5">
+		<div class="large" style="margin-top:56px">Energy</div>
+		<div class="hero mt12" style="height:180px"></div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="t b grow" style="font-size:17px">Meter reading</div><div class="ib sm"><i class="i" data-i="camera_outline"></i></div></div>
+		<div class="entry" style="color:var(--red)">1,410<i class="cur" style="background:var(--red)"></i><small>kWh</small></div>
+		<div class="row" style="justify-content:center; margin-top:6px"><span class="pill bad">below 13,968 (Dec 1)</span></div>
+		<div class="list mt16" style="background:var(--surface-2)">
+			<div class="li plain"><div class="ic app round"><i class="i" data-i="swap_horizontal"></i></div><div class="tx"><div class="tt">New meter</div><div class="st">final reading of the old one</div></div><i class="i faint" data-i="chevron_right" style="font-size:20px"></i></div>
+		</div>
+		<div class="keys">
+			<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div class="q">,</div><div>0</div><div class="q"><i class="i" data-i="backspace_outline"></i></div>
+		</div>
+		<div class="btn block mt16" style="opacity:.35">Save</div>
+	</div>
+</div></div></div>
+
+<!-- 5 Tariff -->
+<div><div class="cap"><b>Tariff</b> · the € button, now with the billing year</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.5">
+		<div class="large" style="margin-top:56px">Energy</div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="t b" style="font-size:17px">Tariff</div>
+		<div class="field mt16"><div class="k">Provider</div><div class="v">Stadtwerke</div></div>
+		<div class="grid2 mt8">
+			<div class="field"><div class="k">Price</div><div class="v">31.0 ct/kWh</div></div>
+			<div class="field"><div class="k">Base fee</div><div class="v">€ 12.50 / month</div></div>
+		</div>
+		<div class="field mt8"><div class="k">Payment</div><div class="v">€ 85 / month</div></div>
+		<div class="grid2 mt8">
+			<div class="field"><div class="k">Billing year from</div><div class="v">Mar 1</div></div>
+			<div class="field"><div class="k">Reading then</div><div class="v">11,820 kWh</div></div>
+		</div>
+		<div class="field mt8 row" style="padding:14px 16px"><div class="grow"><div class="v" style="margin:0">New price from …</div></div><i class="i faint" data-i="chevron_right" style="font-size:20px"></i></div>
+		<div class="row mt20" style="justify-content:flex-end; gap:8px"><div class="btn quiet sm">Cancel</div><div class="btn sm">Save</div></div>
+	</div>
+</div></div></div>
+
+<!-- 6 Reminder + widget -->
+<div><div class="cap"><b>Reminder &amp; widget</b> · monthly, answered from the notification</div>
+<div class="phone"><div class="screen home">
+	<div class="status"><span>09:02</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="ntf">
+		<div class="row small"><i class="i appc" data-i="meter_electric_outline" style="font-size:16px"></i><span class="b">Smart Home</span><span class="muted">· now</span></div>
+		<div class="b mt8" style="font-size:15px">Read the meter</div>
+		<div class="small muted mt4">last 13,968 kWh · Dec 1</div>
+		<div class="in"><span class="muted grow">kWh</span><div class="ib sm app"><i class="i" data-i="check"></i></div></div>
+	</div>
+	<div class="wgrid">
+		<div class="w s22">
+			<div class="row small muted"><i class="i appc" data-i="lightning_bolt_outline" style="font-size:16px"></i>Power</div>
+			<div class="mid mt12">312 <small class="muted" style="font-size:13px">W</small></div>
+			<div class="small muted mt4">€ 41 December</div>
+			<div style="position:absolute; left:14px; right:14px; bottom:14px"><span class="pill bad">€ 92 short</span></div>
+		</div>
+		<div class="w s22">
+			<div class="row small muted"><i class="i appc" data-i="meter_electric_outline" style="font-size:16px"></i>Meter</div>
+			<div class="mid mt12">≈ 14,101</div>
+			<div class="small muted mt4">kWh today</div>
+			<div style="position:absolute; left:14px; right:14px; bottom:14px"><div class="btn sm tonal" style="width:100%"><i class="i" data-i="plus"></i>Reading</div></div>
+		</div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>How it is calculated (pcore)</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="meter_electric_outline"></i>Readings</h4><ul>
+			<li>Between two readings: kWh / days = the home's real use per day.</li>
+			<li><b>Rest of the home</b> = meter minus plugs over the same span, per day.</li>
+			<li><b>Meter today</b> = last reading + plugs since + rest per day × days since.</li>
+			<li>Gaps (Jul → Sep) are spread over their months by days; later by last year's shape once a year exists.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="currency_eur"></i>Money</h4><ul>
+			<li><b>Forecast</b> = (kWh so far + recent rate × days left) × price + base fee × 12.</li>
+			<li><b>Back payment / credit</b> = forecast − payment × 12.</li>
+						<li>Without readings everything stays as today (plugs only).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><b>Expenses</b>: amount source "Forecast" follows the readings.</li>
+			<li><b>Reminders</b>: monthly via pcore reminders, inline reply on the phone.</li>
+			<li><b>Shell</b>: the smart home panel shows meter today and the back payment; a reading can be typed there too.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

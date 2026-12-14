@@ -35,7 +35,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import access, auth, hass, vacuum, washer, wled
+from . import access, auth, hass, meter, vacuum, washer, wled
 from .auth import Refused, need
 from .services import body
 
@@ -103,6 +103,17 @@ class Energy:
 
     def day(self, plug_ids, day):
         return sum(self.plugs.get(i, {}).get("days", {}).get(day, 0.0) for i in plug_ids)
+
+    def first(self, plug_ids):
+        days = [d for i in plug_ids for d in self.plugs.get(i, {}).get("days", {})]
+        return min(days) if days else None
+
+    def counter(self, plug_ids):
+        """`counter(day)` → kWh of these plugs that day; `counter.first` their first day (meter.Meter)."""
+        def count(day):
+            return self.day(plug_ids, day)
+        count.first = self.first(plug_ids)
+        return count
 
 
 def money(value):
@@ -355,15 +366,27 @@ class SmartHome:
         start = datetime.datetime.fromisoformat(known[0]) if known else when
         covered = max((when - start).total_seconds() / 86400, 1 / 24)
         forecast = month / covered * month_days if known else None
-        price, base, monthly = (number(settings.get(k)) for k in ("price", "base", "monthly"))
+        price, base = meter.tariff(settings, today)
+        monthly = number(settings.get("monthly"))
         cost = forecast_cost = None
         if price is not None:
             elapsed = ((when - datetime.datetime.combine(first, datetime.time())).total_seconds() / 86400) / month_days
             cost = month * price / 100 + (base or 0) * elapsed
             if forecast is not None:
                 forecast_cost = forecast * price / 100 + (base or 0)
+        home = meter.Meter(settings, self.energy.counter(ids), when.timestamp())
+        whole = home.month()
+        if whole:
+            # the meter knows the whole home: the month, its cost and forecast are the meter's
+            forecast = whole["forecast"]
+            cost = whole["cost"]
+            forecast_cost = whole["forecast_cost"]
         online = [self.live.get(i, {}) for i in ids]
         return {"name": settings.get("name") or "", "monthly": monthly, "price": price, "base": base,
+                "year_from": meter.year_from(settings, meter.clean(settings.get("readings"))) if settings.get("readings") else settings.get("year_from"),
+                "changes": sorted(settings.get("changes") or [], key=lambda c: c.get("from") or ""),
+                "meter": home.view(), "home": None if not whole else round(whole["kwh"], 2),
+                "rest": None if not whole else round(max(whole["kwh"] - month, 0.0), 2),
                 "x": settings.get("x"), "y": settings.get("y"),
                 "now": round(sum((l.get("reading") or {}).get("power") or 0 for l in online if l.get("online")), 1),
                 "today": round(self.energy.day(ids, today.isoformat()), 3),
@@ -517,7 +540,18 @@ class SmartHome:
             program = hass.device_name(self.hass.devices.get(device) or {"id": device or "Washing machine"})
         self.notices.add("washer_done", "Washing machine done", program, node=node["id"] if node else None)
 
+    def ask_for_reading(self, now=None):
+        """Once a month a notice asks for the meter, when it is in use and the month has no reading yet."""
+        if not meter.due(self.provider, now):
+            return
+        last = meter.clean(self.provider.get("readings"))[-1]
+        self.provider["asked"] = datetime.datetime.fromtimestamp(now or time.time()).strftime("%Y-%m")
+        self.save()
+        when = datetime.date.fromtimestamp(last["at"])
+        self.notices.add("meter_due", "Read the meter", f"last {last['kwh']:g} kWh · {when.strftime('%b')} {when.day}", now=now)
+
     async def round(self):
+        self.ask_for_reading()
         if not self.devices:
             return
         await asyncio.gather(*(self.poll_one(d) for d in list(self.devices)))
@@ -891,10 +925,36 @@ async def delete_node(request):
 
 
 async def change_provider(request):
-    """{name?, monthly? (€ a month), price? (ct per kWh), base? (€ a month)}; null or "" clears one."""
+    """{name?, monthly? (€ a month), price? (ct per kWh), base? (€ a month), year_from? ("MM-DD")}; null or ""
+    clears one. With `from` (YYYY-MM-DD), price and base are a new tariff from that day on (both empty: that
+    change is taken back)."""
     who = need(request, "admin")
     home = request.app["smarthome"]
     data = await body(request)
+    if "year_from" in data:
+        if data["year_from"] in (None, ""):
+            home.provider.pop("year_from", None)
+        else:
+            value = str(data["year_from"])[-5:]
+            try:
+                meter.same_day(2024, value)
+            except (ValueError, TypeError):
+                raise ValueError("year_from is MM-DD") from None
+            home.provider["year_from"] = value
+    if data.get("from"):
+        day = datetime.date.fromisoformat(str(data["from"])).isoformat()
+        changes = [c for c in home.provider.get("changes") or [] if c.get("from") != day]
+        change = {"from": day}
+        for key, high in (("price", 1000), ("base", 10000)):
+            if data.get(key) not in (None, ""):
+                value = float(data[key])
+                if not 0 <= value <= high:
+                    raise ValueError(f"{key} is 0–{high}")
+                change[key] = round(value, 4)
+        if len(change) > 1:
+            changes.append(change)
+        home.provider["changes"] = sorted(changes, key=lambda c: c["from"])
+        data = {k: v for k, v in data.items() if k not in ("price", "base")}
     for key, high in (("monthly", 100000), ("price", 1000), ("base", 10000)):
         if key not in data:
             continue
@@ -910,7 +970,43 @@ async def change_provider(request):
     home.save()
     home.changed()
     request.app["log"].add("smarthome_changed", who.label, auth.client_ip(request),
-                           {"provider": {k: data[k] for k in ("name", "monthly", "price", "base") if k in data}})
+                           {"provider": {k: data[k] for k in ("name", "monthly", "price", "base", "year_from", "from") if k in data}})
+    return {"provider": home.provider_view()}
+
+
+async def add_reading(request):
+    """{kwh, day? (YYYY-MM-DD) | at?, old? (the replaced meter's last number)}; a reading lower than the one
+    before without `old` is refused with 409 `below`."""
+    who = need(request, "admin")
+    home = request.app["smarthome"]
+    data = await body(request)
+    if data.get("kwh") in (None, ""):
+        raise ValueError("kwh is missing")
+    at = meter.reading_time(data)
+    try:
+        home.provider["readings"] = meter.add_reading(home.provider, data["kwh"], at,
+                                                      None if data.get("old") in (None, "") else data["old"])
+    except LookupError as error:
+        before = error.args[0]
+        raise Refused(409, f"Below the reading of {datetime.date.fromtimestamp(before['at']).isoformat()} "
+                           f"({before['kwh']:g} kWh)", "below") from None
+    home.save()
+    home.changed()
+    request.app["log"].add("smarthome_changed", who.label, auth.client_ip(request), {"meter": data.get("kwh")})
+    return {"provider": home.provider_view()}
+
+
+async def delete_reading(request):
+    who = need(request, "admin")
+    home = request.app["smarthome"]
+    readings = home.provider.get("readings") or []
+    kept = [r for r in readings if r.get("id") != request.match_info["id"]]
+    if len(kept) == len(readings):
+        raise Refused(404, "No such reading", "missing")
+    home.provider["readings"] = kept
+    home.save()
+    home.changed()
+    request.app["log"].add("smarthome_changed", who.label, auth.client_ip(request), {"meter": "reading removed"})
     return {"provider": home.provider_view()}
 
 
@@ -972,6 +1068,8 @@ def routes(app):
     app.router.add_delete("/api/smarthome/devices/{id}", delete_device)
     app.router.add_put("/api/smarthome/layout", layout)
     app.router.add_patch("/api/smarthome/provider", change_provider)
+    app.router.add_post("/api/smarthome/provider/readings", add_reading)
+    app.router.add_delete("/api/smarthome/provider/readings/{id}", delete_reading)
     app.router.add_post("/api/smarthome/nodes", add_node)
     app.router.add_get("/api/smarthome/nodes/{id}", get_node)
     app.router.add_patch("/api/smarthome/nodes/{id}", change_node)
