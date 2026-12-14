@@ -153,21 +153,70 @@ def dhl_result(data):
     return out
 
 
+# the progress bar DPD draws on every parcel page, whatever the state: its labels
+# are not the status (a parcel still on its way reads "Paket zugestellt" there too)
+DPD_STEPS = [
+    ("delivered", r"paket zugestellt|zustellung erfolgt|delivered"),
+    ("out", r"paket in zustellung|in zustellung|out for delivery"),
+    ("transit", r"paketzustellzentrum|zustellzentrum|depot"),
+    ("transit", r"paket unterwegs|unterwegs|in transit"),
+    ("info", r"auftragsdaten|daten übermittelt|angekündigt|order information"),
+]
+DPD_LEGEND = re.compile(r"paket unterwegs|paket im paketzustellzentrum|paket in zustellung|paket zugestellt", re.I)
+DPD_NOW = re.compile(r"(^|[-_])(active|current|selected|aktiv|aktuell|done|finished|complete|completed|checked|reached)($|[-_])", re.I)
+DPD_NONE = re.compile(r"keine daten zu ihrem paket|leider können wir aktuell keine daten|no data (is )?available for your parcel", re.I)
+
+
+def dpd_step(root):
+    """→ the state of the furthest step of the progress bar the page marks as reached, or None"""
+    best = None
+    for node in root.walk():
+        marked = any(DPD_NOW.search(c) for c in node.classes()) or node.attrs.get("aria-current") \
+            or node.attrs.get("aria-selected") == "true"
+        if not marked:
+            continue
+        text = node.inner_text(200).lower()
+        if not text or len(text) > 120:
+            continue
+        for rank, (state, pattern) in enumerate(DPD_STEPS):
+            if re.search(pattern, text):
+                if best is None or rank < best[0]:
+                    best = (rank, state)
+                break
+    return best[1] if best else None
+
+
+def hidden(node):
+    while node is not None:
+        style = node.attrs.get("style", "").replace(" ", "").lower()
+        if "display:none" in style or "hidden" in node.attrs:
+            return True
+        node = node.parent
+    return False
+
+
 def dpd_result(page_html):
     from .htmlsel import parse
     root = parse(page_html)
     main = None
+    unknown = None
     for node in root.walk():
-        if node.attrs.get("id", "").startswith("ContentPlaceHolder1") and node.tag in ("div", "section", "form"):
+        if node.attrs.get("id", "") == "ContentPlaceHolder1_panUnknowParcel" and not hidden(node):
+            unknown = node
+        if main is None and node.attrs.get("id", "").startswith("ContentPlaceHolder1") and node.tag in ("div", "section", "form"):
             main = node
-            break
     text = (main or root).inner_text(20000)
-    state = state_of(text)
+    if unknown is not None or DPD_NONE.search(text):
+        return {"state": "unknown", "text": "", "events": [], "expected": ""}
+    step = dpd_step(main or root)
+    rest = DPD_LEGEND.sub(" ", text)
+    # the reached step of the bar is sure; the words around it may be help texts
+    state = step or state_of(rest)
     sentence = ""
     for state_name, pattern in WORDS:
         if state_name != state:
             continue
-        m = re.search(r"[^.!?\n]{0,80}(" + pattern + r")[^.!?\n]{0,80}", text, re.I)
+        m = re.search(r"[^.!?\n]{0,80}(" + pattern + r")[^.!?\n]{0,80}", rest, re.I)
         if m:
             sentence = m.group(0).strip()
         break

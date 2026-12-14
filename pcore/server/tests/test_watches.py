@@ -78,6 +78,15 @@ def carriers():
     assert parcels.state_of("Zustellversuch nicht erfolgreich") == "problem"
     assert parcels.state_of("Die Sendung ist in Zustellung") == "out"
     assert parcels.state_of("Sendung im Paketzentrum bearbeitet") == "transit"
+    # DPD's progress bar names every step on every page: only the reached one counts
+    bar = ('<div id="ContentPlaceHolder1_main"><ul><li class="step done">Paket unterwegs</li>'
+           '<li class="step active">Paket im Paketzustellzentrum</li><li class="step">Paket in Zustellung</li>'
+           '<li class="step">Paket zugestellt</li></ul>{}</div>')
+    assert parcels.dpd_result(bar.format(""))["state"] == "transit"
+    assert parcels.dpd_result(bar.replace("step active", "step").replace("step done", "step").format(""))["state"] == "unknown"
+    assert parcels.dpd_result(bar.replace('step">Paket zugestellt', 'step active">Paket zugestellt').format(""))["state"] == "delivered"
+    assert parcels.dpd_result('<div id="ContentPlaceHolder1_panUnknowParcel">Leider können wir aktuell keine Daten '
+                              'zu Ihrem Paket in unserer Datenbank finden.</div>')["state"] == "unknown"
     assert parcels.state_of("Leider können wir keine Daten finden") == "unknown"
     found = parcels.dhl_result({"sendungen": [{"sendungsdetails": {"istZugestellt": False, "sendungsverlauf": {
         "fortschritt": 2, "aktuellerStatus": "Die Sendung wurde im Start-Paketzentrum bearbeitet.",
@@ -255,6 +264,11 @@ async def server():
         status, dpd = await lu.post("/api/watches", {"kind": "parcel", "number": "01505053571823"})
         status, done = await lu.call("PATCH", f"/api/watches/{dpd['id']}", {"state": "delivered"})
         assert status == 200 and done["state"] == "delivered" and done["due"] is None and done["stage"] == 5, done
+        # entered again: it was not delivered after all, tracked anew
+        status, again = await lu.post("/api/watches", {"kind": "parcel", "number": "0150 5053 5718 23"})
+        assert again["id"] == dpd["id"] and again["state"] == "unknown" and again["due"] and again["delivered"] is None, (status, again)
+        status, twice = await lu.post("/api/watches", {"kind": "parcel", "number": "01505053571823"})
+        assert status == 409, (status, twice)
         await lu.call("DELETE", f"/api/watches/{dpd['id']}")
         # UPS without a key: listed, not checked; a key arms it
         status, ups = await lu.post("/api/watches", {"kind": "parcel", "number": "1Z999AA10123456784"})

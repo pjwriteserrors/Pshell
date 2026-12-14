@@ -262,7 +262,16 @@ class Watches:
                 raise ValueError("number is a tracking number")
             for other in self.of(owner):
                 if other["kind"] == "parcel" and other["number"] == number:
-                    raise Refused(409, "This parcel is already tracked", "exists")
+                    if other.get("state") not in parcels.DONE:
+                        raise Refused(409, "This parcel is already tracked", "exists")
+                    # entered again after it read delivered: it was not, track it anew
+                    other.update(state="unknown", status="new", stage=None, delivered=None, text="", events=[],
+                                 expected="", error="", fails=0, paused=False, due=now, updated=now)
+                    if data.get("label"):
+                        other["label"] = text_of(data["label"], "label", 200)
+                    self.save()
+                    self.changed(owner)
+                    return other
             carrier = data.get("carrier") or parcels.guess(number, f"{data.get('hint', '')} {data.get('page', '')}")
             if carrier not in parcels.CARRIERS:
                 raise ValueError(f"carrier is one of {', '.join(parcels.CARRIERS)}")
