@@ -512,7 +512,7 @@ async def http():
         status, data = await lu.get("/api/reminders")
         assert data["people"] == ["anna"]
         assert (await lu.post("/api/reminders", {"title": "x", "at": 1, "members": ["nobody"]}))[0] == 400
-        status, both = await lu.post("/api/reminders", {"title": "Müll", "at": T(2030, 1, 1, 9), "members": ["anna"], "level": "fullscreen"})
+        status, both = await lu.post("/api/reminders", {"title": "Müll", "at": T(2030, 1, 1, 9), "members": ["Anna", "LU"], "level": "fullscreen"})
         assert status == 200 and both["members"] == ["anna"], both
         status, data = await anna.get("/api/reminders")
         assert [r["id"] for r in data["reminders"]] == [both["id"]] and data["people"] == ["lu"]

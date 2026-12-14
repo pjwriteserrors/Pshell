@@ -254,14 +254,18 @@ class Reminders:
             return []
         if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
             raise ValueError("members is a list of user names")
-        names = list(dict.fromkeys(name.strip() for name in value if name.strip() and name.strip() != rem["owner"]))
-        if len(names) > MAX_MEMBERS:
-            raise ValueError(f"At most {MAX_MEMBERS} members")
+        names = [name.strip() for name in value if name.strip()]
         auth = self.app.get("auth") if self.app is not None else None
         if auth is not None:
-            unknown = [name for name in names if not auth.user(name)]
+            # "@ev" is EV: the case of a name does not matter
+            known = {row["name"].casefold(): row["name"] for row in auth.users()}
+            unknown = [name for name in names if name.casefold() not in known]
             if unknown:
                 raise ValueError(f"No such user: {', '.join(unknown)}")
+            names = [known[name.casefold()] for name in names]
+        names = list(dict.fromkeys(name for name in names if name != rem["owner"]))
+        if len(names) > MAX_MEMBERS:
+            raise ValueError(f"At most {MAX_MEMBERS} members")
         return names
 
     # ── views ──
