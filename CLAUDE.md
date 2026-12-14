@@ -79,10 +79,10 @@ features and widgets. Say which, and why, and add it to the plan
 When a feature is changed, change its phone app with it in the same piece of
 work (the app under `mobile/apps/` that covers it, or netcore), then build it
 (`cd mobile && ./build.sh :apps:<app>:assembleDebug --max-workers=2`, never an
-unbounded build) and send the APK to the user's phone:
-
-    scripts/phone/phonectl call files send '{"paths": ["<copy of the apk>"]}'
-
-(copy the APK to a scratch folder under a short name like `remote.apk`
-first; it lands in the phone's Downloads). New UI on the phone still needs
+unbounded build). The build puts the APK into pcore's app store by itself
+(`scripts/apps/publish.py`), and netcore installs/updates it on the phone
+from there. Check that the build printed `… published` (not "already there"
+or an error) and tell the user the new build number. Do **not** send APKs
+to the phone (`phonectl … files send`) any more; the user wants the app
+store only (2026-12-14). New UI on the phone still needs
 an HTML mockup the user approved first.

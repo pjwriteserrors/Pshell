@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.place { border-radius: 24px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
+.place .ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; background: var(--app-soft); color: var(--app); }
+.place .n { font-size: 14.5px; font-weight: 650; }
+.place .s { font-size: 11.5px; color: var(--muted); }
+.thumb { border-radius: 18px; overflow: hidden; position: relative; background: linear-gradient(140deg, var(--c1), var(--c2)); aspect-ratio: 1; }
+.thumb::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 25%, rgba(255,255,255,.22), transparent 50%); }
+.thumb .sel { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); z-index: 2; }
+.thumb.on { outline: 3px solid var(--app); outline-offset: -3px; }
+.thumb.on .sel { background: var(--app); border-color: var(--app); display: grid; place-items: center; color: var(--on-app); font-size: 15px; }
+.thumb.doc { background: var(--surface-2); display: grid; place-items: center; font-size: 34px; color: var(--muted); }
+.thumb.doc::before { display: none; }
+.fn { font-size: 12px; font-weight: 600; margin-top: 6px; }
+.fs { font-size: 11px; color: var(--muted); }
+.tg { height: 30px; padding: 0 12px 0 10px; border-radius: 10px; background: var(--surface); display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; flex: none; }
+.tg b { width: 10px; height: 10px; border-radius: 4px; }
+.act { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.act > div { width: 56px; height: 56px; border-radius: 20px; background: var(--surface-2); display: grid; place-items: center; font-size: 25px; }
+.act.main > div { background: var(--app); color: var(--on-app); }
+.dl { padding: 12px 4px; display: flex; gap: 12px; align-items: center; }
+.dl + .dl { border-top: 1px solid var(--line); }
+.dl .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); flex: none; }
+.shelf-item { border-radius: 22px; padding: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.node { width: 64px; text-align: center; font-size: 11.5px; font-weight: 600; }
+.node > div { width: 56px; height: 56px; border-radius: 20px; margin: 0 auto 6px; display: grid; place-items: center; font-size: 26px; background: var(--surface-2); }
+.notif { border-radius: 26px; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--line); }
+</style>
+</head>
+<body style="--app: var(--amber); --on-app: #2a1a02">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="folder_outline"></i></div>
+	<div><h1>Files</h1><div class="sub">Redesign · the PCs' files, downloads, torrents, shelves and transfers</div></div>
+	<a class="back" href="files-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Files home -->
+<div><div class="cap"><b>Files</b> · pick a PC, places, tags, recent</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pill ok" style="height:34px;padding:0 12px;font-size:13px"><i class="i" data-i="monitor"></i>cogi<i class="i" data-i="chevron_down"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Files</div>
+		<div class="grid2 mt12">
+			<div class="place"><div class="ic"><i class="i" data-i="home_outline"></i></div><div><div class="n">Home</div><div class="s">/home/pj</div></div></div>
+			<div class="place" style="background:var(--app);color:var(--on-app)"><div class="ic" style="background:rgba(0,0,0,.12);color:inherit"><i class="i" data-i="download"></i></div><div><div class="n">Downloads</div><div class="s" style="color:inherit;opacity:.7">3 new today</div></div></div>
+			<div class="place"><div class="ic"><i class="i" data-i="file_document_outline"></i></div><div><div class="n">Documents</div><div class="s">1,204 files</div></div></div>
+			<div class="place"><div class="ic"><i class="i" data-i="image_outline"></i></div><div><div class="n">Pictures</div><div class="s">8.2 GB</div></div></div>
+		</div>
+		<div class="sect"><h3>Tags</h3><a>All</a></div>
+		<div class="row" style="gap:8px;overflow:hidden"><span class="tg"><b style="background:var(--red)"></b>Invoices</span><span class="tg"><b style="background:var(--blue)"></b>Work</span><span class="tg"><b style="background:var(--green)"></b>Recipes</span><span class="tg"><b style="background:var(--pink)"></b>Ideas</span></div>
+		<div class="sect"><h3>Recent</h3><a>All</a></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="background:color-mix(in oklab,var(--red) 18%,transparent);color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="tx"><div class="tt">Invoice_2026-12.pdf</div><div class="st">Documents · 10 min ago</div></div><span class="end">212 KB</span></div>
+			<div class="li"><div class="thumb" style="--c1:#4f7bd8;--c2:#132044;width:42px;height:42px;border-radius:14px;flex:none"></div><div class="tx"><div class="tt">wallpaper-alps.png</div><div class="st">Pictures · 1 h ago</div></div><span class="end">4.1 MB</span></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="folder_outline"></i><span>Files</span></div><div><i class="i" data-i="download_outline"></i></div><div><i class="i" data-i="tray_full"></i></div><div><i class="i" data-i="swap_horizontal"></i></div></div>
+</div></div></div>
+
+<!-- 2 Folder -->
+<div><div class="cap"><b>Folder</b> · thumbnails, select several</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div><div class="t grow">3 selected</div><div class="ib sm ghost"><i class="i" data-i="select_all"></i></div></div>
+		<div class="small muted" style="margin:0 2px 12px">Home › Pictures › <span class="appc b">Trip Norway</span></div>
+		<div class="grid3">
+			<div><div class="thumb on" style="--c1:#3fb39b;--c2:#072a22"><span class="sel"><i class="i" data-i="check"></i></span></div><div class="fn ell">fjord-01.jpg</div><div class="fs">5.2 MB</div></div>
+			<div><div class="thumb" style="--c1:#4f7bd8;--c2:#0f1838"><span class="sel"></span></div><div class="fn ell">fjord-02.jpg</div><div class="fs">4.8 MB</div></div>
+			<div><div class="thumb on" style="--c1:#d0a33b;--c2:#3a2606"><span class="sel"><i class="i" data-i="check"></i></span></div><div class="fn ell">sunset.jpg</div><div class="fs">6.0 MB</div></div>
+			<div><div class="thumb" style="--c1:#8a95a8;--c2:#1c2230"><span class="sel"></span></div><div class="fn ell">cabin.jpg</div><div class="fs">3.9 MB</div></div>
+			<div><div class="thumb on" style="--c1:#b25ad1;--c2:#250c33"><span class="sel"><i class="i" data-i="check"></i></span><i class="i" data-i="play_circle" style="position:absolute;left:8px;bottom:8px;z-index:2;color:#fff;font-size:22px"></i></div><div class="fn ell">aurora.mp4</div><div class="fs">182 MB</div></div>
+			<div><div class="thumb doc"><i class="i" data-i="file_document_outline"></i></div><div class="fn ell">route.gpx</div><div class="fs">88 KB</div></div>
+			<div><div class="thumb" style="--c1:#e0764a;--c2:#3b1408"><span class="sel"></span></div><div class="fn ell">bonfire.jpg</div><div class="fs">5.5 MB</div></div>
+			<div><div class="thumb" style="--c1:#3cb2c6;--c2:#04242b"><span class="sel"></span></div><div class="fn ell">lake.jpg</div><div class="fs">4.4 MB</div></div>
+			<div><div class="thumb doc"><i class="i" data-i="folder"></i></div><div class="fn ell">raw</div><div class="fs">42 items</div></div>
+		</div>
+	</div>
+	<div class="dock" style="justify-content:space-between;padding:0 10px">
+		<div style="color:var(--fg)"><i class="i" data-i="cellphone_arrow_down"></i></div><div style="color:var(--fg)"><i class="i" data-i="tray_arrow_down"></i></div><div style="color:var(--fg)"><i class="i" data-i="send_outline"></i></div><div style="color:var(--fg)"><i class="i" data-i="tag_outline"></i></div><div class="on" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="share_variant"></i><span>Share</span></div>
+	</div>
+</div></div></div>
+
+<!-- 3 File sheet -->
+<div><div class="cap"><b>File</b> · preview and every action in one sheet</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.4"><div class="large">Documents</div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row" style="gap:14px"><div style="width:64px;height:80px;border-radius:14px;background:#fff;color:#c33;display:grid;place-items:center;font-size:30px;box-shadow:var(--shadow)"><i class="i" data-i="file_pdf_box"></i></div>
+			<div class="grow"><div style="font-size:18px;font-weight:750;letter-spacing:-.3px" class="ell">Invoice_2026-12.pdf</div><div class="small muted">212 KB · today 9:31 · cogi</div><div class="row mt8" style="gap:6px"><span class="tg" style="height:24px;font-size:11.5px;background:var(--surface-2)"><b style="background:var(--red)"></b>Invoices</span><span class="tg" style="height:24px;font-size:11.5px;background:var(--surface-2)"><i class="i" data-i="plus" style="font-size:14px"></i></span></div></div></div>
+		<div class="grid3 mt20" style="row-gap:16px;grid-template-columns:repeat(4,1fr)">
+			<div class="act main"><div><i class="i" data-i="eye_outline"></i></div>View</div>
+			<div class="act"><div><i class="i" data-i="cellphone_arrow_down"></i></div>To phone</div>
+			<div class="act"><div><i class="i" data-i="monitor_share"></i></div>Open on PC</div>
+			<div class="act"><div><i class="i" data-i="tray_arrow_down"></i></div>Shelf</div>
+			<div class="act"><div><i class="i" data-i="send_outline"></i></div>Send to</div>
+			<div class="act"><div><i class="i" data-i="share_variant"></i></div>Share</div>
+			<div class="act"><div><i class="i" data-i="folder_eye_outline"></i></div>Show</div>
+			<div class="act"><div><i class="i" data-i="pencil_outline"></i></div>Rename</div>
+		</div>
+		<div class="list mt20" style="background:var(--surface-2)">
+			<div class="li plain"><div class="ic" style="background:var(--surface-3)"><i class="i" data-i="cash_multiple"></i></div><div class="tx"><div class="tt">Add to Expenses</div><div class="st">89.90 € · Telekom</div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 4 Downloads -->
+<div><div class="cap"><b>Downloads</b> · the PC's downloads live, torrents below</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnet"></i></div></div>
+		<div class="large">Downloads</div>
+		<div class="seg mt12"><div class="on">Browser</div><div>Torrents</div><div>Phone</div></div>
+		<div class="hero glow mt12">
+			<div class="row"><div class="li" style="padding:0;min-height:0"><div class="ic" style="background:rgba(0,0,0,.2)"><i class="i" data-i="zip_box_outline"></i></div></div><div class="grow"><div class="b ell">blender-4.3-linux.tar.xz</div><div class="small muted">from blender.org</div></div></div>
+			<div class="row mt16" style="align-items:flex-end"><div class="big">68<small>%</small></div><div class="grow"></div><div style="text-align:right"><div class="b num">24.1 MB/s</div><div class="small muted">1 min left</div></div></div>
+			<svg viewBox="0 0 300 46" width="100%" height="46" class="mt8"><defs><linearGradient id="sp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--app)" stop-opacity=".5"/><stop offset="1" stop-color="var(--app)" stop-opacity="0"/></linearGradient></defs><path d="M0 34 L20 30 L40 32 L60 22 L80 24 L100 16 L120 20 L140 12 L160 14 L180 10 L200 16 L220 8 L240 12 L260 9 L280 11 L300 8 L300 46 L0 46Z" fill="url(#sp)"/><path d="M0 34 L20 30 L40 32 L60 22 L80 24 L100 16 L120 20 L140 12 L160 14 L180 10 L200 16 L220 8 L240 12 L260 9 L280 11 L300 8" fill="none" stroke="var(--app)" stroke-width="2.5" stroke-linejoin="round"/></svg>
+			<div class="bar" style="height:6px"><i style="width:68%"></i></div>
+			<div class="row mt12"><div class="btn sm quiet"><i class="i" data-i="pause"></i>Pause</div><div class="btn sm quiet"><i class="i" data-i="close"></i>Cancel</div></div>
+		</div>
+		<div class="sect"><h3>Finished</h3></div>
+		<div class="list">
+			<div class="dl" style="padding:10px"><div class="ic"><i class="i" data-i="file_pdf_box"></i></div><div class="grow"><div class="b ell">manual_rx7.pdf</div><div class="small muted">4.2 MB · 12 min ago</div></div><div class="ib sm"><i class="i" data-i="cellphone_arrow_down"></i></div></div>
+			<div class="dl" style="padding:10px"><div class="ic"><i class="i" data-i="music_box_outline"></i></div><div class="grow"><div class="b ell">beat-pack-vol3.zip</div><div class="small muted">212 MB · 1 h ago</div></div><div class="ib sm"><i class="i" data-i="folder_eye_outline"></i></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="folder_outline"></i></div><div class="on"><i class="i" data-i="download_outline"></i><span>Downloads</span></div><div><i class="i" data-i="tray_full"></i></div><div><i class="i" data-i="swap_horizontal"></i></div></div>
+</div></div></div>
+
+<!-- 5 Shelves -->
+<div><div class="cap"><b>Shelves</b> · one shared tray for every device</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Shelves</div>
+		<div class="chips mt8"><div class="chip on">Inbox · 6</div><div class="chip">Project RX</div><div class="chip">Print</div><div class="chip line"><i class="i" data-i="plus"></i></div></div>
+		<div class="grid2 mt12">
+			<div class="shelf-item span2" style="padding:0;overflow:hidden"><div class="thumb" style="--c1:#3fb39b;--c2:#072a22;aspect-ratio:2.2;border-radius:0"></div><div class="row" style="padding:10px 12px"><div class="grow"><div class="b small ell">screenshot-niri.png</div><div class="tiny muted">from Laptop · 2 min</div></div><i class="i muted" data-i="dots_vertical"></i></div></div>
+			<div class="shelf-item"><i class="i" data-i="link_variant" style="font-size:22px;color:var(--blue)"></i><div class="small b mt8 ell">github.com/niri-wm</div><div class="tiny muted">Link · Phone</div></div>
+			<div class="shelf-item"><i class="i" data-i="text" style="font-size:22px;color:var(--app)"></i><div class="small b mt8" style="line-height:1.3">WLAN: Gast-5G<br><span class="mono muted">kiwi-42-otter</span></div></div>
+			<div class="shelf-item"><i class="i" data-i="file_pdf_box" style="font-size:22px;color:var(--red)"></i><div class="small b mt8 ell">ticket-db.pdf</div><div class="tiny muted">cogi · 1 h</div></div>
+			<div class="shelf-item"><i class="i" data-i="clipboard_text_outline" style="font-size:22px;color:var(--violet)"></i><div class="small b mt8 ell">PC clipboard</div><div class="tiny muted">"ssh pi@pcore…"</div></div>
+		</div>
+	</div>
+	<div class="fab round"><i class="i" data-i="plus"></i></div>
+	<div class="dock"><div><i class="i" data-i="folder_outline"></i></div><div><i class="i" data-i="download_outline"></i></div><div class="on"><i class="i" data-i="tray_full"></i><span>Shelves</span></div><div><i class="i" data-i="swap_horizontal"></i></div></div>
+</div></div></div>
+
+<!-- 6 Transfers -->
+<div><div class="cap"><b>Transfers</b> · between both PCs, the NAS and the phone</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Transfers</div>
+		<div class="card mt12">
+			<div class="row" style="justify-content:space-between;position:relative">
+				<div class="node"><div style="background:var(--app);color:var(--on-app)"><i class="i" data-i="cellphone"></i></div>Phone</div>
+				<svg width="70" height="20" viewBox="0 0 70 20" style="margin-top:-20px"><path d="M2 10 H68" stroke="var(--app)" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/><path d="M60 4 L68 10 L60 16" fill="none" stroke="var(--app)" stroke-width="2.5" stroke-linecap="round"/></svg>
+				<div class="node"><div><i class="i" data-i="monitor"></i></div>cogi</div>
+				<svg width="40" height="20" viewBox="0 0 40 20" style="margin-top:-20px"><path d="M2 10 H38" stroke="var(--faint)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/></svg>
+				<div class="node"><div><i class="i" data-i="nas"></i></div>NAS</div>
+			</div>
+			<div class="row mt12"><div class="grow"><div class="b small">3 photos → cogi</div><div class="bar mt4" style="height:5px"><i style="width:56%"></i></div></div><span class="small muted num">8.4 MB/s</span></div>
+		</div>
+		<div class="sect"><h3>Today</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic app"><i class="i" data-i="arrow_down"></i></div><div class="tx"><div class="tt">manual_rx7.pdf</div><div class="st">cogi → Phone · 9:02</div></div><i class="i" data-i="check_circle" style="color:var(--green)"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="arrow_right"></i></div><div class="tx"><div class="tt">project.blend</div><div class="st">Laptop → cogi · 8:40</div></div><i class="i" data-i="check_circle" style="color:var(--green)"></i></div>
+			<div class="li"><div class="ic" style="color:var(--red)"><i class="i" data-i="alert_circle_outline"></i></div><div class="tx"><div class="tt">raw-footage.mov</div><div class="st">Laptop asleep</div></div><span class="btn sm tonal">Retry</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="folder_outline"></i></div><div><i class="i" data-i="download_outline"></i></div><div><i class="i" data-i="tray_full"></i></div><div class="on"><i class="i" data-i="swap_horizontal"></i><span>Transfers</span></div></div>
+</div></div></div>
+
+<!-- 7 Watcher + widgets -->
+<div><div class="cap"><b>Download watcher &amp; widgets</b> · live notification, a shelf, downloads</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div style="padding:10px 14px 0;color:#f6eee8;--glass:rgba(22,16,10,.6);--line:rgba(255,255,255,.08);--muted:rgba(255,240,225,.6)">
+		<div class="notif"><div class="row small"><i class="i appc" data-i="download" style="font-size:16px"></i><span class="b">Files</span><span class="muted">· cogi</span><span class="grow"></span><span class="muted">now</span></div>
+			<div class="row mt8"><div class="grow"><div class="b ell">blender-4.3-linux.tar.xz</div><div class="small muted">68% · 24.1 MB/s · 1 min</div></div></div>
+			<div class="bar mt8" style="height:5px;background:rgba(255,255,255,.15)"><i style="width:68%"></i></div>
+			<div class="row mt12" style="gap:22px;font-size:13px;font-weight:700;color:var(--app)"><span>Pause</span><span>Cancel</span></div></div>
+	</div>
+	<div class="wgrid" style="color:#f6eee8;--glass:rgba(22,16,10,.55);--line:rgba(255,255,255,.08);--muted:rgba(255,240,225,.6)">
+		<div class="w s22" style="display:flex;flex-direction:column"><div class="row small b"><i class="i appc" data-i="tray_full" style="font-size:18px"></i>Inbox</div>
+			<div class="grid2 mt8" style="gap:6px;flex:1"><div class="thumb" style="--c1:#3fb39b;--c2:#072a22;border-radius:12px"></div><div class="thumb doc" style="border-radius:12px;font-size:22px;background:rgba(255,255,255,.08)"><i class="i" data-i="link_variant"></i></div><div class="thumb doc" style="border-radius:12px;font-size:22px;background:rgba(255,255,255,.08)"><i class="i" data-i="file_pdf_box"></i></div><div class="thumb doc" style="border-radius:12px;font-size:13px;font-weight:700;background:rgba(255,255,255,.08)">+3</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row small b"><i class="i appc" data-i="download" style="font-size:18px"></i>Downloads</div>
+			<div class="ring" style="--p:68;--w:9px;width:76px;height:76px;margin:0 auto;--rbg:rgba(30,22,14,.9)"><span class="b num">68%</span></div>
+			<div class="tiny muted" style="text-align:center">2 running</div></div>
+		<div class="w s41"><i class="i appc" data-i="swap_horizontal" style="font-size:22px"></i><div class="grow"><div class="small b">manual_rx7.pdf</div><div class="tiny muted">cogi → Phone · 9:02</div></div><i class="i" data-i="check_circle" style="color:var(--green)"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Places as a bento</b> instead of a list; Downloads tile solid amber with "3 new today" so the most used place stands out.</li>
+			<li><span class="tag p1">now</span><b>Thumbnail grid by default</b> for image/video folders, list for documents – chosen per folder, remembered on the PC.</li>
+			<li><span class="tag p1">now</span>Active download as a hero card with a live speed curve (the watcher already has the numbers).</li>
+			<li><span class="tag p2">next</span>Transfers as a small device map (phone → cogi → NAS) above the list, so the direction is visible at once.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Action bar in the dock</b> while selecting: to phone, shelf, send, tag, share – no overflow menu.</li>
+			<li><span class="tag p1">now</span>File sheet with an 8-button grid, View as the coloured main action.</li>
+			<li><span class="tag p2">next</span>Failed transfer gets "Retry" plus "Wake and retry" when the target PC sleeps (pcore can wake it).</li>
+			<li><span class="tag p2">next</span>Stream videos instead of loading them whole (open in the doc).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Expenses</b>: a PDF tagged "Invoices" offers "Add to Expenses" with the amount read on the PC.</li>
+			<li><span class="tag p2">next</span><b>NAS</b>: "Move to NAS" in the file sheet and a NAS node in Transfers instead of only a link.</li>
+			<li><span class="tag p2">next</span><b>Rhymes / Music</b>: a finished beat pack download offers "Import beats", an album "Add to library".</li>
+			<li><span class="tag p3">later</span>Tags and favourites readable from pcore when no PC is on.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Shelf widget as a 2×2 thumbnail grid; tap an item to copy or open it.</li>
+			<li><span class="tag p1">now</span>Downloads widget as a progress ring with the count.</li>
+			<li><span class="tag p2">next</span>Watcher notification with Pause/Cancel and "To phone" when done.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

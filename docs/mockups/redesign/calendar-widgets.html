@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+.dow { font-size: 9.5px; font-weight: 700; opacity: .5; text-align: center; letter-spacing: .3px; }
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; text-align: center; }
+.mgrid span { font-size: 11px; font-weight: 600; height: 17px; line-height: 17px; position: relative; font-variant-numeric: tabular-nums; }
+.mgrid span.o { opacity: .3; }
+.mgrid span.t { background: var(--app); color: var(--on-app); border-radius: 50%; width: 17px; margin: 0 auto; }
+.mgrid span.e::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--app); }
+.mgrid.big span { font-size: 13px; height: 34px; line-height: 22px; }
+.mgrid.big span.t { width: 26px; height: 26px; line-height: 26px; }
+.ev { height: 4px; border-radius: 2px; margin: 0 3px; position: absolute; left: 0; right: 0; bottom: 4px; }
+.tl { position: relative; }
+.tl .ln { position: absolute; left: 34px; right: 0; border-top: 1px solid color-mix(in oklab, currentColor 8%, transparent); font-size: 9.5px; }
+.tl .ln b { position: absolute; left: -34px; top: -7px; font-weight: 600; opacity: .45; }
+.tl .blk { position: absolute; left: 40px; right: 0; border-radius: 10px; padding: 4px 9px; font-size: 11.5px; font-weight: 650; overflow: hidden; }
+.tl .blk span { display: block; font-weight: 500; opacity: .7; font-size: 10.5px; }
+.tl .now { position: absolute; left: 30px; right: 0; height: 2px; background: var(--red); }
+.tl .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.stg { display: flex; gap: 3px; }
+.stg i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in oklab, currentColor 14%, transparent); }
+.stg i.on { background: var(--app); }
+.stg i.now { background: var(--green); }
+.sky { --app: #7ec8ff; color: #fff; background: linear-gradient(170deg, #3b7fd0 0%, #224d8f 55%, #172f5c 100%); }
+.sky.night { background: linear-gradient(170deg, #1e2a52 0%, #141b38 60%, #0d1124 100%); }
+.rng { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); flex: 1; }
+.rng i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #8fd0ff, #ffd36e); }
+.av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #10131a; margin-left: -7px; box-shadow: 0 0 0 2px var(--surface); }
+.av:first-child { margin-left: 0; }
+.dateTile .wd { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: var(--red); }
+</style>
+</head>
+<body style="--app: #7ec8ff; --on-app: #06182a">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="calendar_month"></i></div>
+	<div><h1>Calendar · widgets</h1><div class="sub">Month, today, weather, parcels, reminder, quick add, meeting – one layout per size</div></div>
+	<a class="back" href="calendar.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Month -->
+<div class="board">
+	<div class="board-head"><h3>Month</h3><span class="sizes">1×1 · 2×2 · 4×2 · 4×4</span><span class="note">Small: today's date. Wide: this week and what's next. Large: the month with event bars.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card dateTile" style="gap:0"><div class="wd">MON</div><div class="wn" style="font-size:36px">14</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card" style="padding:12px 12px 10px">
+				<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="wt" style="font-size:13px">December</span><span class="wl" style="color:var(--app);opacity:1">3 today</span></div>
+				<div class="mgrid"><span class="dow">M</span><span class="dow">T</span><span class="dow">W</span><span class="dow">T</span><span class="dow">F</span><span class="dow">S</span><span class="dow" style="color:var(--red)">S</span>
+					<span class="o">30</span><span>1</span><span class="e">2</span><span>3</span><span>4</span><span class="e">5</span><span>6</span>
+					<span>7</span><span>8</span><span class="e">9</span><span>10</span><span class="e">11</span><span>12</span><span>13</span>
+					<span class="t">14</span><span class="e">15</span><span>16</span><span class="e">17</span><span>18</span><span>19</span><span>20</span>
+					<span>21</span><span>22</span><span>23</span><span class="e">24</span><span>25</span><span>26</span><span>27</span>
+					<span>28</span><span>29</span><span>30</span><span class="e">31</span><span class="o">1</span><span class="o">2</span><span class="o">3</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="padding:14px 16px">
+				<div class="row"><span class="wt" style="font-size:15px">December</span><span class="ws">Week 51</span><span class="grow"></span><i class="i" data-i="chevron_left" style="font-size:20px;opacity:.6"></i><i class="i" data-i="chevron_right" style="font-size:20px;opacity:.6"></i></div>
+				<div class="row mt8" style="gap:4px">
+					<div style="flex:1;text-align:center;padding:6px 0;border-radius:14px;background:var(--app);color:var(--on-app)"><div class="tiny b">MON</div><div class="wt" style="font-size:18px">14</div></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="opacity:.5">TUE</div><div class="wt" style="font-size:18px">15</div><span class="dot" style="width:5px;height:5px"></span></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="opacity:.5">WED</div><div class="wt" style="font-size:18px">16</div></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="opacity:.5">THU</div><div class="wt" style="font-size:18px">17</div><span class="dot" style="width:5px;height:5px;background:var(--amber)"></span></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="opacity:.5">FRI</div><div class="wt" style="font-size:18px">18</div></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="opacity:.5">SAT</div><div class="wt" style="font-size:18px">19</div></div>
+					<div style="flex:1;text-align:center;padding:6px 0"><div class="tiny b" style="color:var(--red)">SUN</div><div class="wt" style="font-size:18px">20</div></div>
+				</div>
+				<div class="push row" style="gap:8px"><span style="width:4px;height:30px;border-radius:2px;background:var(--app);flex:none"></span><div class="grow"><div class="wt ell" style="font-size:13.5px">Design review</div><div class="ws">14:00 – 15:00 · Office</div></div><span class="pill" style="background:color-mix(in oklab,var(--app) 20%,transparent);color:var(--app)">in 2 h</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×4</span>
+			<div class="wg x44 card" style="padding:16px">
+				<div class="row" style="margin-bottom:8px"><div><div class="wn s" style="font-size:26px">December</div><div class="ws">2026 · 9 events</div></div><span class="grow"></span><div class="act ghost" style="width:36px;height:36px;font-size:20px"><i class="i" data-i="chevron_left"></i></div><div class="act ghost" style="width:36px;height:36px;font-size:20px"><i class="i" data-i="chevron_right"></i></div></div>
+				<div class="mgrid big" style="row-gap:0"><span class="dow">MON</span><span class="dow">TUE</span><span class="dow">WED</span><span class="dow">THU</span><span class="dow">FRI</span><span class="dow">SAT</span><span class="dow" style="color:var(--red)">SUN</span>
+					<span class="o">30</span><span>1</span><span>2<i class="ev" style="background:var(--green)"></i></span><span>3</span><span>4</span><span>5<i class="ev" style="background:var(--pink)"></i></span><span>6</span>
+					<span>7</span><span>8</span><span>9<i class="ev" style="background:var(--app)"></i></span><span>10</span><span>11<i class="ev" style="background:var(--amber);right:-40px;border-radius:2px 0 0 2px"></i></span><span>12<i class="ev" style="background:var(--amber)"></i></span><span>13</span>
+					<span><b class="t" style="display:block;margin:0 auto">14</b><i class="ev" style="background:var(--app)"></i></span><span>15<i class="ev" style="background:var(--green)"></i></span><span>16</span><span>17<i class="ev" style="background:var(--app)"></i></span><span>18</span><span>19</span><span>20</span>
+					<span>21</span><span>22</span><span>23</span><span>24<i class="ev" style="background:var(--red)"></i></span><span>25<i class="ev" style="background:var(--red)"></i></span><span>26<i class="ev" style="background:var(--red)"></i></span><span>27</span>
+					<span>28</span><span>29</span><span>30</span><span>31<i class="ev" style="background:var(--pink)"></i></span><span class="o">1</span><span class="o">2</span><span class="o">3</span></div>
+				<div class="push row" style="gap:8px;padding-top:8px;border-top:1px solid var(--line)"><span class="wl">Today</span><span class="wt ell grow" style="font-size:13px">Design review · Dentist · Call Mia</span></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Today -->
+<div class="board">
+	<div class="board-head"><h3>Today</h3><span class="sizes">2×1 · 2×2 · 4×2 · 4×4</span><span class="note">The next thing first; bigger sizes become a timeline with a now line.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card"><span style="width:5px;height:48px;border-radius:3px;background:var(--app);flex:none;margin-left:6px"></span><div class="grow"><div class="wt ell" style="font-size:13.5px">Design review</div><div class="ws">14:00 · in 2 h</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 solid" style="padding:16px">
+				<span class="wl">MON 14 · NEXT</span>
+				<div class="wn mt8" style="font-size:38px">14:00</div>
+				<div class="wt mt4">Design review</div>
+				<div class="push ws" style="opacity:.8">then 16:30 Dentist</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:12px 16px">
+				<div class="row"><span class="wt" style="font-size:14px">Today</span><span class="ws">3 events</span><span class="grow"></span><span class="wl"><i class="i" data-i="weather_partly_cloudy"></i>6°</span></div>
+				<div class="tl mt8" style="height:118px">
+					<div class="ln" style="top:4px"><b>12</b></div><div class="ln" style="top:40px"><b>14</b></div><div class="ln" style="top:76px"><b>16</b></div><div class="ln" style="top:112px"><b>18</b></div>
+					<div class="blk" style="top:40px;height:34px;background:color-mix(in oklab,var(--app) 22%,transparent);color:var(--app)">Design review<span>Office · 1 h</span></div>
+					<div class="blk" style="top:85px;height:27px;background:color-mix(in oklab,var(--pink) 22%,transparent);color:var(--pink)">Dentist</div>
+					<div class="now" style="top:23px"></div>
+				</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×4</span>
+			<div class="wg x44 ink" style="padding:18px">
+				<div class="row"><div><div class="wl" style="color:var(--app);opacity:1">MONDAY</div><div class="wn" style="font-size:40px">14 Dec</div></div><span class="grow"></span><div style="text-align:right"><i class="i" data-i="weather_partly_cloudy" style="font-size:30px;color:#ffd36e"></i><div class="ws">6° / 1°</div></div></div>
+				<div class="tl mt12" style="height:200px">
+					<div class="ln" style="top:4px"><b>10</b></div><div class="ln" style="top:52px"><b>12</b></div><div class="ln" style="top:100px"><b>14</b></div><div class="ln" style="top:148px"><b>16</b></div><div class="ln" style="top:196px"><b>18</b></div>
+					<div class="blk" style="top:8px;height:40px;background:color-mix(in oklab,var(--green) 22%,transparent);color:var(--green)">Standup<span>Teamwork · Meet</span></div>
+					<div class="blk" style="top:100px;height:46px;background:color-mix(in oklab,var(--app) 24%,transparent);color:var(--app)">Design review<span>Office · with Lea, Tom</span></div>
+					<div class="blk" style="top:160px;height:32px;background:color-mix(in oklab,var(--pink) 22%,transparent);color:var(--pink)">Dentist<span>Leave 16:10 · 12 min drive</span></div>
+					<div class="now" style="top:64px"></div>
+				</div>
+				<div class="push row" style="gap:8px"><i class="i" data-i="bell_ring_outline" style="font-size:16px;color:var(--amber)"></i><span class="ws grow ell" style="opacity:.85">19:00 Call Mia</span><i class="i" data-i="truck_delivery_outline" style="font-size:16px;color:var(--green)"></i><span class="ws" style="opacity:.85">1 parcel</span></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Weather -->
+<div class="board">
+	<div class="board-head"><h3>Weather</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×3</span><span class="note">Sky gradient follows the time of day; the hourly curve replaces the number row.</span></div>
+	<div class="canvas wall3">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 round sky" style="gap:0"><i class="i" data-i="weather_partly_cloudy" style="font-size:24px;color:#ffd36e"></i><div class="wt" style="font-size:18px">6°</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 pill sky" style="padding:0 18px 0 14px"><i class="i" data-i="weather_partly_cloudy" style="font-size:36px;color:#ffd36e"></i><div><div class="wn s" style="font-size:28px">6°</div><div class="ws">Berlin · 9° / 1°</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 sky" style="padding:16px">
+				<div class="row"><span class="wl"><i class="i" data-i="navigation_variant"></i>Berlin</span></div>
+				<div class="wn xl mt8">6°</div>
+				<div class="push row" style="justify-content:space-between;align-items:flex-end"><div><div class="wt" style="font-size:13px">Partly cloudy</div><div class="ws">9° / 1°</div></div><i class="i" data-i="weather_partly_cloudy" style="font-size:34px;color:#ffd36e"></i></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 sky" style="padding:0 16px;gap:14px"><div class="wn s">6°</div>
+				<div class="grow row" style="justify-content:space-between">
+					<div style="text-align:center"><div class="tiny" style="opacity:.7">13</div><i class="i" data-i="weather_partly_cloudy" style="font-size:18px;color:#ffd36e"></i><div class="tiny b">7°</div></div>
+					<div style="text-align:center"><div class="tiny" style="opacity:.7">14</div><i class="i" data-i="weather_cloudy" style="font-size:18px"></i><div class="tiny b">8°</div></div>
+					<div style="text-align:center"><div class="tiny" style="opacity:.7">15</div><i class="i" data-i="weather_rainy" style="font-size:18px;color:#9fd2ff"></i><div class="tiny b">7°</div></div>
+					<div style="text-align:center"><div class="tiny" style="opacity:.7">16</div><i class="i" data-i="weather_rainy" style="font-size:18px;color:#9fd2ff"></i><div class="tiny b">5°</div></div>
+					<div style="text-align:center"><div class="tiny" style="opacity:.7">17</div><i class="i" data-i="weather_night" style="font-size:18px"></i><div class="tiny b">3°</div></div>
+				</div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 sky" style="padding:14px 16px">
+				<div class="row" style="align-items:flex-start"><div class="wn" style="font-size:44px">6°</div><div style="margin-left:6px"><div class="wt" style="font-size:13px">Partly cloudy</div><div class="ws">Berlin · 9° / 1°</div></div><span class="grow"></span><span class="pill" style="background:rgba(255,255,255,.14);color:#cfe8ff"><i class="i" data-i="umbrella_outline"></i>Rain 15:00</span></div>
+				<svg class="push" viewBox="0 0 330 70" width="100%" height="70">
+					<defs><linearGradient id="wf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd36e" stop-opacity=".45"/><stop offset="1" stop-color="#ffd36e" stop-opacity="0"/></linearGradient></defs>
+					<rect x="122" y="0" width="76" height="56" fill="#9fd2ff" opacity=".13" rx="6"/>
+					<path d="M0 34 C30 30 50 22 80 20 S130 22 160 30 S220 46 260 50 S310 54 330 56 L330 56 L0 56 Z" fill="url(#wf)"/>
+					<path d="M0 34 C30 30 50 22 80 20 S130 22 160 30 S220 46 260 50 S310 54 330 56" fill="none" stroke="#ffd36e" stroke-width="2.5" stroke-linecap="round"/>
+					<circle cx="40" cy="27" r="4.5" fill="#fff"/>
+					<g fill="#fff" font-size="10" font-family="Adwaita Sans" opacity=".75"><text x="34" y="68">Now</text><text x="100" y="68">14</text><text x="160" y="68">16</text><text x="220" y="68">18</text><text x="285" y="68">20</text></g>
+				</svg>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×3</span>
+			<div class="wg x43 sky night" style="padding:16px 18px">
+				<div class="row"><div class="wn" style="font-size:44px">3°</div><div style="margin-left:6px"><div class="wt" style="font-size:13px">Clear</div><div class="ws">Berlin · tonight −2°</div></div><span class="grow"></span><i class="i" data-i="weather_night" style="font-size:38px;color:#d9e2ff"></i></div>
+				<div class="push" style="display:grid;gap:9px">
+					<div class="row" style="gap:10px"><span class="ws b" style="width:32px;opacity:1">Tue</span><i class="i" data-i="weather_rainy" style="font-size:18px;color:#9fd2ff"></i><span class="ws" style="width:22px;text-align:right">2°</span><div class="rng"><i style="left:20%;right:45%"></i></div><span class="ws" style="width:22px">7°</span></div>
+					<div class="row" style="gap:10px"><span class="ws b" style="width:32px;opacity:1">Wed</span><i class="i" data-i="weather_cloudy" style="font-size:18px"></i><span class="ws" style="width:22px;text-align:right">0°</span><div class="rng"><i style="left:10%;right:50%"></i></div><span class="ws" style="width:22px">5°</span></div>
+					<div class="row" style="gap:10px"><span class="ws b" style="width:32px;opacity:1">Thu</span><i class="i" data-i="weather_sunny" style="font-size:18px;color:#ffd36e"></i><span class="ws" style="width:22px;text-align:right">−1°</span><div class="rng"><i style="left:4%;right:30%"></i></div><span class="ws" style="width:22px">8°</span></div>
+					<div class="row" style="gap:10px"><span class="ws b" style="width:32px;opacity:1">Fri</span><i class="i" data-i="weather_snowy" style="font-size:18px;color:#e4f2ff"></i><span class="ws" style="width:22px;text-align:right">−3°</span><div class="rng"><i style="left:0%;right:62%"></i></div><span class="ws" style="width:22px">2°</span></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Parcels -->
+<div class="board">
+	<div class="board-head"><h3>Parcels</h3><span class="sizes">1×1 · 2×2 · 4×1 · 4×2</span><span class="note">Stages as a segmented bar; "today" turns the widget green.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-squircle" style="background:var(--green);color:#0b2410;gap:0"><i class="i" data-i="truck_delivery_outline" style="font-size:26px"></i><div class="wt" style="font-size:16px">2</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card" style="padding:16px">
+				<span class="wl" style="color:var(--green);opacity:1"><i class="i" data-i="truck_delivery_outline"></i>TODAY</span>
+				<div class="wt mt8" style="font-size:16px">Headphones</div>
+				<div class="ws">DHL · out for delivery</div>
+				<div class="push"><div class="stg"><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i></div><div class="ws mt8">Until 14:00</div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card"><div class="ico" style="background:color-mix(in oklab,var(--green) 22%,transparent);color:var(--green)"><i class="i" data-i="package_variant_closed"></i></div><div class="grow"><div class="row"><span class="wt ell grow" style="font-size:13.5px">Headphones</span><span class="ws">Today</span></div><div class="stg mt8"><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="padding:14px 16px;--app:var(--green)">
+				<div class="row"><span class="wt" style="font-size:14px">Parcels</span><span class="grow"></span><span class="pill ok">1 today</span></div>
+				<div class="push" style="display:grid;gap:10px">
+					<div><div class="row"><span class="wt ell grow" style="font-size:13px">Headphones</span><span class="ws">DHL · today</span></div><div class="stg mt4"><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i></div></div>
+					<div><div class="row"><span class="wt ell grow" style="font-size:13px">Desk lamp</span><span class="ws">Hermes · Wed</span></div><div class="stg mt4"><i class="on"></i><i class="on"></i><i></i><i></i></div></div>
+					<div><div class="row"><span class="wt ell grow" style="font-size:13px">Books</span><span class="ws">GLS · registered</span></div><div class="stg mt4"><i class="on"></i><i></i><i></i><i></i></div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Reminder -->
+<div class="board">
+	<div class="board-head"><h3>Reminder</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1</span><span class="note">The next reminder; level colours the bell (quiet, normal, alarm).</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--amber);color:#2a1a02;gap:0"><i class="i" data-i="bell_ring_outline" style="font-size:22px"></i><div class="wt" style="font-size:13px">19:00</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card"><div class="ico" style="background:color-mix(in oklab,var(--amber) 22%,transparent);color:var(--amber);border-radius:50%"><i class="i" data-i="bell_ring_outline"></i></div><div class="grow"><div class="wt ell" style="font-size:13.5px">Call Mia</div><div class="ws">19:00</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="--app:var(--amber);padding:16px">
+				<div class="row"><i class="i" data-i="bell_ring_outline" style="font-size:20px;color:var(--amber)"></i><span class="wl">Today</span></div>
+				<div class="wn mt8" style="font-size:34px">19:00</div>
+				<div class="wt push" style="font-size:16px">Call Mia</div>
+				<div class="row mt8"><span class="pill" style="height:22px">+1 h</span><span class="pill" style="height:22px"><i class="i" data-i="check"></i></span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card"><div class="ico" style="background:color-mix(in oklab,var(--amber) 22%,transparent);color:var(--amber)"><i class="i" data-i="bell_ring_outline"></i></div><div class="grow"><div class="wt ell" style="font-size:14px">Call Mia</div><div class="ws">Today 19:00 · then: Bins out, Tue 7:00</div></div><div class="act ghost" style="width:38px;height:38px;font-size:20px"><i class="i" data-i="check"></i></div></div>
+		</div>
+	</div>
+</div>
+
+<!-- Quick add -->
+<div class="board">
+	<div class="board-head"><h3>Quick add</h3><span class="sizes">1×1 · 2×1 · 4×1 · 4×2</span><span class="note">Type or speak; the larger size lists what you added last.</span></div>
+	<div class="canvas wall3">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 round solid"><i class="i" data-i="microphone" style="font-size:30px"></i></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 pill solid" style="padding:0 10px 0 18px"><i class="i" data-i="bell_plus_outline" style="font-size:22px"></i><span class="wt grow">Remind me</span><div class="act" style="border-radius:50%;width:48px;height:48px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="bell_plus_outline" style="font-size:22px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Remind me…</span><div class="act" style="border-radius:50%;width:52px;height:52px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:12px">
+				<div class="row" style="height:52px;border-radius:26px;background:var(--surface-2);padding:0 6px 0 18px"><i class="i" data-i="bell_plus_outline" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:15px;opacity:.6">Remind me…</span><div class="act" style="border-radius:50%;width:42px;height:42px"><i class="i" data-i="microphone"></i></div></div>
+				<div class="push" style="padding:0 6px">
+					<div class="wli"><span class="dot" style="background:var(--amber)"></span><span class="wt grow ell" style="font-size:13px">Call Mia</span><span class="ws">19:00</span></div>
+					<div class="wli"><span class="dot" style="background:var(--green)"></span><span class="wt grow ell" style="font-size:13px">Buy batteries</span><span class="ws">when home</span></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Meeting -->
+<div class="board">
+	<div class="board-head"><h3>Meeting</h3><span class="sizes">2×1 · 2×2 · 4×1 · 4×2</span><span class="note">Countdown to the next call, join in one tap.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card"><div class="grow" style="padding-left:6px"><div class="wl" style="color:var(--app);opacity:1">in 12 min</div><div class="wt ell" style="font-size:13.5px">Standup</div></div><div class="act" style="border-radius:16px"><i class="i" data-i="video_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="padding:14px;align-items:center;text-align:center">
+				<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="8"/><circle cx="46" cy="46" r="40" fill="none" stroke="var(--app)" stroke-width="8" stroke-linecap="round" stroke-dasharray="251" stroke-dasharray="251" stroke-dashoffset="50" transform="rotate(-90 46 46)"/><text x="46" y="52" text-anchor="middle" fill="currentColor" font-size="22" font-weight="760" font-family="Adwaita Sans">12'</text></svg>
+				<div class="wt ell" style="font-size:14px;max-width:100%">Standup</div>
+				<div class="ws">Meet · 10:00</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 solid"><div class="ico"><i class="i" data-i="video_outline"></i></div><div class="grow"><div class="wt ell">Standup</div><div class="ws" style="opacity:.8">10:00 · in 12 min</div></div><div class="act" style="width:auto;padding:0 16px;font-size:14px;font-weight:700;border-radius:999px">Join</div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:16px 18px">
+				<div class="row"><span class="wl" style="color:var(--app);opacity:1"><i class="i" data-i="video_outline"></i>NEXT CALL</span><span class="grow"></span><span class="ws">Google Meet</span></div>
+				<div class="row mt8" style="align-items:flex-end"><div class="wn" style="font-size:40px">12<small>min</small></div><div class="grow" style="margin-left:10px"><div class="wt ell" style="font-size:16px">Standup</div><div class="ws">10:00 – 10:15</div></div></div>
+				<div class="push row"><div class="row" style="gap:0"><span class="av" style="background:#7ec8ff">LK</span><span class="av" style="background:#c8d86a">TM</span><span class="av" style="background:#ef99dc">JS</span><span class="av" style="background:var(--surface-3);color:var(--fg)">+3</span></div><span class="grow"></span><div class="btn sm"><i class="i" data-i="video_outline"></i>Join</div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · calendar set</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#24405e,#0c1119 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x22 sky" style="padding:14px"><span class="wl"><i class="i" data-i="navigation_variant"></i>Berlin</span><div class="wn xl mt4" style="font-size:48px">6°</div><div class="push row" style="justify-content:space-between"><div class="ws">9° / 1°</div><i class="i" data-i="weather_partly_cloudy" style="font-size:28px;color:#ffd36e"></i></div></div>
+			<div class="wg x22 solid" style="padding:14px"><span class="wl">NEXT</span><div class="wn mt8" style="font-size:32px">14:00</div><div class="wt mt4" style="font-size:13.5px">Design review</div><div class="push ws">then 16:30 Dentist</div></div>
+			<div class="wg x41 pill card" style="padding:0 8px 0 18px"><i class="i" data-i="bell_plus_outline" style="font-size:20px;color:var(--app)"></i><span class="grow" style="font-size:14px;opacity:.6">Remind me…</span><div class="act" style="border-radius:50%;width:48px;height:48px"><i class="i" data-i="microphone"></i></div></div>
+			<div class="wg x11 cookie sh-squircle" style="background:var(--green);color:#0b2410;gap:0"><i class="i" data-i="truck_delivery_outline" style="font-size:24px"></i><div class="wt" style="font-size:14px">2</div></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--amber);color:#2a1a02;gap:0"><i class="i" data-i="bell_ring_outline" style="font-size:20px"></i><div class="wt" style="font-size:12px">19:00</div></div>
+			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
+			<div class="appicon"><b><i class="i" data-i="briefcase_outline"></i></b>Work</div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span>All seven widgets move from <code>SizeMode.Exact</code> to <code>SizeMode.Responsive</code> with the sizes above; Today and Month get a real timeline / event-bar layout at 4×4.</li>
+			<li><span class="tag p1">now</span>Month 1×1 as a date tile (like the stock clock), so the month widget also works as a small icon.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
+			<li><span class="tag p1">now</span>Weather uses a sky gradient by time and condition (day, dusk, night, rain) drawn as a bitmap background.</li>
+			<li><span class="tag p2">next</span>Hourly temperature curve drawn on a Canvas bitmap with the rain window shaded.</li>
+			<li><span class="tag p2">next</span>Parcel stages as a segmented bar; the 1×1 turns green on delivery day.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Actions</h4><ul>
+			<li><span class="tag p1">now</span>Reminder 2×2 gets "+1 h" and "done" right on the widget.</li>
+			<li><span class="tag p2">next</span>Meeting widget only appears with content 30 min before a call; outside it shows the next one in muted colours.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.ph { position: relative; overflow: hidden; background: linear-gradient(140deg, var(--c1), var(--c2)); }
+.ph::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 25%, rgba(255,255,255,.22), transparent 50%); }
+.q1 { --c1: #3fb39b; --c2: #072a22; } .q2 { --c1: #4f7bd8; --c2: #0f1838; } .q3 { --c1: #d0a33b; --c2: #3a2606; }
+.q4 { --c1: #b25ad1; --c2: #250c33; } .q5 { --c1: #e0764a; --c2: #3b1408; } .q6 { --c1: #8a95a8; --c2: #1c2230; }
+.q7 { --c1: #d84f72; --c2: #36081a; } .q8 { --c1: #3cb2c6; --c2: #04242b; }
+.mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 0 -18px; }
+.mosaic > div { aspect-ratio: 1; }
+.mosaic .w2 { grid-column: span 2; grid-row: span 2; }
+.month { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 8px; }
+.month b { font-size: 17px; font-weight: 750; letter-spacing: -.3px; }
+.person { width: 64px; flex: none; text-align: center; font-size: 11.5px; font-weight: 600; }
+.person > div { width: 58px; height: 58px; margin: 0 auto 5px; }
+.folder { border-radius: 22px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.folder .i.f { font-size: 30px; color: var(--app); }
+.dest { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; }
+.dest.on { background: var(--app-soft); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.dest .ic { width: 42px; height: 42px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 21px; }
+.dest.on .ic { background: var(--app); color: var(--on-app); }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.legend > div { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.legend b { width: 10px; height: 10px; border-radius: 4px; flex: none; }
+.legend span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; }
+.stack i { display: block; height: 100%; }
+.devrow { display: flex; align-items: center; gap: 12px; padding: 11px 4px; }
+.devrow + .devrow { border-top: 1px solid var(--line); }
+.cue { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; background: rgba(0,0,0,.6); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; z-index: 2; }
+</style>
+</head>
+<body style="--app: #6cc4b8; --on-app: #04201c">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="nas"></i></div>
+	<div><h1>NAS</h1><div class="sub">Redesign · photos, files, share to NAS, viewer, backups and storage</div></div>
+	<a class="back" href="nas-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Photos -->
+<div><div class="cap"><b>Photos</b> · a year ago, people, timeline</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pill ok"><i class="i" data-i="cloud_check_outline"></i>All saved</div><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Photos</div>
+		<div class="hero ph q5 mt12" style="height:170px;padding:0;border-radius:28px">
+			<div style="position:absolute;left:16px;bottom:14px;z-index:2;color:#fff"><div class="tiny" style="font-weight:800;letter-spacing:.6px;opacity:.85">A YEAR AGO TODAY</div><div style="font-size:21px;font-weight:750;letter-spacing:-.4px">Christmas market, Leipzig</div><div class="small" style="opacity:.8">24 photos · 2 videos</div></div>
+			<div class="ib sm" style="position:absolute;right:14px;bottom:14px;z-index:2;background:rgba(255,255,255,.9);color:#3b1408"><i class="i" data-i="play"></i></div>
+		</div>
+		<div class="row mt16" style="gap:12px;overflow:hidden">
+			<div class="person"><div class="sh-cookie ph q2"></div>Lena</div>
+			<div class="person"><div class="sh-cookie ph q3"></div>Mom</div>
+			<div class="person"><div class="sh-cookie ph q1"></div>Tom</div>
+			<div class="person"><div class="sh-cookie" style="background:var(--surface-2);display:grid;place-items:center;font-size:22px"><i class="i" data-i="map_marker_outline"></i></div>Places</div>
+		</div>
+		<div class="month"><b>December</b><span class="small muted">142</span></div>
+		<div class="mosaic">
+			<div class="ph q8 w2"></div><div class="ph q2"></div><div class="ph q6"></div><div class="ph q3"></div><div class="ph q7"></div>
+			<div class="ph q1"></div><div class="ph q4"></div><div class="ph q5"></div><div class="ph q2"></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="image_multiple_outline"></i><span>Photos</span></div><div><i class="i" data-i="folder_outline"></i></div><div><i class="i" data-i="pulse"></i></div><div><i class="i" data-i="harddisk"></i></div></div>
+</div></div></div>
+
+<!-- 2 Files -->
+<div><div class="cap"><b>Files</b> · pinned folders, offline, recent</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Files</div>
+		<div class="search mt12"><i class="i" data-i="magnify"></i><span class="grow">Search the NAS</span><div class="ib sm" style="background:var(--surface-3)"><i class="i" data-i="tune_variant"></i></div></div>
+		<div class="grid2 mt12">
+			<div class="folder"><i class="i f" data-i="folder"></i><div class="b mt8">Documents</div><div class="small muted">2,481 · 14 GB</div></div>
+			<div class="folder"><i class="i f" data-i="folder_music"></i><div class="b mt8">Music</div><div class="small muted">9,102 · 86 GB</div></div>
+			<div class="folder"><i class="i f" data-i="folder_play"></i><div class="b mt8">Movies</div><div class="small muted">218 · 1.2 TB</div></div>
+			<div class="folder" style="background:var(--app-soft)"><i class="i f" data-i="download_circle"></i><div class="b mt8">Offline</div><div class="small muted">38 files · 2.1 GB</div></div>
+		</div>
+		<div class="sect"><h3>Recent</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="color:var(--red)"><i class="i" data-i="file_pdf_box"></i></div><div class="tx"><div class="tt">Lease_2027.pdf</div><div class="st">Documents/Home · signed</div></div><i class="i appc" data-i="check_decagram" style="font-size:20px"></i></div>
+			<div class="li"><div class="ph q2" style="width:42px;height:42px;border-radius:14px;flex:none"></div><div class="tx"><div class="tt">Interstellar.mkv</div><div class="st">Movies · 1:12 of 2:49</div></div><div class="ring" style="--p:43;--w:4px;width:30px;height:30px"></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="link_variant"></i></div><div class="tx"><div class="tt">Wedding photos</div><div class="st">Shared link · 7 days left</div></div><span class="pill app">Link</span></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="upload"></i>Upload</div>
+	<div class="dock"><div><i class="i" data-i="image_multiple_outline"></i></div><div class="on"><i class="i" data-i="folder_outline"></i><span>Files</span></div><div><i class="i" data-i="pulse"></i></div><div><i class="i" data-i="harddisk"></i></div></div>
+</div></div></div>
+
+<!-- 3 Share to NAS -->
+<div><div class="cap"><b>Share to NAS</b> · from any app, pick where</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll"><div class="mosaic" style="margin:0;opacity:.5"><div class="ph q1"></div><div class="ph q2"></div><div class="ph q3"></div><div class="ph q4"></div><div class="ph q5"></div><div class="ph q6"></div><div class="ph q7"></div><div class="ph q8"></div></div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="row" style="gap:0"><div class="ph q1" style="width:46px;height:46px;border-radius:14px;box-shadow:0 0 0 3px var(--surface)"></div><div class="ph q5" style="width:46px;height:46px;border-radius:14px;margin-left:-16px;box-shadow:0 0 0 3px var(--surface)"></div><div class="ph q2" style="width:46px;height:46px;border-radius:14px;margin-left:-16px;box-shadow:0 0 0 3px var(--surface)"></div></div>
+			<div class="grow"><div style="font-size:19px;font-weight:750;letter-spacing:-.3px">Save 3 photos</div><div class="small muted">18.4 MB</div></div></div>
+		<div class="mt16">
+			<div class="dest on"><div class="ic"><i class="i" data-i="folder_star"></i></div><div class="grow"><div class="b">Photos/2026/12</div><div class="small muted">By date</div></div><i class="i appc" data-i="check_circle" style="font-size:22px"></i></div>
+			<div class="dest"><div class="ic"><i class="i" data-i="history"></i></div><div class="grow"><div class="b">Documents/Receipts</div><div class="small muted">Last used</div></div></div>
+			<div class="dest"><div class="ic"><i class="i" data-i="folder_search_outline"></i></div><div class="grow"><div class="b">Browse…</div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+		<div class="list mt12" style="background:var(--surface-2);padding:2px 6px">
+			<div class="li plain"><div class="tx"><div class="tt" style="font-weight:550">Delete originals</div></div><div class="toggle"></div></div>
+			<div class="li plain"><div class="tx"><div class="tt" style="font-weight:550">Wi-Fi only</div></div><div class="toggle on"></div></div>
+		</div>
+		<div class="btn block mt16"><i class="i" data-i="upload"></i>Save</div>
+	</div>
+</div></div></div>
+
+<!-- 4 Viewer video -->
+<div><div class="cap"><b>Viewer · video</b> · subtitles, progress via sync, on PC</div>
+<div class="phone"><div class="screen" style="background:#050606;color:#f1f4f3">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="appbar" style="padding:0 14px"><div class="ib sm ghost" style="color:inherit"><i class="i" data-i="chevron_down"></i></div><div class="grow"><div class="b">Interstellar</div><div class="tiny" style="opacity:.6">Movies · 2014</div></div><div class="ib sm ghost" style="color:inherit"><i class="i" data-i="cast"></i></div></div>
+	<div class="ph q2" style="height:214px;margin-top:40px"><div class="cue">We used to look up at the sky…</div></div>
+	<div style="padding:22px 20px">
+		<div class="bar" style="height:5px;background:rgba(255,255,255,.18)"><i style="width:43%"></i></div>
+		<div class="row small" style="justify-content:space-between;opacity:.6;margin-top:6px"><span class="num">1:12:30</span><span class="num">−1:36:40</span></div>
+		<div class="row mt20" style="justify-content:center;gap:34px"><i class="i" data-i="rewind_10" style="font-size:32px"></i><div class="sh-squircle" style="width:72px;height:72px;background:#f1f4f3;color:#050606;display:grid;place-items:center;font-size:36px"><i class="i" data-i="pause"></i></div><i class="i" data-i="fast_forward_10" style="font-size:32px"></i></div>
+		<div class="grid2 mt20" style="grid-template-columns:repeat(4,1fr);--surface:#121515;--hi:rgba(255,255,255,.04)">
+			<div class="card" style="padding:12px 0;text-align:center"><i class="i" data-i="subtitles_outline" style="font-size:22px;color:var(--app)"></i><div class="tiny mt4">EN</div></div>
+			<div class="card" style="padding:12px 0;text-align:center"><i class="i" data-i="picture_in_picture_bottom_right" style="font-size:22px"></i><div class="tiny mt4">PiP</div></div>
+			<div class="card" style="padding:12px 0;text-align:center"><i class="i" data-i="monitor"></i><div class="tiny mt4">On PC</div></div>
+			<div class="card" style="padding:12px 0;text-align:center"><i class="i" data-i="download_outline" style="font-size:22px"></i><div class="tiny mt4">Offline</div></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 5 Activity -->
+<div><div class="cap"><b>Activity</b> · camera backup, tasks, backups per device</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Activity</div>
+		<div class="grid2 mt12">
+			<div class="card tint"><div class="lbl"><i class="i" data-i="camera_outline"></i>Camera</div><div class="ring mt12" style="--p:92;width:78px;height:78px;--w:9px"><span class="b num">92%</span></div><div class="small muted mt8">14 to go</div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="cog_sync_outline"></i>Tasks</div><div class="big mt12">2</div><div class="small muted mt4">Subtitles · Upscale</div><div class="bar mt8" style="height:5px"><i style="width:30%"></i></div></div>
+		</div>
+		<div class="sect"><h3>Backups</h3><span>Back up now</span></div>
+		<div class="card" style="padding:6px 14px">
+			<div class="devrow"><i class="i" data-i="monitor" style="font-size:22px"></i><div class="grow"><div class="b">cogi</div><div class="small muted">Restic · 2 h ago</div></div><span class="pill ok">OK</span></div>
+			<div class="devrow"><i class="i" data-i="laptop" style="font-size:22px"></i><div class="grow"><div class="b">Laptop</div><div class="small muted">Restic · 6 days ago</div></div><span class="pill warn">Old</span></div>
+			<div class="devrow"><i class="i" data-i="gamepad_variant_outline" style="font-size:22px"></i><div class="grow"><div class="b">Save games</div><div class="small muted">Folder sync · 1 h ago</div></div><span class="pill ok">OK</span></div>
+		</div>
+		<div class="sect"><h3>7 days</h3></div>
+		<div class="card"><svg viewBox="0 0 300 70" width="100%" height="70">
+			<g fill="var(--app)"><rect x="6" y="40" width="30" height="30" rx="8"/><rect x="48" y="22" width="30" height="48" rx="8"/><rect x="90" y="50" width="30" height="20" rx="8"/><rect x="132" y="10" width="30" height="60" rx="8"/><rect x="174" y="36" width="30" height="34" rx="8"/><rect x="216" y="44" width="30" height="26" rx="8" opacity=".5"/><rect x="258" y="28" width="30" height="42" rx="8" opacity=".5"/></g></svg>
+			<div class="row small muted" style="justify-content:space-between;margin-top:6px"><span>Uploaded 4.2 GB</span><span>612 files</span></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="image_multiple_outline"></i></div><div><i class="i" data-i="folder_outline"></i></div><div class="on"><i class="i" data-i="pulse"></i><span>Activity</span></div><div><i class="i" data-i="harddisk"></i></div></div>
+</div></div></div>
+
+<!-- 6 Storage -->
+<div><div class="cap"><b>Storage</b> · what fills it, duplicates, trash</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Storage</div>
+		<div class="card mt12">
+			<div class="row" style="align-items:flex-end"><div class="big">2.6<small>of 4 TB</small></div></div>
+			<div class="stack mt16"><i style="width:30%;background:var(--app)"></i><i style="width:18%;background:var(--blue)"></i><i style="width:8%;background:var(--pink)"></i><i style="width:6%;background:var(--amber)"></i><i style="width:3%;background:var(--faint)"></i></div>
+			<div class="legend mt16"><div><b style="background:var(--app)"></b>Videos<span>1.2 TB</span></div><div><b style="background:var(--blue)"></b>Photos<span>720 GB</span></div><div><b style="background:var(--pink)"></b>Music<span>320 GB</span></div><div><b style="background:var(--amber)"></b>Backups<span>240 GB</span></div></div>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="content_duplicate"></i>Duplicates</div><div class="mid mt8">38 GB</div><div class="small appc b mt4">Review</div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="delete_outline"></i>Trash</div><div class="mid mt8">4.1 GB</div><div class="small appc b mt4">Empty</div></div>
+		</div>
+		<div class="sect"><h3>Largest folders</h3></div>
+		<div class="list">
+			<div class="li plain"><div class="tx"><div class="tt">Movies</div><div class="bar mt4" style="height:5px"><i style="width:92%"></i></div></div><span class="end num">1.2 TB</span></div>
+			<div class="li plain"><div class="tx"><div class="tt">Photos/2025</div><div class="bar mt4" style="height:5px"><i style="width:34%;background:var(--blue)"></i></div></div><span class="end num">410 GB</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="image_multiple_outline"></i></div><div><i class="i" data-i="folder_outline"></i></div><div><i class="i" data-i="pulse"></i></div><div class="on"><i class="i" data-i="harddisk"></i><span>Storage</span></div></div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · a year ago, upload, storage, recent</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#eef6f4;--glass:rgba(10,20,18,.55);--line:rgba(255,255,255,.08);--muted:rgba(230,250,245,.6)">
+		<div class="w s42 ph q5" style="padding:0"><div style="position:absolute;left:14px;bottom:12px;z-index:2;color:#fff"><div class="tiny" style="font-weight:800;letter-spacing:.6px;opacity:.85">A YEAR AGO</div><div style="font-size:17px;font-weight:750">Christmas market</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row small b"><i class="i" data-i="camera_outline" style="color:var(--app);font-size:18px"></i>Upload</div><div><div class="big" style="font-size:34px">14</div><div class="small muted">to go · Wi-Fi</div><div class="bar mt8" style="height:6px;background:rgba(255,255,255,.12)"><i style="width:92%"></i></div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row small b"><i class="i" data-i="harddisk" style="color:var(--app);font-size:18px"></i>NAS</div>
+			<div class="ring" style="--p:65;width:80px;height:80px;margin:0 auto;--rbg:rgba(12,24,22,.95)"><span class="small b">2.6 TB</span></div></div>
+		<div class="w s41"><i class="i" data-i="file_pdf_box" style="font-size:24px;color:var(--red)"></i><div class="grow"><div class="small b">Lease_2027.pdf</div><div class="tiny muted">Documents · today</div></div><i class="i" data-i="chevron_right" style="opacity:.5"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Photos first</b>: open on Photos with "A year ago" as the hero, edge-to-edge mosaic with a big tile per day – it is the tab used most.</li>
+			<li><span class="tag p1">now</span>People as expressive round shapes above the timeline; Places as a tile next to them.</li>
+			<li><span class="tag p1">now</span>Storage as one stacked bar + legend instead of separate rows; duplicates and trash as two bento tiles with one action each.</li>
+			<li><span class="tag p2">next</span>Backups per device as a status card with OK/Old pills, so a stale laptop backup is visible on the Activity tab.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Share sheet with a pre-picked destination</b> (by date for photos, last used for documents) so saving is one tap.</li>
+			<li><span class="tag p1">now</span>Recent shows the video progress ring and "signed" badge for PDFs from the viewer.</li>
+			<li><span class="tag p2">next</span>"Back up now" per device once `nas backup` is in the phone daemon (open).</li>
+			<li><span class="tag p2">next</span>Places on a map and ratings/edit for images (open in the doc).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Calendar</b>: "A year ago" uses calendar events of that day as the title ("Christmas market, Leipzig").</li>
+			<li><span class="tag p2">next</span><b>Streams / Music</b>: movies on the NAS show in Streams' Tonight, songs belong to Music – the NAS app links over rather than playing them itself.</li>
+			<li><span class="tag p2">next</span><b>Files</b>: transfers to/from the NAS appear in Files' Transfers with the same item.</li>
+			<li><span class="tag p3">later</span><b>Health</b>: progress photos from the body album live in a hidden NAS folder, never in the timeline.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Full-bleed "A year ago" photo widget, changes daily.</li>
+			<li><span class="tag p1">now</span>Upload count + storage ring as two small tiles.</li>
+			<li><span class="tag p2">next</span>Backup warning widget only when a device is older than a week.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

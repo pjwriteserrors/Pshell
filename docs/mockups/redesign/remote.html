@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.pcsw { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 20px; background: var(--surface-2); font-weight: 650; font-size: 14.5px; }
+.pcsw .ic { width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); font-size: 17px; }
+.screenprev { height: 150px; border-radius: 22px; background: linear-gradient(135deg, #1d2b4a, #0d1220); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.screenprev .win { position: absolute; border-radius: 8px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.tile { background: var(--surface); border-radius: 24px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); display: flex; flex-direction: column; gap: 10px; min-height: 96px; }
+.tile .ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; font-size: 20px; background: var(--surface-2); }
+.tile.on { background: var(--app-soft); }
+.tile.on .ic { background: var(--app); color: var(--on-app); }
+.tile .t { font-size: 14px; font-weight: 650; }
+.tile .s { font-size: 12px; color: var(--muted); margin-top: -8px; }
+.slider { height: 54px; border-radius: 20px; background: var(--surface-2); position: relative; overflow: hidden; display: flex; align-items: center; padding: 0 16px; gap: 10px; font-weight: 650; font-size: 14px; }
+.slider > b { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in oklab, var(--app) 40%, var(--surface-2)); border-radius: 20px; }
+.slider > * { position: relative; }
+.pad { position: absolute; left: 14px; right: 14px; top: 92px; bottom: 170px; border-radius: 30px; background: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--fg) 14%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px, var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.touch { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--app) 50%, transparent), transparent 70%); }
+.keys { display: flex; gap: 6px; }
+.keys span { flex: 1; height: 44px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 650; }
+.keys span.on { background: var(--app); color: var(--on-app); }
+.mix { display: flex; align-items: center; gap: 12px; padding: 9px 2px; }
+.mix .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); flex: none; }
+.cmd { border-radius: 22px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; height: 92px; color: #fff; background: linear-gradient(150deg, var(--a), color-mix(in oklab, var(--a) 50%, #000)); }
+.cmd .i { font-size: 24px; }
+.cmd b { font-size: 13.5px; font-weight: 650; }
+.step { display: flex; align-items: center; gap: 14px; padding: 11px 0; }
+.step .c { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--surface-2); color: var(--muted); flex: none; }
+.step.done .c { background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); }
+.step.now .c { background: var(--app); color: var(--on-app); }
+.step .t { font-size: 15px; font-weight: 620; }
+.tp { position: absolute; left: 12px; right: 12px; top: 90px; bottom: 156px; border-radius: 34px; background: linear-gradient(170deg, color-mix(in oklab, var(--fg) 7%, var(--surface)), var(--surface)); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 var(--hi), inset 0 -30px 60px rgba(0,0,0,.12); overflow: hidden; }
+.tp .click { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; border-top: 1px solid var(--line); }
+.tp .click span { flex: 1; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--faint); letter-spacing: .3px; }
+.tp .click span + span { border-left: 1px solid var(--line); }
+.tp .f { position: absolute; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--app) 55%, transparent) 0 30%, color-mix(in oklab, var(--app) 14%, transparent) 31% 100%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--app) 40%, transparent); }
+.tp .trail { position: absolute; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--app) 60%, transparent)); }
+.tp .hint { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); }
+.mods { position: absolute; left: 12px; right: 12px; bottom: 96px; display: flex; gap: 6px; }
+.mods span { flex: 1; height: 48px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 650; }
+.mods span.on { background: var(--app); color: var(--on-app); }
+.mods span .i { font-size: 20px; }
+.gs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.g { background: var(--surface-2); border-radius: 20px; padding: 11px 12px; display: flex; gap: 10px; align-items: center; }
+.g svg { flex: none; }
+.g .t { font-size: 13px; font-weight: 650; line-height: 1.15; }
+.g .s { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.g.wide { grid-column: span 2; }
+</style>
+</head>
+<body style="--app: var(--blue); --on-app: #0a1530">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="remote_desktop"></i></div>
+	<div><h1>Remote</h1><div class="sub">Redesign · steer the PC, stream its screen, trackpad, media, commands</div></div>
+	<a class="back" href="remote-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 PC -->
+<div><div class="cap"><b>PC</b> · one switcher, the screen first, controls as tiles</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pcsw"><span class="ic"><i class="i" data-i="monitor"></i></span>cogi<i class="i muted" data-i="chevron_down" style="font-size:18px"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="power"></i></div></div>
+		<div class="screenprev mt8">
+			<div class="win" style="left:14px;top:14px;width:150px;height:96px"></div>
+			<div class="win" style="left:174px;top:14px;width:110px;height:58px"></div>
+			<div class="win" style="left:174px;top:80px;width:110px;height:56px"></div>
+			<div style="position:absolute;left:12px;bottom:12px;right:12px;display:flex;align-items:center;gap:8px"><span class="pill" style="background:rgba(0,0,0,.45);color:#fff"><span class="dot" style="background:var(--green)"></span>Unlocked</span><div class="grow"></div><div class="btn sm" style="height:36px"><i class="i" data-i="cast"></i>Stream</div></div>
+		</div>
+		<div class="slider mt12"><b style="width:68%"></b><i class="i" data-i="volume_high" style="font-size:21px"></i><span class="grow">Volume</span><span class="num">68</span></div>
+		<div class="slider mt8"><b style="width:45%"></b><i class="i" data-i="brightness_6" style="font-size:21px"></i><span class="grow">Brightness</span><span class="num">45</span></div>
+		<div class="grid2 mt12">
+			<div class="tile on"><div class="ic"><i class="i" data-i="minus_circle_off_outline"></i></div><div class="t">Do not disturb</div><div class="s">On</div></div>
+			<div class="tile"><div class="ic"><i class="i" data-i="bluetooth"></i></div><div class="t">Bluetooth</div><div class="s">Headset</div></div>
+			<div class="tile"><div class="ic"><i class="i" data-i="coffee_outline"></i></div><div class="t">Keep awake</div><div class="s">Off</div></div>
+			<div class="tile"><div class="ic"><i class="i" data-i="presentation_play"></i></div><div class="t">Present</div><div class="s">Laser</div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="monitor"></i><span>PC</span></div><div><i class="i" data-i="gesture_tap"></i><span>Touchpad</span></div><div><i class="i" data-i="music"></i><span>Media</span></div><div><i class="i" data-i="view_dashboard_outline"></i><span>Commands</span></div></div>
+</div></div></div>
+
+<!-- 2 Stream sheet -->
+<div><div class="cap"><b>Stream screen</b> · wake, Sunshine, pair, Moonlight – one sheet</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll"><div class="appbar"><div class="pcsw"><span class="ic"><i class="i" data-i="monitor"></i></span>cogi</div></div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div style="font-size:22px;font-weight:750;letter-spacing:-.5px">Stream cogi</div>
+		<div class="mt12">
+			<div class="step done"><div class="c"><i class="i" data-i="check"></i></div><div class="grow t">Awake</div><span class="small muted">0.4 s</span></div>
+			<div class="step done"><div class="c"><i class="i" data-i="check"></i></div><div class="grow t">Sunshine</div><span class="small muted">Running</span></div>
+			<div class="step done"><div class="c"><i class="i" data-i="check"></i></div><div class="grow t">Paired</div><span class="small muted">Moonlight</span></div>
+			<div class="step now"><div class="c"><i class="i" data-i="cast"></i></div><div class="grow t">Opening Moonlight</div><span class="small appc">…</span></div>
+		</div>
+		<div class="small muted mt12" style="margin-bottom:8px">Quality</div>
+		<div class="seg"><span>720p</span><span class="on">1080p · 60</span><span>1440p</span></div>
+		<div class="row mt20"><div class="btn quiet" style="flex:1">Cancel</div><div class="btn" style="flex:1.4"><i class="i" data-i="cast"></i>Connect</div></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Touchpad -->
+<div><div class="cap"><b>Trackpad</b> · one glass surface, gestures like a laptop pad</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pcsw"><span class="ic"><i class="i" data-i="monitor"></i></span>cogi<i class="i muted" data-i="chevron_down" style="font-size:18px"></i></div><div class="grow"></div><span class="chip" style="height:36px"><i class="i" data-i="rotate_3d_variant"></i>Air</span><div class="ib sm"><i class="i" data-i="gesture_swipe"></i></div><div class="ib sm"><i class="i" data-i="keyboard_outline"></i></div></div>
+	</div>
+	<div class="tp">
+		<span class="pill hint" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="gesture_swipe_left"></i>Workspace 2</span>
+		<div class="trail" style="left:70px;top:226px;width:150px"></div><div class="trail" style="left:100px;top:276px;width:150px"></div><div class="trail" style="left:130px;top:326px;width:150px"></div>
+		<div class="f" style="left:200px;top:200px"></div><div class="f" style="left:230px;top:250px"></div><div class="f" style="left:256px;top:300px"></div>
+		<div class="click"><span>LEFT</span><span>RIGHT</span></div>
+	</div>
+	<div class="mods"><span class="on"><i class="i" data-i="microsoft_windows"></i></span><span>Ctrl</span><span>Alt</span><span>Shift</span><span>Esc</span></div>
+	<div class="dock"><div><i class="i" data-i="monitor"></i></div><div class="on"><i class="i" data-i="gesture_tap"></i><span>Trackpad</span></div><div><i class="i" data-i="music"></i></div><div><i class="i" data-i="view_dashboard_outline"></i></div></div>
+</div></div></div>
+
+<!-- 4 Media -->
+<div><div class="cap"><b>Media</b> · the PC's player, volume per app, output</div>
+<div class="phone"><div class="screen" style="background:linear-gradient(180deg,#1c2c52 0%,var(--bg) 48%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pcsw" style="background:rgba(255,255,255,.08)"><span class="ic"><i class="i" data-i="monitor"></i></span>cogi</div><div class="grow"></div><div class="ib sm" style="background:rgba(255,255,255,.08)"><i class="i" data-i="speaker"></i></div></div>
+		<div class="row mt12" style="gap:16px;align-items:flex-end">
+			<div class="cover" style="width:120px;height:120px;border-radius:26px;--c1:#5b8def;--c2:#101a3a;box-shadow:0 18px 40px rgba(0,0,0,.4)"></div>
+			<div class="grow"><div class="small muted">Firefox · YouTube</div><div style="font-size:20px;font-weight:750;letter-spacing:-.4px;margin-top:2px;line-height:1.15">Lo-fi beats to code to</div></div>
+		</div>
+		<div class="bar mt16" style="height:5px"><i style="width:36%"></i></div>
+		<div class="row small muted mt4" style="justify-content:space-between"><span class="num">14:02</span><span class="num">−24:11</span></div>
+		<div class="row mt8" style="justify-content:center;gap:30px"><i class="i" data-i="rewind_10" style="font-size:30px"></i><div class="sh-squircle" style="width:72px;height:72px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:36px"><i class="i" data-i="pause"></i></div><i class="i" data-i="fast_forward_10" style="font-size:30px"></i></div>
+		<div class="card mt20" style="padding:8px 14px">
+			<div class="mix"><div class="ic"><i class="i" data-i="firefox"></i></div><div class="grow"><div class="small b">Firefox</div><div class="bar mt4" style="height:6px"><i style="width:80%"></i></div></div></div>
+			<div class="mix"><div class="ic"><i class="i" data-i="spotify"></i></div><div class="grow"><div class="small b">Spotify</div><div class="bar mt4" style="height:6px"><i style="width:35%"></i></div></div></div>
+			<div class="mix"><div class="ic"><i class="i" data-i="discord"></i></div><div class="grow"><div class="small b">Discord</div><div class="bar mt4" style="height:6px"><i style="width:55%"></i></div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="monitor"></i></div><div><i class="i" data-i="gesture_tap"></i></div><div class="on"><i class="i" data-i="music"></i><span>Media</span></div><div><i class="i" data-i="view_dashboard_outline"></i></div></div>
+</div></div></div>
+
+<!-- 5 Commands -->
+<div><div class="cap"><b>Commands &amp; windows</b> · coloured tiles, windows by workspace</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Commands</div>
+		<div class="grid3 mt12">
+			<div class="cmd" style="--a:#5b8def"><i class="i" data-i="lock_outline"></i><b>Lock</b></div>
+			<div class="cmd" style="--a:#8b7bff"><i class="i" data-i="monitor_screenshot"></i><b>Screenshot</b></div>
+			<div class="cmd" style="--a:#e0556a"><i class="i" data-i="record_rec"></i><b>Record</b></div>
+			<div class="cmd" style="--a:#3aa896"><i class="i" data-i="gamepad_variant"></i><b>Game mode</b></div>
+			<div class="cmd" style="--a:#d39a2c"><i class="i" data-i="weather_night"></i><b>Night light</b></div>
+			<div class="cmd" style="--a:#6b7480"><i class="i" data-i="plus"></i><b>Add</b></div>
+		</div>
+		<div class="sect"><h3>Windows</h3><span>Workspace 2</span></div>
+		<div class="list">
+			<div class="li"><div class="ic"><i class="i" data-i="firefox"></i></div><div class="tx"><div class="tt">YouTube – Firefox</div><div class="st">DP-1 · focused</div></div><i class="i faint" data-i="close"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="console"></i></div><div class="tx"><div class="tt">claude — shell</div><div class="st">DP-1</div></div><i class="i faint" data-i="close"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="discord"></i></div><div class="tx"><div class="tt">Discord</div><div class="st">HDMI-A-1</div></div><i class="i faint" data-i="close"></i></div>
+		</div>
+	</div>
+	<div class="fab round"><i class="i" data-i="console"></i></div>
+	<div class="dock"><div><i class="i" data-i="monitor"></i></div><div><i class="i" data-i="gesture_tap"></i></div><div><i class="i" data-i="music"></i></div><div class="on"><i class="i" data-i="view_dashboard_outline"></i><span>Commands</span></div></div>
+</div></div></div>
+
+<!-- 6 Gestures -->
+<div><div class="cap"><b>Gestures</b> · the sheet behind the gesture button</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="tp" style="opacity:.5"></div>
+	<div class="scrim"></div>
+	<div class="sheet" style="padding-bottom:22px">
+		<div class="grab"></div>
+		<div class="row" style="margin-bottom:12px"><div class="grow" style="font-size:20px;font-weight:750;letter-spacing:-.4px">Gestures</div><span class="pill ok"><i class="i" data-i="check"></i>niri</span></div>
+		<div class="gs"><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="28" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M8 44h40M42 39l6 5-6 5" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Move</div><div class="s">1 finger</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="28" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="28" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/></svg><div><div class="t">Click</div><div class="s">Tap</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="28" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M28 36v14M23 45l5 5 5-5" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Drag</div><div class="s">Tap, then hold</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="20" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="20" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/><circle cx="36" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="36" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/></svg><div><div class="t">Right click</div><div class="s">2-finger tap</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="20" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="36" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M50 8v36M45 14l5-6 5 6M45 38l5 6 5-6" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Scroll</div><div class="s">2 fingers, keeps gliding</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="20" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="36" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M6 40l8-8M6 40v-6M6 40h6M50 12l-8 8M50 12v6M50 12h-6" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Zoom</div><div class="s">Pinch</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="14" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="28" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="42" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M8 44h40M14 39l-6 5 6 5M42 39l6 5-6 5" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Columns</div><div class="s">3 fingers sideways</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="14" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="28" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="42" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M50 8v36M45 14l5-6 5 6M45 38l5 6 5-6" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Workspaces</div><div class="s">3 fingers up/down</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="10" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="22" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="34" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><circle cx="46" cy="26" r="5.5" fill="var(--app)" opacity="0.95"/><path d="M50 8v36M45 14l5-6 5 6M45 38l5 6 5-6" stroke="var(--fg)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><div><div class="t">Overview</div><div class="s">4 fingers up</div></div></div><div class="g"><svg width="56" height="52" viewBox="0 0 56 52"><circle cx="14" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="14" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/><circle cx="28" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="28" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/><circle cx="42" cy="26" r="6" fill="var(--app)" opacity="0.55"/><circle cx="42" cy="26" r="10" fill="none" stroke="var(--app)" stroke-width="1.5" opacity=".5"/></svg><div><div class="t">Middle click</div><div class="s">3-finger tap</div></div></div></div>
+	</div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · media, command tiles, PC power, trackpad</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f6eee8;--glass:rgba(14,18,30,.55);--line:rgba(255,255,255,.08);--muted:rgba(246,238,232,.62)">
+		<div class="w s42" style="background:linear-gradient(135deg,#1c2c52,#0c1222);display:flex;gap:14px;align-items:center">
+			<div class="cover" style="width:104px;height:104px;border-radius:20px;--c1:#5b8def;--c2:#101a3a"></div>
+			<div class="grow"><div class="small muted">cogi · Firefox</div><div style="font-size:16px;font-weight:750;line-height:1.2">Lo-fi beats to code to</div>
+			<div class="row mt12" style="gap:14px"><i class="i" data-i="volume_minus" style="font-size:22px"></i><div style="width:44px;height:44px;border-radius:15px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:24px"><i class="i" data-i="pause"></i></div><i class="i" data-i="volume_plus" style="font-size:22px"></i></div></div>
+		</div>
+		<div class="w s22" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px">
+			<div style="border-radius:16px;background:#5b8def;display:grid;place-items:center;font-size:22px"><i class="i" data-i="lock_outline"></i></div>
+			<div style="border-radius:16px;background:#8b7bff;display:grid;place-items:center;font-size:22px"><i class="i" data-i="monitor_screenshot"></i></div>
+			<div style="border-radius:16px;background:#3aa896;display:grid;place-items:center;font-size:22px"><i class="i" data-i="gamepad_variant"></i></div>
+			<div style="border-radius:16px;background:#d39a2c;display:grid;place-items:center;font-size:22px"><i class="i" data-i="weather_night"></i></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="laptop" style="font-size:22px"></i><span class="small muted grow">iseeu</span><span class="dot" style="background:var(--faint)"></span></div>
+			<div class="b" style="font-size:18px">Asleep</div>
+			<div class="btn sm" style="width:100%"><i class="i" data-i="power"></i>Wake</div>
+		</div>
+		<div class="w s41"><div style="width:46px;height:46px;border-radius:16px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:24px"><i class="i" data-i="gesture_tap"></i></div><div class="grow"><div class="b" style="font-size:15px">Trackpad</div><div class="small muted">cogi</div></div><div style="width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:20px"><i class="i" data-i="keyboard_outline"></i></div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Live screen preview as the hero</b> of the PC tab (the JPEG frame, a few per minute) with "Stream" right on it – the main action sits where the eye goes.</li>
+			<li><span class="tag p1">now</span><b>Volume and brightness as big fill sliders</b> (drag anywhere on the bar), toggles as tiles that fill with the accent when on.</li>
+			<li><span class="tag p1">now</span><b>Trackpad as one glass surface</b> with a faint click strip at the bottom; modifiers in one thumb row; fingers leave a short light trail and a gesture names what it does ("Workspace 2").</li>
+			<li><span class="tag p2">next</span>Media page takes the colour of the PC's current cover, like Music.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Stream sheet as a checklist</b> (awake, Sunshine, paired, Moonlight) so a stuck step is obvious; quality chips feed Moonlight's settings.</li>
+			<li><span class="tag p1">now</span>PC switcher in the app bar on every tab, swipe on it to change PC.</li>
+			<li><span class="tag p1">now</span><b>Real trackpad gestures</b>: one finger, taps and drag stay on the phone (fast, no lag); as soon as a second finger lands, the fingers go raw to the PC's virtual clickpad, so libinput and niri do scrolling with momentum, pinch, 3-finger columns/workspaces and 4-finger overview exactly like a laptop pad.</li>
+			<li><span class="tag p1">now</span>Gesture sheet behind one button, checked against niri's touchpad settings (tap, natural scroll).</li>
+			<li><span class="tag p2">next</span>Light haptic tick when a click lands and when a 3-finger swipe switches.</li>
+			<li><span class="tag p2">next</span>Gamepad mode (open item): phone as controller, layout per game from the Games app.</li>
+			<li><span class="tag p2">next</span>Terminal and radial menu from the old app, terminal as FAB on Commands.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Games</b>: the "Game mode" command triggers the same Game-Mode as starting a game there.</li>
+			<li><span class="tag p2">next</span><b>Streams</b>: while a video plays on the PC, the media tab shows its pause menu (seeker, next episode, stop).</li>
+			<li><span class="tag p2">next</span><b>Music</b>: media tab offers "Continue on phone" for NAS music playing on the PC.</li>
+			<li><span class="tag p3">later</span>Commands saved on pcore so the shell, the web UI and the phone show the same list.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>2×2 command grid widget with the tile colours of the app.</li>
+			<li><span class="tag p2">next</span>Trackpad widget that opens straight into the pad; quick-settings tile "Stream cogi".</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

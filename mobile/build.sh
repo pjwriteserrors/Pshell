@@ -14,6 +14,19 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 ./gradlew "${@:-assembleDebug}"
 # what was built goes into pcore's app store, netcore installs it from there
 # (scripts/apps/publish.py; PSHELL_NO_PUBLISH=1 keeps it here)
+# Only the modules this build assembled are sent (":apps:health:assembleDebug"
+# -> apps/health): builds running side by side must not upload each other's
+# APKs. A bare "assemble…" task builds every module and sends them all.
 case " ${*:-assembleDebug} " in
-	*assemble*) [ -n "${PSHELL_NO_PUBLISH:-}" ] || python3 ../scripts/apps/publish.py || true ;;
+	*assemble*)
+		if [ -z "${PSHELL_NO_PUBLISH:-}" ]; then
+			modules=()
+			for task in "${@:-assembleDebug}"; do
+				case "$task" in
+					:*:assemble*) module="${task#:}"; module="${module%:assemble*}"; modules+=("${module//://}") ;;
+					assemble*) modules=(); break ;;
+				esac
+			done
+			python3 ../scripts/apps/publish.py ${modules[@]+"${modules[@]}"} || true
+		fi ;;
 esac

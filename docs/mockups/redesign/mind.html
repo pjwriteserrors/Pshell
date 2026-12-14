@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --m1: #7f86c9; --m2: #8fb3d9; --m3: #c9c3ae; --m4: #b5d98c; --m5: #ffd27a; }
+.calm { background: radial-gradient(130% 70% at 50% 0%, color-mix(in oklab, var(--app) 22%, var(--bg)) 0%, var(--bg) 60%); }
+.blob { border-radius: 46% 54% 52% 48% / 55% 45% 55% 45%; }
+.moods { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; }
+.moods > div { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.moods .f { width: 52px; height: 52px; display: grid; place-items: center; font-size: 28px; color: #1a1726; opacity: .55; }
+.moods .on .f { width: 66px; height: 66px; font-size: 36px; opacity: 1; box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+.moods .on { color: var(--fg); font-weight: 650; }
+.slider { margin-top: 16px; }
+.slider .row { justify-content: space-between; font-size: 13.5px; font-weight: 600; }
+.slider .tr { height: 14px; border-radius: 7px; background: var(--surface-3); margin-top: 8px; position: relative; }
+.slider .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--app); }
+.slider .tr b { position: absolute; top: -5px; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.week { display: flex; justify-content: space-between; }
+.week > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.week .p { width: 34px; height: 44px; border-radius: 12px; background: var(--surface-3); }
+.write { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.write > div { border-radius: 24px; padding: 14px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.write .i { font-size: 24px; }
+.write b { font-size: 14.5px; font-weight: 650; }
+.pix { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; }
+.pix i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); }
+.entry { padding: 14px 16px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.entry + .entry { margin-top: 8px; }
+.entry p { font-size: 14px; line-height: 1.45; color: color-mix(in oklab, var(--fg) 82%, transparent); margin-top: 6px; }
+.dayh { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 18px 4px 8px; display: flex; align-items: center; gap: 8px; }
+.lock { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding-bottom: 60px; }
+.pat { display: flex; align-items: center; gap: 12px; padding: 12px 4px; }
+.pat + .pat { box-shadow: 0 -1px 0 var(--line); }
+.pat .dlt { font-size: 13px; font-weight: 700; padding: 4px 9px; border-radius: 9px; }
+.wavebars { display: flex; align-items: center; gap: 3px; height: 56px; }
+.wavebars i { flex: 1; border-radius: 3px; background: var(--app); }
+</style>
+</head>
+<body style="--app: #c4a7ff; --on-app: #1d1233">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="flower_tulip_outline"></i></div>
+	<div><h1>Mind</h1><div class="sub">Redesign · check-ins, journal, patterns – end-to-end encrypted, phone only</div></div>
+	<a class="back" href="mind-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Lock -->
+<div><div class="cap"><b>Locked</b> · nothing visible until unlocked</div>
+<div class="phone"><div class="screen calm">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="lock">
+		<div class="blob" style="width:120px;height:120px;background:linear-gradient(150deg,var(--app),#7f86c9);display:grid;place-items:center;font-size:52px;color:var(--on-app);box-shadow:0 20px 60px color-mix(in oklab,var(--app) 40%,transparent)"><i class="i" data-i="flower_tulip_outline"></i></div>
+		<div style="font-size:26px;font-weight:750;letter-spacing:-.6px;margin-top:28px">Mind</div>
+		<div class="ib" style="width:72px;height:72px;font-size:36px;margin-top:80px;background:var(--app-soft);color:var(--app)"><i class="i" data-i="fingerprint"></i></div>
+		<div class="small muted mt12">Use PIN</div>
+	</div>
+</div></div></div>
+
+<!-- 2 Today -->
+<div><div class="cap"><b>Today</b> · evening due, write something, the week at a glance</div>
+<div class="phone"><div class="screen calm">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="cog_outline"></i></div></div>
+		<div class="kicker">Friday, Dec 14</div>
+		<div class="large">Good evening</div>
+		<div class="hero mt16" style="padding:18px">
+			<div class="row"><div class="grow"><div class="small muted">Morning · 8:12</div><div class="row mt4" style="gap:8px"><span class="blob" style="width:26px;height:26px;background:var(--m4);display:grid;place-items:center;color:#1a1726;font-size:16px"><i class="i" data-i="emoticon_happy_outline"></i></span><b>Good</b><span class="small muted">· calm, hopeful</span></div></div></div>
+			<div style="height:1px;background:var(--line);margin:14px 0"></div>
+			<div class="row"><div class="grow"><div style="font-size:18px;font-weight:750;letter-spacing:-.3px">How are you?</div><div class="small muted">Evening check-in</div></div><div class="btn">Check in</div></div>
+		</div>
+		<div class="sect"><h3>This week</h3></div>
+		<div class="card"><div class="week">
+			<div><div class="p" style="background:var(--m3)"></div>M</div>
+			<div><div class="p" style="background:var(--m2)"></div>T</div>
+			<div><div class="p" style="background:var(--m4)"></div>W</div>
+			<div><div class="p" style="background:var(--m4)"></div>T</div>
+			<div><div class="p" style="background:linear-gradient(180deg,var(--m4) 50%,var(--surface-3) 50%)"></div><b style="color:var(--fg)">F</b></div>
+			<div><div class="p"></div>S</div>
+			<div><div class="p"></div>S</div>
+		</div></div>
+		<div class="sect"><h3>Write</h3></div>
+		<div class="write">
+			<div><i class="i" data-i="book_open_page_variant" style="color:var(--app)"></i><b>Journal</b></div>
+			<div><i class="i" data-i="hand_heart_outline" style="color:var(--m5)"></i><b>Gratitude</b></div>
+			<div><i class="i" data-i="scale_balance" style="color:var(--m2)"></i><b>Thought record</b></div>
+			<div><i class="i" data-i="microphone_outline" style="color:var(--m4)"></i><b>Voice note</b></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="emoticon_outline"></i><span>Today</span></div><div><i class="i" data-i="book_open_page_variant"></i><span>Journal</span></div><div><i class="i" data-i="chart_timeline_variant"></i><span>Insights</span></div></div>
+</div></div></div>
+
+<!-- 3 Check-in -->
+<div><div class="cap"><b>Check-in</b> · one screen: mood, energy, anxiety, stress</div>
+<div class="phone"><div class="screen calm" style="background:radial-gradient(130% 60% at 50% 0%,color-mix(in oklab,var(--m4) 26%,var(--bg)),var(--bg) 60%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding-bottom:20px">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div><div class="grow"></div><span class="small muted">1 / 2</span></div>
+		<div style="font-size:28px;font-weight:750;letter-spacing:-.8px;margin:12px 2px 0">How are you?</div>
+		<div class="moods">
+			<div><div class="f blob" style="background:var(--m1)"><i class="i" data-i="emoticon_cry_outline"></i></div>Awful</div>
+			<div><div class="f blob" style="background:var(--m2)"><i class="i" data-i="emoticon_sad_outline"></i></div>Low</div>
+			<div><div class="f blob" style="background:var(--m3)"><i class="i" data-i="emoticon_neutral_outline"></i></div>Okay</div>
+			<div class="on"><div class="f blob" style="background:var(--m4)"><i class="i" data-i="emoticon_happy_outline"></i></div>Good</div>
+			<div><div class="f blob" style="background:var(--m5)"><i class="i" data-i="emoticon_excited_outline"></i></div>Great</div>
+		</div>
+		<div class="card mt20" style="--app:var(--m4)">
+			<div class="slider" style="margin-top:0"><div class="row"><span>Energy</span><span class="muted">7</span></div><div class="tr"><i style="width:70%"></i><b style="left:calc(70% - 12px)"></b></div></div>
+			<div class="slider"><div class="row"><span>Anxiety</span><span class="muted">3</span></div><div class="tr"><i style="width:30%;background:var(--m2)"></i><b style="left:calc(30% - 12px)"></b></div></div>
+			<div class="slider"><div class="row"><span>Stress</span><span class="muted">4</span></div><div class="tr"><i style="width:40%;background:var(--m1)"></i><b style="left:calc(40% - 12px)"></b></div></div>
+		</div>
+		<div class="small muted" style="margin:20px 4px 8px">Feelings</div>
+		<div class="chips" style="flex-wrap:wrap"><div class="chip on" style="--app:var(--m4);--on-app:#1a1726">Calm</div><div class="chip">Content</div><div class="chip on" style="--app:var(--m4);--on-app:#1a1726">Hopeful</div><div class="chip">Tired</div><div class="chip">Restless</div><div class="chip line"><i class="i" data-i="plus"></i>More</div></div>
+	</div>
+	<div style="position:absolute;left:18px;right:18px;bottom:26px"><div class="btn block" style="--app:var(--fg);--on-app:var(--bg)">Next</div></div>
+</div></div></div>
+
+<!-- 4 Journal -->
+<div><div class="cap"><b>Journal</b> · by day, every kind of entry in one stream</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Journal</div>
+		<div class="chips mt8"><div class="chip on">All</div><div class="chip">Journal</div><div class="chip">Gratitude</div><div class="chip">Thoughts</div><div class="chip">Voice</div></div>
+		<div class="dayh"><span class="dot" style="background:var(--m4)"></span>Today</div>
+		<div class="entry"><div class="row small muted"><i class="i" data-i="book_open_page_variant" style="color:var(--app)"></i><span>What gave you energy today?</span><span class="grow"></span>18:40</div><p>The walk after lunch. No phone, just cold air and the river. I should do that more often…</p></div>
+		<div class="entry"><div class="row small muted"><i class="i" data-i="hand_heart_outline" style="color:var(--m5)"></i><span>Gratitude</span><span class="grow"></span>8:15</div><p>Coffee with E. · The heating works again · A quiet morning</p></div>
+		<div class="dayh"><span class="dot" style="background:var(--m2)"></span>Tuesday</div>
+		<div class="entry"><div class="row small muted"><i class="i" data-i="scale_balance" style="color:var(--m2)"></i><span>Thought record</span><span class="grow"></span>21:02</div><p>"I'll never finish this in time." → Anxious 70 → 35</p><div class="row mt8" style="gap:6px"><span class="pill" style="background:color-mix(in oklab,var(--m2) 16%,transparent);color:var(--m2)">Work</span></div></div>
+		<div class="entry"><div class="row small muted"><i class="i" data-i="microphone_outline" style="color:var(--m4)"></i><span>Voice note · 1:24</span><span class="grow"></span>7:50</div><div class="wavebars mt8" id="vw" style="height:26px"></div></div>
+	</div>
+	<div class="fab round"><i class="i" data-i="pencil_outline"></i></div>
+	<div class="dock"><div><i class="i" data-i="emoticon_outline"></i></div><div class="on"><i class="i" data-i="book_open_page_variant"></i><span>Journal</span></div><div><i class="i" data-i="chart_timeline_variant"></i></div></div>
+</div></div></div>
+
+<!-- 5 Thought record -->
+<div><div class="cap"><b>Thought record</b> · step by step, the feeling before and after</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="--app:var(--m2);--on-app:#0f1a2a">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div><div class="grow"></div><div class="row" style="gap:4px"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot" style="background:var(--surface-3)"></span><span class="dot" style="background:var(--surface-3)"></span></div></div>
+		<div class="kicker mt12">Step 4 of 6</div>
+		<div style="font-size:26px;font-weight:750;letter-spacing:-.6px;margin:4px 2px 16px">What speaks against it?</div>
+		<div class="card flat"><div class="small muted">The thought</div><div class="b mt4" style="font-size:15px">"I'll never finish this in time."</div></div>
+		<div class="card mt8" style="min-height:170px;box-shadow:inset 0 0 0 1.5px var(--app-line)">
+			<div style="font-size:15.5px;line-height:1.5">Last sprint I was in the same spot and it worked out. Two of the five tasks are almost done<span style="display:inline-block;width:2px;height:18px;background:var(--app);vertical-align:-3px;margin-left:1px"></span></div>
+		</div>
+		<div class="small muted" style="margin:18px 4px 8px">Anxious</div>
+		<div class="row" style="gap:10px"><div class="pill" style="height:30px">before 70</div><i class="i muted" data-i="arrow_right"></i><div class="bar grow" style="height:12px;border-radius:6px"><i style="width:45%"></i></div><b class="num">45</b></div>
+	</div>
+	<div style="position:absolute;left:18px;right:18px;bottom:26px;--app:var(--m2);--on-app:#0f1a2a" class="row"><div class="btn quiet" style="flex:1">Back</div><div class="btn" style="flex:2">Next</div></div>
+</div></div></div>
+
+<!-- 6 Insights -->
+<div><div class="cap"><b>Insights</b> · year in pixels, what goes with better days</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="seg" style="width:200px"><div>30 d</div><div>90 d</div><div class="on">Year</div></div></div>
+		<div class="large">Insights</div>
+		<div class="card mt12">
+			<div class="row"><div class="grow"><div class="lbl">2026 · 312 days</div></div><div class="row tiny muted" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:var(--m1)"></i><i style="width:10px;height:10px;border-radius:3px;background:var(--m2)"></i><i style="width:10px;height:10px;border-radius:3px;background:var(--m3)"></i><i style="width:10px;height:10px;border-radius:3px;background:var(--m4)"></i><i style="width:10px;height:10px;border-radius:3px;background:var(--m5)"></i></div></div>
+			<div class="pix mt12" id="pix"></div>
+		</div>
+		<div class="sect"><h3>Better days come with</h3></div>
+		<div class="card" style="padding:6px 14px">
+			<div class="pat"><div class="shape blob" style="width:38px;height:38px;display:grid;place-items:center;background:color-mix(in oklab,#8fa8ff 18%,transparent);color:#8fa8ff;font-size:20px"><i class="i" data-i="sleep"></i></div><div class="grow"><div class="b" style="font-size:14.5px">7 h+ sleep</div><div class="small muted">Watch · 64 days</div></div><span class="dlt" style="background:color-mix(in oklab,var(--m4) 18%,transparent);color:var(--m4)">+0.8</span></div>
+			<div class="pat"><div class="shape blob" style="width:38px;height:38px;display:grid;place-items:center;background:color-mix(in oklab,#9be36b 18%,transparent);color:#9be36b;font-size:20px"><i class="i" data-i="dumbbell"></i></div><div class="grow"><div class="b" style="font-size:14.5px">A workout</div><div class="small muted">Health · 38 days</div></div><span class="dlt" style="background:color-mix(in oklab,var(--m4) 18%,transparent);color:var(--m4)">+0.6</span></div>
+			<div class="pat"><div class="shape blob" style="width:38px;height:38px;display:grid;place-items:center;background:color-mix(in oklab,#ffc671 18%,transparent);color:#ffc671;font-size:20px"><i class="i" data-i="calendar_alert"></i></div><div class="grow"><div class="b" style="font-size:14.5px">4+ meetings</div><div class="small muted">Calendar · 21 days</div></div><span class="dlt" style="background:color-mix(in oklab,var(--m1) 22%,transparent);color:var(--m1)">−0.5</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="emoticon_outline"></i></div><div><i class="i" data-i="book_open_page_variant"></i></div><div class="on"><i class="i" data-i="chart_timeline_variant"></i><span>Insights</span></div></div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widget & reminder</b> · no content, ever</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div style="margin:10px 14px 0;padding:14px;border-radius:24px;background:rgba(30,24,44,.7);backdrop-filter:blur(20px);color:#f2ecff" class="row">
+		<div class="ib sm" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="flower_tulip_outline"></i></div>
+		<div class="grow"><div class="tiny" style="opacity:.6">Mind · now</div><div class="b" style="font-size:14px">Time to check in</div></div>
+	</div>
+	<div class="wgrid" style="color:#f2ecff;--glass:rgba(24,18,36,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(150deg,rgba(196,167,255,.38),rgba(24,18,36,.6))">
+			<i class="i" data-i="flower_tulip_outline" style="font-size:28px;color:var(--app)"></i>
+			<div class="btn sm" style="width:100%">Check in</div>
+		</div>
+		<div class="w s22" style="display:grid;place-items:center">
+			<div class="blob" style="width:84px;height:84px;background:var(--app);display:grid;place-items:center;color:var(--on-app);font-size:38px"><i class="i" data-i="microphone_outline"></i></div>
+		</div>
+		<div class="w s11"><i class="i" data-i="hand_heart_outline" style="font-size:28px;color:var(--m5)"></i></div>
+		<div class="w s11"><i class="i" data-i="book_open_page_variant" style="font-size:28px;color:var(--app)"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have. Privacy rules stay as they are: end-to-end encrypted, on-device only, nothing goes back to other apps unless switched on.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>One calm mood scale</b> (indigo → blue → sand → sage → warm yellow) used in check-in, week strip, pixels and day headers – no red/green judgement.</li>
+			<li><span class="tag p1">now</span>Soft blob shapes for moods; the chosen one grows, the background washes into its colour.</li>
+			<li><span class="tag p1">now</span>Journal as one stream by day with a coloured dot per day's mood; entry kind shown by a small icon, not separate lists.</li>
+			<li><span class="tag p2">next</span>Year in pixels as the first thing on Insights, tap a pixel to open the day.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Check-in on one screen</b> for the quick case (mood + three sliders), feelings and tags below the fold instead of a forced second page.</li>
+			<li><span class="tag p1">now</span>Thought record as a step-by-step flow with one question per screen and the before/after feeling at the end.</li>
+			<li><span class="tag p2">next</span>Search across all entries (decrypted on the phone only), filter by tag or feeling.</li>
+			<li><span class="tag p2">next</span>"On this day" card on Today: what you wrote a month / a year ago.</li>
+			<li><span class="tag p3">later</span>Breathing exercise (box breathing) from a high-anxiety check-in, offline.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Health / Watch</b>: patterns show their source and day count (sleep, HRV, workouts, headaches), each source switchable.</li>
+			<li><span class="tag p2">next</span><b>Calendar</b>: busy days (4+ meetings) as a pattern; the day view lists the events by title only on the phone.</li>
+			<li><span class="tag p2">next</span><b>Music</b>: "what I listened to that day" in the day view (read-only).</li>
+			<li><span class="tag p3">later</span>Opt-in "Mood to Health": a neutral daily score Health can chart next to training load, never the text.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Check-in widget without any content; the lock still applies after the tap.</li>
+			<li><span class="tag p2">next</span>1×1 shortcuts for voice note, gratitude and journal – each opens behind the lock.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+const moods = ["var(--m1)", "var(--m2)", "var(--m3)", "var(--m4)", "var(--m5)"];
+const pix = document.getElementById("pix");
+for (let i = 0; i < 168; i++) { const p = document.createElement("i"); if (i < 150) { const v = Math.max(0, Math.min(4, Math.round(2.6 + Math.sin(i * .31) * 1.1 + Math.sin(i * 1.7) * .7))); p.style.background = moods[v]; } pix.appendChild(p); }
+const vw = document.getElementById("vw");
+for (let i = 0; i < 46; i++) { const b = document.createElement("i"); b.style.height = (20 + Math.abs(Math.sin(i * .9) * 60 + Math.sin(i * 2.3) * 20)) + "%"; b.style.background = "var(--m4)"; b.style.opacity = i < 18 ? 1 : .35; vw.appendChild(b); }
+</script>
+<script src="kit.js"></script>
+</body>
+</html>

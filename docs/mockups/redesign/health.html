@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --steps: var(--app); --sleep: #8fa8ff; --water: #5ec8f0; --heart: #ff7a8a; --stress: #ffc671; --kcal: #ffa06b; --prot: #e58bdc; }
+.rings { position: relative; width: 150px; height: 150px; flex: none; }
+.rings svg { width: 150px; height: 150px; transform: rotate(-90deg); }
+.rings .c { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.metric { display: flex; align-items: center; gap: 10px; }
+.metric + .metric { margin-top: 12px; }
+.metric .sw { width: 10px; height: 26px; border-radius: 5px; flex: none; }
+.metric .v { font-size: 19px; font-weight: 750; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.metric .k { font-size: 12px; color: var(--muted); }
+.shape { width: 40px; height: 40px; display: grid; place-items: center; font-size: 21px; flex: none; }
+.days { display: flex; justify-content: space-between; margin-top: 12px; }
+.days > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.days .d { width: 34px; height: 34px; display: grid; place-items: center; font-size: 17px; background: var(--surface-3); color: var(--faint); border-radius: 50%; }
+.days .d.done { background: var(--app); color: var(--on-app); }
+.days .d.today { box-shadow: inset 0 0 0 2px var(--app); color: var(--app); background: transparent; }
+.wo { background: linear-gradient(180deg, #17230f 0%, #0d1209 100%); color: #f1f8ea; }
+[data-palette="paper"] .wo { background: linear-gradient(180deg, #e8f3dd, #f6f2ec); color: var(--fg); }
+.set { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); }
+.set + .set { margin-top: 8px; }
+.set.done { background: var(--app-soft); }
+.set .n { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--surface-3); }
+.set.done .n { background: var(--app); color: var(--on-app); }
+.lv { display: flex; align-items: center; gap: 10px; }
+.lv + .lv { margin-top: 11px; }
+.lv .nm { width: 74px; font-size: 13px; font-weight: 600; }
+.lv .bar { flex: 1; height: 10px; border-radius: 5px; }
+.lv .bar i { border-radius: 5px; }
+.lv .l { width: 26px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card-mini { width: 74px; height: 102px; border-radius: 14px; flex: none; position: relative; overflow: hidden; display: grid; place-items: center; font-size: 30px; }
+.card-mini.rare { background: linear-gradient(150deg, #4f7bd8, #1a2a5a); color: #dbe7ff; }
+.card-mini.epic { background: linear-gradient(150deg, #a55ad1, #2c0c3b); color: #f3dcff; box-shadow: 0 0 22px rgba(181,90,209,.45); }
+.card-mini.leg { background: linear-gradient(150deg, #f0b84a, #5a3006); color: #fff1cf; box-shadow: 0 0 24px rgba(240,184,74,.5); }
+.card-mini.lock { background: var(--surface-2); color: var(--faint); }
+.card-mini::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.28) 45%, transparent 60%); }
+.card-mini.lock::after { display: none; }
+.strength { display: flex; gap: 8px; }
+.strength > div { flex: 1; height: 54px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 19px; font-weight: 750; }
+.strength > div.on { background: var(--heart); color: #2a0a10; }
+.hyp { display: block; width: 100%; height: 120px; }
+.sub-tabs { display: flex; gap: 6px; margin: 2px 0 10px; }
+.sub-tabs > div { padding: 7px 13px; border-radius: 12px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.sub-tabs > div.on { background: var(--surface-2); color: var(--fg); }
+
+/* exercise demo: a figure on an incline bench, the arm presses (shoulder → elbow → dumbbell) */
+.demo .ua { animation: ua 2.6s cubic-bezier(.45,0,.55,1) infinite alternate; transform-box: view-box; transform-origin: 0 0; }
+.demo .fa { animation: fa 2.6s cubic-bezier(.45,0,.55,1) infinite alternate; transform-box: view-box; transform-origin: 0 0; }
+@keyframes ua { 0%, 8% { transform: rotate(0deg); } 92%, 100% { transform: rotate(-150deg); } }
+@keyframes fa { 0%, 8% { transform: rotate(0deg); } 92%, 100% { transform: rotate(150deg); } }
+.demo .ghost { opacity: .18; }
+.demo .path { animation: dash 2.6s linear infinite alternate; }
+.formcard { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 22px; background: rgba(255,255,255,.06); margin-top: 14px; }
+[data-palette="paper"] .formcard { background: rgba(0,0,0,.05); }
+.formcard .fig { width: 92px; height: 64px; border-radius: 16px; background: rgba(155,227,107,.10); flex: none; overflow: hidden; }
+.cue { display: flex; gap: 12px; align-items: flex-start; }
+.cue + .cue { margin-top: 10px; }
+.cue .k { width: 24px; height: 24px; border-radius: 8px; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 12.5px; font-weight: 750; flex: none; }
+.cue .t { font-size: 14px; line-height: 1.35; padding-top: 2px; }
+.miss { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+.miss + .miss { margin-top: 8px; }
+.miss .i { font-size: 18px; color: var(--red); }
+.tempo { display: flex; gap: 6px; }
+.tempo > div { flex: 1; border-radius: 14px; background: var(--surface-2); padding: 8px 4px; text-align: center; }
+.tempo b { display: block; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tempo span { font-size: 10.5px; color: var(--muted); }
+/* anatomy (the app's figure, viewBox 80 × 166 per side) */
+.anat { display: block; width: 100%; }
+.anat .sil { fill: var(--surface-2); }
+.anat .m { fill: var(--surface-3); stroke: var(--surface); stroke-width: .5; }
+.anat .sel { stroke: var(--fg); stroke-width: 1.2; }
+.heat { display: flex; align-items: center; gap: 4px; }
+.heat i { flex: 1; height: 8px; border-radius: 4px; }
+.tip { position: absolute; padding: 7px 11px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 12px; font-weight: 650; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.tip::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: var(--fg); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.tip b { font-weight: 800; }
+</style>
+</head>
+<body style="--app: #9be36b; --on-app: #0f1f06">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="heart_pulse"></i></div>
+	<div><h1>Health</h1><div class="sub">Redesign · training plan, food, progress, cards and the watch</div></div>
+	<a class="back" href="health-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Plan -->
+<div><div class="cap"><b>Plan</b> · today's workout first, water and headache one tap</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="watch_variant"></i><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="cog_outline"></i></div></div>
+		<div class="kicker">Monday · Week 6</div>
+		<div class="large">Push day</div>
+		<div class="hero glow mt12">
+			<div class="row" style="align-items:flex-start">
+				<div class="grow">
+					<div class="small muted">6 exercises · ~48 min</div>
+					<div class="row mt8" style="gap:6px;flex-wrap:wrap"><span class="pill app">Chest</span><span class="pill app">Shoulders</span><span class="pill app">Triceps</span></div>
+				</div>
+				<div class="shape sh-cookie" style="background:var(--app);color:var(--on-app);width:52px;height:52px;font-size:26px"><i class="i" data-i="dumbbell"></i></div>
+			</div>
+			<div class="row mt16"><div class="btn"><i class="i" data-i="play"></i>Start</div><div class="btn quiet sm" style="height:48px"><i class="i" data-i="emoticon_neutral_outline"></i>How I feel</div></div>
+		</div>
+		<div class="days">
+			<div><div class="d done"><i class="i" data-i="check"></i></div>M</div>
+			<div><div class="d"><i class="i" data-i="sleep"></i></div>T</div>
+			<div><div class="d done"><i class="i" data-i="run"></i></div>W</div>
+			<div><div class="d"><i class="i" data-i="sleep"></i></div>T</div>
+			<div><div class="d today"><i class="i" data-i="dumbbell"></i></div>F</div>
+			<div><div class="d"><i class="i" data-i="dumbbell"></i></div>S</div>
+			<div><div class="d"><i class="i" data-i="sleep"></i></div>S</div>
+		</div>
+		<div class="grid2 mt16">
+			<div class="card">
+				<div class="lbl"><i class="i" data-i="cup_water" style="color:var(--water)"></i>Water</div>
+				<div class="row mt8" style="align-items:flex-end;justify-content:space-between"><div class="mid">1.2<small class="muted" style="font-size:13px"> / 2.5 l</small></div></div>
+				<div class="bar mt8" style="height:8px"><i style="width:48%;background:var(--water)"></i></div>
+				<div class="btn sm tonal mt12" style="--app:var(--water);width:100%"><i class="i" data-i="plus"></i>Glass</div>
+			</div>
+			<div class="card">
+				<div class="lbl"><i class="i" data-i="head_flash_outline" style="color:var(--heart)"></i>Headache</div>
+				<div class="mid mt8">None</div>
+				<div class="small muted">3 days clear</div>
+				<div class="btn sm tonal mt12" style="--app:var(--heart);width:100%"><i class="i" data-i="plus"></i>Log</div>
+			</div>
+		</div>
+		<div class="card mt8 row" style="background:color-mix(in oklab,var(--stress) 12%,var(--surface))"><i class="i" data-i="gauge_low" style="font-size:24px;color:var(--stress)"></i><div class="grow"><div class="b" style="font-size:14px">Pressure falling</div><div class="small muted">−4 hPa in 3 h</div></div></div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="calendar_today"></i><span>Plan</span></div><div><i class="i" data-i="silverware_fork_knife"></i></div><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="cards_outline"></i></div><div><i class="i" data-i="watch"></i></div></div>
+</div></div></div>
+
+<!-- 2 Workout -->
+<div><div class="cap"><b>Workout</b> · form at a glance, rest ring, sets, heart rate</div>
+<div class="phone"><div class="screen wo">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="watch_variant"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding-bottom:20px">
+		<div class="appbar"><div class="ib sm ghost" style="color:inherit"><i class="i" data-i="close"></i></div><div class="grow" style="text-align:center"><div class="small muted">Exercise 2 of 6</div><div class="bar mt4" style="height:4px;margin:0 30px"><i style="width:30%"></i></div></div><div class="pill" style="background:color-mix(in oklab,var(--heart) 20%,transparent);color:var(--heart);height:30px"><i class="i" data-i="heart"></i>138</div></div>
+		<div style="font-size:26px;font-weight:750;letter-spacing:-.6px;margin-top:14px">Incline dumbbell press</div>
+		<div class="small muted mt4">Level 7 · 3 × 10 · 18 kg</div>
+		<div class="formcard">
+			<div class="fig"><svg class="demo" viewBox="0 0 200 140" width="92" height="64">
+<path d="M58 112 L126 52" stroke="currentColor" stroke-opacity=".22" stroke-width="10" stroke-linecap="round"/>
+<path d="M60 112 L34 112 M62 112 L62 132 M108 72 L114 132" stroke="currentColor" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+<path d="M72 102 L44 98 L40 128 L28 129" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M72 102 L118 62" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>
+<circle cx="130" cy="46" r="10" fill="currentColor"/>
+
+<g transform="translate(118 62)"><g class="ua"><path d="M0 0 L0 -27" stroke="var(--app)" stroke-width="8" stroke-linecap="round"/><g transform="translate(0 -27)"><g class="fa"><path d="M0 0 L0 -25" stroke="var(--app)" stroke-width="7" stroke-linecap="round"/><g transform="translate(0 -27)"><rect x="-11" y="-3.5" width="22" height="7" rx="3" fill="currentColor"/><rect x="-14" y="-7" width="6" height="14" rx="2" fill="currentColor"/><rect x="8" y="-7" width="6" height="14" rx="2" fill="currentColor"/></g></g></g></g></g>
+</svg></div>
+			<div class="grow"><div class="b" style="font-size:14px">Form</div><div class="small muted ell">Shoulder blades back and down</div><div class="row mt4" style="gap:5px"><span class="pill" style="height:20px;font-size:11px;background:var(--app-soft);color:var(--app)">Chest</span><span class="pill" style="height:20px;font-size:11px">2-1-1</span></div></div>
+			<i class="i muted" data-i="chevron_up" style="font-size:22px"></i>
+		</div>
+		<div style="display:grid;place-items:center;margin:16px 0 14px">
+			<div class="ring" style="--p:62;--w:12px;width:150px;height:150px;--rbg:#121a0c">
+				<div style="text-align:center"><div class="small muted">Rest</div><div class="big num" style="font-size:42px">0:56</div><div class="small muted">next: set 3</div></div>
+			</div>
+		</div>
+		<div class="set done"><div class="n">1</div><div class="grow b">10 reps · 18 kg</div><i class="i appc" data-i="check_circle" style="font-size:22px"></i></div>
+		<div class="set done"><div class="n">2</div><div class="grow b">9 reps · 18 kg</div><i class="i appc" data-i="check_circle" style="font-size:22px"></i></div>
+		<div class="set"><div class="n">3</div><div class="grow b">10 reps · 18 kg</div><span class="small muted">−/+</span></div>
+		<div class="row mt16"><div class="btn quiet" style="flex:1"><i class="i" data-i="plus"></i>30 s</div><div class="btn" style="flex:1.4"><i class="i" data-i="skip_next"></i>Skip rest</div></div>
+	</div>
+</div></div></div>
+
+
+<!-- 2b Form sheet -->
+<div><div class="cap"><b>Workout › Form</b> · how to do it right, for every exercise</div>
+<div class="phone"><div class="screen wo">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="watch_variant"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scrim" style="background:rgba(0,0,0,.35)"></div>
+	<div class="sheet" style="top:44px;padding-top:10px;overflow:hidden">
+		<div class="grab"></div>
+		<div class="row"><div class="grow"><div style="font-size:21px;font-weight:750;letter-spacing:-.5px">Incline dumbbell press</div><div class="small muted">Dumbbell · compound · push</div></div><div class="ib sm"><i class="i" data-i="close"></i></div></div>
+		<div class="card flat mt12" style="padding:8px 8px 4px;border-radius:24px;position:relative;color:var(--fg)">
+			<svg class="demo" viewBox="0 0 200 140" width="300" height="172">
+<path d="M58 112 L126 52" stroke="currentColor" stroke-opacity=".22" stroke-width="10" stroke-linecap="round"/>
+<path d="M60 112 L34 112 M62 112 L62 132 M108 72 L114 132" stroke="currentColor" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+<path d="M72 102 L44 98 L40 128 L28 129" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M72 102 L118 62" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>
+<circle cx="130" cy="46" r="10" fill="currentColor"/>
+<path d="M118 9 L118 48" stroke="var(--app)" stroke-width="2" stroke-dasharray="3 4" stroke-opacity=".7"/><path d="M113 15 L118 9 L123 15" fill="none" stroke="var(--app)" stroke-width="2" stroke-opacity=".7" stroke-linecap="round"/>
+<g transform="translate(118 62)"><g class="ua"><path d="M0 0 L0 -27" stroke="var(--app)" stroke-width="8" stroke-linecap="round"/><g transform="translate(0 -27)"><g class="fa"><path d="M0 0 L0 -25" stroke="var(--app)" stroke-width="7" stroke-linecap="round"/><g transform="translate(0 -27)"><rect x="-11" y="-3.5" width="22" height="7" rx="3" fill="currentColor"/><rect x="-14" y="-7" width="6" height="14" rx="2" fill="currentColor"/><rect x="8" y="-7" width="6" height="14" rx="2" fill="currentColor"/></g></g></g></g></g>
+</svg>
+			<div class="row" style="position:absolute;left:12px;top:10px;gap:6px"><span class="pill app"><i class="i" data-i="arrow_down"></i>2 s</span><span class="pill">1 s hold</span><span class="pill app"><i class="i" data-i="arrow_up"></i>1 s</span></div>
+			<div class="row" style="position:absolute;right:12px;top:8px;gap:6px"><div class="ib sm" style="width:30px;height:30px;font-size:16px"><i class="i" data-i="pause"></i></div><div class="ib sm" style="width:30px;height:30px;font-size:15px"><i class="i" data-i="speedometer_slow"></i></div></div>
+		</div>
+		<div class="seg mt12"><div class="on">Cues</div><div>Muscles</div><div>Mistakes</div><div>Steps</div></div>
+		<div class="mt12">
+			<div class="cue"><span class="k">1</span><span class="t">Bench at 30–45°, feet flat, shoulder blades back and down.</span></div>
+			<div class="cue"><span class="k">2</span><span class="t">Lower slowly to the upper chest, elbows ~45° from the body.</span></div>
+			<div class="cue"><span class="k">3</span><span class="t">Press up and slightly in, stop just before the elbows lock.</span></div>
+		</div>
+		<div class="row mt16" style="gap:12px;align-items:stretch">
+			<div class="card flat" style="padding:10px;flex:none;width:118px"><svg class="anat" id="anat-mini" viewBox="0 0 168 166"></svg></div>
+			<div class="grow" style="display:flex;flex-direction:column;justify-content:center;gap:8px">
+				<div class="row" style="gap:8px"><span class="dot" style="width:10px;height:10px"></span><span class="small"><b>Chest</b> <span class="muted">primary</span></span></div>
+				<div class="row" style="gap:8px"><span class="dot" style="width:10px;height:10px;background:color-mix(in oklab,var(--app) 45%,var(--surface-3))"></span><span class="small"><b>Shoulders, triceps</b></span></div>
+				<div class="miss"><i class="i" data-i="close_circle_outline"></i>Elbows flared to 90°</div>
+				<div class="miss"><i class="i" data-i="close_circle_outline"></i>Bouncing at the bottom</div>
+			</div>
+		</div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet sm" style="flex:1"><i class="i" data-i="swap_horizontal"></i>Swap exercise</div><div class="btn sm" style="flex:1"><i class="i" data-i="check"></i>Got it</div></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Food -->
+<div><div class="cap"><b>Food</b> · kcal and protein against today's target</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="barcode_scan"></i></div><div class="ib sm"><i class="i" data-i="bookshelf"></i></div></div>
+		<div class="large">Food</div>
+		<div class="card mt12 row" style="gap:16px">
+			<div class="rings">
+				<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="var(--surface-3)" stroke-width="14"/><circle cx="75" cy="75" r="64" fill="none" stroke="var(--kcal)" stroke-width="14" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="129"/><circle cx="75" cy="75" r="45" fill="none" stroke="var(--surface-3)" stroke-width="14"/><circle cx="75" cy="75" r="45" fill="none" stroke="var(--prot)" stroke-width="14" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="99"/></svg>
+				<div class="c"><div><div class="mid">1,640</div><div class="tiny muted">of 2,400</div></div></div>
+			</div>
+			<div class="grow">
+				<div class="metric"><div class="sw" style="background:var(--kcal)"></div><div><div class="v">760</div><div class="k">kcal left</div></div></div>
+				<div class="metric"><div class="sw" style="background:var(--prot)"></div><div><div class="v">94<small class="muted" style="font-size:12px"> / 145 g</small></div><div class="k">protein</div></div></div>
+			</div>
+		</div>
+		<div class="sect"><h3>Today</h3><a>Nutrients</a></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="background:color-mix(in oklab,var(--kcal) 16%,transparent);color:var(--kcal)"><i class="i" data-i="coffee_outline"></i></div><div class="tx"><div class="tt">Oats with berries</div><div class="st">8:10 · 1 portion</div></div><div class="end"><div class="b" style="color:var(--fg)">480</div>32 g</div></div>
+			<div class="li"><div class="ic" style="background:color-mix(in oklab,var(--kcal) 16%,transparent);color:var(--kcal)"><i class="i" data-i="food_drumstick_outline"></i></div><div class="tx"><div class="tt">Chicken rice bowl</div><div class="st">13:05 · from photo</div></div><div class="end"><div class="b" style="color:var(--fg)">820</div>48 g</div></div>
+			<div class="li"><div class="ic" style="background:color-mix(in oklab,var(--kcal) 16%,transparent);color:var(--kcal)"><i class="i" data-i="cup_outline"></i></div><div class="tx"><div class="tt">Skyr</div><div class="st">16:20 · scanned</div></div><div class="end"><div class="b" style="color:var(--fg)">340</div>14 g</div></div>
+		</div>
+		<div class="card flat mt8 row"><i class="i" data-i="dumbbell" style="font-size:20px;color:var(--app)"></i><div class="grow small">Push day adds <b>+180 kcal</b></div></div>
+	</div>
+	<div class="fab"><i class="i" data-i="camera_outline"></i>Ate something</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div class="on"><i class="i" data-i="silverware_fork_knife"></i><span>Food</span></div><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="cards_outline"></i></div><div><i class="i" data-i="watch"></i></div></div>
+</div></div></div>
+
+<!-- 4 Progress -->
+<div><div class="cap"><b>Progress</b> · the body heatmap stays the centrepiece; tap a muscle</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="seg" style="width:180px"><div class="on">Strength</div><div>Body</div></div></div>
+		<div class="row" style="align-items:flex-end;margin:2px 2px 0">
+			<div class="grow"><div class="small muted">Total level</div><div class="row" style="gap:10px;align-items:baseline"><div class="big" style="font-size:46px">42</div><span class="pill app"><i class="i" data-i="trending_up"></i>+38 this week</span></div></div>
+			<svg width="84" height="44" viewBox="0 0 120 70"><path d="M0 62 L20 56 L40 50 L60 44 L80 30 L100 22 L120 8" fill="none" stroke="#9be36b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="120" cy="8" r="7" fill="#9be36b"/></svg>
+		</div>
+		<div class="card mt12" style="padding:14px 14px 12px">
+			<div class="row"><div class="seg" style="flex:1"><div class="on">This week</div><div>Level</div><div>Recovery</div></div></div>
+			<div style="position:relative;margin-top:10px">
+				<div class="row tiny muted" style="justify-content:space-around;margin-bottom:2px"><span>Front</span><span>Back</span></div>
+				<svg class="anat" id="anat-heat" viewBox="0 0 168 166"></svg>
+				<div class="tip" style="left:0;top:36px"><b>Chest</b> · 14 sets · Lv 9</div>
+			</div>
+			<div class="row mt8" style="gap:10px"><span class="tiny muted">0</span><div class="heat grow" id="heat-scale"></div><span class="tiny muted">12+ sets</span></div>
+		</div>
+		<div class="card flat mt8 row" style="padding:12px 14px"><i class="i" data-i="alert_circle_outline" style="font-size:20px;color:var(--stress)"></i><div class="grow small"><b>Hamstrings, calves</b> untrained for 9 days</div><span class="small appc b">Add</span></div>
+		<div class="sect"><h3>Muscle groups</h3><a>All</a></div>
+		<div class="card">
+			<div class="lv"><span class="nm">Chest</span><div class="bar"><i style="width:78%"></i></div><span class="l">9</span></div>
+			<div class="lv"><span class="nm">Back</span><div class="bar"><i style="width:64%"></i></div><span class="l">8</span></div>
+			<div class="lv"><span class="nm">Legs</span><div class="bar"><i style="width:52%"></i></div><span class="l">7</span></div>
+		</div>
+		<div class="sect"><h3>New cards</h3><a>Album</a></div>
+		<div class="row" style="gap:10px">
+			<div class="card-mini leg"><i class="i" data-i="arm_flex"></i></div>
+			<div class="card-mini epic"><i class="i" data-i="weight_lifter"></i></div>
+			<div class="card-mini rare"><i class="i" data-i="run_fast"></i></div>
+			<div class="card-mini lock"><i class="i" data-i="lock_outline"></i></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="silverware_fork_knife"></i></div><div class="on"><i class="i" data-i="chart_line"></i><span>Progress</span></div><div><i class="i" data-i="cards_outline"></i></div><div><i class="i" data-i="watch"></i></div></div>
+</div></div></div>
+
+<!-- 5 Watch today -->
+<div><div class="cap"><b>Watch › Today</b> · rings, heart, stress, one insight</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="watch_variant"></i><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"><div class="t">Watch</div></div><span class="pill ok"><i class="i" data-i="bluetooth_connect"></i>84%</span></div>
+		<div class="sub-tabs"><div class="on">Today</div><div>Sleep</div><div>Body</div><div>Insights</div><div>Device</div></div>
+		<div class="card row" style="gap:18px">
+			<div class="rings">
+				<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="66" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle cx="75" cy="75" r="66" fill="none" stroke="var(--steps)" stroke-width="12" stroke-linecap="round" stroke-dasharray="415" stroke-dashoffset="112"/><circle cx="75" cy="75" r="49" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle cx="75" cy="75" r="49" fill="none" stroke="var(--sleep)" stroke-width="12" stroke-linecap="round" stroke-dasharray="308" stroke-dashoffset="40"/><circle cx="75" cy="75" r="32" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle cx="75" cy="75" r="32" fill="none" stroke="var(--heart)" stroke-width="12" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="90"/></svg>
+			</div>
+			<div class="grow">
+				<div class="metric"><div class="sw" style="background:var(--steps)"></div><div><div class="v">7,284</div><div class="k">steps</div></div></div>
+				<div class="metric"><div class="sw" style="background:var(--sleep)"></div><div><div class="v">7 h 12</div><div class="k">sleep</div></div></div>
+				<div class="metric"><div class="sw" style="background:var(--heart)"></div><div><div class="v">PAI 54</div><div class="k">7 days</div></div></div>
+			</div>
+		</div>
+		<div class="grid2 mt8">
+			<div class="card">
+				<div class="lbl"><i class="i" data-i="heart" style="color:var(--heart)"></i>Heart</div>
+				<div class="mid mt4">62<small class="muted" style="font-size:12px"> bpm</small></div>
+				<svg class="mt8" width="130" height="38" viewBox="0 0 130 38"><path d="M0 26 L10 24 L20 27 L30 20 L40 22 L50 12 L60 18 L70 25 L80 23 L90 8 L100 17 L110 22 L120 21 L130 24" fill="none" stroke="var(--heart)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+			</div>
+			<div class="card">
+				<div class="lbl"><i class="i" data-i="lightning_bolt" style="color:var(--stress)"></i>Stress</div>
+				<div class="mid mt4">31<small class="muted" style="font-size:12px"> low</small></div>
+				<div class="row mt12" style="gap:3px;align-items:flex-end;height:34px"><i style="flex:1;height:30%;background:var(--stress);border-radius:3px;opacity:.5"></i><i style="flex:1;height:55%;background:var(--stress);border-radius:3px;opacity:.5"></i><i style="flex:1;height:80%;background:var(--stress);border-radius:3px"></i><i style="flex:1;height:45%;background:var(--stress);border-radius:3px;opacity:.5"></i><i style="flex:1;height:35%;background:var(--stress);border-radius:3px;opacity:.5"></i><i style="flex:1;height:60%;background:var(--stress);border-radius:3px;opacity:.5"></i><i style="flex:1;height:25%;background:var(--stress);border-radius:3px;opacity:.5"></i></div>
+			</div>
+		</div>
+		<div class="card tint mt8" style="--app:var(--sleep)">
+			<div class="lbl"><i class="i" data-i="lightbulb_on_outline" style="color:var(--sleep)"></i>Insight · 90 days</div>
+			<div style="font-size:16px;font-weight:650;line-height:1.35;margin-top:6px"><span style="color:var(--sleep)">7 of 9</span> headache days came after less than 6 h 30 of sleep.</div>
+		</div>
+		<div class="card flat mt8 row"><i class="i" data-i="monitor" style="font-size:20px"></i><div class="grow small">Screen time <b>5 h 40</b> · 4 breaks</div><i class="i faint" data-i="chevron_right"></i></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="silverware_fork_knife"></i></div><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="cards_outline"></i></div><div class="on"><i class="i" data-i="watch"></i><span>Watch</span></div></div>
+</div></div></div>
+
+<!-- 6 Sleep -->
+<div><div class="cap"><b>Watch › Sleep</b> · stages, SpO₂, 14 nights with headache days</div>
+<div class="phone"><div class="screen" style="background:linear-gradient(180deg,#141a33 0%,var(--bg) 45%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="watch_variant"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"><div class="t">Watch</div></div></div>
+		<div class="sub-tabs"><div>Today</div><div class="on">Sleep</div><div>Body</div><div>Insights</div><div>Device</div></div>
+		<div class="row" style="align-items:flex-end;margin:6px 2px 0">
+			<div class="grow"><div class="small muted">Last night · 23:48 – 07:00</div><div class="big" style="font-size:48px">7 h 12</div></div>
+			<div class="ring" style="--p:82;--rc:var(--sleep);--w:8px;width:72px;height:72px;--rbg:#151b30"><div class="b" style="font-size:20px">82</div></div>
+		</div>
+		<svg class="hyp mt12" viewBox="0 0 330 120">
+			<g font-size="10" fill="var(--muted)"><text x="0" y="16">Awake</text><text x="0" y="44">REM</text><text x="0" y="72">Light</text><text x="0" y="100">Deep</text></g>
+			<g stroke-linecap="round" stroke-width="12">
+				<line x1="50" y1="68" x2="80" y2="68" stroke="#8fa8ff"/><line x1="80" y1="96" x2="120" y2="96" stroke="#5a6bd8"/><line x1="120" y1="68" x2="150" y2="68" stroke="#8fa8ff"/><line x1="150" y1="40" x2="170" y2="40" stroke="#c49bff"/><line x1="170" y1="68" x2="205" y2="68" stroke="#8fa8ff"/><line x1="205" y1="96" x2="225" y2="96" stroke="#5a6bd8"/><line x1="225" y1="68" x2="260" y2="68" stroke="#8fa8ff"/><line x1="260" y1="40" x2="290" y2="40" stroke="#c49bff"/><line x1="290" y1="12" x2="296" y2="12" stroke="#ffc671"/><line x1="296" y1="68" x2="324" y2="68" stroke="#8fa8ff"/>
+			</g>
+		</svg>
+		<div class="grid3 mt8">
+			<div class="card flat" style="padding:12px"><div class="tiny muted">Deep</div><div class="b">1 h 34</div></div>
+			<div class="card flat" style="padding:12px"><div class="tiny muted">REM</div><div class="b">1 h 50</div></div>
+			<div class="card flat" style="padding:12px"><div class="tiny muted">SpO₂</div><div class="b">96 %</div></div>
+		</div>
+		<div class="sect"><h3>14 nights</h3><span class="row" style="gap:5px;color:var(--heart)"><span class="dot" style="background:var(--heart)"></span>headache</span></div>
+		<div class="card">
+			<svg viewBox="0 0 300 110" width="100%" height="110">
+				<line x1="0" y1="34" x2="300" y2="34" stroke="var(--line)" stroke-dasharray="3 4"/>
+				<g fill="#8fa8ff">
+					<rect x="2" y="30" width="15" height="80" rx="6"/><rect x="23" y="40" width="15" height="70" rx="6"/><rect x="44" y="62" width="15" height="48" rx="6" fill="#ff7a8a"/><rect x="65" y="28" width="15" height="82" rx="6"/><rect x="86" y="36" width="15" height="74" rx="6"/><rect x="107" y="58" width="15" height="52" rx="6" fill="#ff7a8a"/><rect x="128" y="32" width="15" height="78" rx="6"/><rect x="149" y="26" width="15" height="84" rx="6"/><rect x="170" y="44" width="15" height="66" rx="6"/><rect x="191" y="30" width="15" height="80" rx="6"/><rect x="212" y="66" width="15" height="44" rx="6" fill="#ff7a8a"/><rect x="233" y="34" width="15" height="76" rx="6"/><rect x="254" y="38" width="15" height="72" rx="6"/><rect x="275" y="32" width="15" height="78" rx="6"/>
+				</g>
+			</svg>
+			<div class="row tiny muted" style="justify-content:space-between;margin-top:4px"><span>Dec 1</span><span>8 h goal</span><span>Today</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="silverware_fork_knife"></i></div><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="cards_outline"></i></div><div class="on"><i class="i" data-i="watch"></i><span>Watch</span></div></div>
+</div></div></div>
+
+<!-- 7 Headache sheet -->
+<div><div class="cap"><b>Headache</b> · strength, where, what helped; the day is added by itself</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.35"><div class="large mt20">Push day</div></div>
+	<div class="scrim"></div>
+	<div class="sheet" style="--app:var(--heart);--on-app:#2a0a10">
+		<div class="grab"></div>
+		<div class="row"><div class="grow" style="font-size:21px;font-weight:750;letter-spacing:-.4px">Headache</div><span class="small muted">now · 14:20</span></div>
+		<div class="small muted mt16" style="margin-bottom:8px">Strength</div>
+		<div class="strength"><div>1</div><div>2</div><div class="on">3</div><div>4</div><div>5</div></div>
+		<div class="small muted mt16" style="margin-bottom:8px">Where</div>
+		<div class="chips" style="flex-wrap:wrap"><div class="chip">Forehead</div><div class="chip on">Temples</div><div class="chip">Back of head</div><div class="chip">One side</div></div>
+		<div class="small muted mt12" style="margin-bottom:8px">Taken</div>
+		<div class="chips" style="flex-wrap:wrap"><div class="chip on"><i class="i" data-i="pill"></i>Ibuprofen</div><div class="chip"><i class="i" data-i="cup_water"></i>Water</div><div class="chip"><i class="i" data-i="sleep"></i>Nap</div><div class="chip line"><i class="i" data-i="plus"></i></div></div>
+		<div class="card flat mt16" style="padding:12px 14px">
+			<div class="row small" style="gap:14px;flex-wrap:wrap"><span><i class="i" data-i="sleep" style="color:var(--sleep)"></i> 5 h 50</span><span><i class="i" data-i="cup_water" style="color:var(--water)"></i> 0.6 l</span><span><i class="i" data-i="monitor"></i> 4 h 10</span><span><i class="i" data-i="gauge_low" style="color:var(--stress)"></i> −4 hPa</span></div>
+		</div>
+		<div class="btn block mt16">Save</div>
+	</div>
+</div></div></div>
+
+<!-- 8 Widgets -->
+<div><div class="cap"><b>Widgets</b> · rings, water, workout of the day</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f1f8ea;--glass:rgba(14,20,10,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s42 row" style="gap:16px">
+			<div class="rings" style="width:118px;height:118px"><svg viewBox="0 0 150 150" style="width:118px;height:118px"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="16"/><circle cx="75" cy="75" r="64" fill="none" stroke="var(--steps)" stroke-width="16" stroke-linecap="round" stroke-dasharray="402" stroke-dashoffset="110"/><circle cx="75" cy="75" r="43" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="16"/><circle cx="75" cy="75" r="43" fill="none" stroke="var(--sleep)" stroke-width="16" stroke-linecap="round" stroke-dasharray="270" stroke-dashoffset="34"/></svg></div>
+			<div><div class="mid">7,284</div><div class="small" style="opacity:.65">steps</div><div class="mid mt8">7 h 12</div><div class="small" style="opacity:.65">sleep</div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="cup_water" style="font-size:22px;color:var(--water)"></i><span class="small" style="opacity:.7">Water</span></div>
+			<div><div class="mid">1.2 l</div><div class="bar mt8" style="height:8px;background:rgba(255,255,255,.12)"><i style="width:48%;background:var(--water)"></i></div></div>
+			<div class="btn sm" style="--app:var(--water);--on-app:#04202b;width:100%"><i class="i" data-i="plus"></i>Glass</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(150deg,rgba(155,227,107,.35),rgba(14,20,10,.6))">
+			<i class="i" data-i="dumbbell" style="font-size:26px;color:var(--app)"></i>
+			<div><div style="font-size:18px;font-weight:750">Push day</div><div class="small" style="opacity:.7">6 exercises · 48 min</div></div>
+			<div class="btn sm" style="width:100%"><i class="i" data-i="play"></i>Start</div>
+		</div>
+		<div class="w s41"><i class="i" data-i="head_flash_outline" style="font-size:24px;color:var(--heart)"></i><div class="grow b">Headache</div><div class="pill" style="background:rgba(255,255,255,.1);color:#fff">3 days clear</div><div class="ib sm" style="background:var(--heart);color:#2a0a10"><i class="i" data-i="plus"></i></div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>One colour per metric, everywhere</b>: steps green, sleep periwinkle, water sky, heart coral, stress amber, kcal orange, protein pink – same in rings, charts, chips and widgets.</li>
+			<li><span class="tag p1">now</span><b>Number size = importance</b>: one big figure per card, units small and muted; rings for the day, bars for the week.</li>
+			<li><span class="tag p1">now</span>Watch sub-tabs as a light text row instead of a second tab bar; the dock stays five tabs (four without a watch).</li>
+			<li><span class="tag p2">next</span>Rings fill and charts draw in on open; a done workout day morphs its circle into a cookie shape (M3 expressive).</li>
+			<li><span class="tag p1">now</span><b>Body heatmap stays the centrepiece of Progress</b>: front and back side by side, a green heat scale (sets this week), switchable to level and recovery; tap a muscle for sets and level.</li>
+			<li><span class="tag p2">next</span>Workout screen in its own dark green "focus" theme, rest as one large ring that also runs on the watch.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Headache sheet fills the context by itself</b> (sleep, water, screen time, pressure) and shows it before saving, so a log is three taps.</li>
+			<li><span class="tag p1">now</span><b>Form for every exercise</b> in the active workout: a looping figure doing the move, 3 cues, tempo (down · hold · up), the muscles on a small body figure (primary/secondary from exercises.json) and the common mistakes; collapsed as a card above the rest ring, swipe up for the sheet.</li>
+			<li><span class="tag p2">next</span>Form figures: one animated SVG per movement pattern (press, row, squat, hinge, lunge, curl, raise, pull-up, plank …) – ~15 patterns cover most of the 880 exercises; the db's "how" text as the Steps tab.</li>
+			<li><span class="tag p2">next</span>Rest time shows the next exercise's form, so the first rep of a new move is right.</li>
+			<li><span class="tag p1">now</span>Week strip on Plan: icon per day (rest, run, strength), tap a day to see or move the workout.</li>
+			<li><span class="tag p2">next</span>"Ate something" FAB opens the camera directly; a long-press repeats yesterday's breakfast.</li>
+			<li><span class="tag p2">next</span>Pressure warning becomes a heads-up only on days with a known headache link, not every drop.</li>
+			<li><span class="tag p3">later</span>Swipe a set left to undo, right to copy to the next one.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Music</b>: "Start" on a workout starts the workout playlist on the phone or the PC (whichever plays).</li>
+			<li><span class="tag p1">now</span><b>Work</b>: the shell's break reminders and screen time feed the Insights; a headache day suggests longer breaks tomorrow.</li>
+			<li><span class="tag p2">next</span><b>Calendar</b>: workouts as blocks in the calendar, moved automatically when a meeting lands on them.</li>
+			<li><span class="tag p2">next</span><b>Mind</b> (opt-in): the day's mood next to training load in Progress, read-only.</li>
+			<li><span class="tag p2">next</span><b>Smart home</b>: wake light from the watch's smart-wake alarm.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Rings widget (steps + sleep) and water with a "+ Glass" button that works without opening the app.</li>
+			<li><span class="tag p2">next</span>Workout-of-the-day widget with Start; during a workout it turns into the rest countdown.</li>
+			<li><span class="tag p2">next</span>Headache quick-log widget with days clear.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script>
+(function () {
+	const O = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+	const B = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`;
+	const P = d => `<path d="${d}"`;
+	const ov = (y, rx, ry, ...xs) => xs.map(x => O(x, y, rx, ry));
+	const body = [O(40, 12, 8.5, 10), B(35, 20, 10, 7, 3), P("M22 30 Q40 24 58 30 L56 84 Q40 92 24 84 Z"), P("M24 84 Q40 92 56 84 L54 160 L44 160 L41 100 L39 100 L36 160 L26 160 Z"), P("M16 32 L10 96 L16 97 L24 44 Z"), P("M64 32 L70 96 L64 97 L56 44 Z")];
+	const ABS = [51, 58.5, 66].flatMap(y => [B(34.2, y, 5.6, 6.2, 1.6), B(40.4, y, 5.6, 6.2, 1.6)]);
+	const front = [
+		["traps", [P("M33 27 L40 30 L47 27 L44 24 L36 24 Z")]],
+		["shoulders", ov(36, 6.5, 7.5, 22, 58)],
+		["chest", [P("M27 33 Q33 30 39.3 33 L39.3 47 Q32 50 27 45 Z"), P("M53 33 Q47 30 40.7 33 L40.7 47 Q48 50 53 45 Z")]],
+		["biceps", ov(53, 4.2, 9.5, 18, 62)],
+		["forearms", ov(77, 3.6, 12, 14, 66)],
+		["abdominals", [...ABS, P("M28 52 L33 54 L33 76 L29 74 Z"), P("M52 52 L47 54 L47 76 L51 74 Z")]],
+		["quadriceps", ov(108, 6, 17, 32.5, 47.5)],
+		["adductors", ov(100, 1.8, 8, 38, 42)],
+		["calves", ov(143, 3.6, 12, 31, 49)],
+	];
+	const back = [
+		["traps", [P("M30 28 L40 24 L50 28 L44 50 L40 52 L36 50 Z")]],
+		["shoulders", ov(36, 6.5, 7.5, 22, 58)],
+		["lats", [P("M27 40 L35 50 L37 70 L29 66 Z"), P("M53 40 L45 50 L43 70 L51 66 Z")]],
+		["triceps", ov(53, 4.2, 9.5, 18, 62)],
+		["forearms", ov(77, 3.6, 12, 14, 66)],
+		["lower back", [B(36, 64, 8, 18, 3)]],
+		["glutes", ov(94, 7, 8, 34, 46)],
+		["hamstrings", ov(118, 5.6, 14, 32.5, 47.5)],
+		["calves", ov(145, 4.6, 11, 31.5, 48.5)],
+	];
+	const draw = (svg, colour, selected) => {
+		let out = "";
+		[front, back].forEach((side, i) => {
+			out += `<g transform="translate(${i * 88} 0)">` + body.map(s => s + ` class="sil"/>`).join("");
+			for (const [m, shapes] of side) { const c = colour(m); out += shapes.map(s => s + ` class="m${selected === m && i === 0 ? " sel" : ""}"${c ? ` style="fill:${c}"` : ""}/>`).join(""); }
+			out += "</g>";
+		});
+		svg.innerHTML = out;
+	};
+	// sets this week (primary a full set, secondary half), as in weekVolume()
+	const week = { chest: 14, shoulders: 9, triceps: 7, biceps: 6, lats: 10, traps: 5, abdominals: 4, quadriceps: 8, glutes: 6, forearms: 2, "lower back": 3, adductors: 1 };
+	const ramp = ["#33472a", "#4f7a34", "#74ad45", "#9be36b", "#d6f7b4"];
+	const heat = v => !v ? null : ramp[Math.min(ramp.length - 1, Math.floor(v / 12 * (ramp.length - 1) + .35))];
+	const h = document.getElementById("anat-heat");
+	if (h) draw(h, m => heat(week[m]), "chest");
+	const sc = document.getElementById("heat-scale");
+	if (sc) sc.innerHTML = ["var(--surface-3)", ...ramp].map(c => `<i style="background:${c}"></i>`).join("");
+	const mini = document.getElementById("anat-mini");
+	if (mini) draw(mini, m => m === "chest" ? "var(--app)" : ["shoulders", "triceps"].includes(m) ? "color-mix(in oklab, var(--app) 45%, var(--surface-3))" : null);
+})();
+</script>
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.serif { font-family: Georgia, "Times New Roman", serif; }
+.word { font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+.ipa { font-size: 15px; color: var(--muted); }
+.sense { display: flex; gap: 12px; padding: 12px 2px; }
+.sense + .sense { border-top: 1px solid var(--line); }
+.sense .n { width: 24px; height: 24px; border-radius: 8px; background: var(--app-soft); color: var(--app); font-size: 12px; font-weight: 750; display: grid; place-items: center; flex: none; margin-top: 1px; }
+.sense .d { font-size: 15px; line-height: 1.45; }
+.sense .ex { font-size: 14px; color: var(--muted); font-style: italic; margin-top: 4px; }
+.cloud { display: flex; flex-wrap: wrap; gap: 8px; }
+.wtile { border-radius: 22px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.wtile .w1 { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
+.lang { height: 46px; border-radius: 23px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 16px; font-weight: 650; font-size: 14.5px; flex: 1; justify-content: center; }
+.tx-in { font-size: 24px; font-weight: 600; letter-spacing: -.4px; line-height: 1.3; }
+.tx-out { font-size: 24px; font-weight: 700; letter-spacing: -.4px; line-height: 1.3; color: var(--app); }
+.conv { border-radius: 26px; background: var(--surface); padding: 16px 18px; box-shadow: inset 0 1px 0 var(--hi); }
+.conv .v { font-size: 38px; font-weight: 750; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kinds > div { border-radius: 18px; background: var(--surface); height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.kinds > div .i { font-size: 22px; color: var(--fg); }
+.kinds > div.on { background: var(--app-soft); color: var(--app); }
+.kinds > div.on .i { color: var(--app); }
+.fakeapp { padding: 20px 22px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+.fakeapp .sel { background: color-mix(in oklab, var(--app) 40%, transparent); color: var(--fg); border-radius: 3px; padding: 0 2px; }
+</style>
+</head>
+<body style="--app: #a0b4c8; --on-app: #0f1a24">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="book_alphabet"></i></div>
+	<div><h1>Words</h1><div class="sub">Redesign · dictionary, translation, converter, text selection</div></div>
+	<a class="back" href="words-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Dictionary -->
+<div><div class="cap"><b>Dictionary</b> · search first, recent words as cards</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:24px">Look up</div>
+		<div class="search mt12"><i class="i" data-i="magnify"></i><span class="grow">A word</span><div class="ib sm" style="background:var(--surface-3)"><i class="i" data-i="microphone_outline"></i></div></div>
+		<div class="sect"><h3>Recent</h3><span class="row" style="gap:4px"><i class="i" data-i="laptop" style="font-size:15px"></i>with cogi</span></div>
+		<div class="grid2">
+			<div class="wtile"><div class="w1 serif">ephemeral</div><div class="small muted mt4 ell">lasting a very short time</div><div class="row mt8"><span class="pill">EN</span><span class="tiny faint" style="margin-left:auto">today</span></div></div>
+			<div class="wtile"><div class="w1 serif">Fernweh</div><div class="small muted mt4 ell">longing for far places</div><div class="row mt8"><span class="pill">DE</span><i class="i faint" data-i="monitor" style="font-size:14px;margin-left:auto"></i></div></div>
+			<div class="wtile"><div class="w1 serif">liminal</div><div class="small muted mt4 ell">at a threshold</div><div class="row mt8"><span class="pill">EN</span><span class="tiny faint" style="margin-left:auto">Fri</span></div></div>
+			<div class="wtile"><div class="w1 serif">Kauz</div><div class="small muted mt4 ell">owl; odd person</div><div class="row mt8"><span class="pill">DE</span><span class="tiny faint" style="margin-left:auto">Thu</span></div></div>
+		</div>
+		<div class="card tint mt12"><div class="lbl"><i class="i" data-i="star_four_points_outline"></i>Word of the day</div><div class="serif mt8" style="font-size:24px;font-weight:700">petrichor</div><div class="small muted mt4">the smell of rain on dry earth</div></div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="book_open_variant"></i><span>Dictionary</span></div><div><i class="i" data-i="translate"></i><span>Translate</span></div><div><i class="i" data-i="swap_horizontal"></i><span>Convert</span></div></div>
+</div></div></div>
+
+<!-- 2 Entry -->
+<div><div class="cap"><b>Entry</b> · like the launcher's &gt;d, typeset for reading</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="translate"></i></div><div class="ib sm ghost"><i class="i" data-i="share_variant_outline"></i></div></div>
+		<div class="row" style="margin-top:10px;align-items:flex-end"><div class="grow"><div class="kicker">Adjective</div><div class="word serif mt4">ephemeral</div><div class="ipa mt8">/ɪˈfɛm(ə)rəl/</div></div><div class="ib app" style="width:54px;height:54px;font-size:26px"><i class="i" data-i="volume_high"></i></div></div>
+		<div class="card mt16" style="padding:6px 14px">
+			<div class="sense"><span class="n">1</span><div><div class="d">Lasting for a very short time.</div><div class="ex">“fashions are ephemeral”</div></div></div>
+			<div class="sense"><span class="n">2</span><div><div class="d">(of a plant) having a very short life cycle.</div></div></div>
+		</div>
+		<div class="sect"><h3>Synonyms</h3></div>
+		<div class="cloud"><span class="chip">transient</span><span class="chip">fleeting</span><span class="chip">momentary</span><span class="chip">brief</span><span class="chip line">short-lived</span></div>
+		<div class="sect"><h3>Origin</h3></div>
+		<div class="small muted" style="line-height:1.55;margin:0 2px">Late 16th century, from Greek <i>ephēmeros</i> “lasting only a day”.</div>
+	</div>
+</div></div></div>
+
+<!-- 3 Translate -->
+<div><div class="cap"><b>Translate</b> · two cards, swap in the middle</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:24px">Translate</div>
+		<div class="row mt12" style="gap:6px"><div class="lang">German <span class="tiny muted">auto</span></div><div class="ib app"><i class="i" data-i="swap_horizontal"></i></div><div class="lang">English</div></div>
+		<div class="card mt12" style="min-height:150px"><div class="tx-in">Das Wetter soll morgen besser werden.</div><div class="row mt16"><i class="i muted" data-i="volume_high" style="font-size:20px"></i><i class="i muted" data-i="close" style="font-size:20px;margin-left:auto"></i></div></div>
+		<div class="card tint mt8" style="min-height:150px"><div class="tx-out">The weather is supposed to get better tomorrow.</div><div class="row mt16" style="gap:16px"><i class="i appc" data-i="volume_high" style="font-size:20px"></i><i class="i appc" data-i="content_copy" style="font-size:20px"></i><span class="tiny muted" style="margin-left:auto">Google</span></div></div>
+		<div class="sect"><h3>Recent</h3></div>
+		<div class="list"><div class="li plain"><div class="tx"><div class="tt">Feierabend</div><div class="st">end of the working day</div></div><span class="pill">DE→EN</span></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="book_open_variant"></i></div><div class="on"><i class="i" data-i="translate"></i><span>Translate</span></div><div><i class="i" data-i="swap_horizontal"></i></div></div>
+</div></div></div>
+
+<!-- 4 Convert -->
+<div><div class="cap"><b>Convert</b> · units, currency, number bases, time</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:24px">Convert</div>
+		<div class="kinds mt12">
+			<div class="on"><i class="i" data-i="currency_eur"></i>Currency</div><div><i class="i" data-i="ruler"></i>Length</div><div><i class="i" data-i="thermometer"></i>Temp</div><div><i class="i" data-i="weight"></i>Weight</div>
+			<div><i class="i" data-i="cup_outline"></i>Volume</div><div><i class="i" data-i="speedometer"></i>Speed</div><div><i class="i" data-i="harddisk"></i>Data</div><div><i class="i" data-i="dots_horizontal"></i>More</div>
+		</div>
+		<div class="conv mt16"><div class="row"><span class="pill">EUR</span><span class="small muted">Euro</span></div><div class="v mt8">250</div></div>
+		<div style="display:flex;justify-content:center;margin:-14px 0;position:relative;z-index:2"><div class="ib app" style="box-shadow:0 0 0 5px var(--bg)"><i class="i" data-i="swap_vertical"></i></div></div>
+		<div class="conv" style="background:linear-gradient(160deg,color-mix(in oklab,var(--app) 22%,var(--surface)),var(--surface))"><div class="row"><span class="pill app">USD</span><span class="small muted">US dollar</span></div><div class="v mt8 appc">271.35</div></div>
+		<div class="list mt12">
+			<div class="li plain"><div class="tx"><div class="tt">GBP</div></div><div class="end" style="color:var(--fg)"><b>213.90</b></div></div>
+			<div class="li plain"><div class="tx"><div class="tt">CHF</div></div><div class="end" style="color:var(--fg)"><b>232.15</b></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="book_open_variant"></i></div><div><i class="i" data-i="translate"></i></div><div class="on"><i class="i" data-i="swap_horizontal"></i><span>Convert</span></div></div>
+</div></div></div>
+
+<!-- 5 Popup -->
+<div><div class="cap"><b>Text selection</b> · Look up over any app</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="fakeapp">The exhibition was deliberately <span class="sel">ephemeral</span>: a single night, then the room was painted white again, and nothing remained but a few photos and the memory of the people who came.</div>
+	<div class="scrim" style="background:rgba(0,0,0,.3)"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="grow"><div class="serif" style="font-size:30px;font-weight:700;letter-spacing:-.5px">ephemeral</div><div class="ipa">/ɪˈfɛm(ə)rəl/ · adjective</div></div><div class="ib app"><i class="i" data-i="volume_high"></i></div></div>
+		<div class="seg mt16"><span class="on">Meaning</span><span>German</span></div>
+		<div class="mt12" style="font-size:15.5px;line-height:1.5">Lasting for a very short time.</div>
+		<div class="cloud mt12"><span class="chip">fleeting</span><span class="chip">transient</span><span class="chip">brief</span></div>
+		<div class="row mt20"><div class="btn quiet sm grow"><i class="i" data-i="content_copy"></i>Copy</div><div class="btn tonal sm grow"><i class="i" data-i="open_in_new"></i>Open</div></div>
+	</div>
+</div></div></div>
+
+<!-- 6 Widgets -->
+<div><div class="cap"><b>Widgets</b> · search bars, word of the day</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#eef3f8;--glass:rgba(12,16,20,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s41" style="border-radius:36px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow" style="opacity:.65">Look up</span><i class="i" data-i="microphone_outline" style="font-size:22px;opacity:.7"></i></div>
+		<div class="w s41" style="border-radius:36px"><i class="i" data-i="translate" style="font-size:22px;color:var(--app)"></i><span class="grow" style="opacity:.65">Translate</span><span class="small" style="opacity:.6">DE → EN</span></div>
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(150deg,color-mix(in oklab,var(--app) 40%,rgba(12,16,20,.6)),rgba(12,16,20,.6))">
+			<div class="small" style="opacity:.7">Word of the day</div>
+			<div><div class="serif" style="font-size:30px;font-weight:700">petrichor</div><div class="small" style="opacity:.75">the smell of rain on dry earth</div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="currency_eur" style="font-size:20px;color:var(--app)"></i><span class="small" style="opacity:.7">EUR → USD</span></div><div class="big" style="font-size:32px">1.085</div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Typeset for reading</b>: the headword large in a serif, word class as a kicker, numbered senses with examples in italics – a dictionary should feel like one.</li>
+			<li><span class="tag p1">now</span>Recent words as cards with the first meaning, not a bare list.</li>
+			<li><span class="tag p1">now</span>Converter: kind grid on top, two value cards with a swap button between them, the other common targets below.</li>
+			<li><span class="tag p2">next</span>Translate: source and result as two cards, result tinted, language chips with "auto" marker.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Popup gets a Meaning / German switch</b> – one selection, both answers, no second menu entry needed.</li>
+			<li><span class="tag p1">now</span>Tap a synonym = look it up; pronunciation button big next to the word.</li>
+			<li><span class="tag p2">next</span>Voice search in the search bar (speech already exists for output).</li>
+			<li><span class="tag p2">next</span>Converter understands typed input like "5 ft 11 in cm" or "250 € in $".</li>
+			<li><span class="tag p3">later</span>Star words into a list for learning; review them as flash cards.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Shared history</b> with the PC (&gt;d) is already synced – show which device it came from and add the &gt;t translation history on the PC side too.</li>
+			<li><span class="tag p2">next</span><b>Rhymes</b>: from an entry, "Rhymes for this word" and "Use in Rhymes" (the rhyme engine lives there).</li>
+			<li><span class="tag p2">next</span><b>Messages / Chat</b>: translate a whole mail or message in place via the same translator.</li>
+			<li><span class="tag p3">later</span>Word of the day from pcore, the same on the shell and the phone.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Two pill search bars (look up / translate) with mic.</li>
+			<li><span class="tag p2">next</span>Word of the day widget.</li>
+			<li><span class="tag p3">later</span>Rate widget for one currency pair.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

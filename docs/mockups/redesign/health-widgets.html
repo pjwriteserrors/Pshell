@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+body { --steps: var(--app); --sleep: #8fa8ff; --water: #5ec8f0; --heart: #ff7a8a; --stress: #ffc671; --kcal: #ffa06b; }
+.rings { position: relative; flex: none; }
+.rings svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.rings .c { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.met { display: flex; align-items: center; gap: 8px; }
+.met .d { width: 10px; height: 10px; border-radius: 4px; flex: none; }
+.met .v { font-weight: 720; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+.bars { display: flex; align-items: flex-end; gap: 3px; }
+.bars i { flex: 1; border-radius: 3px 3px 2px 2px; background: currentColor; opacity: .25; }
+.bars i.on { opacity: 1; }
+.glass { position: relative; overflow: hidden; }
+.glass .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--water) 85%, #fff), var(--water)); }
+.glass .fill::before { content: ""; position: absolute; left: -10%; right: -10%; top: -7px; height: 14px; border-radius: 50%; background: color-mix(in oklab, var(--water) 70%, #fff); opacity: .7; }
+.cups { display: flex; gap: 5px; }
+.cups i.i { font-size: 22px; color: var(--water); }
+.cups i.i.e { opacity: .25; }
+.hd { --app: var(--heart); --on-app: #2a0a10; }
+.days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.days i { aspect-ratio: 1; border-radius: 4px; background: color-mix(in oklab, currentColor 12%, transparent); }
+.days i.h { background: var(--heart); }
+.days i.t { box-shadow: 0 0 0 1.5px currentColor inset; }
+.wo { --app: #ffa06b; --on-app: #2a1206; }
+.stages { display: flex; height: 22px; border-radius: 7px; overflow: hidden; gap: 2px; }
+.stages i { display: block; height: 100%; }
+</style>
+</head>
+<body style="--app: #9be36b; --on-app: #0f1f06">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="heart_pulse"></i></div>
+	<div><h1>Health · widgets</h1><div class="sub">Today, water, headache – one layout per size</div></div>
+	<a class="back" href="health.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Today -->
+<div class="board">
+	<div class="board-head"><h3>Today</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2 · 4×4</span><span class="note">Steps and last night as rings; bigger sizes add heart, stress and the day's shape.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card round" style="padding:6px"><div class="rings" style="width:68px;height:68px" data-r="84:var(--steps),72:var(--sleep)" data-w="6"><div class="c"><i class="i" data-i="shoe_print" style="font-size:18px;color:var(--steps)"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 ink pill" style="padding-left:10px"><div class="rings" style="width:58px;height:58px" data-r="84:var(--steps)" data-w="7"><div class="c"><i class="i" data-i="shoe_print" style="font-size:18px;color:var(--steps)"></i></div></div><div class="grow"><div class="wn s">8,412</div><div class="ws">steps</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card" style="padding:12px;align-items:center;justify-content:center">
+				<div class="rings" style="width:120px;height:120px" data-r="84:var(--steps),72:var(--sleep),55:var(--heart)" data-w="11"><div class="c"><div><div class="wn s" style="font-size:20px">8.4k</div><div class="ws" style="font-size:10.5px">steps</div></div></div></div>
+				<div class="row mt8" style="gap:12px;font-size:11.5px;font-weight:650"><span style="color:var(--sleep)">7h 12m</span><span style="color:var(--heart)">58 bpm</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card" style="padding:10px 14px;gap:10px">
+				<div class="met grow"><div class="rings" style="width:50px;height:50px" data-r="84:var(--steps)" data-w="6"><div class="c"><i class="i" data-i="shoe_print" style="font-size:16px;color:var(--steps)"></i></div></div><div><div class="v" style="font-size:17px">8,412</div><div class="ws">steps</div></div></div>
+				<div class="met grow"><div class="rings" style="width:50px;height:50px" data-r="72:var(--sleep)" data-w="6"><div class="c"><i class="i" data-i="weather_night" style="font-size:16px;color:var(--sleep)"></i></div></div><div><div class="v" style="font-size:17px">7h 12m</div><div class="ws">sleep · 82</div></div></div>
+				<div class="met"><i class="i" data-i="heart" style="font-size:20px;color:var(--heart)"></i><div><div class="v" style="font-size:17px">58</div><div class="ws">bpm</div></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="flex-direction:row;gap:16px;align-items:center;padding:16px 18px">
+				<div class="rings" style="width:136px;height:136px" data-r="84:var(--steps),72:var(--sleep),55:var(--heart)" data-w="12"><div class="c"><i class="i" data-i="heart_pulse" style="font-size:24px;color:var(--app)"></i></div></div>
+				<div class="grow" style="display:grid;gap:9px">
+					<div class="met"><span class="d" style="background:var(--steps)"></span><span class="ws grow" style="opacity:.8">Steps</span><span class="v" style="font-size:18px">8,412</span></div>
+					<div class="met"><span class="d" style="background:var(--sleep)"></span><span class="ws grow" style="opacity:.8">Sleep</span><span class="v" style="font-size:18px">7h 12m</span></div>
+					<div class="met"><span class="d" style="background:var(--heart)"></span><span class="ws grow" style="opacity:.8">Active</span><span class="v" style="font-size:18px">34 min</span></div>
+					<div class="bars" style="height:22px;color:var(--steps)" data-b="1,0,0,0,0,0,2,5,7,4,3,6,8,5,4,6,9,3,2,0,0,0,0,0" data-now="17"></div>
+				</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×4</span>
+			<div class="wg x44 card" style="padding:18px">
+				<div class="row"><span class="wl"><i class="i" data-i="watch_variant"></i>Today · synced 4 min ago</span><span class="grow"></span><span class="pill" style="background:color-mix(in oklab,var(--app) 18%,transparent);color:var(--app);height:22px;font-size:11px">On track</span></div>
+				<div class="row mt12" style="gap:16px">
+					<div class="rings" style="width:132px;height:132px" data-r="84:var(--steps),72:var(--sleep),55:var(--heart)" data-w="12"><div class="c"><div><div class="wn s">8,412</div><div class="ws">of 10,000</div></div></div></div>
+					<div class="grow" style="display:grid;gap:10px">
+						<div><div class="ws" style="color:var(--sleep);opacity:1;font-weight:650">Sleep · 82</div><div class="v" style="font-size:20px;font-weight:740">7h 12m</div></div>
+						<div><div class="ws" style="color:var(--heart);opacity:1;font-weight:650">Resting</div><div class="v" style="font-size:20px;font-weight:740">58 <small style="font-size:12px;opacity:.6">bpm</small></div></div>
+						<div><div class="ws" style="color:var(--stress);opacity:1;font-weight:650">Stress</div><div class="v" style="font-size:20px;font-weight:740">Low</div></div>
+					</div>
+				</div>
+				<div class="stages mt16"><i style="flex:1.2;background:#5b6fd8"></i><i style="flex:3;background:var(--sleep)"></i><i style="flex:.8;background:#c3b3ff"></i><i style="flex:2.4;background:var(--sleep)"></i><i style="flex:.4;background:var(--stress)"></i><i style="flex:1.6;background:#c3b3ff"></i></div>
+				<div class="row ws mt4" style="justify-content:space-between"><span>23:40</span><span>Deep · Light · REM</span><span>6:52</span></div>
+				<div class="bars push" style="height:44px;color:var(--steps)" data-b="1,0,0,0,0,0,2,5,7,4,3,6,8,5,4,6,9,3,2,0,0,0,0,0" data-now="17"></div>
+				<div class="row ws mt4" style="justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Water -->
+<div class="board" style="--app: var(--water); --on-app: #04202b">
+	<div class="board-head"><h3>Water</h3><span class="sizes">1×1 · 1×2 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">The widget fills like a glass. "+" adds one, on the PC when it counts.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card round glass" style="padding:0"><div class="fill" style="height:62%"></div><div style="position:relative;text-align:center"><div class="wn s" style="font-size:19px">1.5</div><i class="i" data-i="plus" style="font-size:18px"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">1×2</span>
+			<div class="wg x12 card glass" style="padding:10px;border-radius:30px"><div class="fill" style="height:62%"></div><div style="position:relative;display:flex;flex-direction:column;align-items:center;height:100%"><i class="i" data-i="cup_water" style="font-size:20px"></i><div class="wn s mt8" style="font-size:20px">1.5</div><div class="ws">of 2.5</div><div class="act push" style="border-radius:50%;background:#fff;color:#04202b"><i class="i" data-i="plus"></i></div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card pill" style="padding:0 8px 0 16px"><div class="grow"><div class="wn s">1.5 <small>/ 2.5 l</small></div><div class="wbar mt4" style="height:5px"><i style="width:60%"></i></div></div><div class="act" style="border-radius:50%"><i class="i" data-i="plus"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card glass" style="padding:16px"><div class="fill" style="height:60%"></div>
+				<div style="position:relative;display:flex;flex-direction:column;height:100%">
+					<span class="wl"><i class="i" data-i="cup_water"></i>Water</span>
+					<div class="wn xl mt8">1.5<small>l</small></div><div class="ws" style="opacity:.85">of 2.5 l</div>
+					<div class="row push" style="justify-content:space-between"><span class="wt">6 glasses</span><div class="act" style="border-radius:50%;background:#fff;color:#04202b"><i class="i" data-i="plus"></i></div></div>
+				</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 ink" style="padding:10px 10px 10px 18px"><div><div class="wn s">1.5<small>l</small></div></div><div class="cups grow" style="justify-content:center"><i class="i" data-i="cup" ></i><i class="i" data-i="cup"></i><i class="i" data-i="cup"></i><i class="i" data-i="cup"></i><i class="i" data-i="cup"></i><i class="i" data-i="cup"></i><i class="i e" data-i="cup_outline"></i><i class="i e" data-i="cup_outline"></i><i class="i e" data-i="cup_outline"></i><i class="i e" data-i="cup_outline"></i></div><div class="act" style="border-radius:50%"><i class="i" data-i="plus"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="flex-direction:row;gap:16px;padding:14px;align-items:stretch">
+				<div class="glass" style="width:96px;border-radius:22px;background:color-mix(in oklab,var(--water) 12%,transparent)"><div class="fill" style="height:60%"></div><div style="position:relative;height:100%;display:grid;place-items:center"><div style="text-align:center"><div class="wn s">60%</div></div></div></div>
+				<div class="grow" style="display:flex;flex-direction:column">
+					<div class="row"><span class="wl"><i class="i" data-i="cup_water"></i>Water</span><span class="grow"></span><span class="ws">last 14:20</span></div>
+					<div class="wn mt4">1.5<small>/ 2.5 l</small></div>
+					<div class="bars push" style="height:34px;color:var(--water)" data-b="0,0,0,0,0,0,0,1,2,0,1,2,1,0,2,0,0,0,0,0,0,0,0,0" data-now="14"></div>
+					<div class="row mt8"><div class="btn sm" style="height:34px;flex:1;background:var(--water);color:#04202b"><i class="i" data-i="plus"></i>Glass</div><div class="btn sm quiet" style="height:34px;flex:1"><i class="i" data-i="bottle_soda_classic_outline"></i>0.5 l</div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Headache -->
+<div class="board hd">
+	<div class="board-head"><h3>Headache</h3><span class="sizes">1×1 · 2×1 · 2×2 · 4×1 · 4×2</span><span class="note">One tap logs now with the moment's numbers; the app asks for the rest later.</span></div>
+	<div class="canvas wall3">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--heart);color:#2a0a10"><i class="i" data-i="head_flash_outline" style="font-size:34px"></i></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card pill" style="padding:0 18px 0 10px"><div class="ico" style="border-radius:50%;width:56px;height:56px;font-size:28px;background:var(--heart);color:#2a0a10"><i class="i" data-i="head_flash_outline"></i></div><div class="grow"><div class="wt">Headache</div><div class="ws">3 days clear</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="padding:16px">
+				<span class="wl"><i class="i" data-i="head_check_outline"></i>Clear for</span>
+				<div class="wn xl mt4">3<small>days</small></div>
+				<div class="row push" style="justify-content:space-between"><span class="ws">Pressure ↓</span><div class="act" style="width:54px;height:54px;border-radius:19px;font-size:28px"><i class="i" data-i="head_flash_outline"></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card" style="padding:10px 10px 10px 18px"><div><div class="wn s">3</div><div class="ws">days clear</div></div><svg class="grow" viewBox="0 0 160 40" style="height:40px"><path d="M0 12 C20 10 34 14 50 16 S80 26 100 28 S140 30 160 34" fill="none" stroke="var(--stress)" stroke-width="2.5" stroke-linecap="round"/><text x="160" y="12" fill="currentColor" opacity=".6" font-size="10" text-anchor="end">hPa ↓</text></svg><div class="act" style="border-radius:50%;width:50px;height:50px;font-size:26px"><i class="i" data-i="head_flash_outline"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="padding:16px 18px">
+				<div class="row"><span class="wl"><i class="i" data-i="calendar_blank_outline"></i>Last 14 days</span><span class="grow"></span><span class="ws">2 headaches</span></div>
+				<div class="days mt12"><i></i><i class="h"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="h"></i><i></i><i></i><i></i><i></i><i class="t"></i></div>
+				<div class="row push" style="gap:14px">
+					<div class="grow"><div class="ws">Pressure</div><div class="wt" style="color:var(--stress)">Falling · 1008 hPa</div></div>
+					<div class="grow"><div class="ws">Sleep</div><div class="wt">7h 12m</div></div>
+					<div class="btn sm" style="height:44px;background:var(--heart);color:#2a0a10"><i class="i" data-i="plus"></i>Log</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- New: Workout -->
+<div class="board wo">
+	<div class="board-head"><h3>Workout <span class="pill app" style="margin-left:6px;vertical-align:2px">new</span></h3><span class="sizes">2×2 · 4×2</span><span class="note">Today's plan from the Plan tab; starts the workout on the phone and the watch.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 solid" style="padding:16px"><span class="wl"><i class="i" data-i="dumbbell"></i>Today</span><div class="wt mt8" style="font-size:20px;letter-spacing:-.5px;line-height:1.1">Push<br>day</div><div class="ws mt4">6 exercises · 45 min</div><div class="act push" style="border-radius:50%;width:50px;height:50px;font-size:28px"><i class="i" data-i="play"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:16px 18px">
+				<div class="row"><span class="wl" style="color:var(--app);opacity:1"><i class="i" data-i="dumbbell"></i>Push day · week 3</span><span class="grow"></span><span class="ws">45 min</span></div>
+				<div class="row mt12" style="gap:6px">
+					<span class="pill" style="height:26px">Bench 4×8</span><span class="pill" style="height:26px">OHP 3×10</span><span class="pill" style="height:26px">Dips 3×12</span><span class="pill" style="height:26px">+3</span>
+				</div>
+				<div class="row push"><div class="grow"><div class="ws">This week</div><div class="row mt4" style="gap:5px"><i class="dot" style="background:var(--app)"></i><i class="dot" style="background:var(--app)"></i><i class="dot" style="background:var(--app);opacity:.3"></i><i class="dot" style="background:var(--app);opacity:.3"></i></div></div><div class="btn sm" style="height:44px"><i class="i" data-i="play"></i>Start</div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#2f4a22,#0d130a 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x42 ink" style="flex-direction:row;gap:14px;align-items:center;padding:14px 16px">
+				<div class="rings" style="width:120px;height:120px" data-r="84:var(--steps),72:var(--sleep),55:var(--heart)" data-w="11"><div class="c"><i class="i" data-i="heart_pulse" style="font-size:22px;color:var(--app)"></i></div></div>
+				<div class="grow" style="display:grid;gap:8px">
+					<div class="met"><span class="d" style="background:var(--steps)"></span><span class="ws grow">Steps</span><span class="v">8,412</span></div>
+					<div class="met"><span class="d" style="background:var(--sleep)"></span><span class="ws grow">Sleep</span><span class="v">7h 12m</span></div>
+					<div class="met"><span class="d" style="background:var(--heart)"></span><span class="ws grow">Active</span><span class="v">34 min</span></div>
+				</div>
+			</div>
+			<div class="wg x22 card glass" style="padding:14px;--app:var(--water);--on-app:#04202b"><div class="fill" style="height:60%"></div><div style="position:relative;display:flex;flex-direction:column;height:100%"><span class="wl"><i class="i" data-i="cup_water"></i>Water</span><div class="wn mt8" style="font-size:40px">1.5<small>l</small></div><div class="row push" style="justify-content:flex-end"><div class="act" style="border-radius:50%;background:#fff;color:#04202b"><i class="i" data-i="plus"></i></div></div></div></div>
+			<div class="wg x22 solid wo" style="padding:14px"><span class="wl"><i class="i" data-i="dumbbell"></i>Today</span><div class="wt mt8" style="font-size:18px;line-height:1.1">Push<br>day</div><div class="act push" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="play"></i></div></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--heart);color:#2a0a10"><i class="i" data-i="head_flash_outline" style="font-size:30px"></i></div>
+			<div class="appicon"><b><i class="i" data-i="music"></i></b>Music</div>
+			<div class="appicon"><b><i class="i" data-i="head_heart_outline"></i></b>Mind</div>
+			<div class="appicon"><b><i class="i" data-i="calendar_month"></i></b>Calendar</div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span><b>SizeMode.Responsive</b> instead of Exact: each size above is its own composable; the rings are drawn as one bitmap (as today) but concentric.</li>
+			<li><span class="tag p1">now</span>Same metric colours as in the app: steps green, sleep blue, heart red, water cyan, stress amber.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="water"></i>Water</h4><ul>
+			<li><span class="tag p1">now</span>The fill level is the background: a bitmap with the wave, so the widget itself reads as a glass.</li>
+			<li><span class="tag p2">next</span>Second button "0.5 l" on 4×2 for a bottle.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="head_flash_outline"></i>Headache</h4><ul>
+			<li><span class="tag p1">now</span>"Days clear" and the pressure trend on larger sizes, so the widget is worth its space.</li>
+			<li><span class="tag p2">next</span>After a tap: a notification an hour later asking for strength and triggers.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="plus_box_multiple_outline"></i>New</h4><ul>
+			<li><span class="tag p2">next</span><b>Workout</b> (drawn above): today's plan, start on phone + watch, the workout playlist in Music.</li>
+			<li><span class="tag p3">later</span><b>Sleep</b> 2×2: last night's stages as a bar and the score, tap opens Watch › Sleep.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+for (const el of document.querySelectorAll(".rings[data-r]")) {
+	const w = +el.dataset.w, s = 100, rs = el.dataset.r.split(",");
+	let svg = `<svg viewBox="0 0 ${s} ${s}">`;
+	const sw = w * s / el.offsetWidth;
+	rs.forEach((r, k) => {
+		const [p, c] = r.split(":"), rad = s / 2 - sw / 2 - k * (sw + 2.2 * s / el.offsetWidth * 1.4), len = 2 * Math.PI * rad;
+		svg += `<circle cx="50" cy="50" r="${rad}" fill="none" stroke="${c}" stroke-opacity=".18" stroke-width="${sw}"/>`;
+		svg += `<circle cx="50" cy="50" r="${rad}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len * p / 100} ${len}"/>`;
+	});
+	el.insertAdjacentHTML("afterbegin", svg + "</svg>");
+}
+for (const el of document.querySelectorAll(".bars[data-b]")) {
+	const v = el.dataset.b.split(",").map(Number), m = Math.max(...v), now = +el.dataset.now;
+	v.forEach((x, i) => el.insertAdjacentHTML("beforeend", `<i class="${i <= now ? "on" : ""}" style="height:${Math.max(8, x / m * 100)}%"></i>`));
+}
+</script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+/* pshell mobile – widget kit (2026-12-14), on top of kit.css
+ * Home screen cells: 80 px, gap 14 px (4 columns on the phone).
+ * Every widget is drawn at each size it supports, and each size has its
+ * own layout: 1×1 one glance, 2×1 a line, 2×2 one hero value, 4×1 a strip,
+ * 4×2 hero + context, 4×4 a small app. */
+
+:root { --cell: 80px; --gap: 14px; }
+.x11 { width: var(--cell); height: var(--cell); }
+.x21 { width: calc(var(--cell) * 2 + var(--gap)); height: var(--cell); }
+.x22 { width: calc(var(--cell) * 2 + var(--gap)); height: calc(var(--cell) * 2 + var(--gap)); }
+.x31 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: var(--cell); }
+.x32 { width: calc(var(--cell) * 3 + var(--gap) * 2); height: calc(var(--cell) * 2 + var(--gap)); }
+.x41 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: var(--cell); }
+.x42 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 2 + var(--gap)); }
+.x43 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 3 + var(--gap) * 2); }
+.x44 { width: calc(var(--cell) * 4 + var(--gap) * 3); height: calc(var(--cell) * 4 + var(--gap) * 3); }
+.x12 { width: var(--cell); height: calc(var(--cell) * 2 + var(--gap)); }
+
+/* ---------- boards on the page ---------- */
+.boards { display: grid; gap: 22px; }
+.board { background: var(--surface); border-radius: 30px; padding: 20px 22px 24px; box-shadow: inset 0 1px 0 var(--hi); }
+.board-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.board-head h3 { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+.board-head .sizes { font-size: 12px; color: var(--muted); }
+.board-head .note { margin-left: auto; font-size: 12.5px; color: var(--muted); max-width: 520px; text-align: right; }
+.canvas { border-radius: 24px; padding: 22px; display: flex; flex-wrap: wrap; gap: 26px 22px; align-items: flex-end;
+	background: radial-gradient(90% 120% at 10% 0%, color-mix(in oklab, var(--app) 34%, #1b1511) 0%, #120e0c 55%, #0a0807 100%); }
+[data-palette="paper"] .canvas { background: radial-gradient(90% 120% at 10% 0%, color-mix(in oklab, var(--app) 30%, #f1e9df) 0%, #e2d8cc 60%, #d6cabd 100%); }
+.canvas.wall2 { background: linear-gradient(160deg, #1d2a3c 0%, #2b1d2e 50%, #120e12 100%); }
+.canvas.wall3 { background: radial-gradient(70% 90% at 90% 10%, #3a3220 0%, #16130d 60%, #0b0a08 100%); }
+[data-palette="paper"] .canvas.wall2 { background: linear-gradient(160deg, #dfe6f0 0%, #ecdfe9 55%, #e4dcd3 100%); }
+[data-palette="paper"] .canvas.wall3 { background: radial-gradient(70% 90% at 90% 10%, #f0e4c4 0%, #e6ddcf 60%, #d9cfc2 100%); }
+.slot { display: flex; flex-direction: column; gap: 8px; }
+.slot > .sz { font-size: 11px; font-weight: 600; color: rgba(255,255,255,.55); letter-spacing: .4px; padding-left: 4px; }
+[data-palette="paper"] .slot > .sz { color: rgba(40,30,20,.5); }
+
+/* ---------- the widget ---------- */
+.wg { position: relative; overflow: hidden; border-radius: 28px; padding: 14px; color: var(--fg); flex: none;
+	background: var(--glass); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
+	box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+.wg.x11 { border-radius: 26px; padding: 10px; align-items: center; justify-content: center; }
+.wg.x21, .wg.x31, .wg.x41 { flex-direction: row; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; }
+/* surfaces */
+.wg.solid { background: var(--app); color: var(--on-app); box-shadow: 0 10px 26px color-mix(in oklab, var(--app) 30%, transparent); }
+.wg.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 34%, #15110f), #120e0c); color: #f6eee8; }
+[data-palette="paper"] .wg.ink { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 22%, #ffffff), #f6f1eb); color: #1d1915; }
+.wg.tone { background: color-mix(in oklab, var(--app) 22%, var(--surface)); }
+.wg.card { background: var(--surface); }
+.wg.art { color: #fff; background: linear-gradient(150deg, var(--c1, #8a5a44), var(--c2, #2a1d16)); }
+.wg.art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 75% 20%, rgba(255,255,255,.25), transparent 45%), linear-gradient(180deg, transparent 40%, rgba(0,0,0,.45)); pointer-events: none; }
+.wg.art > * { position: relative; }
+.wg.round { border-radius: 50%; }
+.wg.pill { border-radius: 999px; }
+.wg.cookie { border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* inside */
+.wg .wl { font-size: 11.5px; font-weight: 600; opacity: .68; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wg .wl .i { font-size: 14px; }
+.wg .wn { font-size: 34px; font-weight: 760; letter-spacing: -1.3px; line-height: .95; font-variant-numeric: tabular-nums; }
+.wg .wn.xl { font-size: 54px; letter-spacing: -2.4px; }
+.wg .wn.s { font-size: 24px; letter-spacing: -.7px; }
+.wg .wn small { font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .65; margin-left: 2px; }
+.wg .wt { font-size: 14.5px; font-weight: 680; letter-spacing: -.2px; line-height: 1.2; }
+.wg .ws { font-size: 12px; opacity: .66; line-height: 1.3; }
+.wg .push { margin-top: auto; }
+.wg .ico { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none; background: color-mix(in oklab, var(--app) 22%, transparent); color: var(--app); }
+.wg.solid .ico { background: color-mix(in oklab, var(--on-app) 14%, transparent); color: var(--on-app); }
+.wg .act { width: 42px; height: 42px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; flex: none; background: var(--app); color: var(--on-app); }
+.wg.solid .act { background: var(--on-app); color: var(--app); }
+.wg .act.ghost { background: color-mix(in oklab, currentColor 12%, transparent); color: inherit; }
+.wg .wbar { height: 6px; border-radius: 3px; background: color-mix(in oklab, currentColor 14%, transparent); overflow: hidden; }
+.wg .wbar > i { display: block; height: 100%; border-radius: 3px; background: var(--app); }
+.wg.solid .wbar > i { background: var(--on-app); }
+.wg .wring { --p: 60; width: 58px; height: 58px; border-radius: 50%; background: conic-gradient(var(--rc, var(--app)) calc(var(--p) * 1%), color-mix(in oklab, currentColor 12%, transparent) 0); display: grid; place-items: center; position: relative; flex: none; }
+.wg .wring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--rbg, var(--surface)); }
+.wg .wring > * { position: relative; }
+.wg .row { display: flex; align-items: center; gap: 8px; }
+.wg .wli { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.wg .wli + .wli { border-top: 1px solid color-mix(in oklab, currentColor 9%, transparent); }
+
+/* full home screen phone at the end (smaller cells inside the phone frame) */
+.phone { --cell: 72px; }
+.homes { display: flex; flex-wrap: wrap; gap: 30px; margin-top: 30px; }
+.homegrid { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: var(--gap); padding: 16px 12px; justify-content: center; }
+.homegrid .wg.x11 { grid-column: span 1; } .homegrid .wg.x21 { grid-column: span 2; } .homegrid .wg.x22 { grid-column: span 2; grid-row: span 2; }
+.homegrid .wg.x41 { grid-column: span 4; } .homegrid .wg.x42 { grid-column: span 4; grid-row: span 2; } .homegrid .wg.x44 { grid-column: span 4; grid-row: span 4; }
+.homegrid .wg.x12 { grid-row: span 2; }
+.homegrid .appicon { display: grid; justify-items: center; gap: 6px; font-size: 11px; color: rgba(255,255,255,.8); }
+.homegrid .appicon b { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 28px; font-weight: 400; background: var(--surface-2); color: var(--fg); }

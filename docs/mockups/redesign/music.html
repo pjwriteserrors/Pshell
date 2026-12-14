@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.art { position: relative; overflow: hidden; }
+.art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.28), transparent 45%), radial-gradient(circle at 20% 90%, rgba(0,0,0,.35), transparent 50%); }
+.a1 { --c1: #e0764a; --c2: #3b1408; } .a2 { --c1: #4f7bd8; --c2: #0f1838; } .a3 { --c1: #d0a33b; --c2: #3a2606; }
+.a4 { --c1: #b25ad1; --c2: #250c33; } .a5 { --c1: #3fb39b; --c2: #072a22; } .a6 { --c1: #d84f72; --c2: #36081a; }
+.carousel { display: flex; gap: 12px; overflow: hidden; margin: 0 -18px; padding: 0 18px; }
+.alb { width: 138px; flex: none; }
+.alb .cover { width: 138px; height: 138px; border-radius: 22px; }
+.alb .n { font-size: 14px; font-weight: 620; margin-top: 8px; }
+.alb .a { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.wave { display: flex; align-items: center; gap: 2.5px; height: 46px; }
+.wave i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.85); }
+.wave i.f { background: rgba(255,255,255,.28); }
+.np { background: linear-gradient(180deg, #6a2c15 0%, #2a120a 55%, #120806 100%); color: #fff6f0; }
+.np .muted { color: rgba(255,240,230,.62); }
+.lyr p { font-size: 27px; font-weight: 750; letter-spacing: -.6px; line-height: 1.22; margin: 0 0 18px; color: rgba(255,240,230,.32); }
+.lyr p.now { color: #fff6f0; }
+.lyr p.next { color: rgba(255,240,230,.55); }
+.dev { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 22px; background: var(--surface-2); }
+.dev + .dev { margin-top: 8px; }
+.dev.on { background: var(--app-soft); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.dev .ic { width: 46px; height: 46px; border-radius: 16px; background: var(--surface-3); display: grid; place-items: center; font-size: 24px; }
+.dev.on .ic { background: var(--app); color: var(--on-app); }
+.pulse { width: 210px; height: 210px; border-radius: 50%; display: grid; place-items: center; margin: 40px auto 26px; background: radial-gradient(circle, color-mix(in oklab, var(--app) 30%, transparent) 0 38%, color-mix(in oklab, var(--app) 14%, transparent) 39% 58%, color-mix(in oklab, var(--app) 6%, transparent) 59% 100%); }
+.pulse > div { width: 104px; height: 104px; display: grid; place-items: center; background: var(--app); color: var(--on-app); font-size: 46px; }
+.tr { display: flex; align-items: center; gap: 14px; padding: 11px 4px; }
+.tr .n { width: 18px; text-align: center; color: var(--faint); font-size: 13px; }
+.tr .tt { font-size: 15px; font-weight: 600; }
+</style>
+</head>
+<body style="--app: var(--pink); --on-app: #2a0a22">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="music"></i></div>
+	<div><h1>Music</h1><div class="sub">Redesign · NAS library, own songs from Rhymes, hand-over to the PC</div></div>
+	<a class="back" href="music-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Listen now -->
+<div><div class="cap"><b>Listen now</b> · continue, new on the NAS, own songs</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="ear_hearing"></i></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Listen now</div>
+		<div class="hero glow mt12" style="--app: #e0764a">
+			<div class="row" style="align-items:flex-start;gap:14px">
+				<div class="cover art a1" style="width:92px;height:92px;border-radius:20px"></div>
+				<div class="grow">
+					<div class="small muted">Continue · on the PC 12 min ago</div>
+					<div style="font-size:19px;font-weight:750;letter-spacing:-.4px;margin-top:4px">Night Drive</div>
+					<div class="small muted">Kavinsky · OutRun</div>
+					<div class="bar mt12" style="height:5px"><i style="width:42%;background:#fff"></i></div>
+				</div>
+			</div>
+			<div class="row mt16"><div class="btn sm" style="background:#fff;color:#1a0b05"><i class="i" data-i="play"></i>Resume here</div><div class="btn sm quiet"><i class="i" data-i="monitor"></i>On PC</div></div>
+		</div>
+		<div class="sect"><h3>New on the NAS</h3><a>All</a></div>
+		<div class="carousel">
+			<div class="alb"><div class="cover art a2"></div><div class="n ell">Blue Hours</div><div class="a">Bonobo</div></div>
+			<div class="alb"><div class="cover art a3"></div><div class="n ell">Golden Age</div><div class="a">Parcels</div></div>
+			<div class="alb"><div class="cover art a5"></div><div class="n ell">Low Tide</div><div class="a">Khruangbin</div></div>
+		</div>
+		<div class="sect"><h3>My songs</h3><a>Rhymes</a></div>
+		<div class="list">
+			<div class="li"><div class="cover art a6" style="width:44px;height:44px"></div><div class="tx"><div class="tt">A moon you made</div><div class="st">Take 7 · with lyrics</div></div><i class="i end" data-i="feather" style="font-size:18px;color:var(--app)"></i></div>
+		</div>
+	</div>
+	<div class="mini"><div class="cover art a1" style="width:42px;height:42px;border-radius:12px"></div><div class="grow"><div class="b ell" style="font-size:14px">Night Drive</div><div class="small muted">Phone</div></div><i class="i" data-i="pause" style="font-size:26px"></i><i class="i" data-i="skip_next" style="font-size:26px;margin-right:6px"></i></div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_variant"></i><span>Listen</span></div><div><i class="i" data-i="bookshelf"></i><span>Library</span></div><div><i class="i" data-i="playlist_music"></i><span>Playlists</span></div><div><i class="i" data-i="download_circle_outline"></i><span>Offline</span></div></div>
+</div></div></div>
+
+<!-- 2 Album -->
+<div><div class="cap"><b>Album</b> · cover colour carries the page</div>
+<div class="phone"><div class="screen" style="background:linear-gradient(180deg,#22305c 0%,var(--bg) 52%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="cover art a2" style="width:220px;height:220px;border-radius:30px;margin:6px auto 0;box-shadow:0 24px 50px rgba(0,0,0,.45)"></div>
+		<div style="text-align:center;margin-top:18px"><div style="font-size:24px;font-weight:750;letter-spacing:-.6px">Blue Hours</div><div class="muted" style="font-size:14px;margin-top:2px">Bonobo · 2024 · 11 songs</div></div>
+		<div class="row mt16" style="justify-content:center;gap:12px"><div class="ib"><i class="i" data-i="download_circle_outline"></i></div><div class="btn" style="padding:0 34px"><i class="i" data-i="play"></i>Play</div><div class="ib"><i class="i" data-i="shuffle_variant"></i></div></div>
+		<div class="mt16">
+			<div class="tr"><span class="n" style="color:var(--app)"><i class="i" data-i="equalizer" style="font-size:16px"></i></span><div class="grow"><div class="tt" style="color:var(--app)">Kerala</div><div class="small muted">4:12</div></div><i class="i faint" data-i="dots_horizontal"></i></div>
+			<div class="tr"><span class="n">2</span><div class="grow"><div class="tt">Shadows</div><div class="small muted">3:48</div></div><i class="i faint" data-i="dots_horizontal"></i></div>
+			<div class="tr"><span class="n">3</span><div class="grow"><div class="tt">Rosewood</div><div class="small muted">5:01</div></div><i class="i faint" data-i="dots_horizontal"></i></div>
+			<div class="tr"><span class="n">4</span><div class="grow"><div class="tt">Otomo</div><div class="small muted">4:31</div></div><i class="i faint" data-i="dots_horizontal"></i></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div class="on"><i class="i" data-i="bookshelf"></i><span>Library</span></div><div><i class="i" data-i="playlist_music"></i></div><div><i class="i" data-i="download_circle_outline"></i></div></div>
+</div></div></div>
+
+<!-- 3 Now playing -->
+<div><div class="cap"><b>Now playing</b> · waveform scrubber, device chip, lyrics peek</div>
+<div class="phone"><div class="screen np">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding-bottom:20px">
+		<div class="appbar"><div class="ib sm ghost" style="color:inherit"><i class="i" data-i="chevron_down"></i></div><div class="grow" style="text-align:center;font-size:12.5px" class="muted">FROM <b>OUTRUN</b></div><div class="ib sm ghost" style="color:inherit"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="cover art a1" style="width:300px;height:300px;border-radius:34px;margin:14px auto 0;box-shadow:0 30px 60px rgba(0,0,0,.5)"></div>
+		<div class="row mt20" style="padding:0 6px"><div class="grow"><div style="font-size:24px;font-weight:750;letter-spacing:-.6px">Night Drive</div><div class="muted" style="font-size:15px">Kavinsky</div></div><i class="i" data-i="heart" style="font-size:26px;color:#ffb39b"></i></div>
+		<div class="wave mt16" style="padding:0 6px" id="w"></div>
+		<div class="row small muted" style="justify-content:space-between;padding:0 6px;margin-top:4px"><span class="num">1:43</span><span class="num">−2:21</span></div>
+		<div class="row mt12" style="justify-content:space-between;padding:0 12px">
+			<i class="i" data-i="shuffle_variant" style="font-size:24px;opacity:.6"></i>
+			<i class="i" data-i="skip_previous" style="font-size:40px"></i>
+			<div class="sh-squircle" style="width:80px;height:80px;background:#fff6f0;color:#2a120a;display:grid;place-items:center;font-size:40px"><i class="i" data-i="pause"></i></div>
+			<i class="i" data-i="skip_next" style="font-size:40px"></i>
+			<i class="i" data-i="repeat" style="font-size:24px;opacity:.6"></i>
+		</div>
+		<div class="row mt20" style="justify-content:space-between;padding:0 6px">
+			<div class="pill" style="background:rgba(255,255,255,.12);color:#fff6f0;height:34px;padding:0 14px;font-size:13px"><i class="i" data-i="cellphone"></i>This phone</div>
+			<div class="row" style="gap:18px;opacity:.75"><i class="i" data-i="text_box_outline" style="font-size:22px"></i><i class="i" data-i="playlist_music" style="font-size:22px"></i></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 4 Lyrics -->
+<div><div class="cap"><b>Lyrics</b> · big, timed, tap a line to jump</div>
+<div class="phone"><div class="screen np" style="background:linear-gradient(180deg,#7a3418,#2a120a)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="padding:0 26px 20px">
+		<div class="row" style="padding:8px 0 22px"><div class="cover art a1" style="width:44px;height:44px;border-radius:12px"></div><div class="grow"><div class="b">Night Drive</div><div class="small muted">Kavinsky</div></div><i class="i" data-i="chevron_down" style="font-size:24px"></i></div>
+		<div class="lyr">
+			<p>City lights are fading out behind us</p>
+			<p class="now">Hands on the wheel, the radio is ours</p>
+			<p class="next">We don't need a map tonight</p>
+			<p>Only the road and the hum of the stars</p>
+			<p>Only the road</p>
+		</div>
+	</div>
+	<div style="position:absolute;left:22px;right:22px;bottom:28px">
+		<div class="bar" style="height:4px;background:rgba(255,255,255,.18)"><i style="width:42%;background:#fff"></i></div>
+		<div class="row mt12" style="justify-content:center;gap:40px"><i class="i" data-i="skip_previous" style="font-size:32px"></i><i class="i" data-i="pause" style="font-size:40px"></i><i class="i" data-i="skip_next" style="font-size:32px"></i></div>
+	</div>
+</div></div></div>
+
+<!-- 5 Play on -->
+<div><div class="cap"><b>Play on</b> · hand over at the same second</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll np" style="opacity:.5"></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div style="font-size:20px;font-weight:750;letter-spacing:-.4px">Play on</div>
+		<div class="small muted mt4">Night Drive · 1:43</div>
+		<div class="mt16">
+			<div class="dev on"><div class="ic"><i class="i" data-i="cellphone"></i></div><div class="grow"><div class="b">This phone</div><div class="small muted">Playing · offline copy</div></div><i class="i appc" data-i="check_circle" style="font-size:24px"></i></div>
+			<div class="dev"><div class="ic"><i class="i" data-i="monitor"></i></div><div class="grow"><div class="b">cogi · Desk</div><div class="small muted">Awake · speakers</div></div><div class="pill ok">Ready</div></div>
+			<div class="dev"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="grow"><div class="b">Laptop</div><div class="small muted">Asleep</div></div><div class="btn sm tonal"><i class="i" data-i="power"></i>Wake</div></div>
+		</div>
+		<div class="small muted mt16" style="margin-bottom:8px">Volume · cogi</div>
+		<div class="row"><i class="i muted" data-i="volume_low" style="font-size:22px"></i><div class="bar grow" style="height:10px;border-radius:5px"><i style="width:64%"></i></div><i class="i muted" data-i="volume_high" style="font-size:22px"></i></div>
+	</div>
+</div></div></div>
+
+<!-- 6 Recognize -->
+<div><div class="cap"><b>Recognize</b> · phone mic, matched on the NAS</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div></div>
+		<div class="pulse"><div class="sh-cookie"><i class="i" data-i="ear_hearing"></i></div></div>
+		<div style="text-align:center"><div style="font-size:22px;font-weight:750;letter-spacing:-.4px">Listening…</div><div class="muted mt4">Hold the phone near the music</div></div>
+		<div class="sect"><h3>Found earlier</h3><a>All</a></div>
+		<div class="list">
+			<div class="li"><div class="cover art a3" style="width:44px;height:44px"></div><div class="tx"><div class="tt">Tieduprightnow</div><div class="st">Parcels · Yesterday, café</div></div><span class="pill ok"><i class="i" data-i="nas"></i>NAS</span></div>
+			<div class="li"><div class="cover art a4" style="width:44px;height:44px"></div><div class="tx"><div class="tt">Space Song</div><div class="st">Beach House · Fri</div></div><span class="pill">Not owned</span></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · player, lyrics line, recognize, offline</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#fff6f0;--glass:rgba(20,14,12,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s42" style="background:linear-gradient(135deg,#6a2c15,#2a120a);display:flex;gap:14px;align-items:center">
+			<div class="cover art a1" style="width:112px;height:112px;border-radius:20px"></div>
+			<div class="grow"><div class="small" style="opacity:.6">cogi · Desk</div><div style="font-size:18px;font-weight:750">Night Drive</div><div class="small" style="opacity:.7">Kavinsky</div>
+			<div class="row mt12" style="gap:16px"><i class="i" data-i="skip_previous" style="font-size:26px"></i><div style="width:44px;height:44px;border-radius:15px;background:#fff6f0;color:#2a120a;display:grid;place-items:center;font-size:24px"><i class="i" data-i="pause"></i></div><i class="i" data-i="skip_next" style="font-size:26px"></i></div></div>
+		</div>
+		<div class="w s41"><i class="i" data-i="format_quote_open" style="font-size:24px;color:var(--app)"></i><div class="grow" style="font-size:15px;font-weight:650;line-height:1.25">Hands on the wheel, the radio is ours</div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="download_circle_outline" style="font-size:22px;color:var(--app)"></i><span class="small" style="opacity:.7">Offline</span></div><div><div class="big" style="font-size:34px">312</div><div class="small" style="opacity:.7">songs · 2.4 GB</div><div class="bar mt8" style="height:6px;background:rgba(255,255,255,.12)"><i style="width:100%;background:var(--green)"></i></div></div></div>
+		<div class="w s11" style="background:var(--app);color:#2a0a22"><i class="i" data-i="ear_hearing" style="font-size:30px"></i></div>
+		<div class="w s11"><i class="i" data-i="shuffle_variant" style="font-size:28px"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Cover colour drives the page</b> – album, now playing and the player widget take the cover's dominant colour (Palette API on the phone), like the shell's wallust.</li>
+			<li><span class="tag p1">now</span><b>Floating dock + mini player</b> instead of a flat tab bar; the mini player swipes up into now playing, sideways to skip.</li>
+			<li><span class="tag p1">now</span>Waveform scrubber from the NAS waveform you already have, played part bright.</li>
+			<li><span class="tag p2">next</span>Shared-element transition cover → now playing, squircle play button that morphs to pause.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>"Continue" hero</b>: what last played anywhere (PC or phone) with "Resume here" – the hand-over becomes the first thing you see.</li>
+			<li><span class="tag p1">now</span>Tap a lyrics line to jump there; long-press to share the line as an image.</li>
+			<li><span class="tag p2">next</span>Swipe a track right = play next, left = add to playlist.</li>
+			<li><span class="tag p2">next</span>Sleep timer and "end of song" in the ⋮ menu.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Rhymes</b>: new mixdowns appear under "My songs" with a notification; open the take in Rhymes from the ⋮ menu.</li>
+			<li><span class="tag p2">next</span><b>Smart home</b>: optional "light follows the cover" scene for the WLED strips while music plays on the PC.</li>
+			<li><span class="tag p2">next</span><b>Health</b>: workout playlist starts with a workout on the watch.</li>
+			<li><span class="tag p3">later</span>Recognized songs that are not on the NAS go to a "Wanted" list that the PC can fetch.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Player widget in cover colours, shows which device plays.</li>
+			<li><span class="tag p2">next</span>Offline status widget (songs, size, last refresh).</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+const w = document.getElementById("w");
+for (let i = 0; i < 54; i++) { const b = document.createElement("i"); b.style.height = (18 + Math.abs(Math.sin(i * .7) * 60 + Math.sin(i * 1.9) * 22)) + "%"; if (i > 22) b.className = "f"; w.appendChild(b); }
+</script>
+<script src="kit.js"></script>
+</body>
+</html>

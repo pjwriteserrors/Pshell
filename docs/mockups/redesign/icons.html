@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App icons – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+body { max-width: 1320px; margin: 0 auto; }
+h2.s { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 40px 0 6px; }
+p.s { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+.cmp { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
+.cmp .card { padding: 16px; }
+.cmp .pair { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.cmp .ic { width: 64px; height: 64px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.3)); }
+.cmp .ic.old { width: 44px; height: 44px; opacity: .85; }
+.cmp .arrow { color: var(--faint); font-size: 18px; }
+.cmp .n { font-size: 14px; font-weight: 650; }
+.shapes { display: flex; gap: 30px; flex-wrap: wrap; }
+.shapes .set { display: grid; grid-template-columns: repeat(6, 54px); gap: 14px; }
+.shapes .set > div { width: 54px; height: 54px; }
+.launch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px 8px; padding: 20px 16px; }
+.launch > div { display: grid; justify-items: center; gap: 7px; font-size: 11.5px; color: rgba(255,255,255,.85); }
+[data-palette="paper"] .launch > div { color: rgba(30,20,10,.85); }
+.launch > div > span:first-child { width: 60px; height: 60px; filter: drop-shadow(0 6px 12px rgba(0,0,0,.28)); }
+.dockrow { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 84px; border-radius: 30px; background: rgba(255,255,255,.08); backdrop-filter: blur(20px); display: flex; justify-content: space-around; align-items: center; }
+.dockrow > span { width: 58px; height: 58px; }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="shape_outline"></i></div>
+	<div><h1>App icons</h1><div class="sub">The apps' own launcher glyphs, carried into the redesign</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<h2 class="s">Today → redesign</h2>
+<p class="s">Same glyph per app (drawn from <code>res/drawable/ic_launcher_foreground.xml</code>); the tile takes the app's accent, the glyph its shades. Themed (monochrome) uses <code>ic_launcher_monochrome.xml</code>.</p>
+<div class="cmp" id="cmp"></div>
+
+<h2 class="s">Shapes</h2>
+<p class="s">Adaptive icons: the launcher picks the mask.</p>
+<div class="card shapes" id="shapes"></div>
+
+<h2 class="s">On the home screen</h2>
+<div class="phones">
+	<div><div class="cap"><b>Redesign</b></div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a2a22,#120e0c 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="launch" id="l1"></div><div class="dockrow" id="d1"></div>
+	</div></div></div>
+	<div><div class="cap"><b>Themed icons</b> · Android 13+</div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#24303a,#0e1114 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="launch" id="l2"></div><div class="dockrow" id="d2"></div>
+	</div></div></div>
+	<div><div class="cap"><b>Today</b></div>
+	<div class="phone"><div class="screen" style="background:radial-gradient(110% 70% at 20% 0%,#3a2a22,#120e0c 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="launch" id="l3"></div><div class="dockrow" id="d3"></div>
+	</div></div></div>
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+const NAMES = { netcore: "netcore", remote: "Remote", streams: "Streams", calendar: "Calendar", music: "Music", rhymes: "Rhymes", nas: "NAS", files: "Files", messages: "Messages", work: "Work", smarthome: "Smart Home", expenses: "Expenses", system: "System", health: "Health", games: "Games", words: "Words", chat: "Chat", mind: "Mind" };
+const order = Object.keys(NAMES);
+function draw() {
+	const cmp = document.getElementById("cmp"); cmp.innerHTML = "";
+	for (const a of order) cmp.insertAdjacentHTML("beforeend", `<div class="card"><div class="n">${NAMES[a]}</div><div class="pair"><span class="ic old">${appIcon(a, "orig")}</span><span class="arrow">→</span><span class="ic">${appIcon(a)}</span><span class="ic" style="width:48px;height:48px">${appIcon(a, "mono", "circle")}</span></div></div>`);
+	const sh = document.getElementById("shapes"); sh.innerHTML = "";
+	for (const shape of ["squircle", "circle", "teardrop"]) sh.insertAdjacentHTML("beforeend", `<div><div class="cap" style="margin-left:0">${shape}</div><div class="set">${order.slice(0, 12).map(a => `<div>${appIcon(a, "new", shape)}</div>`).join("")}</div></div>`);
+	const home = order.filter(a => !["music", "calendar", "messages", "remote"].includes(a));
+	for (const [l, d, style, shape] of [["l1", "d1", "new", "squircle"], ["l2", "d2", "mono", "circle"], ["l3", "d3", "orig", "circle"]]) {
+		document.getElementById(l).innerHTML = home.map(a => `<div><span>${appIcon(a, style, shape)}</span><span>${NAMES[a]}</span></div>`).join("");
+		document.getElementById(d).innerHTML = ["messages", "calendar", "music", "remote"].map(a => `<span>${appIcon(a, style, shape)}</span>`).join("");
+	}
+}
+</script>
+<script src="kit.js"></script>
+<script>
+draw();
+for (const b of document.querySelectorAll(".page-top .seg button")) b.addEventListener("click", draw);
+</script>
+</body>
+</html>

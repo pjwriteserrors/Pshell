@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>netcore – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.hello { display: flex; align-items: center; gap: 12px; padding: 4px 2px 0; }
+.ava { width: 46px; height: 46px; display: grid; place-items: center; font-weight: 750; font-size: 18px; background: linear-gradient(135deg, var(--primary), var(--pink)); color: var(--on-primary); flex: none; }
+.pc { background: var(--surface); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); position: relative; overflow: hidden; }
+.pc.on { background: linear-gradient(165deg, color-mix(in oklab, var(--green) 16%, var(--surface)) 0%, var(--surface) 70%); }
+.pc .nm { font-size: 16px; font-weight: 700; letter-spacing: -.3px; margin-top: 10px; }
+.pc .acts { display: flex; gap: 6px; margin-top: 12px; }
+.pc .acts span { width: 36px; height: 36px; border-radius: 13px; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; }
+.pc .glyph { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); }
+.pc.on .glyph { background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 8px; }
+.ap { text-align: center; font-size: 11.5px; color: var(--muted); }
+.ap > div { width: 60px; height: 60px; margin: 0 auto 6px; border-radius: 22px; display: grid; place-items: center; font-size: 28px; color: #fff; background: linear-gradient(150deg, var(--a), color-mix(in oklab, var(--a) 55%, #000)); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); position: relative; }
+.ap .bd { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; box-shadow: 0 0 0 2px var(--bg); }
+.res-h { font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .3px; text-transform: uppercase; margin: 18px 6px 8px; }
+.fp { width: 96px; height: 96px; display: grid; place-items: center; font-size: 48px; background: var(--app-soft); color: var(--app); margin: 8px auto 16px; }
+.svc { display: flex; align-items: center; gap: 10px; padding: 10px 4px; font-size: 14px; }
+.svc + .svc { border-top: 1px solid var(--line); }
+.mini-ic { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; color: #fff; flex: none; background: linear-gradient(150deg, var(--a), color-mix(in oklab, var(--a) 55%, #000)); }
+.user { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; }
+</style>
+</head>
+<body style="--app: var(--primary); --on-app: var(--on-primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="hexagon_multiple_outline"></i></div>
+	<div><h1>netcore</h1><div class="sub">Redesign · account, PCs, vault, server, app store – the one app every other app leans on</div></div>
+	<a class="back" href="netcore-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Home -->
+<div><div class="cap"><b>Home</b> · PCs as live cards, requests on top, the apps</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="hello">
+			<div class="ava sh-cookie">L</div>
+			<div class="grow"><div style="font-size:13px" class="muted">Good evening</div><div style="font-size:21px;font-weight:750;letter-spacing:-.5px">Lu</div></div>
+			<div class="ib sm"><i class="i" data-i="magnify"></i></div>
+			<div class="ib sm" style="position:relative"><i class="i" data-i="bell_outline"></i><span class="dot" style="position:absolute;top:7px;right:8px;background:var(--red)"></span></div>
+		</div>
+		<div class="row mt12" style="gap:6px"><span class="pill ok"><i class="i" data-i="home_outline"></i>Home</span><span class="pill"><i class="i" data-i="sync"></i>All in sync</span><span class="pill"><i class="i" data-i="server_network"></i>pi · 41 °C</span></div>
+
+		<div class="card tint mt16" style="padding:14px;display:flex;align-items:center;gap:12px">
+			<div class="sh-cookie" style="width:44px;height:44px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:22px;flex:none"><i class="i" data-i="shield_lock_outline"></i></div>
+			<div class="grow"><div class="b" style="font-size:14.5px">EV's Pixel</div><div class="small muted">wants into the vault</div></div>
+			<div class="btn sm">Review</div>
+		</div>
+
+		<div class="grid2 mt12">
+			<div class="pc on">
+				<div class="row"><div class="glyph"><i class="i" data-i="monitor"></i></div><div class="grow"></div><span class="dot" style="background:var(--green)"></span></div>
+				<div class="nm">cogi</div><div class="small muted">Unlocked · 2 h</div>
+				<div class="acts"><span><i class="i" data-i="content_paste"></i></span><span><i class="i" data-i="file_send_outline"></i></span><span><i class="i" data-i="lock_outline"></i></span></div>
+			</div>
+			<div class="pc">
+				<div class="row"><div class="glyph"><i class="i" data-i="laptop"></i></div><div class="grow"></div><span class="dot" style="background:var(--faint)"></span></div>
+				<div class="nm">iseeu</div><div class="small muted">Asleep · 9 h</div>
+				<div class="acts"><span style="width:auto;padding:0 12px;gap:6px;display:flex;align-items:center;font-size:13px;font-weight:650;background:var(--app-soft);color:var(--app)"><i class="i" data-i="power" style="font-size:17px"></i>Wake</span></div>
+			</div>
+		</div>
+
+		<div class="sect"><h3>Apps</h3><a>Store</a></div>
+		<div class="apps">
+			<div class="ap"><div style="--a:#5b8def"><i class="i" data-i="remote_desktop"></i></div>Remote</div>
+			<div class="ap"><div style="--a:#e0556a"><i class="i" data-i="television_play"></i></div>Streams</div>
+			<div class="ap"><div style="--a:#3e9be0"><i class="i" data-i="calendar_month_outline"></i><span class="bd">2</span></div>Calendar</div>
+			<div class="ap"><div style="--a:#d066b8"><i class="i" data-i="music"></i></div>Music</div>
+			<div class="ap"><div style="--a:#3aa896"><i class="i" data-i="nas"></i></div>NAS</div>
+			<div class="ap"><div style="--a:#d39a2c"><i class="i" data-i="folder_outline"></i></div>Files</div>
+			<div class="ap"><div style="--a:#6f86e8"><i class="i" data-i="email_outline"></i><span class="bd">5</span></div>Messages</div>
+			<div class="ap"><div style="--a:#94a83a"><i class="i" data-i="briefcase_outline"></i></div>Work</div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_variant"></i><span>Home</span></div><div><i class="i" data-i="devices"></i><span>Devices</span></div><div><i class="i" data-i="shield_lock_outline"></i><span>Vault</span></div><div><i class="i" data-i="server_network"></i><span>Server</span></div><div style="position:relative"><i class="i" data-i="apps"></i><span>Apps</span><span class="dot" style="position:absolute;top:10px;right:10px;background:var(--red)"></span></div></div>
+</div></div></div>
+
+<!-- 2 Search -->
+<div><div class="cap"><b>Search</b> · every app, conversions, actions</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="search mt8" style="color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--app-line)"><i class="i appc" data-i="magnify"></i><span class="grow">5 kg in lb</span><i class="i muted" data-i="close_circle"></i></div>
+		<div class="hero mt16" style="padding:18px 20px">
+			<div class="small muted">5 kilograms</div>
+			<div class="big mt4" style="font-size:46px">11.02<small>lb</small></div>
+			<div class="row mt12" style="gap:6px"><span class="chip" style="height:30px;font-size:12.5px;background:var(--surface)">176.4 oz</span><span class="chip" style="height:30px;font-size:12.5px;background:var(--surface)">0.79 st</span><div class="grow"></div><div class="ib sm" style="background:var(--surface)"><i class="i" data-i="content_copy"></i></div></div>
+		</div>
+		<div class="res-h">Actions</div>
+		<div class="list">
+			<div class="li"><div class="mini-ic" style="--a:#5b8def"><i class="i" data-i="content_paste"></i></div><div class="tx"><div class="tt">Send "11.02 lb" to cogi</div><div class="st">Clipboard</div></div></div>
+		</div>
+		<div class="res-h">In your apps</div>
+		<div class="list">
+			<div class="li"><div class="mini-ic" style="--a:#9be36b;color:#16260b"><i class="i" data-i="heart_pulse"></i></div><div class="tx"><div class="tt">Weight · 78.5 kg</div><div class="st">Health · this morning</div></div><i class="i faint" data-i="chevron_right"></i></div>
+			<div class="li"><div class="mini-ic" style="--a:#3e9be0"><i class="i" data-i="calendar_month_outline"></i></div><div class="tx"><div class="tt">Gym with Max</div><div class="st">Calendar · Tue 18:00</div></div><i class="i faint" data-i="chevron_right"></i></div>
+			<div class="li"><div class="mini-ic" style="--a:#d39a2c"><i class="i" data-i="folder_outline"></i></div><div class="tx"><div class="tt">kettlebell-plan.pdf</div><div class="st">Files · cogi › Documents</div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_variant"></i><span>Home</span></div><div><i class="i" data-i="devices"></i></div><div><i class="i" data-i="shield_lock_outline"></i></div><div><i class="i" data-i="server_network"></i></div><div><i class="i" data-i="apps"></i></div></div>
+</div></div></div>
+
+<!-- 3 Devices -->
+<div><div class="cap"><b>Devices</b> · this phone first, then own and shared ones</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Devices</div>
+		<div class="hero glow mt12">
+			<div class="row" style="align-items:flex-start">
+				<div class="grow"><div class="small muted">This phone</div><div style="font-size:20px;font-weight:750;letter-spacing:-.4px;margin-top:2px">Pixel 9</div>
+				<div class="row mt8" style="gap:6px"><span class="pill ok"><i class="i" data-i="link_variant"></i>2 PCs</span><span class="pill">Home</span></div></div>
+				<div class="ring" style="--p:78;--w:8px;width:70px;height:70px;--rc:var(--green);--rbg:color-mix(in oklab,var(--app) 14%,var(--surface))"><div class="b num" style="font-size:16px">78%</div></div>
+			</div>
+			<div class="grid3 mt16" style="gap:8px">
+				<div class="card flat" style="padding:10px;text-align:center;background:var(--surface)"><i class="i" data-i="bell_ring_outline" style="font-size:20px"></i><div class="tiny muted mt4">Notifications</div></div>
+				<div class="card flat" style="padding:10px;text-align:center;background:var(--surface)"><i class="i" data-i="content_paste" style="font-size:20px"></i><div class="tiny muted mt4">Clipboard</div></div>
+				<div class="card flat" style="padding:10px;text-align:center;background:var(--surface)"><i class="i" data-i="fingerprint" style="font-size:20px"></i><div class="tiny muted mt4">Unlock</div></div>
+			</div>
+		</div>
+		<div class="sect"><h3>Mine</h3><span>4</span></div>
+		<div class="list">
+			<div class="li"><div class="ic" style="color:var(--green)"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="tt">cogi</div><div class="st">Unlocked · LAN</div></div><span class="pill">Shared · 1</span></div>
+			<div class="li"><div class="ic"><i class="i" data-i="laptop"></i></div><div class="tx"><div class="tt">iseeu</div><div class="st">Asleep</div></div><i class="i faint" data-i="chevron_right"></i></div>
+			<div class="li"><div class="ic"><i class="i" data-i="watch_variant"></i></div><div class="tx"><div class="tt">Balance 2</div><div class="st">Via phone · 64 %</div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+		<div class="sect"><h3>Shared with you</h3></div>
+		<div class="list">
+			<div class="li"><div class="ic"><i class="i" data-i="television"></i></div><div class="tx"><div class="tt">Living room</div><div class="st">from EV</div></div><span class="pill app">Control</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div class="on"><i class="i" data-i="devices"></i><span>Devices</span></div><div><i class="i" data-i="shield_lock_outline"></i></div><div><i class="i" data-i="server_network"></i></div><div><i class="i" data-i="apps"></i></div></div>
+</div></div></div>
+
+<!-- 4 Share sheet -->
+<div><div class="cap"><b>Share a device</b> · view or control, per person</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll"><div class="large" style="margin-top:14px">Devices</div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="ic" style="width:48px;height:48px;border-radius:16px;background:var(--surface-2);display:grid;place-items:center;font-size:24px;color:var(--green)"><i class="i" data-i="monitor"></i></div><div class="grow"><div style="font-size:20px;font-weight:750;letter-spacing:-.4px">cogi</div><div class="small muted">Share</div></div></div>
+		<div class="small muted mt20" style="margin-bottom:8px">Shared with</div>
+		<div class="row" style="padding:8px 0"><div class="user" style="background:color-mix(in oklab,var(--pink) 25%,transparent);color:var(--pink)">E</div><div class="grow b">EV</div>
+			<div class="seg" style="width:150px;padding:3px"><span style="padding:6px 8px;font-size:12.5px">View</span><span class="on" style="padding:6px 8px;font-size:12.5px">Control</span></div><i class="i faint" data-i="close" style="font-size:20px"></i></div>
+		<div class="small muted mt16" style="margin-bottom:8px">Share with</div>
+		<div class="row" style="padding:8px 0"><div class="user" style="background:color-mix(in oklab,var(--blue) 25%,transparent);color:var(--blue)">M</div><div class="grow b">Max</div><div class="btn sm tonal"><i class="i" data-i="plus"></i>Add</div></div>
+		<div class="row" style="padding:8px 0"><div class="user" style="background:color-mix(in oklab,var(--amber) 25%,transparent);color:var(--amber)">A</div><div class="grow b">Anna</div><div class="btn sm tonal"><i class="i" data-i="plus"></i>Add</div></div>
+		<div class="btn block mt20">Done</div>
+	</div>
+</div></div></div>
+
+<!-- 5 Vault approve -->
+<div><div class="cap"><b>Vault · approve</b> · six words match, fingerprint lets it in</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div></div>
+		<div class="fp sh-cookie"><i class="i" data-i="shield_lock_outline"></i></div>
+		<div style="text-align:center"><div style="font-size:26px;font-weight:750;letter-spacing:-.7px">EV's Pixel</div><div class="muted mt4">wants into the vault</div></div>
+		<div class="card mt20" style="padding:14px">
+			<div class="grid3" style="gap:8px">
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">amber</div>
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">orbit</div>
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">cedar</div>
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">plume</div>
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">lunar</div>
+				<div class="card flat mono" style="padding:11px 0;text-align:center;font-weight:650">gravel</div>
+			</div>
+		</div>
+		<div class="row mt12 small muted" style="justify-content:center;gap:6px"><i class="i" data-i="map_marker_outline" style="font-size:16px"></i>Home · 2 min ago</div>
+	</div>
+	<div style="position:absolute;left:20px;right:20px;bottom:30px;display:flex;gap:10px"><div class="btn quiet" style="flex:1">Deny</div><div class="btn" style="flex:1.4"><i class="i" data-i="fingerprint"></i>Allow</div></div>
+</div></div></div>
+
+<!-- 6 Server -->
+<div><div class="cap"><b>Server</b> · the Pi at a glance, services, sessions</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="row" style="margin-top:14px"><div class="large grow" style="margin:0 2px">pi</div><span class="pill ok">All good</span></div>
+		<div class="lede">Up 23 days · 12 services</div>
+		<div class="grid2">
+			<div class="card span2" style="padding:14px 16px 10px">
+				<div class="row"><div class="lbl grow"><i class="i" data-i="chip"></i>Load</div><span class="small muted num">24 h</span></div>
+				<div class="row" style="align-items:flex-end;gap:12px;margin-top:6px"><div class="big">18<small>%</small></div><div class="small muted" style="margin-bottom:4px">peak 64 % at 03:10 · backup</div></div>
+				<svg viewBox="0 0 300 60" width="100%" height="60" style="margin-top:6px"><defs><linearGradient id="lg1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--app)" stop-opacity=".45"/><stop offset="1" stop-color="var(--app)" stop-opacity="0"/></linearGradient></defs><path d="M0 48 L20 46 L40 47 L60 40 L80 12 L100 20 L120 42 L140 44 L160 40 L180 43 L200 36 L220 41 L240 38 L260 42 L280 34 L300 38 L300 60 L0 60Z" fill="url(#lg1)"/><path d="M0 48 L20 46 L40 47 L60 40 L80 12 L100 20 L120 42 L140 44 L160 40 L180 43 L200 36 L220 41 L240 38 L260 42 L280 34 L300 38" fill="none" stroke="var(--app)" stroke-width="2.2" stroke-linejoin="round"/></svg>
+			</div>
+			<div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="ring" style="--p:41;--w:9px;width:76px;height:76px;--rc:var(--amber)"><div class="b num">41°</div></div><div class="small muted">Temperature</div></div>
+			<div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="ring" style="--p:52;--w:9px;width:76px;height:76px;--rc:var(--blue)"><div class="b num">52%</div></div><div class="small muted">Memory</div></div>
+			<div class="card span2" style="padding:14px 16px"><div class="row"><div class="lbl grow"><i class="i" data-i="harddisk"></i>SSD</div><span class="small b num">612 / 1000 GB</span></div><div class="bar mt8" style="height:10px;border-radius:5px"><i style="width:61%"></i></div></div>
+		</div>
+		<div class="sect"><h3>Services</h3><a>Log</a></div>
+		<div class="card" style="padding:4px 14px">
+			<div class="svc"><span class="dot" style="background:var(--green)"></span><span class="grow">pshell-core</span><span class="small muted">2 d</span></div>
+			<div class="svc"><span class="dot" style="background:var(--green)"></span><span class="grow">Sync</span><span class="small muted">2 d</span></div>
+			<div class="svc"><span class="dot" style="background:var(--amber)"></span><span class="grow">NAS index</span><span class="small muted">Busy</span></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="devices"></i></div><div><i class="i" data-i="shield_lock_outline"></i></div><div class="on"><i class="i" data-i="server_network"></i><span>Server</span></div><div><i class="i" data-i="apps"></i></div></div>
+</div></div></div>
+
+<!-- 7 Apps -->
+<div><div class="cap"><b>Apps</b> · updates first, what's new from the commits</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:14px">Apps</div>
+		<div class="hero glow mt12">
+			<div class="row"><div class="grow"><div class="big">3</div><div class="small muted mt4">updates · 41 MB</div></div><div class="btn"><i class="i" data-i="download"></i>Update all</div></div>
+			<div class="row mt16" style="gap:-6px">
+				<div class="mini-ic" style="--a:#9be36b;color:#16260b;box-shadow:0 0 0 3px var(--surface)"><i class="i" data-i="heart_pulse"></i></div>
+				<div class="mini-ic" style="--a:#c4a7ff;margin-left:-8px;box-shadow:0 0 0 3px var(--surface)"><i class="i" data-i="head_heart_outline"></i></div>
+				<div class="mini-ic" style="--a:#d39a2c;margin-left:-8px;box-shadow:0 0 0 3px var(--surface)"><i class="i" data-i="folder_outline"></i></div>
+				<span class="small muted" style="margin-left:8px">Health, Mind, Files</span>
+			</div>
+		</div>
+		<div class="sect"><h3>Updates</h3></div>
+		<div class="list">
+			<div class="li"><div class="mini-ic" style="--a:#9be36b;color:#16260b"><i class="i" data-i="heart_pulse"></i></div><div class="tx"><div class="tt">Health</div><div class="st">412 · Plan, Food, Progress as tabs</div></div><div class="btn sm tonal">Update</div></div>
+			<div class="li"><div class="mini-ic" style="--a:#c4a7ff"><i class="i" data-i="head_heart_outline"></i></div><div class="tx"><div class="tt">Mind</div><div class="st">412 · Year in pixels</div></div><div class="btn sm tonal">Update</div></div>
+		</div>
+		<div class="sect"><h3>Not installed</h3></div>
+		<div class="list">
+			<div class="li"><div class="mini-ic" style="--a:#a0b4c8"><i class="i" data-i="translate"></i></div><div class="tx"><div class="tt">Words</div><div class="st">Dictionary and translator</div></div><div class="btn sm quiet">Install</div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_variant"></i></div><div><i class="i" data-i="devices"></i></div><div><i class="i" data-i="shield_lock_outline"></i></div><div><i class="i" data-i="server_network"></i></div><div class="on"><i class="i" data-i="apps"></i><span>Apps</span></div></div>
+</div></div></div>
+
+<!-- 8 Widgets -->
+<div><div class="cap"><b>Widgets</b> · PCs, the Pi, clipboard to PC</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f6eee8;--glass:rgba(20,14,12,.55);--line:rgba(255,255,255,.08);--surface-2:rgba(255,255,255,.08);--muted:rgba(246,238,232,.62)">
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><span class="small muted grow">PCs</span><i class="i" data-i="hexagon_multiple_outline" style="font-size:18px;color:var(--app)"></i></div>
+			<div class="row" style="gap:10px">
+				<div class="grow" style="background:rgba(132,212,135,.14);border-radius:18px;padding:10px 12px"><div class="row"><i class="i" data-i="monitor" style="font-size:20px;color:var(--green)"></i><span class="b grow">cogi</span><i class="i" data-i="lock_outline" style="font-size:18px"></i></div><div class="small muted mt4">Unlocked</div></div>
+				<div class="grow" style="background:rgba(255,255,255,.06);border-radius:18px;padding:10px 12px"><div class="row"><i class="i" data-i="laptop" style="font-size:20px"></i><span class="b grow">iseeu</span><i class="i" data-i="power" style="font-size:18px;color:var(--app)"></i></div><div class="small muted mt4">Asleep</div></div>
+			</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="server_network" style="font-size:20px;color:var(--app)"></i><span class="small muted">pi</span></div>
+			<div><div class="big" style="font-size:36px">41°</div><div class="small muted">18 % load · SSD 61 %</div></div>
+			<svg viewBox="0 0 120 26" width="100%" height="26"><path d="M0 20 L15 19 L30 18 L45 8 L60 15 L75 19 L90 16 L105 18 L120 14" fill="none" stroke="var(--app)" stroke-width="2.2"/></svg>
+		</div>
+		<div class="w s22" style="background:var(--app);color:var(--on-app);display:flex;flex-direction:column;justify-content:space-between">
+			<i class="i" data-i="content_paste" style="font-size:26px"></i>
+			<div><div class="b" style="font-size:16px">To cogi</div><div class="small" style="opacity:.7">Send clipboard</div></div>
+		</div>
+		<div class="w s41"><i class="i" data-i="shield_lock_outline" style="font-size:24px;color:var(--app)"></i><div class="grow"><div class="b">EV's Pixel</div><div class="small muted">wants into the vault</div></div><div class="btn sm">Review</div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Every app gets its own accent and icon tile</b> (the gradient squircles on Home); the same colour is the app's <code>--app</code> inside the app, so netcore becomes the visual index of the ecosystem.</li>
+			<li><span class="tag p1">now</span><b>PC cards change colour with their state</b> – green wash when unlocked, flat when asleep, so the state reads before the text.</li>
+			<li><span class="tag p1">now</span>Floating dock with five tabs; the Apps tab carries a red dot while updates wait.</li>
+			<li><span class="tag p2">next</span>Cookie shape for things that need a decision (vault requests, approvals) – one shape that always means "you're asked".</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Search as a real launcher</b>: conversions, "send to PC" actions and results from Calendar, Files, Health, Messages in one list; pull down on Home opens it.</li>
+			<li><span class="tag p1">now</span>Share sheet with a View/Control switch per person instead of two separate steps.</li>
+			<li><span class="tag p2">next</span>Long-press a PC card: Remote, Files, Stream screen, Terminal (jumps straight into those apps).</li>
+			<li><span class="tag p2">next</span>Vault approval shows where and when the request came from next to the six words.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>One notification inbox</b> (bell): pcore events of all apps – reminders, packages, alarms from System, new free games – grouped by app, so feature apps don't each need their own channel.</li>
+			<li><span class="tag p2">next</span>Server page links to the System app for the PCs and to NAS for the storage it shows.</li>
+			<li><span class="tag p2">next</span>Search contract every feature app implements through the bound service (title, subtitle, deep link) – the same index the shell launcher can use.</li>
+			<li><span class="tag p3">later</span>Web UI of pcore takes the same tiles and accents, so phone, portal and shell look like one product.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>PC widget with wake/lock in place, Pi widget with a 24 h load line.</li>
+			<li><span class="tag p2">next</span>"Asks" widget: vault requests and PC questions (forms) answered from the home screen.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

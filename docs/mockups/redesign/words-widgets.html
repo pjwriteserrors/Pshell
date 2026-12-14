@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+.serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.hw { font-size: 30px; font-weight: 600; letter-spacing: -.4px; line-height: 1; }
+.ipa { font-size: 12px; opacity: .6; font-style: italic; }
+.sbar { height: 52px; border-radius: 26px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; background: color-mix(in oklab, currentColor 9%, transparent); font-size: 15px; }
+.sbar .ph { flex: 1; opacity: .55; white-space: nowrap; overflow: hidden; }
+.sbar .k { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--app); color: var(--on-app); flex: none; }
+.dir { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 15px; font-size: 12px; font-weight: 750; letter-spacing: .3px; background: var(--app); color: var(--on-app); flex: none; }
+.dir .i { font-size: 14px; }
+.rc { display: inline-flex; height: 28px; align-items: center; padding: 0 11px; border-radius: 14px; font-size: 12.5px; font-weight: 600; background: color-mix(in oklab, currentColor 9%, transparent); white-space: nowrap; }
+.tr { --app: #9fc9ff; --on-app: #0b1a2e; }
+.paperw { background: #f4efe6; color: #2a241d; }
+</style>
+</head>
+<body style="--app: #a0b4c8; --on-app: #10161c">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="book_alphabet"></i></div>
+	<div><h1>Words · widgets</h1><div class="sub">Dictionary and translate search bars, word of the day – one layout per size</div></div>
+	<a class="back" href="words.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Dictionary -->
+<div class="board">
+	<div class="board-head"><h3>Dictionary</h3><span class="sizes">1×1 · 2×1 · 4×1 · 2×2 · 4×2 · 4×4</span><span class="note">Small sizes are a search bar; from 2×2 on, the word of the day joins it.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><span class="serif" style="font-size:34px;font-weight:600">Aa</span></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 pill card" style="padding:0 8px 0 18px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:14.5px">Look up</span><div class="act" style="border-radius:50%;width:44px;height:44px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 pill ink" style="padding:0 10px 0 20px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:15px">Look up a word</span><i class="i" data-i="history" style="font-size:22px;opacity:.6"></i><div class="act" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 paperw" style="padding:16px">
+				<span class="wl" style="opacity:.55">Word of the day</span>
+				<div class="serif hw mt12">petrichor</div>
+				<div class="ipa serif mt4">/ˈpɛtrɪkɔː/ · noun</div>
+				<div class="ws push serif" style="font-size:13.5px;opacity:.8">the smell of rain on dry earth</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:12px">
+				<div class="sbar"><i class="i" data-i="magnify" style="font-size:20px;opacity:.7"></i><span class="ph">Look up a word</span><div class="k"><i class="i" data-i="microphone"></i></div></div>
+				<div class="row push" style="padding:0 6px 4px;gap:12px;align-items:flex-end">
+					<div class="grow"><div class="wl" style="opacity:.55">Today</div><div class="serif" style="font-size:24px;font-weight:600;margin-top:2px">petrichor</div><div class="ws serif ell">the smell of rain on dry earth</div></div>
+					<i class="i" data-i="volume_high" style="font-size:22px;color:var(--app)"></i>
+				</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×4</span>
+			<div class="wg x44 paperw" style="padding:14px">
+				<div class="sbar" style="background:#fff;box-shadow:0 2px 8px rgba(60,40,20,.08)"><i class="i" data-i="magnify" style="font-size:20px;opacity:.6"></i><span class="ph">Look up a word</span><div class="k" style="background:#2a241d;color:#f4efe6"><i class="i" data-i="microphone"></i></div></div>
+				<div style="padding:18px 8px 0">
+					<div class="wl" style="opacity:.55">Word of the day</div>
+					<div class="row" style="align-items:baseline;gap:10px;margin-top:6px"><div class="serif" style="font-size:40px;font-weight:600;letter-spacing:-.6px">petrichor</div><i class="i" data-i="volume_high" style="font-size:20px;opacity:.6"></i></div>
+					<div class="ipa serif mt4">/ˈpɛtrɪkɔː/ · noun</div>
+					<div class="serif mt8" style="font-size:15px;line-height:1.4">1. the pleasant smell of rain falling on dry earth</div>
+				</div>
+				<div class="push" style="padding:0 6px">
+					<div class="wl" style="opacity:.55;margin-bottom:8px">Recent</div>
+					<div class="row" style="flex-wrap:wrap;gap:6px"><span class="rc">sonder</span><span class="rc">liminal</span><span class="rc">eloquent</span><span class="rc">ephemeral</span></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Translate -->
+<div class="board tr">
+	<div class="board-head"><h3>Translate</h3><span class="sizes">1×1 · 2×1 · 4×1 · 2×2 · 4×2</span><span class="note">Direction chip swaps on tap. Bigger sizes keep the last translation.</span></div>
+	<div class="canvas wall2">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 round solid"><i class="i" data-i="translate" style="font-size:32px"></i></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 pill solid" style="padding:0 8px 0 18px"><i class="i" data-i="translate" style="font-size:22px"></i><span class="grow wt" style="font-size:14.5px">Translate</span><span class="dir" style="background:var(--on-app);color:var(--app)">DE<i class="i" data-i="arrow_right"></i>EN</span></div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 pill card" style="padding:0 10px 0 20px"><i class="i" data-i="translate" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:15px">Translate</span><span class="dir">DE<i class="i" data-i="swap_horizontal"></i>EN</span><div class="act" style="border-radius:50%;width:46px;height:46px"><i class="i" data-i="microphone"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 ink" style="padding:14px">
+				<div class="row"><span class="dir" style="height:26px">DE<i class="i" data-i="arrow_right"></i>EN</span></div>
+				<div class="ws mt12" style="font-size:13px">Feierabend</div>
+				<div class="wt" style="font-size:19px;margin-top:2px">end of the workday</div>
+				<div class="row push" style="gap:8px"><i class="i" data-i="content_copy" style="font-size:20px;opacity:.7"></i><i class="i" data-i="volume_high" style="font-size:20px;opacity:.7"></i><span class="grow"></span><div class="act" style="width:38px;height:38px;border-radius:13px;font-size:20px"><i class="i" data-i="magnify"></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 ink" style="padding:12px">
+				<div class="sbar"><span class="dir">DE<i class="i" data-i="swap_horizontal"></i>EN</span><span class="ph">Translate</span><div class="k"><i class="i" data-i="microphone"></i></div></div>
+				<div class="row push" style="gap:0;padding:0 6px 4px;align-items:stretch">
+					<div class="grow"><div class="ws">Feierabend</div><div class="wt" style="font-size:18px;margin-top:2px">end of the workday</div></div>
+					<div class="row" style="gap:14px;align-items:flex-end"><i class="i" data-i="content_copy" style="font-size:20px;opacity:.7"></i><i class="i" data-i="volume_high" style="font-size:20px;opacity:.7"></i></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<div class="homes">
+	<div><div class="cap"><b>Home screen</b> · mixed sizes</div>
+	<div class="phone"><div class="screen" style="background:linear-gradient(170deg,#23303c,#121519 70%)">
+		<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="homegrid">
+			<div class="wg x41 pill ink" style="padding:0 8px 0 18px"><i class="i" data-i="book_open_variant" style="font-size:22px;color:var(--app)"></i><span class="grow ws" style="font-size:14.5px">Look up a word</span><div class="act" style="border-radius:50%;width:44px;height:44px"><i class="i" data-i="microphone"></i></div></div>
+			<div class="wg x22 paperw" style="padding:14px"><span class="wl" style="opacity:.55">Word of the day</span><div class="serif hw mt8" style="font-size:26px">petrichor</div><div class="ipa serif mt4">noun</div><div class="ws push serif" style="font-size:12.5px;opacity:.8">the smell of rain on dry earth</div></div>
+			<div class="wg x22 ink tr" style="padding:12px"><span class="dir" style="height:24px;align-self:flex-start">DE<i class="i" data-i="arrow_right"></i>EN</span><div class="ws mt8">Feierabend</div><div class="wt" style="font-size:16px">end of the workday</div><div class="row push"><span class="grow"></span><div class="act" style="width:34px;height:34px;border-radius:12px;font-size:18px"><i class="i" data-i="magnify"></i></div></div></div>
+			<div class="appicon"><b><i class="i" data-i="feather"></i></b>Rhymes</div>
+			<div class="appicon"><b><i class="i" data-i="email_outline"></i></b>Messages</div>
+			<div class="wg x11 round solid tr"><i class="i" data-i="translate" style="font-size:28px"></i></div>
+			<div class="wg x11 cookie sh-cookie" style="background:var(--app);color:var(--on-app);display:grid;place-items:center"><span class="serif" style="font-size:30px;font-weight:600">Aa</span></div>
+		</div>
+	</div></div></div>
+</div>
+
+<section class="ideas">
+	<h2>Widget notes</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="resize"></i>Sizes</h4><ul>
+			<li><span class="tag p1">now</span>Both widgets today are one search bar at every size; the bar stays for 2×1/4×1, 2×2 and up add content.</li>
+			<li><span class="tag p2">next</span>Word of the day (picked on pcore, same on PC and phone) for the dictionary's 2×2, 4×2 and 4×4.</li>
+			<li><span class="tag p2">next</span>Translate keeps its last result for 2×2/4×2; copy and speak as widget actions.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Look</h4><ul>
+			<li><span class="tag p1">now</span>Dictionary on a paper surface with a serif headword – like the entry page in the app.</li>
+			<li><span class="tag p1">now</span>Direction chip (DE → EN) as its own tap target that swaps without opening the app.</li>
+			<li><span class="tag p2">next</span>Mic button opens the app straight into voice input.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streams – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.pos { position: relative; overflow: hidden; background: linear-gradient(150deg, var(--c1), var(--c2)); }
+.pos::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 75% 25%, rgba(255,255,255,.25), transparent 45%), linear-gradient(180deg, transparent 45%, rgba(0,0,0,.55)); }
+.p1 { --c1: #2f6fd0; --c2: #0b1530; } .p2 { --c1: #d0503b; --c2: #2b0a06; } .p3 { --c1: #3aa77d; --c2: #06231a; }
+.p4 { --c1: #9b5ad6; --c2: #1d0b33; } .p5 { --c1: #d7a23a; --c2: #2e1d04; } .p6 { --c1: #3cb2c6; --c2: #04242b; }
+.live { width: 72px; flex: none; text-align: center; }
+.live .av { width: 66px; height: 66px; margin: 0 auto; padding: 3px; background: var(--app); }
+.live .av > div { width: 100%; height: 100%; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.live .n { font-size: 12px; font-weight: 600; margin-top: 6px; }
+.live .v { font-size: 11px; color: var(--muted); }
+.lvtag { position: absolute; left: 10px; top: 10px; z-index: 2; height: 22px; padding: 0 8px; border-radius: 7px; background: var(--app); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .6px; display: inline-flex; align-items: center; gap: 4px; }
+.days { display: flex; gap: 6px; margin: 6px 0 4px; }
+.days > div { flex: 1; height: 62px; border-radius: 20px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.days .d { font-size: 11px; color: var(--muted); font-weight: 600; }
+.days .n { font-size: 18px; font-weight: 750; }
+.days .on { background: var(--app); color: #fff; }
+.days .on .d { color: rgba(255,255,255,.75); }
+.days i.dots { display: flex; gap: 2px; height: 4px; }
+.days i.dots b { width: 4px; height: 4px; border-radius: 2px; background: var(--app); }
+.days .on i.dots b { background: #fff; }
+.slot { display: flex; gap: 12px; }
+.slot .tm { width: 44px; flex: none; text-align: right; font-size: 13px; font-weight: 650; padding-top: 14px; font-variant-numeric: tabular-nums; }
+.slot .tm small { display: block; font-size: 10.5px; color: var(--faint); font-weight: 500; }
+.slot .ev { flex: 1; border-radius: 22px; padding: 12px; background: var(--surface); display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.slot .ev .pos { width: 58px; height: 58px; border-radius: 16px; flex: none; }
+.slot .ev.missed { box-shadow: inset 3px 0 0 var(--amber); }
+.now-line { display: flex; align-items: center; gap: 8px; margin: 0 0 8px 50px; color: var(--app); font-size: 11.5px; font-weight: 700; }
+.now-line::after { content: ""; flex: 1; height: 2px; background: var(--app); border-radius: 1px; }
+.video { height: 210px; position: relative; background: linear-gradient(150deg, #1f4a8f, #08101f); }
+.video::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 65% 35%, rgba(255,255,255,.18), transparent 50%); }
+.scrub { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); }
+.scrub i { position: absolute; top: 0; height: 6px; border-radius: 3px; }
+.ep { display: flex; gap: 12px; align-items: center; padding: 8px 0; }
+.ep .pos { width: 112px; height: 64px; border-radius: 14px; flex: none; }
+.ep .pr { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--app); z-index: 2; }
+.decide { border-radius: 30px; overflow: hidden; background: var(--surface-2); }
+.decide .pos { height: 190px; }
+.tabsline { display: flex; gap: 20px; font-size: 14px; font-weight: 650; color: var(--muted); border-bottom: 1px solid var(--line); margin: 14px 0 12px; }
+.tabsline span { padding-bottom: 10px; }
+.tabsline .on { color: var(--fg); box-shadow: inset 0 -3px 0 var(--app); }
+.paused { position: absolute; inset: 0; background: linear-gradient(150deg, #1f4a8f, #08101f); }
+.paused::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 60% 30%, rgba(255,255,255,.16), transparent 50%); }
+.paused::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 35%, rgba(0,0,0,.82) 100%); backdrop-filter: blur(3px); }
+.pm { position: absolute; inset: 0; z-index: 3; color: #f6f2ee; display: flex; flex-direction: column; }
+.pm .mut { color: rgba(246,242,238,.62); }
+.pm .gl { background: rgba(255,255,255,.12); color: #fff; }
+.seekbig { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.18); }
+.seekbig i { position: absolute; top: 0; height: 10px; }
+.seekbig .k { position: absolute; top: -7px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.4); transform: translateX(-50%); }
+.thumb { position: absolute; bottom: 26px; transform: translateX(-50%); text-align: center; }
+.thumb > div { width: 132px; height: 74px; border-radius: 14px; background: linear-gradient(150deg, #3d6cb3, #0c1730); box-shadow: 0 0 0 2px #fff, 0 10px 24px rgba(0,0,0,.5); }
+.thumb span { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #fff; color: #111; }
+.ticks { display: flex; gap: 10px; margin-top: 10px; font-size: 11.5px; }
+.ticks span { display: inline-flex; align-items: center; gap: 5px; }
+.ticks b { width: 10px; height: 4px; border-radius: 2px; display: inline-block; }
+.bigplay { width: 84px; height: 84px; background: #fff; color: #111; display: grid; place-items: center; font-size: 44px; }
+.pmrow { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.pmrow .i { font-size: 30px; }
+.pchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.pchips span { height: 34px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.12); }
+.pchips .i { font-size: 16px; }
+.stopb { height: 46px; padding: 0 18px; border-radius: 16px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.14); color: #fff; }
+.stopb .i { font-size: 20px; }
+</style>
+</head>
+<body style="--app: var(--red); --on-app: #fff">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="play_box_multiple"></i></div>
+	<div><h1>Streams</h1><div class="sub">Redesign · YouTube and Twitch like on the desktop, own player, progress via pcore</div></div>
+	<a class="back" href="streams-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Tonight -->
+<div><div class="cap"><b>Tonight</b> · who is live, the next episode, tonight's list</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="bell_outline"></i></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="large">Tonight</div>
+		<div class="row mt12" style="gap:12px;margin:12px -18px 0;padding:0 18px;overflow:hidden">
+			<div class="live"><div class="av sh-cookie"><div class="sh-cookie" style="--c1:#9b5ad6;--c2:#2a0f45"></div></div><div class="n ell">Papaplatte</div><div class="v">12.4k</div></div>
+			<div class="live"><div class="av sh-cookie"><div class="sh-cookie" style="--c1:#3aa77d;--c2:#06231a"></div></div><div class="n ell">Hand of Blood</div><div class="v">8.1k</div></div>
+			<div class="live"><div class="av sh-cookie"><div class="sh-cookie" style="--c1:#d7a23a;--c2:#2e1d04"></div></div><div class="n ell">Gronkh</div><div class="v">5.9k</div></div>
+			<div class="live"><div class="av sh-cookie" style="background:var(--surface-3)"><div class="sh-cookie" style="--c1:#555;--c2:#222"></div></div><div class="n ell faint">Rewinside</div><div class="v">~21:00</div></div>
+		</div>
+		<div class="sect"><h3>Up next</h3></div>
+		<div class="card" style="padding:0">
+			<div class="pos p1" style="height:176px">
+				<div style="position:absolute;left:16px;right:16px;bottom:14px;z-index:2;color:#fff">
+					<div class="tiny" style="opacity:.75;font-weight:700;letter-spacing:.5px">SEASON 3 · EPISODE 7</div>
+					<div style="font-size:21px;font-weight:750;letter-spacing:-.4px">Kurzgesagt · The Last Star</div>
+				</div>
+			</div>
+			<div class="row" style="padding:12px 14px 14px">
+				<div class="grow"><div class="bar" style="height:5px"><i style="width:34%"></i></div><div class="small muted mt4">14 of 22 min left · recap first</div></div>
+				<div class="ib app"><i class="i" data-i="play"></i></div>
+			</div>
+		</div>
+		<div class="sect"><h3>Tonight's list</h3><span>4</span></div>
+		<div class="list">
+			<div class="li"><div class="pos p3" style="width:56px;height:42px;border-radius:12px"></div><div class="tx"><div class="tt">Lemmino · The Bermuda Triangle</div><div class="st">41 min · new</div></div></div>
+			<div class="li"><div class="pos p5" style="width:56px;height:42px;border-radius:12px"></div><div class="tx"><div class="tt">Veritasium · Entropy</div><div class="st">27 min</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="weather_night"></i><span>Tonight</span></div><div><i class="i" data-i="calendar_week"></i></div><div><i class="i" data-i="compass_outline"></i></div><div><i class="i" data-i="television_classic"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div></div>
+</div></div></div>
+
+<!-- 2 Plan -->
+<div><div class="cap"><b>Plan</b> · the week as a timeline, missed and announced</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="filter_variant"></i></div></div>
+		<div class="large">This week</div>
+		<div class="days">
+			<div><span class="d">MON</span><span class="n">8</span><i class="dots"><b></b></i></div>
+			<div><span class="d">TUE</span><span class="n">9</span><i class="dots"><b></b><b></b></i></div>
+			<div class="on"><span class="d">WED</span><span class="n">10</span><i class="dots"><b></b><b></b><b></b></i></div>
+			<div><span class="d">THU</span><span class="n">11</span><i class="dots"><b></b></i></div>
+			<div><span class="d">FRI</span><span class="n">12</span><i class="dots"></i></div>
+			<div><span class="d">SAT</span><span class="n">13</span><i class="dots"><b></b><b></b></i></div>
+		</div>
+		<div class="mt16">
+			<div class="slot"><div class="tm">17:00</div><div class="ev missed"><div class="pos p5"></div><div class="grow"><div class="b ell">Gronkh · Elden Ring #42</div><div class="row mt4"><span class="pill warn">Missed</span><span class="small muted">VOD 3 h</span></div></div></div></div>
+			<div class="slot"><div class="tm">19:30</div><div class="ev"><div class="pos p1"></div><div class="grow"><div class="b ell">Kurzgesagt</div><div class="row mt4"><span class="pill ok"><i class="i" data-i="check"></i>Out</span><span class="small muted">The Last Star</span></div></div></div></div>
+			<div class="now-line">20:14</div>
+			<div class="slot"><div class="tm">21:00<small>usually</small></div><div class="ev" style="background:var(--app-soft)"><div class="pos p4"></div><div class="grow"><div class="b ell">Rewinside · live</div><div class="small muted mt4">Usually around now</div></div><i class="i appc" data-i="bell_ring" style="font-size:22px"></i></div></div>
+			<div class="slot"><div class="tm">22:00</div><div class="ev"><div class="pos p6"></div><div class="grow"><div class="b ell">Doku · Arte</div><div class="row mt4"><span class="pill app">Announced</span></div></div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="weather_night"></i></div><div class="on"><i class="i" data-i="calendar_week"></i><span>Plan</span></div><div><i class="i" data-i="compass_outline"></i></div><div><i class="i" data-i="television_classic"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div></div>
+</div></div></div>
+
+<!-- 3 Series -->
+<div><div class="cap"><b>Series</b> · poster header, episodes with progress, story</div>
+<div class="phone"><div class="screen">
+	<div class="pos p2" style="position:absolute;left:0;right:0;top:0;height:330px"></div>
+	<div style="position:absolute;left:0;right:0;top:220px;height:120px;background:linear-gradient(180deg,transparent,var(--bg))"></div>
+	<div class="status" style="color:#fff"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar" style="color:#fff"><div class="ib sm" style="background:rgba(0,0,0,.3);color:#fff"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm" style="background:rgba(0,0,0,.3);color:#fff"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div style="margin-top:142px;position:relative">
+			<div class="kicker" style="color:#ffb3a8">Series · 3 seasons</div>
+			<div class="large" style="font-size:30px">Survival Island</div>
+			<div class="row mt12"><div class="btn"><i class="i" data-i="play"></i>Episode 8</div><div class="ib"><i class="i" data-i="bell_ring_outline"></i></div><div class="ib"><i class="i" data-i="download_outline"></i></div></div>
+		</div>
+		<div class="tabsline"><span class="on">Episodes</span><span>Story</span><span>Who's who</span><span>Rules</span></div>
+		<div class="ep"><div class="pos p2" style="position:relative"><div class="pr" style="width:100%"></div></div><div class="grow"><div class="b ell">6 · The Raft</div><div class="small muted">Watched</div></div></div>
+		<div class="ep"><div class="pos p2" style="position:relative;--c1:#c06a3b"><div class="pr" style="width:55%"></div></div><div class="grow"><div class="b ell">7 · Storm Night</div><div class="small muted">18 min left</div></div></div>
+		<div class="ep"><div class="pos p2" style="position:relative;--c1:#a0423b"></div><div class="grow"><div class="b ell">8 · Rescue</div><div class="small appc b">New · 34 min</div></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="weather_night"></i></div><div><i class="i" data-i="calendar_week"></i></div><div><i class="i" data-i="compass_outline"></i></div><div class="on"><i class="i" data-i="television_classic"></i><span>Series</span></div><div><i class="i" data-i="account_multiple_outline"></i></div></div>
+</div></div></div>
+
+<!-- 4 Player -->
+<div><div class="cap"><b>Player</b> · marked intro, sponsor and silence, ask the PC</div>
+<div class="phone"><div class="screen" style="background:#08090b;color:#f3f1ee">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="video">
+		<div style="position:absolute;right:14px;bottom:14px;z-index:2" class="btn sm" ><i class="i" data-i="skip_forward"></i>Skip intro</div>
+		<div style="position:absolute;left:14px;top:12px;z-index:2" class="row"><i class="i" data-i="chevron_down" style="font-size:24px"></i></div>
+	</div>
+	<div class="scroll" style="padding-top:16px">
+		<div class="scrub"><i style="left:0;width:6%;background:#6b7c99"></i><i style="left:6%;width:28%;background:var(--app)"></i><i style="left:58%;width:7%;background:var(--green)"></i><i style="left:91%;width:9%;background:#6b7c99"></i></div>
+		<div class="row small" style="justify-content:space-between;margin-top:6px;color:#9a948e"><span class="num">7:42</span><span class="row" style="gap:12px"><span><span class="dot" style="background:#6b7c99"></span> intro</span><span><span class="dot" style="background:var(--green)"></span> sponsor</span></span><span class="num">22:10</span></div>
+		<div style="font-size:19px;font-weight:750;letter-spacing:-.3px;margin-top:14px">Storm Night</div>
+		<div class="small" style="color:#9a948e">Survival Island · S3 E7</div>
+		<div class="grid3 mt16" style="--surface:#16181c;--hi:rgba(255,255,255,.04)">
+			<div class="card" style="padding:12px;text-align:center"><i class="i" data-i="account_question_outline" style="font-size:24px;color:var(--app)"></i><div class="small b mt4">Who's that</div></div>
+			<div class="card" style="padding:12px;text-align:center"><i class="i" data-i="chat_question_outline" style="font-size:24px;color:var(--app)"></i><div class="small b mt4">Ask</div></div>
+			<div class="card" style="padding:12px;text-align:center"><i class="i" data-i="content_cut" style="font-size:24px;color:var(--app)"></i><div class="small b mt4">Clip</div></div>
+		</div>
+		<div class="card mt12" style="--surface:#16181c">
+			<div class="lbl" style="color:#9a948e"><i class="i" data-i="account_voice"></i>Who's that</div>
+			<div class="row mt8"><div class="sh-cookie" style="width:44px;height:44px;background:linear-gradient(135deg,#c06a3b,#3b1606)"></div><div class="grow"><div class="b">Marek</div><div class="small" style="color:#9a948e">Captain · first seen in S1 E2</div></div></div>
+		</div>
+		<div class="row mt16" style="justify-content:space-between;color:#9a948e"><span class="row small"><i class="i" data-i="monitor" style="font-size:18px"></i>On PC</span><span class="row small"><i class="i" data-i="subtitles_outline" style="font-size:18px"></i>DE</span><span class="row small"><i class="i" data-i="speedometer" style="font-size:18px"></i>1.0×</span><span class="row small"><i class="i" data-i="picture_in_picture_bottom_right" style="font-size:18px"></i>PiP</span></div>
+	</div>
+</div></div></div>
+
+<!-- 4b Paused -->
+<div><div class="cap"><b>Paused</b> · a real pause menu: seek with preview, stop, next episode</div>
+<div class="phone"><div class="screen" style="background:#000">
+	<div class="paused"></div>
+	<div class="pm">
+		<div class="status" style="color:#fff"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+		<div class="row" style="padding:6px 16px 0"><div class="ib sm gl"><i class="i" data-i="chevron_down"></i></div><div class="grow"></div><div class="ib sm gl"><i class="i" data-i="cast"></i></div><div class="ib sm gl"><i class="i" data-i="picture_in_picture_bottom_right"></i></div></div>
+		<div style="padding:26px 22px 0">
+			<span class="pill" style="background:rgba(255,255,255,.14);color:#fff"><i class="i" data-i="pause"></i>Paused</span>
+			<div style="font-size:30px;font-weight:780;letter-spacing:-.9px;line-height:1.05;margin-top:12px">Storm Night</div>
+			<div class="mut" style="font-size:14px;margin-top:4px">Survival Island · S3 E7 · 22:10</div>
+		</div>
+		<div class="pmrow" style="margin-top:46px">
+			<i class="i" data-i="skip_previous"></i><i class="i" data-i="rewind_10"></i>
+			<div class="bigplay sh-squircle"><i class="i" data-i="play"></i></div>
+			<i class="i" data-i="fast_forward_10"></i><i class="i" data-i="skip_next"></i>
+		</div>
+		<div style="padding:0 22px;margin-top:auto;margin-bottom:26px">
+			<div style="margin-top:96px"><div class="seekbig"><i style="left:0;width:6%;background:#8a9bb8;border-radius:5px 0 0 5px"></i><i style="left:6%;width:29%;background:var(--app)"></i><i style="left:58%;width:7%;background:var(--green)"></i><i style="left:91%;width:9%;background:#8a9bb8;border-radius:0 5px 5px 0"></i><i style="left:44%;width:.8%;background:var(--amber)"></i><i style="left:72%;width:.8%;background:var(--amber)"></i><div class="thumb" style="left:35%"><div></div><span class="num">7:42</span></div><div class="k" style="left:35%"></div></div></div>
+			<div class="row small mut" style="justify-content:space-between;margin-top:8px"><span class="num">7:42</span><span class="num">−14:28</span></div>
+			<div class="ticks mut"><span><b style="background:#8a9bb8"></b>Intro · Recap</span><span><b style="background:var(--green)"></b>Sponsor</span><span><b style="background:var(--amber)"></b>Highlight</span></div>
+			<div class="pchips mt16"><span><i class="i" data-i="translate"></i>EN</span><span><i class="i" data-i="subtitles_outline"></i>DE</span><span><i class="i" data-i="speedometer"></i>1.0×</span><span><i class="i" data-i="high_definition"></i>1080p</span><span><i class="i" data-i="timer_outline"></i>Sleep</span></div>
+			<div class="row mt16" style="gap:8px">
+				<div class="stopb"><i class="i" data-i="stop"></i>Stop</div>
+				<div class="stopb" style="flex:1"><i class="i" data-i="monitor"></i>Play on cogi</div>
+			</div>
+			<div class="row mt12" style="gap:10px;padding:10px;border-radius:18px;background:rgba(255,255,255,.08)">
+				<div class="pos p1" style="width:74px;height:42px;border-radius:10px"></div>
+				<div class="grow"><div class="small mut">Next</div><div class="b ell" style="font-size:13.5px">S3 E8 · The Lighthouse</div></div>
+				<i class="i" data-i="play_circle_outline" style="font-size:28px"></i>
+			</div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 4c Paused landscape -->
+<div style="flex-basis:100%"><div class="cap"><b>Paused · landscape</b> · same menu around the frame</div>
+<div class="phone" style="width:806px;height:372px"><div class="screen" style="background:#000">
+	<div class="paused"></div>
+	<div class="pm" style="padding:22px 34px 22px">
+		<div class="row">
+			<div class="ib sm gl"><i class="i" data-i="chevron_down"></i></div>
+			<div style="margin-left:6px"><div style="font-size:22px;font-weight:780;letter-spacing:-.6px">Storm Night</div><div class="mut small">Survival Island · S3 E7</div></div>
+			<div class="grow"></div>
+			<div class="pchips"><span><i class="i" data-i="translate"></i>EN</span><span><i class="i" data-i="subtitles_outline"></i>DE</span><span><i class="i" data-i="speedometer"></i>1.0×</span><span><i class="i" data-i="high_definition"></i>1080p</span><span><i class="i" data-i="timer_outline"></i>Sleep</span></div>
+			<div class="ib sm gl" style="margin-left:6px"><i class="i" data-i="cast"></i></div>
+		</div>
+		<div class="pmrow" style="margin-top:34px;gap:40px">
+			<i class="i" data-i="skip_previous"></i><i class="i" data-i="rewind_10"></i>
+			<div class="bigplay sh-squircle" style="width:76px;height:76px;font-size:40px"><i class="i" data-i="play"></i></div>
+			<i class="i" data-i="fast_forward_10"></i><i class="i" data-i="skip_next"></i>
+		</div>
+		<div style="margin-top:auto">
+			<div class="row" style="gap:14px"><span class="num small">7:42</span><div class="grow"><div class="seekbig"><i style="left:0;width:6%;background:#8a9bb8;border-radius:5px 0 0 5px"></i><i style="left:6%;width:29%;background:var(--app)"></i><i style="left:58%;width:7%;background:var(--green)"></i><i style="left:91%;width:9%;background:#8a9bb8;border-radius:0 5px 5px 0"></i><i style="left:44%;width:.8%;background:var(--amber)"></i><i style="left:72%;width:.8%;background:var(--amber)"></i><div class="thumb" style="left:35%"><div></div><span class="num">7:42</span></div><div class="k" style="left:35%"></div></div></div><span class="num small">−14:28</span></div>
+			<div class="row" style="margin-top:12px;gap:8px">
+				<div class="stopb"><i class="i" data-i="stop"></i>Stop</div>
+				<div class="stopb"><i class="i" data-i="monitor"></i>Play on cogi</div>
+				<div class="grow"></div>
+				<div class="row" style="gap:10px;padding:6px 12px 6px 6px;border-radius:16px;background:rgba(255,255,255,.08)"><div class="pos p1" style="width:60px;height:34px;border-radius:9px"></div><div><div class="tiny mut">Next</div><div class="b small">S3 E8 · The Lighthouse</div></div><i class="i" data-i="play_circle_outline" style="font-size:24px"></i></div>
+			</div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 5 Workshop decide -->
+<div><div class="cap"><b>Series workshop</b> · decide "maybe" hits, one card at a time</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="t grow">Survival Island</div><span class="pill app">3 maybe</span></div>
+		<div class="decide mt8" style="transform:rotate(-1.5deg)">
+			<div class="pos p2" style="--c1:#d07a3b"><div class="lvtag" style="background:rgba(0,0,0,.45)"><i class="i" data-i="youtube" style="font-size:14px"></i>VIDEO</div></div>
+			<div style="padding:16px">
+				<div style="font-size:18px;font-weight:750;letter-spacing:-.3px">Survival Island – Behind the scenes</div>
+				<div class="small muted mt4">Same channel · 12 min · "Island" in the title</div>
+				<div class="row mt12"><span class="pill">Rule: title has "Island"</span></div>
+			</div>
+		</div>
+		<div class="row mt20" style="justify-content:center;gap:18px">
+			<div style="text-align:center"><div class="ib" style="width:66px;height:66px;font-size:30px"><i class="i" data-i="close"></i></div><div class="small muted mt8">Not in it</div></div>
+			<div style="text-align:center"><div class="ib" style="width:52px;height:52px;font-size:24px;margin-top:7px"><i class="i" data-i="clock_outline"></i></div><div class="small muted mt8" style="margin-top:15px">Not now</div></div>
+			<div style="text-align:center"><div class="ib app sh-cookie" style="width:66px;height:66px;font-size:30px"><i class="i" data-i="check"></i></div><div class="small muted mt8">Belongs</div></div>
+		</div>
+		<div class="sect"><h3>Rules</h3><a>Edit</a></div>
+		<div class="list">
+			<div class="li plain"><div class="ic app"><i class="i" data-i="text_search"></i></div><div class="tx"><div class="tt">Title contains "Island"</div><div class="st">Survival Island Channel</div></div><div class="toggle on"></div></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 6 Explore -->
+<div><div class="cap"><b>Explore</b> · suggestions, parts and channels together</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Explore</div>
+		<div class="chips mt8"><div class="chip on">For you</div><div class="chip">Parts</div><div class="chip">Channels</div><div class="chip">Twitch</div></div>
+		<div class="grid2 mt12">
+			<div class="card span2" style="padding:0"><div class="pos p4" style="height:150px"><div style="position:absolute;left:14px;bottom:12px;z-index:2;color:#fff"><div class="tiny" style="opacity:.75;font-weight:700">BECAUSE YOU WATCH LEMMINO</div><div style="font-size:18px;font-weight:750">Wendigoon · Iceberg</div></div></div>
+				<div class="row" style="padding:10px 12px"><div class="btn sm tonal"><i class="i" data-i="plus"></i>Follow</div><div class="btn sm quiet">Not for me</div></div></div>
+			<div class="card" style="padding:0"><div class="pos p3" style="height:96px"></div><div style="padding:10px 12px"><div class="small b ell">Part 2 is out</div><div class="tiny muted">Bushcraft trip</div></div></div>
+			<div class="card" style="padding:0"><div class="pos p6" style="height:96px"></div><div style="padding:10px 12px"><div class="small b ell">3 channels, 1 show</div><div class="tiny muted">Merge as one</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="weather_night"></i></div><div><i class="i" data-i="calendar_week"></i></div><div class="on"><i class="i" data-i="compass_outline"></i><span>Explore</span></div><div><i class="i" data-i="television_classic"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div></div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · live now, next episode, the week</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f6eee8;--glass:rgba(20,12,12,.55);--line:rgba(255,255,255,.08);--muted:rgba(255,240,235,.6)">
+		<div class="w s42" style="padding:0"><div class="pos p1" style="position:absolute;inset:0"></div>
+			<div style="position:absolute;left:14px;right:14px;bottom:12px;z-index:2;display:flex;align-items:flex-end;gap:10px"><div class="grow"><div class="tiny" style="opacity:.75;font-weight:700">NEXT EPISODE</div><div style="font-size:17px;font-weight:750">The Last Star</div><div class="bar mt8" style="height:4px;background:rgba(255,255,255,.2)"><i style="width:34%;background:#fff"></i></div></div><div class="ib app"><i class="i" data-i="play"></i></div></div></div>
+		<div class="w s22"><div class="row small" style="font-weight:700"><span class="dot" style="background:var(--app)"></span>Live</div>
+			<div class="mt8" style="display:grid;gap:8px">
+				<div class="row"><div class="sh-cookie" style="width:28px;height:28px;background:linear-gradient(135deg,#9b5ad6,#2a0f45)"></div><span class="small b ell grow">Papaplatte</span></div>
+				<div class="row"><div class="sh-cookie" style="width:28px;height:28px;background:linear-gradient(135deg,#3aa77d,#06231a)"></div><span class="small b ell grow">Hand of Blood</span></div>
+				<div class="row"><div class="sh-cookie" style="width:28px;height:28px;background:linear-gradient(135deg,#d7a23a,#2e1d04)"></div><span class="small b ell grow">Gronkh</span></div>
+			</div></div>
+		<div class="w s22"><div class="small" style="font-weight:700">Wed 10</div>
+			<div class="mt8" style="display:grid;gap:6px">
+				<div class="small"><span class="num muted">19:30</span> Kurzgesagt</div>
+				<div class="small" style="color:var(--app)"><span class="num">21:00</span> Rewinside</div>
+				<div class="small"><span class="num muted">22:00</span> Arte</div>
+			</div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Thumbnails carry the app</b> – every list row and card shows the video's thumbnail; series pages take the poster colour for the header.</li>
+			<li><span class="tag p1">now</span><b>Plan as a real timeline</b> with a "now" line, missed ones marked amber, "usually around now" as a soft slot instead of plain list rows.</li>
+			<li><span class="tag p1">now</span>Scrubber shows the PC's marks (intro, recap, sponsor, silence) as coloured segments so skipping is visible before it happens.</li>
+			<li><span class="tag p2">next</span>Live avatars as expressive shapes with a red ring – the same pattern in the widget.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Workshop as cards</b>: decide "maybe" hits one at a time (swipe right belongs, left not in it) instead of a long list.</li>
+			<li><span class="tag p1">now</span>Who's that / Ask / Clip as big buttons under the player, answers as cards; disabled with a small PC-offline pill when the PC is off.</li>
+			<li><span class="tag p1">now</span><b>Real pause menu</b>: pausing dims the frame and shows title and episode big, a thick seeker with thumbnail preview while dragging, intro/sponsor/highlight segments, ±10 s, previous/next episode, <b>Stop</b> (ends playback, saves the position, back to the series) and "Play on cogi" at the same second.</li>
+			<li><span class="tag p1">now</span>Audio, subtitles, speed, quality and a sleep timer (end of episode, 15/30/60 min) as chips in the pause menu; the same menu in landscape around the frame.</li>
+			<li><span class="tag p2">next</span>Seek preview thumbnails from the storyboard YouTube already provides, or keyframes the PC extracts.</li>
+			<li><span class="tag p2">next</span>Per-series audio, subtitle and quality remembered (open in the doc), set from the player's bottom row.</li>
+			<li><span class="tag p2">next</span>Offline: episodes loaded at night on the PC pulled to the phone, shown with a download badge on the poster.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Calendar</b>: announced streams and new-episode times as a calendar overlay ("Tonight 21:00 Rewinside").</li>
+			<li><span class="tag p2">next</span><b>Smart home</b>: "movie mode" – the light scene dims when a stream starts in the player or on the PC.</li>
+			<li><span class="tag p2">next</span><b>Remote</b>: while the PC plays, Remote shows this same pause menu; the "On PC" button hands over to Remote's media controls with the same position.</li>
+			<li><span class="tag p3">later</span>Together over VPN with a shared "now line" in Plan.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Next episode as a poster widget with progress and a play button.</li>
+			<li><span class="tag p1">now</span>Live widget with shaped avatars, tap opens the stream directly.</li>
+			<li><span class="tag p2">next</span>Today's plan widget that highlights the next slot.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expenses – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 3px; }
+.stack i { display: block; height: 100%; border-radius: 4px; }
+.gtile { border-radius: 24px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); display: flex; flex-direction: column; gap: 10px; min-height: 126px; }
+.gtile .g { width: 40px; height: 40px; display: grid; place-items: center; font-size: 21px; }
+.gtile .amt { font-size: 21px; font-weight: 750; letter-spacing: -.5px; font-variant-numeric: tabular-nums; margin-top: auto; }
+.logo { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 17px; flex: none; }
+.day { width: 46px; flex: none; text-align: center; }
+.day .d { font-size: 22px; font-weight: 750; letter-spacing: -.5px; line-height: 1; }
+.day .m { font-size: 11px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: .4px; }
+.tl { display: flex; gap: 12px; align-items: stretch; }
+.tl + .tl { margin-top: 10px; }
+.tl .card { flex: 1; padding: 12px 14px; }
+.amt-r { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mail { background: var(--surface-2); border-radius: 18px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.mail mark { background: var(--app-soft); color: var(--app); border-radius: 5px; padding: 0 3px; font-weight: 650; }
+.avs { display: flex; }
+.avs > div { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surface); margin-left: -8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #10261f; }
+.avs > div:first-child { margin-left: 0; }
+</style>
+</head>
+<body style="--app: #46c9a6; --on-app: #06271e">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="wallet_outline"></i></div>
+	<div><h1>Expenses</h1><div class="sub">Redesign · groups, shares, price history, due dates, notice periods</div></div>
+	<a class="back" href="expenses-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Overview -->
+<div><div class="cap"><b>Overview</b> · your part this month, groups as tiles</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="cash_plus"></i></div></div>
+		<div class="kicker">December</div>
+		<div class="large">Expenses</div>
+		<div class="hero glow mt12">
+			<div class="small muted">Your part a month</div>
+			<div class="big mt8">€ 1,284<small>.60</small></div>
+			<div class="row mt8"><span class="pill ok"><i class="i" data-i="arrow_down"></i>€ 12 vs Nov</span><span class="small muted">38% of income</span></div>
+			<div class="stack mt16"><i style="flex:52;background:var(--app)"></i><i style="flex:18;background:var(--blue)"></i><i style="flex:14;background:var(--amber)"></i><i style="flex:10;background:var(--pink)"></i><i style="flex:6;background:var(--surface-3)"></i></div>
+		</div>
+		<div class="sect"><h3>Groups</h3><a>New</a></div>
+		<div class="grid2">
+			<div class="gtile"><div class="row"><div class="g sh-squircle" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="home_outline"></i></div><div class="avs" style="margin-left:auto"><div style="background:#46c9a6">P</div><div style="background:#ffc671">E</div></div></div><div><div class="b">Flat</div><div class="small muted">7 entries</div></div><div class="amt">€ 668</div></div>
+			<div class="gtile"><div class="g sh-squircle" style="background:color-mix(in oklab,var(--blue) 16%,transparent);color:var(--blue)"><i class="i" data-i="play_box_multiple_outline"></i></div><div><div class="b">Subscriptions</div><div class="small muted">9 entries</div></div><div class="amt">€ 231</div></div>
+			<div class="gtile"><div class="g sh-squircle" style="background:color-mix(in oklab,var(--amber) 16%,transparent);color:var(--amber)"><i class="i" data-i="car_outline"></i></div><div><div class="b">Car</div><div class="small muted">4 entries</div></div><div class="amt">€ 180</div></div>
+			<div class="gtile"><div class="g sh-squircle" style="background:color-mix(in oklab,var(--pink) 16%,transparent);color:var(--pink)"><i class="i" data-i="shield_check_outline"></i></div><div><div class="b">Insurance</div><div class="small muted">5 entries</div></div><div class="amt">€ 128</div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="chart_donut"></i><span>Overview</span></div><div><i class="i" data-i="calendar_clock_outline"></i><span>Due</span></div></div>
+</div></div></div>
+
+<!-- 2 Group -->
+<div><div class="cap"><b>Group</b> · entries by size, paused ones faded</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="account_multiple_outline"></i></div><div class="ib sm"><i class="i" data-i="plus"></i></div></div>
+		<div class="row" style="margin-top:6px"><div class="sh-squircle" style="width:54px;height:54px;background:color-mix(in oklab,var(--blue) 18%,transparent);color:var(--blue);display:grid;place-items:center;font-size:28px"><i class="i" data-i="play_box_multiple_outline"></i></div></div>
+		<div class="large">Subscriptions</div>
+		<div class="row" style="margin:0 2px"><div class="mid">€ 231.40</div><span class="small muted">a month · € 2,777 a year</span></div>
+		<div class="list mt16">
+			<div class="li"><div class="logo" style="background:#e50914;color:#fff">N</div><div class="tx"><div class="tt">Netflix</div><div class="st">Monthly · 15th</div></div><div class="end" style="color:var(--fg)"><div class="amt-r">€ 13.99</div><div class="tiny appc">+ € 1 from Jan</div></div></div>
+			<div class="li"><div class="logo" style="background:#1db954;color:#06200f">S</div><div class="tx"><div class="tt">Spotify Family</div><div class="st">Your part 1/3 · 1st</div></div><div class="end" style="color:var(--fg)"><div class="amt-r">€ 6.33</div></div></div>
+			<div class="li"><div class="logo" style="background:#2b2b2b;color:#fff"><i class="i" data-i="cloud_outline" style="font-size:20px"></i></div><div class="tx"><div class="tt">Hetzner</div><div class="st">Monthly · 3rd</div></div><div class="end" style="color:var(--fg)"><div class="amt-r">€ 4.51</div></div></div>
+			<div class="li" style="opacity:.45"><div class="logo" style="background:#ff9900;color:#231300">a</div><div class="tx"><div class="tt">Prime</div><div class="st">Paused</div></div><div class="end"><i class="i" data-i="pause_circle_outline" style="font-size:20px"></i></div></div>
+		</div>
+		<div class="card flat mt12 row"><i class="i" data-i="alert_outline" style="font-size:22px;color:var(--amber)"></i><div class="grow"><div class="b">Sky · cancel by 31 Dec</div><div class="small muted">Renews for 12 months otherwise</div></div></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Entry -->
+<div><div class="cap"><b>Entry</b> · price history, term, your share</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="pencil_outline"></i></div></div>
+		<div class="row"><div class="logo" style="width:56px;height:56px;border-radius:18px;font-size:24px;background:#e50914;color:#fff">N</div><div><div style="font-size:24px;font-weight:750;letter-spacing:-.6px">Netflix</div><div class="small muted">Subscriptions · monthly</div></div></div>
+		<div class="card tint mt16">
+			<div class="row"><div><div class="lbl">Now</div><div class="mid">€ 13.99</div></div><div style="margin-left:auto;text-align:right"><div class="lbl" style="justify-content:flex-end">From 1 Jan</div><div class="mid appc">€ 14.99</div></div></div>
+			<svg viewBox="0 0 300 90" width="100%" height="90" class="mt12">
+				<defs><linearGradient id="eg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#46c9a6" stop-opacity=".45"/><stop offset="1" stop-color="#46c9a6" stop-opacity="0"/></linearGradient></defs>
+				<path d="M0 74 H70 V60 H150 V44 H240 V30 H300 V90 H0Z" fill="url(#eg)"/>
+				<path d="M0 74 H70 V60 H150 V44 H240 V30 H300" fill="none" stroke="#46c9a6" stroke-width="2.5" stroke-linejoin="round"/>
+				<g fill="var(--muted)" font-size="10" font-family="Adwaita Sans"><text x="0" y="88">2021</text><text x="70" y="88">2022</text><text x="150" y="88">2024</text><text x="240" y="88">2026</text></g>
+			</svg>
+		</div>
+		<div class="grid2 mt12">
+			<div class="field"><div class="k">Next payment</div><div class="v">15 Dec</div></div>
+			<div class="field"><div class="k">Your share</div><div class="v">Whole</div></div>
+			<div class="field"><div class="k">Term until</div><div class="v">No term</div></div>
+			<div class="field"><div class="k">Reminder</div><div class="v">1 day before</div></div>
+		</div>
+		<div class="row mt16"><div class="btn quiet sm grow"><i class="i" data-i="pause"></i>Pause</div><div class="btn tonal sm grow"><i class="i" data-i="tag_plus_outline"></i>New amount</div></div>
+	</div>
+</div></div></div>
+
+<!-- 4 Due -->
+<div><div class="cap"><b>Due</b> · timeline of payments and deadlines</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large" style="margin-top:20px">Due</div>
+		<div class="grid2 mt12">
+			<div class="card solid"><div class="lbl">This week</div><div class="mid mt8">€ 92.40</div><div class="small" style="opacity:.75">4 debits</div></div>
+			<div class="card"><div class="lbl"><i class="i" data-i="file_cancel_outline"></i>Notice</div><div class="mid mt8" style="color:var(--amber)">2</div><div class="small muted">in 30 days</div></div>
+		</div>
+		<div class="sect"><h3>This week</h3></div>
+		<div class="tl"><div class="day"><div class="m">Mon</div><div class="d">15</div></div><div class="card row"><div class="logo" style="width:34px;height:34px;border-radius:11px;font-size:14px;background:#e50914;color:#fff">N</div><div class="grow b">Netflix</div><div class="amt-r">€ 13.99</div></div></div>
+		<div class="tl"><div class="day"><div class="m">Wed</div><div class="d">17</div></div><div class="card row"><div class="logo" style="width:34px;height:34px;border-radius:11px;font-size:14px;background:var(--app-soft);color:var(--app)"><i class="i" data-i="lightning_bolt" style="font-size:18px"></i></div><div class="grow"><div class="b">Electricity</div><div class="tiny muted">from Smart Home</div></div><div class="amt-r">€ 41.80</div></div></div>
+		<div class="sect"><h3>Notice periods</h3></div>
+		<div class="tl"><div class="day"><div class="m">Dec</div><div class="d" style="color:var(--amber)">31</div></div><div class="card" style="box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--amber) 40%,transparent)"><div class="row"><div class="grow b">Sky</div><span class="pill warn">17 days</span></div><div class="small muted mt4">Last day to cancel · renews 12 months</div></div></div>
+		<div class="tl"><div class="day"><div class="m">Feb</div><div class="d">28</div></div><div class="card"><div class="row"><div class="grow b">Gym</div><span class="pill">2 months</span></div><div class="small muted mt4">Contract ends</div></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="chart_donut"></i><span>Overview</span></div><div class="on"><i class="i" data-i="calendar_clock_outline"></i><span>Due</span></div></div>
+</div></div></div>
+
+<!-- 5 Members -->
+<div><div class="cap"><b>Members &amp; split</b> · who pays which part</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll" style="opacity:.35"><div class="large" style="margin-top:60px">Flat</div></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div style="font-size:20px;font-weight:750;letter-spacing:-.4px">Flat · members</div>
+		<svg viewBox="0 0 120 120" width="150" height="150" style="margin:16px auto 6px">
+			<circle cx="60" cy="60" r="46" fill="none" stroke="#46c9a6" stroke-width="18" stroke-dasharray="173.4 289" transform="rotate(-90 60 60)" stroke-linecap="butt"/>
+			<circle cx="60" cy="60" r="46" fill="none" stroke="#ffc671" stroke-width="18" stroke-dasharray="115.6 289" stroke-dashoffset="-175.4" transform="rotate(-90 60 60)"/>
+			<text x="60" y="58" text-anchor="middle" fill="currentColor" font-size="17" font-weight="750" font-family="Adwaita Sans">€ 668</text>
+			<text x="60" y="74" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="Adwaita Sans">your part</text>
+		</svg>
+		<div class="list" style="background:var(--surface-2)">
+			<div class="li plain"><div class="ic round" style="background:#46c9a6;color:#06271e;font-weight:800">P</div><div class="tx"><div class="tt">You</div><div class="st">Owner</div></div><div class="end" style="color:var(--fg)"><b>60%</b></div></div>
+			<div class="li plain"><div class="ic round" style="background:#ffc671;color:#2a1a00;font-weight:800">E</div><div class="tx"><div class="tt">Eva</div><div class="st">Can write</div></div><div class="end" style="color:var(--fg)"><b>40%</b></div></div>
+		</div>
+		<div class="btn tonal block mt12"><i class="i" data-i="account_plus_outline"></i>Add member</div>
+	</div>
+</div></div></div>
+
+<!-- 6 From mail -->
+<div><div class="cap"><b>New entry from a mail</b> · found fields highlighted</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="close"></i></div><div class="t grow">New entry</div><div class="btn sm">Save</div></div>
+		<div class="mail mt8"><div class="row" style="margin-bottom:6px"><i class="i" data-i="email_outline" style="font-size:16px"></i><b style="color:var(--fg)">Disney+</b><span style="margin-left:auto">today</span></div>Thanks for subscribing to <mark>Disney+ Standard</mark>. You will be charged <mark>€ 9.99</mark> <mark>monthly</mark>, next payment on <mark>14 Jan 2027</mark>.</div>
+		<div class="row mt16"><div class="logo" style="width:52px;height:52px;border-radius:17px;background:#113ccf;color:#fff">D</div><div style="font-size:22px;font-weight:750;letter-spacing:-.5px">Disney+</div></div>
+		<div class="card flat mt12" style="text-align:center;padding:20px"><div class="big">€ 9.99</div><div class="seg mt12"><span class="on">Monthly</span><span>Yearly</span><span>Once</span></div></div>
+		<div class="grid2 mt12">
+			<div class="field"><div class="k">Group</div><div class="v row" style="gap:6px"><i class="i" data-i="play_box_multiple_outline" style="color:var(--blue)"></i>Subscriptions</div></div>
+			<div class="field"><div class="k">Next payment</div><div class="v">14 Jan</div></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- 7 Widgets -->
+<div><div class="cap"><b>Widgets</b> · this month, next due</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f2fbf8;--glass:rgba(10,20,17,.55);--line:rgba(255,255,255,.08)">
+		<div class="w s42" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="wallet_outline" style="font-size:20px;color:var(--app)"></i><span class="small" style="opacity:.7">December</span></div>
+			<div><div class="big">€ 1,284</div><div class="stack mt12" style="height:10px"><i style="flex:52;background:var(--app)"></i><i style="flex:18;background:var(--blue)"></i><i style="flex:14;background:var(--amber)"></i><i style="flex:10;background:var(--pink)"></i></div></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between"><div class="row"><i class="i" data-i="calendar_clock_outline" style="font-size:20px;color:var(--app)"></i><span class="small" style="opacity:.7">Next</span></div><div><div class="b">Netflix</div><div class="mid">€ 13.99</div><div class="small" style="opacity:.7">Mon 15</div></div></div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between;background:color-mix(in oklab,#ffc671 22%,rgba(10,20,17,.6))"><div class="row"><i class="i" data-i="file_cancel_outline" style="font-size:20px;color:#ffc671"></i><span class="small" style="opacity:.7">Cancel by</span></div><div><div class="b">Sky</div><div class="mid">17 days</div></div></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>One big number</b>: your part a month as the hero, groups as a stacked bar in their colours right under it, then group tiles in a 2×2 bento.</li>
+			<li><span class="tag p1">now</span>Price history as a step chart (prices jump, they don't glide), the coming price on the right.</li>
+			<li><span class="tag p1">now</span>Due as a day timeline (date column + card), notice periods with amber outline when under 30 days.</li>
+			<li><span class="tag p2">next</span>Provider initials / brand colour as the entry icon until real icons are on pcore.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Mail import shows its work</b>: the found fields are highlighted in the mail text, so a wrong amount is seen before saving.</li>
+			<li><span class="tag p1">now</span>Change vs last month on the hero (price changes, new or ended entries) – tap = list of what changed.</li>
+			<li><span class="tag p2">next</span>Year view: 12 bars, tap a month to see what was debited.</li>
+			<li><span class="tag p2">next</span>Swipe an entry: pause / new amount.</li>
+			<li><span class="tag p3">later</span>Simple "what if": hide an entry and see the month without it before cancelling.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Messages</b>: a "Add to Expenses" action on subscription mails right in the mail app (instead of only sharing a .eml).</li>
+			<li><span class="tag p1">now</span><b>Smart Home</b>: the electricity entry shows "from Smart Home" and follows the month forecast.</li>
+			<li><span class="tag p2">next</span><b>Calendar</b>: the existing Expenses calendar gets the brand colour per entry on the Today page.</li>
+			<li><span class="tag p2">next</span><b>Streams / Games</b>: flag subscriptions that were not used for 60 days (no stream from that service, no game launched).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>This month with the stacked group bar.</li>
+			<li><span class="tag p1">now</span>Next due with brand initial.</li>
+			<li><span class="tag p2">next</span>"Cancel by" widget that only appears when a notice period is under 30 days.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

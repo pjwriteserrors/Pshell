@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar – redesign</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+[data-palette="paper"] body { --app: #2a7bc0 !important; --on-app: #fff !important; }
+.c-work { --ec: var(--blue); } .c-home { --ec: var(--green); } .c-birth { --ec: var(--pink); } .c-meet { --ec: var(--violet); } .c-parcel { --ec: var(--amber); }
+/* today timeline */
+.tl { position: relative; padding-left: 52px; }
+.tl .h { position: absolute; left: -52px; top: 11px; width: 40px; text-align: right; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.tl .ev { position: relative; border-radius: 18px; padding: 10px 12px 10px 16px; background: color-mix(in oklab, var(--ec) 16%, var(--surface)); margin-bottom: 8px; }
+.tl .ev::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--ec); }
+.tl .ev .t { font-size: 14.5px; font-weight: 650; }
+.tl .ev .s { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.tl .ev .s .i { font-size: 14px; }
+.now { position: relative; height: 0; margin: 6px 0 14px; }
+.now::before { content: ""; position: absolute; left: -10px; right: 0; top: 0; height: 2px; background: var(--red); border-radius: 1px; }
+.now::after { content: ""; position: absolute; left: -14px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.now span { position: absolute; left: -52px; top: -7px; width: 40px; text-align: right; font-size: 11.5px; font-weight: 700; color: var(--red); }
+/* month */
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; margin: 0 -6px; }
+.mgrid .wd { text-align: center; font-size: 11px; font-weight: 600; color: var(--faint); padding-bottom: 6px; }
+.md { height: 70px; padding: 4px 2px; border-top: 1px solid var(--line); overflow: hidden; }
+.md .n { font-size: 12.5px; font-weight: 600; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; margin: 0 auto 3px; font-variant-numeric: tabular-nums; }
+.md.out .n { color: var(--faint); }
+.md.sel .n { background: var(--app); color: var(--on-app); }
+.md.today .n { box-shadow: inset 0 0 0 1.5px var(--app); color: var(--app); }
+.md .e { font-size: 9.5px; font-weight: 600; padding: 1px 4px; border-radius: 5px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; background: color-mix(in oklab, var(--ec) 26%, transparent); color: color-mix(in oklab, var(--ec) 80%, var(--fg)); }
+.md .e.span { border-radius: 5px 0 0 5px; margin-right: -3px; }
+.md .e.cont { border-radius: 0 5px 5px 0; margin-left: -3px; color: transparent; }
+/* parcel stepper */
+.steps { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
+.steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3); }
+.steps i.d { background: var(--amber); }
+.steps i.c { background: linear-gradient(90deg, var(--amber) 50%, var(--surface-3) 50%); }
+/* weather */
+.wx { background: linear-gradient(180deg, #2c4d78 0%, #182a43 45%, var(--bg) 85%); }
+[data-palette="paper"] .wx { background: linear-gradient(180deg, #9cc6ee 0%, #d6e7f6 45%, var(--bg) 85%); }
+.days .d { display: grid; grid-template-columns: 44px 26px 34px 1fr 34px; align-items: center; gap: 8px; padding: 9px 4px; font-size: 14px; }
+.days .d + .d { border-top: 1px solid var(--line); }
+.range { height: 6px; border-radius: 3px; background: var(--surface-3); position: relative; }
+.range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7ec8ff, #ffc671); }
+/* people */
+.bday { width: 92px; flex: none; text-align: center; }
+.bday .av { width: 74px; height: 74px; margin: 0 auto; display: grid; place-items: center; font-size: 24px; font-weight: 750; }
+.av-s { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none; }
+.guests { display: flex; }
+.guests > div { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-left: -8px; box-shadow: 0 0 0 2px var(--surface); }
+.guests > div:first-child { margin-left: 0; }
+.az { position: absolute; right: 6px; top: 290px; display: flex; flex-direction: column; gap: 3px; font-size: 9.5px; font-weight: 700; color: var(--faint); text-align: center; }
+</style>
+</head>
+<body style="--app: #7ec8ff; --on-app: #06192a">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="calendar_month"></i></div>
+	<div><h1>Calendar</h1><div class="sub">Redesign · Baikal + Microsoft 365, reminders, parcels, people, weather</div></div>
+	<a class="back" href="calendar-widgets.html" style="margin-left:auto">Widgets</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<!-- 1 Today -->
+<div><div class="cap"><b>Today</b> · one timeline: events, reminders, parcels, weather</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="magnify"></i></div><div class="ib sm"><i class="i" data-i="menu"></i></div></div>
+		<div class="kicker">Monday, December 14</div>
+		<div class="row" style="align-items:flex-end">
+			<div class="large grow">3 events,<br><span class="muted">1 parcel</span></div>
+			<div style="text-align:right;margin-bottom:6px"><i class="i" data-i="weather_partly_cloudy" style="font-size:30px;color:var(--amber)"></i><div class="mid">4°</div></div>
+		</div>
+		<div class="tl mt16">
+			<div class="ev c-home" style="opacity:.55"><div class="h">08:30</div><div class="t">Gym</div><div class="s"><i class="i" data-i="check"></i>Done</div></div>
+			<div class="now"><span>9:41</span></div>
+			<div class="ev c-meet"><div class="h">10:00</div><div class="row"><div class="grow"><div class="t">Sprint review</div><div class="s"><i class="i" data-i="video_outline"></i>Teams · 45 min</div></div><div class="btn sm" style="height:32px;padding:0 12px">Join</div></div></div>
+			<div class="ev c-work"><div class="h">13:00</div><div class="t">Lunch with Mara</div><div class="s"><i class="i" data-i="map_marker_outline"></i>Café Bohne · 12 min<i class="i" data-i="weather_rainy" style="margin-left:4px;color:var(--blue)"></i>rain</div></div>
+			<div class="ev c-parcel"><div class="h">15:00</div><div class="t">Parcel · Headphones</div><div class="s"><i class="i" data-i="truck_fast_outline"></i>DHL · out for delivery</div></div>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl"><i class="i" data-i="bell_outline" style="color:var(--app)"></i>18:00</div><div class="b mt8" style="font-size:14.5px">Call mum back</div></div>
+			<div class="card c-birth" style="background:color-mix(in oklab,var(--pink) 14%,var(--surface))"><div class="lbl"><i class="i" data-i="cake_variant_outline" style="color:var(--pink)"></i>In 3 days</div><div class="b mt8" style="font-size:14.5px">Jonas turns 31</div></div>
+		</div>
+	</div>
+	<div class="fab round"><i class="i" data-i="plus"></i></div>
+	<div class="dock"><div class="on"><i class="i" data-i="calendar_today"></i><span>Today</span></div><div><i class="i" data-i="calendar_month"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div><div><i class="i" data-i="package_variant_closed"></i></div><div><i class="i" data-i="weather_partly_cloudy"></i></div></div>
+</div></div></div>
+
+<!-- 2 Month -->
+<div><div class="cap"><b>Month</b> · events as bars in the days, the picked day below</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="large grow" style="margin:0 2px;font-size:30px">December</div><div class="ib sm"><i class="i" data-i="calendar_today"></i></div><div class="ib sm"><i class="i" data-i="magnify"></i></div></div>
+		<div class="seg mt8" style="margin-bottom:12px"><button>Day</button><button>Week</button><button class="on">Month</button><button>Agenda</button></div>
+		<div class="mgrid" id="month"></div>
+		<div class="row mt12" style="margin-bottom:8px"><div class="b" style="font-size:15px">Wed 16</div><span class="small muted">2 events</span></div>
+		<div class="list">
+			<div class="li c-work" style="min-height:54px"><div style="width:4px;height:36px;border-radius:2px;background:var(--ec)"></div><div class="tx"><div class="tt">Client call · Brandt</div><div class="st">11:00–11:30</div></div></div>
+			<div class="li c-home" style="min-height:54px"><div style="width:4px;height:36px;border-radius:2px;background:var(--ec)"></div><div class="tx"><div class="tt">Christmas market</div><div class="st">18:00 · Altstadt</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div class="on"><i class="i" data-i="calendar_month"></i><span>Calendar</span></div><div><i class="i" data-i="account_multiple_outline"></i></div><div><i class="i" data-i="package_variant_closed"></i></div><div><i class="i" data-i="weather_partly_cloudy"></i></div></div>
+</div></div></div>
+
+<!-- 3 Event -->
+<div><div class="cap"><b>Event</b> · travel time, weather there, guests, join</div>
+<div class="phone"><div class="screen" style="background:linear-gradient(180deg,color-mix(in oklab,var(--violet) 30%,var(--bg)) 0%,var(--bg) 40%)">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="chevron_left"></i></div><div class="grow"></div><div class="ib sm ghost"><i class="i" data-i="pencil_outline"></i></div><div class="ib sm ghost"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="pill" style="background:color-mix(in oklab,var(--violet) 22%,transparent);color:var(--violet)"><span class="dot" style="background:var(--violet)"></span>Work · Microsoft 365</div>
+		<div class="large" style="margin-top:12px">Sprint review</div>
+		<div class="muted" style="font-size:15px;margin:0 2px">Today · 10:00 – 10:45</div>
+		<div class="btn block mt20" style="--app:var(--violet);--on-app:#170b33"><i class="i" data-i="video_outline"></i>Join on the phone</div>
+		<div class="btn block quiet mt8"><i class="i" data-i="monitor"></i>Join on cogi</div>
+		<div class="list mt16">
+			<div class="li"><div class="ic"><i class="i" data-i="account_multiple_outline"></i></div><div class="tx"><div class="tt">5 guests</div><div class="st">4 accepted · 1 maybe</div></div><div class="guests"><div style="background:#3d5a80">MK</div><div style="background:#7a4e8a">JS</div><div style="background:#4f7a5a">AL</div><div style="background:var(--surface-3);color:var(--muted)">+2</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="bell_outline"></i></div><div class="tx"><div class="tt">10 min before</div><div class="st">Heads-up with sound</div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="note_text_outline"></i></div><div class="tx"><div class="tt">Meeting notes</div><div class="st">Opens in Work</div></div><i class="i end" data-i="chevron_right" style="font-size:20px"></i></div>
+		</div>
+		<div class="card mt12"><div class="row"><div class="grow"><div class="lbl"><i class="i" data-i="history"></i>Last time</div><div class="b mt4" style="font-size:14px">Dec 1 · 3 action items</div></div><span class="pill app">2 open</span></div></div>
+	</div>
+</div></div></div>
+
+<!-- 4 Tracking -->
+<div><div class="cap"><b>Tracking</b> · parcels with their stage, prices you watch</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="barcode_scan"></i></div><div class="ib sm"><i class="i" data-i="content_paste"></i></div></div>
+		<div class="large">Tracking</div>
+		<div class="seg mt12"><button class="on">Parcels</button><button>Watches</button><button>Gifts</button></div>
+		<div class="hero glow mt16" style="--app:var(--amber)">
+			<div class="row"><div class="sh-cookie" style="width:52px;height:52px;background:var(--amber);color:#2a1a00;display:grid;place-items:center;font-size:26px"><i class="i" data-i="truck_fast_outline"></i></div><div class="grow"><div class="small muted">Today · DHL</div><div style="font-size:19px;font-weight:750;letter-spacing:-.4px">Headphones</div></div></div>
+			<div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div>
+			<div class="row small mt8" style="justify-content:space-between"><span class="muted">Sorted</span><b style="color:var(--amber)">Out for delivery</b><span class="muted">Here</span></div>
+		</div>
+		<div class="sect"><h3>On the way</h3><span>3</span></div>
+		<div class="list">
+			<div class="li"><div class="ic"><i class="i" data-i="package_variant_closed"></i></div><div class="tx"><div class="tt">Keyboard switches</div><div class="st">Hermes · Wed</div></div><div style="width:58px"><div class="bar" style="height:6px"><i style="width:45%;background:var(--amber)"></i></div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="storefront_outline"></i></div><div class="tx"><div class="tt">Book · Pick up</div><div class="st">Packstation 112 · until Fri</div></div><span class="pill warn">Pick up</span></div>
+			<div class="li"><div class="ic"><i class="i" data-i="alert_circle_outline" style="color:var(--red)"></i></div><div class="tx"><div class="tt">Phone case</div><div class="st">GLS · address problem</div></div><span class="pill bad">Problem</span></div>
+		</div>
+		<div class="row mt12" style="gap:8px"><div class="chip line"><i class="i" data-i="email_outline"></i>Found in mail · 1</div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="calendar_month"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div><div class="on"><i class="i" data-i="package_variant_closed"></i><span>Tracking</span></div><div><i class="i" data-i="weather_partly_cloudy"></i></div></div>
+</div></div></div>
+
+<!-- 5 Weather -->
+<div><div class="cap"><b>Weather</b> · hours as a curve, rain, the week as ranges</div>
+<div class="phone"><div class="screen wx">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="row grow" style="gap:6px;font-weight:650"><i class="i" data-i="map_marker" style="font-size:18px"></i>Home</div><div class="ib sm ghost"><i class="i" data-i="radar"></i></div></div>
+		<div class="row" style="align-items:flex-start;margin-top:8px">
+			<div class="grow"><div style="font-size:88px;font-weight:300;letter-spacing:-5px;line-height:.95">4°</div><div style="font-size:16px;font-weight:600;margin-top:6px">Partly cloudy</div><div class="muted small mt4">H 7° · L 1° · feels 1°</div></div>
+			<i class="i" data-i="weather_partly_cloudy" style="font-size:84px;color:var(--amber)"></i>
+		</div>
+		<div class="pill warn mt12" style="height:30px;padding:0 12px"><i class="i" data-i="alert_outline"></i>Frost tonight from 22:00</div>
+		<div class="card mt16" style="padding:14px 6px 10px">
+			<svg viewBox="0 0 320 90" width="100%" height="90">
+				<defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffc671" stop-opacity=".4"/><stop offset="1" stop-color="#ffc671" stop-opacity="0"/></linearGradient></defs>
+				<path d="M10 60 C40 50 60 30 90 28 S140 22 170 30 S230 55 260 62 S300 70 310 72 L310 90 L10 90Z" fill="url(#tg)"/>
+				<path d="M10 60 C40 50 60 30 90 28 S140 22 170 30 S230 55 260 62 S300 70 310 72" fill="none" stroke="#ffc671" stroke-width="2.5" stroke-linecap="round"/>
+				<circle cx="10" cy="60" r="5" fill="#ffc671" stroke="var(--surface)" stroke-width="2.5"/>
+				<g font-size="11" fill="currentColor" font-weight="600" text-anchor="middle"><text x="10" y="45">4°</text><text x="90" y="18">6°</text><text x="170" y="20">7°</text><text x="260" y="52">3°</text></g>
+				<g fill="#86b1ff"><rect x="196" y="80" width="10" height="10" rx="2"/><rect x="214" y="76" width="10" height="14" rx="2"/><rect x="232" y="82" width="10" height="8" rx="2"/></g>
+			</svg>
+			<div class="row tiny muted" style="justify-content:space-between;padding:4px 10px 0"><span>Now</span><span>12</span><span>15</span><span>18</span><span>21</span></div>
+		</div>
+		<div class="card mt8 days" style="padding:6px 12px">
+			<div class="d"><b>Today</b><i class="i" data-i="weather_partly_cloudy" style="color:var(--amber)"></i><span class="muted num">1°</span><div class="range"><i style="left:20%;right:45%"></i></div><span class="num">7°</span></div>
+			<div class="d"><span>Tue</span><i class="i" data-i="weather_rainy" style="color:var(--blue)"></i><span class="muted num">3°</span><div class="range"><i style="left:32%;right:40%"></i></div><span class="num">8°</span></div>
+			<div class="d"><span>Wed</span><i class="i" data-i="weather_snowy" style="color:#dfe9ff"></i><span class="muted num">−2°</span><div class="range"><i style="left:5%;right:62%"></i></div><span class="num">2°</span></div>
+			<div class="d"><span>Thu</span><i class="i" data-i="weather_sunny" style="color:var(--amber)"></i><span class="muted num">0°</span><div class="range"><i style="left:12%;right:50%"></i></div><span class="num">5°</span></div>
+		</div>
+		<div class="card mt8 row"><i class="i" data-i="meteor" style="font-size:26px;color:var(--violet)"></i><div class="grow"><div class="b" style="font-size:14px">2026 XB · Thu</div><div class="small muted">Passes at 4.1 lunar distances</div></div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="calendar_month"></i></div><div><i class="i" data-i="account_multiple_outline"></i></div><div><i class="i" data-i="package_variant_closed"></i></div><div class="on"><i class="i" data-i="weather_partly_cloudy"></i><span>Weather</span></div></div>
+</div></div></div>
+
+<!-- 6 People -->
+<div><div class="cap"><b>People</b> · birthdays first, gift ideas on the card</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="grow"></div><div class="ib sm"><i class="i" data-i="account_plus_outline"></i></div></div>
+		<div class="large">People</div>
+		<div class="search mt12"><i class="i" data-i="magnify"></i>Search 214 contacts</div>
+		<div class="sect"><h3>Birthdays</h3><a>All</a></div>
+		<div class="row" style="gap:6px;margin:0 -6px">
+			<div class="bday"><div class="av sh-cookie" style="background:var(--pink);color:#33081f">J</div><div class="b small mt8">Jonas</div><div class="tiny appc" style="color:var(--pink)">Thu · 31</div></div>
+			<div class="bday"><div class="av sh-squircle" style="background:#3d5a80;color:#e8f0ff">ML</div><div class="b small mt8">Mara</div><div class="tiny muted">Dec 22</div></div>
+			<div class="bday"><div class="av sh-squircle" style="background:#4f7a5a;color:#e6f6e8">O</div><div class="b small mt8">Oma</div><div class="tiny muted">Jan 3 · 88</div></div>
+			<div class="bday"><div class="av sh-squircle" style="background:#7a5a3d;color:#fff0e0">TK</div><div class="b small mt8">Tim</div><div class="tiny muted">Jan 9</div></div>
+		</div>
+		<div class="card tint mt16" style="--app:var(--pink)"><div class="row"><i class="i" data-i="gift_outline" style="font-size:22px;color:var(--pink)"></i><div class="grow"><div class="b" style="font-size:14.5px">Gift for Jonas</div><div class="small muted">2 ideas · Vinyl, Climbing day</div></div><i class="i faint" data-i="chevron_right" style="font-size:20px"></i></div></div>
+		<div class="small b muted" style="margin:18px 6px 6px">A</div>
+		<div class="list">
+			<div class="li plain"><div class="av-s" style="background:#5a4d80;color:#ece6ff">AL</div><div class="tx"><div class="tt">Anna Lehmann</div><div class="st">Studio Lehmann</div></div></div>
+			<div class="li plain"><div class="av-s" style="background:#3d6e80;color:#e3f6ff">AB</div><div class="tx"><div class="tt">Andreas Brandt</div><div class="st">Customer · 3 events</div></div></div>
+		</div>
+		<div class="az"><span>A</span><span>B</span><span>C</span><span>D</span><span>…</span><span>Z</span></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div><i class="i" data-i="calendar_month"></i></div><div class="on"><i class="i" data-i="account_multiple_outline"></i><span>People</span></div><div><i class="i" data-i="package_variant_closed"></i></div><div><i class="i" data-i="weather_partly_cloudy"></i></div></div>
+</div></div></div>
+
+<!-- 7 Quick add -->
+<div><div class="cap"><b>Quick add</b> · a sentence becomes an event or a reminder</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scrim" style="background:rgba(0,0,0,.3)"></div>
+	<div class="sheet" style="bottom:300px;left:12px;right:12px;border-radius:30px;padding:16px">
+		<div class="row" style="gap:8px"><div class="seg" style="flex:none"><button class="on">Reminder</button><button>Event</button></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="microphone"></i></div></div>
+		<div style="font-size:21px;font-weight:650;letter-spacing:-.3px;margin:16px 4px 4px">Take out the bins tomorrow 7<span style="display:inline-block;width:2px;height:22px;background:var(--app);vertical-align:-3px;margin-left:1px"></span></div>
+		<div class="row mt12" style="gap:6px;flex-wrap:wrap">
+			<span class="chip on" style="height:30px"><i class="i" data-i="clock_outline"></i>Tue 07:00</span>
+			<span class="chip" style="height:30px"><i class="i" data-i="bell_ring_outline"></i>Important</span>
+			<span class="chip line" style="height:30px"><i class="i" data-i="home_outline"></i>When home</span>
+		</div>
+		<div class="row mt16"><div class="grow small muted">Level</div></div>
+		<div class="seg mt8"><button>Quiet</button><button>Normal</button><button class="on">Important</button><button>Alarm</button></div>
+		<div class="btn block mt16"><i class="i" data-i="check"></i>Add</div>
+	</div>
+	<div style="position:absolute;left:0;right:0;bottom:0;height:290px;background:var(--surface);border-radius:24px 24px 0 0;display:grid;grid-template-columns:repeat(10,1fr);gap:6px;padding:14px 8px;align-content:start;z-index:11">
+		<script>for(const k of "qwertzuiopasdfghjklyxcvbnm")document.write('<div style="height:44px;border-radius:9px;background:var(--surface-3);display:grid;place-items:center;font-size:17px">'+k+'</div>')</script>
+	</div>
+</div></div></div>
+
+<!-- 8 Widgets -->
+<div><div class="cap"><b>Widgets</b> · month, today, quick add, parcel, weather</div>
+<div class="phone"><div class="screen home">
+	<div class="status" style="color:#fff"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="wgrid" style="color:#f3f7ff;--glass:rgba(12,18,26,.55);--line:rgba(255,255,255,.08);--surface-3:rgba(255,255,255,.12);--muted:rgba(240,246,255,.62)">
+		<div class="w s42" style="padding:12px 12px 8px">
+			<div class="row" style="margin-bottom:6px"><b style="font-size:14px">December</b><div class="grow"></div><i class="i" data-i="plus" style="font-size:20px;color:var(--app)"></i></div>
+			<div class="mgrid" id="wmonth" style="margin:0"></div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column">
+			<div class="tiny" style="opacity:.6;font-weight:700;letter-spacing:.4px">MON 14</div>
+			<div class="mt8" style="border-left:3px solid var(--violet);padding-left:8px"><div class="b small">Sprint review</div><div class="tiny" style="opacity:.6">10:00 · Join</div></div>
+			<div class="mt8" style="border-left:3px solid var(--blue);padding-left:8px"><div class="b small">Lunch · Mara</div><div class="tiny" style="opacity:.6">13:00</div></div>
+			<div class="grow"></div><div class="row tiny" style="opacity:.7"><i class="i" data-i="weather_partly_cloudy" style="font-size:16px;color:var(--amber)"></i>4° · 7°/1°</div>
+		</div>
+		<div class="w s22" style="display:flex;flex-direction:column;justify-content:space-between">
+			<div class="row"><i class="i" data-i="truck_fast_outline" style="font-size:22px;color:var(--amber)"></i><span class="tiny" style="opacity:.6">Today</span></div>
+			<div><div class="b" style="font-size:15px">Headphones</div><div class="tiny" style="opacity:.6">Out for delivery</div><div class="steps" style="margin-top:8px"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div></div>
+		</div>
+		<div class="w s41" style="height:62px"><i class="i" data-i="bell_plus_outline" style="font-size:22px;color:var(--app)"></i><div class="grow" style="opacity:.55;font-size:14.5px">Remind me…</div><i class="i" data-i="microphone" style="font-size:22px"></i></div>
+	</div>
+</div></div></div>
+
+</div>
+
+<section class="ideas">
+	<h2>Improvements</h2>
+	<p>What changes beyond the look, ranked: <span class="tag p1">now</span> small and clearly worth it, <span class="tag p2">next</span> bigger, <span class="tag p3">later</span> nice to have.</p>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="palette_outline"></i>Design</h4><ul>
+			<li><span class="tag p1">now</span><b>Today as one timeline</b> with a red now-line: events, reminders, parcels and the weather at each event's place/time in one column instead of separate cards.</li>
+			<li><span class="tag p1">now</span>Calendar colours from Baikal/365 everywhere (bars in the month, left rail in lists, event page tinted by its calendar).</li>
+			<li><span class="tag p1">now</span>Weather: hourly temperature as a curve with rain bars, week as min–max range bars – far easier to read than rows of numbers.</li>
+			<li><span class="tag p2">next</span>Expressive avatars (cookie shape) for the next birthday, squircles for the rest.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="gesture_tap"></i>Use</h4><ul>
+			<li><span class="tag p1">now</span><b>Quick add as a sheet with chips</b>: the parsed time, level and "when home" appear as chips under the sentence and can be tapped to correct, no form.</li>
+			<li><span class="tag p1">now</span>Month: pinch to switch Month → Week → Day, swipe between months, long-press a day to add.</li>
+			<li><span class="tag p2">next</span>Drag an event in the day view to move it; the sync adapter writes it back to Baikal.</li>
+			<li><span class="tag p2">next</span>"Leave now" notification from travel time + weather (rain → earlier).</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="link_variant"></i>Connections</h4><ul>
+			<li><span class="tag p1">now</span><b>Messages</b>: parcels found in mails shown as a "Found in mail" chip in Tracking – one tap to track.</li>
+			<li><span class="tag p1">now</span><b>Work</b>: "Meeting notes" row on an event opens/creates the note in Work; action items of the last meeting shown on the next one.</li>
+			<li><span class="tag p2">next</span><b>Expenses</b>: gift ideas with a price become a planned expense; birthdays of group members show in Expenses.</li>
+			<li><span class="tag p2">next</span><b>Smart home</b>: arrival/leave reminders reuse the home network presence the shell already has.</li>
+			<li><span class="tag p3">later</span><b>Remote</b>: "Join on cogi" wakes the PC and opens the meeting there.</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="widgets_outline"></i>Widgets</h4><ul>
+			<li><span class="tag p1">now</span>Month widget with bars like the app, scales to full screen.</li>
+			<li><span class="tag p1">now</span>Quick add line (one row) with mic; next reminders under it when 4×2.</li>
+			<li><span class="tag p2">next</span>Parcel widget with the 5-step bar, only shown on delivery days.</li>
+		</ul></div>
+	</div>
+</section>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+function month(el, small) {
+	const ev = { 3: [["Dentist","c-home"]], 8: [["Release","c-work"]], 14: [["Review","c-meet"],["Lunch","c-work"]], 16: [["Brandt","c-work"],["Market","c-home"]], 17: [["Jonas","c-birth"]], 19: [["Ski trip","c-home","span"]], 20: [["","c-home","cont"]], 22: [["Mara","c-birth"]], 24: [["Xmas Eve","c-home"]], 31: [["NYE","c-home"]] };
+	let h = "";
+	for (const d of ["M","T","W","T","F","S","S"]) h += `<div class="wd">${d}</div>`;
+	for (let i = 0; i < 35; i++) {
+		const d = i, out = d < 1 || d > 31, n = d < 1 ? 30 + d : d > 31 ? d - 31 : d;
+		let cls = "md" + (out ? " out" : "") + (d === 14 ? " today" : "") + (d === 16 && !small ? " sel" : "");
+		let es = (!out && ev[d] || []).slice(0, small ? 1 : 2).map(([t, c, s]) => `<div class="e ${c} ${s || ""}">${t || "&nbsp;"}</div>`).join("");
+		h += `<div class="${cls}" style="${small ? "height:30px;padding:1px" : ""}"><div class="n" style="${small ? "width:18px;height:18px;font-size:10.5px;margin-bottom:1px" : ""}">${n}</div>${small ? (es ? `<div style="height:3px;margin:0 3px;border-radius:2px;background:var(--app)"></div>` : "") : es}</div>`;
+	}
+	el.innerHTML = h;
+}
+month(document.getElementById("month"));
+month(document.getElementById("wmonth"), true);
+</script>
+<script src="kit.js"></script>
+</body>
+</html>
