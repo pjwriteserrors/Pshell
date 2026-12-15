@@ -8,6 +8,7 @@ import qs.style.widgets
 Clickable {
 	id: root
 
+	readonly property string label: Printer.direct ? "Sync" : "Sync ACE"
 	readonly property bool busy: Printer.aceSyncing
 	// "12:03" a moment ago, nothing before the first answer
 	readonly property string when: Printer.aceSyncedAt > 0 ? Qt.formatTime(new Date(Printer.aceSyncedAt), "HH:mm") : ""
@@ -51,7 +52,7 @@ Clickable {
 
 		StyledText {
 			anchors.verticalCenter: parent.verticalCenter
-			text: root.busy ? "Syncing…" : (root.when !== "" ? `Sync ACE · ${root.when}` : "Sync ACE")
+			text: root.busy ? "Syncing…" : (root.when !== "" ? `${root.label} · ${root.when}` : root.label)
 			font.pixelSize: Theme.size.small
 			tone: root.busy ? Theme.primary : Theme.text
 		}

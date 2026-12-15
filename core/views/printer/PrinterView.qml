@@ -164,7 +164,7 @@ Item {
 					{ value: "print", label: "Print", icon: "printer_3d" },
 					{ value: "ace", label: "ACE", icon: "palette" },
 					{ value: "stats", label: "Stats", icon: "chart_bar" }
-				]
+				].filter(page => page.value !== "ace" || !Printer.direct)
 				current: Printer.tab
 				onSelected: value => Printer.tab = value
 			}

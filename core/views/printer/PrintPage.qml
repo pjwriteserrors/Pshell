@@ -59,8 +59,17 @@ Item {
 		const suggested = Printer.suggestAll(root.job);
 		root.mapping = suggested.map(entry => {
 			const kept = root.mapping.find(pick => pick.tool === entry.tool);
-			return kept && kept.slot >= 0 ? kept : entry;
+			return kept && Printer.slot(kept.slot) !== null ? kept : entry;
 		});
+	}
+
+	// without an ACE there is no slot to pick: a model sliced for another
+	// material than the spool on the printer is sliced again by itself
+	function followSpool() {
+		if (!Printer.direct || Printer.printing || !root.sliced || !root.mapped || root.sending || root.job.slice?.filaments === undefined) return;
+		const filaments = Printer.sliceFilaments(root.job, root.mapping);
+		if (Printer.needsSlice(root.job, filaments))
+			Printer.sliceJob(root.job, Object.assign({}, root.settings, { filaments, mapping: root.mapping }));
 	}
 
 	// another slot: sliced again only for another material, else just painted
@@ -105,6 +114,7 @@ Item {
 	onJobIdChanged: {
 		root.layMode = false;
 		root.remap();
+		root.followSpool();
 		slicer.restart();
 	}
 	Component.onCompleted: root.remap()
@@ -127,9 +137,10 @@ Item {
 	Connections {
 		target: Printer
 
-		// the ACE answered after the job was picked: fill what is still open
+		// the ACE answered after the job was picked, or was taken off: fill what is open
 		function onSlotsChanged() {
-			if (root.mapping.length === 0 || root.mapping.some(pick => pick.slot < 0)) root.fillOpen();
+			if (root.mapping.length === 0 || root.mapping.some(pick => Printer.slot(pick.slot) === null)) root.fillOpen();
+			root.followSpool();
 		}
 	}
 
@@ -1252,12 +1263,12 @@ Item {
 							return carry.from > 0 && carry.from <= zs.length ? zs[carry.from - 1] : carry.from * (root.job?.meta?.layerHeight ?? 0.2);
 						}
 						readonly property bool ready: carry.from >= 1 && carry.from <= carry.total
-							&& carry.slots.length > 0 && carry.slots.every(pick => pick.slot >= 0)
+							&& carry.slots.length > 0 && carry.slots.every(pick => Printer.slot(pick.slot) !== null) && !Printer.needsAce(root.job)
 							&& (carry.zMode === "homed" || carry.gap > carry.atZ)
 
 						// the job and where it stopped: picks are kept until one of them changes
 						// (stoppedAt is a new object with every status the printer sends)
-						readonly property string key: `${root.job?.id ?? ""}|${carry.stopped?.layer ?? 0}`
+						readonly property string key: `${root.job?.id ?? ""}|${carry.stopped?.layer ?? 0}|${Printer.direct !== null}`
 
 						function reset() {
 							carry.from = carry.stopped?.layer ?? 0;
@@ -1374,7 +1385,8 @@ Item {
 									if (Printer.printing) return "The printer is busy";
 									if (!Printer.online) return "The printer is offline";
 									if (carry.zMode === "measured" && !(carry.gap > carry.atZ)) return "Enter the measured gap";
-									if (!carry.slots.some(pick => pick.slot >= 0)) return "Pick a slot";
+									if (Printer.needsAce(root.job)) return `${Printer.needsAce(root.job)} filaments need an ACE`;
+									if (!carry.slots.some(pick => Printer.slot(pick.slot) !== null)) return "Pick a slot";
 									return `Hold to carry on from layer ${carry.from}`;
 								}
 								icon: "play_circle_outline"
@@ -1417,7 +1429,7 @@ Item {
 
 								SectionLabel {
 									Layout.fillWidth: true
-									text: Printer.filamentsOf(root.job).length > 1 ? "Filaments → ACE slots" : "Filament → ACE slot"
+									text: Printer.direct ? "Filament" : (Printer.filamentsOf(root.job).length > 1 ? "Filaments → ACE slots" : "Filament → ACE slot")
 								}
 
 								AceSync {}
@@ -1441,7 +1453,7 @@ Item {
 							StyledText {
 								Layout.fillWidth: true
 								visible: Printer.online && Printer.slots.length === 0
-								text: "The ACE has not answered yet"
+								text: "The printer has not said yet what is loaded"
 								tone: Theme.textMuted
 								font.pixelSize: Theme.size.small
 							}
@@ -1647,12 +1659,13 @@ Item {
 						if (root.job?.slicing) return "Slicing…";
 						if (Printer.printing) return "The printer is busy";
 						if (!Printer.online) return "The printer is offline";
+						if (Printer.needsAce(root.job)) return `${Printer.needsAce(root.job)} filaments need an ACE`;
 						return "Hold to print";
 					}
 					icon: "printer_3d"
 					busy: root.sending || !!root.job?.slicing
 					hold: 650
-					enabled: Printer.online && !Printer.printing && root.mapped && !root.sending && (!root.isModel || root.sliced)
+					enabled: Printer.online && !Printer.printing && root.mapped && !Printer.needsAce(root.job) && !root.sending && (!root.isModel || root.sliced)
 					onActivated: Printer.start(root.job.id, root.mapping)
 				}
 			}
@@ -1810,7 +1823,7 @@ Item {
 
 				SectionLabel {
 					Layout.fillWidth: true
-					text: "Loaded in the ACE"
+					text: Printer.direct ? "Loaded in the printer" : "Loaded in the ACE"
 				}
 
 				AceSync {}
@@ -1843,6 +1856,7 @@ Item {
 							anchors.fill: parent
 							radius: Theme.radius.large
 							color: spoolButton.hovered ? Theme.layer2 : Theme.layer1
+							interactive: !Printer.direct
 							onClicked: Printer.tab = "ace"
 
 							// the colour's glow under the pointer

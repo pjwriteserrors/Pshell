@@ -46,8 +46,15 @@ RowLayout {
 
 		StyledText {
 			Layout.fillWidth: true
-			text: root.mismatch ? `Slot holds ${root.slot.type}` : (root.slot ? (root.adapts ? `printed as ${root.slot.type} from slot ${root.slot.slot + 1}` : `${root.grams} · from slot ${root.slot.slot + 1}`) : root.grams)
-			tone: root.mismatch ? Theme.warning : Theme.textMuted
+			text: {
+				if (!root.slot) return root.grams;
+				if (root.slot.direct && !root.slot.loaded) return "No filament in the printer";
+				if (root.mismatch) return `${root.slot.direct ? "The printer" : "Slot"} holds ${root.slot.type}`;
+				const from = root.slot.direct ? "" : ` from slot ${root.slot.slot + 1}`;
+				if (root.adapts) return `printed as ${root.slot.type}${from}`;
+				return from ? `${root.grams} ·${from}` : root.grams;
+			}
+			tone: root.mismatch || (root.slot?.direct && !root.slot.loaded) ? Theme.warning : Theme.textMuted
 			font.pixelSize: Theme.size.small
 		}
 	}

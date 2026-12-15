@@ -263,6 +263,17 @@ class DevicesTest {
 	}
 
 	@Test
+	fun withoutAce() {
+		val p = PrinterState.of(parseJson("""{"slots":[{"slot":100,"index":0,"type":"PLA","color":[175,175,175],"percent":0,"direct":true}],"jobs":[
+			{"id":"a","filaments":[{"tool":0}],"suggested":[{"tool":0,"slot":100}]},
+			{"id":"b","filaments":[{"tool":0},{"tool":1}],"suggested":[{"tool":0,"slot":100},{"tool":1,"slot":100}]}]}"""))!!
+		assertFalse(p.hasAce)
+		assertTrue(Printer.ready(p.jobs[0], Printer.picks(p.jobs[0], emptyMap()), p.slots))
+		// two filaments need the ACE
+		assertFalse(Printer.ready(p.jobs[1], Printer.picks(p.jobs[1], emptyMap()), p.slots))
+	}
+
+	@Test
 	fun jobMapping() {
 		val p = PrinterState.of(parseJson(printerJson))!!
 		val job = p.jobs[1]

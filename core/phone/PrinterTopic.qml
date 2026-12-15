@@ -89,7 +89,8 @@ Topic {
 			type: String(slot.type ?? ""),
 			color: slot.color ?? [0, 0, 0],
 			percent: Number(slot.percent ?? 0),
-			sku: String(slot.sku ?? "")
+			sku: String(slot.sku ?? ""),
+			direct: !!slot.direct
 		})),
 		dryPresets: Printer.dryPresets,
 		jobs: Printer.jobs.map(entry => topic.job(entry)),
@@ -159,6 +160,7 @@ Topic {
 			const entry = Printer.job(String(args.id || ""));
 			if (!entry) throw new Error("That job is gone");
 			if (Printer.printing) throw new Error("The printer is busy");
+			if (Printer.needsAce(entry)) throw new Error(`${Printer.needsAce(entry)} filaments need an ACE`);
 			const tools = (entry.meta?.filaments ?? []).map(filament => filament.tool);
 			const mapping = (args.mapping ?? []).map(pick => ({ tool: Number(pick.tool), slot: Number(pick.slot) }));
 			if (tools.length === 0 || !tools.every(tool => mapping.some(pick => pick.tool === tool && Printer.slot(pick.slot) !== null)))

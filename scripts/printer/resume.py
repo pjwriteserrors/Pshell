@@ -14,7 +14,8 @@ part stands now. Instead:
   "measured" `z_now` is the gap between nozzle and bed in mm, measured by
              hand; the printer is told it with SET_KINEMATIC_POSITION
 - `T<tool>` of the tool printing then: the firmware loads the ACE slot it
-  is mapped to and purges at the back, as between colours
+  is mapped to and purges at the back, as between colours; `direct` (no ACE,
+  the spool on the printer) has nothing to load: the same purge by hand
 - the fans, pressure advance and acceleration as they were, then the layer
 
 The settings block at the end stays as it is.
@@ -24,7 +25,7 @@ import os
 import re
 
 
-def make(source, target, layer, z_mode="homed", z_now=0.0, lift=2.0):
+def make(source, target, layer, z_mode="homed", z_now=0.0, lift=2.0, direct=False):
     """Writes the G-code; returns {layer, z, layers, tool}."""
     with open(source, errors="replace") as src:
         lines = src.readlines()
@@ -120,7 +121,12 @@ def make(source, target, layer, z_mode="homed", z_now=0.0, lift=2.0):
     out.append("G28 X Y\n")
     out.append(f"M190 S{bed}\n")
     out.append(f"M109 S{nozzle}\n")
-    out.append(f"T{tool}\n")
+    if direct:
+        # over the chute at the back, then along the wiper (the path of Orca's filament change)
+        out.append(f"G90\nM83\nG1 Z{up} F900\nG1 X47 Y230 F12000\nG1 Y276 F6000\nG1 E25 F200\nG1 E-1 F2100\n")
+        out.append("G1 Y250 F12000\nG1 X81\nG1 Y273\nG1 X96 F8000\nG1 X81\nG1 X96\nG1 X81\nG1 Y250 F12000\nG1 E1 F2100\n")
+    else:
+        out.append(f"T{tool}\n")
     out.append("G90\nM83\n")
     out.append(f"M104 S{nozzle}\n")
     out.append(f"G1 Z{up} F900\n")

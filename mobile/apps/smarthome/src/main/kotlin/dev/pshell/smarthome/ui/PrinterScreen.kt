@@ -130,13 +130,13 @@ fun PrinterScreen(app: App, nav: Nav, pc: String) {
 					) {
 						Box(Modifier.padding(bottom = 6.dp).size(26.dp).clip(CircleShape).background(if (slot.empty) Theme.colors.surface3 else Color(slot.colour)).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape))
 						Text(if (slot.empty) "Empty" else slot.type, color = Theme.colors.muted, style = Theme.text(11f), maxLines = 1)
-						if (!slot.empty) Text("${slot.percent} %", color = Theme.colors.faint, style = Theme.text(10.5f), maxLines = 1)
+						if (!slot.empty && !slot.direct) Text("${slot.percent} %", color = Theme.colors.faint, style = Theme.text(10.5f), maxLines = 1)
 					}
 				}
 				Box(Modifier.height(12.dp))
 				Mini {
 					MiniRow("Speed", p.speedName, first = true, onClick = { sheet = PrinterSheet.Speed })
-					MiniRow("Dryer", p.dryLine, onClick = { sheet = PrinterSheet.Dryer })
+					if (p.hasAce) MiniRow("Dryer", p.dryLine, onClick = { sheet = PrinterSheet.Dryer })
 					MiniRow("Jobs", p.jobsLine, onClick = { sheet = PrinterSheet.Jobs })
 				}
 			}

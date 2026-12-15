@@ -41,6 +41,8 @@ Singleton {
 
 	// "print" | "ace" | "stats"
 	property string tab: "print"
+	onTabChanged: if (root.tab === "ace" && root.direct) root.tab = "print"
+	onDirectChanged: if (root.tab === "ace" && root.direct) root.tab = "print"
 
 	// ── the printer ───────────────────────────────────────────────────────
 	property bool online: false
@@ -60,7 +62,9 @@ Singleton {
 	property string cameraUrl: ""
 	property bool camera: false
 	property var boxes: []
-	readonly property var slots: root.boxes.reduce((all, box) => all.concat(box.slots), [])
+	// the printer's own spool holder as a slot, when there is no ACE; else null
+	property var direct: null
+	readonly property var slots: root.direct ? [root.direct] : root.boxes.reduce((all, box) => all.concat(box.slots), [])
 	readonly property var ace: root.boxes.length > 0 ? root.boxes[0] : null
 	readonly property bool drying: Number(root.ace?.drying?.status ?? 0) === 1
 
@@ -487,6 +491,12 @@ Singleton {
 		return out;
 	}
 
+	// how many filaments a job has too many for the printer's own spool; 0 when it can print
+	function needsAce(job) {
+		const count = (job?.meta?.filaments ?? root.filamentsOf(job)).length;
+		return root.direct && count > 1 ? count : 0;
+	}
+
 	function slot(index) {
 		return root.slots.find(slot => slot.slot === index) ?? null;
 	}
@@ -568,6 +578,7 @@ Singleton {
 			break;
 		case "ace":
 			root.boxes = data.boxes ?? [];
+			root.direct = data.direct ?? null;
 			root.aceSyncing = false;
 			root.aceSyncedAt = Date.now();
 			break;

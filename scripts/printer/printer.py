@@ -10,6 +10,8 @@ stdin and writes one JSON event per line on stdout.
   pictures (gcode.py), and the shell hears `arrived` and opens the panel.
 - Keeps the printer's LAN MQTT session (kobra.py): status, temperatures,
   the job's progress, the ACE's slots, the chamber light.
+- Without an ACE (the printer answers with no box) the filament is the one on
+  the printer's own holder (`extfilbox`), given as `direct` with the slots.
 - Prints a job: upload over the printer's OctoPrint-style API, then start
   it over MQTT with the slots picked for each of the file's filaments.
 - Keeps a history of the prints that ended (history.json), also of the
@@ -62,6 +64,8 @@ SUFFIXES = (".gcode",) + slicer.MODELS + slicer.PROFILES
 ACTIVE = {"preheating", "auto_leveling", "vibrating", "flow_calibrating", "printing", "pausing", "paused",
           "resuming", "resumed", "stopping", "updated", "downloading", "checking"}
 ENDINGS = {"finished": "finished", "stoped": "stopped", "stopped": "stopped", "canceled": "stopped", "failed": "failed"}
+# the "slot" of the printer's own spool holder, for a printer without an ACE
+DIRECT = 100
 # the preview of a job as this version draws it; older ones are drawn again
 PREVIEW = 3
 
@@ -525,6 +529,11 @@ class Printer:
         self.wake = threading.Event()
         self.busy = False
         self.ace = {}
+        # the spool on the printer's own holder: {type, color, loaded}
+        self.holder = {}
+        self.ace_known = False
+        # empty answers of the ACE while the holder has not answered yet
+        self.bare = 0
         self.project = None
         self.seen_last = False
         self.started = time.monotonic()
@@ -562,6 +571,7 @@ class Printer:
                     # the ACE says nothing on its own while a print runs steadily
                     if ticks % 4 == 0:
                         self.link.publish("multiColorBox", "getInfo")
+                        self.link.publish("extfilbox", "getInfo")
                         self.link.publish("light", "query")
                 except OSError:
                     break
@@ -570,7 +580,7 @@ class Printer:
     def refresh(self):
         if self.link and not self.link.closed.is_set():
             try:
-                for kind, action in (("info", "query"), ("multiColorBox", "getInfo"), ("light", "query")):
+                for kind, action in (("info", "query"), ("multiColorBox", "getInfo"), ("extfilbox", "getInfo"), ("light", "query")):
                     self.link.publish(kind, action)
             except OSError:
                 pass
@@ -617,7 +627,13 @@ class Printer:
         elif kind == "video":
             emit("answer", action=f"video:{message.get('action')}", code=message.get("code"), state=message.get("state"), msg=message.get("msg"))
         elif kind == "multiColorBox" and isinstance(data, dict):
+            if message.get("action") == "getInfo" and data.get("multi_color_box") == []:
+                # taken off the printer: what it held is gone
+                self.ace = {}
+                self.ace_known = True
+                self.bare += 1
             for box in data.get("multi_color_box") or []:
+                self.ace_known = True
                 known = self.ace.setdefault(box.get("id", 0), {"slots": {}})
                 for key in ("loaded_slot", "temp", "drying_status", "status"):
                     if box.get(key) is not None:
@@ -627,17 +643,33 @@ class Printer:
                     known["humidity"] = humidity
                 for slot in box.get("slots") or []:
                     known["slots"][slot.get("index", 0)] = slot
-            boxes = []
-            for ident, box in sorted(self.ace.items()):
-                slots = [{
-                    "box": ident, "index": index, "slot": ident * 4 + index,
-                    "type": slot.get("type", ""), "color": (slot.get("color") or [0, 0, 0])[:3],
-                    "percent": slot.get("consumables_percent", 0), "status": slot.get("status", 0),
-                    "sku": slot.get("sku", ""),
-                } for index, slot in sorted(box["slots"].items())]
-                boxes.append({"id": ident, "loaded": box.get("loaded_slot", -1), "humidity": box.get("humidity"),
-                              "temp": box.get("temp"), "drying": box.get("drying_status"), "slots": slots})
-            emit("ace", boxes=boxes)
+            self._slots()
+        elif kind == "extfilbox" and isinstance(data, dict) and "type" in data:
+            self.holder = data
+            self._slots()
+
+    def _slots(self):
+        """What can be printed from: the ACE's slots, or without one the printer's holder."""
+        if not self.ace_known:
+            return
+        if not self.ace and not self.holder and self.bare < 2:
+            # the holder answers in a moment; a guessed material would slice for it
+            return
+        boxes = []
+        for ident, box in sorted(self.ace.items()):
+            slots = [{
+                "box": ident, "index": index, "slot": ident * 4 + index,
+                "type": slot.get("type", ""), "color": (slot.get("color") or [0, 0, 0])[:3],
+                "percent": slot.get("consumables_percent", 0), "status": slot.get("status", 0),
+                "sku": slot.get("sku", ""),
+            } for index, slot in sorted(box["slots"].items())]
+            boxes.append({"id": ident, "loaded": box.get("loaded_slot", -1), "humidity": box.get("humidity"),
+                          "temp": box.get("temp"), "drying": box.get("drying_status"), "slots": slots})
+        direct = None if boxes else {
+            "box": -1, "index": 0, "slot": DIRECT, "direct": True, "type": self.holder.get("type") or "PLA",
+            "color": (self.holder.get("color") or [200, 200, 200])[:3], "percent": 0, "status": 0, "sku": "",
+            "loaded": self.holder.get("loaded", 1) != 0}
+        emit("ace", boxes=boxes, direct=direct)
 
 
 def printed_file(job):
@@ -671,8 +703,11 @@ def print_job(printer, jobs, job, mapping, settings, carry=None):
         for box_id, box in printer.ace.items():
             for index, slot in box["slots"].items():
                 slots[box_id * 4 + index] = slot
+        direct = any(pick["slot"] == DIRECT for pick in mapping)
+        if direct and len(filaments) > 1:
+            raise ValueError(f"{len(filaments)} filaments need an ACE")
         boxes = []
-        for pick in mapping:
+        for pick in [] if direct else mapping:
             filament = filaments.get(pick["tool"], {})
             slot = slots.get(pick["slot"], {})
             boxes.append({
@@ -698,8 +733,8 @@ def print_job(printer, jobs, job, mapping, settings, carry=None):
                 "flow_calibration": 0 if carry else int(bool(settings.get("flow", False))),
             },
         }
-        if boxes:
-            data["ams_settings"] = {"use_ams": True, "ams_box_mapping": boxes}
+        # always there: a start without it is refused (10115)
+        data["ams_settings"] = {"use_ams": bool(boxes), "ams_box_mapping": boxes}
         # the printer indexes the file a moment after the upload
         time.sleep(1.5)
         printer.send("print", "start", data, slicer=True)
@@ -779,7 +814,8 @@ def main():
                 if job:
                     layer = int(command.get("layer") or 0)
                     target = os.path.join(job["dir"], f"from-{layer}.gcode")
-                    made = resume.make(printed_file(job), target, layer, command.get("zMode") or "homed", float(command.get("zNow") or 0))
+                    made = resume.make(printed_file(job), target, layer, command.get("zMode") or "homed", float(command.get("zNow") or 0),
+                                       direct=any(pick["slot"] == DIRECT for pick in command.get("mapping") or []))
                     carry = dict(made, file=target, remote=remote_name(f"{stem_of(job['name'])}_from{layer}.gcode"))
                     threading.Thread(target=print_job, args=(printer, jobs, job, command.get("mapping") or [], {}, carry), daemon=True).start()
             elif op in ("pause", "resume", "stop"):
@@ -789,6 +825,7 @@ def main():
             elif op == "ace":
                 # what the ACE holds now: asked, not changed
                 printer.send("multiColorBox", "getInfo", None)
+                printer.send("extfilbox", "getInfo", None)
             elif op == "speed":
                 printer.send("print", "update", {"taskid": "-1", "settings": {"print_speed_mode": int(command.get("mode", 2))}})
             elif op == "light":

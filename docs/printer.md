@@ -52,6 +52,13 @@ OrcaSlicer ──export──▶ ~/Prints/inbox/
 - **ACE** page: the spools side by side on a shelf (`AceShelf`) – the one
   feeding turns and glows, its filament runs up as a flowing line – humidity
   and temperature in the box, drying with presets per material.
+- **Without an ACE** the filament comes from the spool on the printer itself:
+  the printer answers `getInfo` with no box, and its own holder (`extfilbox`)
+  says material and colour as set on its screen. The holder stands in as the
+  only slot (number 100, `Printer.direct`), so there is nothing to pick; the
+  ACE page goes away. A model sliced for another material is sliced again for
+  it. A file of several filaments needs the ACE and says so. With the ACE back
+  on, its slots are there again at the next sync.
 - **Sync ACE** (beside the slots, on the ACE page and at rest) asks the ACE
   again what it holds, after a spool was changed; otherwise it is asked
   every minute. The slots picked for a job stay with it – a model keeps
@@ -170,7 +177,8 @@ firmware 2.7.2.7:
   printer's root folder.
 - The start is `print`/`start` on the slicer topic with
   `ams_settings.ams_box_mapping` (`paint_index` = the file's tool,
-  `ams_index` = the slot) and `task_settings`.
+  `ams_index` = the slot) and `task_settings`. Without an ACE `use_ams` is false
+  and the mapping empty; leaving `ams_settings` out is refused (10115).
 
 A print started on the printer or from another app shows its progress, but
 without layer pictures (its G-code is not here).
