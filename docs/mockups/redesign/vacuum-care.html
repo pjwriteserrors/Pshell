@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vacuum – care notes</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+h2.part { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 46px 0 6px; }
+h2.part:first-of-type { margin-top: 0; }
+.part-sub { color: var(--muted); font-size: 13.5px; margin-bottom: 20px; }
+.map { height: 250px; border-radius: 22px; background: var(--surface); position: relative; overflow: hidden; }
+.map .room { position: absolute; border-radius: 6px; opacity: .55; }
+.map .bot { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--app); box-shadow: 0 0 0 4px color-mix(in oklab, var(--app) 30%, transparent); }
+.cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.cells > div { background: var(--surface); border-radius: 16px; padding: 9px 12px; }
+.cells b { display: block; font-size: 14px; }
+.cells span { font-size: 11px; color: var(--muted); }
+.acts { display: flex; gap: 8px; margin-top: 10px; }
+.acts > div { flex: 1; height: 46px; border-radius: 23px; display: grid; place-items: center; background: var(--surface-2); font-size: 20px; }
+.acts > div.main { flex: 2.2; background: var(--app); color: var(--on-app); font-weight: 700; font-size: 15px; display: flex; gap: 7px; justify-content: center; align-items: center; }
+/* a care note */
+.note { display: flex; align-items: center; gap: 12px; background: color-mix(in oklab, var(--amber) 14%, var(--surface)); border-radius: 18px; padding: 10px 8px 10px 14px; margin-top: 8px; }
+.note > .i { font-size: 22px; color: var(--amber); flex: none; }
+.note .tx { flex: 1; min-width: 0; }
+.note .tt { font-weight: 650; font-size: 14px; }
+.note .st { font-size: 12px; color: var(--muted); }
+.note .x { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 19px; color: var(--muted); flex: none; }
+.mini { background: var(--surface); border-radius: 18px; margin-top: 12px; }
+.mini > div { display: flex; align-items: center; padding: 13px 14px; font-size: 14px; border-top: 1px solid var(--line); }
+.mini > div:first-child { border-top: 0; }
+.mini .r { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--amber); color: #2a1f00; font-size: 12px; font-weight: 750; display: grid; place-items: center; }
+.lock { background: linear-gradient(170deg, #26303e 0%, #1a1520 55%, #0d0b0c 100%); }
+.lock .clock { font-size: 76px; font-weight: 300; letter-spacing: -3px; text-align: center; color: #fff; margin-top: 30px; }
+.lock .date { text-align: center; color: rgba(255,255,255,.7); font-size: 14px; }
+.nt { margin: 26px 12px 0; background: rgba(30,28,30,.86); border-radius: 26px; padding: 14px; color: #f2eeea; }
+.nt .hd { display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255,255,255,.6); }
+.nt .hd b { color: var(--app); }
+.nt .tt { font-weight: 700; font-size: 15px; margin-top: 8px; }
+.nt .st { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 2px; }
+.hcard { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 20px; padding: 12px; margin-top: 8px; }
+.hcard .ic { width: 42px; height: 42px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 22px; flex: none; }
+</style>
+</head>
+<body style="--app: #ffd166; --on-app: #2a1f00">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="robot_vacuum"></i></div>
+	<div><h1>Vacuum · care notes</h1><div class="sub">Home Assistant's notifications of the robot (clean sensors, replace filter, …) in the Smart Home app</div></div>
+	<a class="back" href="smarthome.html" style="margin-left:auto">Smart Home</a><a class="back" href="index.html">All apps</a>
+</div>
+
+<h2 class="part">Vacuum page</h2>
+<div class="part-sub">A: every note under the buttons, ✓ dismisses it in Home Assistant. B: one row "Care" in the list, the notes in a sheet.</div>
+
+<div class="phones">
+
+<!-- A inline -->
+<div><div class="cap"><b>A</b> · notes on the page</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:02</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="chip">98 % · docked</div></div>
+		<div class="large">Connor</div>
+		<div class="map mt8">
+			<div class="room" style="left:30px;top:30px;width:120px;height:90px;background:#7fb2ff"></div>
+			<div class="room" style="left:156px;top:30px;width:150px;height:140px;background:#ffb86b"></div>
+			<div class="room" style="left:30px;top:126px;width:120px;height:90px;background:#8fd6a0"></div>
+			<div class="bot" style="left:200px;top:190px"></div>
+		</div>
+		<div class="acts"><div class="main"><i class="i" data-i="play"></i>Clean all</div><div><i class="i" data-i="pause"></i></div><div><i class="i" data-i="home_outline"></i></div></div>
+		<div class="note"><i class="i" data-i="alert_circle_outline"></i><div class="tx"><div class="tt">Clean the sensors</div><div class="st">today 10:00</div></div><div class="x"><i class="i" data-i="check"></i></div></div>
+		<div class="note"><i class="i" data-i="air_filter"></i><div class="tx"><div class="tt">Replace the filter</div><div class="st">5 % left · yesterday</div></div><div class="x"><i class="i" data-i="check"></i></div></div>
+		<div class="cells"><div><b>Full</b><span>Clean water</span></div><div><b>OK</b><span>Dirty water</span></div><div><b>62 %</b><span>Dust bag</span></div></div>
+		<div class="mini">
+			<div>Last run<span class="r">Today 9:10 · 42 m²</span></div>
+			<div>Settings · care · schedule<span class="r"><i class="i" data-i="chevron_right"></i></span></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- B row + sheet -->
+<div><div class="cap"><b>B</b> · one row, notes in a sheet</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:02</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="chip">98 % · docked</div></div>
+		<div class="large">Connor</div>
+		<div class="map mt8">
+			<div class="room" style="left:30px;top:30px;width:120px;height:90px;background:#7fb2ff"></div>
+			<div class="room" style="left:156px;top:30px;width:150px;height:140px;background:#ffb86b"></div>
+			<div class="room" style="left:30px;top:126px;width:120px;height:90px;background:#8fd6a0"></div>
+		</div>
+		<div class="acts"><div class="main"><i class="i" data-i="play"></i>Clean all</div><div><i class="i" data-i="pause"></i></div><div><i class="i" data-i="home_outline"></i></div></div>
+		<div class="mini">
+			<div>Care<span class="r"><span class="badge">2</span><i class="i" data-i="chevron_right"></i></span></div>
+			<div>Last run<span class="r">Today 9:10 · 42 m²</span></div>
+		</div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="b" style="font-size:17px">Care</div>
+		<div class="note"><i class="i" data-i="alert_circle_outline"></i><div class="tx"><div class="tt">Clean the sensors</div><div class="st">today 10:00</div></div><div class="x"><i class="i" data-i="check"></i></div></div>
+		<div class="note"><i class="i" data-i="air_filter"></i><div class="tx"><div class="tt">Replace the filter</div><div class="st">5 % left · yesterday</div></div><div class="x"><i class="i" data-i="check"></i></div></div>
+	</div>
+</div></div></div>
+
+<!-- Home + push -->
+<div><div class="cap"><b>Home</b> · the vacuum card says so</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>14:02</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="large">Home</div>
+		<div class="hcard"><div class="ic"><i class="i" data-i="robot_vacuum"></i></div><div class="grow"><div class="b">Connor</div><div class="small" style="color:var(--amber)">Clean the sensors · +1</div></div><div class="btn sm tonal"><i class="i" data-i="play"></i>Clean</div></div>
+		<div class="hcard"><div class="ic"><i class="i" data-i="washing_machine"></i></div><div class="grow"><div class="b">Washing machine</div><div class="small muted">Off</div></div></div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_outline"></i><span>Home</span></div><div><i class="i" data-i="lightbulb_outline"></i><span>Light</span></div><div><i class="i" data-i="printer_3d"></i><span>Printer</span></div><div><i class="i" data-i="flash_outline"></i><span>Power</span></div></div>
+</div></div></div>
+
+<div><div class="cap"><b>Push</b> · once per note, tap opens the vacuum</div>
+<div class="phone"><div class="screen lock">
+	<div class="status" style="color:#fff"><span></span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="clock">10:00</div>
+	<div class="date">Tuesday, 15 December</div>
+	<div class="nt">
+		<div class="hd"><b><i class="i" data-i="home_lightbulb_outline"></i></b>Smart Home · now</div>
+		<div class="tt">Clean the sensors</div>
+		<div class="st">Connor</div>
+	</div>
+</div></div></div>
+
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

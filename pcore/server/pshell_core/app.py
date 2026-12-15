@@ -257,7 +257,7 @@ def build(config):
     async def startup(app):
         app["background"] = [asyncio.ensure_future(job) for job in (ticker(app), watcher(app), housekeeping(app), calendar.nightly(app), calendar.follow(app),
                                                                     smarthome.poller(app), app["power"].run(), app["smarthome"].hass.run(),
-                                                                    app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), app["scenes"].run(), expenses.reminder(app),
+                                                                    app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), app["smarthome"].printer.run(), app["scenes"].run(), expenses.reminder(app),
                                                                     reminders.scheduler(app), gamedeals.poller(app), watches.scheduler(app))]
 
     async def cleanup(app):

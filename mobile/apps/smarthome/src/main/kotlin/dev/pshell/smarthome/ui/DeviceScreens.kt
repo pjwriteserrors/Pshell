@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
-import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
@@ -51,7 +50,6 @@ import dev.pshell.smarthome.data.Home
 import dev.pshell.smarthome.data.Node
 import dev.pshell.smarthome.data.Plug
 import dev.pshell.smarthome.data.jsonOf
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import java.time.Instant
@@ -59,6 +57,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import dev.pshell.smarthome.data.printer
 import kotlin.math.roundToInt
 
 // ── Energy ────────────────────────────────────────────────────────────────
@@ -203,9 +202,8 @@ fun DevicesScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
 	val strips by repo.strips.collectAsState()
-	val pcs by app.core.pcs.collectAsState()
-	val printerPc = remember(pcs) { repo.printerPc() }
-	val printer by remember(printerPc?.id) { printerPc?.let { app.core.topic(it.id, "printer") } ?: flowOf(null) }.collectAsState(null)
+	val printer by remember { repo.printer() }.collectAsState(null)
+	val shownPrinter = printer?.takeIf { it.configured || it.pc.isNotEmpty() }
 	var scanning by remember { mutableStateOf(false) }
 	var adding by remember { mutableStateOf(false) }
 	Body(onRefresh = { repo.refresh() }) {
@@ -220,18 +218,11 @@ fun DevicesScreen(app: App, nav: Nav) {
 			}
 		}
 		val loose = home.loose
-		if (loose.isNotEmpty() || printerPc != null) {
+		if (loose.isNotEmpty() || shownPrinter != null) {
 			Label("Not on a plug")
 			Card(tight = true) {
 				for (node in loose) ListRow(deviceIcon(node), node.name, subtitle = { nodeState(node, strips[node.id])?.let { Sub(it) } }, onClick = { openNode(nav, node) }) { Chevron() }
-				if (printerPc != null) ListRow("printer_3d", "Printer", subtitle = {
-					Sub(when {
-						printer == null -> printerPc.name
-						printer["printing"].bool -> "Printing · ${((printer["progress"].num ?: 0.0) * 100).roundToInt()} %"
-						printer["online"].bool -> "Ready"
-						else -> "Offline"
-					})
-				}, onClick = { nav.push(Page.Printer(printerPc.id)) }) { Chevron() }
+				if (shownPrinter != null) ListRow("printer_3d", "Printer", subtitle = { Sub(printerLine(shownPrinter)) }, onClick = { nav.push(Page.Printer) }) { Chevron() }
 			}
 		}
 		if (home.loaded && home.plugs.isEmpty() && loose.isEmpty()) Quiet("No devices")

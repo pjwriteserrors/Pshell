@@ -17,25 +17,34 @@ copy() {
     ssh "$PI" "mkdir -p ~/$DIR/server ~/$DIR/client ~/$DIR/web && sudo mkdir -p /mnt/storage/pshell-core"
     local out
     out=$(
-        rsync -rlptzi --delete --exclude __pycache__ --exclude tests --exclude '*.pyc' \
+        # by content: a file whose time alone differs is not a change
+        rsync -rlptzci --delete --exclude __pycache__ --exclude tests --exclude '*.pyc' \
             "$REPO/pcore/server/" "$PI:$DIR/server/"
-        rsync -rlptzi --delete --exclude __pycache__ "$REPO/pcore/client/" "$PI:$DIR/client/"
+        rsync -rlptzci --delete --exclude __pycache__ "$REPO/pcore/client/" "$PI:$DIR/client/"
         if [ -d "$REPO/pcore/web" ]; then
-            rsync -rlptzi --delete "$REPO/pcore/web/" "$PI:$DIR/web/"
+            rsync -rlptzci --delete "$REPO/pcore/web/" "$PI:$DIR/web/"
         fi
     )
     [ -n "$out" ] && echo "$out" | sed 's/^/  /'
     CHANGED_CODE=$(echo "$out" | grep -Ec '^([<>]f|\*deleting).*\.py$' || true)
-    CHANGED_IMAGE=$(echo "$out" | grep -Ec '^[<>]f.*(Dockerfile|docker-compose\.yml|corectl)$' || true)
+}
+
+# the container's id and start: what compose did is seen, not guessed
+started() {
+    ssh "$PI" "docker inspect -f '{{.Id}} {{.State.StartedAt}}' pshell-core 2>/dev/null" || true
 }
 
 up() {
     copy
+    local before
+    before=$(started)
     echo "building and starting …"
     ssh "$PI" "cd ~/$DIR && $COMPOSE up -d --build --remove-orphans"
-    if [ "${CHANGED_CODE:-0}" != "0" ] && [ "${CHANGED_IMAGE:-0}" = "0" ]; then
+    # the code is bind-mounted: compose recreates the container only for a new
+    # image or compose file, new code alone needs a restart
+    if [ "${CHANGED_CODE:-0}" != "0" ] && [ -n "$before" ] && [ "$(started)" = "$before" ]; then
         ssh "$PI" "docker restart pshell-core >/dev/null"
-        echo "restarted for the new code"
+        echo "restarted for the new code ($CHANGED_CODE files)"
     fi
     firewall_hint
     for _ in $(seq 1 30); do

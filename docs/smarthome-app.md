@@ -10,7 +10,8 @@ of it (no separate Light app). Plan: `docs/mobile-apps.md` › "10. Smart Home (
   `mobile/apps/smarthome/build/outputs/apk/debug/smarthome-debug.apk`; tests
   `./build.sh :apps:smarthome:testDebugUnitTest --max-workers=2` (`SmartHomeTest`: hue and wheel,
   colour order, throttle and merging, strip state, effects, plugs and nodes, scenes and the
-  libraries; `DevicesTest`: washer, vacuum, printer). Checklist: `docs/testing/smarthome-app.md`.
+  libraries; `DevicesTest`: washer, vacuum, printer; `FilamentTest`: the filament view, labels, the
+  swap plan, list lines and order, the month's cost, the spool form). Checklist: `docs/testing/smarthome-app.md`.
 - No sign-in of its own: the base app (`:lib:link` `CoreConnection`) says where core is, lends its
   device token and the palette, and links the PCs. Signed like `:core`.
 
@@ -74,12 +75,16 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
   /api/smarthome/scan`: plugs and strips, add with a name), add a device.
 - **Washing machine, vacuum, printer**: see below.
 - **Notifications** (`widget/Notify.kt`): core's notices (washer done, vacuum stuck, print done or
-  failed, plug alert), each once by id; heard on the event socket while the app runs and fetched
+  failed, plug alert, spool swap soon, spool swap with the actions Resume and "Other spool",
+  filament low), each once by id; heard on the event socket while the app runs and fetched
   every 15 minutes (`RefreshWorker`, `GET /api/smarthome/notices?since=`). Channels "Devices" and
-  "Plug alerts". A tap opens the device.
+  "Plug alerts" (the swaps go there too). A tap opens the device. Resume is a broadcast
+  (`FilamentReceiver`): `POST …/filament/load {id: the waiting swap's spool, resume: true}`.
 - **Widgets** (Glance, `widget/Widgets.kt`): Scenes (4×1, tap applies), Light (2×1, the strip
   opened last, tap toggles), Power (2×2, now, this month, forecast), Washer (2×1), All off (1×1),
-  Clean (1×1, `vacuum.start`).
+  Clean (1×1, `vacuum.start`), Filament (2×2 the spool in the printer with its grams; 4×1 while
+  printing the swap counting down with a button to the swap on the printer page, a waiting swap
+  with a button to choose the spool, idle the spool, the stock and weighing).
 
 ## Washing machine, vacuum, printer
 
@@ -94,7 +99,9 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
   More: last runs, done alert, remote start, drum clean · check-up · the device's other entities
   (`…/washer/call`).
 - **Vacuum** (`ui/VacuumScreen.kt`, `data/Vacuum.kt`; core `…/vacuum`, `…/vacuum/map`,
-  `…/vacuum/call`): the map from the pixel runs (rooms, walls, path, robot, charger, obstacles), rooms
+  `…/vacuum/call`, `…/vacuum/dismiss`): Home Assistant's notes of the robot ("Clean the sensors")
+  under the buttons, ✓ dismisses one there (mockup `redesign/vacuum-care.html` A), the first on
+  Home's card in amber, each new one as notification `vacuum_care`; the map from the pixel runs (rooms, walls, path, robot, charger, obstacles), rooms
   tapped in order, zone (a box, ×1–3), go here, find robot; mode, suction, water, passes; one main
   button by state (all, n rooms, zone, go here, stop, resume), pause, dock; station levels, last run.
   Settings: every group of the portal compact (cleaning, per room, station, care with hold to reset,
@@ -105,4 +112,22 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
   time left, layer, temperatures; pause/resume, stop; ACE slots, speed, dryer; jobs (print with the
   suggested slots, forget). The camera's FLV comes from the daemon's `/stream/printer` through the
   base app (`ICore.blob` allows that path; `CoreConnection.stream` hands out the pipe) into ExoPlayer
-  over a `PipeDataSource`. Not here: the printer's statistics and history, print options.
+  over a `PipeDataSource`. Not here: print options.
+- **Filament** (`ui/FilamentScreens.kt`, `data/Filament.kt`; core `/api/smarthome/filament`, event
+  `filament`, docs/core.md "Filament"; mockup `docs/mockups/redesign/printer-filament.html`
+  "Phone · Smart Home app" and "Phone · widgets"). Here and not in an app of its own: the spools
+  belong to the printer, which is a device of this app, and the swap lives on the printer's page.
+  The printer page gets Print / Filament / Stats (the tabs only with a core that has filament).
+  Filament: the spool in the printer (Weigh, Swap = which spool is in, `POST …/load {id}`), the
+  stock by grams (low in amber, "Low" filters), "+ Spool" (material, colour and its name, brand,
+  net, empty spool, price, count, Orca profile as text), QR scan in the app bar (zxing, as the base
+  app; the label says `pshell:spool:<id>`, as the shell prints it), without a camera a spool picker.
+  Weigh: the gross weight typed on a keypad, the empty spool's weight (the spool's, else its
+  brand's, typed once and kept for the brand), what is left; the printer key also loads it.
+  A spool's page: ring, material · brand · price, grams, Weigh / Load, opened and dried (a tap
+  sets today), the jobs that fit, its history; edit, delete, the label as a QR code. Print tab
+  while printing with a plan: the next swap counting down (spool emptying, the next one, its
+  layer) and "Swap now" (`POST …/swap`, asked first); a swap that waits: "Load <spool>", the spool
+  that is in picked from the stock, Resume (`POST …/load {id, resume: true}`). Stats: this month's
+  cost (filament and power), used, waste (prints that did not finish), the stock and its value,
+  the last prints with their cost.

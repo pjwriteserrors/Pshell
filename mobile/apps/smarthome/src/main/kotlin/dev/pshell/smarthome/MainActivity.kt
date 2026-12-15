@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.smarthome.ui.Nav
 import dev.pshell.smarthome.ui.Page
@@ -22,6 +24,12 @@ class MainActivity : ComponentActivity(), Shell {
 	private val app get() = application as App
 	private val nav = Nav()
 	private val permissions = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+	private var scanned: ((String) -> Unit)? = null
+	private val scanner = registerForActivityResult(ScanContract()) { result ->
+		val done = scanned
+		scanned = null
+		result.contents?.takeIf { it.isNotBlank() }?.let { done?.invoke(it) }
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		enableEdgeToEdge()
@@ -54,13 +62,30 @@ class MainActivity : ComponentActivity(), Shell {
 			"strip" -> if (node.isNotEmpty()) nav.push(Page.Strip(node))
 			"washer" -> if (node.isNotEmpty()) nav.push(Page.Washer(node))
 			"vacuum" -> if (node.isNotEmpty()) nav.push(Page.Vacuum(node))
-			"printer" -> nav.push(Page.Printer(node))
+			"printer" -> {
+				nav.push(Page.Printer)
+				// node: the tab or what to open on it (filament, stats, weigh, load, swap)
+				when (node) {
+					"filament", "weigh", "add" -> nav.printerTab = 1
+					"stats" -> nav.printerTab = 2
+					"load", "swap" -> nav.printerTab = 0
+				}
+				if (node in setOf("weigh", "load", "swap", "add")) nav.printerAsk = node
+			}
 			"plug" -> if (node.isNotEmpty()) nav.push(Page.Plug(node))
 		}
 	}
 
 	override fun openCore() {
 		startActivity(CoreConnection.openOrInstall(this))
+	}
+
+	override fun scan(done: (String) -> Unit): Boolean {
+		if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return false
+		scanned = done
+		return runCatching {
+			scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("").setBeepEnabled(false).setOrientationLocked(false))
+		}.onFailure { scanned = null }.isSuccess
 	}
 
 	override fun start(intent: Intent): Boolean = try {

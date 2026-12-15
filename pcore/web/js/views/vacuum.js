@@ -258,7 +258,29 @@ export default function vacuumPage(route, app, known) {
 
 	// ══ CARE ══════════════════════════════════════════════════════════════
 	const parts = h("div.vac-parts");
-	const careCard = h("section.vac-card", h("div.vac-card-head", icon("wrench_outline"), h("h2", "Care")), parts);
+	const notesEl = h("div.vac-notes");
+	const careCard = h("section.vac-card", h("div.vac-card-head", icon("wrench_outline"), h("h2", "Care")), notesEl, parts);
+
+	// Home Assistant's notifications of the robot ("Clean the sensors"); ✓ dismisses one there
+	function paintNotes(notes) {
+		clear(notesEl);
+		for (const note of notes || []) {
+			const sub = [(note.text || "").split("\n")[0], note.at ? when(note.at) : ""].filter(Boolean).join(" · ");
+			const done = h("button.icon-btn.small", { type: "button", title: "Done", "aria-label": "Done" }, icon("check"));
+			const row = h("div.vac-note", icon(/filter/.test(note.kind) ? "air_filter" : "alert_circle_outline"),
+				h("div.vac-note-tx", h("b", note.title), sub ? h("span", sub) : null), done);
+			done.onclick = async () => {
+				row.remove();
+				try {
+					await api.post(`/api/smarthome/nodes/${encodeURIComponent(id)}/vacuum/dismiss`, { id: note.id });
+				} catch (error) {
+					notesEl.appendChild(row);
+					errorToast(error);
+				}
+			};
+			notesEl.appendChild(row);
+		}
+	}
 
 	// ══ SETTINGS ══════════════════════════════════════════════════════════
 	const groupsEl = h("div.vac-groups");
@@ -378,6 +400,7 @@ export default function vacuumPage(route, app, known) {
 			}
 			if (!page.dataset.ready) build();
 			paint();
+			paintNotes(got.notes);
 			app.el?.top?.setTitle(view);
 			loadMap();
 		} catch (error) {
@@ -1540,6 +1563,7 @@ export default function vacuumPage(route, app, known) {
 	resize.observe(mapNotch);
 	const offs = [
 		api.on("hass", onStates),
+		api.on("vacuum_notes", data => data.node === id && paintNotes(data.notes)),
 		api.on("smarthome", data => {
 			const fresh = (data.nodes || []).find(n => n.id === id);
 			if (fresh) node = fresh;

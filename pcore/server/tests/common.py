@@ -14,6 +14,7 @@ import aiohttp
 from aiohttp import web
 
 HERE = Path(__file__).resolve().parent.parent
+os.environ["PCORE_PRINTER_FIND"] = "0"      # the tests never look for the real printer on the LAN
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "client"))
 

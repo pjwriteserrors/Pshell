@@ -68,14 +68,82 @@ OrcaSlicer ──export──▶ ~/Prints/inbox/
   thin bar filling toward the target while heating), the chamber light, the camera – its stream in a window of its own
   (`CameraWindow`), closing it stops the stream – and pop-out: the same
   panel as a window (`PrinterWindow`), kept as `windowed` in printer.json.
-- `>printer` in the launcher, `scripts/ipc.sh printer open|toggle|tab <print|ace|stats>|window|camera|light|refresh|pause|resume`,
-  `printer show <job folder>`.
+- `>printer` in the launcher, `scripts/ipc.sh printer open|toggle|tab <print|ace|filament|stats>|window|camera|light|refresh|pause|resume`,
+  `printer show <job folder>`; `printer spool <id>` / `printer weigh [id]`
+  (the Filament page on a spool, or weighing it), `printer filament` (the
+  stock and the plan as JSON).
 
 `~/.local/state/pshell/printer.json` holds `address`, `inbox`, `jobs`,
 `options` and `windowed`; `printer-history.json` the prints that ended.
 Without an address the panel asks for one. A job's preview lives in
 `~/.cache/pshell/printer/<job>`: `model.bin` (the 3D part), `top-NNN.png`,
 `model.png` (cards), `thumb.png`; it is drawn again when missing or older.
+
+## Filament (without the ACE)
+
+The spools at home and what each print takes of them live on pshell-core
+(`pshell_core/filament.py`, docs/core.md "Filament"), so the shell, the
+phone's Smart Home app and the portal see one stock. In the shell:
+`core/services/Filament.qml` (the stock from `GET …/filament` and the event
+`filament`, every change, the forecast and the plan) and the views below.
+One spool feeds at a time; while no ACE is connected (`Printer.hasAce`) the
+ACE page gives way to **Filament** and the print page picks a spool instead
+of slots. With an ACE everything is as before.
+
+- **Filament** page (`FilamentPage`): the spools as a list grouped by
+  material – colour, brand, a bar and the grams left, opened, worth – with
+  *All / Low / Dry* (open longer than the material keeps), search (name,
+  material, brand, colour word: "black"), sort (least left, name, colour,
+  newest), the stock's weight and worth, *+ Spool*; the empty ones folded at
+  the end. The picked spool on the right (`SpoolDetail`): grams, metres,
+  euros, when weighed, opened, dried, the profile, the PC's jobs it still
+  fits, its last prints; *Weigh*, *Swap* (it is the one in the printer now),
+  *Label*, *Edit*. The gear holds the settings (low under, buffer, warning,
+  pause by core or G-code, €/kWh and the printer's plug, the tasks list).
+- **Weigh**: what the scale shows minus the empty spool (the spool's, else
+  its brand's; a weight typed is kept for the brand). **Add** takes material,
+  brand, name, colour (or one of the usual ones), net weight, empty spool,
+  price, the Orca filament profile and a count; *Labels* prints their labels.
+- **Label**: `scripts/printer/labels.py` writes
+  `~/.cache/pshell/printer/labels.html` (62 × 29 mm labels, QR code of
+  `pshell:spool:<id>` by qrencode, name, material, brand, colour) and opens
+  it in the browser to print. The phone scans that text.
+- **Before printing** (`SpoolPlan`): the spool it starts with – the one in
+  the printer when material and colour suit the slicing, else the stock's
+  nearest – and a hint with *Recolour* when the G-code was sliced in another
+  colour. The daemon reads the job's filament curve (`curve`: grams and time
+  up to each layer, `gcode.curve`) and core's forecast lays it on the spools
+  (`Timeline`): where the spool ends (minus the buffer), the swap onto the
+  next spool of that kind (another can be picked), the night shaded. A swap
+  at night offers *Start with full spool · no swap* and *Start HH:MM · swap
+  HH:MM* (a reminder at that time). Then the buffer, pause by, colour
+  changes by height (`ColourChanges`: the part as a stack, a spool from a
+  layer on – the same pause), filament and power cost (the plug's kWh per
+  hour of earlier prints), when it ends. *Hold to print* starts it; with
+  pause by G-code the daemon writes `M600` at the swaps' layers (`print`
+  settings `pauses`). Once started the plan goes to core (`POST …/plan`),
+  which follows the layer, warns `warn` minutes ahead and pauses at the swap.
+- **Printing** (`SwapCard`, in place of the heaters while a swap is ahead):
+  the spool feeding and its grams, the swap counting down with its layer and
+  time of day, the next spool, *Swap now* (pause at the next layer).
+  **Paused for a swap** (`SwapWait`): which spool to load and how much is to
+  go, the spool now in (the planned one first), *Hold to resume* (`POST
+  …/load {id, resume}`).
+- **Stats**: this month's cost (filament and power), grams used, waste
+  (failed and stopped prints), per print; each last print with its cost.
+- Around: core's notices become notifications (not mirrored to the phone,
+  which has them itself): *Spool swap in 10 min*, *Printer paused · load X*
+  with *Resume*, *Other spool*, *Camera*; a spool gone low; the end of a
+  print with the grams taken and the cost. A spool going low (a print from
+  this PC, or weighed here) adds a task "Filament: …" to the tasks list of
+  the settings (Inbox by default) – once, until the spool is full again
+  (`~/.local/state/pshell/filament.json`). The swap and the end of the
+  running print are read-only entries in the calendar (not on the watch).
+  `>fil` in the launcher lists the spools (by name, material or colour) and
+  weighs the one in the printer or adds one. The PC's jobs go to core
+  (`PUT …/jobs`) so a spool knows which jobs it still fits.
+- Untested on the printer: whether the Kobra S1 honours `M600`; pause by
+  core is the default.
 
 ## Models and slicer profiles
 

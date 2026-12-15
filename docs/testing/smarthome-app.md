@@ -99,8 +99,21 @@ Druckers über `/stream/printer`).
 - [ ] Jobs: neuen Job drucken (Slots zugeordnet), vergessen
 - [ ] Druck fertig: Benachrichtigung „Print done“ (am PC kommt zusätzlich die eigene Meldung)
 
+### Filament (braucht pcore mit `filament.py`; Schreibendes nur gegen einen Test-pcore)
+- [ ] Tabs Print / Filament / Stats erscheinen erst mit dem neuen pcore
+- [ ] Filament: Spule im Drucker mit Gramm, Bestand nach Gramm, wenig Rest gelb, „Low“ filtert
+- [ ] „+ Spool“: Material, Farbe + Name, Marke, Netto, Leerspule, Preis, Anzahl, Orca-Profil
+- [ ] QR-Scan eines Etiketts (`pshell:spool:<id>`) öffnet Wiegen; fremder Code: „Not a spool label“
+- [ ] Wiegen: Brutto tippen, Leerspule (Marke gemerkt), Rest stimmt; Druckertaste lädt sie auch
+- [ ] Spulenseite: Ring, Opened/Dried setzen, Fits, Verlauf, Bearbeiten, Löschen, QR-Etikett
+- [ ] Druck mit Plan: Wechsel-Countdown, „Swap now“ fragt nach
+- [ ] Wartender Wechsel: „Load …“, Spule wählen, Resume
+- [ ] Push „Spool swap in … min“, „Printer paused · load …“ mit Resume / Other spool, „… g left“
+- [ ] Stats: Monatskosten, Verbrauch, Ausschuss, letzte Drucke mit Kosten
+
 ## 11. Widgets
 - [ ] Scenes (4×1): Antippen wendet an
 - [ ] Light (2×1): zeigt den zuletzt geöffneten Streifen in Farbe, Antippen schaltet
 - [ ] Power (2×2): Leistung, Monat, Prognose; Antippen öffnet Energy
 - [ ] Washer (2×1), All off (1×1), Clean (1×1) startet den Saugroboter
+- [ ] Filament (2×2): Spule im Drucker, Gramm; 4×1: beim Druck Wechsel-Countdown (Knopf öffnet „Swap now“), sonst Spule, Bestand, Wiegen

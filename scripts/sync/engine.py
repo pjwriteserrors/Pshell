@@ -29,6 +29,7 @@ import sqlite3
 import time
 
 import hlc
+from offline import Offline  # noqa: F401 – re-exported
 from textdoc import TextDoc
 
 SCHEMA = """
@@ -40,9 +41,6 @@ CREATE TABLE IF NOT EXISTS seen (col TEXT, id TEXT, fields TEXT, text TEXT, PRIM
 """
 COMPACT_AFTER = 200      # changes of one document before a snapshot replaces them
 
-
-class Offline(Exception):
-    pass
 
 
 class Store:

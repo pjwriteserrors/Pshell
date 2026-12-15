@@ -27,16 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
-import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.smarthome.App
 import dev.pshell.smarthome.data.Plug
 import dev.pshell.smarthome.data.Scene
-import kotlinx.coroutines.flow.flowOf
+import dev.pshell.smarthome.data.PrinterState
+import dev.pshell.smarthome.data.printer
 import kotlin.math.roundToInt
 
 /** Mockup screen 1: power now, the month, scenes, what runs, the devices (not their plugs). */
@@ -63,7 +62,7 @@ fun HomeScreen(app: App, nav: Nav) {
 /** one card of Home's devices: what it is, what it does, its plug and where a tap leads */
 private class DeviceItem(
 	val key: String, val name: String, val icon: String, val line: String, val active: Boolean,
-	val plug: Plug?, val busy: Boolean, val open: () -> Unit,
+	val plug: Plug?, val busy: Boolean, val warn: Boolean = false, val open: () -> Unit,
 )
 
 /**
@@ -76,25 +75,19 @@ private fun Devices(app: App, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
 	val strips by repo.strips.collectAsState()
-	val pcs by app.core.pcs.collectAsState()
-	val printerPc = remember(pcs) { repo.printerPc() }
-	val printer by remember(printerPc?.id) { printerPc?.let { app.core.topic(it.id, "printer") } ?: flowOf(null) }.collectAsState(null)
+	val printer by remember { repo.printer() }.collectAsState(null)
 	val items = buildList {
 		for (node in home.nodes) {
 			if (!node.strip && node.ui != "washer" && node.ui != "vacuum") continue
 			val strip = strips[node.id]
-			val line = nodeState(node, strip) ?: if (node.busy) "Running" else ""
+			val care = node.care
+			val line = care.firstOrNull()?.let { if (care.size > 1) "$it · +${care.size - 1}" else it }
+				?: nodeState(node, strip) ?: if (node.busy) "Running" else ""
 			val active = if (node.strip) strip?.on == true else node.busy
-			add(DeviceItem(node.id, node.name, deviceIcon(node), line, active, null, node.busy) { openNode(nav, node) })
+			add(DeviceItem(node.id, node.name, deviceIcon(node), line, active, null, node.busy, care.isNotEmpty()) { openNode(nav, node) })
 		}
-		if (printerPc != null) {
-			val printing = printer["printing"].bool
-			val line = when {
-				printing -> "Printing · ${((printer["progress"].num ?: 0.0) * 100).roundToInt()} %"
-				printer["online"].bool -> "Ready"
-				else -> "Offline"
-			}
-			add(DeviceItem("printer", "Printer", "printer_3d", line, printing, null, printing) { nav.push(Page.Printer(printerPc.id)) })
+		printer?.takeIf { it.configured || it.pc.isNotEmpty() }?.let { p ->
+			add(DeviceItem("printer", "Printer", "printer_3d", printerLine(p), p.printing, null, p.printing) { nav.push(Page.Printer) })
 		}
 	}
 	if (items.isEmpty()) return
@@ -115,7 +108,7 @@ private fun DeviceCard(item: DeviceItem, modifier: Modifier) {
 		}
 		Spacer(Modifier.weight(1f))
 		Text(item.name, color = c.fg, style = Theme.text(14.5f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Text(item.line, color = if (item.active) c.muted else c.faint, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(item.line, color = if (item.warn) c.amber else if (item.active) c.muted else c.faint, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 	}
 }
 
@@ -134,12 +127,10 @@ fun SceneBar(app: App, scenes: List<Scene>, active: Set<String>) {
 private fun Running(app: App, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
-	val pcs by app.core.pcs.collectAsState()
-	val printerPc = remember(pcs) { repo.printerPc() }
-	val printer by remember(printerPc?.id) { printerPc?.let { app.core.topic(it.id, "printer") } ?: flowOf(null) }.collectAsState(null)
+	val printer by remember { repo.printer() }.collectAsState(null)
 	val washers = home.washers.filter { it.busy }
 	val vacuums = home.vacuums.filter { it.busy }
-	val printing = printer["printing"].bool
+	val printing = printer?.printing == true
 	if (washers.isEmpty() && vacuums.isEmpty() && !printing) return
 	Label("Running")
 	for (washer in washers) {
@@ -147,13 +138,18 @@ private fun Running(app: App, nav: Nav) {
 		RunRow("washing_machine", washer.name, head["state"].str.takeIf { head["unit"].str == "min" }?.let { "$it min" } ?: "",
 			head["name"].str.ifEmpty { "Running" }, null) { nav.push(Page.Washer(washer.id)) }
 	}
-	if (printing && printerPc != null) {
-		val left = (printer["secondsLeft"].num ?: 0.0).toInt()
-		val progress = (printer["progress"].num ?: 0.0).toFloat()
-		RunRow("printer_3d_nozzle", "Printer", duration(left),
-			"${printer["printingTitle"].str} · layer ${printer["layer"].num?.toInt() ?: 0} / ${printer["layers"].num?.toInt() ?: 0}", progress) { nav.push(Page.Printer(printerPc.id)) }
+	printer?.takeIf { it.printing }?.let { p ->
+		RunRow("printer_3d_nozzle", "Printer", duration(p.secondsLeft.toInt()), "${p.title} · layer ${p.layer} / ${p.layers}", p.progress.toFloat()) { nav.push(Page.Printer) }
 	}
 	for (vacuum in vacuums) RunRow("robot_vacuum", vacuum.name, "", vacuum.head["state"].str.replaceFirstChar(Char::uppercase).ifEmpty { "Cleaning" }, null) { nav.push(Page.Vacuum(vacuum.id)) }
+}
+
+/** `Printing · 63 %`, `Ready`, `Offline`, `Not set up` */
+fun printerLine(p: PrinterState): String = when {
+	p.printing -> "Printing · ${(p.progress * 100).roundToInt()} %"
+	p.online -> "Ready"
+	!p.configured -> "Not set up"
+	else -> "Offline"
 }
 
 fun duration(seconds: Int): String {

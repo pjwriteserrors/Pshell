@@ -2422,7 +2422,7 @@ Scope {
 		function show(id: string): void {
 			Printer.show(id);
 		}
-		// "print" | "ace" | "stats"
+		// "print" | "ace" | "filament" | "stats"
 		function tab(name: string): void {
 			Printer.tab = name;
 			Printer.open();
@@ -2446,6 +2446,25 @@ Scope {
 		}
 		function resume(): void {
 			Printer.resume();
+		}
+		// the spools (Filament, pshell-core): the Filament page on one, or weighing it
+		function spool(id: string): void {
+			Filament.show("show", id);
+		}
+		function weigh(id: string): void {
+			Filament.show("weigh", id || Filament.loaded);
+		}
+		// what the shell knows of the stock and the plan, as JSON
+		function filament(): string {
+			return JSON.stringify({
+				ready: Filament.ready,
+				online: Filament.online,
+				loaded: Filament.loaded,
+				stock: Filament.stock,
+				spools: Filament.spools.map(s => ({ id: s.id, name: s.name, material: s.material, left: s.left, low: s.low, empty: s.empty })),
+				plan: Filament.plan ? { name: Filament.plan.name, layer: Filament.plan.layer, layers: Filament.plan.layers, waiting: Filament.plan.waiting, next: Filament.nextSwap } : null,
+				tasked: Filament.tasked
+			});
 		}
 	}
 

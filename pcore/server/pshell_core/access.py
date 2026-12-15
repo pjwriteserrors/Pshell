@@ -119,6 +119,7 @@ ROUTES = {
     "/api/smarthome": HOUSEHOLD,
     "POST /api/smarthome/devices/{id}/power": ADMIN,      # plugs
     "PUT /api/smarthome/devices/{id}/schedule": ADMIN,    # plugs' auto-off
+    "PUT /api/smarthome/printer": ADMIN,                  # the printer's address
 }
 
 

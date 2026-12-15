@@ -7,6 +7,7 @@
 	<string name="widget_washer">Washer</string>
 	<string name="widget_all_off">All off</string>
 	<string name="widget_vacuum">Vacuum</string>
+	<string name="widget_filament">Filament</string>
 	<string name="channel_devices">Devices</string>
 	<string name="channel_alerts">Plug alerts</string>
 </resources>

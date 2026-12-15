@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Printer – filament</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+/* ---------- page ---------- */
+h2.part { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 46px 0 6px; }
+h2.part:first-of-type { margin-top: 0; }
+.part-sub { color: var(--muted); font-size: 13.5px; margin-bottom: 20px; }
+.shots { display: flex; flex-wrap: wrap; gap: 34px 30px; align-items: flex-start; }
+
+/* ---------- shell panel ---------- */
+.shell { --app: var(--primary); --on-app: var(--on-primary); --app-soft: color-mix(in oklab, var(--app) 16%, transparent); }
+.panel { width: 1060px; border-radius: 28px; background: var(--bg); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ph { display: flex; align-items: center; gap: 10px; height: 44px; }
+.ph .seg > * { padding: 7px 16px; font-size: 13px; }
+.ph .tmp { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--muted); background: var(--surface); height: 36px; padding: 0 12px; border-radius: 18px; }
+.ph .tmp .i { font-size: 17px; }
+.ph .ib { width: 36px; height: 36px; font-size: 18px; background: var(--surface); }
+.tl { background: var(--surface); border-radius: 22px; padding: 16px; box-shadow: inset 0 1px 0 var(--hi); position: relative; overflow: hidden; }
+.tl.flat { background: var(--surface-2); box-shadow: none; }
+.tl h4 { font-size: 13px; font-weight: 650; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.tl h4 .i { font-size: 16px; }
+.tl h4 .r { margin-left: auto; font-weight: 600; }
+.cols { display: grid; gap: 12px; }
+.c-31 { grid-template-columns: 360px 1fr; }
+.c-21 { grid-template-columns: 1fr 340px; }
+.c-3 { grid-template-columns: repeat(3, 1fr); }
+.c-4 { grid-template-columns: repeat(4, 1fr); }
+.sbtn { height: 38px; padding: 0 16px; border-radius: 19px; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 650; background: var(--surface-2); color: var(--fg); white-space: nowrap; }
+.sbtn .i { font-size: 17px; }
+.sbtn.app { background: var(--app); color: var(--on-app); }
+.sbtn.soft { background: var(--app-soft); color: var(--app); }
+.hold { height: 50px; border-radius: 25px; background: var(--surface-2); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.hold > i.f { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--app); opacity: .9; }
+.hold > :not(.f) { position: relative; }
+.hold.app { background: var(--app); color: var(--on-app); }
+.kv { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; }
+.kv span:first-child { color: var(--muted); }
+.kv b { font-weight: 650; }
+.sw-c { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); flex: none; display: inline-block; }
+
+/* a spool: the filament ring shrinks with what is left */
+.spool { --c: #333; --p: 50; --s: 64px; width: var(--s); height: var(--s); border-radius: 50%; flex: none; position: relative;
+	background: conic-gradient(from -90deg, var(--c) calc(var(--p) * 1%), color-mix(in oklab, var(--c) 18%, var(--surface-3)) 0);
+	box-shadow: inset 0 0 0 2px rgba(255,255,255,.10), 0 0 0 1px var(--line); }
+.spool::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: var(--surface-2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.spool::after { content: ""; position: absolute; inset: 40%; border-radius: 50%; background: var(--bg); }
+.spool.big { --s: 148px; }
+.spool.big::before { inset: 22%; }
+.spool.empty { opacity: .45; }
+
+.sp { background: var(--surface); border-radius: 22px; padding: 14px; display: flex; gap: 12px; align-items: center; box-shadow: inset 0 1px 0 var(--hi); position: relative; }
+.sp .tt { font-weight: 650; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp .st { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp .g { font-size: 22px; font-weight: 720; letter-spacing: -.6px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.sp .g small { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.sp.in { box-shadow: inset 0 0 0 2px var(--app); }
+.sp .tagr { position: absolute; top: 12px; right: 12px; }
+.sp.add { justify-content: center; color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 650; min-height: 92px; }
+
+/* forecast: what each spool covers along the print */
+.fc { position: relative; margin-top: 6px; }
+.fc .track { display: flex; height: 30px; border-radius: 15px; overflow: hidden; gap: 3px; }
+.fc .seg-a, .fc .seg-b { height: 100%; display: flex; align-items: center; padding: 0 12px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; }
+.fc .ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.fc .mark { position: absolute; top: -8px; height: 46px; width: 2px; background: var(--fg); border-radius: 1px; }
+.fc .mark b { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11.5px; white-space: nowrap; background: var(--fg); color: var(--bg); padding: 2px 7px; border-radius: 7px; }
+.night { background: repeating-linear-gradient(135deg, rgba(120,140,255,.10) 0 6px, transparent 6px 12px); }
+
+/* colour change by height */
+.stack { width: 120px; height: 168px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column-reverse; box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.stack > div { display: grid; place-items: center; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.85); }
+
+/* model / camera placeholders */
+.stage { height: 250px; border-radius: 22px; background: radial-gradient(80% 90% at 50% 100%, color-mix(in oklab, var(--app) 14%, var(--surface)) 0%, var(--surface) 70%); position: relative; overflow: hidden; display: grid; place-items: center; }
+.part3d { width: 210px; height: 130px; border-radius: 14px 14px 6px 6px; background: linear-gradient(180deg, #2a2a30 0 18%, #15151a 18% 100%); transform: perspective(500px) rotateX(28deg); box-shadow: 0 30px 40px rgba(0,0,0,.4); position: relative; }
+.part3d::before { content: ""; position: absolute; inset: 14% 10% auto; height: 40%; border-radius: 8px; background: #0c0c10; }
+.cut { position: absolute; left: 0; right: 0; top: 22%; height: 2px; background: #ff9b5a; box-shadow: 0 0 12px #ff9b5a; }
+.cam { border-radius: 16px; background: linear-gradient(160deg, #2c2a28, #121110); position: relative; overflow: hidden; display: grid; place-items: center; color: rgba(255,255,255,.35); font-size: 12px; }
+.cam .i { font-size: 30px; }
+.cam .lv { position: absolute; top: 8px; left: 8px; font-size: 10.5px; font-weight: 700; background: rgba(0,0,0,.5); color: #fff; padding: 2px 7px; border-radius: 6px; }
+
+/* library: a spool seen from the front – the wound filament shrinks toward the hub */
+.rs { --c: #333; --p: 50; --s: 92px; --fl: #3a3d42; width: var(--s); height: var(--s); border-radius: 50%; flex: none; position: relative;
+	background:
+		radial-gradient(circle closest-side, var(--surface) 0 13%, transparent 13.5%),
+		radial-gradient(circle closest-side, transparent 0 13.5%, color-mix(in oklab, var(--fl) 80%, #fff) 14% 16%, var(--fl) 16.5% 31%, transparent 31.5%),
+		radial-gradient(circle closest-side, transparent 0 31%, color-mix(in oklab, var(--c) 82%, #000) 31.5%, var(--c) calc(33% + .3% * var(--p)), color-mix(in oklab, var(--c) 88%, #fff) calc(31.5% + .62% * var(--p)), transparent calc(32% + .62% * var(--p))),
+		radial-gradient(circle closest-side, color-mix(in oklab, var(--fl) 55%, var(--surface)) 0 95%, color-mix(in oklab, var(--fl) 70%, #fff) 96% 100%);
+	box-shadow: 0 10px 18px rgba(0,0,0,.28); }
+.rs::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+	background: repeating-radial-gradient(circle closest-side, rgba(255,255,255,.06) 0 1px, transparent 1px 3px),
+		linear-gradient(140deg, rgba(255,255,255,.18), transparent 45%);
+	-webkit-mask: radial-gradient(circle closest-side, transparent 0 31%, #000 31.5% calc(31.5% + .62% * var(--p)), transparent calc(32% + .62% * var(--p)));
+	mask: radial-gradient(circle closest-side, transparent 0 31%, #000 31.5% calc(31.5% + .62% * var(--p)), transparent calc(32% + .62% * var(--p))); }
+.rs.empty { opacity: .4; }
+
+.lib { display: grid; grid-template-columns: 1fr 330px; gap: 12px; }
+.lib-top { display: flex; align-items: center; gap: 8px; }
+.lib-top .q { height: 38px; border-radius: 19px; background: var(--surface); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--muted); font-size: 13.5px; width: 220px; }
+.lib-top .q .i { font-size: 18px; }
+.lib-top .chip { height: 32px; font-size: 13px; }
+.lib-top .chip.on { background: var(--app-soft); color: var(--app); }
+.vt { display: flex; background: var(--surface); border-radius: 19px; padding: 3px; }
+.vt > div { width: 34px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--muted); font-size: 17px; }
+.vt > div.on { background: var(--surface-3); color: var(--fg); }
+
+.shelfwrap { background: var(--surface); border-radius: 22px; padding: 6px 18px 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.shelf { position: relative; padding-top: 16px; }
+.shelf + .shelf { margin-top: 10px; }
+.shelf .lab { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 700; margin-bottom: 10px; }
+.shelf .lab span { color: var(--muted); font-weight: 600; }
+.shelf .row-s { display: flex; gap: 20px; align-items: flex-end; padding: 0 8px; position: relative; z-index: 1; }
+.shelf .board { height: 10px; margin: -4px -6px 0; border-radius: 4px; background: linear-gradient(180deg, var(--surface-3), color-mix(in oklab, var(--surface-3) 60%, #000)); box-shadow: 0 6px 12px rgba(0,0,0,.25); }
+.it { width: 104px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 8px 4px 10px; border-radius: 18px; position: relative; }
+.it .nm { font-size: 12.5px; font-weight: 650; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.it .gr { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.it .gr b { color: var(--fg); font-weight: 700; }
+.it.sel { background: color-mix(in oklab, var(--app) 12%, transparent); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.it .bd { position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; background: var(--surface-3); color: var(--muted); z-index: 2; }
+.it .bd.app { background: var(--app); color: var(--on-app); }
+.it .bd.warn { background: var(--amber); color: #2a1a00; }
+.it .bd.blue { background: color-mix(in oklab, var(--blue) 30%, var(--surface-3)); color: var(--blue); }
+.it.add .rs { background: none; box-shadow: inset 0 0 0 2px var(--line); display: grid; place-items: center; color: var(--muted); font-size: 26px; }
+.it.add .rs::after { display: none; }
+.emptyrow { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-size: 12.5px; color: var(--muted); }
+
+.det { background: var(--surface); border-radius: 22px; padding: 18px; box-shadow: inset 0 1px 0 var(--hi); display: flex; flex-direction: column; }
+.det .top { display: grid; place-items: center; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(70% 70% at 50% 45%, color-mix(in oklab, var(--c) 30%, transparent), transparent 70%); }
+.det h3 { font-size: 20px; font-weight: 720; letter-spacing: -.4px; text-align: center; margin-top: 10px; }
+.det .sub2 { text-align: center; font-size: 12.5px; color: var(--muted); }
+.det .gauge { margin-top: 14px; }
+.det .gauge .bar { height: 8px; }
+.det .gauge .ln { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.det .sec { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+.det .chips { flex-wrap: wrap; margin: 0; }
+.det .chips .chip { height: 28px; font-size: 12px; padding: 0 10px; border-radius: 10px; }
+.det .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.det .acts .sbtn { justify-content: center; }
+
+/* list variant */
+.tbl { background: var(--surface); border-radius: 22px; padding: 6px; box-shadow: inset 0 1px 0 var(--hi); }
+.tr { display: grid; grid-template-columns: 44px 1.4fr 1fr 1.3fr 70px 80px 60px; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 14px; font-size: 13px; }
+.tr + .tr { box-shadow: 0 -1px 0 var(--line); border-radius: 0; }
+.tr.h { font-size: 11.5px; color: var(--muted); font-weight: 650; padding: 8px 12px 6px; }
+.tr.sel { background: color-mix(in oklab, var(--app) 12%, transparent); box-shadow: inset 0 0 0 1.5px var(--app-line); border-radius: 14px; }
+.tr .nm { font-weight: 650; display: flex; align-items: center; gap: 6px; }
+.tr .bar { height: 6px; }
+.tr .r { text-align: right; font-variant-numeric: tabular-nums; }
+.tr.grp { grid-template-columns: 1fr; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 12px 12px 4px; box-shadow: none; }
+
+/* popover inside the panel */
+.pop { background: var(--surface); border-radius: 24px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.45), inset 0 0 0 1px var(--line); }
+.in-f { background: var(--surface-2); border-radius: 14px; padding: 8px 14px; }
+.in-f .k { font-size: 11.5px; color: var(--muted); }
+.in-f .v { font-size: 16px; font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+.in-f.on { box-shadow: inset 0 0 0 2px var(--app); }
+.sum { font-size: 34px; font-weight: 750; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+
+/* shell toasts, launcher, calendar */
+.toast { width: 400px; background: var(--surface); border-radius: 22px; padding: 14px; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); display: flex; gap: 12px; }
+.toast .ic { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; background: var(--app-soft); color: var(--app); flex: none; }
+.toast .tt { font-weight: 680; font-size: 14px; }
+.toast .st { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.toast .acts { display: flex; gap: 8px; margin-top: 10px; }
+.toast .acts .sbtn { height: 32px; font-size: 12.5px; padding: 0 13px; }
+.launch { width: 560px; background: var(--surface); border-radius: 24px; padding: 10px; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.launch .q { height: 48px; border-radius: 16px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; }
+.launch .q .i { color: var(--app); font-size: 20px; }
+.launch .r { display: flex; align-items: center; gap: 12px; padding: 10px 10px; border-radius: 14px; }
+.launch .r.on { background: var(--app-soft); }
+.launch .r .end { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.cal { width: 400px; background: var(--surface); border-radius: 24px; padding: 14px; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.cal .hr { display: flex; gap: 10px; height: 34px; font-size: 11px; color: var(--faint); border-top: 1px solid var(--line); position: relative; }
+.cal .hr span { width: 36px; padding-top: 3px; }
+.cal .ev { position: absolute; left: 46px; right: 6px; border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 650; }
+
+/* phone bits */
+.pspool { display: flex; gap: 14px; align-items: center; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.keypad > div { height: 50px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; font-weight: 600; }
+.lock { background: linear-gradient(170deg, #26303e 0%, #1a1520 55%, #0d0b0c 100%); }
+.lock .clock { font-size: 76px; font-weight: 300; letter-spacing: -3px; text-align: center; color: #fff; margin-top: 30px; }
+.lock .date { text-align: center; color: rgba(255,255,255,.7); font-size: 14px; }
+.nt { margin: 26px 12px 0; background: rgba(30,28,30,.86); border-radius: 26px; padding: 14px; color: #f2eeea; }
+.nt .hd { display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255,255,255,.6); }
+.nt .hd b { color: var(--app); }
+.nt .tt { font-weight: 700; font-size: 15px; margin-top: 8px; }
+.nt .st { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 2px; }
+.nt .acts { display: flex; gap: 8px; margin-top: 12px; }
+.nt .acts > div { flex: 1; height: 40px; border-radius: 20px; background: rgba(255,255,255,.1); display: grid; place-items: center; font-weight: 650; font-size: 13.5px; }
+.nt .acts > div.app { background: var(--app); color: var(--on-app); }
+</style>
+</head>
+<body style="--app: #ffd166; --on-app: #2a1f00">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="printer_3d_nozzle"></i></div>
+	<div><h1>Printer · filament</h1><div class="sub">Spool stock, spool per print, swap at minute X, colour change by height, costs – shell panel and phone, without the ACE</div></div>
+	<a class="back" href="smarthome.html" style="margin-left:auto">Smart Home</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<!-- ═════════════════════════════ SHELL ═════════════════════════════ -->
+<div class="shell">
+
+<h2 class="part">Shell · printer panel</h2>
+<div class="part-sub">The ACE page gives way to <b>Filament</b> while no ACE is connected; it comes back with one.</div>
+
+<div class="shots">
+
+<!-- S1a Library: shelf -->
+<div><div class="cap"><b>1a · Library · shelf</b> · spools from the front, the filament shrinks to the hub · one shelf per material, sorted by colour · the picked spool on the right</div>
+<div class="panel">
+	<div class="ph">
+		<div class="seg" style="flex:none"><button>Print</button><button class="on">Filament</button><button>Stats</button></div>
+		<div class="grow"></div>
+		<div class="tmp"><i class="i" data-i="printer_3d_nozzle"></i>27°</div>
+		<div class="tmp"><i class="i" data-i="radiator"></i>24°</div>
+		<div class="ib"><i class="i" data-i="lightbulb_outline"></i></div>
+		<div class="ib"><i class="i" data-i="camera"></i></div>
+		<div class="ib"><i class="i" data-i="open_in_new"></i></div>
+	</div>
+	<div class="lib-top">
+		<div class="q"><i class="i" data-i="magnify"></i>Search</div>
+		<div class="chip on">All</div><div class="chip"><i class="i" data-i="alert_outline" style="color:var(--amber)"></i>Low · 1</div><div class="chip"><i class="i" data-i="water_percent" style="color:var(--blue)"></i>Dry · 1</div>
+		<div class="grow"></div>
+		<span class="small muted">3.1 kg · €61</span>
+		<div class="sbtn"><i class="i" data-i="sort"></i>Colour</div>
+		<div class="vt"><div class="on"><i class="i" data-i="bookshelf"></i></div><div><i class="i" data-i="view_list"></i></div></div>
+		<div class="sbtn app"><i class="i" data-i="plus"></i>Spool</div>
+	</div>
+	<div class="lib">
+		<div class="shelfwrap">
+			<div class="shelf">
+				<div class="lab">PLA<span>4 spools · 2.0 kg</span></div>
+				<div class="row-s">
+					<div class="it"><span class="bd warn"><i class="i" data-i="cart_outline"></i></span><div class="rs" style="--c:#e9e2d0;--p:9"></div><div class="nm">Bone White</div><div class="gr"><b>86</b> g</div></div>
+					<div class="it"><div class="rs" style="--c:#3c7fd6;--p:78"></div><div class="nm">Ocean Blue</div><div class="gr"><b>780</b> g</div></div>
+					<div class="it"><div class="rs" style="--c:#3f9a62;--p:23;--fl:#d9d4cc"></div><div class="nm">Forest Green</div><div class="gr"><b>230</b> g · Silk</div></div>
+					<div class="it"><div class="rs" style="--c:#f2a03d;--p:100"></div><div class="nm">Sunset Orange</div><div class="gr"><b>1000</b> g</div></div>
+				</div>
+				<div class="board"></div>
+			</div>
+			<div class="shelf">
+				<div class="lab">PLA Matte<span>2 spools · 1.4 kg</span></div>
+				<div class="row-s">
+					<div class="it sel"><span class="bd app"><i class="i" data-i="printer_3d"></i></span><div class="rs" style="--c:#2b2b33;--p:41"></div><div class="nm">Galaxy Black</div><div class="gr"><b>412</b> g</div></div>
+					<div class="it"><span class="bd"><i class="i" data-i="lock_outline"></i></span><div class="rs" style="--c:#2b2b33;--p:100"></div><div class="nm">Galaxy Black</div><div class="gr"><b>1000</b> g</div></div>
+				</div>
+				<div class="board"></div>
+			</div>
+			<div class="shelf">
+				<div class="lab">PETG<span>1 spool · 0.6 kg</span></div>
+				<div class="row-s">
+					<div class="it"><span class="bd blue"><i class="i" data-i="water_percent"></i></span><div class="rs" style="--c:#d8343a;--p:64;--fl:#1d1d22"></div><div class="nm">Signal Red</div><div class="gr"><b>640</b> g</div></div>
+					<div class="it add"><div class="rs"><i class="i" data-i="plus"></i></div><div class="nm muted">Add</div><div class="gr">&nbsp;</div></div>
+				</div>
+				<div class="board"></div>
+			</div>
+			<div class="emptyrow"><i class="i" data-i="archive_outline"></i>Empty · 3<span class="faint">Clear PETG, Lime PLA, Grey PLA</span><div class="grow"></div><i class="i" data-i="chevron_down"></i></div>
+		</div>
+
+		<div class="det" style="--c:#2b2b33">
+			<div class="top"><div class="rs" style="--c:#2b2b33;--p:41;--s:150px"></div></div>
+			<h3>Galaxy Black</h3>
+			<div class="sub2">PLA Matte · Sunlu · <span class="appc b"><i class="i" data-i="printer_3d"></i> in the printer</span></div>
+			<div class="gauge">
+				<div class="row" style="align-items:baseline"><div class="sum">412<small class="muted" style="font-size:14px;font-weight:600;letter-spacing:0"> g</small></div><div class="grow"></div><span class="small muted">≈ 138 m · €8.24</span></div>
+				<div class="bar mt4"><i style="width:41%;background:var(--app)"></i></div>
+				<div class="ln"><span>weighed 2 days ago</span><span>1000 g</span></div>
+			</div>
+			<div class="mt12">
+				<div class="kv"><span>Opened</span><b>3 Dec</b></div>
+				<div class="kv"><span>Dried</span><b>–</b></div>
+				<div class="kv"><span>Profile</span><b>PLA Matte – tuned</b></div>
+			</div>
+			<div class="sec">Fits</div>
+			<div class="chips"><div class="chip">Cable Clips ×20 · 38 g</div><div class="chip">Hook · 64 g</div><div class="chip">Name Sign · 31 g</div></div>
+			<div class="sec">Last prints</div>
+			<div class="kv"><span>Phone Stand</span><b>−52 g</b></div>
+			<div class="kv"><span>Cable Clips ×10</span><b>−19 g</b></div>
+			<div class="grow"></div>
+			<div class="acts">
+				<div class="sbtn app"><i class="i" data-i="scale_balance"></i>Weigh</div>
+				<div class="sbtn"><i class="i" data-i="swap_horizontal"></i>Swap</div>
+				<div class="sbtn"><i class="i" data-i="qrcode"></i>Label</div>
+				<div class="sbtn"><i class="i" data-i="pencil"></i>Edit</div>
+			</div>
+		</div>
+	</div>
+</div></div>
+
+<!-- S1b Library: list -->
+<div><div class="cap"><b>1b · Library · list</b> · the same, dense, for many spools</div>
+<div class="panel">
+	<div class="lib-top">
+		<div class="q"><i class="i" data-i="magnify"></i>Search</div>
+		<div class="chip on">All</div><div class="chip"><i class="i" data-i="alert_outline" style="color:var(--amber)"></i>Low · 1</div><div class="chip"><i class="i" data-i="water_percent" style="color:var(--blue)"></i>Dry · 1</div>
+		<div class="grow"></div>
+		<span class="small muted">3.1 kg · €61</span>
+		<div class="sbtn"><i class="i" data-i="sort"></i>Least left</div>
+		<div class="vt"><div><i class="i" data-i="bookshelf"></i></div><div class="on"><i class="i" data-i="view_list"></i></div></div>
+		<div class="sbtn app"><i class="i" data-i="plus"></i>Spool</div>
+	</div>
+	<div class="lib">
+		<div class="tbl">
+			<div class="tr h"><span></span><span>Colour</span><span>Brand</span><span>Left</span><span class="r">g</span><span class="r">Opened</span><span class="r">€</span></div>
+			<div class="tr grp">PLA</div>
+			<div class="tr"><div class="rs" style="--c:#e9e2d0;--p:9;--s:38px"></div><span class="nm">Bone White<i class="i" data-i="cart_outline" style="color:var(--amber)"></i></span><span class="muted">Elegoo</span><div class="bar"><i style="width:9%;background:var(--amber)"></i></div><span class="r b" style="color:var(--amber)">86</span><span class="r muted">Oct</span><span class="r muted">1.62</span></div>
+			<div class="tr"><div class="rs" style="--c:#3f9a62;--p:23;--s:38px;--fl:#d9d4cc"></div><span class="nm">Forest Green <span class="pill" style="height:20px;font-size:11px">Silk</span></span><span class="muted">Eryone</span><div class="bar"><i style="width:23%;background:var(--app)"></i></div><span class="r b">230</span><span class="r muted">21 Oct</span><span class="r muted">5.29</span></div>
+			<div class="tr"><div class="rs" style="--c:#3c7fd6;--p:78;--s:38px"></div><span class="nm">Ocean Blue</span><span class="muted">Sunlu</span><div class="bar"><i style="width:78%;background:var(--app)"></i></div><span class="r b">780</span><span class="r muted">Nov</span><span class="r muted">14.03</span></div>
+			<div class="tr"><div class="rs" style="--c:#f2a03d;--p:100;--s:38px"></div><span class="nm">Sunset Orange<i class="i muted" data-i="lock_outline"></i></span><span class="muted">Sunlu</span><div class="bar"><i style="width:100%;background:var(--app)"></i></div><span class="r b">1000</span><span class="r muted">–</span><span class="r muted">17.99</span></div>
+			<div class="tr grp">PLA Matte</div>
+			<div class="tr sel"><div class="rs" style="--c:#2b2b33;--p:41;--s:38px"></div><span class="nm">Galaxy Black<i class="i appc" data-i="printer_3d"></i></span><span class="muted">Sunlu</span><div class="bar"><i style="width:41%;background:var(--app)"></i></div><span class="r b">412</span><span class="r muted">3 Dec</span><span class="r muted">8.24</span></div>
+			<div class="tr"><div class="rs" style="--c:#2b2b33;--p:100;--s:38px"></div><span class="nm">Galaxy Black<i class="i muted" data-i="lock_outline"></i></span><span class="muted">Sunlu</span><div class="bar"><i style="width:100%;background:var(--app)"></i></div><span class="r b">1000</span><span class="r muted">–</span><span class="r muted">19.99</span></div>
+			<div class="tr grp">PETG</div>
+			<div class="tr"><div class="rs" style="--c:#d8343a;--p:64;--s:38px;--fl:#1d1d22"></div><span class="nm">Signal Red<i class="i" data-i="water_percent" style="color:var(--blue)"></i></span><span class="muted">Anycubic</span><div class="bar"><i style="width:64%;background:var(--app)"></i></div><span class="r b">640</span><span class="r muted">11 Nov</span><span class="r muted">12.79</span></div>
+		</div>
+		<div class="det" style="--c:#2b2b33;justify-content:center;align-items:center;color:var(--muted);font-size:12.5px">same detail as 1a</div>
+	</div>
+</div></div>
+
+<!-- S2 Weigh / add -->
+<div><div class="cap"><b>2 · Weigh and add</b> · gross minus the empty spool of that brand</div>
+<div class="row" style="gap:24px;align-items:flex-start">
+	<div class="pop" style="width:340px">
+		<div class="row"><div class="spool" style="--c:#2b2b33;--p:41;--s:44px"></div><div><div class="b">Weigh · Galaxy Black</div><div class="small muted">PLA Matte · Sunlu</div></div></div>
+		<div class="in-f on mt12"><div class="k">On the scale</div><div class="v">652 g</div></div>
+		<div class="in-f mt8"><div class="k">Empty spool · Sunlu</div><div class="v">240 g</div></div>
+		<div class="row mt12" style="align-items:baseline"><span class="muted small">Left</span><div class="grow"></div><div class="sum">412 g</div></div>
+		<div class="small muted" style="text-align:right">was 431 g · −19 g</div>
+		<div class="row mt12" style="gap:8px;justify-content:flex-end"><div class="sbtn">Cancel</div><div class="sbtn app">Save</div></div>
+	</div>
+	<div class="pop" style="width:420px">
+		<div class="b" style="font-size:16px">Add spool</div>
+		<div class="grid2 mt12" style="gap:8px">
+			<div class="in-f"><div class="k">Material</div><div class="v">PLA Matte<i class="i muted" data-i="chevron_down" style="margin-left:auto"></i></div></div>
+			<div class="in-f"><div class="k">Brand</div><div class="v">Sunlu<i class="i muted" data-i="chevron_down" style="margin-left:auto"></i></div></div>
+			<div class="in-f span2"><div class="k">Colour</div><div class="v"><span class="sw-c" style="--c:#2b2b33;width:20px;height:20px"></span>Galaxy Black<span class="small muted" style="margin-left:auto">#2B2B33</span></div></div>
+			<div class="in-f"><div class="k">Filament</div><div class="v">1000 g</div></div>
+			<div class="in-f"><div class="k">Empty spool</div><div class="v">240 g</div></div>
+			<div class="in-f"><div class="k">Price</div><div class="v">€19.99</div></div>
+			<div class="in-f"><div class="k">Count</div><div class="v"><i class="i muted" data-i="minus"></i>2<i class="i muted" data-i="plus"></i></div></div>
+			<div class="in-f span2"><div class="k">Orca profile</div><div class="v">PLA Matte – tuned<i class="i muted" data-i="chevron_down" style="margin-left:auto"></i></div></div>
+		</div>
+		<div class="row mt12" style="gap:8px"><div class="sbtn"><i class="i" data-i="qrcode"></i>Labels</div><div class="grow"></div><div class="sbtn">Cancel</div><div class="sbtn app">Add</div></div>
+	</div>
+</div></div>
+
+<!-- S3 Print page: spool + forecast -->
+<div><div class="cap"><b>3 · Before printing</b> · spool for this job, when it runs out, swap planned</div>
+<div class="panel">
+	<div class="ph">
+		<div class="seg" style="flex:none"><button class="on">Print</button><button>Filament</button><button>Stats</button></div>
+		<div class="grow"></div>
+		<div class="tmp"><i class="i" data-i="printer_3d_nozzle"></i>27°</div>
+		<div class="tmp"><i class="i" data-i="radiator"></i>24°</div>
+		<div class="ib"><i class="i" data-i="lightbulb_outline"></i></div>
+		<div class="ib"><i class="i" data-i="camera"></i></div>
+	</div>
+	<div class="cols c-21">
+		<div class="col" style="gap:12px">
+			<div class="stage"><div class="part3d"></div><div style="position:absolute;left:16px;top:14px"><div class="b" style="font-size:17px">Desk Organizer</div><div class="small muted">486 g · 9 h 05 min · 402 layers</div></div></div>
+			<div class="tl">
+				<h4><i class="i" data-i="chart_timeline_variant"></i>Filament over the print<span class="r">from 19:51</span></h4>
+				<div class="fc" style="margin-top:28px">
+					<div class="track">
+						<div class="seg-a" style="width:81%;background:#2b2b33;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)">Galaxy Black · 412 g</div>
+						<div class="seg-b" style="width:19%;background:#2b2b33;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)">Galaxy Black #2 · 89 g</div>
+					</div>
+					<div class="mark" style="left:81%"><b>Swap · layer 318 · 03:12</b></div>
+					<div class="ticks"><span>19:51</span><span>22:00</span><span>00:00</span><span class="appc b">02:00 – 06:00 night</span><span>05:00</span></div>
+				</div>
+				<div class="row mt12" style="gap:8px;flex-wrap:wrap">
+					<span class="pill warn"><i class="i" data-i="weather_night"></i>Swap falls at 03:12</span>
+					<div class="grow"></div>
+					<div class="sbtn soft"><i class="i" data-i="swap_horizontal"></i>Start with full spool · no swap</div>
+					<div class="sbtn"><i class="i" data-i="clock_outline"></i>Start 07:30 · swap 14:51</div>
+				</div>
+			</div>
+		</div>
+		<div class="col" style="gap:12px">
+			<div class="tl">
+				<h4><i class="i" data-i="printer_3d"></i>Spool</h4>
+				<div class="row" style="gap:12px">
+					<div class="spool" style="--c:#2b2b33;--p:41;--s:52px"></div>
+					<div class="grow"><div class="b">Galaxy Black</div><div class="small muted">412 g · in the printer</div></div>
+					<i class="i muted" data-i="chevron_down"></i>
+				</div>
+				<div class="row mt8" style="gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in oklab, var(--amber) 12%, transparent);color:var(--amber);font-size:12.5px;font-weight:600">
+					<span class="sw-c" style="--c:#e9e2d0"></span>Sliced as Bone White
+					<div class="grow"></div><span style="text-decoration:underline">Recolour</span>
+				</div>
+				<div class="row mt12" style="gap:12px">
+					<i class="i muted" data-i="arrow_down" style="width:52px;text-align:center;font-size:18px"></i>
+					<div class="small muted">then at layer 318</div>
+				</div>
+				<div class="row mt8" style="gap:12px">
+					<div class="spool" style="--c:#2b2b33;--p:100;--s:52px"></div>
+					<div class="grow"><div class="b">Galaxy Black #2</div><div class="small muted">1000 g · 89 g used</div></div>
+					<i class="i muted" data-i="chevron_down"></i>
+				</div>
+				<div class="kv mt12"><span>Buffer</span><b>15 g</b></div>
+				<div class="kv"><span>Pause by</span><b>G-code at layer</b></div>
+			</div>
+			<div class="tl">
+				<h4><i class="i" data-i="layers_triple"></i>Colour changes<span class="r"><i class="i" data-i="plus"></i></span></h4>
+				<div class="small muted">None</div>
+			</div>
+			<div class="tl flat">
+				<div class="kv"><span>Filament</span><b>€9.72</b></div>
+				<div class="kv"><span>Power</span><b>€0.34</b></div>
+				<div class="kv"><span>Ends</span><b>Tue 04:56</b></div>
+			</div>
+			<div class="hold app"><i class="i" data-i="play"></i>Hold to print</div>
+		</div>
+	</div>
+</div></div>
+
+<!-- S4 Colour change by height -->
+<div><div class="cap"><b>4 · Colour change by height</b> · the same pause, on purpose</div>
+<div class="tl" style="width:520px">
+	<h4><i class="i" data-i="layers_triple"></i>Colour changes · Name Sign<span class="r">31 g · 1 h 12 min</span></h4>
+	<div class="row" style="gap:20px;align-items:stretch">
+		<div class="stack">
+			<div style="flex:14;background:#e9e2d0;color:#5d554a">1–14</div>
+			<div style="flex:10;background:#2b2b33">15–24</div>
+			<div style="flex:6;background:#d8343a">25–30</div>
+		</div>
+		<div class="grow col" style="gap:8px">
+			<div class="row" style="gap:10px"><span class="pill">Start</span><span class="sw-c" style="--c:#e9e2d0"></span><b class="small grow">Bone White</b><span class="small muted">22 g of 86</span></div>
+			<div class="row" style="gap:10px"><span class="pill app">L 15</span><span class="sw-c" style="--c:#2b2b33"></span><b class="small grow">Galaxy Black</b><span class="small muted">+18 min</span><i class="i muted" data-i="close"></i></div>
+			<div class="row" style="gap:10px"><span class="pill app">L 25</span><span class="sw-c" style="--c:#d8343a"></span><b class="small grow">Signal Red</b><span class="small muted">+52 min</span><i class="i muted" data-i="close"></i></div>
+			<div class="row" style="gap:6px;margin-top:4px;padding:8px 10px;border-radius:12px;background:color-mix(in oklab, var(--red) 12%, transparent);color:var(--red);font-size:12.5px;font-weight:600"><i class="i" data-i="alert_outline"></i>Signal Red is PETG · the rest PLA</div>
+			<div class="grow"></div>
+			<div class="sbtn" style="align-self:flex-start"><i class="i" data-i="plus"></i>Change at layer</div>
+		</div>
+	</div>
+</div></div>
+
+<!-- S5 Printing, swap ahead -->
+<div><div class="cap"><b>5 · Printing</b> · the swap counts down, the spool empties live</div>
+<div class="panel" style="width:760px">
+	<div class="cols" style="grid-template-columns:1fr 300px">
+		<div class="stage" style="height:300px"><div class="part3d"><div class="cut"></div></div>
+			<div style="position:absolute;left:16px;top:14px"><div class="b" style="font-size:17px">Desk Organizer</div><div class="small muted">Layer 309 / 402</div></div>
+			<div style="position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--surface-3)"><i style="display:block;width:76%;height:100%;background:var(--app)"></i></div>
+		</div>
+		<div class="col" style="gap:12px">
+			<div class="tl" style="background:linear-gradient(160deg, color-mix(in oklab, var(--app) 26%, var(--surface)), var(--surface) 80%)">
+				<h4><i class="i" data-i="swap_horizontal"></i>Spool swap</h4>
+				<div class="big">9<small>min</small></div>
+				<div class="small muted mt4">layer 318 · 03:12</div>
+				<div class="row mt12" style="gap:10px"><div class="spool" style="--c:#2b2b33;--p:2;--s:36px"></div><div class="grow"><div class="b small">Galaxy Black</div><div class="bar mt4" style="height:5px"><i style="width:2%;background:var(--red)"></i></div></div><b class="small" style="color:var(--red)">7 g</b></div>
+				<div class="row mt8" style="gap:10px"><div class="spool" style="--c:#2b2b33;--p:100;--s:36px"></div><div class="grow"><div class="b small">next · Galaxy Black #2</div></div></div>
+			</div>
+			<div class="row" style="gap:8px"><div class="sbtn grow" style="justify-content:center"><i class="i" data-i="skip_next"></i>Swap now</div><div class="sbtn"><i class="i" data-i="pause"></i></div></div>
+			<div class="hold"><i class="f" style="width:0"></i><span>Hold to stop</span></div>
+		</div>
+	</div>
+</div></div>
+
+<!-- S6 Paused for the swap -->
+<div><div class="cap"><b>6 · Paused for the swap</b> · which spool is in now, then go on</div>
+<div class="panel" style="width:760px">
+	<div class="cols" style="grid-template-columns:1fr 300px">
+		<div class="cam" style="height:300px"><span class="lv">LIVE</span><div style="text-align:center"><i class="i" data-i="camera"></i><div>camera</div></div></div>
+		<div class="col" style="gap:12px">
+			<div class="tl" style="background:linear-gradient(160deg, color-mix(in oklab, var(--amber) 28%, var(--surface)), var(--surface) 80%)">
+				<h4 style="color:var(--amber)"><i class="i" data-i="pause_circle_outline"></i>Paused · layer 318</h4>
+				<div style="font-size:21px;font-weight:720;letter-spacing:-.4px">Load Galaxy Black</div>
+				<div class="small muted mt4">89 g to go · 1 h 44 min</div>
+				<div class="row mt12" style="gap:8px"><div class="sbtn"><i class="i" data-i="tray_arrow_up"></i>Unload</div><div class="sbtn"><i class="i" data-i="tray_arrow_down"></i>Load</div></div>
+			</div>
+			<div class="tl">
+				<h4>Now in the printer</h4>
+				<div class="row" style="gap:12px;padding:8px;border-radius:14px;background:var(--app-soft)"><div class="spool" style="--c:#2b2b33;--p:100;--s:40px"></div><div class="grow"><div class="b small">Galaxy Black #2</div><div class="small muted">1000 g</div></div><i class="i appc" data-i="check"></i></div>
+				<div class="row mt8" style="gap:12px;padding:0 8px"><div class="spool" style="--c:#3c7fd6;--p:78;--s:32px"></div><div class="grow small">Ocean Blue · 780 g</div></div>
+				<div class="row mt8" style="gap:12px;padding:0 8px"><div class="spool" style="--c:#3f9a62;--p:23;--s:32px"></div><div class="grow small">Forest Green · 230 g</div></div>
+			</div>
+			<div class="hold app"><i class="i" data-i="play"></i>Hold to resume</div>
+		</div>
+	</div>
+</div></div>
+
+<!-- S7 Stats -->
+<div><div class="cap"><b>7 · Stats</b> · costs, waste, per spool</div>
+<div class="panel" style="width:760px">
+	<div class="cols c-4">
+		<div class="tl flat"><h4>December</h4><div class="mid">€14.80</div><div class="small muted">€13.62 filament · €1.18 power</div></div>
+		<div class="tl flat"><h4>Used</h4><div class="mid">681<small class="muted" style="font-size:13px"> g</small></div><div class="small muted">14 prints</div></div>
+		<div class="tl flat"><h4>Waste</h4><div class="mid" style="color:var(--red)">58<small class="muted" style="font-size:13px"> g</small></div><div class="small muted">2 failed · €1.16</div></div>
+		<div class="tl flat"><h4>Per print</h4><div class="mid">€1.06</div><div class="small muted">49 g on average</div></div>
+	</div>
+	<div class="tl">
+		<h4><i class="i" data-i="chart_bar"></i>Last prints</h4>
+		<div class="row" style="gap:12px;padding:6px 0"><span class="sw-c" style="--c:#2b2b33"></span><b class="small grow">Desk Organizer</b><span class="small muted">486 g · 2 spools</span><b class="small" style="width:64px;text-align:right">€10.06</b></div>
+		<div class="row" style="gap:12px;padding:6px 0;box-shadow:0 -1px 0 var(--line)"><span class="row" style="gap:2px"><span class="sw-c" style="--c:#e9e2d0"></span><span class="sw-c" style="--c:#2b2b33"></span><span class="sw-c" style="--c:#d8343a"></span></span><b class="small grow">Name Sign</b><span class="small muted">31 g · 3 colours</span><b class="small" style="width:64px;text-align:right">€0.71</b></div>
+		<div class="row" style="gap:12px;padding:6px 0;box-shadow:0 -1px 0 var(--line)"><span class="sw-c" style="--c:#3f9a62"></span><b class="small grow" style="color:var(--red)">Vase · failed at 38 %</b><span class="small muted">41 g waste</span><b class="small" style="width:64px;text-align:right">€0.88</b></div>
+	</div>
+</div></div>
+
+</div><!-- shots -->
+
+<h2 class="part">Shell · around the panel</h2>
+<div class="part-sub">Notifications, launcher, calendar.</div>
+<div class="shots">
+
+<div><div class="cap"><b>8 · Notifications</b></div>
+<div class="col" style="gap:12px">
+	<div class="toast"><div class="ic"><i class="i" data-i="swap_horizontal"></i></div><div class="grow"><div class="tt">Spool swap in 10 min</div><div class="st">Desk Organizer · layer 318 · Galaxy Black #2</div></div></div>
+	<div class="toast" style="box-shadow:var(--shadow), inset 0 0 0 1.5px var(--amber)"><div class="ic" style="background:color-mix(in oklab, var(--amber) 18%, transparent);color:var(--amber)"><i class="i" data-i="pause_circle_outline"></i></div><div class="grow"><div class="tt">Printer paused · load Galaxy Black</div><div class="st">Desk Organizer · 89 g to go</div><div class="cam mt8" style="height:110px"><span class="lv">03:12</span><i class="i" data-i="camera"></i></div><div class="acts"><div class="sbtn app"><i class="i" data-i="play"></i>Resume</div><div class="sbtn">Other spool</div><div class="sbtn"><i class="i" data-i="camera"></i></div></div></div></div>
+	<div class="toast"><div class="ic" style="background:color-mix(in oklab, var(--amber) 18%, transparent);color:var(--amber)"><i class="i" data-i="cart_plus"></i></div><div class="grow"><div class="tt">Bone White · 86 g left</div><div class="st">On the shopping list</div></div></div>
+	<div class="toast"><div class="ic"><i class="i" data-i="check_circle_outline"></i></div><div class="grow"><div class="tt">Desk Organizer finished</div><div class="st">−486 g · Galaxy Black #2: 911 g left · €10.06</div></div></div>
+</div></div>
+
+<div><div class="cap"><b>9 · Launcher</b> · <span class="mono">&gt;fil</span> or a colour</div>
+<div class="launch">
+	<div class="q"><i class="i" data-i="magnify"></i>fil black<span class="muted" style="margin-left:auto;font-size:12px">Filament</span></div>
+	<div class="r on"><div class="spool" style="--c:#2b2b33;--p:41;--s:34px"></div><div><div class="b small">Galaxy Black · PLA Matte</div><div class="small muted">in the printer</div></div><span class="end">412 g</span></div>
+	<div class="r"><div class="spool" style="--c:#2b2b33;--p:100;--s:34px"></div><div><div class="b small">Galaxy Black · PLA Matte</div><div class="small muted">sealed</div></div><span class="end">1000 g</span></div>
+	<div class="r"><div class="ib" style="width:34px;height:34px;font-size:17px"><i class="i" data-i="scale_balance"></i></div><div class="b small">Weigh the spool in the printer</div></div>
+	<div class="r"><div class="ib" style="width:34px;height:34px;font-size:17px"><i class="i" data-i="plus"></i></div><div class="b small">Add spool</div></div>
+</div></div>
+
+<div><div class="cap"><b>10 · Calendar</b> · the swap and the end as events</div>
+<div class="cal">
+	<div class="row" style="margin-bottom:8px"><b>Tue 16 Dec</b><div class="grow"></div><span class="small muted">night</span></div>
+	<div style="position:relative">
+		<div class="hr"><span>02:00</span></div><div class="hr"><span>03:00</span></div><div class="hr"><span>04:00</span></div><div class="hr"><span>05:00</span></div><div class="hr"><span>06:00</span></div>
+		<div class="ev" style="top:40px;height:22px;background:color-mix(in oklab, var(--amber) 26%, var(--surface));color:var(--amber)"><i class="i" data-i="swap_horizontal"></i> Spool swap · Desk Organizer</div>
+		<div class="ev" style="top:132px;height:22px;background:var(--app-soft);color:var(--app)"><i class="i" data-i="printer_3d"></i> Desk Organizer ends</div>
+	</div>
+</div></div>
+
+</div><!-- shots -->
+</div><!-- shell -->
+
+<!-- ═════════════════════════════ PHONE ═════════════════════════════ -->
+<h2 class="part">Phone · Smart Home app</h2>
+<div class="part-sub">Printer screen gets a Filament tab; push with Resume; widgets.</div>
+
+<div class="phones">
+
+<!-- P1 Filament tab -->
+<div><div class="cap"><b>Filament</b> · in the printer, stock</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:14</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="qrcode_scan"></i></div></div>
+		<div class="large">Printer</div>
+		<div class="seg mt8"><button>Print</button><button class="on">Filament</button><button>Stats</button></div>
+		<div class="hero glow mt12">
+			<div class="pspool">
+				<div class="spool" style="--c:#2b2b33;--p:41;--s:92px"></div>
+				<div class="grow">
+					<div class="small muted">In the printer</div>
+					<div style="font-size:19px;font-weight:750;letter-spacing:-.4px">Galaxy Black</div>
+					<div class="big mt4" style="font-size:34px">412<small>g</small></div>
+				</div>
+			</div>
+			<div class="row mt12" style="gap:8px"><div class="btn" style="height:40px;font-size:14px;padding:0 16px"><i class="i" data-i="scale_balance"></i>Weigh</div><div class="btn" style="height:40px;font-size:14px;padding:0 16px;background:var(--surface-2);color:var(--fg)"><i class="i" data-i="swap_horizontal"></i>Swap</div></div>
+		</div>
+		<div class="sect"><h3>Stock · 3.1 kg</h3><a>Low</a></div>
+		<div class="list">
+			<div class="li"><div class="spool" style="--c:#2b2b33;--p:100;--s:42px"></div><div class="tx"><div class="tt">Galaxy Black</div><div class="st">PLA Matte · sealed</div></div><div class="end b" style="color:var(--fg)">1000 g</div></div>
+			<div class="li"><div class="spool" style="--c:#3c7fd6;--p:78;--s:42px"></div><div class="tx"><div class="tt">Ocean Blue</div><div class="st">PLA</div></div><div class="end b" style="color:var(--fg)">780 g</div></div>
+			<div class="li"><div class="spool" style="--c:#d8343a;--p:64;--s:42px"></div><div class="tx"><div class="tt">Signal Red</div><div class="st">PETG · dry · open 34 d</div></div><div class="end b" style="color:var(--fg)">640 g</div></div>
+			<div class="li"><div class="spool" style="--c:#3f9a62;--p:23;--s:42px"></div><div class="tx"><div class="tt">Forest Green</div><div class="st">PLA Silk · fits 4 jobs</div></div><div class="end b" style="color:var(--fg)">230 g</div></div>
+			<div class="li"><div class="spool" style="--c:#e9e2d0;--p:9;--s:42px"></div><div class="tx"><div class="tt">Bone White</div><div class="st">PLA · on shopping list</div></div><div class="end b" style="color:var(--amber)">86 g</div></div>
+		</div>
+	</div>
+	<div class="fab"><i class="i" data-i="plus"></i>Spool</div>
+	<div class="dock"><div><i class="i" data-i="home_outline"></i><span>Home</span></div><div><i class="i" data-i="lightbulb_outline"></i><span>Light</span></div><div class="on"><i class="i" data-i="printer_3d"></i><span>Printer</span></div><div><i class="i" data-i="flash_outline"></i><span>Power</span></div></div>
+</div></div></div>
+
+<!-- P2 Spool detail -->
+<div><div class="cap"><b>Spool</b> · history, dates, what fits</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:15</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="qrcode"></i></div><div class="ib sm"><i class="i" data-i="pencil"></i></div></div>
+		<div style="display:grid;place-items:center;margin-top:6px"><div class="spool" style="--c:#3f9a62;--p:23;--s:150px"></div></div>
+		<div style="text-align:center;margin-top:12px"><div style="font-size:22px;font-weight:750;letter-spacing:-.5px">Forest Green</div><div class="small muted">PLA Silk · Eryone · €22.99</div><div class="big mt8">230<small>g</small></div></div>
+		<div class="grid2 mt12">
+			<div class="card flat" style="padding:12px"><div class="lbl">Opened</div><div class="b mt4">21 Oct</div></div>
+			<div class="card flat" style="padding:12px;margin:0"><div class="lbl">Dried</div><div class="b mt4">2 Nov</div></div>
+		</div>
+		<div class="sect"><h3>Fits</h3><a>4 jobs</a></div>
+		<div class="chips"><div class="chip">Cable Clips ×20 · 38 g</div><div class="chip">Hook · 64 g</div><div class="chip">Coaster · 41 g</div></div>
+		<div class="sect"><h3>Prints</h3></div>
+		<div class="list">
+			<div class="li plain"><div class="tx"><div class="tt">Plant Label ×6</div><div class="st">10 Dec</div></div><div class="end">−18 g</div></div>
+			<div class="li plain"><div class="tx"><div class="tt" style="color:var(--red)">Vase · failed</div><div class="st">4 Dec</div></div><div class="end">−41 g</div></div>
+		</div>
+	</div>
+</div></div></div>
+
+<!-- P3 Scan + weigh -->
+<div><div class="cap"><b>Scan label</b> · type the weight on the scale</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>20:16</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="cam" style="position:absolute;inset:0;border-radius:0;background:linear-gradient(170deg,#3a3430,#141110)"><div style="width:190px;height:190px;border-radius:28px;box-shadow:0 0 0 3px var(--app), 0 0 0 999px rgba(0,0,0,.35);margin-top:-260px"></div></div>
+	<div class="scrim" style="background:transparent"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="row"><div class="spool" style="--c:#e9e2d0;--p:9;--s:46px"></div><div class="grow"><div class="b">Bone White</div><div class="small muted">PLA · Elegoo · empty spool 182 g</div></div></div>
+		<div class="field mt12" style="box-shadow:inset 0 0 0 2px var(--app)"><div class="k">On the scale</div><div class="v" style="font-size:26px;font-weight:700">268 g</div></div>
+		<div class="row mt8"><span class="small muted">Left</span><div class="grow"></div><b style="font-size:18px">86 g</b></div>
+		<div class="keypad"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div><i class="i" data-i="printer_3d"></i></div><div>0</div><div><i class="i" data-i="backspace_outline"></i></div></div>
+		<div class="btn mt12" style="width:100%">Save</div>
+	</div>
+</div></div></div>
+
+<!-- P4 Printing with swap -->
+<div><div class="cap"><b>Print</b> · swap countdown</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>03:03</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm"><i class="i" data-i="camera"></i></div></div>
+		<div class="large">Printer</div>
+		<div class="seg mt8"><button class="on">Print</button><button>Filament</button><button>Stats</button></div>
+		<div style="display:grid;place-items:center;margin-top:18px"><div class="ring" style="--p:76;width:200px;height:200px;--w:14px"><div style="width:172px;height:172px;border-radius:50%;background:var(--bg);display:grid;place-items:center;text-align:center"><div><div class="big">76<small>%</small></div><div class="small muted">layer 309 / 402</div></div></div></div></div>
+		<div style="text-align:center;margin-top:10px"><div class="b">Desk Organizer</div><div class="small muted">ends 04:56</div></div>
+		<div class="card tint mt12">
+			<div class="row"><div class="grow"><div class="lbl"><i class="i" data-i="swap_horizontal"></i>Spool swap</div><div class="mid mt4">in 9 min</div><div class="small muted">layer 318 · Galaxy Black #2</div></div><div class="spool" style="--c:#2b2b33;--p:2;--s:56px"></div></div>
+			<div class="bar mt12" style="height:6px"><i style="width:2%;background:var(--red)"></i></div>
+			<div class="small mt4" style="color:var(--red)">7 g left</div>
+		</div>
+		<div class="row mt12" style="gap:8px"><div class="btn grow" style="background:var(--surface-2);color:var(--fg)"><i class="i" data-i="pause"></i>Pause</div><div class="btn grow" style="background:var(--surface-2);color:var(--fg)"><i class="i" data-i="skip_next"></i>Swap now</div></div>
+	</div>
+	<div class="dock"><div><i class="i" data-i="home_outline"></i><span>Home</span></div><div><i class="i" data-i="lightbulb_outline"></i><span>Light</span></div><div class="on"><i class="i" data-i="printer_3d"></i><span>Printer</span></div><div><i class="i" data-i="flash_outline"></i><span>Power</span></div></div>
+</div></div></div>
+
+<!-- P5 Lock screen push -->
+<div><div class="cap"><b>Push</b> · before and at the swap</div>
+<div class="phone"><div class="screen lock">
+	<div class="status" style="color:#fff"><span></span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="clock">03:12</div>
+	<div class="date">Tuesday, 16 December</div>
+	<div class="nt">
+		<div class="hd"><b><i class="i" data-i="home_lightbulb_outline"></i></b>Smart Home · now</div>
+		<div class="tt">Printer paused · load Galaxy Black</div>
+		<div class="st">Desk Organizer · layer 318 · 89 g to go</div>
+		<div class="cam mt8" style="height:130px"><span class="lv">03:12</span><i class="i" data-i="camera"></i></div>
+		<div class="acts"><div class="app">Resume</div><div>Other spool</div></div>
+	</div>
+	<div class="nt" style="margin-top:10px;opacity:.75">
+		<div class="hd"><b><i class="i" data-i="home_lightbulb_outline"></i></b>Smart Home · 10 min ago</div>
+		<div class="tt">Spool swap in 10 min</div>
+	</div>
+</div></div></div>
+
+</div><!-- phones -->
+
+<h2 class="part">Phone · widgets</h2>
+<div class="boards" style="margin-top:14px">
+	<div class="board">
+		<div class="board-head"><h3>Filament</h3><span class="sizes">2×2 · 4×1</span></div>
+		<div class="canvas">
+			<div class="slot"><span class="sz">2×2</span>
+				<div class="wg x22 ink" style="justify-content:space-between">
+					<div class="wl"><i class="i" data-i="printer_3d"></i>In the printer</div>
+					<div class="spool" style="--c:#2b2b33;--p:41;--s:58px;align-self:center"></div>
+					<div><div class="wn" style="font-size:28px">412<small style="font-size:12px;opacity:.6"> g</small></div><div class="small" style="opacity:.7">Galaxy Black</div></div>
+				</div>
+			</div>
+			<div class="slot"><span class="sz">4×1 · printing</span>
+				<div class="wg x41 card">
+					<div class="spool" style="--c:#2b2b33;--p:2;--s:50px"></div>
+					<div class="grow" style="min-width:0"><div class="b">Swap in 9 min</div><div class="small muted">Desk Organizer · layer 318</div></div>
+					<div class="ib" style="background:var(--app);color:var(--on-app)"><i class="i" data-i="skip_next"></i></div>
+				</div>
+			</div>
+			<div class="slot"><span class="sz">4×1 · idle</span>
+				<div class="wg x41 card">
+					<div class="spool" style="--c:#2b2b33;--p:41;--s:50px"></div>
+					<div class="grow" style="min-width:0"><div class="b">Galaxy Black · 412 g</div><div class="small muted">Stock 3.1 kg · Bone White low</div></div>
+					<div class="ib"><i class="i" data-i="scale_balance"></i></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="ideas">
+	<h2>What is in it</h2>
+	<div class="cols">
+		<div class="box"><h4><i class="i" data-i="package_variant"></i>Stock (pcore)</h4><ul>
+			<li>Spool: material, colour + name, brand, net and empty weight, price, profile, opened / dried</li>
+			<li>Weigh: gross − empty spool of that brand; brand weights remembered</li>
+			<li>QR label per spool, scanned on the phone</li>
+			<li>Low under 100 g → Tasks shopping list</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="printer_3d"></i>Per print</h4><ul>
+			<li>Spool preselected: the one in the printer; colour checked against the slicing</li>
+			<li>Taken off per layer from the G-code; a stopped print only what printed</li>
+			<li>Jobs that fit a spool (use up rests)</li>
+			<li>Cost: filament + power the plug measures</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="swap_horizontal"></i>Swap</h4><ul>
+			<li>Layer where the spool ends (minus buffer), time of day</li>
+			<li>Pause written into the G-code at that layer; fallback: pcore pauses over MQTT</li>
+			<li>Push 10 min before and at the pause, camera picture, Resume</li>
+			<li>Swap at night → start later or start with the full spool</li>
+			<li>Colour changes by height use the same pause</li>
+		</ul></div>
+		<div class="box"><h4><i class="i" data-i="help_circle_outline"></i>Open</h4><ul>
+			<li>Does the Kobra S1 firmware honour a pause in G-code (M600 / PAUSE)? Tested only with your go</li>
+			<li>Unload / Load buttons: only if the printer takes them over MQTT</li>
+		</ul></div>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

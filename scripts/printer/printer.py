@@ -23,13 +23,14 @@ stdin and writes one JSON event per line on stdout.
   (.json, or an Orca or Bambu bundle) in the inbox is imported into Orca's.
 
 Commands: config {address, inbox, jobs, cache, history} (first, once) ·
-refresh · print {id, mapping: [{tool, slot}], settings} · carry {id, layer, mapping,
+refresh · print {id, mapping: [{tool, slot}], settings (pauses: [layer], pauseCode)} ·
+curve {id} · carry {id, layer, mapping,
 zMode, zNow} · pause · resume ·
 stop · light {on} · camera {on} · speed {mode} · dry {on, temp, minutes} ·
 ace · recolor {id, mapping, colours} · forget {id} · rerender {id} · slice {id, settings} · plate {id, plate} ·
 lay {id, face} · unlay {id} · profiles · import {path} · add {paths}
 Events: ready · conn · status · progress · ace · light · jobs · arrived ·
-render · upload · started · answer · history · ended · profiles ·
+render · upload · started · curve {id, layers, seconds} · answer · history · ended · profiles ·
 imported · error
 """
 
@@ -646,6 +647,25 @@ def printed_file(job):
     return kept if os.path.exists(kept) else job["file"]
 
 
+def job_curve(job):
+    """The job's filament curve (gcode.curve), kept beside it until its G-code changes."""
+    path = job["file"]
+    cache = os.path.join(job["dir"], "curve.json")
+    stamp = os.path.getmtime(path)
+    try:
+        with open(cache) as source:
+            kept = json.load(source)
+        if kept.get("file") == path and kept.get("stamp") == stamp:
+            return kept["curve"]
+    except (OSError, ValueError, KeyError):
+        pass
+    made = gcode.curve(path)
+    with open(cache + ".part", "w") as out:
+        json.dump({"file": path, "stamp": stamp, "curve": made}, out)
+    os.replace(cache + ".part", cache)
+    return made
+
+
 def print_job(printer, jobs, job, mapping, settings, carry=None):
     """Uploads and starts a job; with `carry` ({file, remote, layer, …}) the
     G-code resume.py made to carry on a stopped print of it."""
@@ -653,6 +673,10 @@ def print_job(printer, jobs, job, mapping, settings, carry=None):
     remote = carry["remote"] if carry else job.get("remote") or remote_name(job["name"])
     path = carry["file"] if carry else job["file"]
     try:
+        # filament swaps / colour changes written into the G-code (filament pauseBy "gcode")
+        pauses = [int(layer) for layer in settings.get("pauses") or [] if int(layer) > 1]
+        if pauses and not carry:
+            path = gcode.add_pauses(path, os.path.join(job["dir"], "paused.gcode"), pauses, str(settings.get("pauseCode") or "M600"))
         size = os.path.getsize(path)
         jobs.update(ident, status="uploading")
         emit("upload", id=ident, sent=0, size=size)
@@ -774,6 +798,15 @@ def main():
                 job = jobs.items.get(command.get("id"))
                 if job:
                     threading.Thread(target=print_job, args=(printer, jobs, job, command.get("mapping") or [], command.get("settings") or {}), daemon=True).start()
+            elif op == "curve":
+                job = jobs.items.get(command.get("id"))
+                if job:
+                    def curve(job=job):
+                        try:
+                            emit("curve", id=job["id"], **job_curve(job))
+                        except (OSError, ValueError) as error:
+                            emit("error", what="curve", id=job["id"], msg=str(error))
+                    threading.Thread(target=curve, daemon=True).start()
             elif op == "carry":
                 job = jobs.items.get(command.get("id"))
                 if job:

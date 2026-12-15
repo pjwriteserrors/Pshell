@@ -576,7 +576,8 @@ class Scenes:
 
     def took_activity(self, who, data):
         ended = self.activity.take(who, data)
-        if ended:
+        printer = getattr(self.home, "printer", None)
+        if ended and not (printer and printer.online):         # core's own session tells it itself
             done = ended["state"] == "done"
             self.home.notices.add("print_done" if done else "print_failed", "Print done" if done else "Print failed", ended["title"])
         self.wake.set()

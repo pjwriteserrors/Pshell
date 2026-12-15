@@ -74,7 +74,7 @@ class Remote:
         return path + ("&" if "?" in path else "?") + "scope=" + scope, None
 
     def pick(self):
-        from engine import Offline
+        from offline import Offline
         for base in ([self.base] if self.base else []) + [b for b in self.bases if b != self.base]:
             try:
                 with urllib.request.urlopen(urllib.request.Request(base + "/api/health", headers={"User-Agent": UA}), timeout=3):
@@ -86,7 +86,7 @@ class Remote:
         raise Offline("pcore does not answer")
 
     def call(self, method, path, body=None):
-        from engine import Offline
+        from offline import Offline
         base = self.base or self.pick()
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(base + path, data=data, method=method, headers={
@@ -273,7 +273,7 @@ class Daemon:
 
     async def listen(self):
         import aiohttp
-        from engine import Offline
+        from offline import Offline
         delay = 5
         async with aiohttp.ClientSession() as session:
             while True:

@@ -277,6 +277,32 @@ class DevicesTest {
 		assertEquals(listOf(0.0 to 0.0, 1.0 to 1.0), args["mapping"].list.map { it["tool"].num to it["slot"].num })
 		assertNotNull(job.suggested[1])
 	}
+
+	@Test
+	fun printerFromCoreAndPc() {
+		val pc = PrinterState.of(parseJson(printerJson))!!
+		// core's state as GET /api/smarthome has it: no jobs, no camera
+		val server = PrinterState.of(parseJson("""{"configured":true,"online":true,"printing":true,"progress":0.7,"layer":90,"layers":140,
+			"printingTitle":"bracket_v3","light":false,"ace":null,"slots":[],"dryPresets":[]}"""))!!
+		assertTrue(server.jobs.isEmpty() && server.pc.isEmpty())
+		// without a PC: core alone
+		assertEquals(server, Printer.merge(server, null, "pc1"))
+		// with one: core's state, the PC's jobs and camera
+		val both = Printer.merge(server, pc, "pc1")!!
+		assertEquals(90, both.layer)
+		assertFalse(both.light)
+		assertEquals(2, both.jobs.size)
+		assertEquals("j1", both.printingJob)
+		assertEquals("pc1", both.pc)
+		assertTrue(server.copy(cameraUrl = "http://10.0.0.5:18088/flv").cameraShown)
+		assertFalse(server.copy(cameraUrl = "http://10.0.0.5:18088/flv", online = false).cameraShown)
+		assertFalse(server.cameraShown) // no cameraUrl yet
+		// an older core: the PC's alone
+		assertEquals(88, Printer.merge(null, pc, "pc1")!!.layer)
+		assertNull(Printer.merge(null, null, "pc1"))
+		// core does not know the printer, the PC does
+		assertEquals(88, Printer.merge(server.copy(configured = false), pc, "pc1")!!.layer)
+	}
 }
 
 class ScheduleChipsTest {

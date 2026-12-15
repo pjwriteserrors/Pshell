@@ -14,6 +14,7 @@ The part itself turns in 3D in the panel, from mesh.py's instance table.
 """
 
 import base64
+import itertools
 import math
 import os
 import re
@@ -264,3 +265,93 @@ def render(model, out, progress=lambda done, total: None):
         save(top, f"top-{frame:03d}.png", (TOP, TOP))
         progress(frame + 2, total)
     return len(marks)
+
+
+def curve(path):
+    """Filament and time up to the end of each layer, as the printer counts
+    them (every `;LAYER_CHANGE`): {layers: [grams…], seconds: [s…]}. The
+    extrusion (retractions cancel out) is scaled to the slicer's `filament
+    used [g]`; a layer ends when the next one's first `M73 … R<minutes
+    left>` says so (Orca writes them), else the time follows the extrusion."""
+    extruded = []          # mm of filament up to the end of each layer
+    ends = []              # minutes left when each layer ended
+    net = 0.0
+    relative_e = True
+    last_e = 0.0
+    pending = False        # a layer ended, its time comes with the next M73
+    started = False
+    grams = 0.0
+    total_minutes = None
+    with open(path, errors="replace") as source:
+        for line in source:
+            if line.startswith(";"):
+                if line.startswith(";LAYER_CHANGE"):
+                    if started:
+                        extruded.append(net)
+                        ends.append(None)
+                        pending = True
+                    started = True
+                elif "filament used [g]" in line:
+                    match = SETTING.match(line.rstrip("\n"))
+                    if match:
+                        try:
+                            grams = sum(float(v) for v in match.group(2).split(",") if v.strip())
+                        except ValueError:
+                            pass
+                continue
+            code = line.split(";", 1)[0].strip()
+            if not code:
+                continue
+            head = code.split(None, 1)[0]
+            if head in ("G0", "G1", "G2", "G3"):
+                values = dict(MOVE.findall(code))
+                if "E" in values:
+                    e = float(values["E"])
+                    net += e if relative_e else e - last_e
+                    if not relative_e:
+                        last_e = e
+            elif head == "M83":
+                relative_e = True
+            elif head == "M82":
+                relative_e = False
+            elif head == "G92" and "E" in code:
+                last_e = float(dict(MOVE.findall(code)).get("E", 0))
+            elif head == "M73":
+                values = dict(re.findall(r"([PR])(-?\d+(?:\.\d+)?)", code))
+                if "R" in values:
+                    minutes = float(values["R"])
+                    if total_minutes is None:
+                        total_minutes = minutes
+                    if pending:
+                        ends[-1] = minutes
+                        pending = False
+    if started:
+        extruded.append(net)
+        ends.append(0.0)
+    if not extruded or net <= 0:
+        return {"layers": [], "seconds": []}
+    extruded = list(itertools.accumulate(extruded, max))
+    scale = (grams / extruded[-1]) if grams > 0 else 0.00298      # 1.75 mm PLA: ~2.98 g a metre
+    layers = [round(e * scale, 2) for e in extruded]
+    if total_minutes and all(m is not None for m in ends):
+        seconds = [round(max(0.0, (total_minutes - m) * 60)) for m in ends]
+        seconds = list(itertools.accumulate(seconds, max))
+    else:
+        seconds = [round(e / extruded[-1] * 3600) for e in extruded]
+    return {"layers": layers, "seconds": seconds}
+
+
+def add_pauses(source, target, layers, code="M600"):
+    """A copy of the G-code with `code` at the start of each of `layers`
+    (1-based, as the printer counts them), before the layer's first move."""
+    wanted = {int(layer) for layer in layers if int(layer) > 1}
+    layer = 0
+    with open(source, errors="replace") as src, open(target + ".part", "w") as out:
+        for line in src:
+            out.write(line)
+            if line.startswith(";LAYER_CHANGE"):
+                layer += 1
+                if layer in wanted:
+                    out.write(f"{code} ; pshell filament swap, layer {layer}\n")
+    os.replace(target + ".part", target)
+    return target

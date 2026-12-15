@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,6 +69,8 @@ import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
 import dev.pshell.smarthome.App
 import dev.pshell.smarthome.data.DevEntities
+import dev.pshell.smarthome.data.VacNote
+import dev.pshell.smarthome.data.vacuumDismiss
 import dev.pshell.smarthome.data.Repo
 import dev.pshell.smarthome.data.VacAction
 import dev.pshell.smarthome.data.VacBox
@@ -126,8 +129,16 @@ private class VacModel(val repo: Repo, val id: String, val scope: CoroutineScope
 					repo.vacuumMap(id)?.let { map = it }
 				}
 			}
+			"vacuum_notes" -> if (event["node"].str == id) info?.let { info = it.copy(notes = VacNote.list(event["notes"])) }
 			"hello" -> scope.launch { load() }
 		}
+	}
+
+	/** gone at once, back when core refuses */
+	fun dismiss(note: VacNote) {
+		val before = info ?: return
+		info = before.copy(notes = before.notes - note)
+		scope.launch { if (!repo.vacuumDismiss(id, note.id)) info?.let { info = it.copy(notes = before.notes) } }
 	}
 
 	/** a service; [optimistic] shows the entity's new state at once and takes it back on failure */
@@ -246,6 +257,7 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 				enabled = phase != "offline" && phase != "docked" && phase != "returning")
 		}
 		if (Vacuum.busy(phase)) e.num("sensor.cleaning_progress")?.let { Bar((it / 100).toFloat(), Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 12.dp)) }
+		for (note in m.info?.notes.orEmpty()) NoteRow(note) { m.dismiss(note) }
 		val station = Vacuum.STATION.filter { e.live(it.first) }
 		if (station.isNotEmpty()) Grid(station, 3, 6.dp) { (key, name), modifier ->
 			val (value, fill) = Vacuum.level(e, key)
@@ -296,6 +308,37 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 			if (wet && wetness != null) NumberSheet("Wetness", wetness, { wet = false }) { m.number("number.wetness_level", it); wet = false }
 		}
 		null -> {}
+	}
+}
+
+/** docs/mockups/redesign/vacuum-care.html A: a note of Home Assistant, ✓ dismisses it there */
+@Composable
+private fun NoteRow(note: VacNote, onDone: () -> Unit) {
+	val c = Theme.colors
+	Row(
+		Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.amber.copy(alpha = 0.14f).compositeOver(c.surface))
+			.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Glyph(note.icon, 22f, c.amber)
+		Column(Modifier.weight(1f).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)) {
+			Text(note.title, color = c.fg, style = Theme.text(14f, 650))
+			val sub = listOf(note.text.lineSequence().firstOrNull().orEmpty(), noteTime(note.at)).filter { it.isNotEmpty() }.joinToString(" · ")
+			if (sub.isNotEmpty()) Text(sub, color = c.muted, style = Theme.text(12f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+		}
+		Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onDone), contentAlignment = Alignment.Center) { Glyph("check", 19f, c.muted) }
+	}
+}
+
+/** ISO time → "10:00", "yesterday 10:00", "12 Dec" */
+private fun noteTime(at: String): String {
+	val time = runCatching { java.time.OffsetDateTime.parse(at).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull() ?: return ""
+	val days = java.time.temporal.ChronoUnit.DAYS.between(time.toLocalDate(), java.time.LocalDate.now())
+	val hhmm = "%02d:%02d".format(time.hour, time.minute)
+	return when (days) {
+		0L -> hhmm
+		1L -> "yesterday $hhmm"
+		else -> "${time.dayOfMonth} ${time.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)}"
 	}
 }
 

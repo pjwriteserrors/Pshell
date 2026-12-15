@@ -18,7 +18,8 @@ Item {
 
 	// in a window the part gets the room there is
 	property bool windowed: false
-	readonly property int page: ["print", "ace", "stats"].indexOf(Printer.tab)
+	// the ACE and Filament share the middle: Filament while no ACE is connected
+	readonly property int page: Printer.tab === "stats" ? 2 : (Printer.tab === "print" ? 0 : 1)
 
 	implicitHeight: layout.implicitHeight
 
@@ -162,10 +163,10 @@ Item {
 				visible: Printer.configured
 				options: [
 					{ value: "print", label: "Print", icon: "printer_3d" },
-					{ value: "ace", label: "ACE", icon: "palette" },
+					Printer.hasAce ? { value: "ace", label: "ACE", icon: "palette" } : { value: "filament", label: "Filament", icon: "printer_3d_nozzle" },
 					{ value: "stats", label: "Stats", icon: "chart_bar" }
 				]
-				current: Printer.tab
+				current: root.page === 1 ? (Printer.hasAce ? "ace" : "filament") : Printer.tab
 				onSelected: value => Printer.tab = value
 			}
 
@@ -341,7 +342,7 @@ Item {
 					opacity: holder.current ? 1 : 0
 					scale: holder.current ? 1 : 0.985
 					x: holder.current ? 0 : (holder.index < root.page ? -64 : 64)
-					sourceComponent: [printPage, acePage, statsPage][holder.index]
+					sourceComponent: [printPage, Printer.hasAce ? acePage : filamentPage, statsPage][holder.index]
 
 					Behavior on opacity {
 						Anim {
@@ -582,6 +583,14 @@ Item {
 		id: acePage
 
 		AcePage {
+			current: root.page === 1
+		}
+	}
+
+	Component {
+		id: filamentPage
+
+		FilamentPage {
 			current: root.page === 1
 		}
 	}

@@ -473,3 +473,12 @@
 	.vac-map { height: 62vh; }
 	.vac-s-row .segmented { max-width: 58%; }
 }
+
+/* Home Assistant's notifications of the robot, above the parts */
+.vac-notes { display: flex; flex-direction: column; gap: 8px; }
+.vac-notes:not(:empty) { margin-bottom: 14px; }
+.vac-note { display: flex; align-items: center; gap: 12px; padding: 8px 6px 8px 14px; border-radius: 16px;
+	background: color-mix(in oklab, var(--warning) 14%, var(--layer2, transparent)); }
+.vac-note > .i:first-child { color: var(--warning); font-size: 22px; flex: none; }
+.vac-note-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vac-note-tx span { font-size: 12px; color: var(--muted); }

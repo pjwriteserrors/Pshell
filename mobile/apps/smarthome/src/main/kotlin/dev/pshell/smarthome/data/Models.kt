@@ -55,6 +55,9 @@ data class Node(
 ) {
 	val strip get() = kind == "wled"
 
+	/** a vacuum's notes of Home Assistant that ask for something ("Clean the sensors") */
+	val care: List<String> get() = view["care"].list.map { it.str }.filter { it.isNotEmpty() }
+
 	companion object {
 		fun of(json: JsonElement?): Node {
 			val view = json["view"]
