@@ -138,7 +138,11 @@ Games app, docs/games-app.md):
 1. **Sunshine** – pcore's power look says `stream` (Sunshine's port answers):
    done. Asleep: `POST /api/power/{id}/wake {login: true, stream: true}` (the
    PC signs in and starts Sunshine itself, up to 4 min). Awake: `POST
-   /api/power/{id}/command {action: sunshine}` (up to 90 s).
+   /api/power/{id}/command {action: sunshine}` (up to 90 s). Before it
+   starts, `remote.py sunshine start` sets `output_name` in
+   `~/.config/sunshine/sunshine.conf` to the middle monitor (niri, left to
+   right) and `capture = wlr` unless a capture is set: portal capture shows a
+   picker on the PC, and its restore token stops working (iseeu 2026-12-16).
 2. **Paired** – Moonlight makes the PIN itself, so pairing happens in Moonlight:
    add/tap the PC there, type the 4-digit PIN it shows into the sheet → `POST
    /api/power/{id}/pair {pin, name}` (the shell hands it to Sunshine). Kept per
@@ -156,6 +160,19 @@ Preview: a picture of the PC's main monitor every 5 s while the sheet is open
 (`capture outputs` / `capture screen`, fetched with `blob`), "Preview · n s ago".
 The JPEG stream of the old app (`/stream/screen`) is a separate WebSocket the
 feature apps cannot open through the base app.
+
+Touchpad preview: above the pad a 16:9 card (rounded 22 dp) with the latest
+picture of one monitor, refreshed every ~1.8 s (never two requests at once)
+while the screen is visible and the app in front; an age pill ("now" / "n s
+ago") bottom right, a fullscreen button top right (dialog, turned to
+landscape, tap turns it back, close button). Chips below the card ("DP-2
+2160p", vertical pixels of the current mode) pick the monitor, a horizontal
+swipe on the card moves to the next/previous one. Default is the middle
+monitor by logical x (as `middle_output()` for Sunshine); the pick is kept per
+PC (`preview-output-<pc>`). The eye button (`monitor_eye`) in the top bar
+switches the preview off and on (`preview-on`); off, the pad takes the full
+height. `capture outputs` also returns `x`, `y`, `pixels_width`,
+`pixels_height`. Code: `ui/ScreenPreview.kt` (shared with the stream sheet).
 
 Moonlight takes resolution and frame rate only from its own settings, so the
 mockup's "1080p · 60" chip is not there.

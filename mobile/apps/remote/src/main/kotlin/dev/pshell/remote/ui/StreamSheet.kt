@@ -76,14 +76,11 @@ fun StreamSheet(app: App, shell: Shell, onDismiss: () -> Unit) {
 	// the preview: a picture of the PC's main screen now and then, while it is linked
 	LaunchedEffect(current.id, current.linked) {
 		if (!current.linked || !current.on("screenshot")) return@LaunchedEffect
-		val output = runCatching { remote.call("capture", "outputs")["outputs"].list.firstOrNull()?.get("name").str }.getOrNull().orEmpty()
+		val output = screenOutputs(app).let { middleOutput(it) }?.name.orEmpty()
 		while (true) {
-			runCatching {
-				val url = remote.call("capture", "screen", JsonObject(mapOf("output" to JsonPrimitive(output))), 20)["url"].str
-				app.core.blob(current.id, url)?.let(::decodeImage)?.let {
-					preview = it
-					previewAt = System.currentTimeMillis()
-				}
+			screenShot(app, current.id, output)?.let {
+				preview = it
+				previewAt = System.currentTimeMillis()
 			}
 			delay(5_000)
 		}

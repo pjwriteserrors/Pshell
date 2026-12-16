@@ -103,6 +103,44 @@ def status():
     })
 
 
+def middle_output():
+    """The name of the middle monitor, left to right (niri), or None."""
+    try:
+        out = subprocess.run(["niri", "msg", "-j", "outputs"], capture_output=True, text=True, timeout=5)
+        found = json.loads(out.stdout) if out.returncode == 0 else {}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    shown = [o for o in (found.values() if isinstance(found, dict) else found) if o.get("logical")]
+    if not shown:
+        return None
+    shown.sort(key=lambda o: o["logical"]["x"] + o["logical"]["width"] / 2)
+    return shown[(len(shown) - 1) // 2].get("name")
+
+
+def sunshine_config():
+    home = Path(os.environ.get("HOME") or Path.home())
+    return Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "sunshine" / "sunshine.conf"
+
+
+def stream_middle_output():
+    """Sunshine streams the middle monitor: output_name, and wlr capture unless
+    one is set (the portal asks with a picker, and its restore token fails)."""
+    name = middle_output()
+    if not name:
+        return
+    path = sunshine_config()
+    try:
+        lines = path.read_text().splitlines() if path.exists() else []
+        keys = [line.split("=", 1)[0].strip() for line in lines]
+        kept = [line for line, key in zip(lines, keys) if key != "output_name"]
+        wanted = kept + ([] if "capture" in keys else ["capture = wlr"]) + [f"output_name = {name}"]
+        if wanted != lines:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("\n".join(wanted) + "\n")
+    except OSError:
+        pass
+
+
 def sunshine(action):
     unit = user_unit()
     if action == "stop":
@@ -113,6 +151,7 @@ def sunshine(action):
         answer({"running": False})
     if listening(SUNSHINE_PORT):
         answer({"running": True, "already": True})
+    stream_middle_output()
     if unit:
         out = subprocess.run(["systemctl", "--user", "start", unit], capture_output=True, text=True, timeout=30)
         if out.returncode != 0:
@@ -157,6 +196,25 @@ def load_creds():
     return None
 
 
+def pending_pairing(creds, wait=8):
+    """Newer Sunshine wants the id of the pairing a PIN is for (GET /api/pin
+    lists those waiting, newest last); waits a little for Moonlight's request.
+    None on an older Sunshine, which has no such list."""
+    for _ in range(int(wait * 2)):
+        try:
+            pairings = sunshine_call("/api/pin", None, creds).get("pairings")
+        except urllib.error.HTTPError as error:
+            if error.code == 401:
+                raise
+            return None
+        if pairings is None:
+            return None
+        if pairings:
+            return str(pairings[-1].get("id") or "") or None
+        time.sleep(0.5)
+    return None
+
+
 def pin(code, name):
     creds = load_creds()
     if not creds:
@@ -164,7 +222,11 @@ def pin(code, name):
     if not listening(SUNSHINE_PORT):
         fail("Sunshine is not running", 5)
     try:
-        data = sunshine_call("/api/pin", {"pin": str(code), "name": str(name or "Moonlight")}, creds)
+        body = {"pin": str(code), "name": str(name or "Moonlight")}
+        waiting = pending_pairing(creds)
+        if waiting:
+            body["pairing_id"] = waiting
+        data = sunshine_call("/api/pin", body, creds)
     except urllib.error.HTTPError as error:
         if error.code == 401:
             fail("Sunshine's login is wrong", 4)

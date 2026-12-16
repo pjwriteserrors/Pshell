@@ -93,6 +93,17 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	var launcher by remember { mutableStateOf(false) }
 	var gestures by remember { mutableStateOf(false) }
 	val keys = remember(pcId) { Keys(remote, pad) }
+	var preview by remember { mutableStateOf(remote.prefs.getBoolean("preview-on", true)) }
+	var started by remember { mutableStateOf(true) }
+	val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+	DisposableEffect(owner) {
+		val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
+			if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) started = false
+			if (event == androidx.lifecycle.Lifecycle.Event.ON_START) started = true
+		}
+		owner.lifecycle.addObserver(watch)
+		onDispose { owner.lifecycle.removeObserver(watch) }
+	}
 
 	// the PC's touchpad exists while this screen is open
 	val pcName = pcState?.name.orEmpty()
@@ -112,8 +123,13 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	Column(Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
 		PcSwitch(app) {
 			if (pad.mode == Pad.Mode.Relative && pad.hasGyro(context)) Pill("Air mouse", air, "rotate_3d_variant", 34) { air = !air }
+			dev.pshell.lib.ui.RoundIcon("monitor_eye", size = 38.dp, filled = preview) {
+				preview = !preview
+				remote.prefs.edit().putBoolean("preview-on", preview).apply()
+			}
 			dev.pshell.lib.ui.RoundIcon("gesture", size = 38.dp) { gestures = true }
 		}
+		if (preview && linked && pcId.isNotEmpty() && pcState?.on("screenshot") == true) ScreenPreview(app, pcId, started)
 		// one glass surface with a faint click strip at its bottom, like a laptop's pad
 		Surface(pad, Modifier.weight(1f).fillMaxWidth())
 		Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

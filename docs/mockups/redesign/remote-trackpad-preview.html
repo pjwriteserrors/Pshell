@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote – trackpad with preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.pcsw { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 8px; border-radius: 20px; background: var(--surface-2); font-weight: 650; font-size: 14.5px; }
+.pcsw .ic { width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); font-size: 17px; }
+.ib.act { background: var(--app); color: var(--on-app); }
+.ib { cursor: pointer; }
+.mods { position: absolute; left: 12px; right: 12px; bottom: 96px; display: flex; gap: 6px; }
+.mods span { flex: 1; height: 48px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 650; cursor: pointer; user-select: none; }
+.mods span.on { background: var(--app); color: var(--on-app); }
+.mods span .i { font-size: 20px; }
+
+/* preview */
+.pv { position: absolute; left: 12px; right: 12px; top: 90px; }
+.shot { position: relative; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #1d2b4a, #0d1220); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); aspect-ratio: 16 / 9; touch-action: pan-y; cursor: grab; }
+.shot .win { position: absolute; border-radius: 6px; background: rgba(255,255,255,.11); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: all .25s; }
+.shot .win.focus { box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--app) 70%, transparent); }
+.shot .bar { position: absolute; left: 0; right: 0; top: 0; height: 7px; background: rgba(0,0,0,.35); }
+.shot .cur { position: absolute; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 14px solid #fff; transform: rotate(-28deg); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); pointer-events: none; }
+.shot .age { position: absolute; right: 8px; bottom: 8px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.45); color: rgba(255,255,255,.85); }
+.shot .grow-ic { position: absolute; right: 8px; top: 13px; width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; background: rgba(0,0,0,.4); color: #fff; font-size: 17px; cursor: pointer; }
+.outs { display: flex; gap: 6px; margin-top: 8px; }
+.outs span { flex: 1; height: 34px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 650; cursor: pointer; user-select: none; }
+.outs span.on { background: var(--app-soft); color: var(--app); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--app) 60%, transparent); }
+.outs span small { font-weight: 550; color: var(--muted); font-size: 11px; }
+.outs span.on small { color: inherit; opacity: .75; }
+
+/* pad */
+.tp { position: absolute; left: 12px; right: 12px; bottom: 156px; border-radius: 34px; background: linear-gradient(170deg, color-mix(in oklab, var(--fg) 7%, var(--surface)), var(--surface)); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 var(--hi), inset 0 -30px 60px rgba(0,0,0,.12); overflow: hidden; touch-action: none; cursor: crosshair; transition: top .25s; }
+.tp .click { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; border-top: 1px solid var(--line); }
+.tp .click span { flex: 1; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--faint); letter-spacing: .3px; }
+.tp .click span + span { border-left: 1px solid var(--line); }
+.tp .f { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--app) 55%, transparent) 0 30%, color-mix(in oklab, var(--app) 14%, transparent) 31% 100%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--app) 40%, transparent); pointer-events: none; display: none; }
+
+/* variant B: screen behind the pad */
+.tp .bg { position: absolute; inset: 0 0 64px 0; opacity: .38; pointer-events: none; display: none; }
+.tp .bg .shot { aspect-ratio: auto; height: 100%; border-radius: 0; box-shadow: none; }
+.tp .bg .shot .age, .tp .bg .shot .grow-ic { display: none; }
+.B .tp .bg { display: block; }
+.B .pv .shot { display: none; }
+
+/* large preview */
+.big { position: absolute; inset: 0; background: rgba(0,0,0,.82); display: none; z-index: 5; padding: 70px 10px 0; }
+.big.on { display: block; }
+.big .shot { transform: rotate(90deg) translate(0, 0); width: 600px; margin: 230px 0 0 -112px; aspect-ratio: 16 / 9; }
+.big .close { position: absolute; right: 16px; top: 46px; }
+</style>
+</head>
+<body style="--app: var(--blue); --on-app: #0a1530">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="remote_desktop"></i></div>
+	<div><h1>Remote · trackpad with preview</h1><div class="sub">See the PC while you steer it, switch between its screens</div></div>
+	<a class="back" href="remote.html" style="margin-left:auto">Remote</a>
+	<div class="seg"></div>
+</div>
+
+<div class="phones">
+
+<div><div class="cap"><b>A · Preview above</b> · screen on top, pad below</div>
+<div class="phone A"></div></div>
+
+<div><div class="cap"><b>B · Preview behind</b> · the screen shows through the pad</div>
+<div class="phone B"></div></div>
+
+</div>
+
+<template id="screen">
+<div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="pcsw"><span class="ic"><i class="i" data-i="monitor"></i></span>iseeu<i class="i muted" data-i="chevron_down" style="font-size:18px"></i></div><div class="grow"></div><div class="ib sm eye act"><i class="i" data-i="monitor_eye"></i></div><div class="ib sm"><i class="i" data-i="gesture_swipe"></i></div><div class="ib sm"><i class="i" data-i="keyboard_outline"></i></div></div>
+	</div>
+	<div class="pv">
+		<div class="shot main"></div>
+		<div class="outs"></div>
+	</div>
+	<div class="tp">
+		<div class="bg"><div class="shot"></div></div>
+		<div class="f"></div>
+		<div class="click"><span>LEFT</span><span>RIGHT</span></div>
+	</div>
+	<div class="mods"><span><i class="i" data-i="microsoft_windows"></i></span><span>Ctrl</span><span>Alt</span><span>Shift</span><span>Esc</span></div>
+	<div class="dock"><div><i class="i" data-i="monitor"></i></div><div class="on"><i class="i" data-i="gesture_tap"></i><span>Trackpad</span></div><div><i class="i" data-i="music"></i></div><div><i class="i" data-i="view_dashboard_outline"></i></div></div>
+	<div class="big"><div class="ib sm close"><i class="i" data-i="close"></i></div><div class="shot"></div></div>
+</div>
+</template>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+// outputs as `capture outputs` names them, left to right (here: cogi's three)
+const OUTS = [
+	{ name: "eDP-1", size: "1920×1080", wins: [[4, 12, 44, 80], [52, 12, 44, 38], [52, 54, 44, 38]], focus: 0 },
+	{ name: "DP-3", size: "2560×1440", wins: [[3, 12, 62, 82], [68, 12, 29, 40], [68, 56, 29, 38]], focus: 0 },
+	{ name: "DP-4", size: "2560×1440", wins: [[4, 12, 92, 82]], focus: 0 },
+];
+const G = window.GLYPHS || {};
+const glyph = (el, name) => { el.dataset.i = name; el.textContent = String.fromCodePoint(parseInt(G[name] || "f0625", 16)); };
+
+for (const phone of document.querySelectorAll(".phone")) {
+	phone.appendChild(document.getElementById("screen").content.cloneNode(true));
+	for (const el of phone.querySelectorAll("[data-i]")) glyph(el, el.dataset.i);
+	const B = phone.classList.contains("B");
+	const st = { out: 1, show: true, cur: [50, 50], age: 0 };
+	const shots = [...phone.querySelectorAll(".shot")];
+	const main = phone.querySelector(".pv .shot.main");
+	const outs = phone.querySelector(".outs");
+	const tp = phone.querySelector(".tp");
+	const f = tp.querySelector(".f");
+	const big = phone.querySelector(".big");
+	const eye = phone.querySelector(".eye");
+
+	const paint = () => {
+		const o = OUTS[st.out];
+		for (const s of shots) {
+			s.innerHTML = '<div class="bar"></div>' + o.wins.map((w, i) => `<div class="win${i === o.focus ? " focus" : ""}" style="left:${w[0]}%;top:${w[1]}%;width:${w[2]}%;height:${w[3]}%"></div>`).join("")
+				+ `<div class="cur" style="left:${st.cur[0]}%;top:${st.cur[1]}%"></div><span class="age">${st.age === 0 ? "now" : st.age + " s ago"}</span>`;
+			if (s === main) { const g = document.createElement("div"); g.className = "grow-ic"; glyph(g, "fullscreen"); g.onclick = () => big.classList.add("on"); s.appendChild(g); }
+		}
+		outs.innerHTML = OUTS.map((x, i) => `<span class="${i === st.out ? "on" : ""}" data-n="${i}">${x.name}<small>${x.size.split("×")[1]}p</small></span>`).join("");
+		for (const c of outs.children) c.onclick = () => { st.out = +c.dataset.n; st.age = 0; paint(); };
+		layout();
+	};
+	const layout = () => {
+		const pv = phone.querySelector(".pv");
+		pv.style.display = st.show ? "" : "none";
+		if (B) tp.querySelector(".bg").style.display = st.show ? "block" : "none";
+		const top = !st.show ? 90 : B ? 90 + 42 : 90 + main.offsetHeight + 42 + 8;
+		tp.style.top = top + "px";
+		eye.classList.toggle("act", st.show);
+	};
+	eye.onclick = () => { st.show = !st.show; layout(); };
+	big.querySelector(".close").onclick = () => big.classList.remove("on");
+
+	// swipe on the preview: next/previous screen
+	let sx = null;
+	main.addEventListener("pointerdown", e => { if (!e.target.classList.contains("grow-ic")) sx = e.clientX; });
+	main.addEventListener("pointerup", e => {
+		if (sx === null) return;
+		const d = e.clientX - sx; sx = null;
+		if (Math.abs(d) < 30) return;
+		st.out = Math.max(0, Math.min(OUTS.length - 1, st.out + (d < 0 ? 1 : -1))); st.age = 0; paint();
+	});
+
+	// one finger on the pad moves the pointer in the preview
+	let last = null;
+	tp.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; tp.setPointerCapture(e.pointerId); f.style.display = "block"; move(e); });
+	tp.addEventListener("pointermove", e => {
+		if (!last) return;
+		st.cur[0] = Math.max(0, Math.min(98, st.cur[0] + (e.clientX - last[0]) * 0.35));
+		st.cur[1] = Math.max(0, Math.min(94, st.cur[1] + (e.clientY - last[1]) * 0.55));
+		last = [e.clientX, e.clientY]; move(e);
+		for (const c of phone.querySelectorAll(".cur")) { c.style.left = st.cur[0] + "%"; c.style.top = st.cur[1] + "%"; }
+	});
+	const end = () => { last = null; f.style.display = "none"; };
+	tp.addEventListener("pointerup", end); tp.addEventListener("pointercancel", end);
+	function move(e) { const r = tp.getBoundingClientRect(); f.style.left = (e.clientX - r.left) + "px"; f.style.top = (e.clientY - r.top) + "px"; }
+
+	for (const m of phone.querySelectorAll(".mods span")) m.onclick = () => m.classList.toggle("on");
+	setInterval(() => { st.age = (st.age + 1) % 3; for (const a of phone.querySelectorAll(".age")) a.textContent = st.age === 0 ? "now" : st.age + " s ago"; }, 1000);
+	paint();
+	requestAnimationFrame(layout);
+}
+</script>
+</body>
+</html>

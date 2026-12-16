@@ -377,6 +377,10 @@ Ziel: alles wie auf dem Desktop.
 - Story/Recaps, Fragen (Q), Wer ist das (W), Charakterbögen, „Was gesagt
   wurde“, Highlights (H), Clips (X).
 - Twitch-Chat, Together (auch über VPN).
+Stand 2026-12-16: Trackpad mit Vorschau (`ui/ScreenPreview.kt`): der Bildschirm des PCs
+als 16:9-Karte über dem Pad (alle ~1,8 s, `capture screen`), Chips pro Monitor
+(Standard der mittlere nach x), Auge in der Leiste schaltet sie ab.
+
 - Offline: was nachts geladen wurde, aufs Handy holen.
 - Benachrichtigungen: neue Folge einer Serie, Lieblingskanal live.
 
