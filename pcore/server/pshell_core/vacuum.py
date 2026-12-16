@@ -11,6 +11,10 @@ page in the portal: everything its device has, the map and the commands.
   until the camera's state (its time) changes.
 - `POST /api/smarthome/nodes/{id}/vacuum/call` `{service, entity?, data?}`:
   one service of a short list, on an entity of this device only.
+- notes: Home Assistant's notifications of this vacuum (dreame_vacuum makes
+  them: "clean the sensors", "replace the filter", …; hass.py `notes`), as
+  `notes` in the GET above and event `vacuum_notes {node, notes}`;
+  `POST …/vacuum/dismiss {id}` dismisses one in Home Assistant.
 
 Coordinates: the map's are Valetudo's (cm; a pixel is `pixel` cm, y down),
 the robot's services take the robot's own (mm around the charger's map
@@ -47,6 +51,7 @@ SKIP = {"access_token", "entity_picture", "friendly_name", "icon", "supported_fe
         "cleaning_history_picture", "recovery_map_picture", "recovery_map_file", "wifi_map_picture",
         "obstacle_picture", "furnitures", "rooms", "obstacles", "shortcuts"}
 MAP_TIMEOUT = 15
+NOTE_PREFIX = "dreame_vacuum_"
 
 
 def vacuum_of(hass, device_id):
@@ -86,6 +91,63 @@ def related(hass, device_id):
     helpers = [e for e in hass.states if e.split(".", 1)[0] in HELPERS and e.split(".", 1)[1].startswith(slug + "_")]
     helpers += [e for e in hass.entities if e.split(".", 1)[0] == "automation" and slug in e.split(".", 1)[1] and e not in helpers]
     return vacuum, own + [e for e in helpers if e not in own]
+
+
+# ── Home Assistant's notifications of a vacuum ──────────────────────────────
+def hex_only(text):
+    return re.sub(r"[^0-9a-f]", "", str(text).lower())
+
+
+def notes_of(hass, device_id):
+    """The notifications dreame_vacuum made for this device (its MAC in the id, else its name as the
+    title, else the only vacuum there is), oldest first."""
+    device = hass.devices.get(device_id) or {}
+    macs = [hex_only(v) for kind, v in device.get("connections") or [] if kind == "mac" and hex_only(v)]
+    names = {device.get("name"), device.get("name_by_user")} - {None, ""}
+    alone = sum(1 for d in hass.by_device.values() if any(e.startswith("vacuum.") for e in d)) == 1
+    out = []
+    for note in hass.notes.values():
+        key = note["notification_id"]
+        if not key.startswith(NOTE_PREFIX):
+            continue
+        if macs:
+            mine = any(mac in hex_only(key) for mac in macs)
+        else:
+            mine = note["title"] in names or alone
+        if mine:
+            out.append(note_view(note, macs))
+    return sorted(out, key=lambda n: (n["at"] is None, n["at"] or ""))
+
+
+def note_kind(key, macs):
+    """dreame_vacuum_<mac>_clean_sensor → clean_sensor"""
+    rest = key[len(NOTE_PREFIX):]
+    parts = rest.split("_")
+    for at in range(len(parts)):
+        if any(mac and hex_only("".join(parts[:at + 1])) == mac for mac in macs):
+            return "_".join(parts[at + 1:]) or rest
+    return rest
+
+
+def plain(markdown):
+    """A notification's markdown as lines of text: no pictures, links as their text, no marks."""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(#+|[-*+]|>)\s+", "", line)
+        line = re.sub(r"[*_`]{1,3}", "", line).replace("|", " ").strip()
+        if line and not re.fullmatch(r"[-: ]+", line):
+            lines.append(re.sub(r"\s+", " ", line))
+    return lines
+
+
+def note_view(note, macs=()):
+    lines = plain(note["message"]) or [note["title"]]
+    return {"id": note["notification_id"], "kind": note_kind(note["notification_id"], macs),
+            "title": lines[0][:120], "text": "\n".join(lines[1:])[:600], "at": note.get("created_at")}
 
 
 # ── the map ────────────────────────────────────────────────────────────────
@@ -228,7 +290,8 @@ async def get_vacuum(request):
     home, node, vacuum, entities = node_vacuum(request)
     slug = slug_of(vacuum)
     return {"node": home.node_view(node), "vacuum": vacuum, "slug": slug,
-            "entities": {key_of(e, slug): state_view(home.hass, e) | {"id": e} for e in entities}}
+            "entities": {key_of(e, slug): state_view(home.hass, e) | {"id": e} for e in entities},
+            "notes": notes_of(home.hass, node["device"])}
 
 
 async def get_map(request):
@@ -288,7 +351,26 @@ async def call(request):
     return {"ok": True}
 
 
+async def dismiss(request):
+    need(request, "home")
+    home, node, vacuum, entities = node_vacuum(request)
+    data = await body(request)
+    key = str(data.get("id") or "")
+    if key not in {n["id"] for n in notes_of(home.hass, node["device"])}:
+        raise Refused(404, "No such notification of this vacuum", "missing")
+    try:
+        await home.hass.call("call_service", domain="persistent_notification", service="dismiss", service_data={"notification_id": key})
+    except ConnectionError as error:
+        raise Refused(409, str(error), "ha_offline") from None
+    except RuntimeError as error:
+        raise Refused(502, re.sub(r"\s+", " ", str(error))[:300], "ha_refused") from None
+    except asyncio.TimeoutError:
+        raise Refused(504, "Home Assistant did not answer", "ha_timeout") from None
+    return {"ok": True}
+
+
 def routes(app):
     app.router.add_get("/api/smarthome/nodes/{id}/vacuum", get_vacuum)
     app.router.add_get("/api/smarthome/nodes/{id}/vacuum/map", get_map)
     app.router.add_post("/api/smarthome/nodes/{id}/vacuum/call", call)
+    app.router.add_post("/api/smarthome/nodes/{id}/vacuum/dismiss", dismiss)

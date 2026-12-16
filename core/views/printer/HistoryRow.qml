@@ -9,6 +9,8 @@ RowLayout {
 	id: root
 
 	property var item: null
+	// what it cost (Filament), -1 unknown
+	property real cost: -1
 	readonly property string result: root.item?.result ?? ""
 	readonly property color tone: root.result === "finished" ? Theme.success : (root.result === "failed" ? Theme.danger : Theme.warning)
 
@@ -56,6 +58,14 @@ RowLayout {
 			tone: Theme.textMuted
 			font.pixelSize: Theme.size.small
 		}
+	}
+
+	StyledText {
+		visible: root.cost >= 0
+		text: `€${root.cost.toFixed(2)}`
+		font.pixelSize: Theme.size.label
+		font.weight: Font.DemiBold
+		tabular: true
 	}
 
 	Row {

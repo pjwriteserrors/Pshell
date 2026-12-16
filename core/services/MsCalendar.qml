@@ -52,8 +52,10 @@ Singleton {
 		const key = root.dayKey(date);
 		const own = root.byDay[key] ?? [];
 		const baikal = NasCalendar.active ? NasCalendar.eventsOn(key) : [];
-		if (baikal.length === 0) return own;
-		return own.concat(baikal).sort((a, b) => (b.allDay - a.allDay) || (Date.parse(a.start) - Date.parse(b.start)));
+		// derived, read only: the spool swap and the end of the print running (Filament)
+		const printer = Filament.ready ? Filament.calendarOn(key) : [];
+		if (baikal.length === 0 && printer.length === 0) return own;
+		return own.concat(baikal, printer).sort((a, b) => (b.allDay - a.allDay) || (Date.parse(a.start) - Date.parse(b.start)));
 	}
 
 	function active(event) {

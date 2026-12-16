@@ -12,21 +12,27 @@ import dev.pshell.lib.core.isNull
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.Request
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import java.io.InputStream
 import kotlin.math.roundToInt
 
-// The 3D printer: the shell's topic `printer` on the PC that has the plugin
-// (core/phone/PrinterTopic.qml), its actions, and the camera, FLV the phone
-// daemon passes through at /stream/printer, read through the base app.
+// The 3D printer: its state, actions and camera (FLV through
+// /api/smarthome/printer/camera) from core (pshell_core/printer.py, there
+// whether a PC runs or not, at home and through the VPN); only the jobs from
+// the shell's topic `printer` on the PC that has the plugin
+// (core/phone/PrinterTopic.qml).
 
 /** an ACE slot, or the printer's own spool holder ([direct]) when there is no ACE */
 data class PrinterSlot(val slot: Int, val index: Int, val type: String, val colour: Int, val percent: Int, val direct: Boolean = false) {
@@ -53,7 +59,10 @@ data class PrinterState(
 	val nozzle: Double, val nozzleTarget: Double, val bed: Double, val bedTarget: Double, val speed: Int, val light: Boolean, val camera: Boolean,
 	val cameraUrl: String, val loaded: Int?, val humidity: Double, val drying: Boolean, val dryTarget: Double, val dryLeft: Double, val dryDuration: Double,
 	val slots: List<PrinterSlot>, val dryPresets: List<DryPreset>, val jobs: List<PrinterJob>,
+	/** the PC with the jobs, "" without one */
+	val pc: String = "",
 ) {
+	val cameraShown: Boolean get() = online && cameraUrl.isNotEmpty()
 	val newJobs: List<PrinterJob> get() = jobs.filter { it.fresh && it.id != printingJob }
 
 	/** `Jobs` in the list: `1 new · hook_set`, the count, or nothing */
@@ -136,38 +145,47 @@ object Printer {
 	/** `print {id, mapping: [{tool, slot}]}` */
 	fun printArgs(job: PrinterJob, picks: Map<Int, Int>): JsonObject =
 		jsonOf("id" to job.id, "mapping" to job.filaments.map { mapOf("tool" to it.tool, "slot" to (picks[it.tool] ?: -1)) })
+
+	/** core's state with the PC's jobs; the PC's alone while core does not know the printer */
+	fun merge(server: PrinterState?, local: PrinterState?, pc: String): PrinterState? = when {
+		server == null || (!server.configured && local?.configured == true) -> local?.copy(pc = pc)
+		local == null -> server
+		else -> server.copy(jobs = local.jobs, printingJob = local.printingJob, pc = pc)
+	}
+
+	/** what a PC does, not core */
+	val PC_ACTIONS = setOf("print", "forget", "show")
 }
 
-/** the printer's topic on that PC, parsed; null while the PC is not linked */
-fun Repo.printer(pc: String): Flow<PrinterState?> = core.topic(pc, "printer").map(PrinterState::of)
+/** The printer, from core and the PC that has the plugin; null while neither knows it. */
+@kotlin.OptIn(ExperimentalCoroutinesApi::class)
+fun Repo.printer(): Flow<PrinterState?> = core.pcs.map { printerPc()?.id }.distinctUntilChanged().flatMapLatest { pc ->
+	if (pc == null) printerServer
+	else combine(printerServer, core.topic(pc, "printer").map(PrinterState::of)) { server, local -> Printer.merge(server, local, pc) }
+}
 
 /**
- * The camera is on while somebody looks at it: the printer page and the full
- * screen hand over to each other without switching it off in between.
+ * The camera's FLV from core as it comes (core switches the camera on while
+ * somebody watches); null when core does not hand it out. Closing it ends it.
  */
-object PrinterCamera {
-	private var watchers = 0
-	private var off: Job? = null
-
-	fun watch(repo: Repo, pc: String) {
-		watchers += 1
-		if (off?.isActive == true) {
-			off?.cancel()
-			off = null
-			return
-		}
-		off = null
-		if (watchers == 1) repo.launch { repo.pcCall(pc, "printer", "camera", jsonOf("on" to true)) }
+suspend fun Repo.printerCamera(): InputStream? = withContext(Dispatchers.IO) {
+	val base = core.where.value.base ?: return@withContext null
+	val token = core.deviceToken() ?: return@withContext null
+	val request = Request.Builder().url("$base/api/smarthome/printer/camera")
+		.header("Authorization", "Bearer $token").header("X-Pshell", "1").build()
+	val response = runCatching { cameraHttp.newCall(request).execute() }.getOrNull() ?: return@withContext null
+	if (!response.isSuccessful) {
+		response.close()
+		return@withContext null
 	}
+	response.body.byteStream()
+}
 
-	fun unwatch(repo: Repo, pc: String) {
-		watchers = (watchers - 1).coerceAtLeast(0)
-		if (watchers > 0) return
-		off = repo.scope.launch {
-			delay(2_000)
-			runCatching { repo.core.call(pc, "printer", "camera", jsonOf("on" to false)) }
-		}
-	}
+/** An action: steering through core, jobs through the PC. */
+suspend fun Repo.printerAct(p: PrinterState?, action: String, args: JsonObject = JsonObject(emptyMap())) {
+	val pc = p?.pc.orEmpty()
+	if (action !in Printer.PC_ACTIONS && printerServer.value?.configured == true) act { call("POST", "/api/smarthome/printer/$action", args) }
+	else if (pc.isNotEmpty()) pcCall(pc, "printer", action, args)
 }
 
 /**

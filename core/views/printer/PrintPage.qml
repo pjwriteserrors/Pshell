@@ -24,8 +24,12 @@ Item {
 	readonly property bool showsLive: Printer.printing && (root.job === null || root.job === Printer.printingJob)
 	readonly property string mode: root.showsLive ? "live" : (root.job !== null ? "job" : "idle")
 	property var mapping: []
-	readonly property bool mapped: root.mapping.length > 0 && root.mapping.every(pick => pick.slot >= 0)
+	// without an ACE the spool comes from Filament (SpoolPlan), no slot is mapped
+	readonly property bool mapped: !Printer.hasAce || (root.mapping.length > 0 && root.mapping.every(pick => pick.slot >= 0))
 	readonly property bool sending: root.job !== null && (root.job.status === "uploading" || Printer.uploads[root.job.id] !== undefined)
+	// a print from Filament's plan: a swap ahead, or paused for one
+	readonly property bool swapWaiting: !Printer.hasAce && Filament.waiting !== null && Printer.printing
+	readonly property bool swapAhead: !Printer.hasAce && Filament.nextSwap !== null && Printer.printing
 
 	// ── a model, sliced here ─────────────────────────────────────────────
 	readonly property bool isModel: root.job?.kind === "model"
@@ -933,6 +937,7 @@ Item {
 			Card {
 				Layout.fillWidth: true
 				Layout.preferredHeight: 176
+				visible: !root.swapWaiting
 				order: 0
 				cue: root.current
 				color: Qt.tint(Theme.layer1, Qt.alpha(Printer.paused ? Theme.warning : Printer.hot, 0.06))
@@ -1010,10 +1015,27 @@ Item {
 				}
 			}
 
+			// paused for a spool swap: which spool goes on
+			SwapWait {
+				Layout.fillWidth: true
+				Layout.fillHeight: true
+				visible: root.swapWaiting
+			}
+
+			// the next spool swap, counting down (in place of the heaters)
+			SwapCard {
+				Layout.fillWidth: true
+				Layout.preferredHeight: 88
+				visible: root.swapAhead && !root.swapWaiting
+				order: 1
+				cue: root.current
+			}
+
 			// the heaters, the last ten minutes of them behind
 			RowLayout {
 				Layout.fillWidth: true
 				Layout.preferredHeight: 80
+				visible: !root.swapWaiting && !root.swapAhead
 				spacing: 10
 
 				HeatTile {
@@ -1045,6 +1067,7 @@ Item {
 			Card {
 				Layout.fillWidth: true
 				Layout.preferredHeight: 52
+				visible: !root.swapWaiting
 				order: 3
 				cue: root.current
 				radius: 26
@@ -1062,7 +1085,7 @@ Item {
 						Repeater {
 							id: spools
 
-							model: (root.job?.mapping ?? []).map(pick => Printer.slot(pick.slot)).filter(slot => slot !== null)
+							model: Printer.hasAce ? (root.job?.mapping ?? []).map(pick => Printer.slot(pick.slot)).filter(slot => slot !== null) : []
 
 							delegate: Spool {
 								required property var modelData
@@ -1072,6 +1095,23 @@ Item {
 								slot: modelData
 							}
 						}
+					}
+
+					// without an ACE: the spool in the printer (Filament)
+					Reel {
+						Layout.preferredWidth: 32
+						Layout.preferredHeight: 32
+						visible: !Printer.hasAce && Filament.loadedSpool !== null && !root.swapAhead
+						colour: Filament.colour(Filament.loadedSpool)
+						percent: Filament.loadedSpool?.percent ?? 0
+						turning: Printer.printing && !Printer.paused
+					}
+
+					StyledText {
+						visible: !Printer.hasAce && Filament.loadedSpool !== null && !root.swapAhead
+						text: `${Filament.label(Filament.loadedSpool)} · ${Math.round(Filament.loadedSpool?.left ?? 0)} g`
+						font.pixelSize: Theme.size.small
+						font.weight: Font.DemiBold
 					}
 
 					StyledText {
@@ -1086,8 +1126,8 @@ Item {
 					}
 
 					Segmented {
-						Layout.preferredWidth: spools.count > 0 ? 270 : -1
-						Layout.fillWidth: spools.count === 0
+						Layout.preferredWidth: spools.count > 0 || !Printer.hasAce ? 270 : -1
+						Layout.fillWidth: spools.count === 0 && Printer.hasAce
 						Layout.preferredHeight: 36
 						color: Theme.layer2
 						options: Printer.speeds
@@ -1099,11 +1139,13 @@ Item {
 
 			Item {
 				Layout.fillHeight: true
+				visible: !root.swapWaiting
 			}
 
 			RowLayout {
 				Layout.fillWidth: true
 				spacing: 8
+				visible: !root.swapWaiting
 
 				TextButton {
 					Layout.fillWidth: true
@@ -1263,7 +1305,7 @@ Item {
 							return carry.from > 0 && carry.from <= zs.length ? zs[carry.from - 1] : carry.from * (root.job?.meta?.layerHeight ?? 0.2);
 						}
 						readonly property bool ready: carry.from >= 1 && carry.from <= carry.total
-							&& carry.slots.length > 0 && carry.slots.every(pick => Printer.slot(pick.slot) !== null) && !Printer.needsAce(root.job)
+							&& (!Printer.hasAce || (carry.slots.length > 0 && carry.slots.every(pick => Printer.slot(pick.slot) !== null))) && !Printer.needsAce(root.job)
 							&& (carry.zMode === "homed" || carry.gap > carry.atZ)
 
 						// the job and where it stopped: picks are kept until one of them changes
@@ -1336,7 +1378,7 @@ Item {
 
 							// the slots for the rest: nothing is sliced again, the G-code is the one printed
 							Repeater {
-								model: root.job?.meta?.filaments ?? []
+								model: Printer.hasAce ? (root.job?.meta?.filaments ?? []) : []
 
 								delegate: FilamentRow {
 									required property var modelData
@@ -1386,14 +1428,14 @@ Item {
 									if (!Printer.online) return "The printer is offline";
 									if (carry.zMode === "measured" && !(carry.gap > carry.atZ)) return "Enter the measured gap";
 									if (Printer.needsAce(root.job)) return `${Printer.needsAce(root.job)} filaments need an ACE`;
-									if (!carry.slots.some(pick => Printer.slot(pick.slot) !== null)) return "Pick a slot";
+									if (Printer.hasAce && !carry.slots.some(pick => Printer.slot(pick.slot) !== null)) return "Pick a slot";
 									return `Hold to carry on from layer ${carry.from}`;
 								}
 								icon: "play_circle_outline"
 								busy: root.sending
 								hold: 1200
 								enabled: Printer.online && !Printer.printing && !root.sending && carry.ready
-								onActivated: Printer.carry(root.job.id, carry.from, carry.slots, carry.zMode, carry.zMode === "measured" ? carry.gap : 0)
+								onActivated: Printer.carry(root.job.id, carry.from, carry.slots.filter(pick => pick.slot >= 0), carry.zMode, carry.zMode === "measured" ? carry.gap : 0)
 							}
 						}
 					}
@@ -1410,10 +1452,21 @@ Item {
 						}
 					}
 
+					// without an ACE: the spool, the forecast, swaps and colour changes
+					SpoolPlan {
+						id: spoolPlan
+
+						Layout.fillWidth: true
+						visible: !Printer.hasAce
+						job: root.job
+						cue: root.current
+					}
+
 					// the filaments and the ACE slots they come from
 					Card {
 						Layout.fillWidth: true
 						Layout.preferredHeight: slotsColumn.implicitHeight + 24
+						visible: Printer.hasAce
 						order: 2
 						radius: Theme.radius.large
 
@@ -1666,7 +1719,11 @@ Item {
 					busy: root.sending || !!root.job?.slicing
 					hold: 650
 					enabled: Printer.online && !Printer.printing && root.mapped && !Printer.needsAce(root.job) && !root.sending && (!root.isModel || root.sliced)
-					onActivated: Printer.start(root.job.id, root.mapping)
+					onActivated: {
+						if (Printer.hasAce) Printer.start(root.job.id, root.mapping);
+						else if (spoolPlan.spoolId !== "" && Filament.online) Filament.start(root.job, spoolPlan.segments, spoolPlan.swaps);
+						else Printer.start(root.job.id, root.mapping.filter(pick => pick.slot >= 0));
+					}
 				}
 			}
 		}
@@ -1816,10 +1873,86 @@ Item {
 				}
 			}
 
+			// without an ACE: the spool in the printer, from the stock (Filament)
+			SectionLabel {
+				Layout.topMargin: 4
+				visible: !Printer.hasAce && Filament.ready
+				text: "In the printer"
+			}
+
+			Card {
+				Layout.fillWidth: true
+				Layout.preferredHeight: 64
+				visible: !Printer.hasAce && Filament.ready
+				order: 1
+				cue: root.current
+				radius: Theme.radius.large
+				color: "transparent"
+
+				Clickable {
+					id: inPrinter
+
+					anchors.fill: parent
+					radius: Theme.radius.large
+					color: inPrinter.hovered ? Theme.layer2 : Theme.layer1
+					onClicked: Printer.tab = "filament"
+
+					RowLayout {
+						anchors.fill: parent
+						anchors.leftMargin: 12
+						anchors.rightMargin: 16
+						spacing: 12
+
+						Reel {
+							Layout.preferredWidth: 44
+							Layout.preferredHeight: 44
+							visible: Filament.loadedSpool !== null
+							colour: Filament.colour(Filament.loadedSpool)
+							percent: Filament.loadedSpool?.percent ?? 0
+							rotation: inPrinter.hovered ? 40 : 0
+
+							Behavior on rotation {
+								SpatialAnim {}
+							}
+						}
+
+						ColumnLayout {
+							Layout.fillWidth: true
+							spacing: 0
+
+							StyledText {
+								Layout.fillWidth: true
+								text: Filament.loadedSpool ? Filament.label(Filament.loadedSpool) : "No spool set"
+								elide: Text.ElideRight
+								font.pixelSize: Theme.size.body
+								font.weight: Font.DemiBold
+							}
+
+							StyledText {
+								Layout.fillWidth: true
+								text: Filament.loadedSpool ? [Filament.loadedSpool.material, Filament.loadedSpool.brand].filter(part => !!part).join(" · ") : `${Filament.stock.count ?? 0} spools · ${Filament.grams(Filament.stock.grams ?? 0)}`
+								elide: Text.ElideRight
+								tone: Theme.textMuted
+								font.pixelSize: Theme.size.small
+							}
+						}
+
+						StyledText {
+							visible: Filament.loadedSpool !== null
+							text: `${Math.round(Filament.loadedSpool?.left ?? 0)} g`
+							tone: (Filament.loadedSpool?.low ?? false) ? Theme.warning : Theme.text
+							font.pixelSize: Theme.size.heading
+							font.weight: Font.Bold
+							tabular: true
+						}
+					}
+				}
+			}
+
 			RowLayout {
 				Layout.fillWidth: true
 				Layout.topMargin: 4
-				visible: Printer.online
+				visible: Printer.online && Printer.hasAce
 
 				SectionLabel {
 					Layout.fillWidth: true

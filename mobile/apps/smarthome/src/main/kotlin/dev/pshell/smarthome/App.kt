@@ -21,7 +21,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -52,7 +54,7 @@ class App : Application() {
 				Widgets.update(this@App)
 			}
 		}
-		scope.launch { combine(repo.home, repo.scenes, repo.strips) { _, _, _ -> }.drop(1).debounce(800).collect { Widgets.update(this@App) } }
+		scope.launch { combine(repo.home, repo.scenes, repo.strips, repo.filament, repo.printerServer.map { it?.printing }.distinctUntilChanged()) { _, _, _, _, _ -> }.drop(1).debounce(800).collect { Widgets.update(this@App) } }
 		scope.launch { repo.notices.collect { Notify.show(this@App, listOf(it)) } }
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"smarthome-refresh", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build(),

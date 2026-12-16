@@ -14,7 +14,8 @@ from pshell_core import hass, vacuum
 
 TOKEN = "good-token"
 DEVICES = [
-    {"id": "dev_vac", "name": "Dreame", "name_by_user": "Connor", "manufacturer": "Dreametech", "model": "r2579h", "entry_type": None, "disabled_by": None},
+    {"id": "dev_vac", "name": "Dreame", "name_by_user": "Connor", "manufacturer": "Dreametech", "model": "r2579h", "entry_type": None, "disabled_by": None,
+     "connections": [["mac", "70:C9:32:AA:BB:CC"]]},
     {"id": "dev_fan", "name": "Fan", "manufacturer": "Dreo", "model": "x", "entry_type": None, "disabled_by": None},
 ]
 ENTITIES = [
@@ -61,6 +62,11 @@ class FakeHass:
         self.subscriptions = []
         self.calls = []
         self.maps = 0
+        self.notes_sub = None
+        self.notes = {"dreame_vacuum_70c932aabbcc_clean_sensor": {
+            "notification_id": "dreame_vacuum_70c932aabbcc_clean_sensor", "title": "Dreame",
+            "message": "### Sensors\n**Clean the sensors**", "created_at": "2026-12-15T10:00:00+00:00"},
+            "other": {"notification_id": "other", "title": "x", "message": "Login attempt failed", "created_at": None}}
 
     async def ws(self, request):
         ws = web.WebSocketResponse()
@@ -85,8 +91,13 @@ class FakeHass:
                 result = [state(e) for e in STATES]
             elif data["type"] == "subscribe_events":
                 self.subscriptions.append((data["id"], data["event_type"]))
+            elif data["type"] == "persistent_notification/subscribe":
+                self.notes_sub = data["id"]
+                await ws.send_json({"id": data["id"], "type": "result", "success": True, "result": None})
+                await ws.send_json({"id": data["id"], "type": "event", "event": {"type": "current", "notifications": self.notes}})
+                continue
             elif data["type"] == "call_service":
-                self.calls.append((data["domain"], data["service"], data["service_data"], data["target"]))
+                self.calls.append((data["domain"], data["service"], data["service_data"], data.get("target")))
                 ok = data["service"] != "broken"
             await ws.send_json({"id": data["id"], "type": "result", "success": ok, "result": result,
                                 **({} if ok else {"error": {"message": "Unable to do that"}})})
@@ -106,6 +117,10 @@ class FakeHass:
                 if kind == "state_changed":
                     await ws.send_json({"id": number, "type": "event", "event": {
                         "event_type": "state_changed", "data": {"entity_id": entity_id, "new_state": state(entity_id)}}})
+
+    async def note(self, kind, note):
+        for ws in self.sockets:
+            await ws.send_json({"id": self.notes_sub, "type": "event", "event": {"type": kind, "notifications": {note["notification_id"]: note}}})
 
     async def start(self):
         app = web.Application()
@@ -196,6 +211,37 @@ async def main():
     await wait_for(lambda: any(k == "hass" and "vacuum.connor" in d["states"] for k, d in seen), 3)
     event = next(d for k, d in seen if k == "hass")
     assert event["states"]["vacuum.connor"]["s"] == "cleaning"
+
+    # Home Assistant's notifications of the vacuum: on its page, new ones as a notice, once
+    status, data = await ev.get(f"/api/smarthome/nodes/{vac}/vacuum")
+    assert [(n["kind"], n["title"], n["text"]) for n in data["notes"]] == [("clean_sensor", "Sensors", "Clean the sensors")], data["notes"]
+    assert not [n for n in home.notices.items if n["kind"] == "vacuum_care"]   # came before the vacuum was on the canvas
+    home.hass.reconnect()                                  # as when core starts: the notes so far come as "current"
+    await wait_for(lambda: any(n["kind"] == "vacuum_care" for n in home.notices.items), 5)
+    cares = [n for n in home.notices.items if n["kind"] == "vacuum_care"]
+    status, data = await ev.get("/api/smarthome")
+    assert next(n for n in data["nodes"] if n["id"] == vac)["view"]["care"] == ["Sensors"], data["nodes"]
+    assert len(cares) == 1 and cares[0]["title"] == "Sensors" and cares[0]["text"] == "Connor" and cares[0]["node"] == vac, cares
+    filt = {"notification_id": "dreame_vacuum_70c932aabbcc_replace_filter", "title": "Dreame",
+            "message": "Replace the filter\n![map](/api/camera_proxy/camera.connor_map)", "created_at": "2026-12-15T11:00:00+00:00"}
+    await fake.note("added", filt)
+    await wait_for(lambda: any(k == "vacuum_notes" and len(d["notes"]) == 2 for k, d in seen), 3)
+    assert [n["title"] for n in home.notices.items if n["kind"] == "vacuum_care"] == ["Sensors", "Replace the filter"]
+    await fake.note("updated", filt)                       # the same text again: no second notice
+    done = {"notification_id": "dreame_vacuum_70c932aabbcc_cleanup_completed", "title": "Dreame", "message": "Cleaning done", "created_at": None}
+    await fake.note("added", done)                         # a finished run is shown, not told
+    await wait_for(lambda: any(k == "vacuum_notes" and len(d["notes"]) == 3 for k, d in seen), 3)
+    assert len([n for n in home.notices.items if n["kind"] == "vacuum_care"]) == 2
+    status, data = await ro.post(f"/api/smarthome/nodes/{vac}/vacuum/dismiss", {"id": filt["notification_id"]})
+    assert status == 403
+    status, data = await lu.post(f"/api/smarthome/nodes/{vac}/vacuum/dismiss", {"id": "other"})
+    assert status == 404
+    status, data = await lu.post(f"/api/smarthome/nodes/{vac}/vacuum/dismiss", {"id": filt["notification_id"]})
+    assert status == 200 and fake.calls[-1] == ("persistent_notification", "dismiss", {"notification_id": filt["notification_id"]}, None), fake.calls[-1]
+    await fake.note("removed", filt)
+    await wait_for(lambda: len(home.hass.notes) == 3, 3)
+    status, data = await ev.get(f"/api/smarthome/nodes/{vac}/vacuum")
+    assert [n["kind"] for n in data["notes"]] == ["clean_sensor", "cleanup_completed"], data["notes"]
 
     await lu.close()
     await ev.close()

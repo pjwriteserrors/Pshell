@@ -55,5 +55,10 @@
 			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
 			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_meter" />
 		</receiver>
+		<receiver android:name=".widget.FilamentWidgetReceiver" android:exported="true" android:label="@string/widget_filament">
+			<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_filament" />
+		</receiver>
+		<receiver android:name=".widget.FilamentReceiver" android:exported="false" />
 	</application>
 </manifest>

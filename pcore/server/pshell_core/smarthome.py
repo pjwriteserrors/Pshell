@@ -38,7 +38,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import access, auth, hass, meter, vacuum, washer, wled
+from . import access, auth, hass, meter, printer, vacuum, washer, wled
 from .auth import Refused, need
 from .services import body
 
@@ -220,9 +220,11 @@ class Notices:
         temp.write_text(json.dumps({"notices": self.items}))
         os.replace(temp, self.path)
 
-    def add(self, kind, title, text="", node=None, device=None, now=None):
+    def add(self, kind, title, text="", node=None, device=None, now=None, ha=None):
         notice = {"id": "nt_" + secrets.token_hex(5), "at": round(now or time.time(), 3), "kind": kind,
                   "title": str(title)[:120], "text": str(text or "")[:300]}
+        if ha:
+            notice["ha"] = ha
         if node:
             notice["node"] = node
         if device:
@@ -280,6 +282,7 @@ class SmartHome:
         self.maps = vacuum.Maps(self)
         self.runs = washer.Runs(self)
         self.wled = wled.Strips(self)
+        self.printer = printer.Printer(self)
 
     def load(self):
         try:
@@ -403,7 +406,8 @@ class SmartHome:
                 "plugs": [{"id": i, "kwh": round(sum(self.energy.day([i], d) for d in this_month), 3)} for i in ids]}
 
     def everything(self):
-        return {"devices": self.all(), "nodes": self.node_views(), "ha": self.hass.status(), "provider": self.provider_view()}
+        return {"devices": self.all(), "nodes": self.node_views(), "ha": self.hass.status(), "provider": self.provider_view(),
+                "printer": self.printer.view()}
 
     def changed(self):
         self.hub.emit("smarthome", **self.everything())
@@ -531,6 +535,24 @@ class SmartHome:
         name = hass.device_name(self.hass.devices.get(device) or {"id": device})
         self.notices.add("vacuum_stuck", f"{name} is stuck", vacuum_error(self.hass, device, new), node=node["id"])
 
+    def notes_changed(self, added, gone):
+        """hass.py: Home Assistant's notifications changed. A vacuum's go to its page (event
+        `vacuum_notes`), a new one also as notice `vacuum_care` (once per text; a finished run is no care)."""
+        for node in self.nodes:
+            device = node.get("device")
+            if not device or self.hass.ui_of(device) != "vacuum":
+                continue
+            notes = vacuum.notes_of(self.hass, device)
+            self.hub.emit("vacuum_notes", node=node["id"], notes=notes)
+            fresh = {n["notification_id"] for n in added}
+            name = hass.device_name(self.hass.devices.get(device) or {"id": device})
+            for note in notes:
+                if note["id"] not in fresh or note["kind"] == "cleanup_completed":
+                    continue
+                if any(n.get("ha") == note["id"] and n.get("title") == note["title"] for n in self.notices.items):
+                    continue
+                self.notices.add("vacuum_care", note["title"], name, node=node["id"], ha=note["id"])
+
     def washer_finished(self, entity_id):
         """washer.watch: a run ended."""
         device = (self.hass.entities.get(entity_id) or {}).get("device_id")
@@ -606,6 +628,7 @@ class SmartHome:
     async def close(self):
         self.energy.save(force=True)
         await self.wled.close()
+        await self.printer.close()
         await self.hass.close()
         if self.session:
             await self.session.close()
@@ -1097,3 +1120,4 @@ def routes(app):
     vacuum.routes(app)
     washer.routes(app)
     wled.routes(app)
+    printer.routes(app)

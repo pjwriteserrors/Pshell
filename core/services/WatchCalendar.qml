@@ -49,6 +49,8 @@ Singleton {
 			const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
 			for (const event of MsCalendar.eventsOn(day)) {
 				if (event.cancelled || event.response === "declined" || Date.parse(event.end) < Date.now()) continue;
+				// the printer's swap and end move with every layer: not on the watch
+				if (event.source === "printer") continue;
 				const start = Math.floor(Date.parse(event.start) / 1000);
 				const end = Math.floor(Date.parse(event.end) / 1000);
 				const before = event.allDay ? 0 : (event.reminder >= 0 ? event.reminder : 10) * 60;

@@ -18,6 +18,36 @@ Item {
 	property bool current: true
 	readonly property var stats: Printer.stats
 	property real grow: 0
+	// this month's prints as core counted them (Filament): cost, use, waste
+	readonly property var month: {
+		const start = new Date();
+		start.setDate(1);
+		start.setHours(0, 0, 0, 0);
+		const items = Filament.prints.filter(print => Number(print.ended) >= start.getTime());
+		const filament = items.reduce((sum, print) => sum + Number(print.cost || 0), 0);
+		const power = items.reduce((sum, print) => sum + Number(print.power || 0), 0);
+		const failed = items.filter(print => print.result !== "finished");
+		const waste = failed.reduce((sum, print) => sum + Number(print.grams || 0), 0);
+		const grams = items.reduce((sum, print) => sum + Number(print.grams || 0), 0);
+		return {
+			count: items.length,
+			name: Qt.formatDate(start, "MMMM"),
+			filament,
+			power,
+			cost: filament + power,
+			grams,
+			waste,
+			failed: failed.length,
+			wasteCost: failed.reduce((sum, print) => sum + Number(print.cost || 0) + Number(print.power || 0), 0)
+		};
+	}
+
+	// what core counted for a print of the history: its cost
+	function costOf(item) {
+		const name = Printer.nameOf(item?.name);
+		const found = Filament.prints.find(print => print.name === name && Math.abs(Number(print.ended) - Number(item.ended)) < 1800000);
+		return found ? Number(found.cost || 0) + Number(found.power || 0) : -1;
+	}
 
 	Component.onCompleted: rise.start()
 	onCurrentChanged: if (root.current) rise.restart()
@@ -138,6 +168,65 @@ Item {
 								tone: Theme.textMuted
 								font.pixelSize: Theme.size.small
 							}
+						}
+					}
+				}
+			}
+		}
+
+		// ── this month in euros and grams (Filament) ─────────────────────
+		RowLayout {
+			Layout.fillWidth: true
+			spacing: 10
+			visible: root.month.count > 0
+
+			Repeater {
+				model: [
+					{ label: root.month.name, value: Filament.money(root.month.cost), detail: `${Filament.money(root.month.filament)} filament · ${Filament.money(root.month.power)} power` },
+					{ label: "Used", value: Filament.grams(root.month.grams), detail: `${root.month.count} ${root.month.count === 1 ? "print" : "prints"}` },
+					{ label: "Waste", value: Filament.grams(root.month.waste), detail: `${root.month.failed} failed · ${Filament.money(root.month.wasteCost)}` },
+					{ label: "Per print", value: Filament.money(root.month.cost / Math.max(1, root.month.count)), detail: `${Math.round(root.month.grams / Math.max(1, root.month.count))} g on average` }
+				]
+
+				delegate: Card {
+					id: money
+
+					required property var modelData
+					required property int index
+
+					Layout.fillWidth: true
+					Layout.preferredHeight: 64
+					order: 4 + money.index
+					cue: root.current
+					radius: Theme.radius.large
+
+					ColumnLayout {
+						anchors.fill: parent
+						anchors.leftMargin: 14
+						anchors.rightMargin: 14
+						spacing: -1
+
+						StyledText {
+							Layout.fillWidth: true
+							text: money.modelData.label
+							tone: Theme.textMuted
+							font.pixelSize: Theme.size.small
+						}
+
+						StyledText {
+							Layout.fillWidth: true
+							text: money.modelData.value
+							font.pixelSize: Theme.size.heading
+							font.weight: Font.Bold
+							tabular: true
+						}
+
+						StyledText {
+							Layout.fillWidth: true
+							text: money.modelData.detail
+							elide: Text.ElideRight
+							tone: Theme.textSubtle
+							font.pixelSize: Theme.size.tiny
 						}
 					}
 				}
@@ -632,6 +721,7 @@ Item {
 									anchors.leftMargin: 4
 									anchors.rightMargin: 6
 									item: row.modelData
+									cost: root.costOf(row.modelData)
 								}
 							}
 						}

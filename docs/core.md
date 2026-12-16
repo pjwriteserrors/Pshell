@@ -366,8 +366,9 @@ plug passwords and the token never leave core.
   | kind | title | text | from |
   |---|---|---|---|
   | `washer_done` | Washing machine done | the program (else the device's name); `node` | washer.watch, the same hook as reminders' `washer_done` |
+  | `vacuum_care` | the note's first line ("Clean the sensors") | the vacuum's name; `node`, `ha` (the notification's id) | a new notification of Home Assistant for a vacuum on the canvas (not "cleanup_completed"), once per text |
   | `vacuum_stuck` | `<name>` is stuck | the vacuum's `error` attribute, else its `sensor.*_error`, else "Needs help"; `node` | a `vacuum.*` of a node going to `error` |
-  | `print_done`, `print_failed` | Print done / Print failed | the print's title | the activity's print (Scenes) |
+  | `print_done`, `print_failed` | Print finished / Print failed / Print stopped | the print's title (stopped, failed: `· at 40 %`) | core's printer session (printer.py); while it is not connected the activity's print (Scenes, "Print done") |
   | `plug_alert` | `<plug>` draws 1.9 kW | Above 1.5 kW; `device` | the plug's schedule |
 
 - no lights of Home Assistant (decision 2026-12-09): it only collects the smart devices and
@@ -472,6 +473,12 @@ plug passwords and the token never leave core.
     order, icon, label}`) as runs `[x, y, length, …]` of map pixels (`pixel` cm each),
     `bounds`, `robot`, `charger`, `path`, `obstacles` and no-go `zones` from the map
     camera's attributes (robot mm → map pixels). Kept until the camera's state moves on
+  - notes: Home Assistant's notifications (hass.py keeps them through
+    `persistent_notification/subscribe`) whose id is `dreame_vacuum_<mac>_<kind>`, matched
+    by the device's MAC (else its name as title, else the only vacuum): `notes` in the GET
+    above (`[{id, kind, title, text, at}]`, markdown made plain), event `vacuum_notes {node,
+    notes}`, the titles as `care` in the node's view (Home's card);
+    `POST …/vacuum/dismiss {id}` (home) → `persistent_notification.dismiss`
   - `POST …/vacuum/call {service, entity?, data?}` (admin): `vacuum.*` and the
     dreame_vacuum services that clean (segment, zone, spot, go to, remote control step)
     go to the vacuum itself; `select`, `switch`, `number`, `button`, `time` and the
@@ -604,6 +611,104 @@ with `{node, state, info}`.
 - tests: `tests/test_wled.py` (a fake WLED with HTTP, WebSocket and live colours:
   search, add, control, presets, config, layers and snapshot, holding by hand, the
   shell list, off with the PC, effect counts, a change pushed over the WebSocket as by hand)
+
+#### 3D printer (`pshell_core/printer.py`)
+
+The Kobra S1's state belongs to core, not to a PC: core keeps one MQTT session
+with it all the time (LAN mode: `:18910/info`, signed `POST /ctrl`, AES-CBC
+credentials, MQTT 3.1.1 over TLS on `:9883`, spoken by hand as
+`scripts/printer/kobra.py` does; AES in pure Python, the image has aiohttp
+only). The PC that slices and sends jobs keeps its own session; the broker
+takes both with the same credentials (tried 2026-12-15).
+
+- found by itself: the Pi's /24 is searched for `:18910/info` with
+  `deviceType: fdm`; again after 5 failed connects (DHCP), at most every
+  10 min. State `<state>/printer.json` `{address}`. `PCORE_PRINTER_FIND=0`
+  switches the search off (the tests).
+- `GET /api/smarthome/printer` (read) → `{configured, address, online, error,
+  name, firmware, status, printing, paused, progress (0…1), layer, layers,
+  secondsLeft, printingTitle, printingFile, nozzle, nozzleTarget, bed,
+  bedTarget, speed, fan, light, cameraUrl, ace: {loaded, humidity, temp,
+  drying, dryTarget, dryLeft, dryDuration} | null, slots: [{slot, index, type,
+  color, percent, sku}], dryPresets}`: the PC's phone topic `printer` without
+  jobs, camera and statistics. Also `printer` in `GET /api/smarthome`; event
+  `printer` with the same, at most one a second.
+- `GET /api/smarthome/printer/camera` (read): the printer's FLV (`cameraUrl`)
+  passed through, so the phone has it at home and through the VPN alike. Core
+  sends `video/startCapture` for the first viewer and `stopCapture` 10 s after
+  the last (`camera` in the state: somebody watches); 409 while offline, 504
+  when the camera does not answer within 10 s.
+- `PUT /api/smarthome/printer {address}` (admin): a private IPv4, `""` searches again.
+- `POST /api/smarthome/printer/<action>` (home): `pause`, `resume`, `stop`
+  (400 while nothing prints), `light {on}`, `speed {mode: 1|2|3}`,
+  `dry {preset: "PLA"…}` / `dry {on: false}`, `refresh`; 409 while offline.
+- a print that ends: notice `print_done` / `print_failed` and event
+  `printer_ended {result, name}`.
+- the shell takes core's address while it has none or its own does not
+  answer (`Printer.qml` `adoptAddress`); the phone's Smart Home app shows
+  core's state, steers and watches the camera through core; only the jobs
+  (files and the slicer live on the PC) come through the PC.
+- tests: `tests/test_printer.py` (a fake printer: handshake, MQTT, actions,
+  rights, the notice, the address).
+
+#### Filament (`pshell_core/filament.py`)
+
+The spools at home and what each print takes of them; beside the printer, so
+the shell, the phone and the portal see one stock. One spool in the printer
+at a time (no ACE). State `<state>/filament.json`; event `filament` with the
+view, `filament_low {spool}`.
+
+- `GET /api/smarthome/filament` (read) → `{spools, loaded, brands: {brand:
+  tare}, settings, stock: {grams, value, count}, plan, prints}`. A spool:
+  `{id, material ("PLA Matte"), base ("PLA"), colour "#rrggbb", name, brand,
+  net, left (live while it prints), tare, price, profile, opened, dried
+  (YYYY-MM-DD | null), note, created, weighed (ms), log: [{at, kind:
+  print|weigh|edit, grams (−taken), name?}], percent (0…1), value (€ left),
+  loaded, low, empty, dry (open longer than its material keeps), fits: [job
+  names that fit]}`. `settings`: `{low (g, 100), buffer (g, 15), warn (min,
+  10), pauseBy ("core" | "gcode"), kwh (€, .32), plug (smart home device id
+  of the printer's plug, ""), dryDays}`. `prints` (last 60): `{name, started,
+  ended, result, grams, spools: [{spool, grams, colour}], cost, kwh, power}`.
+- `POST …/spools {material, colour, name, brand, net, left?, tare?, price,
+  profile, opened, dried, note, count?}` → the view and `made: [ids]`;
+  `PATCH …/spools/<id>` (any of these), `DELETE …/spools/<id>`;
+  `POST …/spools/<id>/weigh {gross, tare?}`: left = gross − tare (the
+  spool's, else its brand's; a tare given is kept for the brand).
+- `POST …/load {id, resume?}`: the spool now in the printer ("" none); while
+  a swap waits it is the spool the print goes on with (`resume` resumes).
+- `PATCH …/settings`, `PUT …/jobs {jobs: [{name, grams, material}]}` (the
+  PC's jobs, for `fits`).
+- `POST …/forecast {layers: [g up to the end of each layer], seconds: [s],
+  segments?: [{spool, from, then?: [spool…]}], buffer?}` → `{segments: [{spool,
+  from, to, grams, kind: start|swap|change, missing?}], swaps: [{layer,
+  seconds, spool, change?}], short (g nobody covers), grams, seconds, layers,
+  cost}`. `segments` default to the loaded spool from layer 1; more entries
+  are colour changes by height. A spool that runs out (minus `buffer`) is
+  followed from the next layer by `then`, else the stock's spool of the same
+  material and colour (the smallest that is enough).
+- `POST …/plan {file, name, layers, seconds, segments?}` (home; the PC as it
+  starts a print) keeps the forecast as the running plan (`plan`: `{file,
+  name, layer, layers, grams, segments, swaps: [… secondsAhead, at (ms),
+  done], waiting: {layer, spool, since} | null, started, pauseBy}`);
+  `DELETE …/plan`. Core follows the printer's layer: notice `spool_swap_soon`
+  `warn` minutes ahead; with pauseBy "core" it pauses the printer once the
+  swap's layer begins and gives notice `spool_swap` ("Printer paused · load
+  X"); with "gcode" the PC wrote `M600` into the G-code (`print` settings
+  `pauses`) and core takes the printer's pause as the swap. `POST …/swap
+  {spool?}`: pause now, go on with that spool from the next layer.
+- the end takes off what was printed per spool (a stopped or failed print up
+  to its layer), logs it and the cost (filament, and the plug's kWh × `kwh`);
+  a spool that drops under `low` gives notice `filament_low` once.
+- PC: `scripts/printer/gcode.py` `curve()` (Orca's `M73 R` for the time) and
+  `add_pauses()`; daemon command `curve {id}` → event `curve {id, layers,
+  seconds}` (kept as the job's `curve.json`).
+- shell: `core/services/Filament.qml` and the printer panel's Filament page,
+  the spool and forecast before a print, the swap while it prints, the
+  notices as notifications, a task for a low spool, the swap and the end in
+  the calendar, `>fil` (docs/printer.md "Filament").
+- tests: `tests/test_filament.py` (the fake printer of test_printer.py).
+- untested on the real printer: whether the Kobra S1 takes `M600`; pauseBy
+  "core" is the default.
 
 #### Scenes (`pshell_core/scenes.py`)
 

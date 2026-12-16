@@ -14,11 +14,28 @@ import kotlin.math.roundToInt
 // that clean, and every setting in groups.
 
 /** `GET /api/smarthome/nodes/<id>/vacuum` */
-data class VacuumInfo(val name: String, val vacuum: String, val slug: String, val entities: DevEntities) {
+data class VacuumInfo(val name: String, val vacuum: String, val slug: String, val entities: DevEntities, val notes: List<VacNote> = emptyList()) {
 	companion object {
 		fun of(json: JsonElement?) = VacuumInfo(
 			json["node"]["view"]["name"].str.ifEmpty { "Robot" }, json["vacuum"].str, json["slug"].str, DevEntities.of(json["entities"]),
+			VacNote.list(json["notes"]),
 		)
+	}
+}
+
+/** One of Home Assistant's notifications of the robot ("Clean the sensors"); [at] ISO time or "". */
+data class VacNote(val id: String, val kind: String, val title: String, val text: String, val at: String) {
+	/** an icon by what it asks for */
+	val icon get() = when {
+		"filter" in kind -> "air_filter"
+		"brush" in kind || "mop" in kind -> "wrench_outline"
+		kind == "cleanup_completed" -> "check"
+		else -> "alert_circle_outline"
+	}
+
+	companion object {
+		fun list(json: JsonElement?) = json.list.map { VacNote(it["id"].str, it["kind"].str, it["title"].str, it["text"].str, it["at"].str) }
+			.filter { it.id.isNotEmpty() }
 	}
 }
 
@@ -426,6 +443,10 @@ suspend fun Repo.vacuum(id: String): VacuumInfo = VacuumInfo.of(call("GET", vacu
 
 /** the map, null when there is none (the map data camera is off); throws nothing */
 suspend fun Repo.vacuumMap(id: String): VacMap? = runCatching { VacMap.of(call("GET", "${vacuumPath(id)}/map")) }.getOrNull()
+
+/** dismisses one of its notes in Home Assistant; the error is said */
+suspend fun Repo.vacuumDismiss(id: String, note: String): Boolean =
+	act { call("POST", "${vacuumPath(id)}/dismiss", jsonOf("id" to note)) } != null
 
 /** a service on the robot (`entity` null) or one of its entities; the error is said */
 suspend fun Repo.vacuumCall(id: String, service: String, entity: String? = null, data: JsonObject = JsonObject(emptyMap())): Boolean =

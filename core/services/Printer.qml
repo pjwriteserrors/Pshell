@@ -39,7 +39,7 @@ Singleton {
 		popup: "printer"
 	}
 
-	// "print" | "ace" | "stats"
+	// "print" | "ace" | "filament" | "stats"; the ACE's page is Filament while none is connected
 	property string tab: "print"
 	onTabChanged: if (root.tab === "ace" && root.direct) root.tab = "print"
 	onDirectChanged: if (root.tab === "ace" && root.direct) root.tab = "print"
@@ -67,6 +67,8 @@ Singleton {
 	readonly property var slots: root.direct ? [root.direct] : root.boxes.reduce((all, box) => all.concat(box.slots), [])
 	readonly property var ace: root.boxes.length > 0 ? root.boxes[0] : null
 	readonly property bool drying: Number(root.ace?.drying?.status ?? 0) === 1
+	// without an ACE one spool feeds at a time: the spools are Filament's (pshell-core)
+	readonly property bool hasAce: root.boxes.length > 0
 
 	// the last ten minutes of temperatures, one sample each 5 s
 	property var nozzleLog: []
@@ -265,9 +267,10 @@ Singleton {
 		root.send({ op: "forget", id });
 	}
 
-	// mapping: [{ tool, slot }] – one ACE slot for each filament of the file
-	function start(id, mapping) {
-		root.send({ op: "print", id, mapping, settings: root.options });
+	// mapping: [{ tool, slot }] – one ACE slot for each filament of the file;
+	// extra: more settings ({ pauses: [layer], pauseCode } from Filament)
+	function start(id, mapping, extra) {
+		root.send({ op: "print", id, mapping, settings: Object.assign({}, root.options, extra ?? {}) });
 	}
 
 	// carries a stopped print on from a layer (1-based): the G-code from there,
@@ -624,6 +627,10 @@ Singleton {
 			break;
 		case "started":
 			Notifs.pushInternal("done", "Print sent", root.title(root.job(data.id)), { icon: "printer_3d" });
+			Filament.started(data.id, data.remote);
+			break;
+		case "curve":
+			Filament.takeCurve(data.id, data.layers, data.seconds);
 			break;
 		case "ended": {
 			const name = root.nameOf(data.name);
@@ -631,10 +638,8 @@ Singleton {
 			if (data.result === "finished") root.finished(name);
 			Wled.printEnded(data.result);
 			HomeActivity.printEnded(data.result, name);
-			if (data.result === "finished")
-				Notifs.pushInternal("done", "Print finished", `${name} · ${Format.duration(Number(data.minutes) * 60)}`, { icon: "printer_3d", sound: "taskDone", actions, duration: 15000 });
-			else
-				Notifs.pushInternal("error", data.result === "failed" ? "Print failed" : "Print stopped", `${name} · at ${data.progress} %`, { icon: "printer_3d", actions, duration: 15000 });
+			// told once core took off the filament it used (the phone tells by itself)
+			Filament.printEnded(data.result, name, data.minutes, data.progress, actions);
 			break;
 		}
 		case "answer":
@@ -651,6 +656,31 @@ Singleton {
 
 	// the feed closes when the printer goes away
 	onOnlineChanged: if (!root.online) root.camera = false
+
+	// the address core found (pshell_core/printer.py), taken while none is
+	// set here or the one set here does not answer
+	function adoptAddress() {
+		if (!root.enabled || !root.loaded || !Netcore.online || root.online) return;
+		Netcore.call("GET", "/api/smarthome/printer", null, data => {
+			const found = String(data?.address ?? "");
+			if (found !== "" && found !== root.address && !root.online) root.setAddress(found);
+		});
+	}
+	onLoadedChanged: root.adoptAddress()
+	onEnabledChanged: root.adoptAddress()
+	Connections {
+		target: Netcore
+
+		function onOnlineChanged() {
+			root.adoptAddress();
+		}
+	}
+	Timer {
+		interval: 600000
+		repeat: true
+		running: root.enabled && !root.online && Netcore.online
+		onTriggered: root.adoptAddress()
+	}
 
 	FileView {
 		id: settings

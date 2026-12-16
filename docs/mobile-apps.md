@@ -914,6 +914,10 @@ Neu/besser:
 - **Waschmaschine und Saugroboter mit allen Funktionen des Portals**:
   Starten/Programm/Modus groß oben, alles Weitere (Stationspflege,
   Hindernisse, Zeitplan, Wartung, Karte …) kompakt in Gruppen darunter.
+- **Saugroboter-Meldungen aus Home Assistant** (Sensoren reinigen, Filter
+  tauschen …): unter den Knöpfen, ✓ erledigt sie in HA, die erste auf der
+  Home-Karte, jede neue als Push (2026-12-15, Mockup `redesign/vacuum-care.html` A).
+  Gehört in die Smart-Home-App, kein eigenes App-Thema.
 - **Drucker**: Kamera live (Vollbild) und Licht an/aus, Geschwindigkeit,
   Trockner, Jobs.
 - Rechner an/aus (`/api/power`).
@@ -952,6 +956,28 @@ Steckdosen-Alarm), was der PC spielt (`/api/smarthome/activity`, Shell
 unverändert (Lighting/Printer dort wie bei Games/Remote nicht entfernt).
 Offen: Portal-Oberfläche für Szenen und Zeitpläne, Push ohne laufende App (die
 App fragt alle 15 min), Segmente einzeln bearbeiten, Raumkarte (bewusst nicht).
+
+Stand 2026-12-15: Drucker hängt nicht mehr an einem PC. pcore hält selbst die
+Verbindung zum Kobra (`pshell_core/printer.py`, `GET /api/smarthome/printer`,
+Event `printer`), die App zeigt Kachel, „Running“ und Druckerseite immer aus
+pcore und steuert Pause/Weiter/Stopp/Licht/Tempo/Trockner über pcore; die
+Kamera kommt als FLV über pcore (`/api/smarthome/printer/camera`, zuhause und
+im VPN). Nur die Jobs kommen noch vom PC mit dem Plugin (Dateien und Slicer
+liegen dort). Bleibt in der Smart-Home-App, keine
+eigene App (Drucker ist ein Gerät unter anderen, die Jobs brauchen den PC).
+
+Stand 2026-12-15 (Filament): Spulen-Verwaltung in der Smart-Home-App, auf
+der Druckerseite (Tabs Print / Filament / Stats, Entwurf
+`docs/mockups/redesign/printer-filament.html`). Keine eigene App: die Spulen
+gehören zum Drucker, der ein Gerät dieser App ist, und der Spulenwechsel
+gehört auf dessen Seite. Daten aus pcore (`/api/smarthome/filament`, Event
+`filament`): Bestand mit Gramm, Spule im Drucker, Wiegen per QR-Etikett
+(`pshell:spool:<id>`, zxing wie Basis-App) und Tastenfeld, Spule anlegen und
+bearbeiten, Countdown bis zum Wechsel mit „Swap now“, wartender Wechsel mit
+Spulenwahl und Resume, Monatskosten/Verbrauch/Ausschuss. Push
+`spool_swap_soon`, `spool_swap` (Aktionen Resume, „Other spool“),
+`filament_low`. Widget Filament 2×2 und 4×1. Braucht das neue pcore (noch
+nicht ausgerollt); bis dahin bleiben die Tabs weg.
 
 Stand 2026-12-14: Redesign umgesetzt (`docs/mockups/redesign/smarthome.html`,
 Build 499151): Akzent SmartHome, schwebendes Dock, große Titel, „Now“-Karte auf

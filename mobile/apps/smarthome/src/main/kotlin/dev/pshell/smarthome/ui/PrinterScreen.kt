@@ -63,15 +63,19 @@ import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Bar
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import dev.pshell.smarthome.App
 import dev.pshell.smarthome.data.PipeDataSource
 import dev.pshell.smarthome.data.Printer
-import dev.pshell.smarthome.data.PrinterCamera
 import dev.pshell.smarthome.data.PrinterJob
 import dev.pshell.smarthome.data.PrinterState
 import dev.pshell.smarthome.data.jsonOf
 import dev.pshell.smarthome.data.printer
+import dev.pshell.smarthome.data.printerAct
+import dev.pshell.smarthome.data.printerCamera
+import dev.pshell.smarthome.data.refreshFilament
+import dev.pshell.smarthome.data.swapNow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -81,31 +85,55 @@ import kotlinx.coroutines.launch
 private enum class PrinterSheet { Speed, Dryer, Jobs }
 
 @Composable
-fun PrinterScreen(app: App, nav: Nav, pc: String) {
+fun PrinterScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val scope = rememberCoroutineScope()
-	val flow = remember(pc) { repo.printer(pc).map { it to true } }
+	val flow = remember { repo.printer().map { it to true } }
 	val state by flow.collectAsState(null to false)
 	val printer = state.first
+	val pc = printer?.pc.orEmpty()
+	val filament by repo.filament.collectAsState()
 	var sheet by remember { mutableStateOf<PrinterSheet?>(null) }
+	var spoolSheet by remember { mutableStateOf<SpoolSheet?>(null) }
 	var stopping by remember { mutableStateOf(false) }
-	val act = { action: String, args: Map<String, Any?> -> scope.launch { repo.pcCall(pc, "printer", action, jsonOf(*args.toList().toTypedArray())) } }
+	var swapping by remember { mutableStateOf(false) }
+	val act = { action: String, args: Map<String, Any?> -> scope.launch { repo.printerAct(printer, action, jsonOf(*args.toList().toTypedArray())) } }
+	val f = filament
+	val tab = if (f == null) 0 else nav.printerTab
+	LaunchedEffect(Unit) { repo.refreshFilament() }
+	// what a notification or a widget asked for
+	LaunchedEffect(nav.printerAsk, f != null) {
+		val ask = nav.printerAsk ?: return@LaunchedEffect
+		val now = f ?: return@LaunchedEffect
+		nav.printerAsk = null
+		when (ask) {
+			"weigh" -> spoolSheet = now.inPrinter?.let { SpoolSheet.Weigh(it.id) } ?: SpoolSheet.Pick(weigh = true)
+			"add" -> spoolSheet = SpoolSheet.Form(null)
+			"swap" -> if (now.plan != null && now.plan.waiting == null) swapping = true
+		}
+	}
 
-	Body(onRefresh = { repo.pcCall(pc, "printer", "refresh") }) {
-		PageHead("Printer", nav::pop)
+	Box(Modifier.fillMaxSize()) {
+	Body(onRefresh = { repo.printerAct(printer, "refresh"); repo.refreshFilament() }) {
+		PageHead("Printer", nav::pop) {
+			if (tab == 1) IconBtn("qrcode_scan") { scanSpool(app, shell) { spoolSheet = it } }
+		}
+		if (f != null) Segmented(listOf("Print", "Filament", "Stats"), tab, Modifier.padding(bottom = 12.dp)) { nav.printerTab = it }
 		val p = printer
 		when {
+			tab == 1 && f != null -> FilamentTab(f, nav) { spoolSheet = it }
+			tab == 2 && f != null -> StatsTab(f)
 			p == null -> Quiet(if (state.second) "Offline" else "")
 			!p.configured -> Quiet("Not set up")
 			!p.online -> Quiet("Offline")
 			else -> {
-				Box(Modifier.padding(bottom = 12.dp).fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF121114)).clickable { nav.push(Page.Camera(pc)) }) {
-					CameraView(app, pc, fill = true) { live ->
+				if (p.cameraShown) Box(Modifier.padding(bottom = 12.dp).fillMaxWidth().height(190.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF121114)).clickable { nav.push(Page.Camera) }) {
+					CameraView(app, fill = true) { live ->
 						if (live) Live(Modifier.align(Alignment.TopStart).padding(12.dp))
 					}
 					Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						CamTool("lightbulb_on_outline", p.light) { act("light", mapOf("on" to !p.light)) }
-						CamTool("fullscreen", false) { nav.push(Page.Camera(pc)) }
+						CamTool("fullscreen", false) { nav.push(Page.Camera) }
 					}
 				}
 				Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -116,6 +144,7 @@ fun PrinterScreen(app: App, nav: Nav, pc: String) {
 					Text(Printer.detail(p), Modifier.padding(top = 2.dp, bottom = if (p.printing) 7.dp else 0.dp), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					if (p.printing) Bar(p.progress.toFloat(), color = if (p.paused) Theme.colors.amber else Theme.colors.primary)
 				}
+				if (p.printing && f != null) PlanCard(app, f) { swapping = true }
 				if (p.printing) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					Btn(if (p.paused) "Resume" else "Pause", { act(if (p.paused) "resume" else "pause", emptyMap()) }, Modifier.weight(1f), primary = false, icon = if (p.paused) "play" else "pause", height = 48.dp)
 					Btn("Stop", { stopping = true }, Modifier.weight(1f), primary = false, icon = "stop", height = 48.dp)
@@ -137,11 +166,16 @@ fun PrinterScreen(app: App, nav: Nav, pc: String) {
 				Mini {
 					MiniRow("Speed", p.speedName, first = true, onClick = { sheet = PrinterSheet.Speed })
 					if (p.hasAce) MiniRow("Dryer", p.dryLine, onClick = { sheet = PrinterSheet.Dryer })
-					MiniRow("Jobs", p.jobsLine, onClick = { sheet = PrinterSheet.Jobs })
+					if (!p.cameraShown) MiniRow("Light", if (p.light) "On" else "Off", onClick = { act("light", mapOf("on" to !p.light)) })
+					if (pc.isNotEmpty()) MiniRow("Jobs", p.jobsLine, onClick = { sheet = PrinterSheet.Jobs })
 				}
 			}
 		}
 	}
+	if (tab == 1) dev.pshell.lib.ui.Fab("plus", "Spool", { spoolSheet = SpoolSheet.Form(null) }, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp))
+	}
+	if (f != null) SpoolSheets(app, f, spoolSheet) { spoolSheet = it }
+	if (swapping) Ask("Swap now", "Swap", onConfirm = { swapping = false; scope.launch { repo.swapNow() } }, onDismiss = { swapping = false })
 
 	val p = printer
 	if (p != null) when (sheet) {
@@ -153,7 +187,7 @@ fun PrinterScreen(app: App, nav: Nav, pc: String) {
 			}
 		}
 		PrinterSheet.Dryer -> DryerSheet(p, { sheet = null }) { args -> act("dry", args); sheet = null }
-		PrinterSheet.Jobs -> JobsSheet(p, { sheet = null }, onPrint = { job, picks -> scope.launch { repo.pcCall(pc, "printer", "print", Printer.printArgs(job, picks)) } }) { job ->
+		PrinterSheet.Jobs -> JobsSheet(p, { sheet = null }, onPrint = { job, picks -> scope.launch { repo.printerAct(p, "print", Printer.printArgs(job, picks)) } }) { job ->
 			act("forget", mapOf("id" to job.id))
 		}
 		null -> {}
@@ -253,13 +287,13 @@ private fun JobCard(p: PrinterState, job: PrinterJob, onPrint: (PrinterJob, Map<
 
 // ── camera ─────────────────────────────────────────────────────────────────
 /**
- * The printer's camera, played while shown: the camera is switched on for it,
- * the stream comes through the base app's pipe. [overlay] learns whether
+ * The printer's camera, played while shown: the stream comes from core, which
+ * switches the camera on while somebody watches. [overlay] learns whether
  * pictures come.
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun BoxScope.CameraView(app: App, pc: String, fill: Boolean, overlay: @Composable BoxScope.(Boolean) -> Unit) {
+private fun BoxScope.CameraView(app: App, fill: Boolean, overlay: @Composable BoxScope.(Boolean) -> Unit) {
 	val context = LocalContext.current
 	var playing by remember { mutableStateOf(false) }
 	var failed by remember { mutableIntStateOf(0) }
@@ -272,8 +306,7 @@ private fun BoxScope.CameraView(app: App, pc: String, fill: Boolean, overlay: @C
 			playWhenReady = true
 		}
 	}
-	DisposableEffect(pc) {
-		PrinterCamera.watch(app.repo, pc)
+	DisposableEffect(Unit) {
 		val listener = object : Player.Listener {
 			override fun onIsPlayingChanged(isPlaying: Boolean) {
 				playing = isPlaying
@@ -297,14 +330,13 @@ private fun BoxScope.CameraView(app: App, pc: String, fill: Boolean, overlay: @C
 		onDispose {
 			player.removeListener(listener)
 			player.release()
-			PrinterCamera.unwatch(app.repo, pc)
 		}
 	}
 	// the printer needs a moment before its stream answers; it is asked again after a failure
 	LaunchedEffect(failed) {
 		delay(if (failed == 0) 1_200L else 2_500L)
 		if (failed > 12) return@LaunchedEffect
-		val source = ProgressiveMediaSource.Factory(DataSource.Factory { PipeDataSource { app.core.stream(pc, "/stream/printer") } }, DefaultExtractorsFactory())
+		val source = ProgressiveMediaSource.Factory(DataSource.Factory { PipeDataSource { app.repo.printerCamera() } }, DefaultExtractorsFactory())
 			.createMediaSource(MediaItem.fromUri("pshell://printer/stream"))
 		player.setMediaSource(source)
 		player.prepare()
@@ -322,9 +354,9 @@ private fun BoxScope.CameraView(app: App, pc: String, fill: Boolean, overlay: @C
 
 /** The camera over the whole screen (Root draws it without bars). */
 @Composable
-fun CameraScreen(app: App, nav: Nav, pc: String) {
+fun CameraScreen(app: App, nav: Nav) {
 	val scope = rememberCoroutineScope()
-	val flow = remember(pc) { app.repo.printer(pc) }
+	val flow = remember { app.repo.printer() }
 	val printer by flow.collectAsState(null)
 	val view = LocalView.current
 	DisposableEffect(Unit) {
@@ -335,7 +367,7 @@ fun CameraScreen(app: App, nav: Nav, pc: String) {
 		onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
 	}
 	Box(Modifier.fillMaxSize().background(Color.Black)) {
-		CameraView(app, pc, fill = false) { live ->
+		CameraView(app, fill = false) { live ->
 			Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 				CamTool("chevron_left", false, nav::pop)
 				if (live) Live()
@@ -343,7 +375,7 @@ fun CameraScreen(app: App, nav: Nav, pc: String) {
 		}
 		val p = printer
 		Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			if (p != null && p.online) CamTool("lightbulb_on_outline", p.light) { scope.launch { app.repo.pcCall(pc, "printer", "light", jsonOf("on" to !p.light)) } }
+			if (p != null && p.online) CamTool("lightbulb_on_outline", p.light) { scope.launch { app.repo.printerAct(p, "light", jsonOf("on" to !p.light)) } }
 			CamTool("fullscreen_exit", false, nav::pop)
 		}
 		if (p != null && p.printing) Column(

@@ -92,7 +92,7 @@ object Widgets {
 		pending?.cancel()
 		pending = scope.launch {
 			delay(500)
-			for (widget in listOf(ScenesWidget(), LightWidget(), PowerWidget(), MeterWidget(), WasherWidget(), AllOffWidget(), VacuumWidget())) runCatching { widget.updateAll(app) }
+			for (widget in listOf(ScenesWidget(), LightWidget(), PowerWidget(), MeterWidget(), WasherWidget(), AllOffWidget(), VacuumWidget(), FilamentWidget())) runCatching { widget.updateAll(app) }
 		}
 	}
 
@@ -613,6 +613,87 @@ private fun OneTap(c: WColors, icon: String, label: String, sub: String, action:
 			}
 		}
 	}
+}
+
+// ── filament ───────────────────────────────────────────────────────────────
+/**
+ * The spool in the printer (2×2); 4×1 while printing the swap counting down
+ * (the button opens the swap on the printer page), a swap that waits, or idle
+ * the spool, the stock and weighing.
+ */
+class FilamentWidget : GlanceAppWidget() {
+	override val sizeMode = responsive(WSize.S21, WSize.S31, WSize.S41, WSize.S22, WSize.S32, WSize.S42)
+
+	override suspend fun provideGlance(context: Context, id: GlanceId) {
+		val app = app(context)
+		provideContent {
+			val palette = app.palette.collectAsState().value
+			val c = colors(app, palette)
+			val f = app.repo.filament.collectAsState().value
+			val printer = app.repo.printerServer.collectAsState().value
+			val spool = f?.inPrinter
+			val plan = f?.plan?.takeIf { printer?.printing == true }
+			val waiting = plan?.waiting
+			val next = plan?.next
+			val current = plan?.let { f.spool(it.current) } ?: spool
+			fun open(node: String) = actionStartActivity(Widgets.open(context, "home", "printer", node))
+			val size = WSize.current
+			if (size == WSize.S22 || size == WSize.S32 || size == WSize.S42) {
+				val look = WLook.Ink
+				Panel(c.fill(look), open("filament")) {
+					Head("In the printer", c.secondary(look), "printer_3d", c.accent)
+					Fill()
+					Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpoolRing(context, c, spool, 58.dp) }
+					Fill()
+					Row(verticalAlignment = Alignment.Bottom) {
+						Hero(spool?.left?.roundToInt()?.toString() ?: "–", 28f, c.content(look), 90.dp)
+						Spacer(GlanceModifier.width(3.dp))
+						WText("g", c.secondary(look), 12f, bold = true)
+					}
+					WText(spool?.label ?: if (f == null) "Filament" else "None", c.secondary(look), 12.5f)
+				}
+				return@provideContent
+			}
+			val (title, sub, button) = when {
+				waiting != null -> Triple("Load ${f.spool(waiting.spool)?.label ?: "a spool"}", "${plan.name} · layer ${waiting.layer}", "play" to open("load"))
+				next != null -> Triple(
+					"Swap ${dev.pshell.smarthome.data.Filament.countdown(dev.pshell.smarthome.data.Filament.secondsUntil(next, System.currentTimeMillis()))}",
+					"${plan.name} · layer ${next.layer}", "skip_next" to open("swap"),
+				)
+				else -> Triple(
+					spool?.let { "${it.label} · ${it.left.roundToInt()} g" } ?: if (f == null) "Filament" else "None in the printer",
+					f?.let { stock -> listOfNotNull("Stock ${dev.pshell.smarthome.data.Filament.weight(stock.stock.grams)}", stock.spools.firstOrNull { it.low }?.let { "${it.label} low" }).joinToString(" · ") }.orEmpty(),
+					"scale_balance" to open("weigh"),
+				)
+			}
+			Panel(palette.surface, open("filament"), padding = 10.dp) {
+				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+					SpoolRing(context, c, current, 46.dp)
+					Spacer(GlanceModifier.width(10.dp))
+					Column(GlanceModifier.defaultWeight()) {
+						WText(title, if (waiting != null) c.amber else c.fg, 14.5f, bold = true)
+						if (sub.isNotEmpty() && size != WSize.S21) WText(sub, c.muted, 12f)
+					}
+					if (size != WSize.S21) {
+						Spacer(GlanceModifier.width(8.dp))
+						val urgent = waiting != null || next != null
+						RoundButton(button.first, if (urgent) c.accent else palette.surface2, if (urgent) c.onAccent else c.fg, 42.dp, button.second)
+					}
+				}
+			}
+		}
+	}
+}
+
+/** the spool in its colour, filled as far as it is full */
+@Composable
+private fun SpoolRing(context: Context, c: WColors, spool: dev.pshell.smarthome.data.Spool?, size: Dp) {
+	val colour = spool?.let { Color(it.colour) } ?: c.faint
+	Image(ImageProvider(Pics.ring(context, listOf((spool?.percent ?: 0.0).toFloat() to colour), size, size * 0.17f, c.track)), null, GlanceModifier.size(size))
+}
+
+class FilamentWidgetReceiver : GlanceAppWidgetReceiver() {
+	override val glanceAppWidget: GlanceAppWidget = FilamentWidget()
 }
 
 class ScenesWidgetReceiver : GlanceAppWidgetReceiver() {

@@ -7,6 +7,11 @@ as event `hass` (`{states: {entity_id: state}}`, vacuum.py's state_view) for
 a device's own page, with the helpers named after a device that has one
 (`input_boolean.washing_machine_notifications`).
 
+Home Assistant's own notifications (`persistent_notification/subscribe`) are
+kept in `notes` (notification_id → {title, message, created_at}); the
+smart home hears every change through `home.notes_changed(added, gone)`
+(a robot vacuum's "clean the sensors", vacuum.py).
+
 The address and token live in smarthome.json (`ha`); the token never leaves
 core again.
 """
@@ -63,6 +68,8 @@ class Hass:
         self.dirty = False
         self.changed = set()       # watched entities changed since the last flush
         self.wake = asyncio.Event()
+        self.notes = {}            # Home Assistant's notifications: notification_id → {notification_id, title, message, created_at}
+        self.notes_id = None       # the id of their subscription
 
     # ── config ──
     @property
@@ -180,6 +187,12 @@ class Hass:
             await self.refresh()
             for event in ("state_changed", "device_registry_updated", "entity_registry_updated"):
                 await self.call("subscribe_events", event_type=event)
+            self.notes, self.notes_id = {}, self.next_id
+            try:
+                await self.call("persistent_notification/subscribe")
+            except RuntimeError as error:  # an old Home Assistant: no notifications, the rest works
+                self.notes_id = None
+                print("hass: notifications:", error, flush=True)
             self.error = None
             self.emit()
             await reader
@@ -209,6 +222,9 @@ class Hass:
         if item.get("type") != "event":
             return
         event = item.get("event") or {}
+        if self.notes_id is not None and item.get("id") == self.notes_id:
+            self.notes_event(event)
+            return
         kind = event.get("event_type")
         data = event.get("data") or {}
         if kind == "state_changed":
@@ -229,6 +245,38 @@ class Hass:
                 self.changed.add(entity)
         elif kind in ("device_registry_updated", "entity_registry_updated"):
             asyncio.ensure_future(self.refresh_quietly())
+
+    def notes_event(self, event):
+        """current | added | updated | removed, each with {notifications: {id: note}}."""
+        kind = event.get("type")
+        notes = event.get("notifications") or {}
+        if not isinstance(notes, dict):
+            return
+        added, gone = [], []
+        if kind == "current":
+            gone = [self.notes[i] for i in self.notes if i not in notes]
+            self.notes = {}
+        for key, note in notes.items():
+            if not isinstance(note, dict):
+                continue
+            note = {"notification_id": str(note.get("notification_id") or key), "title": str(note.get("title") or ""),
+                    "message": str(note.get("message") or ""), "created_at": note.get("created_at")}
+            if kind == "removed":
+                if self.notes.pop(note["notification_id"], None) is not None:
+                    gone.append(note)
+                continue
+            old = self.notes.get(note["notification_id"])
+            self.notes[note["notification_id"]] = note
+            if old is None or old["message"] != note["message"]:
+                added.append(note)
+        if added or gone:
+            self.dirty = True      # a vacuum's `care` in event smarthome
+        hook = getattr(self.home, "notes_changed", None)
+        if hook and (added or gone or kind == "current"):
+            try:
+                hook(added, gone)
+            except Exception as error:  # noqa: BLE001 – the dispatch must go on
+                print("hass:", repr(error), flush=True)
 
     async def refresh(self):
         devices = await self.call("config/device_registry/list")
@@ -343,6 +391,10 @@ class Hass:
                 "ui": ui, "busy": self.busy_of(device_id, ui),
                 "available": any(s and s.get("state") != "unavailable" for s in states) if states else None,
                 "head": self.entity_view(head) if head else None}
+        if ui == "vacuum":
+            # what it asks for (Home's card): the titles of its notes, without a finished run
+            from .vacuum import notes_of
+            view["care"] = [n["title"] for n in notes_of(self, device_id) if n["kind"] != "cleanup_completed"]
         if full:
             view["list"] = [self.entity_view(e) for e in shown]
         return view

@@ -119,6 +119,7 @@ Item {
 		{ id: "remind", plugin: "reminders", command: "remind", name: "Reminders", aliases: ["erinnerung", "erinnern", "reminder"], keywords: "remind alarm wecker later" },
 		{ id: "nas", plugin: "nas", command: "nas", name: "NAS", aliases: ["netcore"], keywords: "search files network storage backup sync share", status: Nas.summary },
 		{ id: "server", plugin: "netcore", command: "server", name: "Server", aliases: ["core", "pi", "services"], keywords: "netcore pshell-core services containers health memory guard devices logins portal", status: Netcore.active ? Netcore.summary : "" },
+		{ id: "fil", plugin: "printer", command: "fil", name: "Filament", aliases: ["filament", "spool", "spools"], keywords: "spools stock weigh colour printer", status: Filament.loadedSpool ? `${Filament.label(Filament.loadedSpool)} · ${Math.round(Filament.loadedSpool.left)} g` : "" },
 		{ id: "printer", plugin: "printer", group: "panels", command: "printer", name: "3D Printer", aliases: ["print", "kobra", "ace"], keywords: "gcode filament orca slicer", status: Printer.printing ? `${Math.round(Printer.progress * 100)} %` : "" },
 		{ id: "lyrics", plugin: "lyrics", group: "panels", command: "lyrics", name: "Lyrics", keywords: "song words" },
 		{ id: "song", plugin: "song-detection", group: "panels", command: "song", name: "Song Detection", aliases: ["detect"], keywords: "name music" },
@@ -363,9 +364,10 @@ Item {
 	readonly property bool inCalMode: NasCalendar.enabled && (root.commandQuery === "cal" || root.commandQuery.startsWith("cal "))
 	readonly property bool inServerMode: Netcore.enabled && (root.commandQuery === "server" || root.commandQuery.startsWith("server "))
 	readonly property bool inRemindMode: Reminders.enabled && (root.commandQuery === "remind" || root.commandQuery.startsWith("remind "))
+	readonly property bool inFilMode: Filament.enabled && (root.commandQuery === "fil" || root.commandQuery.startsWith("fil "))
 	readonly property bool inVaultMode: Plugins.on("bitwarden") && /^(pw|bw|vault)(\s|$)/.test(root.commandQuery)
 	readonly property bool inEditMode: Plugins.on("editor") && (root.commandQuery === "edit" || root.commandQuery.startsWith("edit "))
-	readonly property bool inViewMode: root.inEditMode || root.inTranslateMode || root.inDictionaryMode || root.inConvertMode || root.inTodoMode || root.inWebMode || root.inPlacesMode || root.inTabsMode || root.inBrowserWsMode || root.inAiActionsMode || root.inPhoneMode || root.inShotsMode || root.inPicturesMode || root.inMusicMode || root.inRhymeMode || root.inLyricsMode || root.inVideoMode || root.inPdfMode || root.inNasMode || root.inCalMode || root.inServerMode || root.inRemindMode || root.inFinderMode || root.inVaultMode
+	readonly property bool inViewMode: root.inEditMode || root.inTranslateMode || root.inDictionaryMode || root.inConvertMode || root.inTodoMode || root.inWebMode || root.inPlacesMode || root.inTabsMode || root.inBrowserWsMode || root.inAiActionsMode || root.inPhoneMode || root.inShotsMode || root.inPicturesMode || root.inMusicMode || root.inRhymeMode || root.inLyricsMode || root.inVideoMode || root.inPdfMode || root.inNasMode || root.inCalMode || root.inServerMode || root.inRemindMode || root.inFilMode || root.inFinderMode || root.inVaultMode
 	// what follows the command token, as typed (">t fr hello" → "fr hello")
 	readonly property string modeArgument: {
 		const match = /^>\S+\s([\s\S]*)$/.exec(root.searchText);
@@ -1191,6 +1193,9 @@ Item {
 		case "remind":
 			root.setLauncherSearch(">remind ");
 			break;
+		case "fil":
+			root.setLauncherSearch(">fil ");
+			break;
 		case "unpin":
 			Screenshot.unpinAll();
 			root.closeRequested();
@@ -1634,6 +1639,7 @@ Item {
 		if (root.inCalMode) return "cal";
 		if (root.inServerMode) return "server";
 		if (root.inRemindMode) return "remind";
+		if (root.inFilMode) return "fil";
 		if (root.inFinderMode) return "finder";
 		if (root.inVaultMode) return "vault";
 		if (root.inChatMode) return "chat";
@@ -1672,6 +1678,7 @@ Item {
 		case "cal": return "calendar_plus";
 		case "server": return "server";
 		case "remind": return "bell_plus_outline";
+		case "fil": return "printer_3d_nozzle";
 		case "finder": return "folder_search_outline";
 		case "chat": return "chat";
 		case "chats": return "forum";
@@ -1737,6 +1744,7 @@ Item {
 		case "cal": return "calendar_plus";
 		case "server": return "server";
 		case "remind": return "bell_plus_outline";
+		case "fil": return "printer_3d_nozzle";
 		case "unpin": return "pin_off_outline";
 		case "song": return "waveform";
 		case "lyrics": return "microphone_variant";
@@ -1801,6 +1809,7 @@ Item {
 		case "cal": return calView.item;
 		case "server": return serverView.item;
 		case "remind": return remindView.item;
+		case "fil": return filView.item;
 		case "finder": return finderView.item;
 		case "apps": return appsView;
 		default: return null;
@@ -1830,6 +1839,7 @@ Item {
 		case "cal": return "morgen 15 Uhr Zahnarzt @Praxis";
 		case "server": return "A service of netcore";
 		case "remind": return "morgen 9 Arzt";
+		case "fil": return "Spool or colour";
 		case "apps": return "Search apps  ·  > for commands";
 		default: return "";
 		}
@@ -1861,6 +1871,7 @@ Item {
 		case "cal": return "Calendar";
 		case "server": return "Server";
 		case "remind": return "Reminders";
+		case "fil": return "Filament";
 		case "finder": return "Files";
 		default: return "";
 		}
@@ -1892,6 +1903,7 @@ Item {
 		case "cal": return calView.item?.argument?.trim() ? "add" : "show";
 		case "server": return "open";
 		case "remind": return remindView.item?.enterHint ?? "add";
+		case "fil": return "show";
 		case "apps": return appsView.zone === "actions" ? "run" : (appsView.current === null && appsView.searching && Plugins.on("web-search") ? "search the web" : "open");
 		default: return "open";
 		}
@@ -3155,6 +3167,31 @@ Item {
 
 					Connections {
 						target: serverView.item
+						ignoreUnknownSignals: true
+
+						function onCloseRequested() {
+							root.closeRequested();
+						}
+					}
+				}
+			}
+
+			// the spools at home (Filament, pshell-core)
+			ModeLayer {
+				current: root.mode === "fil"
+
+				ModeView {
+					id: filView
+
+					file: "FilamentModeView.qml"
+					current: root.mode === "fil"
+					values: ({
+						active: root.mode === "fil",
+						argument: root.modeArgument
+					})
+
+					Connections {
+						target: filView.item
 						ignoreUnknownSignals: true
 
 						function onCloseRequested() {

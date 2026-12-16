@@ -51,6 +51,10 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	/** the raw `GET /api/smarthome` (the events change parts of it) */
 	private var raw: JsonObject = read("home") as? JsonObject ?: JsonObject(emptyMap())
 	val home = MutableStateFlow(if (raw.isEmpty()) Home.Empty else Home.of(raw).copy(loaded = false))
+	/** the printer as core keeps it (`printer` of `GET /api/smarthome`, event `printer`); null from an older core */
+	val printerServer = MutableStateFlow(PrinterState.of(raw["printer"]))
+	/** the spools and the running plan (`GET /api/smarthome/filament`, event `filament`); null from an older core */
+	val filament = MutableStateFlow(FilamentState.of(read("filament")))
 	val scenes = MutableStateFlow(Scenes.of(read("scenes")))
 	val message = MutableStateFlow<String?>(null)
 	val live = MutableStateFlow(false)
@@ -60,6 +64,9 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	private val rawStates = HashMap<String, JsonObject>()
 	val strips = MutableStateFlow<Map<String, StripState>>(emptyMap())
 	val details = MutableStateFlow<Map<String, StripDetail>>(emptyMap())
+
+	/** for the printer's camera: a stream that runs as long as it is watched */
+	val cameraHttp by lazy { core.api.http.newBuilder().readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).callTimeout(0, java.util.concurrent.TimeUnit.SECONDS).build() }
 
 	/** every event of core as it came (the washer and vacuum pages follow theirs) */
 	val events = MutableSharedFlow<JsonObject>(extraBufferCapacity = 64)
@@ -113,6 +120,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			val answer = call("GET", "/api/smarthome") as? JsonObject ?: return
 			setRaw(answer)
 			call("GET", "/api/smarthome/scenes").let { setScenes(it) }
+			refreshFilament()
 		} catch (_: ApiError) {
 		} finally {
 			loading.value = false
@@ -124,6 +132,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	private fun setRaw(next: JsonObject) {
 		raw = next
 		home.value = Home.of(raw)
+		printerServer.value = PrinterState.of(raw["printer"])
 		write("home", raw)
 		// the strips' states as core knows them, unless the strip spoke itself a moment ago
 		for (node in home.value.strips) {
@@ -138,6 +147,11 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			}
 		}
 		publishStrips()
+	}
+
+	fun setFilament(json: JsonObject) {
+		filament.value = FilamentState.of(json) ?: return
+		write("filament", json)
 	}
 
 	private fun setScenes(json: JsonElement) {
@@ -216,6 +230,13 @@ class Repo(private val context: Context, val core: CoreConnection) {
 				if (System.currentTimeMillis() - (sentAt[id] ?: 0) > QUIET) setStripRaw(id, state)
 			}
 			"scenes" -> setScenes(event)
+			"printer" -> {
+				val state = JsonObject(event - "type" - "at")
+				raw = JsonObject(raw + ("printer" to state))
+				printerServer.value = PrinterState.of(state)
+				write("home", raw)
+			}
+			"filament" -> setFilament(JsonObject(event - "type" - "at"))
 			"smarthome_notice" -> notices.tryEmit(Notice.of(event["notice"]))
 		}
 	}
