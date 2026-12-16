@@ -21,10 +21,21 @@ async def outputs():
         process = await asyncio.create_subprocess_exec("niri", "msg", "--json", "outputs", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         out, _ = await asyncio.wait_for(process.communicate(), 5)
         data = json.loads(out)
-        return [
-            {"name": name, "model": f"{o.get('make', '')} {o.get('model', '')}".strip(), "width": (o.get("logical") or {}).get("width", 0), "height": (o.get("logical") or {}).get("height", 0)}
-            for name, o in data.items() if o.get("logical")
-        ]
+        result = []
+        for name, o in data.items():
+            logical = o.get("logical")
+            if not logical:
+                continue
+            modes = o.get("modes") or []
+            index = o.get("current_mode")
+            mode = modes[index] if isinstance(index, int) and 0 <= index < len(modes) else {}
+            result.append({
+                "name": name, "model": f"{o.get('make', '')} {o.get('model', '')}".strip(),
+                "width": logical.get("width", 0), "height": logical.get("height", 0),
+                "x": logical.get("x", 0), "y": logical.get("y", 0),
+                "pixels_width": mode.get("width", 0), "pixels_height": mode.get("height", 0),
+            })
+        return result
     except (OSError, ValueError, asyncio.TimeoutError):
         return []
 
