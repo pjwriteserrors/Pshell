@@ -1,5 +1,8 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.Lang
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
@@ -264,25 +267,25 @@ private fun Heatmap(nav: Nav, trainer: Trainer) {
 		else -> Triple(week, 12.0, Theme.colors.primary)
 	}
 	Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(14.dp)) {
-		Segmented(listOf("This week", "Level", "Recovery"), mode, { mode = it }, Modifier.fillMaxWidth())
+		Segmented(listOf(tr("This week"), tr("Level"), tr("Recovery")), mode, { mode = it }, Modifier.fillMaxWidth())
 		Anatomy(values, female, Modifier.padding(top = 10.dp).fillMaxWidth(), top, color, selected) { selected = it }
 		Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			val m = selected
 			if (m != null) {
 				val line = when (mode) {
-					1 -> "level ${values[m]?.toInt() ?: 1}"
-					2 -> since[m]?.let { if (it == 0L) "trained today" else "trained $it day${if (it == 1L) "" else "s"} ago" } ?: "not trained yet"
-					else -> "${kg(values[m] ?: 0.0)} sets this week"
+					1 -> tr("level %d", values[m]?.toInt() ?: 1)
+					2 -> since[m]?.let { if (it == 0L) tr("trained today") else if (it == 1L) tr("trained 1 day ago") else tr("trained %d days ago", it) } ?: tr("not trained yet")
+					else -> tr("%s sets this week", kg(values[m] ?: 0.0))
 				}
 				Column(Modifier.weight(1f).clickable { Group.ofMuscle(m)?.let { nav.push(Page.Levels(null, it.key)) } }) {
-					Text(m.replaceFirstChar(Char::uppercase), color = Theme.colors.fg, style = Theme.text(17f, 700))
+					Text(tr(m.replaceFirstChar(Char::uppercase)), color = Theme.colors.fg, style = Theme.text(17f, 700))
 					Text(line, color = Theme.colors.muted, style = Theme.text(12.5f))
 				}
 			} else Text(
 				when (mode) {
-					1 -> "Level per muscle"
-					2 -> "Hot: trained recently"
-					else -> "${kg(week.values.sum())} sets this week"
+					1 -> tr("Level per muscle")
+					2 -> tr("Hot: trained recently")
+					else -> tr("%s sets this week", kg(week.values.sum()))
 				},
 				Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f),
 			)
@@ -342,6 +345,27 @@ fun records(trainer: Trainer): List<Record> {
 
 @Composable
 fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
+	val segs = listOfNotNull(
+		"strength" to tr("Strength"), ("flex" to tr("Flexibility")).takeIf { trainer.profile.features.stretch },
+		("posture" to tr("Posture")).takeIf { trainer.profile.posture.isNotEmpty() }, ("cards" to tr("Cards")).takeIf { trainer.profile.features.cards },
+	)
+	if (segs.none { it.first == progressSeg }) progressSeg = "strength"
+	if (segs.size > 1) dev.pshell.lib.ui.ChipRow(Modifier.padding(bottom = 12.dp)) {
+		for ((key, label) in segs) dev.pshell.lib.ui.KitChip(label, on = key == progressSeg) { progressSeg = key }
+	}
+	when (progressSeg) {
+		"cards" -> AlbumTab(app, nav, trainer)
+		"flex" -> FlexibilitySection(app, nav, trainer)
+		"posture" -> PostureSection(app, nav, trainer)
+		else -> StrengthProgress(app, nav, trainer)
+	}
+}
+
+/** Progress › Strength, Flexibility, Posture, Cards (kept while the app runs) */
+var progressSeg by androidx.compose.runtime.mutableStateOf("strength")
+
+@Composable
+private fun StrengthProgress(app: App, nav: Nav, trainer: Trainer) {
 	val levels = trainer.levels
 	val on = trainer.profile.features.levels
 	Heatmap(nav, trainer)
@@ -355,13 +379,13 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 				RingArc(1f, Theme.colors.primary, Modifier.size(86.dp), 7f)
 				Column(horizontalAlignment = Alignment.CenterHorizontally) {
 					Text("${levels.total}", color = Theme.colors.fg, style = Theme.text(30f, 800))
-					Text("LEVEL", color = Theme.colors.muted, style = Theme.text(10f))
+					Text(tr("LEVEL"), color = Theme.colors.muted, style = Theme.text(10f))
 				}
 			}
 			Column(Modifier.weight(1f)) {
-				Text(levels.rank, color = Theme.colors.fg, style = Theme.text(17f, 700))
+				Text(tr(levels.rank), color = Theme.colors.fg, style = Theme.text(17f, 700))
 				val week = remember(trainer) { trainer.weekPoints() }
-				Text("+$week points this week", Modifier.padding(top = 2.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(tr("+%d points this week", week), Modifier.padding(top = 2.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
 				val cards = trainer.profile.features.cards
 				if (levels.unlocks > 0) Row(
 					Modifier.clip(CircleShape).background(Color(0xFFC58BFF).copy(alpha = 0.14f)).then(if (cards) Modifier.clickable { nav.push(CardsPage.Unlocks) } else Modifier)
@@ -369,8 +393,8 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 				) {
 					Glyph("cards_outline", 15f, Color(0xFFC58BFF))
-					Text("${levels.unlocks} unlock${if (levels.unlocks == 1) "" else "s"} ready", color = Color(0xFFC58BFF), style = Theme.text(12.5f, 600))
-					if (cards) Text("Open", color = Theme.colors.fg, style = Theme.text(12.5f, 700))
+					Text(trn(levels.unlocks, "%d unlock ready", "%d unlocks ready"), color = Color(0xFFC58BFF), style = Theme.text(12.5f, 600))
+					if (cards) Text(tr("Open"), color = Theme.colors.fg, style = Theme.text(12.5f, 700))
 				}
 			}
 		}
@@ -389,13 +413,13 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 						}
 						if (v.fell != null) Text("↓", Modifier.align(Alignment.TopEnd), color = Theme.colors.red, style = Theme.text(13f, 700))
 					}
-					Text(g.label, Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Text(tr(g.label), Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				}
 			}
 			repeat(5 - row.size) { Box(Modifier.weight(1f)) }
 		}
 	}
-	val records = remember(trainer) { records(trainer) }
+	val records = remember(trainer, Lang.code) { records(trainer) }
 	records.lastOrNull()?.let { r ->
 		val year = records.count { it.day.year == trainer.today.year }
 		Row(
@@ -405,11 +429,11 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 		) {
 			Glyph("trophy_outline", 30f, Theme.colors.amber)
 			Column {
-				Text("Record: ${r.name.lowercase().replaceFirstChar { it.uppercase() }} " + (if (r.kg > 0) "${kg(r.kg)} kg × ${r.reps}" else "${r.reps} reps"), color = Theme.colors.fg, style = Theme.text(15f, 700))
+				Text(tr("Record: %s %s", r.name.lowercase().replaceFirstChar { it.uppercase() }, if (r.kg > 0) "${kg(r.kg)} kg × ${r.reps}" else trn(r.reps, "%d rep", "%d reps")), color = Theme.colors.fg, style = Theme.text(15f, 700))
 				val parts = listOfNotNull(
-					if (r.day == trainer.today) "Today" else Format.weekday(r.day.toString()).take(3) + " " + r.day.dayOfMonth,
-					r.gain?.let { "+${kg(it)} kg since the start" },
-					"$year record${if (year == 1) "" else "s"} this year",
+					if (r.day == trainer.today) tr("Today") else Format.weekday(r.day.toString()).take(3) + " " + r.day.dayOfMonth,
+					r.gain?.let { tr("+%s kg since the start", kg(it)) },
+					trn(year, "%d record this year", "%d records this year"),
 				)
 				Text(parts.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
@@ -423,7 +447,7 @@ fun ProgressTab(app: App, nav: Nav, trainer: Trainer) {
 /** `.nums`: what moved since the start (the best kg gain, resting HR, VO₂max), only the known ones. */
 @Composable
 private fun Numbers(app: App, trainer: Trainer, records: List<Record>) {
-	val items = remember(trainer) {
+	val items = remember(trainer, Lang.code) {
 		buildList {
 			records.filter { it.gain != null }.maxByOrNull { it.gain!! }?.let { add("+${kg(it.gain!!)} kg" to it.name.lowercase()) }
 			val days = app.repo.days().sortedBy { it.date }
@@ -431,16 +455,16 @@ private fun Numbers(app: App, trainer: Trainer, records: List<Record>) {
 			val before = days.dropLast(30).takeLast(30).map { it.resting }.filter { it > 0 }
 			if (recent.size >= 7 && before.size >= 7) {
 				val d = Math.round(recent.average() - before.average()).toInt()
-				add((if (d > 0) "+$d" else if (d < 0) "−${-d}" else "±0") to "resting HR")
+				add((if (d > 0) "+$d" else if (d < 0) "−${-d}" else "±0") to tr("resting HR"))
 			}
-			app.repo.store.workouts.values.lastOrNull { it.has("vo2max") }?.optInt("vo2max")?.let { add("$it" to "VO₂max") }
+			app.repo.store.workouts.values.lastOrNull { it.has("vo2max") }?.optInt("vo2max")?.let { add("$it" to tr("VO₂max")) }
 		}
 	}
 	if (items.isEmpty()) return
 	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		for ((value, label) in items) Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 11.dp)) {
 			Text(value, color = Theme.colors.green, style = Theme.text(17f, 700), maxLines = 1)
-			Text(label, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(tr(label), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 		repeat(3 - items.size) { Box(Modifier.weight(1f)) }
 	}
@@ -456,8 +480,8 @@ private fun Month(app: App, trainer: Trainer, records: List<Record>) {
 	val recordDays = records.map { it.day }.toSet()
 	Column(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
 		Row(Modifier.padding(bottom = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-			Text(today.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 700))
-			Text("$count session${if (count == 1) "" else "s"}", color = Theme.colors.green, style = Theme.text(11.5f))
+			Text(today.month.getDisplayName(TextStyle.FULL, Lang.locale), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 700))
+			Text(trn(count, "%d session", "%d sessions"), color = Theme.colors.green, style = Theme.text(11.5f))
 		}
 		for (row in days.chunked(16)) Row(Modifier.padding(bottom = 3.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
 			for (d in row) {
@@ -479,17 +503,16 @@ private fun pretty(kind: String): String = kind.replace('_', ' ').replaceFirstCh
 
 @Composable
 private fun Workouts(app: App, trainer: Trainer) {
-	val list = remember(trainer) {
+	val list = remember(trainer, Lang.code) {
 		val zone = ZoneId.systemDefault()
 		fun day(ms: Long): String {
 			val d = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-			return if (d == trainer.today) "Today" else if (d == trainer.today.minusDays(1)) "Yesterday" else d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + d.dayOfMonth
+			return if (d == trainer.today) tr("Today") else if (d == trainer.today.minusDays(1)) tr("Yesterday") else d.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale) + " " + d.dayOfMonth
 		}
 		val plan = trainer.sessions.mapNotNull { (id, s) ->
 			val start = id.removePrefix("ses:").toLongOrNull() ?: return@mapNotNull null
-			val end = s["end"].num?.toLong() ?: start
-			val parts = listOfNotNull(day(start), ((end - start) / 60_000).takeIf { it > 0 }?.let { "$it min" }, s["kcal"].num?.let { "${Math.round(it)} kcal" }, s["hr_avg"].num?.let { "avg ${Math.round(it)}" })
-			Workout(start, s["name"].str.ifEmpty { "Workout" }, parts.joinToString(" · "), "weight_lifter", "Plan")
+			val parts = listOfNotNull(day(start), dev.pshell.health.train.activeMinutes(start, s).takeIf { it > 0 }?.let { tr("%d min", it) }, s["kcal"].num?.let { "${Math.round(it)} kcal" }, s["hr_avg"].num?.let { tr("avg %d", Math.round(it)) })
+			Workout(start, s["name"].str.ifEmpty { tr("Workout") }, parts.joinToString(" · "), "weight_lifter", tr("Plan"))
 		}
 		val watch = app.repo.store.workouts.values.mapNotNull { w ->
 			val raw = w.optLong("start").takeIf { it > 0 } ?: w.optLong("t").takeIf { it > 0 } ?: return@mapNotNull null
@@ -499,7 +522,7 @@ private fun Workouts(app: App, trainer: Trainer) {
 			val secs = w.optInt("duration", 0)
 			val parts = listOfNotNull(
 				day(start), km?.let { "%.1f km".format(Locale.ROOT, it) },
-				if (km != null && km > 0.3 && secs > 0) (secs / km).toInt().let { "%d:%02d /km".format(it / 60, it % 60) } else secs.takeIf { it > 0 }?.let { "${it / 60} min" },
+				if (km != null && km > 0.3 && secs > 0) (secs / km).toInt().let { "%d:%02d /km".format(it / 60, it % 60) } else secs.takeIf { it > 0 }?.let { tr("%d min", it / 60) },
 				w.optInt("calories", 0).takeIf { it > 0 }?.let { "$it kcal" },
 			)
 			val icon = when {
@@ -509,12 +532,12 @@ private fun Workouts(app: App, trainer: Trainer) {
 				"swim" in kind -> "swim"
 				else -> "weight_lifter"
 			}
-			Workout(start, pretty(kind.ifEmpty { "workout" }), parts.joinToString(" · "), icon, "Watch")
+			Workout(start, tr(pretty(kind.ifEmpty { "workout" })), parts.joinToString(" · "), icon, tr("Watch"))
 		}
 		(plan + watch).sortedByDescending { it.at }.take(20)
 	}
 	if (list.isEmpty()) return
-	Label("Workouts")
+	Label(tr("Workouts"))
 	Panel(tight = true) {
 		for (w in list) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) { Glyph(w.icon, 20f) }
@@ -540,7 +563,7 @@ private fun WeekRow(app: App, nav: Nav, trainer: Trainer) {
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		Glyph(if (streak > 0) "fire" else "calendar_today", 20f, if (streak > 0) Theme.colors.amber else Theme.colors.muted)
-		Text(if (streak > 0) "$streak week${if (streak == 1) "" else "s"} in a row" else "Your week", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 600))
+		Text(if (streak > 0) trn(streak, "%d week in a row", "%d weeks in a row") else tr("Your week"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 600))
 		if (features.review) Glyph("chevron_right", 18f, Theme.colors.muted)
 	}
 }

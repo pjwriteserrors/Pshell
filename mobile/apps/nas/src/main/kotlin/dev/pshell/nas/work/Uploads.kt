@@ -1,5 +1,7 @@
 package dev.pshell.nas.work
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -41,8 +43,8 @@ object Uploads {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, "Uploads", NotificationManager.IMPORTANCE_LOW))
-		manager.createNotificationChannel(NotificationChannel(CHANNEL_DONE, "Uploaded", NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Uploads"), NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL_DONE, tr("Uploaded"), NotificationManager.IMPORTANCE_DEFAULT))
 	}
 
 	/** Runs the waiting jobs (after the one running now). */
@@ -182,7 +184,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 		val notification = NotificationCompat.Builder(app, Uploads.CHANNEL_DONE)
 			.setSmallIcon(R.drawable.ic_notification)
 			.setContentTitle(Uploads.line(job))
-			.setContentText("Delete ${job.items.count { it.media && it.error.isEmpty() }} originals")
+			.setContentText(trn(job.items.count { it.media && it.error.isEmpty() }, "Delete %d original", "Delete %d originals"))
 			.setContentIntent(ask).setAutoCancel(true)
 			.build()
 		notifications.notify(job.id.hashCode(), notification)

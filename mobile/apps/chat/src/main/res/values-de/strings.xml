@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Assistent</string>
+	<string name="ask_ai">KI fragen</string>
+	<string name="widget_ask">KI fragen</string>
+</resources>

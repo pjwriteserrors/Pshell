@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language – mobile apps</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.lang { display: flex; align-items: center; gap: 13px; padding: 10px; min-height: 60px; }
+.lang .seg { flex: none; }
+.lang .seg > * { padding: 7px 12px; font-size: 13px; }
+.tabs3 { display: flex; justify-content: space-around; }
+.mlist .li { min-height: 56px; }
+</style>
+</head>
+<body style="--app: #ff9971; --on-app: #2a130a">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="translate"></i></div>
+	<div><h1>Language</h1><div class="sub">netcore sets it for all apps, each app can override it</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+</div>
+
+<div class="phones">
+
+<!-- 1 netcore › Apps › Settings -->
+<div><div class="cap"><b>netcore</b> · Apps › Settings</div>
+<div class="phone"><div class="screen">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="arrow_left"></i></div><div class="t" data-t="Settings"></div></div>
+		<div class="list">
+			<div class="li plain"><div class="ic"><i class="i" data-i="update"></i></div><div class="tx"><div class="tt" data-t="Auto-update"></div></div><div class="toggle on"></div></div>
+			<div class="li plain"><div class="ic"><i class="i" data-i="wifi"></i></div><div class="tx"><div class="tt" data-t="Only on Wi‑Fi"></div></div><div class="toggle on"></div></div>
+			<div class="li plain"><div class="ic"><i class="i" data-i="bell_outline"></i></div><div class="tx"><div class="tt" data-t="Notify after updates"></div></div><div class="toggle"></div></div>
+		</div>
+		<div class="sect"><h3 data-t="Language"></h3></div>
+		<div class="list">
+			<div class="lang"><div class="ic" style="width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--surface-2);font-size:21px"><i class="i" data-i="translate"></i></div>
+				<div class="tx grow"><div class="tt" style="font-size:15px;font-weight:620" data-t="All apps"></div></div>
+				<div class="seg" data-pick="core"><button data-v="en">English</button><button data-v="de">Deutsch</button></div>
+			</div>
+		</div>
+		<div class="sect"><h3 data-t="Widgets"></h3></div>
+		<div class="card"><div class="row" style="gap:12px"><i class="i muted" data-i="opacity" style="font-size:20px"></i><div class="grow b" style="font-size:15px" data-t="Background"></div><span class="small muted">80 %</span></div>
+			<div class="bar mt12" style="height:6px;border-radius:3px;background:var(--surface-3)"><i style="display:block;width:80%;height:100%;border-radius:3px;background:var(--app)"></i></div></div>
+	</div>
+</div></div></div>
+
+<!-- 2 Music: new settings sheet -->
+<div><div class="cap"><b>Music</b> · no settings yet: gear in the top bar opens a sheet</div>
+<div class="phone"><div class="screen" style="--app:#ff7ab8;--on-app:#33081d">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="large grow" style="margin:0" data-t="Listen"></div><div class="ib sm" onclick="sheet(true)" style="cursor:pointer"><i class="i" data-i="cog_outline"></i></div></div>
+		<div class="sect"><h3 data-t="Recently played"></h3></div>
+		<div class="list mlist">
+			<div class="li"><div class="cover" style="width:44px;height:44px;--c1:#c25b8a;--c2:#2a1220"></div><div class="tx"><div class="tt">Teardrop</div><div class="st">Massive Attack</div></div></div>
+			<div class="li"><div class="cover" style="width:44px;height:44px;--c1:#5b7ac2;--c2:#121a2a"></div><div class="tx"><div class="tt">Strobe</div><div class="st">deadmau5</div></div></div>
+		</div>
+	</div>
+	<div class="dock"><div class="on"><i class="i" data-i="home_variant"></i><span data-t="Listen"></span></div><div><i class="i" data-i="bookshelf"></i><span data-t="Library"></span></div><div><i class="i" data-i="ear_hearing"></i><span data-t="Recognize"></span></div></div>
+	<div class="scrim" id="scrim" onclick="sheet(false)"></div>
+	<div class="sheet" id="sheet">
+		<div class="grab"></div>
+		<div style="font-size:20px;font-weight:700;margin:0 2px 12px" data-t="Settings"></div>
+		<div class="sect" style="margin-top:0"><h3 data-t="Language"></h3></div>
+		<div class="seg" data-pick="music"><button data-v="">netcore</button><button data-v="en">English</button><button data-v="de">Deutsch</button></div>
+	</div>
+</div></div></div>
+
+<!-- 3 Mind: existing settings get the row -->
+<div><div class="cap"><b>Mind</b> · existing settings get the row on top</div>
+<div class="phone"><div class="screen" style="--app:#c4a7ff;--on-app:#1d1233">
+	<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>
+	<div class="scroll">
+		<div class="appbar"><div class="ib sm ghost"><i class="i" data-i="arrow_left"></i></div><div class="t" data-t="Settings"></div></div>
+		<div class="sect" style="margin-top:4px"><h3 data-t="Language"></h3></div>
+		<div class="seg" data-pick="mind"><button data-v="">netcore</button><button data-v="en">English</button><button data-v="de">Deutsch</button></div>
+		<div class="sect"><h3 data-t="Privacy"></h3></div>
+		<div class="list">
+			<div class="li"><div class="ic"><i class="i" data-i="fingerprint"></i></div><div class="tx"><div class="tt" data-t="App lock"></div><div class="st" data-t="Fingerprint or PIN"></div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="lock_outline"></i></div><div class="tx"><div class="tt" data-t="Lock after"></div><div class="st" data-t="Immediately"></div></div></div>
+			<div class="li"><div class="ic"><i class="i" data-i="key_outline"></i></div><div class="tx"><div class="tt" data-t="Recovery key"></div></div><i class="i faint" data-i="chevron_right"></i></div>
+		</div>
+		<div class="sect"><h3 data-t="Data"></h3></div>
+		<div class="list">
+			<div class="li plain"><div class="ic"><i class="i" data-i="export"></i></div><div class="tx"><div class="tt" data-t="Export"></div></div></div>
+			<div class="li plain"><div class="ic" style="color:var(--red)"><i class="i" data-i="delete_outline"></i></div><div class="tx"><div class="tt" style="color:var(--red)" data-t="Delete everything"></div></div></div>
+		</div>
+	</div>
+</div></div></div>
+
+</div>
+
+<script>
+const DE = {
+	"Settings": "Einstellungen", "Auto-update": "Automatisch aktualisieren", "Only on Wi‑Fi": "Nur im WLAN",
+	"Notify after updates": "Nach Updates benachrichtigen", "Language": "Sprache", "All apps": "Alle Apps",
+	"Widgets": "Widgets", "Background": "Hintergrund", "Listen": "Hören", "Library": "Mediathek",
+	"Recognize": "Erkennen", "Recently played": "Zuletzt gespielt", "Privacy": "Privatsphäre",
+	"App lock": "App-Sperre", "Fingerprint or PIN": "Fingerabdruck oder PIN", "Lock after": "Sperren nach",
+	"Immediately": "Sofort", "Recovery key": "Wiederherstellungsschlüssel", "Data": "Daten",
+	"Export": "Exportieren", "Delete everything": "Alles löschen",
+};
+const state = { core: "en", music: "", mind: "" };
+const langOf = app => app === "core" ? state.core : (state[app] || state.core);
+function render() {
+	for (const seg of document.querySelectorAll("[data-pick]"))
+		for (const b of seg.children) b.classList.toggle("on", b.dataset.v === state[seg.dataset.pick]);
+	for (const phone of document.querySelectorAll(".phone")) {
+		const app = phone.querySelector("[data-pick]").dataset.pick, de = langOf(app) === "de";
+		for (const el of phone.querySelectorAll("[data-t]")) el.textContent = de ? (DE[el.dataset.t] || el.dataset.t) : el.dataset.t;
+	}
+}
+for (const seg of document.querySelectorAll("[data-pick]"))
+	seg.addEventListener("click", e => { if (e.target.dataset.v !== undefined) { state[seg.dataset.pick] = e.target.dataset.v; render(); } });
+function sheet(open) { for (const id of ["scrim", "sheet"]) document.getElementById(id).style.display = open ? "" : "none"; }
+sheet(false);
+render();
+</script>
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

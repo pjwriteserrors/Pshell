@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import dev.pshell.lib.core.Addresses
@@ -51,10 +52,8 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	/** the raw `GET /api/smarthome` (the events change parts of it) */
 	private var raw: JsonObject = read("home") as? JsonObject ?: JsonObject(emptyMap())
 	val home = MutableStateFlow(if (raw.isEmpty()) Home.Empty else Home.of(raw).copy(loaded = false))
-	/** the printer as core keeps it (`printer` of `GET /api/smarthome`, event `printer`); null from an older core */
-	val printerServer = MutableStateFlow(PrinterState.of(raw["printer"]))
-	/** the spools and the running plan (`GET /api/smarthome/filament`, event `filament`); null from an older core */
-	val filament = MutableStateFlow(FilamentState.of(read("filament")))
+	/** the printer in short for Home's row (`printer` of `GET /api/smarthome`, event `printer`); the Printer app has the rest */
+	val printer = MutableStateFlow(PrinterBrief.of(raw["printer"]))
 	val scenes = MutableStateFlow(Scenes.of(read("scenes")))
 	val message = MutableStateFlow<String?>(null)
 	val live = MutableStateFlow(false)
@@ -64,9 +63,6 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	private val rawStates = HashMap<String, JsonObject>()
 	val strips = MutableStateFlow<Map<String, StripState>>(emptyMap())
 	val details = MutableStateFlow<Map<String, StripDetail>>(emptyMap())
-
-	/** for the printer's camera: a stream that runs as long as it is watched */
-	val cameraHttp by lazy { core.api.http.newBuilder().readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).callTimeout(0, java.util.concurrent.TimeUnit.SECONDS).build() }
 
 	/** every event of core as it came (the washer and vacuum pages follow theirs) */
 	val events = MutableSharedFlow<JsonObject>(extraBufferCapacity = 64)
@@ -101,10 +97,10 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	suspend fun <T> act(block: suspend () -> T): T? = try {
 		block()
 	} catch (error: ApiError) {
-		say(if (error.status == 0) "Server not reachable" else error.message ?: "Failed")
+		say(if (error.status == 0) tr("Server not reachable") else error.message ?: tr("Failed"))
 		null
 	} catch (error: LinkError) {
-		say(error.message?.ifEmpty { null } ?: "PC not reachable")
+		say(error.message?.ifEmpty { null } ?: tr("PC not reachable"))
 		null
 	}
 
@@ -120,7 +116,6 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			val answer = call("GET", "/api/smarthome") as? JsonObject ?: return
 			setRaw(answer)
 			call("GET", "/api/smarthome/scenes").let { setScenes(it) }
-			refreshFilament()
 		} catch (_: ApiError) {
 		} finally {
 			loading.value = false
@@ -132,7 +127,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	private fun setRaw(next: JsonObject) {
 		raw = next
 		home.value = Home.of(raw)
-		printerServer.value = PrinterState.of(raw["printer"])
+		printer.value = PrinterBrief.of(raw["printer"])
 		write("home", raw)
 		// the strips' states as core knows them, unless the strip spoke itself a moment ago
 		for (node in home.value.strips) {
@@ -147,11 +142,6 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			}
 		}
 		publishStrips()
-	}
-
-	fun setFilament(json: JsonObject) {
-		filament.value = FilamentState.of(json) ?: return
-		write("filament", json)
 	}
 
 	private fun setScenes(json: JsonElement) {
@@ -233,11 +223,10 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			"printer" -> {
 				val state = JsonObject(event - "type" - "at")
 				raw = JsonObject(raw + ("printer" to state))
-				printerServer.value = PrinterState.of(state)
+				printer.value = PrinterBrief.of(state)
 				write("home", raw)
 			}
-			"filament" -> setFilament(JsonObject(event - "type" - "at"))
-			"smarthome_notice" -> notices.tryEmit(Notice.of(event["notice"]))
+			"smarthome_notice" -> Notice.of(event["notice"]).takeIf { it.kind !in Notice.PRINTER }?.let { notices.tryEmit(it) }
 		}
 	}
 
@@ -432,14 +421,12 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		for (device in devices) pcCall(pc, "lighting", "mode", jsonOf("id" to device.id, "mode" to mode))
 	}
 
-	fun printerPc() = core.pcs.value.firstOrNull { it.linked && it.on("printer") }
-
 	// ── notices ────────────────────────────────────────────────────────────
 	suspend fun fetchNotices(): List<Notice> {
 		val since = prefs.getLong("notices-since", 0L).takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000 - 3600)
 		val list = runCatching { call("GET", "/api/smarthome/notices?since=$since")["notices"].list.map(Notice::of) }.getOrDefault(emptyList())
 		list.maxOfOrNull { it.at }?.let { prefs.edit().putLong("notices-since", it.toLong() + 1).apply() }
-		return list
+		return list.filter { it.kind !in Notice.PRINTER }
 	}
 
 	// ── the libraries a scene picks from ───────────────────────────────────

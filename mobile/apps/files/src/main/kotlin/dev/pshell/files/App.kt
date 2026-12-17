@@ -1,6 +1,7 @@
 package dev.pshell.files
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -43,12 +44,15 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		Icons.load(this)
 		val prefs = getSharedPreferences("files-look", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core, scope)
+		repo.nas = dev.pshell.files.nas.Nas(this, core)
+		repo.offline = dev.pshell.files.nas.NasOffline(java.io.File(filesDir, "nas-offline"), repo.nas)
 		thumbs = Thumbs(this, repo)
 		Notes.channels(this)
 		scope.launch {
@@ -56,10 +60,12 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				widgets()
 			}
 		}
+		scope.launch { Lang.changes.drop(1).collect { Notes.channels(this@App); widgets() } }
 		// the widgets follow the shelves, the downloads and the transfers
 		scope.launch {
 			merge(

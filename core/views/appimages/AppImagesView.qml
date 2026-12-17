@@ -360,8 +360,8 @@ FocusScope {
 
 					StyledText {
 						Layout.fillWidth: true
-						text: "~/.local/bin is not on your PATH, so the commands are not found in a terminal. Add it in your shell's profile."
-						wrapMode: Text.Wrap
+						text: "~/.local/bin is not in PATH"
+						elide: Text.ElideRight
 						font.pixelSize: Theme.size.small
 					}
 				}
@@ -578,17 +578,6 @@ FocusScope {
 							text: search.text !== "" ? "Nothing found" : "No AppImages yet"
 							font.pixelSize: Theme.size.title
 							font.weight: Font.DemiBold
-						}
-
-						StyledText {
-							Layout.alignment: Qt.AlignHCenter
-							Layout.maximumWidth: 360
-							horizontalAlignment: Text.AlignHCenter
-							wrapMode: Text.Wrap
-							visible: search.text === ""
-							text: "Drop one here, open one in Files, or paste a download link above – it becomes an app in the launcher and a command in the terminal."
-							tone: Theme.textMuted
-							font.pixelSize: Theme.size.small
 						}
 					}
 				}

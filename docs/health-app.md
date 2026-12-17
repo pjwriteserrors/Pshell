@@ -229,6 +229,7 @@ Two sync collections (pcore /api/sync, records merged field by field):
   - `fb:<yyyy-mm-dd>`: how I feel – `tags`, `muscles` (only with sore),
     `decision` {change, what, why, effect}, `kept`.
   - `ses:<start ms>`: a session – `day`, `name` (the plan day), `end`,
+    `paused_ms` (the pauses: left out of minutes and kcal, `activeMinutes`),
     `exercises` [{id, target {sets, reps, kg}, sets [{reps, kg, hr,
     at}]}], `hr_avg`, `hr_max`, `kcal`, `source` (plan).
   - `levels`: per muscle group {level, points, last, best (the highest
@@ -259,6 +260,9 @@ Two sync collections (pcore /api/sync, records merged field by field):
   - `aq:<id>`: a request to Claude Code – `photo` (JPEG ≤ 40 kB base64,
     optional with `text`), `text` (optional with a photo), `from`
     (photo|text), `at` (ms), `dish` (the dish saved from the result),
+    `for_dish` (an estimate of that dish's one serving: Dish › Estimate
+    with Claude, or Kitchen's Estimate; the answer's nutrients go into the
+    dish with `estimated: true` and the request is deleted),
     `state`
     (waiting|working|done|failed), `pc`, `claimed` (s), `result` {name,
     ingredients [{name, grams, nutrients}], nutrients, portions [{name,
@@ -271,6 +275,11 @@ Two sync collections (pcore /api/sync, records merged field by field):
   - `dish:<uuid>`: a dish – `name`, `ingredients` [{ref, name, grams}],
     `servings`, `portions` [{name, factor}], `nutrients` (per serving),
     `from` (photo|built|text), `by`.
+  - Both kinds may carry `i18n`: `{"en": {"<source text>": "<English>"}, "de":
+    {"<source text>": "<German>"}}` with every source text (ing: `name`;
+    dish: `name` + `ingredients[].name`) in both languages. Written only by
+    `scripts/sync/foodlang.py` (Claude haiku on a PC, field-level, never by
+    the apps); brand names map to themselves; the apps fall back to the text.
 
 Nutrient keys (per 100 g or as eaten, missing = unknown): `kcal`,
 `protein`, `carbs`, `sugar`, `fat`, `sat`, `fibre`, `salt`, `water`
@@ -370,6 +379,9 @@ tree ("On track · protein short twice").
   decision, session with the phone as coach and the watch's live heart
   rate, Open Food Facts search and barcode (directly from the phone), the
   food log and totals.
+- The AI worker on the Pi (docs/core.md "AI worker") runs the same foodai.py for every
+  member, right away and whether a PC is on or not; the PCs below still take a request when it
+  is away.
 - PC (`scripts/sync/foodai.py`, run by the sync daemon after each round of
   `training`, in a thread; only where `ai_run.py models` finds Claude Code):
   takes `aq:` records that wait or whose claim is older than 10 min, claims
@@ -419,6 +431,85 @@ Differences from the mockup:
   there counts for today's session.
 - A dish or ingredient row asks how much (portion, servings, grams); "Eat"
   logs one serving or piece directly when there is nothing to choose.
+
+### Scanned products without values (2026-12-16)
+
+Open Food Facts knows some products without any nutrition facts
+(`nutrition-facts-to-be-completed`). A scan of one
+(docs/mockups/health-scan-no-facts.html) opens "No nutrition facts" instead
+of the eat sheet: **Photo of the label** (up to 1200 px / 60 kB,
+`Training.labelPhoto`) or **Estimate** (name, brand, barcode). Both are an
+`aq:` of `training` with `kind: facts`, `for_ing`, `from: label|estimate`;
+foodai.py answers with its facts prompt (per 100 g or ml; read off the
+table, or estimated) and the app that sees the answer first (Health
+`settleRequests`, Kitchen `applyEstimates`) writes `per100` and `facts:
+label|est` into the household's `ing:` and drops the request. The eat sheet
+then shows where the values came from (OPEN FOOD FACTS, FROM THE LABEL,
+ESTIMATED). A product saved without values asks Open Food Facts again at
+the next scan. In a dish being built the same block opens as its own sheet
+(`Sheet.Facts`). Kitchen: the pantry entry of such a product and the
+ingredient picker show it too (`FactsPanel`, `Sheet.Facts`).
+
+The label goes to Claude in two forms: the photo (the camera's whole
+picture now, `TakePicture` into the cache, not the preview; grey, up to
+1600 px / 60 kB) and the text ML Kit reads off the full picture on the
+phone (`ocr`, ≤ 3000 chars, as data). Claude takes the digits from the
+text and the rows and columns from the photo, always per 100 g/ml (a
+per-serving column only with its stated size). Facts without kcal,
+protein, carbs and fat are refused (foodai.py "Could not read the label",
+and the apps mark such an answer failed), so a label half read never lands
+in the ingredient. **Delete ingredient** (second tap to confirm) is at the
+end of an ingredient's sheet and on the no-facts sheet.
+
+### Stop, hold, weights at home (2026-12-16)
+
+- **Stop a workout** (docs/mockups/health-workout-stop.html): the ✕ asks.
+  *Continue later* parks it on the phone (prefs `workout`, `Parked` in
+  `ui/TrainSession.kt`: items, logged sets, skipped, index, pauses, heart
+  rate) and lets the watch and the PCs go; the Plan tab shows it instead of
+  today's card ("Paused · today 18:42", Resume / End). Resume brings it back
+  with the same `start` id, waiting for Start; the time away counts as a
+  pause. *End and save* (only with a set logged) saves what was done,
+  *Discard* saves nothing. A PC's End still ends and saves.
+  A running workout (after Start) also writes itself there on every change
+  and every 30 s: when an update or Android ends the app, the Plan tab
+  offers it back the same way (the time away counts as a pause).
+- **Holds count down**: a hold item's button is "Hold 30 s"; the ring counts
+  the hold, at 0 the set is logged (buzz) and the rest starts; "Done" ends it
+  early with the seconds it lasted. The watch button and the PC's Done do
+  the same (`Session.primary()`). Rep items say "Done · rest" (just "Done"
+  without a rest). While a rest runs the main button is "Skip rest" (`Session.skip()`),
+  next to "+30 s".
+- **Weights at home** (docs/mockups/health-equipment-plates.html): profile
+  `weights` = `{mode: plates|pairs, handle, bar, plates: {"2.5": 8}, pairs}`
+  (`train/Weights.kt`). Dumbbells from a handle and the plates (4 plates a
+  step for a pair) or fixed pairs; the bar with the same plates (2 a step).
+  Start weights are the nearest load they make (the bar counts, at least
+  `StartWeights.BAR` without one), progression goes to the next load, the
+  workout's kg −/+ walks the loads. Under the target the workout shows what to put on
+  (docs/mockups/health-plate-loading.html, `Weights.side`): "2 × 2.5 kg +
+  1 kg each side" (fewest plates, heaviest first), "Bar only", "Handles
+  only"; it follows the kg of the set. The old "heaviest dumbbell"
+  (`dumbbells:24`) still caps when `weights` has no dumbbells.
+
+### Form guide (2026-12-16)
+
+Every exercise of the library has its movement pattern (`FormPattern`, 129
+of them, each with its own looping figure, cues, mistakes and tempo),
+checked by hand per exercise in `scripts/health/exercise-forms.tsv` and
+bundled as the `form` field of `assets/exercises.json`; the name rules in
+`Form.pattern` are only the fallback for exercises without one. The steps
+are free-exercise-db's whole instructions, one per line
+(`scripts/health/exercises.py`; before they were cut at 280 characters and
+mostly lost the movement itself). The figures not built in
+`ui/FormGuide.kt` are in `ui/FormFigures.kt` (two poses, lines for bench,
+bar or box, some facing the viewer). All of them, with their exercises:
+`docs/mockups/health-form-figures.html`.
+
+The workout opens ready, not running: the clock, heart rate and sets start
+with "Start" (the wait counts as a pause). The weight of a set is typed in
+or stepped (1 kg for dumbbells) for every exercise with a weight, also
+when the plan has none.
 
 ### Collection cards (round 2)
 
@@ -504,10 +595,10 @@ plugin `train-coach`, on with `phone`). Topic `train` (owner daemon):
 
 | call | who | what |
 | --- | --- | --- |
-| `coach` {id, day, started, exercise, name, index, total, set, sets, reps, kg, hold, logged [{reps, kg}], rest_ms, rest_total, hr, next {name, sets, reps, kg, hold}, done_sets, total_sets, playlist} | phone | the state; answer `{shown}` (a shell is there) |
+| `coach` {id, day, started, exercise, name, index, total, set, sets, reps, kg, hold, logged [{reps, kg}], rest_ms, rest_total, hr, next {name, sets, reps, kg, hold}, done_sets, total_sets, playlist, paused, paused_ms} | phone | the state; answer `{shown}` (a shell is there) |
 | `end` {id} | phone | the coach closes, the playlist pauses |
 | `card` {name, rarity, sub, number, frame, foil, kick} | phone | a card big for 9 s ("Show on the PC") |
-| `act` {action: done \| more \| skip \| end} | shell, cli | to the phone of the session |
+| `act` {action: done \| more \| skip \| end \| pause \| resume} | shell, cli | to the phone of the session |
 | `get` | shell, cli | `{session}`: what runs (after a reload) |
 
 - The phone sends to every linked PC with the plugin on that is not
@@ -522,7 +613,7 @@ plugin `train-coach`, on with `phone`). Topic `train` (owner daemon):
   that sent coach>)`, so only that phone gets it. The app listens with
   `core.events(pc, "train")` (like the notifications' `posted`/`closed`)
   and runs it on the session (`Session.act`): done = Set done, more =
-  +30 s, skip = rest over, end = end and save. The rest timer lives in the
+  +30 s, skip = rest over, end = end and save, pause/resume. The rest timer lives in the
   session, not the page, so this also works with the page left.
 - The coach opens on the screen focused when the session starts (Top
   layer, keyboard on demand): exercise n of m and the day, the name, sets
@@ -530,8 +621,15 @@ plugin `train-coach`, on with `phone`). Topic `train` (owner daemon):
   the rest as a big ring with its countdown (else the set number), heart
   rate, next exercise, progress over all sets, the song with play/pause and
   next while the workout playlist plays. Buttons +30 s, Skip (both while
-  resting) and Set done; keys Space/Enter, +, S, Esc (hide). IPC `train
-  done|more|skip|end|open|close|state`.
+  resting), pause and Set done, in a pause only Resume; keys Space/Enter,
+  +, S, P (pause/go on), Esc (hide). IPC `train
+  done|more|skip|pause|end|open|close|state`.
+- **Pause** (phone, PC; mockup `docs/mockups/workout-pause.html`): the
+  session's clock, the heart rate it keeps and the rest stand still
+  (`rest_held` on the PC, the rest runs on after it); Set done, +30 s and
+  Skip wait. Its time is saved as `paused_ms` and left out of the
+  minutes, kcal and the week's minutes. The daemon turns `paused_ms` into
+  `paused_since` on the PC's clock.
 - Playlist: with `playlist` on, the daemon finds the playlist once per
   session in `~/Music/Playlists` (`PSHELL_PLAYLISTS_DIR`): the music
   player's setting "Workout playlist" (`workoutPlaylist` in `music.json`,
@@ -550,7 +648,10 @@ song named "Rest · Romanian deadlift 3/4" whose length is the rest, so the
 watch's own bar counts it down; otherwise "Romanian deadlift 3/4 · 10 ·
 16 kg"; the artist line is the heart rate ("128 bpm") or the day. Sent
 when the picture or the heart rate changes and only while the music screen
-is open. The watch's play/pause and next buttons are **Set done** (`Zepp`
+is open. In a pause the title is "Paused · Romanian deadlift 3/4" and
+any of the buttons goes on (it does not log a set; pausing stays on the
+phone and the PC, so a press meant for the music cannot stop the
+workout). The watch's play/pause and next buttons are **Set done** (`Zepp`
 endpoint 0x001b button events, `Coach.button`; a second press within 3 s
 counts once); previous and the volume stay music. At the end the screen
 shows what plays again. A custom watch app (Zepp OS) would be needed for

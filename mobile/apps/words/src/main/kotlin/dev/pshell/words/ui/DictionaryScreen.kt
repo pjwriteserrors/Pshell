@@ -1,5 +1,14 @@
 package dev.pshell.words.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -24,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.Section
 import dev.pshell.lib.ui.Theme
 import dev.pshell.words.App
@@ -46,18 +54,18 @@ fun DictionaryScreen(app: App, nav: Nav) {
 		}
 	}
 	Body {
-		LargeTitle("Dictionary", Modifier.padding(bottom = 10.dp))
-		SearchField(nav.query, { nav.query = it }, "Look up a word", focus) {
+		PageHeader(tr("Dictionary"), actions = listOf(HeaderAction("cog_outline") { nav.push(Page.Settings) }))
+		ChipRow(Modifier.padding(bottom = 10.dp)) {
+			for ((code, name) in Words.dictionaryLangs) KitChip(tr(name), on = lang == code) { repo.setLang(code) }
+		}
+		SearchField(nav.query, { nav.query = it }, tr("Look up a word"), focus) {
 			if (nav.query.isNotBlank()) {
 				keyboard?.hide()
 				nav.lookUp(nav.query, lang)
 			}
 		}
-		Opt(Modifier.padding(bottom = 6.dp)) {
-			for ((code, name) in Words.dictionaryLangs) Pill(name, on = lang == code) { repo.setLang(code) }
-		}
 		if (recent.isNotEmpty()) {
-			Section("Recent")
+			Section(tr("Recent"))
 			val now = System.currentTimeMillis()
 			// recent words as cards with their first meaning; long press forgets one
 			Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

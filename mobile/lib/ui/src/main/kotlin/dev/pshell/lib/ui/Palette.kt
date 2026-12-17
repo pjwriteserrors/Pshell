@@ -44,6 +44,8 @@ data class Palette(
 	val dark: Boolean = true,
 	/** how opaque the home screen widgets' backgrounds are, 0…1 (netcore's setting, the same for every app) */
 	val widgetAlpha: Float = 1f,
+	/** netcore's language for every app ("en", "de"), an app may override it (Lang) */
+	val lang: String = "en",
 ) {
 	val primarySoft: Color get() = primary.copy(alpha = 0.15f)
 
@@ -55,7 +57,7 @@ data class Palette(
 		lerp(surface3, other.surface3, t), lerp(line, other.line, t), lerp(muted, other.muted, t), lerp(faint, other.faint, t),
 		lerp(primary, other.primary, t), lerp(onPrimary, other.onPrimary, t), lerp(blue, other.blue, t), lerp(green, other.green, t),
 		lerp(amber, other.amber, t), lerp(pink, other.pink, t), lerp(cyan, other.cyan, t), lerp(red, other.red, t),
-		if (t < 0.5f) dark else other.dark, other.widgetAlpha,
+		if (t < 0.5f) dark else other.dark, other.widgetAlpha, other.lang,
 	)
 
 	/**
@@ -67,6 +69,7 @@ data class Palette(
 			.map { JsonPrimitive(it.toArgb()) }),
 		"dark" to JsonPrimitive(dark),
 		"widgetAlpha" to JsonPrimitive(widgetAlpha),
+		"lang" to JsonPrimitive(lang),
 	)).toString()
 
 	companion object {
@@ -144,7 +147,8 @@ data class Palette(
 			val c = argb.map { Color(it.toInt()) }
 			return Palette(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13], c[14], c[15],
 				dark = (roles["dark"] as? JsonPrimitive)?.content != "false",
-				widgetAlpha = (roles["widgetAlpha"] as? JsonPrimitive)?.content?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f)
+				widgetAlpha = (roles["widgetAlpha"] as? JsonPrimitive)?.content?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f,
+				lang = (roles["lang"] as? JsonPrimitive)?.content?.takeIf { it in Lang.CODES } ?: "en")
 		}
 
 		/** [colors] are wallust's color0…color15; 1…6 are red, green, yellow, blue, magenta, cyan. */

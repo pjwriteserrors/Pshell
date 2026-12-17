@@ -1,5 +1,9 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.EmptyState
+
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,9 +93,9 @@ fun PartyScreen(app: App, nav: Nav, key: String) {
 
 	val lobby = live.lobby?.takeIf { it.gameId == game?.id }
 	Body({ repo.refresh() }) {
-		PageHead("Party · ${game?.name.orEmpty()}", nav::pop)
+		BackHeader(tr("Party · %s", game?.name.orEmpty()), nav::pop)
 		if (pc?.linked != true) {
-			Quiet("${game?.pc ?: "The PC"} is not connected")
+			EmptyState("lan_disconnect", game?.pc?.let { tr("%s is not connected", it) } ?: tr("The PC is not connected"))
 			return@Body
 		}
 		Split(lobby) { act("party-layout") }
@@ -106,10 +110,10 @@ fun PartyScreen(app: App, nav: Nav, key: String) {
 				if (row.size == 1) Spacer(Modifier.weight(1f))
 			}
 		}
-		if (lobby != null && lobby.missing.isNotEmpty()) Text("Missing: ${lobby.missing.joinToString()}", Modifier.padding(bottom = 10.dp), color = Theme.colors.amber, style = Theme.text(12.5f))
+		if (lobby != null && lobby.missing.isNotEmpty()) Text(tr("Missing: %s", lobby.missing.joinToString()), Modifier.padding(bottom = 10.dp), color = Theme.colors.amber, style = Theme.text(12.5f))
 		if (lobby != null && lobby.error.isNotEmpty()) Text(lobby.error, Modifier.padding(bottom = 10.dp), color = Theme.colors.red, style = Theme.text(12.5f))
 		Btn(
-			if (lobby?.starting == true) "Starting" else "Start on ${pc.name}", { act("party-start", timeout = 150) }, Modifier.fillMaxWidth(),
+			if (lobby?.starting == true) tr("Starting") else tr("Start on %s", pc.name), { act("party-start", timeout = 150) }, Modifier.fillMaxWidth(),
 			icon = "rocket_launch_outline", height = 54.dp, size = 15f, enabled = lobby?.ready == true,
 		)
 	}
@@ -149,19 +153,19 @@ private fun PadCard(pad: Lobby.Pad?, lobby: Lobby?, modifier: Modifier, onClick:
 		when {
 			pad == null -> {
 				Glyph("gamepad_variant_outline", 34f, Theme.colors.faint)
-				Text("Press a button", Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(12f), textAlign = TextAlign.Center)
+				Text(tr("Press a button"), Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(12f), textAlign = TextAlign.Center)
 			}
 			pad.player > 0 -> {
 				Glyph("gamepad_variant", 34f, playerColor(pad.player))
 				Text(pad.name, Modifier.padding(top = 6.dp), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				val profile = lobby?.players?.getOrNull(pad.player - 1)?.profile.orEmpty()
-				Text(if (profile.isNotEmpty() && !profile.startsWith("Player ")) "Player ${pad.player} · $profile" else "Player ${pad.player}",
+				Text(if (profile.isNotEmpty() && !profile.startsWith("Player ")) tr("Player %1\$d · %2\$s", pad.player, profile) else tr("Player %d", pad.player),
 					color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
 			}
 			else -> {
 				Glyph("gamepad_variant_outline", 34f, Theme.colors.muted)
 				Text(pad.name, Modifier.padding(top = 6.dp), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Text("A to join", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
+				Text(tr("A to join"), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
 			}
 		}
 	}

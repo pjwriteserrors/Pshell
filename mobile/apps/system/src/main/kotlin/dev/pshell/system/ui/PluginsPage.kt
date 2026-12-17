@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,19 +55,19 @@ fun PluginsPage(app: App, nav: Nav) {
 			try {
 				Plugins.of(repo.call(target.id, "plugins", "set", obj("id" to id, "on" to on)))?.let { lists = lists + (target.id to it) }
 			} catch (failure: LinkError) {
-				repo.say(if (failure.code == "not-here") "Not from the phone" else repo.describe(failure))
+				repo.say(if (failure.code == "not-here") tr("Not from the phone") else repo.describe(failure))
 			}
 		}
 	}
 	Screen {
-		PageHead("Plugins", nav::pop) { IconBtn(if (searching) "close" else "magnify") { searching = !searching; query = "" } }
+		dev.pshell.lib.ui.BackHeader(tr("Plugins"), nav::pop, action = dev.pshell.lib.ui.HeaderAction(if (searching) "close" else "magnify") { searching = !searching; query = "" })
 		PcChips(pcs, if (selected == Repo.SERVER) "" else selected, onSelect = repo::select)
-		if (searching) Field(query, { query = it }, "Plugin", Modifier.padding(bottom = 12.dp), icon = "magnify")
+		if (searching) Field(query, { query = it }, tr("Plugin"), Modifier.padding(bottom = 12.dp), icon = "magnify")
 		val mine = pc?.let { lists[it.id] }
 		when {
-			pc == null -> Empty("puzzle", "No PC")
+			pc == null -> Empty("puzzle", tr("No PC"))
 			!pc.linked -> Empty(pcIcon(pc), "${pc.name} · ${Repo.offline(pc)}")
-			mine == null -> Empty("puzzle", errors[pc.id] ?: "Asking ${pc.name}")
+			mine == null -> Empty("puzzle", errors[pc.id] ?: tr("Asking %s", pc.name))
 			else -> {
 				// another PC's state where it differs: id → (its name, on there)
 				val others = pcs.filter { it.id != pc.id }.mapNotNull { other -> lists[other.id]?.let { other.name to Plugins.differences(mine, it) } }
@@ -76,9 +77,9 @@ fun PluginsPage(app: App, nav: Nav) {
 					Label(category)
 					Card(tight = true) {
 						for ((plugin, sub) in rows) {
-							val differs = others.mapNotNull { (name, diff) -> diff[plugin.id]?.let { "${if (it) "on" else "off"} on $name" } }
+							val differs = others.mapNotNull { (name, diff) -> diff[plugin.id]?.let { (if (it) tr("on on %s", name) else tr("off on %s", name)) } }
 							val line = when {
-								plugin.missing.isNotEmpty() && plugin.wanted -> "Needs ${plugin.missing.joinToString(", ")}"
+								plugin.missing.isNotEmpty() && plugin.wanted -> tr("Needs %s", plugin.missing.joinToString(", "))
 								else -> differs.joinToString(" · ")
 							}
 							SwitchRow(

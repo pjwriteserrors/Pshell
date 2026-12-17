@@ -1,5 +1,6 @@
 package dev.pshell.chat
 
+import dev.pshell.lib.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -15,10 +16,10 @@ import dev.pshell.chat.ui.Attach
 import dev.pshell.chat.ui.Nav
 import dev.pshell.chat.ui.Root
 import dev.pshell.chat.ui.Shell
-import dev.pshell.chat.ui.TabId
+import dev.pshell.chat.ui.Page
 import dev.pshell.lib.link.CoreConnection
 
-/** AI Chat (docs/mockups/chat-app.html): Chats and Models. */
+/** Assistant (docs/mockups/redesign/structure-files-talk.html): chats, model picker, settings. */
 class MainActivity : ComponentActivity(), Shell {
 	private val app get() = application as App
 	private val nav = Nav()
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity(), Shell {
 			val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
 			val stream = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
 			else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
-			stream?.let { uri -> runCatching { nav.shared = listOf(Attach.read(this, uri)) }.onFailure { app.repo.say(it.message ?: "Could not be read") } }
+			stream?.let { uri -> runCatching { nav.shared = listOf(Attach.read(this, uri)) }.onFailure { app.repo.say(it.message ?: tr("Could not be read")) } }
 			nav.sharedText = text
 			nav.open(app.repo.newChat(), focus = true)
 			return
@@ -61,7 +62,9 @@ class MainActivity : ComponentActivity(), Shell {
 			intent.getStringExtra(EXTRA_FOCUS) == "voice" -> runCatching {
 				dictation.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
 			}.onFailure { nav.open(app.repo.newChat(), focus = true) }
-			intent.getStringExtra(EXTRA_FOCUS) == "models" -> nav.go(TabId.Models)
+			intent.getStringExtra(EXTRA_FOCUS) == "models" -> nav.go(Page.Models)
+			intent.getStringExtra(EXTRA_PAGE) == "settings" -> nav.go(Page.Settings)
+			intent.getStringExtra(EXTRA_PAGE) == "models" -> nav.go(Page.Models)
 		}
 	}
 
@@ -76,5 +79,8 @@ class MainActivity : ComponentActivity(), Shell {
 	companion object {
 		const val EXTRA_CHAT = "chat"
 		const val EXTRA_FOCUS = "focus"
+
+		/** "settings" or "models": open at that page (Messages' settings link here) */
+		const val EXTRA_PAGE = "page"
 	}
 }

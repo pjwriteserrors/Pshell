@@ -1,5 +1,6 @@
 package dev.pshell.words
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -74,7 +75,7 @@ class PopupActivity : ComponentActivity() {
 							.shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface)
 							.clickable(remember { MutableInteractionSource() }, null) {}.padding(horizontal = 16.dp, vertical = 14.dp),
 					) {
-						if (word) dev.pshell.lib.ui.Segmented(listOf("Meaning", "Translation"), if (meaning) 0 else 1, { meaning = it == 0 }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+						if (word) dev.pshell.lib.ui.Segmented(listOf(tr("Meaning"), tr("Translation")), if (meaning) 0 else 1, { meaning = it == 0 }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
 						if (meaning) LookUpCard(text) else TranslateCard(text)
 					}
 				}
@@ -101,7 +102,7 @@ class PopupActivity : ComponentActivity() {
 			TranslateCard(word)
 			return
 		}
-		Head("book_open_variant", if (entry != null) "Dictionary · ${Languages.name(entry.lang)}" else "Dictionary",
+		Head("book_open_variant", if (entry != null) tr("Dictionary · %s", Languages.name(entry.lang)) else tr("Dictionary"),
 			onSay = entry?.let { { app.speech.say(it.word, it.lang, it.audio) } },
 			onOpen = { openApp { putExtra(MainActivity.EXTRA_WORD, entry?.word ?: word).putExtra(MainActivity.EXTRA_LANG, entry?.lang ?: "auto") } })
 		Big(entry?.word ?: word)
@@ -128,7 +129,7 @@ class PopupActivity : ComponentActivity() {
 			value?.getOrNull()?.let(app.repo::remember)
 		}
 		val translation = done?.getOrNull()
-		Head("translate", if (translation != null) "Translate · ${direction(translation.source, translation.target)}" else "Translate",
+		Head("translate", if (translation != null) tr("Translate · %s", direction(translation.source, translation.target)) else tr("Translate"),
 			onSay = translation?.let { { app.speech.say(it.text, it.target) } },
 			onOpen = { openApp { putExtra(MainActivity.EXTRA_TEXT, text) } })
 		when {
@@ -138,7 +139,7 @@ class PopupActivity : ComponentActivity() {
 			}
 			translation == null -> {
 				Big(text, lines = 3)
-				Line("Translation failed")
+				Line(tr("Translation failed"))
 			}
 			else -> {
 				Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth()) {

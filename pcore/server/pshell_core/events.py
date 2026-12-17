@@ -12,7 +12,8 @@ or None. A device without
 its member and gets an empty hello.
 `?quiet=1` is a presence socket (the phone's base app, open for good): no
 events, an empty hello, no heartbeat from core; the client pings and core
-drops it after QUIET_TIMEOUT of silence. A device counts online while any of
+drops it after QUIET_TIMEOUT of silence. `&kinds=presence,…` lets the
+events of those kinds `to` its member through all the same. A device counts online while any of
 its sockets is open.
 """
 import asyncio
@@ -29,7 +30,7 @@ QUIET_TIMEOUT = 180    # a quiet socket that sent nothing for this long is gone
 
 class Hub:
     def __init__(self):
-        self.clients = {}          # queue → (the member behind it or "", may read everything, admin)
+        self.clients = {}          # queue → (the member behind it or "", may read everything, admin, kinds or None)
         self.hello = lambda: {}
         self.views = {}            # kind → fn(data, member, admin) → data or None
         self.admin_of = lambda who: who.admin
@@ -47,7 +48,9 @@ class Hub:
         reached = set()
         view = self.views.get(kind)
         cut = {}
-        for queue, (member, full, admin) in list(self.clients.items()):
+        for queue, (member, full, admin, kinds) in list(self.clients.items()):
+            if kinds is not None and (kind not in kinds or to is None):
+                continue
             if to is None and not full:
                 continue
             if to is not None and member not in to:
@@ -83,8 +86,11 @@ class Hub:
               else web.WebSocketResponse(heartbeat=25))
         await ws.prepare(request)
         queue = asyncio.Queue()
+        kinds = {k for k in request.query.get("kinds", "").split(",") if k} if quiet else set()
         if not quiet:
-            self.clients[queue] = (owner, full, bool(self.admin_of(who)))
+            self.clients[queue] = (owner, full, bool(self.admin_of(who)), None)
+        elif kinds and owner:
+            self.clients[queue] = (owner, False, False, kinds)
         hello = self.hello(request) if full and not quiet else {}
         await ws.send_str(json.dumps({"type": "hello", "at": time.time(), **hello}, default=str))
 

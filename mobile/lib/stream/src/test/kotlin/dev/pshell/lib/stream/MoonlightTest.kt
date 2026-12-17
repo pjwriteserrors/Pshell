@@ -52,5 +52,16 @@ class PowerTest {
 		assertTrue(pcs.single().stream)
 		assertEquals("192.168.178.30", pcs.single().ip)
 		assertEquals(emptyList<PowerPc>(), PowerPc.list(parseJson("{}")))
+		assertEquals(emptyList<String>(), pcs.single().games)
+		assertNull(pcs.single().gameError)
+	}
+
+	@Test
+	fun `power says what runs on a PC and why a start failed`() {
+		val pc = PowerPc.list(parseJson("""{"devices":[{"id":"d1","name":"iseeu","games":["steam:1245620"],
+			"game_error":{"id":"custom:ab","error":"gone","at":1800000000.5}}]}""")).single()
+		assertEquals(listOf("steam:1245620"), pc.games)
+		assertEquals(PowerPc.GameError("custom:ab", "gone", 1800000000.5), pc.gameError)
+		assertNull(PowerPc.list(parseJson("""{"devices":[{"id":"d1","game_error":null}]}""")).single().gameError)
 	}
 }

@@ -49,32 +49,42 @@ import dev.pshell.lib.ui.PshellTheme
 import dev.pshell.lib.ui.AppAccent
 import dev.pshell.lib.ui.Dock
 import dev.pshell.lib.ui.DockItem
+import dev.pshell.lib.ui.KitSheet
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.tr
 import dev.pshell.messages.App
 
 interface Shell {
 	fun openCore()
+
+	/** the Assistant app (its settings: the model) */
+	fun openAssistant()
 	fun openFile(file: java.io.File, type: String)
 	fun copy(text: String)
 	fun pickDay(done: (java.time.LocalDate) -> Unit)
 }
 
 enum class TabId(val label: String, val icon: String) {
-	Chats("Chats", "email_outline"),
-	Customers("Customers", "account_group_outline"),
-	Letters("Letters", "newspaper_variant_outline"),
-	Identities("Identities", "incognito"),
+	Inbox("Inbox", "email_outline"),
+	Contacts("Contacts", "account_group_outline"),
 }
+
+/** the Inbox's filter chips */
+enum class Filter(val label: String) { All("All"), Unread("Unread"), Customers("Customers"), Letters("Letters"), Snoozed("Snoozed") }
 
 sealed interface Page {
 	data class Chat(val id: String) : Page
 	data class Assist(val chat: String, val summary: Boolean) : Page
-	data object Mailboxes : Page
+	data object Settings : Page
 	data class Compose(val to: String = "", val subject: String = "") : Page
 }
 
 class Nav {
-	var tab by mutableStateOf(TabId.Chats)
+	var tab by mutableStateOf(TabId.Inbox)
+	var filter by mutableStateOf(Filter.All)
+
+	/** Contacts: false customers, true identities */
+	var identities by mutableStateOf(false)
 	val pages = mutableStateListOf<Page>()
 
 	/** the chat the snooze sheet is open for ("" none) */
@@ -109,9 +119,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -135,8 +145,8 @@ private fun Topics(app: App, nav: Nav) {
 	LaunchedEffect(pc) { if (pc == null) app.repo.take(null) }
 	if (pc != null) key(pc) {
 		LaunchedEffect(pc) { app.core.topic(pc, "messages").collect { app.repo.take(it) } }
-		if (nav.tab == TabId.Letters && nav.pages.isEmpty()) LaunchedEffect(pc) { app.core.topic(pc, "newsletters").collect { app.repo.takeLetters(it) } }
-		if (nav.tab == TabId.Identities && nav.pages.isEmpty()) LaunchedEffect(pc) { app.core.topic(pc, "identities").collect { app.repo.takeCodes(it) } }
+		if (nav.tab == TabId.Inbox && nav.filter == Filter.Letters && nav.pages.isEmpty()) LaunchedEffect(pc) { app.core.topic(pc, "newsletters").collect { app.repo.takeLetters(it) } }
+		if (nav.tab == TabId.Contacts && nav.identities && nav.pages.isEmpty()) LaunchedEffect(pc) { app.core.topic(pc, "identities").collect { app.repo.takeCodes(it) } }
 	}
 }
 
@@ -153,8 +163,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	Topics(app, nav)
 	BackHandler(nav.snoozing.isNotEmpty()) { nav.snoozing = "" }
 	BackHandler(nav.snoozing.isEmpty() && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.snoozing.isEmpty() && nav.pages.isEmpty() && (nav.tab != TabId.Chats || nav.folder.isNotEmpty())) {
-		if (nav.folder.isNotEmpty()) nav.folder = "" else nav.go(TabId.Chats)
+	BackHandler(nav.snoozing.isEmpty() && nav.pages.isEmpty() && (nav.tab != TabId.Inbox || nav.folder.isNotEmpty() || nav.filter != Filter.All)) {
+		when {
+			nav.tab != TabId.Inbox -> nav.go(TabId.Inbox)
+			nav.folder.isNotEmpty() -> nav.folder = ""
+			else -> nav.filter = Filter.All
+		}
 	}
 	val page = nav.pages.lastOrNull()
 	Box(Modifier.fillMaxSize()) {
@@ -163,50 +177,36 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				when (page) {
 					is Page.Chat -> ChatScreen(app, shell, nav, page.id)
 					is Page.Assist -> AssistScreen(app, nav, page.chat, page.summary)
-					Page.Mailboxes -> MailboxesScreen(app, nav)
+					Page.Settings -> SettingsScreen(app, shell, nav)
 					is Page.Compose -> ComposeScreen(app, nav, page)
 					null -> when (nav.tab) {
-						TabId.Chats -> ChatsScreen(app, nav)
-						TabId.Customers -> CustomersScreen(app, nav)
-						TabId.Letters -> LettersScreen(app)
-						TabId.Identities -> IdentitiesScreen(app, shell)
+						TabId.Inbox -> ChatsScreen(app, nav)
+						TabId.Contacts -> ContactsScreen(app, shell, nav)
 					}
 				}
 				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }) else Box(Modifier.navigationBarsPadding())
+			Dock(TabId.entries.map { DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, visible = page == null)
+			if (page != null) Box(Modifier.navigationBarsPadding())
 		}
 		SnoozeSheet(app, shell, nav)
 	}
 }
 
-/** `.dim` + `.sheet2`: mockup screen 4 */
+/** mockup screen 4: snooze a chat until … */
 @Composable
 private fun SnoozeSheet(app: App, shell: Shell, nav: Nav) {
-	val open = nav.snoozing.isNotEmpty()
-	AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
-		Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null) { nav.snoozing = "" })
+	val chat = nav.snoozing
+	if (chat.isEmpty()) return
+	fun done(until: Long) {
+		app.repo.snooze(chat, until)
+		nav.snoozing = ""
+		if ((nav.pages.lastOrNull() as? Page.Chat)?.id == chat) nav.pop()
 	}
-	AnimatedVisibility(open, Modifier.fillMaxSize(), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-			val chat = nav.snoozing
-			val now = java.time.ZonedDateTime.now()
-			fun done(until: Long) {
-				if (chat.isNotEmpty()) app.repo.snooze(chat, until)
-				nav.snoozing = ""
-				if ((nav.pages.lastOrNull() as? Page.Chat)?.id == chat) nav.pop()
-			}
-			Column(
-				Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
-					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
-			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-				Text("Snooze until", Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
-				for (later in dev.pshell.messages.data.Snooze.choices(now)) SheetLine("alarm_snooze", later.name, later.said) { done(later.until) }
-				SheetLine("calendar_plus", "Pick a day") { shell.pickDay { day -> done(dev.pshell.messages.data.Snooze.onDay(day, java.time.ZonedDateTime.now())) } }
-			}
-		}
+	KitSheet({ nav.snoozing = "" }, tr("Snooze until")) {
+		for (later in dev.pshell.messages.data.Snooze.choices(java.time.ZonedDateTime.now())) SheetLine("alarm_snooze", tr(later.name), later.said) { done(later.until) }
+		SheetLine("calendar_plus", tr("Pick a day")) { shell.pickDay { day -> done(dev.pshell.messages.data.Snooze.onDay(day, java.time.ZonedDateTime.now())) } }
 	}
 }

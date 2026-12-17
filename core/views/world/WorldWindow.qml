@@ -163,6 +163,17 @@ FloatingWindow {
 	}
 
 	StyledText {
+		anchors.horizontalCenter: parent.horizontalCenter
+		anchors.top: parent.verticalCenter
+		anchors.topMargin: 36
+		visible: !root.world && World.error === ""
+		text: "Loading world…"
+		tone: "white"
+		surface: "transparent"
+		font.pixelSize: Theme.size.body
+	}
+
+	StyledText {
 		anchors.centerIn: parent
 		visible: !root.world && World.error !== ""
 		text: World.error

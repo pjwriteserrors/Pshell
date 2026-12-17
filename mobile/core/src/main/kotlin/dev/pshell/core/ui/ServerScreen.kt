@@ -28,74 +28,53 @@ import dev.pshell.lib.core.Sample
 import dev.pshell.lib.core.Service
 import dev.pshell.lib.ui.Theme
 
+/** Network's server part: the Pi at a glance and its services. */
 @Composable
-fun ServerScreen(app: App, onSecurity: () -> Unit) {
+fun ServerPart(app: App) {
 	val store = app.store
 	val sample by store.sample.collectAsState()
 	val history by store.history.collectAsState()
 	val services by store.services.collectAsState()
 	val guard by store.guard.collectAsState()
-	val last by store.lastLogin.collectAsState()
 	val base by app.core.base.collectAsState()
-	val h24 = DateFormat.is24HourFormat(LocalContext.current)
 
-	Body(onRefresh = { store.refreshServer() }) {
-		Head("netcore") {
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
+		val now = sample
+		Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Text(tr("Server"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(16f, 700))
 			when {
-				base == null -> Chip("Offline", "lan_disconnect", Theme.colors.faint)
-				guard == "ok" -> Chip("All good", "check", Theme.colors.green)
-				guard == "tight" -> Chip("Tight", "alert_outline", Theme.colors.amber)
-				guard == "critical" -> Chip("Critical", "alert", Theme.colors.red)
+				base == null -> KitPill(tr("Offline"), Tone.Neutral, "lan_disconnect")
+				guard == "ok" -> KitPill(tr("All good"), Tone.Ok, "check")
+				guard == "tight" -> KitPill(tr("Tight"), Tone.Warn, "alert_outline")
+				guard == "critical" -> KitPill(tr("Critical"), Tone.Bad, "alert")
 			}
 		}
-		dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
-			val now = sample
-			// the Pi at a glance: memory as the ring, temperature as the number
-			Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-				val hot = (now?.temp ?: 0.0) >= 70
-				dev.pshell.lib.ui.Ring(
-					listOf((now?.memFill ?: 0f) to Theme.colors.primary, (now?.diskFill ?: 0f) to Theme.colors.blue), size = 96.dp, stroke = 10.dp,
-				) { Text(now?.memFill?.let(Format::percent) ?: "–", color = Theme.colors.fg, style = Theme.text(15f, 700)) }
-				Column(Modifier.weight(1f)) {
-					dev.pshell.lib.ui.BigNumber(now?.temp?.let { "${it.toInt()}" } ?: "–", unit = "°C", size = 44f, color = if (hot) Theme.colors.amber else Theme.colors.fg)
-					Text("Load ${now?.load1?.let(Format::decimal) ?: "–"}", color = Theme.colors.muted, style = Theme.text(13f))
-				}
+		// the Pi at a glance: memory as the ring, temperature as the number
+		Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+			val hot = (now?.temp ?: 0.0) >= 70
+			dev.pshell.lib.ui.Ring(
+				listOf((now?.memFill ?: 0f) to Theme.colors.primary, (now?.diskFill ?: 0f) to Theme.colors.blue), size = 96.dp, stroke = 10.dp,
+			) { Text(now?.memFill?.let(Format::percent) ?: "–", color = Theme.colors.fg, style = Theme.text(15f, 700)) }
+			Column(Modifier.weight(1f)) {
+				dev.pshell.lib.ui.BigNumber(now?.temp?.let { "${it.toInt()}" } ?: "–", unit = "°C", size = 44f, color = if (hot) Theme.colors.amber else Theme.colors.fg)
+				Text(tr("Load %s", now?.load1?.let(Format::decimal) ?: "–"), color = Theme.colors.muted, style = Theme.text(13f))
 			}
-			Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-				Gauge("Memory", now?.memUsedMb?.let { used -> now.memTotal?.let { total -> Format.gb(used, total) } } ?: "–", now?.memFill ?: 0f, Modifier.weight(1f))
-				Gauge("SSD", now?.diskFill?.let(Format::percent) ?: "–", now?.diskFill ?: 0f, Modifier.weight(1f))
-			}
-			Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-				Gauge("Temperature", now?.temp?.let { "${it.toInt()} °C" } ?: "–", ((now?.temp ?: 0.0) / 100).toFloat(), Modifier.weight(1f), Theme.colors.amber)
-				Gauge("Load", now?.load1?.let(Format::decimal) ?: "–", ((now?.load1 ?: 0.0) / 4).toFloat(), Modifier.weight(1f))
-			}
-			Spark(history, Modifier.padding(top = 14.dp).fillMaxWidth().height(64.dp))
 		}
+		Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+			Gauge(tr("Memory"), now?.memUsedMb?.let { used -> now.memTotal?.let { total -> Format.gb(used, total) } } ?: "–", now?.memFill ?: 0f, Modifier.weight(1f))
+			Gauge("SSD", now?.diskFill?.let(Format::percent) ?: "–", now?.diskFill ?: 0f, Modifier.weight(1f))
+		}
+		Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+			Gauge(tr("Temperature"), now?.temp?.let { "${it.toInt()} °C" } ?: "–", ((now?.temp ?: 0.0) / 100).toFloat(), Modifier.weight(1f), Theme.colors.amber)
+			Gauge(tr("Load"), now?.load1?.let(Format::decimal) ?: "–", ((now?.load1 ?: 0.0) / 4).toFloat(), Modifier.weight(1f))
+		}
+		Spark(history, Modifier.padding(top = 14.dp).fillMaxWidth().height(64.dp))
+	}
 
-		if (services.isNotEmpty()) {
-			Label("Services")
-			Card(tight = true) {
-				services.forEachIndexed { index, service -> ServiceRow(service, index) }
-			}
-		}
-
-		val storeApps by app.appStore.apps.collectAsState()
-		val storeSize by app.appStore.size.collectAsState()
-		if (storeApps.isNotEmpty()) {
-			Label("App store")
-			Card(tight = true) {
-				ListRow("package_variant_closed", "${storeApps.size} apps", subtitle = { Sub("%.1f GB".format(storeSize / 1e9) + " · the last 3 builds each") })
-				storeApps.maxByOrNull { it.at }?.let { newest ->
-					ListRow("upload", "Newest", subtitle = { Sub("${newest.name} · build ${newest.version.ifEmpty { newest.code.toString() }} · ${Format.time(newest.at / 1000.0, h24)}") })
-				}
-			}
-		}
-
+	if (services.isNotEmpty()) {
+		Label(tr("Services"))
 		Card(tight = true) {
-			ListRow("history", "Security", subtitle = {
-				val entry = last
-				if (entry != null) Sub(listOf("Last sign-in", entry.who, Format.time(entry.at, h24)).filter { it.isNotEmpty() }.joinToString(" · "))
-			}, onClick = onSecurity) { Chevron() }
+			services.forEachIndexed { index, service -> ServiceRow(service, index) }
 		}
 	}
 }
@@ -169,11 +148,11 @@ private fun ServiceRow(service: Service, index: Int) {
 		service.mem?.let { Sub(Format.mb(it)) }
 	}) {
 		when (service.state) {
-			"up" -> if (full) StatePill("full", colors.amber) else StatePill("running", colors.green)
-			"degraded" -> StatePill("degraded", colors.amber)
-			"down" -> StatePill("down", colors.red)
-			"stopped" -> StatePill("stopped", colors.faint)
-			else -> StatePill("unknown", colors.faint)
+			"up" -> if (full) StatePill(tr("full"), colors.amber) else StatePill(tr("running"), colors.green)
+			"degraded" -> StatePill(tr("degraded"), colors.amber)
+			"down" -> StatePill(tr("down"), colors.red)
+			"stopped" -> StatePill(tr("stopped"), colors.faint)
+			else -> StatePill(tr("unknown"), colors.faint)
 		}
 	}
 }
@@ -185,9 +164,10 @@ fun LogScreen(app: App, onBack: () -> Unit) {
 	val log by store.log.collectAsState()
 	val h24 = DateFormat.is24HourFormat(LocalContext.current)
 	androidx.compose.runtime.LaunchedEffect(Unit) { store.refreshLog() }
-	Body(onRefresh = { store.refreshLog() }) {
-		BackHead("Security", onBack)
-		if (log.isNotEmpty()) Card(tight = true) {
+	Body(onRefresh = { store.refreshLog() }, dock = false) {
+		BackHeader(tr("Security"), onBack)
+		if (log.isEmpty()) EmptyState("shield_check_outline", tr("No sign-ins"))
+		else Card(tight = true) {
 			for (entry in log) {
 				val icon = when (entry.kind) {
 					"login" -> "login"

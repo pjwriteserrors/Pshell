@@ -77,7 +77,7 @@ Item {
 				anchors.right: parent.right
 				anchors.rightMargin: parent.height * 0.36
 				anchors.verticalCenter: parent.verticalCenter
-				visible: fill.width > parent.height * 1.6
+				visible: fill.width > parent.height * 1.6 && (!valueLabel.visible || fill.width - parent.height * 0.36 < valueLabel.x - 6 || fill.width - parent.height * 0.36 > valueLabel.x + valueLabel.width + 6)
 				width: 3
 				height: root.dragging ? parent.height * 0.56 : parent.height * 0.36
 				radius: 1.5
@@ -128,6 +128,8 @@ Item {
 		}
 
 		StyledText {
+			id: valueLabel
+
 			anchors.right: parent.right
 			anchors.rightMargin: track.height * 0.42
 			anchors.verticalCenter: parent.verticalCenter

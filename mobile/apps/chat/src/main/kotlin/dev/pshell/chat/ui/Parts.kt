@@ -1,5 +1,6 @@
 package dev.pshell.chat.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,7 +124,7 @@ fun PcCard(icon: String, title: String, detail: String, off: Boolean = false, aw
 			Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
 			if (end != null) end() else {
 				if (detail.isNotEmpty()) Text(detail, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
-				if (awake != null) KitPill(if (awake) "Awake" else "Asleep", if (awake) Tone.Ok else Tone.Neutral)
+				if (awake != null) KitPill(if (awake) tr("Awake") else tr("Asleep"), if (awake) Tone.Ok else Tone.Neutral)
 			}
 		}
 		Column(Modifier.alpha(if (off) 0.5f else 1f)) { content() }
@@ -172,7 +173,7 @@ fun WakeButton(onClick: () -> Unit) {
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
 	) {
 		Glyph("power", 15f, Theme.colors.onPrimary)
-		Text("Wake", color = Theme.colors.onPrimary, style = Theme.text(12.5f, 700))
+		Text(tr("Wake"), color = Theme.colors.onPrimary, style = Theme.text(12.5f, 700))
 	}
 }
 

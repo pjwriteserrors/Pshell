@@ -1,5 +1,6 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,17 +69,35 @@ interface Shell {
 
 	/** the phone's contacts may be read and written (asks once) */
 	fun contactsAccess(done: (Boolean) -> Unit)
+
+	/** another pshell app (`dev.pshell.<app>`), on its [tab] if it has one */
+	fun openApp(app: String, tab: String = "")
 }
 
-enum class Tab(val label: String, val icon: String) {
-	Today("Today", "calendar_today"),
-	Calendar("Calendar", "calendar_month"),
-	People("People", "account_multiple_outline"),
-	Tracking("Tracking", "package_variant_closed"),
-	Weather("Weather", "weather_partly_cloudy"),
+enum class Tab(val icon: String) {
+	Today("calendar_today"),
+	Calendar("calendar_month"),
+	People("account_multiple_outline"),
+	Tracking("package_variant_closed");
+
+	val label: String get() = when (this) {
+		Today -> tr("Today")
+		Calendar -> tr("Calendar")
+		People -> tr("People")
+		Tracking -> tr("Tracking")
+	}
 }
 
-enum class View(val label: String) { Day("Day"), Week("Week"), Month("Month"), Agenda("Agenda") }
+enum class View {
+	Day, Week, Month, Agenda;
+
+	val label: String get() = when (this) {
+		Day -> tr("Day")
+		Week -> tr("Week")
+		Month -> tr("Month")
+		Agenda -> tr("Agenda")
+	}
+}
 
 /** A screen over the tabs. */
 sealed interface Page {
@@ -87,6 +106,7 @@ sealed interface Page {
 	data class Parcel(val id: String) : Page
 	data class Contact(val uid: String) : Page
 	data class ContactEdit(val uid: String?) : Page
+	data object Settings : Page
 }
 
 /** Where the app is: the tab, the pages over it and what an intent asked for. */
@@ -100,6 +120,9 @@ class Nav {
 	/** the Calendar tab's view and its search */
 	var view by mutableStateOf(View.Month)
 	var searching by mutableStateOf(false)
+
+	/** the weather sheet over Today */
+	var weather by mutableStateOf(false)
 
 	/** opens an entry in the Expenses app (`group/item`) */
 	var openExpense: (String) -> Unit = {}
@@ -129,9 +152,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("netcore", "Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("netcore", "Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("netcore", "Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs("netcore", tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs("netcore", tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs("netcore", tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -171,20 +194,20 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Parcel -> ParcelScreen(app, shell, nav, page.id)
 				is Page.Contact -> ContactScreen(app, shell, nav, page.uid)
 				is Page.ContactEdit -> ContactEditScreen(app, nav, page.uid)
+				Page.Settings -> SettingsScreen(app, shell, nav)
 				null -> when (nav.tab) {
 					Tab.Today -> TodayScreen(app, shell, nav)
 					Tab.Calendar -> CalendarScreen(app, shell, nav)
 					Tab.People -> PeopleScreen(app, nav)
 					Tab.Tracking -> TrackingScreen(app, shell, nav)
-					Tab.Weather -> WeatherScreen(app, shell)
 				}
 			}
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null && (nav.tab == Tab.Calendar || nav.tab == Tab.People || nav.tab == Tab.Tracking)) 80.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) })
-		else Box(Modifier.navigationBarsPadding().imePadding())
+		dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, visible = page == null)
+		if (page != null) Box(Modifier.navigationBarsPadding().imePadding())
 	}
 }
 

@@ -5,6 +5,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.LocalSize
 import dev.pshell.lib.ui.AppAccent
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.widget.Pics
 import dev.pshell.lib.widget.WColors
 import dev.pshell.lib.widget.WGlyph
@@ -193,7 +194,7 @@ class UnreadWidget : GlanceAppWidget() {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						WNumber("$total", 28f, c.fg)
 						Gap(10.dp)
-						WText("unread", c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(tr("unread"), c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
 						WGlyph("email_outline", 22.dp, c.accent)
 					}
 				}
@@ -202,7 +203,7 @@ class UnreadWidget : GlanceAppWidget() {
 						WNumber("$total", 28f, c.fg)
 						Gap(12.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("unread", c.fg, 14f, bold = true)
+							WText(tr("unread"), c.fg, 14f, bold = true)
 							Gap(4.dp)
 							Stack(size.width - 100.dp)
 						}
@@ -213,14 +214,14 @@ class UnreadWidget : GlanceAppWidget() {
 						WNumber("$total", 28f, c.accent)
 						Gap(12.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Unread", c.fg, 14f, bold = true)
-							WText(accounts.joinToString(" · ") { "${it.second} ${it.first}" }.ifEmpty { "All read" }, c.muted, 11.5f)
+							WText(tr("Unread"), c.fg, 14f, bold = true)
+							WText(accounts.joinToString(" · ") { "${it.second} ${it.first}" }.ifEmpty { tr("All read") }, c.muted, 11.5f)
 						}
 						Btn("pencil_outline", 34.dp, c.accent, c.onAccent, compose)
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
-					WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
+					WLabel(tr("Unread"), c.secondary(WLook.Ink), "email_outline")
 					Fill()
 					WNumber("$total", 54f, c.content(WLook.Ink))
 					Gap(8.dp)
@@ -228,7 +229,7 @@ class UnreadWidget : GlanceAppWidget() {
 				}
 				WSize.S32 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
+						WLabel(tr("Unread"), c.secondary(WLook.Ink), "email_outline")
 						Fill()
 						WNumber("$total", 28f, c.content(WLook.Ink))
 					}
@@ -239,7 +240,7 @@ class UnreadWidget : GlanceAppWidget() {
 				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
 					Row(GlanceModifier.fillMaxSize()) {
 						Column(GlanceModifier.width(96.dp).fillMaxHeight()) {
-							WLabel("Unread", c.secondary(WLook.Ink), "email_outline")
+							WLabel(tr("Unread"), c.secondary(WLook.Ink), "email_outline")
 							Fill()
 							WNumber("$total", 54f, c.content(WLook.Ink))
 						}
@@ -312,12 +313,12 @@ class RecentWidget : GlanceAppWidget() {
 				}
 				WSize.S31 -> WSurface(c, WLook.Card, onClick = first?.let { actionStartActivity(Widgets.open(context, it.id)) } ?: open, padding = 10.dp) {
 					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						if (first == null) WText("No mail", c.muted, 13f) else ChatRow(first, 34.dp, false)
+						if (first == null) WText(tr("No mail"), c.muted, 13f) else ChatRow(first, 34.dp, false)
 					}
 				}
 				WSize.S41 -> WSurface(c, WLook.Card, onClick = open, padding = 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Column(GlanceModifier.defaultWeight()) { if (first == null) WText("No mail", c.muted, 13f) else ChatRow(first, 34.dp, true) }
+						Column(GlanceModifier.defaultWeight()) { if (first == null) WText(tr("No mail"), c.muted, 13f) else ChatRow(first, 34.dp, true) }
 						Gap(8.dp)
 						Btn("pencil_outline", 34.dp, c.accent, c.onAccent, compose)
 					}
@@ -327,8 +328,8 @@ class RecentWidget : GlanceAppWidget() {
 					val avatar = when (size) { WSize.S22 -> null; WSize.S32, WSize.S42 -> 28.dp; else -> 34.dp }
 					WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							if (size == WSize.S43 || size == WSize.S44) WText("Recent", c.fg, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
-							else WLabel(if (size == WSize.S42 && unread > 0) "Recent · $unread unread" else "Recent", c.muted, "email_outline")
+							if (size == WSize.S43 || size == WSize.S44) WText(tr("Recent"), c.fg, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
+							else WLabel(if (size == WSize.S42 && unread > 0) tr("Recent · %d unread", unread) else tr("Recent"), c.muted, "email_outline")
 							if (size != WSize.S43 && size != WSize.S44) Fill()
 							when (size) {
 								WSize.S22 -> if (unread > 0) WText("$unread", c.accent, 12f, bold = true)
@@ -337,7 +338,7 @@ class RecentWidget : GlanceAppWidget() {
 							}
 						}
 						Fill()
-						if (chats.isEmpty()) WText("No mail", c.muted, 13f)
+						if (chats.isEmpty()) WText(tr("No mail"), c.muted, 13f)
 						for (chat in chats.take(count)) ChatRow(chat, avatar, size == WSize.S42 || size == WSize.S43 || size == WSize.S44)
 					}
 				}

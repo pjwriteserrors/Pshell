@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,7 +77,7 @@ private fun studio(app: App, pc: String?, action: String, again: Int = 0, timeou
 
 /** A Studio action that takes a while; said when it is done. */
 fun studioDo(app: App, pc: PcState, action: String, args: kotlinx.serialization.json.JsonObject, done: String, timeout: Int = 300, then: () -> Unit = {}) {
-	app.repo.say("Applying on ${pc.name}")
+	app.repo.say(tr("Applying on %s", pc.name))
 	app.repo.act(pc.id, "studio", action, args, done, timeout) { then() }
 }
 
@@ -102,10 +103,10 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 		val file = files.firstOrNull() ?: return@pickFiles
 		app.scope.launch {
 			try {
-				repo.say("Sending ${file.name}")
+				repo.say(tr("Sending %s", file.name))
 				val path = app.core.upload(target.id, file.name, file.input, file.size, file.type)["path"].str
 				repo.call(target.id, "studio", "adopt", obj("path" to path), 240)
-				repo.say("${file.name} on ${target.name}")
+				repo.say(tr("%s on %s", file.name, target.name))
 				again++
 			} catch (failure: Exception) {
 				repo.say(repo.describe(failure))
@@ -113,11 +114,11 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 		}
 	}
 	Screen {
-		Head("Studio") { if (pc != null) IconBtn("image_plus") { upload() } }
+		dev.pshell.lib.ui.PageHeader(tr("Look"), actions = listOfNotNull(if (pc != null) dev.pshell.lib.ui.HeaderAction("image_plus") { upload() } else null))
 		PcChips(pcs, if (selected == Repo.SERVER) "" else selected, onSelect = repo::select)
 		if (pc == null) {
 			val chosen = repo.pc(pcs)
-			Empty("palette_outline", chosen?.let { "${it.name} · ${Repo.offline(it)}" } ?: "No PC")
+			Empty("palette_outline", chosen?.let { "${it.name} · ${Repo.offline(it)}" } ?: tr("No PC"))
 			return@Screen
 		}
 		// the wallpaper as it is now, with its name and colours
@@ -155,16 +156,16 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 		) {
 			Glyph("swap_horizontal", 22f, Theme.colors.primary)
 			Column(Modifier.weight(1f)) {
-				Text("Look of ${other.device}", color = Theme.colors.fg, style = Theme.text(14.5f, 700), maxLines = 1)
+				Text(tr("Look of %s", other.device), color = Theme.colors.fg, style = Theme.text(14.5f, 700), maxLines = 1)
 				Sub(other.title)
 			}
-			Btn("Take", {
+			Btn(tr("Take"), {
 				app.scope.launch {
 					try {
-						repo.say("Taking the look of ${other.device}")
+						repo.say(tr("Taking the look of %s", other.device))
 						val answer = repo.call(pc.id, "studio", "take", obj("look" to other.json), 400)
 						val missing = answer["missing"].list.map { it.str }
-						repo.say(if (missing.isEmpty()) "${pc.name} looks like ${other.device}" else "Not on ${pc.name}: ${missing.joinToString(", ")}")
+						repo.say(if (missing.isEmpty()) tr("%s looks like %s", pc.name, other.device) else tr("Not on %s: %s", pc.name, missing.joinToString(", ")))
 						again++
 					} catch (failure: LinkError) {
 						repo.say(repo.describe(failure))
@@ -177,7 +178,7 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 			for (combo in saved) {
 				val name = combo["name"].str
 				val on = name == mine?.combination
-				Column(Modifier.width(104.dp).clickable { studioDo(app, pc, "combination", obj("name" to name), "Wearing $name") { again++ } }) {
+				Column(Modifier.width(104.dp).clickable { studioDo(app, pc, "combination", obj("name" to name), tr("Wearing %s", name)) { again++ } }) {
 					Picture(
 						blobImage(app, pc.id, combo["preview"].str, 320),
 						Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)).then(if (on) Modifier.border(2.dp, Theme.colors.primary, RoundedCornerShape(16.dp)) else Modifier),
@@ -186,21 +187,22 @@ fun StudioScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		ChipRow {
-			Pill("Picture of the day", icon = "white_balance_sunny") { nav.push(Page.Daily) }
-			if (pc.on("studio-styles")) Pill("Styles", icon = StudioKind.Styles.icon) { nav.push(Page.Studio(StudioKind.Styles)) }
-			if (pc.on("studio-motion")) Pill("Motion", icon = StudioKind.Motion.icon) { nav.push(Page.Studio(StudioKind.Motion)) }
-			if (pc.on("sounds")) Pill("Sounds", icon = "volume_high") { nav.push(Page.Sounds) }
-			if (pc.on("studio-dress")) {
-				Pill("Cursor", icon = StudioKind.Cursor.icon) { nav.push(Page.Studio(StudioKind.Cursor)) }
-				Pill("Icons", icon = StudioKind.Icons.icon) { nav.push(Page.Studio(StudioKind.Icons)) }
-			}
+		val kinds = listOfNotNull(
+			StudioKind.Styles.takeIf { pc.on("studio-styles") }, StudioKind.Motion.takeIf { pc.on("studio-motion") },
+			StudioKind.Cursor.takeIf { pc.on("studio-dress") }, StudioKind.Icons.takeIf { pc.on("studio-dress") },
+		)
+		if (kinds.isNotEmpty()) dev.pshell.lib.ui.SettingsGroup(Modifier.padding(bottom = 12.dp)) {
+			for (kind in kinds) dev.pshell.lib.ui.SettingRow(kind.icon, tr(kind.title), nav = true, onClick = { nav.push(Page.Studio(kind)) })
+		}
+		dev.pshell.lib.ui.SettingsGroup(Modifier.padding(bottom = 12.dp)) {
+			if (pc.on("sounds")) dev.pshell.lib.ui.SettingRow("music_box_multiple_outline", tr("Sounds"), nav = true, onClick = { nav.push(Page.Sounds) })
+			dev.pshell.lib.ui.SettingRow("image_outline", tr("Picture of the day"), nav = true, onClick = { nav.push(Page.Daily) })
 		}
 	}
 }
 
 fun paletteName(palette: String, style: String): String = when {
-	palette.isEmpty() -> "Wallpaper colours"
+	palette.isEmpty() -> tr("Wallpaper colours")
 	else -> listOf(palette.replaceFirstChar { it.uppercase() }, style).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -226,13 +228,13 @@ fun StudioListPage(app: App, nav: Nav, kind: StudioKind) {
 	}
 	val data = studio(app, pc?.id, action, again, 90)
 	Screen {
-		PageHead(kind.title, nav::pop)
+		dev.pshell.lib.ui.BackHeader(tr(kind.title), nav::pop)
 		if (pc == null) {
-			Empty(kind.icon, "No PC is connected")
+			Empty(kind.icon, tr("No PC is connected"))
 			return@Screen
 		}
 		if (data == null) {
-			Empty(kind.icon, "Asking ${pc.name}")
+			Empty(kind.icon, tr("Asking %s", pc.name))
 			return@Screen
 		}
 		when (kind) {
@@ -271,7 +273,7 @@ fun StudioListPage(app: App, nav: Nav, kind: StudioKind) {
 						else -> "animation_play"
 					}
 					ListRow(icon, motion.substringAfter(':'), iconColor = if (on) Theme.colors.primary else Theme.colors.fg, onClick = {
-						studioDo(app, pc, "motion", obj("id" to motion), "${motion.substringAfter(':')} on ${pc.name}", 60) { again++ }
+						studioDo(app, pc, "motion", obj("id" to motion), tr("%s on %s", motion.substringAfter(':'), pc.name), 60) { again++ }
 					}) { if (on) Glyph("check", 18f, Theme.colors.primary) }
 				}
 			}
@@ -323,16 +325,16 @@ fun DailyPage(app: App, nav: Nav) {
 	val chosen = list.firstOrNull { it.provider == provider } ?: list.firstOrNull { it.current } ?: list.firstOrNull { it.title.isNotEmpty() } ?: list.firstOrNull()
 	var phoneAuto by remember { mutableStateOf(repo.prefs.getString(DailyWorker.PHONE_AUTO, "").orEmpty()) }
 	Screen {
-		PageHead("Picture of the day", nav::pop) { if (pc != null) IconBtn("refresh") { fetch = true; again++ } }
+		dev.pshell.lib.ui.BackHeader(tr("Picture of the day"), nav::pop, action = if (pc != null) dev.pshell.lib.ui.HeaderAction("refresh") { fetch = true; again++ } else null)
 		if (pc == null) {
-			Empty("white_balance_sunny", "No PC is connected")
+			Empty("white_balance_sunny", tr("No PC is connected"))
 			return@Screen
 		}
 		ChipRow {
 			for (daily in list) Pill(daily.name, on = daily.provider == chosen?.provider) { provider = daily.provider }
 		}
 		if (data == null || chosen == null) {
-			Empty("white_balance_sunny", if (fetch) "Fetching" else "Asking ${pc.name}")
+			Empty("white_balance_sunny", if (fetch) tr("Fetching") else "Asking ${pc.name}")
 			return@Screen
 		}
 		Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface)) {
@@ -342,19 +344,19 @@ fun DailyPage(app: App, nav: Nav) {
 				if (chosen.video) Box(Modifier.align(Alignment.Center)) { Glyph("play", 36f, Color.White) }
 			}
 			Column(Modifier.padding(16.dp)) {
-				Text(chosen.title.ifEmpty { "Nothing from ${chosen.name} yet" }, color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
+				Text(chosen.title.ifEmpty { tr("Nothing from %s yet", chosen.name) }, color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
 				val line = listOf(chosen.detail.takeIf { it != chosen.title }.orEmpty(), chosen.credit).filter { it.isNotEmpty() }.joinToString(" · ")
 				if (line.isNotEmpty()) Muted(line, Modifier.padding(top = 2.dp))
 				if (chosen.title.isNotEmpty()) Row(Modifier.padding(top = 12.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					for (one in pcs.filter { it.linked }) Btn(one.name, {
-						studioDo(app, one, "daily", obj("provider" to chosen.provider), "${chosen.name} on ${one.name}", 240) { again++ }
+						studioDo(app, one, "daily", obj("provider" to chosen.provider), tr("%s on %s", chosen.name, one.name), 240) { again++ }
 					}, primary = one.id == pc.id, icon = pcIcon(one), height = 38.dp, padding = 14.dp)
-					if (!chosen.video) Btn("Phone", {
+					if (!chosen.video) Btn(tr("Phone"), {
 						app.scope.launch {
 							try {
-								repo.say("Fetching ${chosen.name}")
+								repo.say(tr("Fetching %s", chosen.name))
 								DailyWorker.setOnPhone(app, pc.id, chosen.provider)
-								repo.say("${chosen.name} on the phone")
+								repo.say(tr("%s on the phone", chosen.name))
 							} catch (failure: Exception) {
 								repo.say(repo.describe(failure))
 							}
@@ -364,10 +366,10 @@ fun DailyPage(app: App, nav: Nav) {
 			}
 		}
 		Card(tight = true) {
-			SwitchRow("Every day on ${pc.name}", auto == chosen.provider, line = if (auto.isNotEmpty() && auto != chosen.provider) Daily.name(auto) else chosen.name) { on ->
+			SwitchRow(tr("Every day on %s", pc.name), auto == chosen.provider, line = if (auto.isNotEmpty() && auto != chosen.provider) Daily.name(auto) else chosen.name) { on ->
 				repo.act(pc.id, "studio", "dailyAuto", obj("provider" to if (on) chosen.provider else ""), then = { again++ })
 			}
-			if (!chosen.video) SwitchRow("Every day on the phone", phoneAuto == chosen.provider, line = if (phoneAuto.isNotEmpty() && phoneAuto != chosen.provider) Daily.name(phoneAuto) else chosen.name) { on ->
+			if (!chosen.video) SwitchRow(tr("Every day on the phone"), phoneAuto == chosen.provider, line = if (phoneAuto.isNotEmpty() && phoneAuto != chosen.provider) Daily.name(phoneAuto) else chosen.name) { on ->
 				phoneAuto = if (on) chosen.provider else ""
 				repo.prefs.edit().putString(DailyWorker.PHONE_AUTO, phoneAuto).remove(DailyWorker.PHONE_DONE).apply()
 				DailyWorker.schedule(app, on)

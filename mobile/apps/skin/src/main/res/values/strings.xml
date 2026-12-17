@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Skin</string>
+	<string name="widget_routine">Routine</string>
+	<string name="widget_shower">Shower</string>
+	<string name="channel_routine">Routine</string>
+	<string name="channel_reminders">Reminders</string>
+	<string name="channel_products">Products</string>
+</resources>

@@ -193,6 +193,20 @@ data class Settings(val at: Double, val sponsorBlock: Boolean, val autoNext: Boo
 	companion object {
 		val Default = Settings(0.0, true, true, false)
 
+		fun flag(settings: Settings, key: String): Boolean? = when (key) {
+			"sponsorBlock" -> settings.sponsorBlock
+			"autoNext" -> settings.autoNext
+			"trimSilence" -> settings.trimSilence
+			else -> null
+		}
+
+		fun with(settings: Settings, key: String, on: Boolean): Settings = when (key) {
+			"sponsorBlock" -> settings.copy(sponsorBlock = on)
+			"autoNext" -> settings.copy(autoNext = on)
+			"trimSilence" -> settings.copy(trimSilence = on)
+			else -> settings
+		}
+
 		fun of(it: JsonElement?) = if (it == null || it is JsonNull) Default else
 			Settings(it["at"].num ?: 0.0, (it as? JsonObject)?.get("sponsorBlock")?.bool ?: true, (it as? JsonObject)?.get("autoNext")?.bool ?: true, it["trimSilence"].bool)
 	}

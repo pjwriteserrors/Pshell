@@ -58,7 +58,7 @@ class Confirmer(private val app: App, private val scope: CoroutineScope) {
 					code = ""
 					error = null
 					pending = action
-				} else app.store.message.value = if (failure.status == 0) "Server not reachable" else failure.message
+				} else app.store.message.value = if (failure.status == 0) tr("Server not reachable") else failure.message
 			}
 		}
 	}
@@ -67,19 +67,19 @@ class Confirmer(private val app: App, private val scope: CoroutineScope) {
 	fun Dialog() {
 		val action = pending ?: return
 		val totp = app.core.account.value?.totp == true
-		Ask("Confirm", "Confirm", onConfirm = {
+		Ask(tr("Confirm"), tr("Confirm"), onConfirm = {
 			scope.launch {
 				try {
 					app.core.confirm(password, code.takeIf { totp })
 					pending = null
 					run(action)
 				} catch (failure: ApiError) {
-					error = if (failure.status == 0) "Server not reachable" else failure.message
+					error = if (failure.status == 0) tr("Server not reachable") else failure.message
 				}
 			}
 		}, onDismiss = { pending = null }, enabled = password.isNotEmpty()) {
-			Field(password, { password = it }, "Password", password = true, background = Theme.colors.surface2)
-			if (totp) Field(code, { code = it.filter(Char::isDigit).take(8) }, "Code", keyboard = KeyboardType.NumberPassword)
+			Field(password, { password = it }, tr("Password"), password = true, background = Theme.colors.surface2)
+			if (totp) Field(code, { code = it.filter(Char::isDigit).take(8) }, tr("Code"), keyboard = KeyboardType.NumberPassword)
 			error?.let { Text(it, color = Theme.colors.red, style = Theme.text(13f)) }
 		}
 	}

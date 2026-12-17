@@ -58,7 +58,10 @@ class CardsTest {
 		assertTrue(catalog.cards.any { it.id == "a:streak_52" && it.rarity == Rarity.MYTHIC })
 		// every variant is a card, stretching and cardio are not
 		assertTrue(catalog.cards.count { it.kind == CardKind.EXERCISE } > 700)
-		assertTrue(catalog.cards.none { it.exercise?.category == "stretching" || it.exercise?.category == "cardio" })
+		// stretching only in its own sets (docs/health-stretching.md), cardio never
+		val mobility = Catalog.MOBILITY.flatMap { it.third.map { m -> m.first } }.toSet()
+		assertTrue(catalog.cards.none { it.exercise?.category == "cardio" || it.exercise?.category == "stretching" && it.id !in mobility })
+		assertTrue(catalog.sets.any { it.key == "neck" } && catalog.cards.any { it.id == "a:posture_wall" && it.rarity == Rarity.MYTHIC })
 		assertEquals(catalog.cards.size, catalog.cards.map { it.number }.toSet().size)
 	}
 

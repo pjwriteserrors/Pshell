@@ -1,5 +1,7 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -198,16 +200,21 @@ fun Small(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Spread() = Spacer(Modifier.width(1.dp))
 
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val LONG = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+private fun dayFormat() = DateTimeFormatter.ofPattern(if (Lang.de) "EEE, d. MMM" else "EEE d MMM", Lang.locale)
+private fun longFormat() = DateTimeFormatter.ofPattern(if (Lang.de) "EEEE, d. MMMM" else "EEEE, d MMMM", Lang.locale)
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 fun dayLabel(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
-	today -> "Today"
-	today.minusDays(1) -> "Yesterday"
-	else -> day.format(DAY)
+	today -> tr("Today")
+	today.minusDays(1) -> tr("Yesterday")
+	else -> day.format(dayFormat())
 }
 
-fun shortDay(day: LocalDate): String = day.format(DAY)
-fun longDay(day: LocalDate): String = day.format(LONG)
+fun shortDay(day: LocalDate): String = day.format(dayFormat())
+fun longDay(day: LocalDate): String = day.format(longFormat())
+
+/** the check-in slot as shown */
+fun slotLabel(slot: dev.pshell.mind.data.Slot): String = if (slot == dev.pshell.mind.data.Slot.Morning) tr("Morning") else tr("Evening")
+
+fun checkInTitle(slot: dev.pshell.mind.data.Slot): String = if (slot == dev.pshell.mind.data.Slot.Morning) tr("Morning check-in") else tr("Evening check-in")
 fun clock(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(CLOCK)

@@ -1,5 +1,6 @@
 package dev.pshell.expenses
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity(), Shell {
 		when (intent.getStringExtra(EXTRA_TAB)) {
 			"overview" -> nav.go(TabId.Overview)
 			"due" -> nav.go(TabId.Due)
+			"receipts" -> nav.go(TabId.Receipts)
 		}
 		if (group.isNotEmpty()) {
 			nav.go(TabId.Overview)
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity(), Shell {
 			val raw = withContext(Dispatchers.IO) {
 				runCatching { contentResolver.openInputStream(uri)?.use { String(it.readNBytes(4 shl 20), Charsets.UTF_8) } }.getOrNull()
 			}
-			if (raw == null) app.repo.say("Could not read the mail") else newEntry(MailParser.rfc822(raw))
+			if (raw == null) app.repo.say(dev.pshell.lib.ui.tr("Could not read the mail")) else newEntry(MailParser.rfc822(raw))
 		}
 	}
 
@@ -92,6 +94,16 @@ class MainActivity : ComponentActivity(), Shell {
 
 	override fun openCore() {
 		startActivity(CoreConnection.openOrInstall(this))
+	}
+
+	override fun openApp(app: String, key: String, value: String) {
+		val intent = Intent().setClassName(app, "$app.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		if (key.isNotEmpty()) intent.putExtra(key, value)
+		try {
+			startActivity(intent)
+		} catch (error: android.content.ActivityNotFoundException) {
+			this.app.repo.say(dev.pshell.lib.ui.tr("Not installed"))
+		}
 	}
 
 	companion object {

@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.str
 import java.time.LocalDate
@@ -121,69 +123,69 @@ object Optimizer {
 	)
 
 	private fun rules(): List<Rule> = listOf(
-		Rule("food_low", "Volume −10 % for 2 weeks", Effect(volume = 0.9), enter = { input ->
+		Rule("food_low", tr("Volume −10 % for 2 weeks"), Effect(volume = 0.9), enter = { input ->
 			val target = Targets.of(input.profile, input.today).kcal ?: return@Rule null
 			val logged = last(input, 10).mapNotNull { it.kcal }.take(7)
 			val low = logged.takeWhile { it < target * FOOD_LOW }.size
-			if (low >= 6) "Under ${((target * FOOD_LOW) / 100).toInt() * 100} kcal for $low days in a row" else null
+			if (low >= 6) tr("Under %1\$d kcal for %2\$d days in a row", ((target * FOOD_LOW) / 100).toInt() * 100, low) else null
 		}, exit = { input ->
 			val target = Targets.of(input.profile, input.today).kcal
 			val recent = last(input, 7).mapNotNull { it.kcal }.take(5)
 			target == null || recent.size >= 3 && recent.average() >= target * FOOD_OK
 		}),
-		Rule("protein_low", "No new weights until protein is up", Effect(hold = true), enter = { input ->
+		Rule("protein_low", tr("No new weights until protein is up"), Effect(hold = true), enter = { input ->
 			if (input.profile.goal !in PROTEIN_GOALS) return@Rule null
 			val target = Targets.of(input.profile, input.today).protein ?: return@Rule null
 			val logged = last(input, 7).mapNotNull { it.protein }
-			if (logged.size >= 5 && logged.average() < target * PROTEIN_LOW) "Protein ${logged.average().toInt()} of $target g a day this week" else null
+			if (logged.size >= 5 && logged.average() < target * PROTEIN_LOW) tr("Protein %1\$d of %2\$d g a day this week", logged.average().toInt(), target.toInt()) else null
 		}, exit = { input ->
 			val target = Targets.of(input.profile, input.today).protein
 			val logged = last(input, 7).mapNotNull { it.protein }
 			target == null || logged.size >= 3 && logged.average() >= target * PROTEIN_OK
 		}),
-		Rule("sleep_low", "Volume −10 % for 2 weeks", Effect(volume = 0.9), enter = { input ->
+		Rule("sleep_low", tr("Volume −10 % for 2 weeks"), Effect(volume = 0.9), enter = { input ->
 			val nights = last(input, 7).mapNotNull { it.sleep?.takeIf { s -> s > 0 } }
 			val short = nights.count { it < 360 }
-			if (nights.size >= 5 && short >= 5 && nights.average() < 360) "Under 6 h of sleep on $short of ${nights.size} nights" else null
+			if (nights.size >= 5 && short >= 5 && nights.average() < 360) tr("Under 6 h of sleep on %1\$d of %2\$d nights", short, nights.size) else null
 		}, exit = { input ->
 			val nights = last(input, 5).mapNotNull { it.sleep?.takeIf { s -> s > 0 } }
 			nights.size >= 3 && nights.average() >= 390
 		}),
-		Rule("hrv_low", "No new weights for now", Effect(hold = true), enter = { input ->
+		Rule("hrv_low", tr("No new weights for now"), Effect(hold = true), enter = { input ->
 			val week = mean(last(input, 7).mapNotNull { it.hrv })
 			val base = mean(last(input, 30).mapNotNull { it.hrv })
 			val count = last(input, 7).count { it.hrv != null }
-			if (week != null && base != null && count >= 5 && week < base * 0.9) "HRV ${week.toInt()} this week, usually ${base.toInt()}" else null
+			if (week != null && base != null && count >= 5 && week < base * 0.9) tr("HRV %1\$d this week, usually %2\$d", week.toInt(), base.toInt()) else null
 		}, exit = { input ->
 			val week = mean(last(input, 7).mapNotNull { it.hrv })
 			val base = mean(last(input, 30).mapNotNull { it.hrv })
 			week == null || base == null || week >= base * 0.97
 		}),
-		Rule("resting_high", "Volume −10 % for 2 weeks", Effect(volume = 0.9), enter = { input ->
+		Rule("resting_high", tr("Volume −10 % for 2 weeks"), Effect(volume = 0.9), enter = { input ->
 			val week = mean(last(input, 7).mapNotNull { it.resting })
 			val base = mean(last(input, 30).mapNotNull { it.resting })
 			val count = last(input, 7).count { it.resting != null }
-			if (week != null && base != null && count >= 5 && week > base + 4) "Resting HR ${week.toInt()} this week, usually ${base.toInt()}" else null
+			if (week != null && base != null && count >= 5 && week > base + 4) tr("Resting HR %1\$d this week, usually %2\$d", week.toInt(), base.toInt()) else null
 		}, exit = { input ->
 			val week = mean(last(input, 7).mapNotNull { it.resting })
 			val base = mean(last(input, 30).mapNotNull { it.resting })
 			week == null || base == null || week <= base + 2
 		}),
-		Rule("tired", "Volume −10 % for 2 weeks", Effect(volume = 0.9), enter = { input ->
+		Rule("tired", tr("Volume −10 % for 2 weeks"), Effect(volume = 0.9), enter = { input ->
 			val n = tagDays(input, 14, Tags.TIRED, Tags.SLEPT_BADLY)
-			if (n >= 4) "Tired on $n days in two weeks" else null
+			if (n >= 4) tr("Tired on %d days in two weeks", n) else null
 		}, exit = { input -> tagDays(input, 7, Tags.TIRED, Tags.SLEPT_BADLY) <= 1 }),
-		Rule("headaches", "Lighter weights for 2 weeks", Effect(kg = 0.9), enter = { input ->
+		Rule("headaches", tr("Lighter weights for 2 weeks"), Effect(kg = 0.9), enter = { input ->
 			val n = tagDays(input, 14, Tags.HEADACHE)
-			if (n >= 3) "$n headaches in two weeks" else null
+			if (n >= 3) tr("%d headaches in two weeks", n) else null
 		}, exit = { input -> tagDays(input, 7, Tags.HEADACHE) == 0 }),
-		Rule("ill", "Easy week", Effect(volume = 0.7, kg = 0.8), warning = true, days = 7, enter = { input ->
+		Rule("ill", tr("Easy week"), Effect(volume = 0.7, kg = 0.8), warning = true, days = 7, enter = { input ->
 			val n = tagDays(input, 7, Tags.ILL)
-			if (n >= 3) "Ill on $n days this week" else null
+			if (n >= 3) tr("Ill on %d days this week", n) else null
 		}, exit = { false }),
-		Rule("joint", "Joint-friendly for 2 weeks", Effect(kg = 0.8, noJumps = true), warning = true, enter = { input ->
+		Rule("joint", tr("Joint-friendly for 2 weeks"), Effect(kg = 0.8, noJumps = true), warning = true, enter = { input ->
 			val n = tagDays(input, 7, Tags.JOINT)
-			if (n >= 2) "Joint pain on $n days this week" else null
+			if (n >= 2) tr("Joint pain on %d days this week", n) else null
 		}, exit = { input -> tagDays(input, 10, Tags.JOINT) == 0 }),
 	)
 
@@ -238,17 +240,17 @@ object Optimizer {
 			val planned = adherence(plan, input.trained, input.today, 21)
 			if (planned != null && planned.second >= 4 && planned.first < planned.second * 0.6 && profile.days > 2) {
 				profile = profile.copy(days = profile.days - 1)
-				lines += "${profile.days} days instead of ${input.profile.days}: ${planned.first} of ${planned.second} sessions done"
+				lines += tr("%1\$d days instead of %2\$d: %3\$d of %4\$d sessions done", profile.days, input.profile.days, planned.first, planned.second)
 			}
 			val levels = Group.entries.associateWith { input.levels.level(it) }
 			val avg = levels.values.average()
 			val behind = levels.filter { it.value <= avg - 2 }.keys
-			if (behind.isNotEmpty()) lines += "One more set for ${behind.joinToString(", ") { it.label.lowercase() }}: behind the rest"
-			val built = PlanEngine.build(profile, input.levels, input.library, input.today, plan.version + 1, "New block", plan, behind)
+			if (behind.isNotEmpty()) lines += tr("One more set for %s: behind the rest", behind.joinToString(", ") { it.lower })
+			val built = PlanEngine.build(profile, input.levels, input.library, input.today, plan.version + 1, tr("New block"), plan, behind)
 			val swaps = swaps(plan, built, input.library)
 			lines += swaps
-			next = built.copy(why = (listOf("New block") + lines).joinToString(". "))
-			added += Change(id(), "block", "New block · ${built.weeks} weeks", lines.joinToString(". ").ifEmpty { "Block of ${plan.weeks} weeks done" }, "block", null, before = plan.fields())
+			next = built.copy(why = (listOf(tr("New block")) + lines).joinToString(". "))
+			added += Change(id(), "block", tr("New block · %d weeks", built.weeks), lines.joinToString(". ").ifEmpty { tr("Block of %d weeks done", plan.weeks) }, "block", null, before = plan.fields())
 		} else if (!warnings) {
 			val hold = effect(active + added, input.today).hold
 			if (!hold) {
@@ -257,7 +259,7 @@ object Optimizer {
 					next = Progression.apply(plan, steps).copy(version = plan.version + 1)
 					for (s in steps) {
 						val name = input.library[s.id]?.name ?: s.id
-						val what = if (s.to.kg != s.from.kg) "$name ${fmt(s.to.kg)} kg" else "$name ${s.to.reps}${if (s.to.hold) " s" else " reps"}"
+						val what = if (s.to.kg != s.from.kg) "$name ${fmt(s.to.kg)} kg" else if (s.to.hold) "$name ${s.to.reps} s" else tr("%1\$s %2\$d reps", name, s.to.reps)
 						added += Change(id(), "progress:${s.id}", what, s.why, "block", null, before = plan.fields())
 					}
 				}

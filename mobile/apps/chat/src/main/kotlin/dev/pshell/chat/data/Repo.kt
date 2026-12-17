@@ -1,5 +1,6 @@
 package dev.pshell.chat.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
@@ -111,12 +112,12 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	}
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "The PC is not connected"
-		error is LinkError && error.code == "plugin-off" -> "AI chat is off on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is LinkError && error.code == "no-ollama" -> "Ollama is not running on the PC"
-		error is ApiError && error.status == 0 -> "pcore is not reachable"
-		else -> error.message ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("The PC is not connected")
+		error is LinkError && error.code == "plugin-off" -> tr("AI chat is off on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is LinkError && error.code == "no-ollama" -> tr("Ollama is not running on the PC")
+		error is ApiError && error.status == 0 -> tr("pcore is not reachable")
+		else -> error.message ?: tr("Failed")
 	}
 
 	// ── pcore ──────────────────────────────────────────────────────────────
@@ -200,10 +201,10 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	fun use(): Use? = Defaults.resolve(setting.value, linkedHosts(), cliHosts())
 
 	fun wake(host: String) {
-		val pc = pcOf(host) ?: return say("$host is not known to pcore")
+		val pc = pcOf(host) ?: return say(tr("%s is not known to pcore", host))
 		scope.launch {
 			if (power.wake(pc.state.id)) {
-				say("Waking ${pc.name}")
+				say(tr("Waking %s", pc.name))
 				repeat(24) {
 					delay(5000)
 					if (core.pcs.value.any { it.id == pc.state.id && it.linked }) {
@@ -245,7 +246,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		val list = pulls.value[pcId].orEmpty().filter { it.model != pull.model }
 		pulls.value = pulls.value + (pcId to if (over) list else list + pull)
 		if (over) {
-			if (pull.error.isNotEmpty()) say(pull.error) else say("${Names.pretty(pull.model)} is installed")
+			if (pull.error.isNotEmpty()) say(pull.error) else say(tr("%s is installed", Names.pretty(pull.model)))
 			scope.launch { refreshModels() }
 		}
 	}
@@ -302,7 +303,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** Sends [text] (with what is attached) in chat [chatId], made when new. */
 	fun send(chatId: String, text: String, attached: List<Pending>) {
 		if (live.value[chatId]?.running == true) return
-		val ref = refOf(chatId) ?: return say("Pick a model first")
+		val ref = refOf(chatId) ?: return say(tr("Pick a model first"))
 		val now = System.currentTimeMillis()
 		val existing = chat(chatId)
 		val content = text.trim().ifEmpty { if (attached.isNotEmpty()) "Analyze the attached files." else return }
@@ -361,7 +362,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		val wanted = chat.ref
 		val ref = runnable(wanted)
 		if (ref == null) {
-			live.value = live.value + (chat.id to Answer("", chat.id, wanted, System.currentTimeMillis(), done = true, error = "${pcOf(wanted.pc)?.name ?: wanted.pc} is off"))
+			live.value = live.value + (chat.id to Answer("", chat.id, wanted, System.currentTimeMillis(), done = true, error = tr("%s is off", pcOf(wanted.pc)?.name ?: wanted.pc)))
 			return
 		}
 		val messages = Chats.request(chat.messages) { images(it.id) }
@@ -376,7 +377,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		live.value = live.value + (key to answer)
 		if (onDone != null) waiting[id] = onDone
 		if (pc == null) {
-			stream("done", json(mapOf("id" to id, "error" to "${ref.pc} is not connected")))
+			stream("done", json(mapOf("id" to id, "error" to tr("%s is not connected", ref.pc))))
 			return id
 		}
 		scope.launch {

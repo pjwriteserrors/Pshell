@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
@@ -35,15 +36,15 @@ object Handoff {
 			if (url.isEmpty() && text.isNotEmpty()) {
 				withContext(Dispatchers.Main) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PC", text)) }
 				ClipHistory.add(text, link.peer.name)
-				notify(app, "Text from the PC", text, null)
+				notify(app, tr("Text from the PC"), text, null)
 				return@serve json("copied" to true)
 			}
-			val intent = intent(url, args["position"].long, chosen(app)) ?: throw LinkError("bad-url", "Not a link")
+			val intent = intent(url, args["position"].long, chosen(app)) ?: throw LinkError("bad-url", tr("Not a link"))
 			// the PC let its headphones go: they come along
 			args["headset"]["address"].str.takeIf { it.isNotEmpty() }?.let { Headset.connect(app, it) }
 			val front = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 			val opened = PhoneSettings.openLinks.value && (front || Settings.canDrawOverlays(app)) && runCatching { app.startActivity(intent) }.isSuccess
-			if (!opened) notify(app, args["title"].str.ifEmpty { "Link from the PC" }, url, intent)
+			if (!opened) notify(app, args["title"].str.ifEmpty { tr("Link from the PC") }, url, intent)
 			json("opened" to opened)
 		}
 	}

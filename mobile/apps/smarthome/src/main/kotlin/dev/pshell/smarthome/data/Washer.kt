@@ -1,5 +1,7 @@
 package dev.pshell.smarthome.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -85,6 +87,9 @@ data class WasherFamily(
 	/** length + `|s` for steam → the program key */
 	val keys: Map<String, String>, val lens: List<String>, val steam: Boolean,
 ) {
+	/** the name in the language in use */
+	val label: String get() = tr(name)
+
 	val firstKey: String get() = keys[lens.firstOrNull() ?: ""] ?: keys.values.first()
 }
 
@@ -96,7 +101,7 @@ class WasherPrograms(val fams: Map<String, WasherFamily>, val keys: Map<String, 
 	fun nameOf(key: String?): String {
 		val k = keys[key] ?: return key?.replace(Regex("^iot_wash_|^iot_"), "")?.let(::sentenceCase).orEmpty()
 		val family = fams[k.fam] ?: return ""
-		return family.name + if (k.len.isEmpty()) "" else " " + washerLen(k.len)
+		return tr(family.name) + if (k.len.isEmpty()) "" else " " + washerLen(k.len)
 	}
 
 	/** the program key for a family, a length and steam */
@@ -347,7 +352,7 @@ data class WasherInfo(
 
 	companion object {
 		fun of(json: JsonElement?) = WasherInfo(
-			json["node"]["view"]["name"].str.ifEmpty { "Washing machine" },
+			json["node"]["view"]["name"].str.ifEmpty { tr("Washing machine") },
 			(json["roles"] as? JsonObject).orEmpty().mapValues { it.value.str },
 			DevEntities.of(json["entities"]),
 			json["presets"].list.map(WasherPreset::of),
@@ -379,7 +384,7 @@ object Washer {
 		"sport" to "Sport", "home" to "Home", "steps" to "Steps",
 	)
 
-	fun catLabel(cat: String) = CATS.firstOrNull { it.first == cat }?.second ?: sentenceCase(cat)
+	fun catLabel(cat: String) = CATS.firstOrNull { it.first == cat }?.second?.let { tr(it) } ?: sentenceCase(cat)
 
 	// rough lengths where nothing better is known (the machine tells only once it runs)
 	private val BASE_LEN = mapOf("everyday" to 118, "quick" to 30, "delicate" to 62, "hygiene" to 150, "stains" to 128, "sport" to 74, "home" to 112, "steps" to 18)
@@ -463,11 +468,11 @@ object Washer {
 
 	fun tempLabel(temp: String?) = when {
 		temp == null -> "–"
-		temp == "0" -> "Cold"
+		temp == "0" -> tr("Cold")
 		else -> "$temp °C"
 	}
 
-	fun spinLabel(spin: String?) = if (spin == "0") "No spin" else spin ?: "–"
+	fun spinLabel(spin: String?) = if (spin == "0") tr("No spin") else spin ?: "–"
 
 	val SOILS = listOf("Light", "Normal", "Heavy")
 
@@ -478,20 +483,20 @@ object Washer {
 
 	/** the options set, as the running view lists them */
 	fun optionWords(setup: WasherSetup): List<String> = buildList {
-		if (setup.prewash > 0) add("Prewash")
-		if (setup.rinse > 0) add(if (setup.rinse > 1) "Extra rinse ×${setup.rinse}" else "Extra rinse")
-		if (setup.hygiene > 0) add("Hygiene+")
-		if (setup.anticrease > 0) add("Anti-crease")
-		if (setup.acquaplus > 0) add("AquaPlus")
-		if (setup.goodnight > 0) add("Good night")
-		if (setup.steam) add("Steam")
+		if (setup.prewash > 0) add(tr("Prewash"))
+		if (setup.rinse > 0) add(if (setup.rinse > 1) tr("Extra rinse ×%d", setup.rinse) else tr("Extra rinse"))
+		if (setup.hygiene > 0) add(tr("Hygiene+"))
+		if (setup.anticrease > 0) add(tr("Anti-crease"))
+		if (setup.acquaplus > 0) add(tr("AquaPlus"))
+		if (setup.goodnight > 0) add(tr("Good night"))
+		if (setup.steam) add(tr("Steam"))
 	}
 
 	/** the last run for "More": `Mon · Synthetics 30°` */
 	fun runLine(run: WasherRun, programs: WasherPrograms): String {
-		val day = SimpleDateFormat("EEE", Locale.ENGLISH).format(Date(run.start * 1000))
-		val name = programs.nameOf(run.program).ifEmpty { "Run" }
-		return "$day · $name" + (run.temp?.let { if (it == "0") " cold" else " $it°" } ?: "")
+		val day = SimpleDateFormat("EEE", Lang.locale).format(Date(run.start * 1000))
+		val name = programs.nameOf(run.program).ifEmpty { tr("Run") }
+		return "$day · $name" + (run.temp?.let { if (it == "0") " " + tr("cold") else " $it°" } ?: "")
 	}
 
 	/** the next 30-minute steps of the "ends at" choice (hOn's delayTime 0…1410) */

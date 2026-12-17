@@ -1,5 +1,6 @@
 package dev.pshell.files
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -18,7 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import dev.pshell.files.data.Format
 import dev.pshell.files.data.Outgoing
-import dev.pshell.files.ui.DownloadsView
+import dev.pshell.files.ui.TransferFilter
 import dev.pshell.files.ui.Nav
 import dev.pshell.files.ui.Root
 import dev.pshell.files.ui.Shell
@@ -62,16 +63,23 @@ class MainActivity : ComponentActivity(), Shell {
 		val magnet = intent.getStringExtra(EXTRA_MAGNET) ?: intent.data?.takeIf { it.scheme == "magnet" }?.toString()
 		if (magnet != null && Format.isTorrent(magnet)) {
 			app.repo.magnet.value = magnet
-			nav.go(TabId.Downloads)
-			nav.downloads = DownloadsView.Torrents
+			nav.go(TabId.Transfers)
+			nav.transfers = TransferFilter.Torrents
+			return
+		}
+		if (intent.getStringExtra(EXTRA_LOCATION) == "nas") {
+			app.repo.select(dev.pshell.files.data.Repo.NAS)
+			nav.go(TabId.Files)
+			val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
+			if (path.isNotEmpty() && path != "/") nav.push(dev.pshell.files.ui.Page.Folder(dev.pshell.files.data.Repo.NAS, path))
 			return
 		}
 		when (intent.getStringExtra(EXTRA_TAB)) {
-			TAB_DOWNLOADS -> nav.go(TabId.Downloads)
+			TAB_DOWNLOADS -> { nav.go(TabId.Transfers); nav.transfers = TransferFilter.Downloads }
 			TAB_SHELVES -> {
 				nav.go(TabId.Shelves)
 				if (intent.getBooleanExtra(EXTRA_ADD, false)) {
-					val pc = app.repo.pc()?.takeIf { it.linked } ?: return app.repo.say("No PC is connected")
+					val pc = app.repo.pc()?.takeIf { it.linked } ?: return app.repo.say(tr("No PC is connected"))
 					pickFiles { files -> app.repo.upload(pc, files, shelf = app.repo.shelves.value.open.firstOrNull()?.id ?: "new", to = "Shelf") }
 				}
 			}
@@ -93,7 +101,11 @@ class MainActivity : ComponentActivity(), Shell {
 	override fun openFile(file: File, name: String) {
 		val uri = uriOf(file)
 		val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, Notes.mimeOf(name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-		runCatching { startActivity(Intent.createChooser(view, name)) }.onFailure { app.repo.say("No app opens $name") }
+		runCatching { startActivity(Intent.createChooser(view, name)) }.onFailure { app.repo.say(tr("No app opens %s", name)) }
+	}
+
+	override fun shareText(text: String) {
+		runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
 	}
 
 	override fun share(file: File, name: String) {
@@ -107,9 +119,9 @@ class MainActivity : ComponentActivity(), Shell {
 		try {
 			startActivity(view)
 		} catch (error: ActivityNotFoundException) {
-			app.repo.say("No app opens $name")
+			app.repo.say(tr("No app opens %s", name))
 		} catch (error: SecurityException) {
-			app.repo.say("$name is gone")
+			app.repo.say(tr("%s is gone", name))
 		}
 	}
 
@@ -123,11 +135,13 @@ class MainActivity : ComponentActivity(), Shell {
 
 	override fun openApp(pkg: String) {
 		val launch = packageManager.getLaunchIntentForPackage(pkg)
-		if (launch != null) startActivity(launch) else app.repo.say("Not installed")
+		if (launch != null) startActivity(launch) else app.repo.say(tr("Not installed"))
 	}
 
 	companion object {
 		const val EXTRA_TAB = "tab"
+		const val EXTRA_LOCATION = "location"
+		const val EXTRA_PATH = "path"
 		const val EXTRA_ADD = "add"
 		const val EXTRA_MAGNET = "magnet"
 		const val TAB_DOWNLOADS = "downloads"

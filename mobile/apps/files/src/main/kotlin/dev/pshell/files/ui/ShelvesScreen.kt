@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,27 +63,25 @@ fun ShelvesScreen(app: App, shell: Shell, nav: Nav) {
 	val pcs by app.core.pcs.collectAsState()
 	val selected by repo.selected.collectAsState()
 	val shelves by repo.shelves.collectAsState()
-	val pc = Repo.choose(if (selected == Repo.PHONE) "" else selected, pcs)
+	val pc = Repo.choose(if (selected == Repo.PHONE || selected == Repo.NAS) "" else selected, pcs)
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-		TabHead("Shelves") {
-			if (pc != null && shelves.closed.isNotEmpty()) IconBtn("history") {
-				nav.choose("Closed", shelves.closed.map { closed ->
-					Choice("tray", closed.name, "${closed.count} items") { repo.act(pc.id, "shelves", "reopen", obj("id" to idArg(closed.id))) }
-				})
-			}
-		}
+		dev.pshell.lib.ui.PageHeader(tr("Shelves"), actions = if (pc != null && shelves.closed.isNotEmpty()) listOf(dev.pshell.lib.ui.HeaderAction("history") {
+			nav.choose(tr("Closed"), shelves.closed.map { closed ->
+				Choice("tray", closed.name, trn(closed.count, "%d item", "%d items")) { repo.act(pc.id, "shelves", "reopen", obj("id" to idArg(closed.id))) }
+			})
+		}) else emptyList())
 		when {
-			pc == null -> Muted("No PC yet", Modifier.padding(8.dp))
+			pc == null -> Muted(tr("No PC yet"), Modifier.padding(8.dp))
 			!pc.linked -> Muted("${pc.name} · ${Repo.offline(pc)}", Modifier.padding(8.dp))
 		}
 		val id = pc?.id.orEmpty()
 		shelves.open.forEachIndexed { index, shelf -> ShelfCard(app, shell, nav, id, shelf, first = index == 0) }
-		if (pc != null && pc.linked && shelves.open.isEmpty()) ShelfCard(app, shell, nav, id, Shelf("", "Shelf", emptyList()), first = true)
+		if (pc != null && pc.linked && shelves.open.isEmpty()) ShelfCard(app, shell, nav, id, Shelf("", tr("Shelf"), emptyList()), first = true)
 		if (shelves.closed.isNotEmpty()) {
-			Label("Closed")
+			Label(tr("Closed"))
 			Card(tight = true) {
-				for (closed in shelves.closed.take(3)) ListRow("tray", closed.name, subtitle = { Sub("${closed.count} items") }) {
-					Pill("Reopen") { repo.act(id, "shelves", "reopen", obj("id" to idArg(closed.id))) }
+				for (closed in shelves.closed.take(3)) ListRow("tray", closed.name, subtitle = { Sub(trn(closed.count, "%d item", "%d items")) }) {
+					Pill(tr("Reopen")) { repo.act(id, "shelves", "reopen", obj("id" to idArg(closed.id))) }
 				}
 			}
 		}
@@ -100,14 +100,14 @@ private fun ShelfCard(app: App, shell: Shell, nav: Nav, pc: String, shelf: Shelf
 		Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Glyph("tray_full", 18f, if (first) Theme.colors.primary else Theme.colors.muted)
 			Text(shelf.name, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			Text("${shelf.items.size} items", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f))
+			Text(trn(shelf.items.size, "%d item", "%d items"), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f))
 			if (files.isNotEmpty()) Ctl("cellphone_arrow_down") { Actions.toPhone(app, pc, files.map { Entry(it.label, it.path, false, it.size) }) }
 			if (shelf.id.isNotEmpty()) Ctl("dots_vertical") {
 				nav.choose(shelf.name, listOf(
-					Choice("upload", "Add from phone") { add(app, shell, pc, shelf) },
-					Choice("content_paste", "PC clipboard") { repo.act(pc, "shelves", "clipboard") },
-					Choice("monitor_screenshot", "Show on PC") { repo.act(pc, "shelves", "locate", obj("id" to idArg(shelf.id))) },
-					Choice("close", "Close") { repo.act(pc, "shelves", "close", obj("id" to idArg(shelf.id))) },
+					Choice("upload", tr("Add from phone")) { add(app, shell, pc, shelf) },
+					Choice("content_paste", tr("PC clipboard")) { repo.act(pc, "shelves", "clipboard") },
+					Choice("monitor_screenshot", tr("Show on PC")) { repo.act(pc, "shelves", "locate", obj("id" to idArg(shelf.id))) },
+					Choice("close", tr("Close")) { repo.act(pc, "shelves", "close", obj("id" to idArg(shelf.id))) },
 				))
 			}
 		}
@@ -121,7 +121,7 @@ private fun ShelfCard(app: App, shell: Shell, nav: Nav, pc: String, shelf: Shelf
 				}
 				if (expanded) Tile(tile, dashed = true, onClick = { add(app, shell, pc, shelf) }) {
 					Glyph("plus", 20f, Theme.colors.muted)
-					Text("Add", color = Theme.colors.muted, style = Theme.text(11.5f))
+					Text(tr("Add"), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
 			}
 		}
@@ -130,7 +130,7 @@ private fun ShelfCard(app: App, shell: Shell, nav: Nav, pc: String, shelf: Shelf
 
 /** Files of the phone onto this shelf (uploaded into the PC's downloads, then laid on it). */
 private fun add(app: App, shell: Shell, pc: String, shelf: Shelf) {
-	val target = app.core.pcs.value.firstOrNull { it.id == pc } ?: return app.repo.say("No PC is connected")
+	val target = app.core.pcs.value.firstOrNull { it.id == pc } ?: return app.repo.say(tr("No PC is connected"))
 	shell.pickFiles { files -> app.repo.upload(target, files, shelf = shelf.id.ifEmpty { "new" }, to = shelf.name) }
 }
 
@@ -142,12 +142,12 @@ private fun ItemTile(app: App, shell: Shell, nav: Nav, pc: String, shelf: Shelf,
 	if (item.image.startsWith("/blob/")) LaunchedEffect(item.image) { picture = app.thumbs.blob(pc, item.image, "${shelf.id}/${item.id}/${item.path}") }
 	val entry = Entry(item.label, item.path, false, item.size)
 	fun menu() = nav.choose(item.label, listOfNotNull(
-		if (item.kind == "file") Choice("eye_outline", "View") { nav.push(Page.View(pc, entry, emptyList())) } else null,
-		if (item.kind == "file") Choice("cellphone_arrow_down", "To phone") { Actions.toPhone(app, pc, listOf(entry)) } else null,
-		if (item.kind == "file") Choice("monitor_screenshot", "Open on PC") { Actions.openOnPc(app, pc, entry) } else null,
-		if (item.kind == "link") Choice("open_in_new", "Open") { shell.openUrl(item.url) } else null,
-		if (item.kind != "file") Choice("content_copy", "Copy") { shell.copy(item.url.ifEmpty { item.text }); repo.say("Copied") } else null,
-		Choice("close", "Take off the shelf") { repo.act(pc, "shelves", "remove", obj("id" to idArg(shelf.id), "item" to idArg(item.id))) },
+		if (item.kind == "file") Choice("eye_outline", tr("View")) { nav.push(Page.View(pc, entry, emptyList())) } else null,
+		if (item.kind == "file") Choice("cellphone_arrow_down", tr("To phone")) { Actions.toPhone(app, pc, listOf(entry)) } else null,
+		if (item.kind == "file") Choice("monitor_screenshot", tr("Open on PC")) { Actions.openOnPc(app, pc, entry) } else null,
+		if (item.kind == "link") Choice("open_in_new", tr("Open")) { shell.openUrl(item.url) } else null,
+		if (item.kind != "file") Choice("content_copy", tr("Copy")) { shell.copy(item.url.ifEmpty { item.text }); repo.say(tr("Copied")) } else null,
+		Choice("close", tr("Take off the shelf")) { repo.act(pc, "shelves", "remove", obj("id" to idArg(shelf.id), "item" to idArg(item.id))) },
 	))
 	Tile(size, onClick = {
 		when (item.kind) {

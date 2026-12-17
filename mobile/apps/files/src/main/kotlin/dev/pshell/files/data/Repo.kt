@@ -1,5 +1,6 @@
 package dev.pshell.files.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import dev.pshell.lib.core.get
@@ -40,6 +41,13 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** the PC the Files and Downloads tabs show (core's device id), [PHONE] for the phone, "" the first linked */
 	val selected = MutableStateFlow(prefs.getString("pc", "").orEmpty())
 
+	/** the PC whose downloads and torrents Transfers shows ("" the first linked) */
+	val transferPc = MutableStateFlow(prefs.getString("transfer-pc", "").orEmpty())
+
+	/** the NAS as a place of Files (the NAS app keeps photos, backups, storage) */
+	lateinit var nas: dev.pshell.files.nas.Nas
+	lateinit var offline: dev.pshell.files.nas.NasOffline
+
 	val library = MutableStateFlow<Library?>(null)
 	val downloads = MutableStateFlow(Downloads.Empty)
 	val torrents = MutableStateFlow<Torrents?>(null)
@@ -64,9 +72,15 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	}
 
 	fun select(id: String) {
+		if (id == selected.value) return
 		selected.value = id
 		prefs.edit().putString("pc", id).apply()
 		library.value = null
+	}
+
+	fun selectTransfers(id: String) {
+		transferPc.value = id
+		prefs.edit().putString("transfer-pc", id).apply()
 		downloads.value = Downloads.Empty
 		torrents.value = null
 	}
@@ -74,15 +88,15 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** The PC shown: the chosen one, else the first linked, else the first. */
 	fun pc(pcs: List<PcState> = core.pcs.value): PcState? = choose(selected.value, pcs)
 
-	fun name(pc: String): String = core.pcs.value.firstOrNull { it.id == pc }?.name ?: "PC"
+	fun name(pc: String): String = if (pc == NAS) "NAS" else core.pcs.value.firstOrNull { it.id == pc }?.name ?: tr("PC")
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "No PC is connected"
-		error is LinkError && error.code == "plugin-off" -> "Off on the PC"
-		error is LinkError && error.code == "unknown-action" -> "Update the shell on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is LinkError && error.code == "old-core" -> "Update netcore"
-		else -> error.message?.takeIf { it.isNotBlank() } ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("No PC is connected")
+		error is LinkError && error.code == "plugin-off" -> tr("Off on the PC")
+		error is LinkError && error.code == "unknown-action" -> tr("Update the shell on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is LinkError && error.code == "old-core" -> tr("Update netcore")
+		else -> error.message?.takeIf { it.isNotBlank() } ?: tr("Failed")
 	}
 
 	// ── snapshots ──────────────────────────────────────────────────────────
@@ -123,32 +137,34 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		}
 	}
 
-	suspend fun list(pc: String, path: String): Listing = Listing.of(call(pc, "library", "list", obj("path" to path)), path.substringAfterLast('/'))
+	suspend fun list(pc: String, path: String): Listing = if (pc == NAS) Listing(path.substringAfterLast('/').ifEmpty { "NAS" }, path, path.substringBeforeLast('/', ""), nas.ls(path), false)
+	else Listing.of(call(pc, "library", "list", obj("path" to path)), path.substringAfterLast('/'))
 
 	suspend fun tagged(pc: String, tag: Tag): Listing = Listing.of(call(pc, "library", "tagged", obj("id" to tag.id)), tag.name)
 
 	suspend fun collection(pc: String, collection: Collection): Listing =
 		Listing.of(call(pc, "library", "collection", obj("id" to collection.id)), collection.name)
 
-	suspend fun search(pc: String, path: String, query: String): Listing =
-		Listing.of(call(pc, "library", "search", obj("path" to path, "query" to query), 60), "“$query”")
+	suspend fun search(pc: String, path: String, query: String): Listing = if (pc == NAS) Listing("“$query”", path, "", nas.search(query, path.takeIf { it != "/" }.orEmpty()), false)
+	else Listing.of(call(pc, "library", "search", obj("path" to path, "query" to query), 60), "“$query”")
 
 	/** The thumbnail's `/blob/…`, "" when there is none. */
 	suspend fun thumb(pc: String, path: String): String = call(pc, "library", "thumb", obj("path" to path, "size" to 256), 20)["url"].str
 
 	/** `{width, height, duration}` as far as the PC knows. */
-	suspend fun info(pc: String, path: String): JsonElement? = runCatching { call(pc, "library", "info", obj("path" to path), 10) }.getOrNull()
+	suspend fun info(pc: String, path: String): JsonElement? = if (pc == NAS) null else runCatching { call(pc, "library", "info", obj("path" to path), 10) }.getOrNull()
 
 	/** A file of a PC as a stream: `library read` hands out its `/blob/…`. */
 	suspend fun open(pc: String, path: String): Pair<InputStream, Long> {
+		if (pc == NAS) return nas.stream(path)
 		val answer = call(pc, "library", "read", obj("path" to path))
 		val blob = answer["url"].str
-		val stream = core.stream(pc, blob) ?: throw LinkError("offline", "The file could not be fetched")
+		val stream = core.stream(pc, blob) ?: throw LinkError("offline", tr("The file could not be fetched"))
 		return stream to answer["size"].long
 	}
 
 	/** A PC's file in the app's cache, for a viewer or another app; kept while its size is the same. */
-	suspend fun cached(pc: String, entry: Entry, progress: (Float) -> Unit = {}): File = withContext(Dispatchers.IO) {
+	suspend fun cached(pc: String, entry: Entry, progress: (Float) -> Unit = {}): File = if (pc == NAS) nas.local(entry.path, offline) { done, total -> if (total > 0) progress(done.toFloat() / total) } else withContext(Dispatchers.IO) {
 		val folder = File(context.cacheDir, "pc/" + digest("$pc|${entry.path}").take(16)).apply { mkdirs() }
 		val target = File(folder, entry.name.replace('/', '_'))
 		if (target.isFile && entry.size > 0 && target.length() == entry.size) return@withContext target
@@ -193,7 +209,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		try {
 			val answer = call(pc, "torrents", "add", obj("uri" to uri.trim()), 60)
 			magnet.value = null
-			say("${answer["name"].str.ifEmpty { Format.torrentName(uri) }} added on ${name(pc)}")
+			say(tr("%s added on %s", answer["name"].str.ifEmpty { Format.torrentName(uri) }, name(pc)))
 		} catch (error: LinkError) {
 			say(describe(error))
 		}
@@ -223,7 +239,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 					last = answer["path"].str
 				}
 				transfers.end(id, true) { it.copy(path = if (files.size == 1) last else last.substringBeforeLast('/')) }
-				say("$label sent to $to")
+				say(tr("%s sent to %s", label, to))
 			} catch (error: Exception) {
 				if (error is kotlinx.coroutines.CancellationException) transfers.end(id, false) else {
 					transfers.end(id, false) { it.copy(error = describe(error)) }
@@ -247,6 +263,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	companion object {
 		const val PHONE = "phone"
+		const val NAS = "nas"
 
 		/** Pure: the PC the app shows. */
 		fun choose(selected: String, pcs: List<PcState>): PcState? =

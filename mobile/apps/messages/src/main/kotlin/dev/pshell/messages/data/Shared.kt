@@ -1,5 +1,6 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -69,9 +70,9 @@ object Notify {
 	val LEVELS = listOf(IMPORTANT, ALL, NEVER)
 
 	fun label(level: String) = when (level) {
-		ALL -> "All"
-		NEVER -> "Never"
-		else -> "Important only"
+		ALL -> tr("All")
+		NEVER -> tr("Never")
+		else -> tr("Important only")
 	}
 
 	fun notifies(level: String, important: Boolean) = when (level) {

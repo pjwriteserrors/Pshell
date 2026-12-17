@@ -31,6 +31,22 @@ function atPhone(status, phone, now) {
 	return phoneState(phone, now).inUse;
 }
 
+// How long a held idle inhibitor (a video that plays) keeps counting as
+// somebody at the PC without any input: a film, not a forgotten tab.
+const INHIBITED_MAX_S = 3 * 3600;
+
+// Whether the user is at the PC (core/services/Presence.qml): not locked,
+// and input within the minute, or an idle inhibitor of a player held (and
+// input within INHIBITED_MAX_S). The shell's own keep-awake inhibits idle
+// too, but says nothing about where the user is. idle: a minute without
+// input; idleHeld: the same, counting inhibitors; idleLong: INHIBITED_MAX_S
+// without input.
+function atPc(locked, idle, idleHeld, idleLong, keepAwake) {
+	if (locked) return false;
+	if (!idle) return true;
+	return !keepAwake && !idleHeld && !idleLong;
+}
+
 // → "deliver", or why not: "phone-owns", "at-pc", "at-phone"
 function decide(pcAway, phone, now, status) {
 	const side = phoneState(phone, now);

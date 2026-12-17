@@ -1,5 +1,6 @@
 package dev.pshell.rhymes.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,32 +51,37 @@ interface Shell {
 }
 
 enum class TabId(val label: String, val icon: String) {
-	Songs("Songs", "playlist_music"),
-	Daily("Daily", "fire"),
-	Ideas("Ideas", "lightbulb_outline"),
+	Songs("Songs", "feather"),
+	Daily("Daily", "calendar_today"),
 }
 
-/** A screen over the tabs; all of a song's screens share the cursor's line ([Session]). */
+/** The tabs of a song's screen. */
+enum class SongTab(val label: String) { Sheet("Sheet"), Takes("Takes"), Rap("Rap"), Versions("Versions") }
+
+/** A screen over the tabs; all of a song's tabs share the cursor's line ([Session]). */
 sealed interface Page {
-	data class Sheet(val song: String) : Page
-	data class Beat(val song: String) : Page
-	data class Takes(val song: String) : Page
-	data class Rap(val song: String) : Page
-	data class Versions(val song: String) : Page
+	data class Song(val song: String) : Page
+	data class Timing(val song: String) : Page
+	data object Settings : Page
 }
 
 class Nav {
 	var tab by mutableStateOf(TabId.Songs)
 	val pages = mutableStateListOf<Page>()
+	/** the tab of the open song */
+	var songTab by mutableStateOf(SongTab.Sheet)
+	/** Songs' chip: 0 all, 1 songs, 2 ideas */
+	var chip by mutableStateOf(0)
 
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
 	}
 
 	/** A song's sheet with nothing else over the tabs. */
-	fun open(song: String) {
+	fun open(song: String, tab: SongTab = SongTab.Sheet) {
 		pages.clear()
-		pages += Page.Sheet(song)
+		songTab = tab
+		pages += Page.Song(song)
 	}
 
 	fun pop() {
@@ -96,9 +102,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -129,22 +135,19 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	val page = nav.pages.lastOrNull()
 	Box(Modifier.fillMaxSize()) {
 		when (page) {
-			is Page.Rap -> RapScreen(app, nav, page.song)
-			is Page.Sheet -> SheetScreen(app, shell, nav, page.song)
+			is Page.Song -> SongScreen(app, shell, nav, page.song)
 			else -> Box(Modifier.fillMaxSize()) {
 				Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 					when (page) {
-						is Page.Beat -> BeatScreen(app, shell, nav, page.song)
-						is Page.Takes -> TakesScreen(app, shell, nav, page.song)
-						is Page.Versions -> VersionsScreen(app, nav, page.song)
+						is Page.Timing -> TimingScreen(app, nav, page.song)
+						Page.Settings -> RhymesSettings(app, nav)
 						else -> when (nav.tab) {
 							TabId.Songs -> SongsScreen(app, nav)
 							TabId.Daily -> DailyScreen(app, nav)
-							TabId.Ideas -> IdeasScreen(app)
 						}
 					}
 				}
-				if (page == null) dev.pshell.lib.ui.Dock(TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+				dev.pshell.lib.ui.Dock(TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 			}
 		}
 		SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) 96.dp else 12.dp)) {

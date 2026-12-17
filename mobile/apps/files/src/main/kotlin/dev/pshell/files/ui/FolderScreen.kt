@@ -1,5 +1,6 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.files.data.Layouts
 
 import androidx.activity.compose.BackHandler
@@ -53,6 +54,7 @@ import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
+import kotlinx.coroutines.launch
 
 enum class Sort(val label: String) { Name("By name"), Date("Newest first"), Size("Largest first") }
 
@@ -79,7 +81,7 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 				is Page.Tagged -> repo.tagged(pc, page.tag)
 				is Page.Collected -> repo.collection(pc, page.collection)
 				is Page.Found -> repo.search(pc, page.path, page.query)
-				is Page.View -> null
+				is Page.View, Page.Settings, Page.Offline -> null
 			}
 			failed = ""
 		} catch (error: Exception) {
@@ -91,11 +93,11 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 	LaunchedEffect(sheet == null) { if (sheet == null && listing != null) reload++ }
 	BackHandler(selected.isNotEmpty() && nav.sheet == null) { selected = emptySet() }
 	val title = when (page) {
-		is Page.Folder -> if (page.path == library?.home) "Home" else page.path.substringAfterLast('/').ifEmpty { "/" }
+		is Page.Folder -> if (page.path == library?.home) tr("Home") else page.path.substringAfterLast('/').ifEmpty { "/" }
 		is Page.Tagged -> page.tag.name
 		is Page.Collected -> page.collection.name
 		is Page.Found -> "“${page.query}”"
-		is Page.View -> ""
+		is Page.View, Page.Settings, Page.Offline -> ""
 	}
 	val entries = listing?.entries.orEmpty()
 	val folders = entries.filter { it.dir }
@@ -122,19 +124,19 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 			IconBtn("sort") {
 				sort = Sort.entries[(sort.ordinal + 1) % Sort.entries.size]
 				repo.prefs.edit().putInt("sort", sort.ordinal).apply()
-				repo.say(sort.label)
+				repo.say(when (sort) { Sort.Name -> tr("By name"); Sort.Date -> tr("Newest first"); Sort.Size -> tr("Largest first") })
 			}
 			IconBtn(if (grid) "view_list" else "view_grid_outline") {
 				chosenGrid = !grid
 				repo.prefs.edit().putBoolean(gridKey, !grid).apply()
 			}
 		}
-		if (page is Page.Folder) Crumb(pcs.firstOrNull { it.id == pc }?.let(::pcIcon) ?: "monitor", repo.name(pc), page.path, library?.home.orEmpty()) { nav.push(Page.Folder(pc, it)) }
+		if (page is Page.Folder) Crumb(if (pc == Repo.NAS) "nas" else pcs.firstOrNull { it.id == pc }?.let(::pcIcon) ?: "monitor", repo.name(pc), page.path, if (pc == Repo.NAS) "" else library?.home.orEmpty()) { nav.push(Page.Folder(pc, it)) }
 		Box(Modifier.weight(1f)) {
 			LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (selected.isEmpty()) 16.dp else 84.dp),
 				horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 				if (failed.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(failed, Modifier.padding(8.dp)) }
-				else if (listing != null && entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted("Empty", Modifier.padding(8.dp)) }
+				else if (listing != null && entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(tr("Empty"), Modifier.padding(8.dp)) }
 				if (folders.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
 					Card(tight = true, modifier = Modifier.padding(top = 0.dp)) {
 						for (folder in folders) EntryRow(app, pc, folder, if (page is Page.Folder) "" else Format.short(folder.parent, library?.home.orEmpty()),
@@ -152,7 +154,7 @@ fun FolderScreen(app: App, shell: Shell, nav: Nav, page: Page) {
 						}
 					}
 				}
-				if (listing?.more == true) item(span = { GridItemSpan(maxLineSpan) }) { Muted("Only the first ${entries.size} are shown", Modifier.padding(8.dp)) }
+				if (listing?.more == true) item(span = { GridItemSpan(maxLineSpan) }) { Muted(tr("Only the first %d are shown", entries.size), Modifier.padding(8.dp)) }
 			}
 			if (selected.isNotEmpty()) SelBar(app, nav, pc, chosen, Modifier.align(Alignment.BottomCenter)) { selected = emptySet() }
 		}
@@ -172,7 +174,7 @@ private fun Crumb(icon: String, pcName: String, path: String, home: String, onGo
 		if (below) {
 			Glyph("chevron_right", 14f, Theme.colors.faint)
 			val target = home
-			Text("Home", Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = { if (target != path) onGo(target) }), color = if (parts.isEmpty()) Theme.colors.fg else Theme.colors.muted,
+			Text(tr("Home"), Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = { if (target != path) onGo(target) }), color = if (parts.isEmpty()) Theme.colors.fg else Theme.colors.muted,
 				style = Theme.text(13f, if (parts.isEmpty()) 700 else 400))
 		}
 		parts.forEachIndexed { index, part ->
@@ -213,18 +215,27 @@ private fun SelBar(app: App, nav: Nav, pc: String, chosen: List<Entry>, modifier
 		modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(58.dp).clip(RoundedCornerShape(29.dp)).background(Theme.colors.surface3).padding(start = 18.dp, end = 8.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		Text("${chosen.size} selected", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 700))
+		Text(tr("%d selected", chosen.size), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 700))
 		IconBtn("cellphone_arrow_down") { Actions.toPhone(app, pc, chosen); clear() }
+		if (pc == Repo.NAS) {
+			IconBtn("delete_outline") {
+				nav.confirm = Confirm(tr("Delete %d?", chosen.size), tr("Delete")) {
+					app.scope.launch { runCatching { app.repo.nas.delete(chosen.map { it.path }) }.onFailure { app.repo.say(app.repo.describe(it)) } }
+				}
+				clear()
+			}
+			return@Row
+		}
 		IconBtn("tray_arrow_down") { Actions.shelf(app, nav, pc, chosen.map { it.path }); clear() }
 		IconBtn("send_outline") { Actions.sendTo(app, nav, pc, chosen) }
 		IconBtn("tag_outline") { Actions.tag(app, nav, pc, chosen) }
 		IconBtn("dots_vertical") {
 			nav.choose("", listOfNotNull(
-				Choice("folder_multiple_outline", "Collection") { Actions.collect(app, nav, pc, chosen) },
-				chosen.singleOrNull()?.let { one -> Choice("monitor_screenshot", "Open on PC") { Actions.openOnPc(app, pc, one) } },
-				Choice("folder_eye_outline", "Show on PC") { Actions.reveal(app, pc, chosen.first().path) },
-				chosen.singleOrNull()?.let { one -> Choice("pencil_outline", "Rename") { Actions.rename(app, nav, pc, one); clear() } },
-				Choice("close", "Clear selection") { clear() },
+				Choice("folder_multiple_outline", tr("Collection")) { Actions.collect(app, nav, pc, chosen) },
+				chosen.singleOrNull()?.let { one -> Choice("monitor_screenshot", tr("Open on PC")) { Actions.openOnPc(app, pc, one) } },
+				Choice("folder_eye_outline", tr("Show on PC")) { Actions.reveal(app, pc, chosen.first().path) },
+				chosen.singleOrNull()?.let { one -> Choice("pencil_outline", tr("Rename")) { Actions.rename(app, nav, pc, one); clear() } },
+				Choice("close", tr("Clear selection")) { clear() },
 			))
 		}
 	}

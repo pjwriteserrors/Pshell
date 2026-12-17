@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -92,22 +93,13 @@ fun PcChips(pcs: List<PcState>, selected: String, server: Boolean = false, label
 	if (pcs.size <= 1 && !server) return
 	ChipRow {
 		for (pc in pcs) Pill(label(pc), on = pc.id == shown, icon = pcIcon(pc), live = pc.linked) { onSelect(pc.id) }
-		if (server) Pill("Server", on = shown == Repo.SERVER, icon = "server") { onSelect(Repo.SERVER) }
+		if (server) Pill(tr("Server"), on = shown == Repo.SERVER, icon = "server") { onSelect(Repo.SERVER) }
 	}
 }
 
 /** `.sw` */
 @Composable
 fun Switch(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = KitToggle(on, onChange, enabled = enabled)
-
-/** `.large` with what sits at its end (the tab's title) */
-@Composable
-fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		LargeTitle(title, Modifier.weight(1f))
-		trailing()
-	}
-}
 
 /** `.pl`: an icon, a name with a muted line, a switch. [sub]: indented under the one before, without an icon. */
 @Composable
@@ -122,16 +114,6 @@ fun SwitchRow(title: String, on: Boolean, icon: String? = null, sub: Boolean = f
 			if (line.isNotEmpty()) Text(line, color = lineColor, style = Theme.text(12f), maxLines = 2, overflow = TextOverflow.Ellipsis)
 		}
 		Switch(on, enabled, onChange)
-	}
-}
-
-/** `.head` of a page: back, the title, what is at the end. */
-@Composable
-fun PageHead(title: String, back: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn("chevron_left", back)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		trailing()
 	}
 }
 
@@ -213,12 +195,11 @@ fun Muted(text: String, modifier: Modifier = Modifier) {
 	Text(text, modifier, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** Nothing to show: an icon and a line in the middle. */
+/** Nothing to show: the kit's empty state, [action] under it. */
 @Composable
 fun Empty(icon: String, text: String, action: (@Composable () -> Unit)? = null) {
-	Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-		Glyph(icon, 40f, Theme.colors.faint)
-		Text(text, color = Theme.colors.muted, style = Theme.text(14f))
+	Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+		dev.pshell.lib.ui.EmptyState(icon, text)
 		action?.invoke()
 	}
 }
@@ -267,37 +248,20 @@ fun Picture(image: ImageBitmap?, modifier: Modifier, fallback: Color = Theme.col
 	}
 }
 
-/** The sheets over everything: a task's, or a list to choose from. */
+/** The sheet over everything: a task's, an agent's, or a list to choose from. */
 @Composable
 fun Sheets(app: App, nav: Nav) {
-	val sheet = nav.sheet
-	AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
-		Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null) { nav.sheet = null })
-	}
-	AnimatedVisibility(sheet != null, Modifier.fillMaxSize(), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-			// what was shown stays while the sheet slides out
-			var last by remember { mutableStateOf(sheet) }
-			if (sheet != null) last = sheet
-			Column(
-				Modifier.fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
-					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
-			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-				when (val shown = last) {
-					is Sheet.Task -> TaskSheet(app, nav, shown.pc, shown.task)
-					is Sheet.Choose -> ChooseSheet(nav, shown)
-					null -> Unit
-				}
-			}
-		}
+	when (val shown = nav.sheet) {
+		is Sheet.Task -> dev.pshell.lib.ui.KitSheet({ nav.sheet = null }) { TaskSheet(app, nav, shown.pc, shown.task) }
+		is Sheet.Agent -> dev.pshell.lib.ui.KitSheet({ nav.sheet = null }, shown.agent.topic.ifEmpty { shown.agent.agent }) { AgentSheet(app, nav, shown.agent) }
+		is Sheet.Choose -> dev.pshell.lib.ui.KitSheet({ nav.sheet = null }, shown.title.ifEmpty { null }) { ChooseSheet(nav, shown) }
+		null -> Unit
 	}
 }
 
 @Composable
 private fun ChooseSheet(nav: Nav, sheet: Sheet.Choose) {
-	if (sheet.title.isNotEmpty()) Text(sheet.title, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
-	Column(Modifier.verticalScroll(rememberScrollState())) {
+	Column {
 		for (choice in sheet.choices) {
 			Row(
 				Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { nav.sheet = null; choice.run() }.padding(horizontal = 8.dp, vertical = 12.dp),

@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -32,7 +35,7 @@ data class CalendarInfo(val href: String, val name: String, val color: String, v
 			list.firstOrNull { !it.readOnly && it.href.trimEnd('/').endsWith("/default") } ?: list.firstOrNull { !it.readOnly }
 
 		fun list(json: JsonElement?): List<CalendarInfo> = json["calendars"].list.map {
-			CalendarInfo(it["href"].str, it["name"].str.ifEmpty { "Calendar" }, it["color"].str, it["access"].str == "read")
+			CalendarInfo(it["href"].str, it["name"].str.ifEmpty { tr("Calendar") }, it["color"].str, it["access"].str == "read")
 		}
 	}
 }
@@ -206,6 +209,7 @@ object Meetings {
 data class Reminder(
 	val id: String, val title: String, val note: String, val at: Double?, val allDay: Boolean, val next: Double?,
 	val trigger: String, val level: String, val state: String, val url: String, val repeating: Boolean,
+	val source: String = "",
 ) {
 	val open get() = state == "open"
 
@@ -213,6 +217,7 @@ data class Reminder(
 		fun of(it: JsonElement?) = Reminder(
 			it["id"].str, it["title"].str, it["note"].str, it["at"].num, it["all_day"].bool, it["next"].num,
 			it["trigger"].str.ifEmpty { "time" }, it["level"].str, it["state"].str, it["url"].str, !it["repeat"].isNull,
+			it["source"].str,
 		)
 
 		fun list(json: JsonElement?): List<Reminder> = json["reminders"].list.map(::of)
@@ -221,12 +226,12 @@ data class Reminder(
 		fun active(json: JsonElement?): Set<String> = json["active"].list.map { it["reminder"]["id"].str }.toSet()
 
 		fun triggerText(trigger: String) = when (trigger) {
-			"unlock" -> "At the PC"
-			"leave_home" -> "When leaving"
-			"arrive_home" -> "When home"
-			"washer_done" -> "Washer done"
-			"qtrack_stop" -> "After tracking"
-			"game_end" -> "After the game"
+			"unlock" -> tr("At the PC")
+			"leave_home" -> tr("When leaving")
+			"arrive_home" -> tr("When home")
+			"washer_done" -> tr("Washer done")
+			"qtrack_stop" -> tr("After tracking")
+			"game_end" -> tr("After the game")
 			else -> ""
 		}
 	}
@@ -356,10 +361,10 @@ object Levels {
 	val all = listOf("quiet", "normal", "important", "fullscreen")
 
 	fun name(level: String) = when (level) {
-		"quiet" -> "Quiet"
-		"important" -> "Important"
-		"fullscreen" -> "Fullscreen"
-		else -> "Normal"
+		"quiet" -> tr("Quiet")
+		"important" -> tr("Important")
+		"fullscreen" -> tr("Fullscreen")
+		else -> tr("Normal")
 	}
 
 	fun glyph(level: String) = when (level) {

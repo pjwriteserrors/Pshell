@@ -1,5 +1,6 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,7 +70,7 @@ fun ViewerScreen(app: App, shell: Shell, nav: Nav, page: Page.View) {
 			Text(entry.name, color = Color.White, style = Theme.text(15f, 600), maxLines = 2, overflow = TextOverflow.Ellipsis)
 			if (failed.isNotEmpty()) {
 				Text(failed, color = Color.White.copy(alpha = 0.7f), style = Theme.text(13f))
-				Btn("Back", { nav.pop() }, primary = false)
+				Btn(tr("Back"), { nav.pop() }, primary = false)
 			} else {
 				Bar(progress, Modifier.width(220.dp))
 				Text(if (entry.size > 0) Format.of((progress * entry.size).toLong(), entry.size) else "", color = Color.White.copy(alpha = 0.7f), style = Theme.text(12f))

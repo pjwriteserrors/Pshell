@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -113,11 +115,12 @@ fun pcIcon(pc: PcState): String = if (pc.kind == "laptop") "laptop" else "monito
 
 /** `.pcsel`: the member's PCs (and the phone) to look at. */
 @Composable
-fun PcChips(pcs: List<PcState>, selected: String, phone: Boolean, onSelect: (String) -> Unit) {
+fun PcChips(pcs: List<PcState>, selected: String, phone: Boolean, nas: Boolean = false, onSelect: (String) -> Unit) {
 	val shown = Repo.choose(selected, pcs)?.id
 	ChipRow {
-		for (pc in pcs) Pill(pc.name, on = selected != Repo.PHONE && pc.id == shown, icon = pcIcon(pc), live = pc.linked) { onSelect(pc.id) }
-		if (phone) Pill("Phone", on = selected == Repo.PHONE, icon = "cellphone") { onSelect(Repo.PHONE) }
+		for (pc in pcs) Pill(pc.name, on = selected != Repo.PHONE && selected != Repo.NAS && pc.id == shown, icon = pcIcon(pc), live = pc.linked) { onSelect(pc.id) }
+		if (nas) Pill("NAS", on = selected == Repo.NAS, icon = "nas") { onSelect(Repo.NAS) }
+		if (phone) Pill(tr("Phone"), on = selected == Repo.PHONE, icon = "cellphone") { onSelect(Repo.PHONE) }
 	}
 }
 
@@ -183,33 +186,15 @@ fun Muted(text: String, modifier: Modifier = Modifier) {
 /** The sheets over everything: a file's, or a list to choose from. */
 @Composable
 fun Sheets(app: App, shell: Shell, nav: Nav) {
-	val sheet = nav.sheet
-	AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
-		Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null) { nav.sheet = null })
-	}
-	AnimatedVisibility(sheet != null, Modifier.fillMaxSize(), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-			// what was shown stays while the sheet slides out
-			var last by remember { mutableStateOf(sheet) }
-			if (sheet != null) last = sheet
-			Column(
-				Modifier.fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
-					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
-			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-				when (val shown = last) {
-					is Sheet.File -> FileSheet(app, shell, nav, shown.pc, shown.entry)
-					is Sheet.Choose -> ChooseSheet(nav, shown)
-					null -> Unit
-				}
-			}
-		}
+	when (val sheet = nav.sheet) {
+		is Sheet.File -> dev.pshell.lib.ui.KitSheet({ nav.sheet = null }) { FileSheet(app, shell, nav, sheet.pc, sheet.entry) }
+		is Sheet.Choose -> dev.pshell.lib.ui.KitSheet({ nav.sheet = null }, sheet.title.ifEmpty { null }, scroll = false) { ChooseSheet(nav, sheet) }
+		null -> Unit
 	}
 }
 
 @Composable
 private fun ChooseSheet(nav: Nav, sheet: Sheet.Choose) {
-	if (sheet.title.isNotEmpty()) Text(sheet.title, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
 	Column(Modifier.verticalScroll(rememberScrollState())) {
 		for (choice in sheet.choices) {
 			Row(
@@ -246,26 +231,26 @@ fun Gap(height: Int) = Spacer(Modifier.height(height.dp))
 object Actions {
 	fun toPhone(app: App, pc: String, entries: List<Entry>) {
 		val files = entries.filter { !it.dir }
-		if (files.isEmpty()) return app.repo.say("Folders cannot be fetched")
+		if (files.isEmpty()) return app.repo.say(tr("Folders cannot be fetched"))
 		for (entry in files) FetchWorker.start(app, pc, app.repo.name(pc), entry.name, entry.size, path = entry.path)
-		app.repo.say(if (files.size == 1) "${files[0].name} comes to the phone" else "${files.size} files come to the phone")
+		app.repo.say(if (files.size == 1) tr("%s comes to the phone", files[0].name) else tr("%d files come to the phone", files.size))
 	}
 
-	fun openOnPc(app: App, pc: String, entry: Entry) = app.repo.act(pc, "library", "open", obj("path" to entry.path), "Opened on ${app.repo.name(pc)}")
+	fun openOnPc(app: App, pc: String, entry: Entry) = app.repo.act(pc, "library", "open", obj("path" to entry.path), tr("Opened on %s", app.repo.name(pc)))
 
-	fun reveal(app: App, pc: String, path: String) = app.repo.act(pc, "library", "reveal", obj("path" to path), "Shown on ${app.repo.name(pc)}")
+	fun reveal(app: App, pc: String, path: String) = app.repo.act(pc, "library", "reveal", obj("path" to path), tr("Shown on %s", app.repo.name(pc)))
 
 	/** Onto a shelf of that PC: the one open, a choice among several, or a new one. */
 	fun shelf(app: App, nav: Nav, pc: String, paths: List<String>) {
 		val open = app.repo.shelves.value.open
 		fun put(id: String?) {
 			val args = if (id == null) obj("paths" to JsonArray(paths.map(::JsonPrimitive))) else obj("paths" to JsonArray(paths.map(::JsonPrimitive)), "id" to idArg(id))
-			app.repo.act(pc, "shelves", "add", args, if (paths.size == 1) "On the shelf" else "${paths.size} files on the shelf")
+			app.repo.act(pc, "shelves", "add", args, if (paths.size == 1) tr("On the shelf") else tr("%d files on the shelf", paths.size))
 		}
 		when (open.size) {
 			0 -> put(null)
 			1 -> put(open[0].id)
-			else -> nav.choose("Shelf", open.map { Choice("tray_full", it.name, "${it.items.size} items") { put(it.id) } } + Choice("plus", "New shelf") { put(null) })
+			else -> nav.choose(tr("Shelf"), open.map { Choice("tray_full", it.name, trn(it.items.size, "%d item", "%d items")) { put(it.id) } } + Choice("plus", tr("New shelf")) { put(null) })
 		}
 	}
 
@@ -274,23 +259,23 @@ object Actions {
 		val repo = app.repo
 		val here = repo.name(pc)
 		val others = repo.core.pcs.value.filter { it.id != pc }
-		val choices = mutableListOf(Choice("cellphone", "Phone") { toPhone(app, pc, entries) })
+		val choices = mutableListOf(Choice("cellphone", tr("Phone")) { toPhone(app, pc, entries) })
 		for (other in others) choices += Choice(pcIcon(other), other.name, if (other.linked) "" else Repo.offline(other)) {
 			app.scope.launch {
 				try {
 					val known = repo.pcsViews.value[pc]
 						?: kotlinx.coroutines.withTimeoutOrNull(8_000) { repo.core.topic(pc, "pcs").first { it != null } }?.let { dev.pshell.files.data.PcsView.of(it) }
 					val device = (known?.devices ?: emptyList()).firstOrNull { it.name.equals(other.name, ignoreCase = true) }
-						?: return@launch repo.say("$here is not paired with ${other.name}")
+						?: return@launch repo.say(tr("%s is not paired with %s", here, other.name))
 					repo.call(pc, "pcs", "send", obj("id" to device.id, "paths" to JsonArray(entries.map { JsonPrimitive(it.path) })), 30)
-					repo.say(if (entries.size == 1) "${entries[0].name} goes to ${other.name}" else "${entries.size} files go to ${other.name}")
+					repo.say(if (entries.size == 1) tr("%s goes to %s", entries[0].name, other.name) else tr("%d files go to %s", entries.size, other.name))
 				} catch (error: Exception) {
 					repo.say(repo.describe(error))
 				}
 			}
 		}
-		choices += Choice("tray_arrow_down", "Shelf") { shelf(app, nav, pc, entries.map { it.path }) }
-		nav.choose("Send to", choices)
+		choices += Choice("tray_arrow_down", tr("Shelf")) { shelf(app, nav, pc, entries.map { it.path }) }
+		nav.choose(tr("Send to"), choices)
 	}
 
 	/** A tag on (or off) the files; a new one asked for by name. */
@@ -298,13 +283,13 @@ object Actions {
 		val tags = app.repo.library.value?.tags.orEmpty()
 		fun toggle(id: String) = app.scope.launch {
 			for (entry in entries) runCatching { app.repo.call(pc, "library", "tag", obj("path" to entry.path, "id" to id)) }.onFailure { app.repo.say(app.repo.describe(it)) }
-			app.repo.say("Tagged")
+			app.repo.say(tr("Tagged"))
 		}
-		nav.choose("Tag", tags.map { tag ->
+		nav.choose(tr("Tag"), tags.map { tag ->
 			val on = entries.isNotEmpty() && entries.all { tag.id in it.tags }
-			Choice("tag_outline", tag.name, if (on) "Remove" else "", tag.color) { toggle(tag.id) }
-		} + Choice("plus", "New tag") {
-			nav.ask = Asking("New tag", "", "Add", "Name") { name ->
+			Choice("tag_outline", tag.name, if (on) tr("Remove") else "", tag.color) { toggle(tag.id) }
+		} + Choice("plus", tr("New tag")) {
+			nav.ask = Asking(tr("New tag"), "", tr("Add"), tr("Name")) { name ->
 				app.scope.launch {
 					try {
 						val id = app.repo.call(pc, "library", "newTag", obj("name" to name))["id"].str
@@ -321,13 +306,13 @@ object Actions {
 		val collections = app.repo.library.value?.collections.orEmpty()
 		fun toggle(id: String) = app.scope.launch {
 			for (entry in entries) runCatching { app.repo.call(pc, "library", "collect", obj("path" to entry.path, "id" to id)) }.onFailure { app.repo.say(app.repo.describe(it)) }
-			app.repo.say("Collection changed")
+			app.repo.say(tr("Collection changed"))
 		}
-		nav.choose("Collection", collections.map { collection ->
+		nav.choose(tr("Collection"), collections.map { collection ->
 			val on = entries.isNotEmpty() && entries.all { collection.id in it.collections }
-			Choice("folder_multiple_outline", collection.name, if (on) "Remove" else "") { toggle(collection.id) }
-		} + Choice("plus", "New collection") {
-			nav.ask = Asking("New collection", "", "Add", "Name") { name ->
+			Choice("folder_multiple_outline", collection.name, if (on) tr("Remove") else "") { toggle(collection.id) }
+		} + Choice("plus", tr("New collection")) {
+			nav.ask = Asking(tr("New collection"), "", tr("Add"), tr("Name")) { name ->
 				app.scope.launch {
 					try {
 						val id = app.repo.call(pc, "library", "newCollection", obj("name" to name))["id"].str
@@ -341,15 +326,15 @@ object Actions {
 	}
 
 	fun rename(app: App, nav: Nav, pc: String, entry: Entry, done: (String) -> Unit = {}) {
-		nav.ask = Asking("Rename", entry.name, "Rename") { name ->
+		nav.ask = Asking(tr("Rename"), entry.name, tr("Rename")) { name ->
 			if (name == entry.name) return@Asking
 			app.scope.launch {
 				try {
 					val path = app.repo.call(pc, "library", "rename", obj("path" to entry.path, "name" to name), 30)["path"].str
-					app.repo.say("Renamed")
+					app.repo.say(tr("Renamed"))
 					done(path)
 				} catch (error: Exception) {
-					app.repo.say(if (error is dev.pshell.lib.link.LinkError && error.code == "exists") "$name already exists" else app.repo.describe(error))
+					app.repo.say(if (error is dev.pshell.lib.link.LinkError && error.code == "exists") tr("%s already exists", name) else app.repo.describe(error))
 				}
 			}
 		}
@@ -358,7 +343,7 @@ object Actions {
 	/** A copy into the cache, then to another app. */
 	fun share(app: App, shell: Shell, pc: String, entry: Entry, open: Boolean = false) = app.scope.launch {
 		try {
-			app.repo.say("Fetching ${entry.name}")
+			app.repo.say(tr("Fetching %s", entry.name))
 			val file = app.repo.cached(pc, entry)
 			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { if (open) shell.openFile(file, entry.name) else shell.share(file, entry.name) }
 		} catch (error: Exception) {
@@ -367,11 +352,3 @@ object Actions {
 	}
 }
 
-/** a tab's head: icons on the right, then the large title */
-@Composable
-fun TabHead(title: String, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
-	Column {
-		Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = trailing)
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.padding(bottom = 12.dp))
-	}
-}

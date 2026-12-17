@@ -219,7 +219,18 @@ data class RgbDevice(val id: String, val name: String, val kind: String, val pre
 /** A notice of core for the phone (`GET /api/smarthome/notices`). */
 data class Notice(val id: String, val at: Double, val kind: String, val title: String, val text: String, val node: String) {
 	companion object {
+		/** the printer's notices: the Printer app shows those */
+		val PRINTER = setOf("print_done", "print_failed", "spool_swap_soon", "spool_swap", "filament_low")
+
 		fun of(json: JsonElement?) = Notice(json["id"].str, json["at"].num ?: 0.0, json["kind"].str, json["title"].str, json["text"].str, json["node"].str)
+	}
+}
+
+/** The printer in short (core's `printer`), for Home's link to the Printer app. */
+data class PrinterBrief(val configured: Boolean, val online: Boolean, val printing: Boolean, val paused: Boolean, val progress: Double) {
+	companion object {
+		fun of(json: JsonElement?): PrinterBrief? = if (json.isNull || json !is JsonObject) null else
+			PrinterBrief(json["configured"].bool, json["online"].bool, json["printing"].bool, json["paused"].bool, json["progress"].num ?: 0.0)
 	}
 }
 

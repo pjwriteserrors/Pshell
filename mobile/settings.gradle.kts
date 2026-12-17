@@ -57,8 +57,19 @@ include(":apps:messages")
 // (sync collection `mind` holds only ciphertext), app lock (docs/mind-app.md)
 include(":apps:mind")
 include(":apps:nas")
+// Skin: skincare routine (morning, evening, before the shower), products with an
+// ingredient check without AI (Open Beauty Facts, OCR, a bundled INCI table),
+// own ratings, shower-day plan, own reminders; sync `skin` (docs/skin-app.md)
+include(":apps:skin")
+// Kitchen: recipes (Health's dishes with steps), cooking, the household's shopping list,
+// the pantry with best-before dates, receipts, offers nearby; imports by Claude on a PC
+// (sync `kitchen`, `food`, `ai`; docs/kitchen-app.md, docs/mockups/redesign/kitchen.html)
+include(":apps:kitchen")
 include(":apps:remote")
 include(":apps:rhymes")
+// Printer: the Kobra S1 through core, its camera, the PC's jobs, the spools with one in the printer
+// (no ACE), swaps, stats, the Filament widget (docs/mobile-apps.md › Printer)
+include(":apps:printer")
 include(":apps:smarthome")
 include(":apps:streams")
 // System: the PCs and the server live, tasks with alarms, updates, VPN, SSH, VMs,

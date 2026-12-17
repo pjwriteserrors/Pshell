@@ -28,7 +28,8 @@ MARKS_PER_SERIES = 3          # episodes ahead whose marks go along
 SILENCES = 200
 EVERY = 60                    # an export at most this often while things change
 SOON = 3                      # after something came from the phone
-OPS = ("follow", "dismiss", "teach", "mark", "source", "series", "add", "unfollow")
+OPS = ("follow", "dismiss", "teach", "mark", "source", "series", "add", "unfollow", "settings")
+PHONE_SETTINGS = ("sponsorBlock", "autoNext", "trimSilence")
 
 
 def ok_id(value):
@@ -342,6 +343,8 @@ def decide(d, fields):
         return d.add_source({"input": str(args["input"])})
     if op == "unfollow":
         return d.unfollow_series({"id": str(args["id"])})
+    if op == "settings":
+        return d.set_settings({key: bool(args[key]) for key in PHONE_SETTINGS if key in args})
     return None
 
 

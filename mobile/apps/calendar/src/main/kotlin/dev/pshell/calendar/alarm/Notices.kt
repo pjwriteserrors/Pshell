@@ -1,5 +1,7 @@
 package dev.pshell.calendar.alarm
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -38,11 +40,11 @@ object Notices {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(NORMAL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-		manager.createNotificationChannel(NotificationChannel(IMPORTANT, "Important reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+		manager.createNotificationChannel(NotificationChannel(NORMAL, tr("Reminders"), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(IMPORTANT, tr("Important reminders"), NotificationManager.IMPORTANCE_HIGH).apply {
 			enableVibration(true)
 		})
-		manager.createNotificationChannel(NotificationChannel(ALARM, "Reminder alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+		manager.createNotificationChannel(NotificationChannel(ALARM, tr("Reminder alarms"), NotificationManager.IMPORTANCE_HIGH).apply {
 			setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
 			enableVibration(true)
 			vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
@@ -92,11 +94,11 @@ object Notices {
 			.setContentIntent(open)
 			.setOnlyAlertOnce(!alert)
 			.setCategory(if (level == "fullscreen") Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
-			.addAction(action("Done", DONE))
+			.addAction(action(tr("Done"), DONE))
 			.addAction(action(Snooze.Minutes5.label, SNOOZE, Snooze.Minutes5.name))
 			.addAction(action(Snooze.Hour.label, SNOOZE, Snooze.Hour.name))
 		if (timed) builder.setWhen(occurrence * 1000).setShowWhen(true)
-		else builder.setShowWhen(false).setSubText(Reminder.triggerText(reminder.trigger).lowercase())
+		else builder.setShowWhen(false).setSubText(Reminder.triggerText(reminder.trigger).let { if (Lang.de) it else it.lowercase() })
 		when (level) {
 			"normal" -> builder.setAutoCancel(true)
 			"important" -> builder.setOngoing(true)
@@ -150,7 +152,16 @@ object Notices {
 		PendingIntent.getBroadcast(context, code("network"), Intent(context, AlarmReceiver::class.java).setAction(NETWORK), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
-enum class Snooze(val label: String) { Minutes5("5 min"), Hour("1 h"), Tomorrow("Tomorrow"), Pc("At PC") }
+enum class Snooze {
+	Minutes5, Hour, Tomorrow, Pc;
+
+	val label: String get() = when (this) {
+		Minutes5 -> tr("5 min")
+		Hour -> tr("1 h")
+		Tomorrow -> tr("Tomorrow")
+		Pc -> tr("At PC")
+	}
+}
 
 /** Alarms, notification buttons, networks, and what makes the alarms be set again (boot, update, time, time zone, the exact alarm permission). */
 class AlarmReceiver : BroadcastReceiver() {

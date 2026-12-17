@@ -77,8 +77,7 @@ fun ColourWheel(colour: Rgb, modifier: Modifier = Modifier, onDone: (Rgb) -> Uni
 @Composable
 fun ColourSheet(title: String, colour: Rgb, quick: List<Rgb>, onDismiss: () -> Unit, onDone: (Rgb) -> Unit = {}, onPick: (Rgb) -> Unit) {
 	var hex by remember(colour) { mutableStateOf(colour.hex) }
-	Sheet(onDismiss) {
-		SheetTitle(title)
+	dev.pshell.lib.ui.KitSheet(onDismiss, title) {
 		Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
 			ColourWheel(colour, onDone = { hex = it.hex; onDone(it) }) { hex = it.hex; onPick(it) }
 		}

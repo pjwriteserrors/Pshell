@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -119,7 +120,7 @@ fun ScreenPreview(app: App, pcId: String, active: Boolean, every: Long = 1_800) 
 		}
 	}
 
-	val age = if (at == 0L) "" else ((now - at) / 1000).coerceAtLeast(0).let { if (it < 3) "now" else "$it s ago" }
+	val age = if (at == 0L) "" else ((now - at) / 1000).coerceAtLeast(0).let { if (it < 3) tr("now") else tr("%d s ago", it) }
 	Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
 		Box(
 			Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(22.dp)).background(Placeholder)

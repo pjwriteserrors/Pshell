@@ -1,5 +1,6 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,7 @@ fun LockScreen(app: App, shell: Shell) {
 		Box(Modifier.size(74.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { unlock() }, contentAlignment = Alignment.Center) {
 			Glyph("fingerprint", 40f, Theme.colors.primary)
 		}
-		Text(if (failed) "Recovery key" else "Use PIN", Modifier.padding(top = 14.dp, bottom = 60.dp).clickable { if (failed) recover = true else unlock() },
+		Text(if (failed) tr("Recovery key") else tr("Use PIN"), Modifier.padding(top = 14.dp, bottom = 60.dp).clickable { if (failed) recover = true else unlock() },
 			color = Theme.colors.muted, style = Theme.text(13f))
 	}
 }
@@ -78,20 +79,20 @@ fun SetupScreen(app: App, shell: Shell) {
 	when {
 		entering -> EnterKey(app, shell) { entering = false }
 		seed != null -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 24.dp)) {
-			Text("Recovery key", color = Theme.colors.fg, style = Theme.text(24f, 700))
-			Text("Write these down", Modifier.padding(top = 6.dp, bottom = 22.dp), color = Theme.colors.muted, style = Theme.text(14f))
+			Text(tr("Recovery key"), color = Theme.colors.fg, style = Theme.text(24f, 700))
+			Text(tr("Write these down"), Modifier.padding(top = 6.dp, bottom = 22.dp), color = Theme.colors.muted, style = Theme.text(14f))
 			WordGrid(Recovery.words(app.repo.table, seed))
 			Spacer(Modifier.weight(1f))
-			Btn("Done", {
-				shell.authenticate("Mind") { ok -> if (ok) runCatching { app.repo.adopt(seed) }.onFailure { app.repo.say("Could not keep the key") } }
+			Btn(tr("Done"), {
+				shell.authenticate("Mind") { ok -> if (ok) runCatching { app.repo.adopt(seed) }.onFailure { app.repo.say(tr("Could not keep the key")) } }
 			}, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
 		}
 		else -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 150.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 			Mark()
 			Text("Mind", Modifier.padding(top = 14.dp), color = Theme.colors.fg, style = Theme.text(22f, 700))
 			Spacer(Modifier.weight(1f))
-			if (remote == false) Btn("Create key", { created = Seal.newSeed() }, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
-			if (remote != null) Btn("Enter recovery key", { entering = true }, Modifier.fillMaxWidth().padding(top = 10.dp), primary = remote == true, height = 52.dp, size = 15f)
+			if (remote == false) Btn(tr("Create key"), { created = Seal.newSeed() }, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
+			if (remote != null) Btn(tr("Enter recovery key"), { entering = true }, Modifier.fillMaxWidth().padding(top = 10.dp), primary = remote == true, height = 52.dp, size = 15f)
 		}
 	}
 }
@@ -101,18 +102,18 @@ private fun EnterKey(app: App, shell: Shell, onBack: () -> Unit) {
 	var text by remember { mutableStateOf("") }
 	val scope = rememberCoroutineScope()
 	Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp)) {
-		SubHead("Recovery key", onBack = onBack)
-		Tile(radius = 20.dp) { Area(text, { text = it }, "${Seal.SEED} words", minHeight = 140.dp, size = 16f) }
+		SubHead(tr("Recovery key"), onBack = onBack)
+		Tile(radius = 20.dp) { Area(text, { text = it }, tr("%d words", Seal.SEED), minHeight = 140.dp, size = 16f) }
 		Spacer(Modifier.height(16.dp))
 		Spacer(Modifier.weight(1f))
-		Btn("Open", {
+		Btn(tr("Open"), {
 			val seed = Recovery.parse(app.repo.table, text)
 			when {
-				seed == null -> app.repo.say("That is not a recovery key")
+				seed == null -> app.repo.say(tr("That is not a recovery key"))
 				else -> scope.launch {
 					app.repo.remoteHasKey()
-					if (!app.repo.fits(seed)) app.repo.say("Wrong recovery key")
-					else shell.authenticate("Mind") { ok -> if (ok) runCatching { app.repo.adopt(seed) }.onFailure { app.repo.say("Could not keep the key") } }
+					if (!app.repo.fits(seed)) app.repo.say(tr("Wrong recovery key"))
+					else shell.authenticate("Mind") { ok -> if (ok) runCatching { app.repo.adopt(seed) }.onFailure { app.repo.say(tr("Could not keep the key")) } }
 				}
 			}
 		}, Modifier.fillMaxWidth().padding(bottom = 16.dp), height = 52.dp, size = 15f)

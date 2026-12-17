@@ -40,7 +40,10 @@ Singleton {
 	property bool wantLogin: true
 	property bool wantStream: true
 	property bool wantConnect: true
-	// "packet" | "power" | "login" | "sunshine" | "moonlight" | "done" | "failed"
+	// a game to start there before the stream (Games: Play on another PC), "" for the desktop
+	property string wantGame: ""
+	property string gameName: ""
+	// "packet" | "power" | "login" | "game" | "sunshine" | "moonlight" | "done" | "failed"
 	property string phase: ""
 	property string failedPhase: ""
 	property string failure: ""
@@ -49,7 +52,7 @@ Singleton {
 	property real phaseAt: 0
 	property bool pairing: false
 	property string pin: ""
-	readonly property var phases: ["packet", "power", "login", "sunshine", "moonlight"]
+	readonly property var phases: ["packet", "power", "login", "game", "sunshine", "moonlight"]
 	readonly property bool travelling: root.target !== "" && root.phase !== "" && root.phase !== "done" && root.phase !== "failed"
 	readonly property var targetDevice: root.devices.find(device => device.id === root.target) ?? null
 	// a moonlight window of ours is up
@@ -70,6 +73,7 @@ Singleton {
 	function walks(phase) {
 		switch (phase) {
 		case "login": return root.wantLogin;
+		case "game": return root.wantGame !== "";
 		case "sunshine": return root.wantStream;
 		case "moonlight": return root.wantConnect;
 		}
@@ -110,6 +114,11 @@ Singleton {
 	function wake(id) {
 		const d = root.device(id);
 		if (!d || root.travelling || !root.canControl(d)) return;
+		// a plain wake has no game; play() sets it after
+		if (!root.playing) {
+			root.wantGame = "";
+			root.gameName = "";
+		}
 		root.target = id;
 		root.failure = "";
 		root.failedPhase = "";
@@ -118,8 +127,10 @@ Singleton {
 		// a stream needs a session, a connection needs a stream
 		if (root.wantConnect) root.wantStream = true;
 		if (root.wantStream) root.wantLogin = true;
-		if (d.online && d.session && (!root.wantStream || d.stream)) {
-			root.go(root.wantConnect ? "moonlight" : "done");
+		if (d.online && d.session && (!root.wantStream || d.stream || root.wantGame !== "")) {
+			// signed in already: on from there (the game, Sunshine asked for if it is off)
+			root.go("login");
+			root.follow();
 			return;
 		}
 		root.go("packet");
@@ -134,9 +145,34 @@ Singleton {
 		});
 	}
 
+	// Games: a game of that PC, started there and streamed here
+	property bool playing: false
+
+	function play(id, game, name) {
+		const d = root.device(id);
+		if (!d || root.travelling || !root.canControl(d)) return;
+		root.wantLogin = true;
+		root.wantStream = true;
+		root.wantConnect = true;
+		root.wantGame = String(game);
+		root.gameName = String(name || game);
+		root.playing = true;
+		root.wake(id);
+		root.playing = false;
+	}
+
+	function stopGame(id, game) {
+		if (!root.canControl(root.device(id))) return;
+		Netcore.call("POST", `/api/power/${id}/command`, { action: "game-stop", game: String(game) }, (data, error) => {
+			if (error) Notifs.pushInternal("error", "Remote PCs", error, { icon: "gamepad_variant", app: "remote" });
+		});
+	}
+
 	function connect(id) {
 		const d = root.device(id);
 		if (!d || root.travelling || !root.canControl(d)) return;
+		root.wantGame = "";
+		root.gameName = "";
 		root.target = id;
 		root.failure = "";
 		root.failedPhase = "";
@@ -150,8 +186,14 @@ Singleton {
 		root.failure = "";
 		root.remedy = "";
 		root.failedPhase = "";
-		if (from === "packet" || from === "power") root.wake(root.target);
-		else root.go(from);
+		if (from === "packet" || from === "power") {
+			// the game asked for stays
+			root.playing = true;
+			root.wake(root.target);
+			root.playing = false;
+		} else {
+			root.go(from);
+		}
 	}
 
 	function cancel() {
@@ -169,6 +211,8 @@ Singleton {
 		root.failedPhase = "";
 		root.remedy = "";
 		root.pairing = false;
+		root.wantGame = "";
+		root.gameName = "";
 	}
 
 	function fail(phase, message, remedy) {
@@ -183,6 +227,9 @@ Singleton {
 		root.phase = phase;
 		root.phaseAt = Date.now();
 		if (phase === "moonlight") root.stream();
+		if (phase === "game") root.startGame();
+		// signed in without Sunshine (a wake's ticket did not ask): asked for now
+		if (phase === "sunshine" && root.targetDevice && !root.targetDevice.stream) root.command(root.target, "sunshine");
 		if (phase === "done") {
 			Sounds.play("taskDone");
 			root.arrived(root.target);
@@ -204,8 +251,15 @@ Singleton {
 			"packet": true,
 			"power": d.online,
 			"login": d.session,
+			"game": (d.games ?? []).indexOf(root.wantGame) >= 0,
 			"sunshine": d.stream
 		};
+		// the game did not start over there
+		const error = d.game_error;
+		if (root.phase === "game" && error && error.id === root.wantGame && error.at > root.gameErrorAt) {
+			root.fail("game", error.error || `${root.gameName} did not start on ${d.name}`);
+			return;
+		}
 		if (root.phase in reached && reached[root.phase]) {
 			root.go(next());
 			root.follow();
@@ -213,7 +267,7 @@ Singleton {
 	}
 
 	// a step that takes too long
-	readonly property var patience: ({ "power": 240, "login": 120, "sunshine": 90 })
+	readonly property var patience: ({ "power": 240, "login": 120, "game": 120, "sunshine": 90 })
 
 	Timer {
 		interval: 1000
@@ -231,6 +285,9 @@ Singleton {
 			case "login":
 				root.fail("login", `${name} is on but nobody signed in – is its remote login installed (system/install-remote-login.sh)?`);
 				break;
+			case "game":
+				root.fail("game", `${root.gameName} did not start on ${name}`);
+				break;
 			case "sunshine":
 				root.fail("sunshine", `Sunshine did not start on ${name}`);
 				break;
@@ -247,6 +304,20 @@ Singleton {
 			root.go("power");
 			root.follow();
 		}
+	}
+
+	// the failure there was before this start (core's clock): only a newer one counts
+	property real gameErrorAt: 0
+
+	// the game, there (its shell starts it and reports what runs)
+	function startGame() {
+		const d = root.targetDevice;
+		if (!d || root.wantGame === "") return;
+		root.gameErrorAt = Number(d.game_error?.at ?? 0);
+		if ((d.games ?? []).indexOf(root.wantGame) >= 0) return;
+		Netcore.call("POST", `/api/power/${d.id}/command`, { action: "game", game: root.wantGame, stream: true }, (data, error) => {
+			if (error && root.phase === "game") root.fail("game", error);
+		});
 	}
 
 	// ── Moonlight, here ────────────────────────────────────────────────────
@@ -367,7 +438,7 @@ Singleton {
 
 	function report(extra) {
 		if (!root.active || root.selfId === "") return;
-		const body = Object.assign({ user: Quickshell.env("USER") || "", host: String(root.local?.host || ""), stream: !!root.local?.sunshine_running }, extra || {});
+		const body = Object.assign({ user: Quickshell.env("USER") || "", host: String(root.local?.host || ""), stream: !!root.local?.sunshine_running }, Plugins.on("games") ? { games: Games.running } : {}, extra || {});
 		Netcore.call("PUT", "/api/power/self", body, (data, error) => {
 			if (!error && data?.stream && !root.local?.sunshine_running) root.startSunshine(true);
 		});
@@ -453,9 +524,46 @@ Singleton {
 				case "sunshine":
 					root.startSunshine(false);
 					break;
+				case "game":
+					root.serveGame(String(message.game ?? ""), !!message.stream, String(message.to ?? ""));
+					break;
+				case "game-stop":
+					if (Plugins.on("games")) Games.call(["stop", String(message.game ?? "")], () => Games.pollRunning());
+					break;
 				}
 				break;
 			}
+		}
+	}
+
+	// another PC asked for a game of here: started, what runs reported at once
+	function serveGame(id, stream, to) {
+		if (id === "") return;
+		if (!Plugins.on("games")) {
+			root.report({ game_error: { id: id, error: "Games is off on " + String(root.local?.host || "this PC") } });
+			return;
+		}
+		if (Games.isRunning(id)) {
+			root.report({ games: Games.running });
+			return;
+		}
+		Games.launchFor(id, answer => {
+			if (answer.error) {
+				root.report({ game_error: { id: id, error: String(answer.error) } });
+				return;
+			}
+			if (stream) Games.call(["streamed", id, to || "PC"]);
+			root.report({ game_error: null });
+		});
+	}
+
+	// what runs here goes to core as it changes (the PC that asked waits for it)
+	Connections {
+		target: Games
+		enabled: root.active && Plugins.on("games")
+
+		function onRunningChanged() {
+			root.report();
 		}
 	}
 

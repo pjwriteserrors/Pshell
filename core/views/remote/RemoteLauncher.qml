@@ -8,6 +8,7 @@ import qs.core.services
 import qs.style.widgets
 import qs.core.views.vm
 import qs.core.views.remote
+import qs.core.views.games
 
 // Remote PCs (`remote-pcs`, >pc): the PCs core knows, under a sky that is
 // night while one sleeps and day once it streams. Holding its power key
@@ -30,6 +31,18 @@ ModalWindow {
 	readonly property bool laptop: root.pc?.kind === "laptop"
 	readonly property bool ready: root.online && !!root.pc?.session && !!root.pc?.stream
 	readonly property bool control: Remote.canControl(root.pc)
+
+	// the PC's games (from the sync, Games.remotePcs): the last played first
+	readonly property string gamesHost: {
+		const name = String(root.pc?.host || root.pc?.name || "").toLowerCase();
+		return Games.remotePcs.find(each => each.host.toLowerCase() === name)?.host ?? "";
+	}
+	readonly property var pcGames: root.gamesHost === "" ? [] : (Games.remoteGames[root.gamesHost] ?? []).filter(game => !game.hidden).slice().sort((a, b) => (Games.runs(b) - Games.runs(a)) || (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 6)
+
+	function openGames() {
+		Games.setPc(root.gamesHost);
+		Popups.withFocusedScreen(screen => Popups.openModal("games", screen));
+	}
 
 	modalId: "remote"
 	scrimColor: Qt.rgba(0, 0, 0, 0.82)
@@ -117,18 +130,21 @@ ModalWindow {
 	readonly property var stations: {
 		const pc = root.pc;
 		if (!pc) return [];
-		const order = Remote.phases;
+		// the game's step only while a wake walks it
+		const order = Remote.phases.filter(name => name !== "game" || (root.targeted && Remote.wantGame !== ""));
 		const at = root.targeted ? Remote.phaseIndex(root.phase === "failed" ? Remote.failedPhase : root.phase) : -1;
-		const reached = { packet: root.online, power: root.online, login: !!pc.session, sunshine: !!pc.stream, moonlight: !!Remote.moonWindow && !!pc.stream };
-		const wanted = { packet: true, power: true, login: Remote.wantLogin, sunshine: Remote.wantStream, moonlight: Remote.wantConnect };
+		const reached = { packet: root.online, power: root.online, login: !!pc.session, game: (pc.games ?? []).indexOf(Remote.wantGame) >= 0, sunshine: !!pc.stream, moonlight: !!Remote.moonWindow && !!pc.stream };
+		const wanted = { packet: true, power: true, login: Remote.wantLogin, game: Remote.wantGame !== "", sunshine: Remote.wantStream, moonlight: Remote.wantConnect };
 		const look = {
 			packet: { icon: "lan_connect", title: "Wake", detail: pc.mac ? "Magic packet" : "No MAC known" },
 			power: { icon: "power", title: "Power", detail: root.online ? "On" : "Off" },
 			login: { icon: "account", title: "Sign in", detail: pc.session ? (pc.user || "Signed in") : "Automatically" },
+			game: { icon: "gamepad_variant", title: Remote.gameName || "Game", detail: "Starts there" },
 			sunshine: { icon: "white_balance_sunny", title: "Sunshine", detail: pc.stream ? "Running" : "Starts there" },
 			moonlight: { icon: "moon_waning_crescent", title: "Moonlight", detail: Remote.hasMoonlight ? (Remote.pairing ? `PIN ${Remote.pin}` : "Connects here") : "Not installed here" }
 		};
-		return order.map((name, i) => {
+		return order.map(name => {
+			const i = Remote.phaseIndex(name);
 			let state = reached[name] ? "done" : "idle";
 			if (root.targeted && root.phase !== "") {
 				if (root.phase === "done" || at > i) state = "done";
@@ -162,6 +178,7 @@ ModalWindow {
 		else if (root.index >= root.pcs.length) root.index = Math.max(0, asleep);
 		Remote.refresh();
 		Remote.readLocal();
+		if (Plugins.on("games")) Games.loadRemote();
 		keys.forceActiveFocus();
 		rise.restart();
 	}
@@ -571,6 +588,84 @@ ModalWindow {
 						icon: "power"
 						accent: Theme.warning
 						onConfirmed: Remote.command(root.pc.id, "shutdown")
+					}
+				}
+			}
+
+			// ── its games: one plays there and streams here ────────────────
+			ColumnLayout {
+				Layout.alignment: Qt.AlignHCenter
+				Layout.topMargin: 22
+				spacing: 10
+				visible: Plugins.on("games") && root.pcGames.length > 0
+
+				StyledText {
+					text: "GAMES"
+					tone: Qt.rgba(1, 1, 1, 0.45)
+					surface: "transparent"
+					font.pixelSize: Theme.size.small
+					font.weight: Font.Bold
+					font.letterSpacing: 1.2
+				}
+
+				Row {
+					spacing: 10
+
+					Repeater {
+						model: root.pcGames
+
+						delegate: Item {
+							id: pcGame
+
+							required property var modelData
+
+							width: 76
+							height: 114
+							scale: gameMouse.pressed ? 0.95 : (gameMouse.containsMouse ? 1.05 : 1)
+
+							Behavior on scale {
+								SpatialAnim {
+									duration: Motion.medium
+								}
+							}
+
+							CoverArt {
+								anchors.fill: parent
+								game: pcGame.modelData
+								radius: 10
+							}
+
+							Rectangle {
+								visible: Games.runs(pcGame.modelData)
+								anchors.left: parent.left
+								anchors.top: parent.top
+								anchors.margins: 5
+								width: 8
+								height: 8
+								radius: 4
+								color: Theme.success
+							}
+
+							MouseArea {
+								id: gameMouse
+
+								anchors.fill: parent
+								hoverEnabled: true
+								cursorShape: root.control ? Qt.PointingHandCursor : Qt.ArrowCursor
+								enabled: root.control && !root.travelling
+								onClicked: {
+									Sounds.play("click");
+									Remote.play(root.pc.id, pcGame.modelData.id, pcGame.modelData.name);
+								}
+							}
+						}
+					}
+
+					TextButton {
+						anchors.verticalCenter: parent.verticalCenter
+						text: "All games"
+						icon: "chevron_right"
+						onClicked: root.openGames()
 					}
 				}
 			}

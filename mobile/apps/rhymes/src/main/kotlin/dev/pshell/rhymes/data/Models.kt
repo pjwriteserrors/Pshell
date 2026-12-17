@@ -1,5 +1,6 @@
 package dev.pshell.rhymes.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -132,7 +133,7 @@ data class Song(
 				if (items.isEmpty()) null else items[0].str to LineTime.of(items.getOrNull(1))
 			}
 			return Song(
-				id, fields["folder"].str, fields["title"].str.ifEmpty { "Untitled" }, fields["artist"].str, fields["created"].num ?: 0.0,
+				id, fields["folder"].str, fields["title"].str.ifEmpty { tr("Untitled") }, fields["artist"].str, fields["created"].num ?: 0.0,
 				fields["modified"].num ?: 0.0, fields["bpm"].num ?: 0.0, fields["offset"].num ?: 0.0, fields["bar"].num?.toInt()?.takeIf { it > 0 } ?: 4,
 				key["name"].str, key["camelot"].str, fields["cue"].num ?: 0.0, loop, fields["done"].bool, fields["latency"].num,
 				FileRef.of(fields["beat"]), fields["beatName"].str, FileRef.of(fields["mix"]), fields["takes"].list.mapNotNull { Take.of(it) },

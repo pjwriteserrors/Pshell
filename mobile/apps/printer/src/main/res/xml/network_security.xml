@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- core speaks plain HTTP at home and through the VPN (docs/core.md), and so do
+     the WLED strips the app talks to straight on the LAN; their addresses come
+     from DHCP, so plain HTTP is allowed everywhere (core's token only ever goes
+     to core's address). -->
+<network-security-config>
+	<base-config cleartextTrafficPermitted="true" />
+</network-security-config>

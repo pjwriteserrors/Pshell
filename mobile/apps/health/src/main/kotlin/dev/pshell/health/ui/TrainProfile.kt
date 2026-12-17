@@ -1,6 +1,20 @@
 package dev.pshell.health.ui
 
+import android.Manifest
+import androidx.compose.ui.platform.LocalContext
+
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +42,7 @@ import dev.pshell.health.App
 import dev.pshell.health.train.Body
 import dev.pshell.health.train.Equipment
 import dev.pshell.health.train.Profile
+import dev.pshell.health.train.Weights
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.num
 import dev.pshell.lib.ui.Btn
@@ -44,6 +59,9 @@ private val BODY = listOf("male" to "Male", "female" to "Female", "none" to "Not
 private val GOALS = listOf("muscle" to "Build muscle", "strength" to "Strength", "lose" to "Lose fat", "fit" to "Fit")
 private val EXPERIENCE = listOf("beginner" to "Beginner", "intermediate" to "Intermediate", "advanced" to "Advanced")
 private val MINUTES = listOf(20, 30, 40, 45, 60, 75, 90)
+private val DAYS = listOf("mon" to "M", "tue" to "T", "wed" to "W", "thu" to "T", "fri" to "F", "sat" to "S", "sun" to "S")
+private val FOCUS = listOf("legs" to "Legs", "glutes" to "Glutes", "arms" to "Arms", "chest" to "Chest", "back" to "Back", "shoulders" to "Shoulders", "core" to "Core")
+private val POSTURE = listOf("lordosis" to "Arched lower back", "head" to "Forward head")
 private val LIMITS = listOf(
 	"knee-left" to "Left knee", "knee-right" to "Right knee", "shoulder" to "Shoulder", "back" to "Back", "wrist" to "Wrist",
 	"elbow" to "Elbow", "hip" to "Hip", "ankle" to "Ankle", "neck" to "Neck",
@@ -85,73 +103,98 @@ fun ProfilePage(app: App, nav: Nav, first: Boolean = false) {
 	var arm by remember(record) { mutableStateOf(num(body.current("biceps_l"))) }
 	var waist by remember(record) { mutableStateOf(num(body.current("waist"))) }
 	var equipment by remember(record) { mutableStateOf(Equipment.ids(p.equipment)) }
-	var dumbbells by remember(record) { mutableStateOf(num(Equipment.heaviest(p.equipment, Equipment.DUMBBELLS))) }
+	var weights by remember(record) { mutableStateOf(p.weights) }
 	var sex by remember(record) { mutableStateOf(p.sex) }
 	var goal by remember(record) { mutableStateOf(p.goal) }
 	var experience by remember(record) { mutableStateOf(p.experience) }
 	var days by remember(record) { mutableStateOf(p.days) }
 	var minutes by remember(record) { mutableStateOf(p.minutes) }
+	var weekdays by remember(record) { mutableStateOf(p.weekdays) }
+	var focus by remember(record) { mutableStateOf(p.focus) }
+	var posture by remember(record) { mutableStateOf(p.posture) }
 	var limits by remember(record) { mutableStateOf(p.limits.toSet()) }
 	var cycleStart by remember(record) { mutableStateOf(p.cycle?.start?.toString().orEmpty()) }
 	var cycleLength by remember(record) { mutableStateOf(p.cycle?.length?.toString() ?: "28") }
 	Screen {
-		if (first) Head("Profile") else SubHead("Profile", nav)
+		if (first) Head(tr("Profile")) else SubHead(tr("Profile"), nav)
 		Row(Modifier.padding(bottom = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			NumTile("Weight", weight, "kg", Modifier.weight(1f)) { weight = it }
-			NumTile("Height", height, "cm", Modifier.weight(1f)) { height = it }
-			NumTile("Born", born, "", Modifier.weight(1f)) { born = it.filter { c -> c.isDigit() || c == '-' }.take(10) }
+			NumTile(tr("Weight"), weight, "kg", Modifier.weight(1f)) { weight = it }
+			NumTile(tr("Height"), height, "cm", Modifier.weight(1f)) { height = it }
+			NumTile(tr("Born"), born, "", Modifier.weight(1f)) { born = it.filter { c -> c.isDigit() || c == '-' }.take(10) }
 		}
 		Row(Modifier.padding(bottom = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			NumTile("Body fat", fat, "%", Modifier.weight(1f)) { fat = it }
-			NumTile("Chest", chest, "cm", Modifier.weight(1f)) { chest = it }
-			NumTile("Arm", arm, "cm", Modifier.weight(1f)) { arm = it }
-			NumTile("Waist", waist, "cm", Modifier.weight(1f)) { waist = it }
+			NumTile(tr("Body fat"), fat, "%", Modifier.weight(1f)) { fat = it }
+			NumTile(tr("Chest"), chest, "cm", Modifier.weight(1f)) { chest = it }
+			NumTile(tr("Arm"), arm, "cm", Modifier.weight(1f)) { arm = it }
+			NumTile(tr("Waist"), waist, "cm", Modifier.weight(1f)) { waist = it }
 		}
-		Label("Body")
-		Chips { for ((k, l) in BODY) Pill(l, sex == k) { sex = k } }
-		Label("Equipment")
+		Label(tr("Body"))
+		Chips { for ((k, l) in BODY) Pill(tr(l), sex == k) { sex = k } }
+		Label(tr("Equipment"))
 		Chips {
 			for ((k, l) in EQUIPMENT) {
 				val on = k in equipment
-				Pill(if (k == Equipment.DUMBBELLS && on && dumbbells.isNotEmpty()) "$l up to $dumbbells kg" else l, on, if (k == Equipment.DUMBBELLS) "dumbbell" else null) {
+				Pill(tr(l), on, if (k == Equipment.DUMBBELLS) "dumbbell" else null) {
 					equipment = if (on) equipment - k else equipment + k
 				}
 			}
 		}
-		if (Equipment.DUMBBELLS in equipment) Row(Modifier.padding(bottom = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			NumTile("Heaviest dumbbell", dumbbells, "kg", Modifier.weight(1f)) { dumbbells = it }
-			Box(Modifier.weight(2f))
+		WeightsSection(weights, Equipment.DUMBBELLS in equipment, Equipment.BARBELL in equipment) { weights = it }
+		Label(tr("Goal"))
+		Chips { for ((k, l) in GOALS) Pill(tr(l), goal == k) { goal = k } }
+		Label(tr("Experience"))
+		Chips { for ((k, l) in EXPERIENCE) Pill(tr(l), experience == k) { experience = k } }
+		Label(tr("Days a week"))
+		Chips {
+			for (n in 1..6) Pill("$n", weekdays.isEmpty() && days == n) { days = n; weekdays = emptyList() }
+			Pill(tr("Pick days"), weekdays.isNotEmpty(), "calendar_edit") {
+				weekdays = if (weekdays.isEmpty()) dev.pshell.health.train.PlanEngine.split(days, train.trainer().levels).map { it.first } else emptyList()
+			}
 		}
-		Label("Goal")
-		Chips { for ((k, l) in GOALS) Pill(l, goal == k) { goal = k } }
-		Label("Experience")
-		Chips { for ((k, l) in EXPERIENCE) Pill(l, experience == k) { experience = k } }
-		Label("Days a week")
-		Chips { for (n in 1..6) Pill("$n", days == n) { days = n } }
-		Label("Minutes per session")
+		if (weekdays.isNotEmpty()) Chips {
+			for ((k, l) in DAYS) Pill(tr(l), k in weekdays) {
+				weekdays = if (k in weekdays) (weekdays - k).ifEmpty { weekdays } else if (weekdays.size >= 6) weekdays else (weekdays + k).sortedBy { d -> DAYS.indexOfFirst { it.first == d } }
+				days = weekdays.size
+			}
+		}
+		Label(tr("Focus"))
+		Chips {
+			Pill(tr("Full"), focus.isEmpty()) { focus = emptyList() }
+			for ((k, l) in FOCUS) Pill(tr(l), k in focus) { focus = if (k in focus) focus - k else focus + k }
+		}
+		Label(tr("Posture"))
+		Chips { for ((k, l) in POSTURE) Pill(tr(l), k in posture) { posture = if (k in posture) posture - k else posture + k } }
+		StretchSettingsSection(app, nav, p) { key, on ->
+			app.repo.training.put("profile", mapOf("features" to p.features.values + (key to on)))
+			train.flushSoon()
+		}
+		Label(tr("Minutes per session"))
 		Chips { for (n in MINUTES) Pill("$n", minutes == n) { minutes = n } }
-		Label("Limits")
-		Chips { for ((k, l) in LIMITS) Pill(l, k in limits) { limits = if (k in limits) limits - k else limits + k } }
+		Label(tr("Limits"))
+		Chips { for ((k, l) in LIMITS) Pill(tr(l), k in limits) { limits = if (k in limits) limits - k else limits + k } }
 		if (sex == "female" && p.features.cycle) {
-			Label("Cycle")
+			Label(tr("Cycle"))
 			Row(Modifier.padding(bottom = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				NumTile("Last period started", cycleStart, "", Modifier.weight(2f)) { cycleStart = it.filter { c -> c.isDigit() || c == '-' }.take(10) }
-				NumTile("Length", cycleLength, "days", Modifier.weight(1f)) { cycleLength = it.filter(Char::isDigit).take(2) }
+				NumTile(tr("Last period started"), cycleStart, "", Modifier.weight(2f)) { cycleStart = it.filter { c -> c.isDigit() || c == '-' }.take(10) }
+				NumTile(tr("Length"), cycleLength, tr("days"), Modifier.weight(1f)) { cycleLength = it.filter(Char::isDigit).take(2) }
 			}
 		}
 		Gap(16)
-		Btn(if (first) "Make my plan" else "Save", {
+		Btn(if (first) tr("Make my plan") else tr("Save"), {
 			val kit = EQUIPMENT.map { it.first }.filter { it in equipment }.map { k ->
-				if (k == Equipment.DUMBBELLS) parse(dumbbells)?.let { "$k:${num(it)}" } ?: k else k
+				k
 			}
 			val fields = mutableMapOf<String, Any?>(
 				"sex" to sex, "born" to born, "weight" to parse(weight), "height" to parse(height), "bodyfat" to parse(fat),
 				"measures" to mapOf("chest" to parse(chest), "arm" to parse(arm), "waist" to parse(waist)).filterValues { it != null },
 				"equipment" to kit, "goal" to goal, "experience" to experience, "days" to days, "minutes" to minutes,
+				"weekdays" to weekdays, "focus" to focus, "posture" to posture,
 				"limits" to LIMITS.map { it.first }.filter { it in limits },
+				"weights" to weights.fields(),
 			)
 			if (sex == "female" && p.features.cycle && cycleStart.length == 10) fields["cycle"] = mapOf("start" to cycleStart, "length" to (cycleLength.toIntOrNull() ?: 28))
-			val planned = listOf(p.sex != sex, p.equipment != kit, p.goal != goal, p.days != days, p.minutes != minutes, p.limits.toSet() != limits, p.experience != experience).any { it }
+			val planned = listOf(p.sex != sex, p.equipment != kit, p.weights != weights, p.goal != goal, p.days != days, p.minutes != minutes, p.limits.toSet() != limits, p.experience != experience,
+				p.weekdays != weekdays, p.focus != focus, p.posture != posture).any { it }
 			app.repo.training.put("profile", fields)
 			val measured = mapOf("weight" to parse(weight), "height" to parse(height), "bodyfat" to parse(fat), "chest" to parse(chest), "biceps_l" to parse(arm), "waist" to parse(waist))
 				.mapNotNull { (k, v) -> v?.takeIf { it != body.current(k) }?.let { k to it } }.toMap()
@@ -164,43 +207,168 @@ fun ProfilePage(app: App, nav: Nav, first: Boolean = false) {
 	}
 }
 
-/** Train settings: every feature on or off (`profile.features`). */
+/**
+ * The one settings page (the cog on Plan): Profile, Training, Coach, Watch,
+ * Notifications, Language last (docs/mockups/redesign/structure-daily.html).
+ */
 @Composable
-fun TrainSettingsPage(app: App, nav: Nav) {
+fun HealthSettings(app: App, shell: Shell, nav: Nav) {
+	val context = LocalContext.current
 	val version by app.repo.version.collectAsState()
 	val profile = remember(version) { Profile.of(app.repo.training.get("profile")) }
+	val address by app.prefs.address.flow.collectAsState()
+	val keep by app.prefs.keep.flow.collectAsState()
+	val state by dev.pshell.health.watch.Link.flow.collectAsState()
+	val ready = state.link == "ready"
 	fun set(key: String, on: Boolean) {
 		val features = profile.features.values + (key to on)
 		app.repo.training.put("profile", mapOf("features" to features))
 		app.repo.train.flushSoon()
 	}
-	Screen {
-		SubHead("Train settings", nav)
-		// without a watch there is no Watch tab: it is chosen here
-		val address by app.prefs.address.flow.collectAsState()
-		if (address.isEmpty()) Panel(tight = true) {
-			Line("watch", "Watch", "None", onClick = { nav.push(Page.Setup) }) { dev.pshell.lib.ui.Chevron() }
+	dev.pshell.lib.ui.SettingsPage(nav::pop) {
+		dev.pshell.lib.ui.SettingsGroup(label = tr("Profile")) {
+			dev.pshell.lib.ui.SettingRow("account_outline", tr("Profile"), nav = true, onClick = { nav.push(Page.Profile) })
 		}
-		Panel(tight = true) {
-			Line("cards_outline", "Collection cards") { Switch(profile.features.cards) { set("cards", it) } }
-			Line("creation", "Reveal effects") { Switch(profile.features["effects"], enabled = profile.features.cards) { set("effects", it) } }
-			Line("stairs_up", "Levels and variants") { Switch(profile.features.levels) { set("levels", it) } }
-			Line("arrow_down_bold", "Lose levels when skipping") { Switch(profile.features["lose_levels"], enabled = profile.features.levels) { set("lose_levels", it) } }
-			Line("fire", "Streak") { Switch(profile.features.streak) { set("streak", it) } }
-			Line("calendar_today", "Sunday review") {
-				Switch(profile.features.review) {
-					set("review", it)
-					app.repo.scope.launch { runCatching { app.repo.progress.schedule() } }
-				}
+		dev.pshell.lib.ui.SettingsGroup(label = tr("Training")) {
+			dev.pshell.lib.ui.SettingToggle("cards_outline", tr("Collection cards"), profile.features.cards, { set("cards", it) })
+			dev.pshell.lib.ui.SettingToggle("creation", tr("Reveal effects"), profile.features["effects"], { set("effects", it) }, enabled = profile.features.cards)
+			dev.pshell.lib.ui.SettingToggle("stairs_up", tr("Levels and variants"), profile.features.levels, { set("levels", it) })
+			dev.pshell.lib.ui.SettingToggle("arrow_down_bold", tr("Lose levels when skipping"), profile.features["lose_levels"], { set("lose_levels", it) }, enabled = profile.features.levels)
+			dev.pshell.lib.ui.SettingToggle("fire", tr("Streak"), profile.features.streak, { set("streak", it) })
+			dev.pshell.lib.ui.SettingToggle("calendar_today", tr("Sunday review"), profile.features.review, {
+				set("review", it)
+				app.repo.scope.launch { runCatching { app.repo.progress.schedule() } }
+			})
+			if (profile.sex == "female") dev.pshell.lib.ui.SettingToggle("calendar_today", tr("Cycle"), profile.features.cycle, { set("cycle", it) })
+			dev.pshell.lib.ui.SettingRow("camera_outline", tr("Progress photos"), nav = true, onClick = { nav.push(Page.PhotoSettings) })
+		}
+		dev.pshell.lib.ui.SettingsGroup(label = tr("Coach")) {
+			dev.pshell.lib.ui.SettingToggle("monitor", tr("On the PC"), profile.features.coachPc, { set("coach_pc", it) })
+			dev.pshell.lib.ui.SettingToggle("watch", tr("Watch buzzes and counts"), profile.features["watch"], { set("watch", it) })
+			dev.pshell.lib.ui.SettingToggle("music", tr("Start the workout playlist"), profile.features.playlist, { set("playlist", it) }, enabled = profile.features.coachPc)
+		}
+		dev.pshell.lib.ui.SettingsGroup(label = tr("Watch")) {
+			dev.pshell.lib.ui.SettingRow(
+				"watch", tr("Device"), value = if (address.isEmpty()) tr("None") else if (ready) tr("Connected") else tr("Not connected"), nav = true,
+				onClick = { nav.push(if (address.isEmpty()) Page.Setup else Page.Device) },
+			)
+			if (address.isNotEmpty()) {
+				dev.pshell.lib.ui.SettingRow("watch_variant", tr("Faces"), nav = true, enabled = ready, onClick = { nav.push(Page.Faces) })
+				dev.pshell.lib.ui.SettingToggle("bluetooth_connect", tr("Keep connected"), keep, { on ->
+					app.prefs.keep.value = on
+					if (on) {
+						shell.ask(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.ACCESS_COARSE_LOCATION)
+						dev.pshell.health.watch.WatchService.start(context)
+					}
+				})
+				dev.pshell.lib.ui.SettingRow("tune_variant", tr("Watch settings"), nav = true, enabled = ready, onClick = { nav.push(Page.WatchSettings) })
 			}
-			if (profile.sex == "female") Line("calendar_today", "Cycle") { Switch(profile.features.cycle) { set("cycle", it) } }
 		}
-		Label("Coach")
-		Panel(tight = true) {
-			Line("monitor", "On the PC") { Switch(profile.features.coachPc) { set("coach_pc", it) } }
-			Line("watch", "Watch buzzes and counts") { Switch(profile.features["watch"]) { set("watch", it) } }
-			Line("music", "Start the workout playlist") { Switch(profile.features.playlist, enabled = profile.features.coachPc) { set("playlist", it) } }
+		dev.pshell.lib.ui.SettingsGroup(label = tr("Notifications")) {
+			dev.pshell.lib.ui.SettingRow("bell_outline", tr("Notify"), nav = true, onClick = { nav.push(Page.Notify) })
+			dev.pshell.lib.ui.SettingRow("cup_water", tr("Water & breaks"), nav = true, onClick = { nav.push(Page.Water) })
 		}
+	}
+}
+
+/** Settings › Progress photos: how often, when, the NAS, measurements (`profile.body`). */
+@Composable
+fun PhotoSettingsPage(app: App, nav: Nav) {
+	Screen {
+		Head(tr("Progress photos"), back = nav::pop)
 		BodySettingsSection(app)
 	}
 }
+
+private val PLATE_SIZES = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 5.0, 10.0, 15.0, 20.0)
+private val PAIR_SIZES = listOf(1.0, 2.0, 2.5, 4.0, 5.0, 6.0, 8.0, 10.0, 12.5, 15.0, 20.0)
+
+/** Dumbbells (handle and plates, or fixed pairs), the bar, the plates both share; what they make under each. */
+@Composable
+private fun WeightsSection(w: Weights, dumbbells: Boolean, barbell: Boolean, onChange: (Weights) -> Unit) {
+	val plates = w.mode == Weights.PLATES
+	if (dumbbells) {
+		Label(tr("Dumbbells"))
+		dev.pshell.lib.ui.Segmented(listOf(tr("Plates"), tr("Fixed pairs")), if (plates) 0 else 1, { onChange(w.copy(mode = if (it == 0) Weights.PLATES else Weights.PAIRS)) }, Modifier.fillMaxWidth())
+		if (plates) WeightPanel {
+			KgLine(tr("Handle"), w.handle, 0.5) { onChange(w.copy(handle = it)) }
+		} else WeightPanel {
+			for (kg in w.pairs) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+				Text("${num(kg)} kg", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f))
+				Box(Modifier.size(32.dp).clip(CircleShape).clickable { onChange(w.copy(pairs = w.pairs - kg)) }, contentAlignment = Alignment.Center) {
+					dev.pshell.lib.ui.Glyph("close", 16f, Theme.colors.faint)
+				}
+			}
+			AddRow(PAIR_SIZES.filter { it !in w.pairs }) { onChange(w.copy(pairs = (w.pairs + it).sorted())) }
+		}
+		Range(w.dumbbell(), tr(" each"))
+	}
+	if (barbell) {
+		Label(tr("Barbell"))
+		WeightPanel { KgLine(tr("Bar"), w.bar, 2.5) { onChange(w.copy(bar = it)) } }
+		Range(w.barbell(), "")
+	}
+	if (barbell || (dumbbells && plates)) {
+		Label(tr("Plates"))
+		WeightPanel {
+			for ((kg, count) in w.plates.toSortedMap(compareByDescending { it })) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+				Text("${num(kg)} kg", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f))
+				Round("−") { onChange(w.copy(plates = if (count <= 1) w.plates - kg else w.plates + (kg to count - 1))) }
+				Text("$count", Modifier.width(40.dp), color = Theme.colors.fg, style = Theme.text(15f, 650), textAlign = TextAlign.Center)
+				Text("×", Modifier.padding(end = 6.dp), color = Theme.colors.muted, style = Theme.text(12f))
+				Round("+") { onChange(w.copy(plates = w.plates + (kg to count + 1))) }
+			}
+			AddRow(PLATE_SIZES.filter { it !in w.plates }) { onChange(w.copy(plates = w.plates + (it to 2))) }
+		}
+	}
+}
+
+@Composable
+private fun WeightPanel(content: @Composable ColumnScope.() -> Unit) =
+	Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+
+@Composable
+private fun Round(sign: String, onClick: () -> Unit) {
+	Box(Modifier.size(32.dp).clip(CircleShape).background(Theme.colors.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+		Text(sign, color = Theme.colors.fg, style = Theme.text(17f))
+	}
+}
+
+/** a kg value with − and +, typed in as well */
+@Composable
+private fun KgLine(label: String, value: Double?, step: Double, onChange: (Double?) -> Unit) {
+	var text by remember(value) { mutableStateOf(num(value)) }
+	Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+		Text(label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f))
+		Round("−") { onChange(((value ?: 0.0) - step).takeIf { it > 0 }) }
+		BasicTextField(
+			text, { text = it; parse(it)?.let(onChange) ?: run { if (it.isBlank()) onChange(null) } }, Modifier.width(52.dp),
+			textStyle = Theme.text(15f, 650).copy(color = Theme.colors.fg, textAlign = TextAlign.Center), singleLine = true,
+			keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), cursorBrush = SolidColor(Theme.colors.primary),
+		)
+		Text("kg", Modifier.padding(end = 6.dp), color = Theme.colors.muted, style = Theme.text(12f))
+		Round("+") { onChange((value ?: 0.0) + step) }
+	}
+}
+
+@Composable
+private fun AddRow(sizes: List<Double>, onAdd: (Double) -> Unit) {
+	Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		for (kg in sizes) Box(
+			Modifier.height(30.dp).clip(CircleShape).border(1.dp, Theme.colors.surface3, CircleShape).clickable { onAdd(kg) }.padding(horizontal = 11.dp),
+			contentAlignment = Alignment.Center,
+		) { Text("+ ${num(kg)} kg", color = Theme.colors.muted, style = Theme.text(12.5f)) }
+	}
+}
+
+/** the loads they make: "2 · 7 · 12 kg each" */
+@Composable
+private fun Range(loads: List<Double>, suffix: String) {
+	if (loads.isEmpty()) return
+	val shown = if (loads.size > 7) loads.take(3).joinToString(" · ") { num(it) } + " … " + num(loads.last()) else loads.joinToString(" · ") { num(it) }
+	Row(Modifier.padding(top = 6.dp, start = 2.dp)) {
+		Text(shown, color = Theme.colors.fg, style = Theme.text(12.5f, 600))
+		Text(" kg$suffix", color = Theme.colors.muted, style = Theme.text(12.5f))
+	}
+}
+

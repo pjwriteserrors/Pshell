@@ -22,7 +22,9 @@ Drawer {
 	readonly property bool hasNotifications: Plugins.on("notifications")
 	readonly property bool hasSide: Plugins.on("calendar") || Plugins.on("weather")
 
-	panelWidth: root.hasNotifications && root.hasSide ? 790 : (root.hasSide ? 360 : 450)
+	readonly property bool showNotifications: root.hasNotifications && (Notifs.count > 0 || !root.hasSide)
+
+	panelWidth: root.showNotifications && root.hasSide ? 790 : (root.hasSide ? 360 : 450)
 	contentHeight: root.hasSide ? Math.max(side.implicitHeight, 420) : 420
 
 	SystemClock {
@@ -76,7 +78,7 @@ Drawer {
 		ColumnLayout {
 			Layout.fillWidth: true
 			Layout.fillHeight: true
-			visible: root.hasNotifications
+			visible: root.showNotifications
 			spacing: 12
 
 			RowLayout {
@@ -125,7 +127,6 @@ Drawer {
 					visible: Notifs.count === 0
 					icon: "bell_sleep"
 					title: Words.of("today.empty", "All caught up")
-					subtitle: "New notifications land here. Swipe one sideways to dismiss it."
 				}
 
 				ListView {
@@ -170,7 +171,7 @@ Drawer {
 		Rectangle {
 			Layout.fillHeight: true
 			Layout.preferredWidth: 1
-			visible: root.hasNotifications && root.hasSide
+			visible: root.showNotifications && root.hasSide
 			color: Theme.outline
 		}
 
@@ -182,24 +183,6 @@ Drawer {
 			Layout.alignment: Qt.AlignTop
 			visible: root.hasSide
 			spacing: 14
-
-			ColumnLayout {
-				visible: Plugins.on("calendar")
-				spacing: 0
-
-				StyledText {
-					text: Qt.formatDateTime(clock.date, "dddd")
-					tone: Theme.primary
-					font.pixelSize: Theme.size.title
-					font.weight: Font.Bold
-				}
-
-				StyledText {
-					text: Qt.formatDateTime(clock.date, "d. MMMM")
-					font.pixelSize: Theme.size.display
-					font.weight: Font.Bold
-				}
-			}
 
 			CalendarView {
 				id: calendar

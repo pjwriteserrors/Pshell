@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health – workout pause (draft)</title>
+<style>
+@font-face { font-family: "Adwaita Sans"; src: url("../../mobile/app/src/main/res/font/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("../../mobile/app/src/main/res/font/symbols.ttf"); }
+:root {
+	--bg: #110E0C; --fg: #F5EDE7;
+	--surface: #1b1714; --surface-2: #241f1b; --surface-3: #2e2823; --line: #3a332d;
+	--muted: #a99f97; --faint: #6f6660;
+	--primary: #FF9971; --on-primary: #1d0f08; --primary-soft: rgba(255,153,113,.14);
+	--green: #84D487; --amber: #FFC671; --red: #ff7a7a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; color: var(--fg); background: #0a0908; padding: 28px 32px 60px; }
+.i { font-family: "Symbols"; font-style: normal; line-height: 1; display: inline-block; }
+h1 { font-size: 20px; font-weight: 700; color: #d8d0c8; margin-bottom: 24px; }
+.row { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-start; }
+.cap { font-size: 12px; color: #8d847d; margin: 0 0 10px 6px; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+
+/* phone */
+.phone { width: 372px; height: 806px; border-radius: 46px; background: #000; padding: 9px; box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 1.5px #2a2522; }
+.screen { position: relative; height: 100%; border-radius: 38px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; padding: 44px 20px 20px; }
+.bar { display: flex; align-items: center; gap: 10px; }
+.round { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: none; font-size: 22px; }
+.round.fill { background: var(--surface-2); font-size: 19px; }
+.clock { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.clock.paused { color: var(--amber); }
+.sp { flex: 1; }
+.hr { color: var(--red); font-size: 13px; font-weight: 600; display: flex; gap: 4px; align-items: center; }
+.steps { display: flex; gap: 4px; margin: 14px 0 22px; }
+.steps div { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); }
+.steps .done { background: var(--green); } .steps .cur { background: var(--primary); }
+.kicker { font-size: 11.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.name { font-size: 30px; font-weight: 750; letter-spacing: -.9px; margin: 4px 0; }
+.target { color: var(--muted); font-size: 14px; }
+.dial { position: relative; width: 150px; height: 150px; margin: 22px auto 14px; }
+.dial svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.dial .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.dial .big { font-size: 42px; font-weight: 750; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.dial .small { font-size: 12px; color: var(--muted); }
+.sets { background: var(--surface); border-radius: 26px; padding: 6px; flex: 1; }
+.set { display: flex; align-items: center; padding: 8px 10px; border-radius: 14px; font-size: 14px; }
+.set.cur { background: var(--surface-2); }
+.set .n { width: 52px; color: var(--muted); font-size: 12.5px; }
+.set .v { flex: 1; font-weight: 600; } .set .v small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.chk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: var(--faint); font-size: 17px; }
+.chk.ok { background: rgba(132,212,135,.18); color: var(--green); }
+.btns { display: flex; gap: 10px; margin-top: 12px; }
+.btn { height: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.btn.sec { flex: 1; background: var(--surface-2); }
+.btn.pri { flex: 2; background: var(--primary); color: var(--on-primary); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn .i { font-size: 20px; }
+.paused-dim { transition: opacity .2s; }
+.is-paused .paused-dim { opacity: .35; }
+
+/* pc coach */
+.pc { width: 560px; height: 380px; border-radius: 18px; background: var(--surface); box-shadow: 0 20px 60px rgba(0,0,0,.5); position: relative; padding: 22px 26px; }
+.pc .top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.pc .ex { font-size: 24px; font-weight: 700; margin: 6px 0 2px; }
+.pc .dial { width: 170px; height: 170px; margin: 18px auto 0; }
+.pc .btns { position: absolute; left: 26px; right: 26px; bottom: 22px; }
+.pc .btn { height: 44px; border-radius: 22px; font-size: 14px; }
+
+/* watch */
+.watch { width: 220px; height: 220px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 6px #222, 0 20px 50px rgba(0,0,0,.5); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+.watch .t { font-size: 14px; font-weight: 600; } .watch .a { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.watch .prog { width: 120px; height: 4px; background: #333; border-radius: 2px; margin-top: 12px; overflow: hidden; }
+.watch .prog div { height: 100%; background: var(--primary); }
+.watch .ctl { display: flex; gap: 20px; margin-top: 14px; font-size: 22px; color: var(--muted); }
+.watch .ctl button { background: none; }
+
+.stats { margin-top: 26px; width: 560px; background: var(--surface); border-radius: 18px; padding: 16px 20px; font-size: 13.5px; }
+.stats .r { display: flex; justify-content: space-between; padding: 5px 0; }
+.stats .r span:first-child { color: var(--muted); }
+.stats b { font-variant-numeric: tabular-nums; }
+.stats .h { font-size: 11.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<h1>Workout pause</h1>
+<div class="row">
+	<div>
+		<div class="cap">Phone · workout</div>
+		<div class="phone"><div class="screen" id="phone">
+			<div class="bar">
+				<button class="round" data-a="end"><i class="i" data-i="close"></i></button>
+				<span class="clock" id="clock">0:00</span>
+				<span class="sp"></span>
+				<span class="hr paused-dim"><i class="i" data-i="heart_pulse"></i><span id="bpm">128</span></span>
+				<button class="round fill" data-a="toggle" id="pauseBtn"><i class="i" data-i="pause"></i></button>
+			</div>
+			<div class="steps paused-dim" id="steps"></div>
+			<div class="paused-dim">
+				<div class="kicker" id="kicker"></div>
+				<div class="name" id="name"></div>
+				<div class="target" id="target"></div>
+			</div>
+			<div class="dial">
+				<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="69" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle id="arc" cx="75" cy="75" r="69" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round" stroke-dasharray="433.5" stroke-dashoffset="433.5"/></svg>
+				<div class="mid"><div class="big" id="big"></div><div class="small" id="small"></div></div>
+			</div>
+			<div class="sets paused-dim" id="sets"></div>
+			<div class="btns" id="phoneBtns"></div>
+		</div></div>
+	</div>
+
+	<div>
+		<div class="cap">PC · coach</div>
+		<div class="pc" id="pc">
+			<div class="top"><span id="pcKicker"></span><span class="sp"></span><span class="clock" id="pcClock"></span></div>
+			<div class="ex" id="pcName"></div>
+			<div class="target" id="pcTarget"></div>
+			<div class="dial">
+				<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="69" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle id="pcArc" cx="75" cy="75" r="69" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round" stroke-dasharray="433.5" stroke-dashoffset="433.5"/></svg>
+				<div class="mid"><div class="big" id="pcBig"></div><div class="small" id="pcSmall"></div></div>
+			</div>
+			<div class="btns" id="pcBtns"></div>
+		</div>
+
+		<div class="stats">
+			<div class="h">Saved with the session</div>
+			<div class="r"><span>Duration</span><b id="sDur"></b></div>
+			<div class="r"><span>Paused</span><b id="sPause"></b></div>
+			<div class="r"><span>kcal</span><b id="sKcal"></b></div>
+			<div class="r"><span>Avg heart rate</span><b id="sHr"></b></div>
+		</div>
+	</div>
+
+	<div>
+		<div class="cap">Watch · music screen</div>
+		<div class="watch">
+			<div class="t" id="wT"></div>
+			<div class="a" id="wA"></div>
+			<div class="prog"><div id="wP" style="width:0"></div></div>
+			<div class="ctl"><button data-a="watch"><i class="i" data-i="skip_previous"></i></button><button data-a="watch"><i class="i" id="wPlay" data-i="play"></i></button><button data-a="watch"><i class="i" data-i="skip_next"></i></button></div>
+		</div>
+	</div>
+</div>
+
+<script>
+const glyphs = { close: "f0156", heart_pulse: "f05f6", pause: "f03e4", play: "f040a", skip_next: "f04ad", skip_previous: "f04ae", check: "f012c", monitor: "f0379" };
+const icon = el => el.textContent = String.fromCodePoint(parseInt(glyphs[el.dataset.i] || "f0156", 16));
+document.querySelectorAll("[data-i]").forEach(icon);
+
+const items = [
+	{ name: "Goblet Squat", sets: 3, reps: 10, kg: 16, rest: 90, done: 3 },
+	{ name: "Dumbbell Bench Press", sets: 3, reps: 10, kg: 14, rest: 90, done: 1 },
+	{ name: "One-Arm Dumbbell Row", sets: 3, reps: 10, kg: 14, rest: 90, done: 0 },
+	{ name: "Dumbbell Shoulder Press", sets: 3, reps: 10, kg: 10, rest: 90, done: 0 },
+	{ name: "Plank", sets: 3, reps: 40, kg: 0, rest: 60, done: 0, hold: true },
+];
+// a session that ran 14 min already
+const S = { index: 1, active: 14 * 60, paused: 0, pausedAt: null, restLeft: 52, restTotal: 90, hr: [] };
+
+const $ = id => document.getElementById(id);
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const amount = it => it.hold ? `${it.reps} s` : `${it.reps}` + (it.kg ? ` · ${it.kg} kg` : "");
+const isPaused = () => S.pausedAt !== null;
+const resting = () => S.restLeft > 0;
+
+function act(a) {
+	const it = items[S.index];
+	if (a === "toggle") {
+		if (isPaused()) S.pausedAt = null; else S.pausedAt = 0;
+	} else if (a === "done" && !isPaused()) {
+		it.done++;
+		if (it.done >= it.sets) { const n = items.findIndex(x => x.done < x.sets); if (n >= 0) S.index = n; }
+		const cur = items[S.index];
+		S.restLeft = S.restTotal = it.rest;
+	} else if (a === "more" && !isPaused() && resting()) { S.restLeft += 30; S.restTotal += 30; }
+	else if (a === "skip" && !isPaused()) S.restLeft = 0;
+	else if (a === "watch") { if (isPaused()) S.pausedAt = null; else act("done"); }
+	render();
+}
+
+function ring(arc, frac) { arc.style.strokeDashoffset = 433.5 * (1 - frac); }
+
+function render() {
+	const it = items[S.index];
+	const p = isPaused();
+	$("phone").classList.toggle("is-paused", p);
+	$("clock").textContent = mmss(S.active);
+	$("clock").classList.toggle("paused", p);
+	$("pauseBtn").firstElementChild.dataset.i = p ? "play" : "pause"; icon($("pauseBtn").firstElementChild);
+	$("pauseBtn").style.color = p ? "var(--amber)" : "";
+
+	$("steps").innerHTML = items.map((x, i) => `<div class="${i === S.index ? "cur" : x.done >= x.sets ? "done" : ""}"></div>`).join("");
+	$("kicker").textContent = `Exercise ${S.index + 1} of ${items.length}`;
+	$("name").textContent = it.name;
+	$("target").textContent = `${it.sets} × ${amount(it)}`;
+
+	let big, small, frac, col;
+	if (p) { big = mmss(S.pausedAt); small = resting() ? `Paused · rest ${mmss(S.restLeft)} left` : "Paused"; frac = 1; col = "var(--amber)"; }
+	else if (resting()) { big = mmss(S.restLeft); small = `Rest · next set ${Math.min(it.done + 1, it.sets)}`; frac = S.restLeft / S.restTotal; col = "var(--primary)"; }
+	else { big = `${Math.min(it.done + 1, it.sets)}`; small = `Set of ${it.sets}`; frac = 0; col = "var(--primary)"; }
+	$("big").textContent = big; $("small").textContent = small;
+	$("arc").style.stroke = col; ring($("arc"), frac);
+
+	$("sets").innerHTML = Array.from({ length: it.sets }, (_, n) => {
+		const ok = n < it.done, cur = n === it.done;
+		return `<div class="set ${cur ? "cur" : ""}"><span class="n">Set ${n + 1}</span><span class="v">${it.reps} <small>${it.hold ? "s" : "reps"}</small></span><span class="v">${it.kg ? `${it.kg} <small>kg</small>` : ""}</span><span class="chk ${ok ? "ok" : ""}"><i class="i" data-i="check"></i></span></div>`;
+	}).join("");
+	$("sets").querySelectorAll("[data-i]").forEach(icon);
+
+	$("phoneBtns").innerHTML = p
+		? `<button class="btn pri" data-a="toggle" style="flex:1"><i class="i" data-i="play"></i>Resume</button>`
+		: `<button class="btn sec" data-a="more" ${resting() ? "" : "disabled"}>+30 s</button><button class="btn pri" data-a="done"><i class="i" data-i="skip_next"></i>Set done</button>`;
+	$("phoneBtns").querySelectorAll("[data-i]").forEach(icon);
+
+	// PC
+	$("pcKicker").textContent = `Exercise ${S.index + 1} of ${items.length}`;
+	$("pcClock").textContent = mmss(S.active);
+	$("pcClock").classList.toggle("paused", p);
+	$("pcName").textContent = it.name;
+	$("pcTarget").textContent = `${it.sets} × ${amount(it)}`;
+	$("pcBig").textContent = big; $("pcSmall").textContent = p ? "Paused" : resting() ? "Rest" : `Set of ${it.sets}`;
+	$("pcArc").style.stroke = col; ring($("pcArc"), frac);
+	$("pcBtns").innerHTML = p
+		? `<button class="btn pri" data-a="toggle" style="flex:1"><i class="i" data-i="play"></i>Resume</button>`
+		: (resting() ? `<button class="btn sec" data-a="more">+30 s</button><button class="btn sec" data-a="skip">Skip</button>` : "") +
+		  `<button class="btn sec" data-a="toggle" style="flex:0 0 54px"><i class="i" data-i="pause"></i></button><button class="btn pri" data-a="done">Set done</button>`;
+	$("pcBtns").querySelectorAll("[data-i]").forEach(icon);
+
+	// watch
+	const count = `${Math.min(it.done + 1, it.sets)}/${it.sets}`;
+	$("wT").textContent = p ? `Paused · ${it.name} ${count}` : resting() ? `Rest · ${it.name} ${count}` : `${it.name} ${count} · ${amount(it)}`;
+	$("wA").textContent = p ? mmss(S.pausedAt) : `${$("bpm").textContent} bpm`;
+	$("wP").style.width = (!p && resting() ? (1 - S.restLeft / S.restTotal) * 100 : 0) + "%";
+	$("wPlay").dataset.i = p || !resting() ? "play" : "pause"; icon($("wPlay"));
+
+	// what is saved: active time only
+	const min = Math.round(S.active / 60);
+	$("sDur").textContent = `${min} min`;
+	$("sPause").textContent = mmss(S.paused + (S.pausedAt ?? 0));
+	$("sKcal").textContent = Math.round(min * 6.1);
+	$("sHr").textContent = "121 bpm";
+}
+
+document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && !b.disabled && b.dataset.a !== "end") act(b.dataset.a); });
+
+let last = Date.now();
+setInterval(() => {
+	const now = Date.now(), dt = (now - last) / 1000; last = now;
+	if (isPaused()) { S.pausedAt += dt; S.paused += 0; }
+	else {
+		S.active += dt;
+		if (resting()) S.restLeft = Math.max(0, S.restLeft - dt);
+		$("bpm").textContent = 118 + Math.round(Math.random() * 14);
+	}
+	render();
+}, 250);
+// pause time goes into the "Paused" total once resumed
+const toggle = act;
+act = a => { if (a === "toggle" && isPaused()) { S.paused += S.pausedAt; } if (a === "watch" && isPaused()) S.paused += S.pausedAt; toggle(a); };
+render();
+</script>
+</body>
+</html>

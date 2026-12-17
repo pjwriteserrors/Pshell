@@ -61,6 +61,8 @@ object Metric {
 	val kcal: Color @Composable get() = tone(0xFFFFA06B, 0xFFC8602A)
 	val protein: Color @Composable get() = tone(0xFFE58BDC, 0xFFA8429E)
 	val headache: Color @Composable get() = Theme.colors.pink
+	val stretch: Color @Composable get() = tone(0xFFB49CFF, 0xFF6A4FD0)
+	val posture: Color @Composable get() = tone(0xFF5FD4C4, 0xFF1C8F80)
 
 	@Composable
 	private fun tone(dark: Long, light: Long): Color = Color(if (Theme.colors.dark) dark else light)
@@ -94,8 +96,9 @@ fun Screen(content: @Composable ColumnScope.() -> Unit) {
 /** `.head`: the title, what is at the end */
 @Composable
 fun Head(title: String, back: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		if (back != null) dev.pshell.lib.ui.RoundIcon("chevron_left", size = 38.dp, onClick = back)
+	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = if (back != null) 4.dp else 10.dp, bottom = if (back != null) 6.dp else 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		// a page below a tab: the kit's back header
+		if (back != null) dev.pshell.lib.ui.HeaderIcon("arrow_left", back, ghost = true)
 		Text(
 			title, Modifier.weight(1f), color = Theme.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
 			style = if (back != null) Theme.text(20f, 700, (-0.3).sp) else Theme.text(34f, 750, (-1.1).sp),

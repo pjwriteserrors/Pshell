@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health – pieces</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --kcal: #ffa06b; --prot: #e58bdc; }
+.stage { display: flex; justify-content: center; align-items: flex-start; gap: 28px; padding: 10px 20px 60px; flex-wrap: wrap; }
+.demo { width: 220px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 20px; }
+.demo h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.demo button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 20; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; animation: up .2s; }
+[data-a] { cursor: pointer; }
+.amt { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 14px 0; }
+.amt .ib { width: 40px; height: 40px; }
+.amt b { font-size: 20px; font-weight: 700; min-width: 120px; text-align: center; }
+.unit { display: inline-flex; height: 28px; padding: 0 10px; align-items: center; border-radius: 9px; background: var(--surface-3); font-size: 12.5px; font-weight: 650; gap: 4px; }
+.unit.on { background: var(--app-soft); color: var(--app); }
+.piece { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); margin-top: 8px; }
+.inp { all: unset; background: var(--surface-3); border-radius: 10px; padding: 8px 10px; font-size: 14px; font-weight: 650; color: var(--fg); box-sizing: border-box; }
+.part { display: flex; align-items: center; gap: 10px; padding: 9px 6px; }
+.part + .part { border-top: 1px solid var(--line); }
+.part .q { display: flex; align-items: center; gap: 4px; }
+.part .q .inp { width: 46px; text-align: right; padding: 6px 8px; }
+.tiny2 { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body style="--app: #9be36b; --on-app: #0f1f06">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="heart_pulse"></i></div>
+	<div><h1>Health · Pieces</h1><div class="sub">Prototype · how much one piece is, in eating and in dishes</div></div>
+	<a class="back" href="health-stretch.html" style="margin-left:auto">Health</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="stage">
+	<div class="phone"><div class="screen" id="screen"></div></div>
+	<div class="demo" id="demo">
+		<h4>Demo</h4>
+		<button data-d="reset"><i class="i" data-i="restore"></i>Reset</button>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = r => r.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const $ = s => document.querySelector(s);
+const LS = "pshell-mock-health-pieces";
+// ingredients (household `food`): per100, piece = grams of one, pieceName (new)
+const seed = () => ({
+	ing: {
+		toast: { n: "Vollkorn Toast", b: "Golden Toast", kcal: 245, prot: 9, piece: null, pn: "" },
+		fs: { n: "Ja! Frucht Schnitten", b: "Rewe", kcal: 317, prot: 3.4, piece: 25, pn: "" },
+		egg: { n: "Egg", b: "", kcal: 155, prot: 13, piece: 60, pn: "egg" },
+		skyr: { n: "Skyr natural", b: "Arla", kcal: 63, prot: 11, piece: null, pn: "" },
+		butter: { n: "Butter", b: "", kcal: 741, prot: 0.7, piece: null, pn: "" },
+	},
+	dish: { name: "Toast with egg", parts: [{ r: "toast", g: 54, by: "piece" }, { r: "egg", g: 60, by: "piece" }, { r: "butter", g: 10, by: "g" }], servings: 1 },
+});
+let S; try { S = JSON.parse(localStorage.getItem(LS)) || seed(); } catch (e) { S = seed(); }
+const U = { page: "list", sheet: null, toast: null };
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+const fmt = v => (Math.round(v * 10) / 10).toString().replace(/\.0$/, "");
+const pname = i => i.pn || "piece";
+const pieceLine = i => i.piece ? `1 ${pname(i)} = ${fmt(i.piece)} g · ${Math.round(i.kcal * i.piece / 100)} kcal` : `${i.kcal} kcal / 100 g`;
+const status = () => `<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>`;
+const dock = () => `<div class="dock"><div><i class="i" data-i="calendar_today"></i></div><div class="on"><i class="i" data-i="silverware_fork_knife"></i><span>Food</span></div><div><i class="i" data-i="chart_line"></i></div><div><i class="i" data-i="cards_outline"></i></div><div><i class="i" data-i="watch"></i></div></div>`;
+
+function vList() {
+	return `<div class="appbar"><div class="grow"></div></div><div class="large">Food</div>
+	<div class="seg mt12"><div>Dishes · 1</div><div class="on">Ingredients · ${Object.keys(S.ing).length}</div></div>
+	<div class="list mt12">${Object.entries(S.ing).map(([k, i]) => `<div class="li" data-a="ing" data-k="${k}"><div class="ic"><i class="i" data-i="${i.b ? "barcode" : "food_apple"}"></i></div><div class="tx"><div class="tt">${i.n}</div><div class="st">${pieceLine(i)}</div></div><div class="btn sm tonal" style="--app:var(--kcal)" data-a="ing" data-k="${k}">Eat</div></div>`).join("")}</div>
+	<div class="sect" style="margin-top:16px"><h3>Dishes</h3></div>
+	<div class="list"><div class="li" data-a="dish"><div class="ic"><i class="i" data-i="silverware_fork_knife"></i></div><div class="tx"><div class="tt">${S.dish.name}</div><div class="st">${partsLine()}</div></div><i class="i faint" data-i="chevron_right"></i></div></div>`;
+}
+const partAmount = p => { const i = S.ing[p.r]; return p.by === "piece" && i.piece ? `${fmt(p.g / i.piece)} × ${pname(i)}` : `${fmt(p.g)} g`; };
+const partsLine = () => S.dish.parts.map(p => `${partAmount(p)} ${S.ing[p.r].n.split(" ").slice(-1)[0]}`).join(", ");
+
+function vDish() {
+	const d = S.dish, kcal = d.parts.reduce((a, p) => a + S.ing[p.r].kcal * p.g / 100, 0) / d.servings, prot = d.parts.reduce((a, p) => a + S.ing[p.r].prot * p.g / 100, 0) / d.servings;
+	return `<div class="appbar"><div class="ib sm" data-a="back"><i class="i" data-i="arrow_left"></i></div><div class="grow"><div class="t">Dish</div></div></div>
+	<input class="inp mt8" style="width:100%;font-size:17px" value="${d.name}" data-in="dname">
+	<div class="card mt12" style="padding:6px 10px">${d.parts.map((p, n) => { const i = S.ing[p.r], pc = p.by === "piece" && i.piece; return `<div class="part">
+		<div class="grow" style="min-width:0"><div class="b ell" style="font-size:14px">${i.n}</div><div class="tiny2">${pc ? fmt(p.g) + " g · " : ""}${Math.round(i.kcal * p.g / 100)} kcal</div></div>
+		<div class="q"><input class="inp" value="${pc ? fmt(p.g / i.piece) : fmt(p.g)}" data-in="amt" data-n="${n}"><span class="unit ${pc ? "on" : ""}" data-a="unit" data-n="${n}">${pc ? pname(i) : "g"}${i.piece ? `<i class="i" data-i="swap_horizontal" style="font-size:13px"></i>` : ""}</span></div>
+		<div class="ib sm ghost" data-a="rm" data-n="${n}"><i class="i faint" data-i="close"></i></div></div>`; }).join("")}
+		<div class="part" data-a="sheet" data-s="add"><div class="ic" style="width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center"><i class="i" data-i="plus"></i></div><div class="grow small muted">Add ingredient</div></div>
+	</div>
+	<div class="row mt12" style="gap:8px"><div class="card flat grow" style="text-align:center"><div class="mid">${Math.round(kcal)}</div><div class="tiny muted">kcal per portion</div></div><div class="card flat grow" style="text-align:center"><div class="mid">${fmt(prot)} g</div><div class="tiny muted">protein</div></div></div>
+	<div class="btn mt16" style="width:100%" data-a="savedish"><i class="i" data-i="check"></i>Save dish</div>`;
+}
+
+function sheet() {
+	const s = U.sheet; if (!s) return "";
+	let b = "";
+	if (s.t === "ing") {
+		const i = S.ing[s.k], pc = s.by === "piece" && i.piece;
+		const g = pc ? s.n * i.piece : s.n;
+		b = `<div class="row"><div class="grow"><div style="font-size:20px;font-weight:750">${i.n}</div><div class="small muted">${[i.b, i.kcal + " kcal / 100 g"].filter(Boolean).join(" · ")}</div></div><div class="ib sm" data-a="close"><i class="i" data-i="close"></i></div></div>
+		${s.edit ? `<div class="piece" style="flex-wrap:wrap"><span class="small b">1</span><input class="inp" style="flex:1;min-width:90px" placeholder="piece" value="${s.pn}" data-in="pn"><span class="small b">=</span><input class="inp" style="width:64px;text-align:right" value="${s.pg || ""}" data-in="pg" placeholder="g"><span class="small muted">g</span>
+			<div class="row" style="width:100%;gap:8px;margin-top:6px">${i.piece ? `<div class="btn quiet sm" style="flex:1" data-a="pdel">Remove</div>` : ""}<div class="btn sm" style="flex:1" data-a="psave">Save</div></div></div>`
+		: `<div class="piece" data-a="pedit"><i class="i" data-i="${i.piece ? "scale_balance" : "plus"}" style="color:var(--kcal)"></i><div class="grow small">${i.piece ? `<b>1 ${pname(i)}</b> = ${fmt(i.piece)} g` : "One piece"}</div><i class="i faint" data-i="pencil"></i></div>`}
+		${i.piece ? `<div class="seg mt12"><div class="${pc ? "on" : ""}" data-a="by" data-v="piece">${pname(i)}</div><div class="${pc ? "" : "on"}" data-a="by" data-v="g">g</div></div>` : ""}
+		<div class="amt"><div class="ib" data-a="n" data-v="-1"><i class="i" data-i="minus"></i></div><b>${pc ? `${fmt(s.n)} × ${pname(i)}` : `${fmt(s.n)} g`}</b><div class="ib" data-a="n" data-v="1"><i class="i" data-i="plus"></i></div></div>
+		${pc ? `<div class="small muted" style="text-align:center;margin-top:-6px;margin-bottom:10px">${fmt(g)} g</div>` : ""}
+		<div class="btn" style="width:100%;--app:var(--kcal);--on-app:#2a1200" data-a="ate">Ate it · ${Math.round(i.kcal * g / 100)} kcal</div>
+		<div class="btn quiet mt8" style="width:100%" data-a="todish"><i class="i" data-i="silverware_fork_knife"></i>Add to dish</div>`;
+	}
+	if (s.t === "add") {
+		b = `<div class="row"><div class="grow" style="font-size:20px;font-weight:750">Add ingredient</div><div class="ib sm" data-a="close"><i class="i" data-i="close"></i></div></div>
+		<div class="list mt12" style="background:var(--surface-2)">${Object.entries(S.ing).map(([k, i]) => `<div class="li" data-a="addpart" data-k="${k}"><div class="ic"><i class="i" data-i="${i.b ? "barcode" : "food_apple"}"></i></div><div class="tx"><div class="tt">${i.n}</div><div class="st">${pieceLine(i)}</div></div></div>`).join("")}</div>`;
+	}
+	return `<div class="scrim" data-a="close" style="background:rgba(0,0,0,.4)"></div><div class="sheet" style="padding-top:10px"><div class="grab"></div>${b}</div>`;
+}
+
+function render() {
+	const sc = $("#screen"), old = sc.querySelector(".scroll"), top = old ? old.scrollTop : 0, key = U.page;
+	sc.innerHTML = `${status()}<div class="scroll">${U.page === "dish" ? vDish() : vList()}<div style="height:110px"></div></div>${dock()}${sheet()}${U.toast ? `<div class="toast"><i class="i" data-i="check_circle"></i>${U.toast}</div>` : ""}`;
+	const nw = sc.querySelector(".scroll"); if (sc.dataset.view === key) nw.scrollTop = top; sc.dataset.view = key;
+	const sh = sc.querySelector(".sheet"); if (sh && U.seen === U.sheet) { sh.style.animation = "none"; sc.querySelector(".scrim").style.animation = "none"; } U.seen = U.sheet;
+	glyph(sc); save();
+}
+let tt; const toast = t => { U.toast = t; clearTimeout(tt); tt = setTimeout(() => { U.toast = null; render(); }, 2400); };
+const A = {
+	ing: d => { const i = S.ing[d.k]; U.sheet = { t: "ing", k: d.k, by: i.piece ? "piece" : "g", n: i.piece ? 1 : 100 }; },
+	close: () => { U.sheet = null; },
+	pedit: () => { const i = S.ing[U.sheet.k]; Object.assign(U.sheet, { edit: true, pn: i.pn, pg: i.piece }); },
+	psave: () => { const s = U.sheet, i = S.ing[s.k], g = parseFloat(String(s.pg).replace(",", ".")); if (!(g > 0)) { toast("Grams needed"); return; } i.piece = g; i.pn = (s.pn || "").trim(); s.edit = false; s.by = "piece"; s.n = 1; toast("Saved for everyone"); },
+	pdel: () => { const s = U.sheet, i = S.ing[s.k]; i.piece = null; i.pn = ""; s.edit = false; s.by = "g"; s.n = 100; },
+	by: d => { const s = U.sheet, i = S.ing[s.k]; if (s.by === d.v) return; s.n = d.v === "g" ? Math.round(s.n * i.piece) : Math.max(1, Math.round(s.n / i.piece * 2) / 2); s.by = d.v; },
+	n: d => { const s = U.sheet; s.n = Math.max(s.by === "piece" ? .5 : 5, (s.by === "piece" && s.n === .5 && +d.v > 0 ? 0 : s.n) + (s.by === "piece" ? 1 : 10) * +d.v); },
+	ate: () => { const s = U.sheet, i = S.ing[s.k]; U.sheet = null; toast(`Logged · ${s.by === "piece" ? fmt(s.n) + " × " + pname(i) : fmt(s.n) + " g"} ${i.n}`); },
+	todish: () => { const s = U.sheet, i = S.ing[s.k]; S.dish.parts.push({ r: s.k, g: s.by === "piece" ? s.n * i.piece : s.n, by: s.by }); U.sheet = null; U.page = "dish"; },
+	dish: () => { U.page = "dish"; },
+	back: () => { U.page = "list"; },
+	unit: d => { const p = S.dish.parts[+d.n], i = S.ing[p.r]; if (!i.piece) { U.sheet = { t: "ing", k: p.r, by: "g", n: 100, edit: true, pn: "", pg: "" }; return; } p.by = p.by === "piece" ? "g" : "piece"; },
+	rm: d => { S.dish.parts.splice(+d.n, 1); },
+	sheet: d => { U.sheet = { t: d.s }; },
+	addpart: d => { const i = S.ing[d.k]; S.dish.parts.push({ r: d.k, g: i.piece || 100, by: i.piece ? "piece" : "g" }); U.sheet = null; },
+	savedish: () => { U.page = "list"; toast("Dish saved · shared"); },
+};
+$("#screen").addEventListener("click", ev => { const el = ev.target.closest("[data-a]"); if (!el || !A[el.dataset.a]) return; ev.stopPropagation(); A[el.dataset.a]({ ...el.dataset }); render(); });
+$("#screen").addEventListener("input", ev => {
+	const el = ev.target, k = el.dataset.in;
+	if (k === "pn") U.sheet.pn = el.value;
+	if (k === "pg") U.sheet.pg = el.value;
+	if (k === "dname") S.dish.name = el.value;
+	if (k === "amt") { const p = S.dish.parts[+el.dataset.n], i = S.ing[p.r], v = parseFloat(el.value.replace(",", ".")); if (v > 0) { p.g = p.by === "piece" && i.piece ? v * i.piece : v; save(); } }
+});
+$("#screen").addEventListener("change", ev => { if (ev.target.dataset.in === "amt") render(); });
+$("#demo").addEventListener("click", ev => { if (ev.target.closest("[data-d=reset]")) { localStorage.removeItem(LS); S = seed(); U.page = "list"; U.sheet = null; render(); } });
+glyph($("#demo")); render();
+})();
+</script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -13,7 +13,16 @@ BarButton {
 
 
 	panelId: "control"
-	tooltip: "Quick settings · scroll for volume · middle-click mute"
+	tooltip: ["Quick settings",
+		Plugins.on("system-monitor") ? `CPU ${Math.round(SysStats.cpu * 100)}% · Memory ${Math.round(SysStats.memory * 100)}%` : "",
+		Plugins.on("network") ? (Network.online ? "Network connected" : "Network offline") : "",
+		Plugins.on("bluetooth") && Bluetooth.powered ? "Bluetooth on" : "",
+		Plugins.on("sound") ? (Audio.muted ? "Sound muted" : "Sound on") : "",
+		Plugins.on("sound") && Audio.micMuted ? "Microphone muted" : "",
+		KeepAwake.active ? "Keep awake" : "",
+		PowerProfile.available && PowerProfile.current !== "balanced" ? `Power: ${PowerProfile.current}` : "",
+		SysStats.batteryAvailable ? `Battery ${SysStats.batteryPercent}%` : ""
+	].filter(t => t !== "").join("\n")
 	wheelEnabled: true
 	padding: 10
 	onClicked: toggle()

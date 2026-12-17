@@ -1,5 +1,6 @@
 package dev.pshell.words.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
@@ -46,7 +47,7 @@ object Languages {
 	fun name(code: String): String {
 		val value = base(code)
 		if (value.isEmpty()) return ""
-		return all.firstOrNull { it.code == value }?.name ?: extra[value] ?: value.uppercase()
+		return tr(all.firstOrNull { it.code == value }?.name ?: extra[value] ?: value.uppercase())
 	}
 
 	/** "EN", "DE" */
@@ -149,5 +150,5 @@ class Translator(private val fetch: suspend (String) -> String?) {
 
 /** The direction to show for the last translation: "EN → DE" */
 fun direction(source: String, target: String): String =
-	if (source.isEmpty()) "Auto → ${Languages.label(target)}" else "${Languages.label(source)} → ${Languages.label(target)}"
+	if (source.isEmpty()) tr("Auto → %s", Languages.label(target)) else "${Languages.label(source)} → ${Languages.label(target)}"
 

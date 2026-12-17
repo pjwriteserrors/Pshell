@@ -1,5 +1,6 @@
 package dev.pshell.rhymes
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -71,7 +72,7 @@ class IdeaActivity : ComponentActivity() {
 							Glyph("lightbulb_outline", 20f, Theme.colors.amber)
 							val focus = remember { FocusRequester() }
 							Box(Modifier.weight(1f)) {
-								if (text.isEmpty()) Text("Idea…", color = Theme.colors.muted, style = Theme.text(15f))
+								if (text.isEmpty()) Text(tr("Idea…"), color = Theme.colors.muted, style = Theme.text(15f))
 								BasicTextField(
 									text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = Theme.text(15f).copy(color = Theme.colors.fg),
 									cursorBrush = SolidColor(Theme.colors.primary),
@@ -82,7 +83,7 @@ class IdeaActivity : ComponentActivity() {
 							Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { listen() }.padding(6.dp)) { Glyph("microphone_outline", 20f, Theme.colors.muted) }
 							LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 						}
-						Btn("Add", { add() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+						Btn(tr("Add"), { add() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
 					}
 				}
 			}

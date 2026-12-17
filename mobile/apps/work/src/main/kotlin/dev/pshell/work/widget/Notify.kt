@@ -1,5 +1,6 @@
 package dev.pshell.work.widget
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.work.data.TodoText
 
 import android.Manifest
@@ -19,6 +20,7 @@ import androidx.work.WorkerParameters
 import dev.pshell.lib.link.AgentPush
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.work.App
+import dev.pshell.work.Links
 import dev.pshell.work.MainActivity
 import dev.pshell.work.R
 import dev.pshell.work.data.Agent
@@ -45,8 +47,8 @@ object Notify {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(AGENTS, context.getString(R.string.channel_agents), NotificationManager.IMPORTANCE_HIGH))
-		manager.createNotificationChannel(NotificationChannel(FOCUS, context.getString(R.string.channel_focus), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(AGENTS, tr("Waiting agents"), NotificationManager.IMPORTANCE_HIGH))
+		manager.createNotificationChannel(NotificationChannel(FOCUS, tr("Focus"), NotificationManager.IMPORTANCE_DEFAULT))
 	}
 
 	private fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -99,26 +101,26 @@ object Notify {
 	}
 
 	private fun build(context: Context, agent: Agent): Notification {
-		val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-			.putExtra(MainActivity.EXTRA_TAB, "agents")
+		val open = Links.agents(context) ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+			.putExtra(MainActivity.EXTRA_TAB, "track")
 		fun answer(text: String?, code: Int): PendingIntent {
 			val intent = Intent(context, ReplyReceiver::class.java).putExtra("pc", agent.pc).putExtra("window", agent.window)
 				.putExtra("topic", agent.topic).putExtra("host", agent.pcName).putExtra("agent", agent.agent)
 			if (text != null) intent.putExtra("text", text)
 			return PendingIntent.getBroadcast(context, id(agent) * 4 + code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 		}
-		val input = RemoteInput.Builder(KEY_REPLY).setLabel("Reply").build()
-		val reply = Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notification), "Reply", answer(null, 0))
+		val input = RemoteInput.Builder(KEY_REPLY).setLabel(tr("Reply")).build()
+		val reply = Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notification), tr("Reply"), answer(null, 0))
 			.addRemoteInput(input).setAllowGeneratedReplies(false).build()
 		return Notification.Builder(context, AGENTS)
 			.setSmallIcon(R.drawable.ic_notification)
 			.setContentTitle("${agent.topic.ifEmpty { agent.agent }} · ${agent.pcName}")
-			.setContentText(agent.question.ifEmpty { "Waiting for an answer" })
-			.setStyle(Notification.BigTextStyle().bigText(agent.question.ifEmpty { "Waiting for an answer" }))
+			.setContentText(agent.question.ifEmpty { tr("Waiting for an answer") })
+			.setStyle(Notification.BigTextStyle().bigText(agent.question.ifEmpty { tr("Waiting for an answer") }))
 			.setContentIntent(PendingIntent.getActivity(context, id(agent), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
 			.addAction(reply)
-			.addAction(Notification.Action.Builder(null, "Yes", answer("Yes", 1)).build())
-			.addAction(Notification.Action.Builder(null, "No", answer("No", 2)).build())
+			.addAction(Notification.Action.Builder(null, tr("Yes"), answer("Yes", 1)).build())
+			.addAction(Notification.Action.Builder(null, tr("No"), answer("No", 2)).build())
 			.setAutoCancel(true)
 			.setOnlyAlertOnce(true)
 			.build()
@@ -136,7 +138,7 @@ object Notify {
 		val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 		context.getSystemService(NotificationManager::class.java)?.notify(
 			FOCUS_ID,
-			Notification.Builder(context, FOCUS).setSmallIcon(R.drawable.ic_notification).setContentTitle("Focus done").setContentText("Break · $minutes min")
+			Notification.Builder(context, FOCUS).setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Focus done")).setContentText(tr("Break · %d min", minutes))
 				.setTimeoutAfter(minutes * 60_000L).setAutoCancel(true)
 				.setContentIntent(PendingIntent.getActivity(context, FOCUS_ID, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build(),
 		)
@@ -161,7 +163,7 @@ class ReplyReceiver : BroadcastReceiver() {
 				val manager = context.getSystemService(NotificationManager::class.java)
 				if (ok) manager?.cancel(Notify.id(agent))
 				else manager?.notify(Notify.id(agent), Notification.Builder(context, Notify.AGENTS).setSmallIcon(R.drawable.ic_notification)
-					.setContentTitle(agent.topic.ifEmpty { agent.agent }).setContentText("Not sent: the PC is not reachable").setAutoCancel(true).build())
+					.setContentTitle(agent.topic.ifEmpty { agent.agent }).setContentText(tr("Not sent: the PC is not reachable")).setAutoCancel(true).build())
 			} finally {
 				pending.finish()
 			}
@@ -218,7 +220,6 @@ class TimerReceiver : BroadcastReceiver() {
 					"stop" -> app.repo.stop()
 					"pause" -> app.repo.pause()
 					"resume" -> app.repo.resume()
-					"drink" -> app.repo.drink()
 					"todo" -> {
 						val key = intent.getStringExtra("key").orEmpty()
 						val raw = intent.getStringExtra("raw").orEmpty()

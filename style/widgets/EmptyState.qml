@@ -13,6 +13,8 @@ ColumnLayout {
 	property real maxTextWidth: Math.max(120, Math.min(300, (parent ? parent.width : 300) - 32))
 
 	spacing: 6
+	// centred even where the layout gives it only its own width
+	Layout.alignment: Qt.AlignHCenter
 
 	Glyph {
 		Layout.alignment: Qt.AlignHCenter

@@ -1,5 +1,6 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,14 +49,59 @@ import dev.pshell.mind.data.TAGS
 import dev.pshell.mind.data.Thought
 import dev.pshell.mind.data.newId
 import dev.pshell.mind.data.tagIcon
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
+/** The one editor: a new entry has the type chips on top, one being changed stays its type. */
 @Composable
-private fun DoneHead(title: String, existing: Boolean, onClose: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {
-	SubHead(title, "close", onClose) {
+fun EditorScreen(app: App, shell: Shell, nav: Nav, page: Page.Editor) {
+	when (page.kind) {
+		Kind.Journal -> JournalEntryScreen(app, shell, nav, page.id)
+		Kind.Gratitude -> GratitudeScreen(app, nav, page.id)
+		Kind.Thought -> ThoughtScreen(app, nav, page.id)
+		Kind.Voice -> VoiceScreen(app, shell, nav, page.id)
+		Kind.Note -> NoteScreen(app, nav, page.id)
+	}
+}
+
+/** the type chips of a new entry: another type replaces the editor */
+@Composable
+fun KindChips(kind: Kind, nav: Nav) {
+	dev.pshell.lib.ui.ChipRow(Modifier.padding(bottom = 12.dp)) {
+		for (k in Kind.entries) dev.pshell.lib.ui.KitChip(tr(k.label), on = k == kind, icon = k.icon) { if (k != kind) nav.replace(Page.Editor(k)) }
+	}
+}
+
+/** back, "New" (or the type), delete when it exists, Done; the type chips under it for a new one */
+@Composable
+fun DoneHead(kind: Kind, existing: Boolean, nav: Nav, onClose: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {
+	SubHead(if (existing) tr(kind.label) else tr("New"), "close", onClose) {
 		if (existing) IconBtn("trash_can_outline", onDelete)
-		Btn("Done", onDone, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
+		Btn(tr("Done"), onDone, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
+	}
+	if (!existing) KindChips(kind, nav)
+}
+
+/** A note of the PCs' desktop (sync `notes`): title and text, saved on Done. */
+@Composable
+fun NoteScreen(app: App, nav: Nav, id: String?) {
+	val notes by app.repo.notes.collectAsState()
+	val old = remember { notes.firstOrNull { it.id == id } }
+	val noteId = remember { old?.id ?: app.repo.newNoteId() }
+	var title by remember { mutableStateOf(old?.title ?: "") }
+	var body by remember { mutableStateOf(old?.body ?: "") }
+	val scope = app.scope
+	fun done() {
+		scope.launch { app.repo.saveNote(noteId, title, body) }
+		nav.pop()
+	}
+	Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
+		DoneHead(Kind.Note, old != null, nav, { nav.pop() }, { scope.launch { app.repo.deleteNote(noteId) }; nav.pop() }, ::done)
+		Tile(Modifier.padding(bottom = 10.dp)) { Area(title, { title = it }, tr("Title"), size = 17f, single = true) }
+		Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
+			Area(body, { body = it }, tr("Note"), size = 16f, minHeight = 200.dp)
+		}
 	}
 }
 
@@ -66,10 +112,10 @@ private fun When(at: Long, withTime: Boolean = true) {
 }
 
 @Composable
-fun JournalEntryScreen(app: App, shell: Shell, nav: Nav, page: Page.JournalEntry) {
+fun JournalEntryScreen(app: App, shell: Shell, nav: Nav, id: String?) {
 	val entries by app.repo.entries.collectAsState()
 	val prefs by app.repo.mindPrefs.collectAsState()
-	val old = remember { entries.firstOrNull { it.id == page.id } as? Journal }
+	val old = remember { entries.firstOrNull { it.id == id } as? Journal }
 	val at = remember { old?.at ?: System.currentTimeMillis() }
 	var prompt by remember { mutableStateOf(old?.prompt ?: PROMPTS[(System.currentTimeMillis() / 86_400_000L % PROMPTS.size).toInt()]) }
 	var text by remember { mutableStateOf(old?.text ?: "") }
@@ -83,7 +129,7 @@ fun JournalEntryScreen(app: App, shell: Shell, nav: Nav, page: Page.JournalEntry
 		nav.pop()
 	}
 	Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
-		DoneHead("", old != null, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
+		DoneHead(Kind.Journal, old != null, nav, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
 		When(at)
 		if (prompt.isNotEmpty()) Row(
 			Modifier.padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.primarySoft)
@@ -91,7 +137,7 @@ fun JournalEntryScreen(app: App, shell: Shell, nav: Nav, page: Page.JournalEntry
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Glyph("format_quote_open", 18f, Theme.colors.primary)
-			Text(prompt, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+			Text(tr(prompt), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
 			Glyph("swap_horizontal", 18f, Theme.colors.primary)
 		}
 		Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
@@ -113,7 +159,7 @@ fun JournalEntryScreen(app: App, shell: Shell, nav: Nav, page: Page.JournalEntry
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
 				if (mood > 0) Face(mood, 24.dp) else NoFace(24.dp)
-				Text(if (mood > 0) MOODS[mood - 1] else "Mood", color = Theme.colors.fg, style = Theme.text(13f))
+				Text(if (mood > 0) tr(MOODS[mood - 1]) else tr("Mood"), color = Theme.colors.fg, style = Theme.text(13f))
 			}
 		}
 	}
@@ -127,9 +173,9 @@ fun ToolButton(icon: String, on: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-fun GratitudeScreen(app: App, nav: Nav, page: Page.Gratitude) {
+fun GratitudeScreen(app: App, nav: Nav, id: String?) {
 	val entries by app.repo.entries.collectAsState()
-	val old = remember { entries.firstOrNull { it.id == page.id } as? Gratitude }
+	val old = remember { entries.firstOrNull { it.id == id } as? Gratitude }
 	val at = remember { old?.at ?: System.currentTimeMillis() }
 	val items = remember { mutableStateListOf<String>().apply { addAll((old?.items.orEmpty() + List(3) { "" }).take(maxOf(3, old?.items?.size ?: 0))) } }
 	fun done() {
@@ -137,7 +183,7 @@ fun GratitudeScreen(app: App, nav: Nav, page: Page.Gratitude) {
 		nav.pop()
 	}
 	Body {
-		DoneHead("Gratitude", old != null, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
+		DoneHead(Kind.Gratitude, old != null, nav, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
 		When(at, withTime = false)
 		for (i in items.indices) {
 			Row(
@@ -164,7 +210,7 @@ private fun Block(label: String, value: String, onChange: (String) -> Unit, modi
 @Composable
 private fun Strength(name: String, value: Int, onChange: (Int) -> Unit) {
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		Text(name, Modifier.width(84.dp), color = Theme.colors.fg, style = Theme.text(13.5f), maxLines = 1)
+		Text(tr(name), Modifier.width(84.dp), color = Theme.colors.fg, style = Theme.text(13.5f), maxLines = 1)
 		Slider(
 			value.toFloat(), { onChange(it.toInt()) }, Modifier.weight(1f), valueRange = 0f..100f,
 			colors = SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = moodColor(5 - value / 25), inactiveTrackColor = Theme.colors.surface3),
@@ -174,10 +220,10 @@ private fun Strength(name: String, value: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-fun ThoughtScreen(app: App, nav: Nav, page: Page.Thought) {
+fun ThoughtScreen(app: App, nav: Nav, id: String?) {
 	val entries by app.repo.entries.collectAsState()
 	val prefs by app.repo.mindPrefs.collectAsState()
-	val old = remember { entries.firstOrNull { it.id == page.id } as? Thought }
+	val old = remember { entries.firstOrNull { it.id == id } as? Thought }
 	val at = remember { old?.at ?: System.currentTimeMillis() }
 	var situation by remember { mutableStateOf(old?.situation ?: "") }
 	var thought by remember { mutableStateOf(old?.thought ?: "") }
@@ -197,21 +243,21 @@ fun ThoughtScreen(app: App, nav: Nav, page: Page.Thought) {
 		nav.pop()
 	}
 	Body {
-		DoneHead("Thought record", old != null, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
-		Block("Situation", situation, { situation = it })
-		Block("Thought", thought, { thought = it })
+		DoneHead(Kind.Thought, old != null, nav, { nav.pop() }, { app.repo.delete(old!!.id); nav.pop() }, ::done)
+		Block(tr("Situation"), situation, { situation = it })
+		Block(tr("Thought"), thought, { thought = it })
 		Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
-			Small("Feeling", Modifier.padding(bottom = 8.dp))
+			Small(tr("Feeling"), Modifier.padding(bottom = 8.dp))
 			Picks((FEELINGS + prefs.feelings).distinct(), names) { app.repo.savePrefs(prefs.copy(feelings = (prefs.feelings + it).distinct())) }
 			for ((i, f) in feels.withIndex()) Strength(f.name, f.before) { feels[i] = f.copy(before = it) }
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Block("For", evidenceFor, { evidenceFor = it }, Modifier.weight(1f))
-			Block("Against", against, { against = it }, Modifier.weight(1f))
+			Block(tr("For"), evidenceFor, { evidenceFor = it }, Modifier.weight(1f))
+			Block(tr("Against"), against, { against = it }, Modifier.weight(1f))
 		}
-		Block("Balanced thought", balanced, { balanced = it })
+		Block(tr("Balanced thought"), balanced, { balanced = it })
 		if (feels.isNotEmpty()) Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
-			Small("Feeling now", Modifier.padding(bottom = 3.dp))
+			Small(tr("Feeling now"), Modifier.padding(bottom = 3.dp))
 			for ((i, f) in feels.withIndex()) Strength(f.name, if (f.after >= 0) f.after else f.before) { feels[i] = f.copy(after = it) }
 		}
 	}

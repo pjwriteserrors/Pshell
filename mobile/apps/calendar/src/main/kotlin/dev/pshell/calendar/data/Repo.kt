@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -128,7 +131,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		if (on) scope.launch {
 			val davx5 = withContext(Dispatchers.IO) { PhoneCalendar.davx5(context) }
 			val twice = calendars.value.filter { PhoneEvents.davx5Has(it.href, davx5) }
-			if (twice.isNotEmpty()) message.value = "Already there through DAVx5: " + twice.joinToString(", ") { it.name }
+			if (twice.isNotEmpty()) message.value = tr("Already there through DAVx5: %s", twice.joinToString(", ") { it.name })
 		}
 	}
 
@@ -144,7 +147,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		if (on) scope.launch {
 			val twice = withContext(Dispatchers.IO) { PhoneContacts.davx5Has(contacts.value, PhoneContacts.davx5Ids(context)) }
 			contactsSkipped.value = twice
-			if (twice) message.value = "Already there through DAVx5: Contacts"
+			if (twice) message.value = tr("Already there through DAVx5: %s", tr("Contacts"))
 		}
 	}
 
@@ -212,8 +215,8 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		true
 	} catch (error: ApiError) {
 		message.value = when {
-			error.status == 0 -> "Server not reachable"
-			error.status == 401 -> "Sign in to netcore"
+			error.status == 0 -> tr("Server not reachable")
+			error.status == 401 -> tr("Sign in to netcore")
 			else -> error.message
 		}
 		false
@@ -452,7 +455,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		core.call("", "calendar", "open", JsonObject(mapOf("url" to JsonPrimitive(url))))
 		true
 	} catch (error: Exception) {
-		message.value = "No PC reachable"
+		message.value = tr("No PC reachable")
 		false
 	}
 
@@ -538,9 +541,9 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			if (error.status == 0 || error.status >= 500) {
 				val key = Alarms.queueQuick(body)
 				changed()
-				QuickAdded(null, key, Quick.title(text), at?.let { Text.dayTime(it, false) } ?: "Sent when online")
+				QuickAdded(null, key, Quick.title(text), at?.let { Text.dayTime(it, false) } ?: tr("Sent when online"))
 			} else {
-				message.value = if (error.status == 401) "Sign in to netcore" else error.message
+				message.value = if (error.status == 401) tr("Sign in to netcore") else error.message
 				null
 			}
 		}
@@ -781,7 +784,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	suspend fun setCity(city: String): Boolean {
 		val place = Weather.place(Web.json(Weather.geocodeUrl(city.trim())))
 		if (place == null) {
-			message.value = "Not found"
+			message.value = tr("Not found")
 			return false
 		}
 		prefs.edit().putString("place_name", place.name).putFloat("place_lat", place.lat.toFloat()).putFloat("place_lon", place.lon.toFloat())
@@ -792,12 +795,12 @@ class Repo(private val context: Context, val core: CoreConnection) {
 
 	suspend fun useHere(): Boolean {
 		val here = location() ?: run {
-			message.value = "No location"
+			message.value = tr("No location")
 			return false
 		}
 		val name = Web.json("https://photon.komoot.io/reverse?lat=${here.lat}&lon=${here.lon}")
 			?.let { it["features"].list.firstOrNull()["properties"].let { p -> p["city"].str.ifEmpty { p["name"].str } } }.orEmpty()
-		prefs.edit().putString("place_name", name.ifEmpty { "Here" }).putFloat("place_lat", here.lat.toFloat()).putFloat("place_lon", here.lon.toFloat())
+		prefs.edit().putString("place_name", name.ifEmpty { tr("Here") }).putFloat("place_lat", here.lat.toFloat()).putFloat("place_lon", here.lon.toFloat())
 			.putBoolean("place_here", true).apply()
 		refreshWeather()
 		return true
@@ -846,7 +849,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		val best = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
 			.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
 			.maxByOrNull { it.time } ?: return null
-		return Place("Here", best.latitude, best.longitude)
+		return Place(tr("Here"), best.latitude, best.longitude)
 	}
 
 	private val places = HashMap<String, Place?>()

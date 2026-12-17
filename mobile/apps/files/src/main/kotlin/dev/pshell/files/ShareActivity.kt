@@ -1,5 +1,7 @@
 package dev.pshell.files
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -77,7 +79,7 @@ class ShareActivity : ComponentActivity() {
 		// what another app shared may only be read while this activity lives: opened now
 		files = uris.mapNotNull { MainActivity.outgoing(this, it) }
 		if (files.isEmpty() && text.isEmpty()) {
-			app.repo.say("No access to the file")
+			app.repo.say(tr("No access to the file"))
 			return finish()
 		}
 		app.core.connect()
@@ -119,33 +121,33 @@ class ShareActivity : ComponentActivity() {
 				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
 				val title = when {
 					files.size == 1 -> files[0].name
-					files.size > 1 -> "${files.size} files"
+					files.size > 1 -> trn(files.size, "%d file", "%d files")
 					else -> text
 				}
 				Text(title, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
 				if (pcs.count { it.linked } > 1) PcChips(pcs.filter { it.linked }, pc?.id.orEmpty(), phone = false) { chosen = it }
 				if (pc == null) {
-					Text("No PC is connected", Modifier.padding(6.dp), color = Theme.colors.muted, style = Theme.text(13f))
+					Text(tr("No PC is connected"), Modifier.padding(6.dp), color = Theme.colors.muted, style = Theme.text(13f))
 					return@Column
 				}
 				Column(Modifier.verticalScroll(rememberScrollState())) {
 					val shelf = repo.shelves.value.open.firstOrNull()
 					if (files.isNotEmpty()) {
-						Line("download_outline", "Downloads", pc.name) { send(pc.id, to = pc.name) }
-						Line("tray_arrow_down", shelf?.name ?: "Shelf", pc.name) { send(pc.id, shelf = shelf?.id ?: "new", to = "Shelf") }
+						Line("download_outline", tr("Downloads"), pc.name) { send(pc.id, to = pc.name) }
+						Line("tray_arrow_down", shelf?.name ?: tr("Shelf"), pc.name) { send(pc.id, shelf = shelf?.id ?: "new", to = "Shelf") }
 						val home = library?.home.orEmpty()
 						for (place in library?.places.orEmpty().filter { !it.name.equals("Downloads", ignoreCase = true) })
 							Line(place.icon, place.name, Format.short(place.path, home)) { send(pc.id, folder = place.path, to = "${pc.name} · ${place.name}") }
 						for (favorite in library?.favorites.orEmpty())
 							Line("star", favorite.name, Format.short(favorite.parent, home)) { send(pc.id, folder = favorite.path, to = "${pc.name} · ${favorite.name}") }
 					} else {
-						if (link != null) Line("monitor_screenshot", "Open on ${pc.name}") {
-							repo.act(pc.id, "handoff", "open", obj("url" to link), "Opened on ${pc.name}")
+						if (link != null) Line("monitor_screenshot", tr("Open on %s", pc.name)) {
+							repo.act(pc.id, "handoff", "open", obj("url" to link), tr("Opened on %s", pc.name))
 							finish()
 						}
-						Line("tray_arrow_down", shelf?.name ?: "Shelf", pc.name) {
+						Line("tray_arrow_down", shelf?.name ?: tr("Shelf"), pc.name) {
 							val args: JsonObject = if (shelf != null) obj("text" to text, "id" to idArg(shelf.id)) else obj("text" to text)
-							repo.act(pc.id, "shelves", "add", args, "On the shelf")
+							repo.act(pc.id, "shelves", "add", args, tr("On the shelf"))
 							finish()
 						}
 					}

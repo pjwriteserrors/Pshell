@@ -16,7 +16,9 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.mind.ui.Nav
+import dev.pshell.mind.ui.Kind
 import dev.pshell.mind.ui.Page
+import dev.pshell.mind.ui.TabId
 import dev.pshell.mind.ui.Root
 import dev.pshell.mind.ui.Shell
 
@@ -56,17 +58,33 @@ class MainActivity : FragmentActivity(), Shell {
 		if (intent?.getBooleanExtra(EXTRA_CHECKIN, false) == true) nav.checkInAfterUnlock = true
 		// the widget's shortcuts: the page opens behind the lock, like the check-in
 		when (intent?.getStringExtra(EXTRA_WRITE)) {
-			"journal" -> nav.afterUnlock = Page.JournalEntry()
-			"gratitude" -> nav.afterUnlock = Page.Gratitude()
-			"voice" -> nav.afterUnlock = Page.Voice()
-			"thought" -> nav.afterUnlock = Page.Thought()
+			"journal" -> nav.afterUnlock = Page.Editor(Kind.Journal)
+			"gratitude" -> nav.afterUnlock = Page.Editor(Kind.Gratitude)
+			"voice" -> nav.afterUnlock = Page.Editor(Kind.Voice)
+			"thought" -> nav.afterUnlock = Page.Editor(Kind.Thought)
+			"note" -> nav.afterUnlock = Page.Editor(Kind.Note)
+			"headache" -> nav.headacheAfterUnlock = true
+		}
+		// another app's link (Health's "Mood & headaches", Work's notes)
+		when (intent?.getStringExtra(EXTRA_TAB)) {
+			"today" -> nav.go(TabId.Today)
+			"journal" -> {
+				nav.go(TabId.Journal)
+				when (intent?.getStringExtra(EXTRA_VIEW)) {
+					"notes" -> nav.journalFilter = "Notes"
+					"headaches" -> nav.journalFilter = "Headaches"
+					"checkins" -> nav.journalFilter = "Check-ins"
+					"entries" -> nav.journalFilter = "Entries"
+				}
+			}
+			"insights" -> nav.go(TabId.Insights)
 		}
 	}
 
 	override fun authenticate(title: String, done: (Boolean) -> Unit) {
 		val allowed = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 		if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
-			app.repo.say("Set a screen lock first")
+			app.repo.say(dev.pshell.lib.ui.tr("Set a screen lock first"))
 			done(false)
 			return
 		}
@@ -91,5 +109,7 @@ class MainActivity : FragmentActivity(), Shell {
 	companion object {
 		const val EXTRA_CHECKIN = "checkin"
 		const val EXTRA_WRITE = "write"
+		const val EXTRA_TAB = "tab"
+		const val EXTRA_VIEW = "view"
 	}
 }

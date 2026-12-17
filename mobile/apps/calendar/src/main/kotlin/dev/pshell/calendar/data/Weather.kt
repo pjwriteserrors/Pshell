@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
@@ -102,23 +105,23 @@ data class Weather(
 		/** Bright Sky's `alerts` (the DWD's warnings) */
 		fun alerts(json: JsonElement?): List<Alert> = json["alerts"].list.map {
 			Alert(
-				it["event_en"].str.ifEmpty { it["event_de"].str }.replaceFirstChar { c -> c.uppercase() },
-				it["headline_en"].str.ifEmpty { it["headline_de"].str },
+				it[if (Lang.de) "event_de" else "event_en"].str.ifEmpty { it[if (Lang.de) "event_en" else "event_de"].str }.replaceFirstChar { c -> c.uppercase() },
+				it[if (Lang.de) "headline_de" else "headline_en"].str.ifEmpty { it[if (Lang.de) "headline_en" else "headline_de"].str },
 				Times.parse(it["onset"].str), Times.parse(it["expires"].str), it["severity"].str,
 			)
 		}.filter { it.event.isNotBlank() }
 
 		fun describe(code: Int) = when (code) {
-			0 -> "Clear sky"
-			1 -> "Mainly clear"
-			2 -> "Partly cloudy"
-			3 -> "Overcast"
-			45, 48 -> "Fog"
-			51, 53, 55, 56, 57 -> "Drizzle"
-			61, 63, 65, 66, 67, 80, 81, 82 -> "Rain"
-			71, 73, 75, 77, 85, 86 -> "Snow"
-			95, 96, 99 -> "Thunderstorm"
-			else -> "Cloudy"
+			0 -> tr("Clear sky")
+			1 -> tr("Mainly clear")
+			2 -> tr("Partly cloudy")
+			3 -> tr("Overcast")
+			45, 48 -> tr("Fog")
+			51, 53, 55, 56, 57 -> tr("Drizzle")
+			61, 63, 65, 66, 67, 80, 81, 82 -> tr("Rain")
+			71, 73, 75, 77, 85, 86 -> tr("Snow")
+			95, 96, 99 -> tr("Thunderstorm")
+			else -> tr("Cloudy")
 		}
 
 		fun icon(code: Int, day: Boolean = true) = when (code) {

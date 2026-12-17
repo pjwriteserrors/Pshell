@@ -1,5 +1,6 @@
 package dev.pshell.core.vault
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.core.crypto.Box
 import dev.pshell.core.crypto.RecoveryKey
 import dev.pshell.lib.core.ApiError
@@ -64,9 +65,9 @@ class VaultOps(private val core: Core) {
 	/** After the user's yes: the vault key sealed to the waiting device. */
 	suspend fun approve(member: VaultMember) {
 		val state = state()
-		if (!state.inVault) throw ApiError(403, "not_in_vault", "This device does not hold the vault key")
-		val key = Box.open(Box.unb64(state.meWrapped), core.deviceSecret()) ?: throw ApiError(0, "key", "The vault key does not open here")
-		val waiting = state.pending.firstOrNull { it.device == member.device } ?: throw ApiError(404, "missing", "No device waits")
+		if (!state.inVault) throw ApiError(403, "not_in_vault", tr("This device does not hold the vault key"))
+		val key = Box.open(Box.unb64(state.meWrapped), core.deviceSecret()) ?: throw ApiError(0, "key", tr("The vault key does not open here"))
+		val waiting = state.pending.firstOrNull { it.device == member.device } ?: throw ApiError(404, "missing", tr("No device waits"))
 		core.call("POST", "/api/vault/approve", body(
 			"device" to waiting.device, "wrapped" to Box.b64(Box.seal(key, Box.unb64(waiting.pubkey))), "epoch" to state.epoch,
 		), As.Device)
@@ -78,9 +79,9 @@ class VaultOps(private val core: Core) {
 
 	/** Lets this device in with the recovery key. */
 	suspend fun recover(text: String) {
-		val secret = RecoveryKey.parse(text) ?: throw ApiError(400, "invalid", "That is not a recovery key")
+		val secret = RecoveryKey.parse(text) ?: throw ApiError(400, "invalid", tr("That is not a recovery key"))
 		val blob = core.call("GET", "/api/vault/recovery", auth = As.Device)
-		val key = Box.open(Box.unb64(blob["recovery"].str), secret) ?: throw ApiError(400, "invalid", "Wrong recovery key")
+		val key = Box.open(Box.unb64(blob["recovery"].str), secret) ?: throw ApiError(400, "invalid", tr("Wrong recovery key"))
 		if (state().meState == null) join()
 		core.call("POST", "/api/vault/recover", body("wrapped" to Box.b64(Box.seal(key, core.devicePublic())), "epoch" to blob["epoch"].long), As.Device)
 	}

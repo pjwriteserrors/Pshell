@@ -1,10 +1,13 @@
 package dev.pshell.health.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
 import dev.pshell.health.train.DayFacts
 import dev.pshell.health.train.FOOD
+import dev.pshell.health.train.Fields
+import dev.pshell.health.train.numbers
 import dev.pshell.health.train.Ingredient
 import dev.pshell.health.train.LevelEvent
 import dev.pshell.health.train.Library
@@ -13,6 +16,9 @@ import dev.pshell.health.train.Put
 import dev.pshell.health.train.Trainer
 import dev.pshell.health.train.Vitals
 import dev.pshell.lib.core.ApiError
+import dev.pshell.lib.core.get
+import dev.pshell.lib.core.num
+import dev.pshell.lib.core.str
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,7 +99,7 @@ class Training(private val context: Context, private val repo: Repo) {
 	}
 
 	fun lost(events: List<LevelEvent>) {
-		events.firstOrNull()?.let { e -> repo.say("${e.group.label} fell to level ${e.to}") }
+		events.firstOrNull()?.let { e -> repo.say(tr("%1\$s fell to level %2\$d", e.group.label, e.to)) }
 	}
 
 	// ── what the watch and the health records know ─────────────────────────
@@ -139,6 +145,70 @@ class Training(private val context: Context, private val repo: Repo) {
 		return id
 	}
 
+	/**
+	 * A scanned product Open Food Facts has no values for: Claude reads the
+	 * label in [photo] or estimates from the name (foodai.py, `kind: facts`);
+	 * [settleRequests] puts the answer into the ingredient (Kitchen does the same).
+	 */
+	fun askFacts(ing: dev.pshell.health.train.Ingredient, photo: String?, ocr: String? = null) {
+		factsOf(ing.id)?.let { repo.training.delete(it.first) }
+		val text = listOf(ing.name, ing.brand, ing.barcode.takeIf { it.isNotEmpty() }?.let { "barcode $it" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+		repo.training.put("aq:${UUID.randomUUID()}", mapOf(
+			"kind" to "facts", "for_ing" to ing.id, "text" to text, "photo" to photo, "ocr" to ocr?.trim()?.take(3000)?.ifEmpty { null },
+			"from" to if (photo != null) "label" else "estimate",
+			"state" to "waiting", "at" to System.currentTimeMillis(),
+		).filterValues { it != null })
+		flushSoon()
+	}
+
+	/** the open facts request of an ingredient, or null */
+	fun factsOf(ing: String): Pair<String, Fields>? =
+		repo.training.all().entries.firstOrNull { it.key.startsWith("aq:") && it.value["for_ing"].str == ing }?.toPair()
+
+	/** Drops the `aq:` results already taken care of: saved as a dish, or eaten after the answer (that dish, or the same name). */
+	fun settleRequests() {
+		val all = repo.training.all()
+		val eaten = all.filterKeys { it.startsWith("ate:") }.mapNotNull { (k, v) -> k.removePrefix("ate:").toLongOrNull()?.let { it to v } }
+		var estimated = false
+		for ((id, f) in all) {
+			if (!id.startsWith("aq:") || f["state"].str != "done") continue
+			// a product's facts (askFacts): per 100 g into the ingredient
+			val forIng = f["for_ing"].str
+			if (forIng.isNotEmpty()) {
+				val nutrients = dev.pshell.health.train.Nutrients.clean(f["result"]["nutrients"].numbers())
+				// only whole facts: kcal and the three macros (a label half read is no answer)
+				if (!dev.pshell.health.train.Nutrients.whole(nutrients)) {
+					repo.training.put(id, mapOf("state" to "failed", "error" to tr("Could not read the label")))
+					estimated = true
+					continue
+				}
+				if (repo.food.get(forIng) != null) repo.food.put(forIng, mapOf("per100" to nutrients, "facts" to if (f["from"].str == "label") "label" else "est"))
+				repo.training.delete(id)
+				estimated = true
+				continue
+			}
+			// an estimate for a dish (Trainer.estimate, Kitchen does the same): its nutrients into the dish
+			val forDish = f["for_dish"].str
+			if (forDish.isNotEmpty()) {
+				val nutrients = dev.pshell.health.train.Nutrients.clean(f["result"]["nutrients"].numbers())
+				if (repo.food.get(forDish) != null && nutrients.isNotEmpty()) repo.food.put(forDish, mapOf("nutrients" to nutrients, "estimated" to true))
+				repo.training.delete(id)
+				estimated = true
+				continue
+			}
+			val dish = f["dish"].str
+			val name = f["result"]["name"].str.trim().lowercase()
+			val since = f["at"].num?.toLong() ?: 0L
+			val done = dish.isNotEmpty() || eaten.any { (at, e) -> at >= since && (name.isNotEmpty() && e["name"].str.trim().lowercase() == name) }
+			if (done) repo.training.delete(id)
+		}
+		if (estimated) flushSoon()
+	}
+
+	/** the open estimate (`aq:` with `for_dish`) of [dish], or null */
+	fun estimateOf(dish: String): Pair<String, Fields>? =
+		repo.training.all().entries.firstOrNull { it.key.startsWith("aq:") && it.value["for_dish"].str == dish }?.toPair()
+
 	suspend fun searchOff(text: String): List<Ingredient> = withContext(Dispatchers.IO) { off.search(text, by = repo.core.account.value?.name.orEmpty()) }
 
 	suspend fun barcode(code: String): Ingredient? = withContext(Dispatchers.IO) { off.barcode(code, by = repo.core.account.value?.name.orEmpty()) }
@@ -147,9 +217,18 @@ class Training(private val context: Context, private val repo: Repo) {
 		private const val DAILY = "train-daily"
 		const val PHOTO_LIMIT = 40_000
 
+		/** A nutrition table: in grey (sharper for the same bytes), up to 1600 px and 60 kB (a record holds 64 kB). */
+		fun labelPhoto(bitmap: Bitmap): String? {
+			val grey = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+			android.graphics.Canvas(grey).drawBitmap(bitmap, 0f, 0f, android.graphics.Paint().apply {
+				colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+			})
+			return photo(grey, 1600, 60_000)
+		}
+
 		/** A photo for a request: at most 640 px, JPEG, base64 of at most 40 kB. */
-		fun photo(bitmap: Bitmap): String? {
-			var side = 640
+		fun photo(bitmap: Bitmap, start: Int = 640, limit: Int = PHOTO_LIMIT): String? {
+			var side = start
 			while (side >= 200) {
 				val scale = side.toFloat() / maxOf(bitmap.width, bitmap.height)
 				val small = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
@@ -157,7 +236,7 @@ class Training(private val context: Context, private val repo: Repo) {
 					val out = ByteArrayOutputStream()
 					small.compress(Bitmap.CompressFormat.JPEG, quality, out)
 					val text = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-					if (text.length <= PHOTO_LIMIT) return text
+					if (text.length <= limit) return text
 				}
 				side -= 120
 			}

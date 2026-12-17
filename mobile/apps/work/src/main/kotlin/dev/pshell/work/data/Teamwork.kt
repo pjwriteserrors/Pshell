@@ -1,5 +1,6 @@
 package dev.pshell.work.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
@@ -50,7 +51,7 @@ class Teamwork(private val access: TeamworkAccess, private val http: OkHttpClien
 		withContext(Dispatchers.IO) {
 			val url = (access.base + path).toHttpUrlOrNull()?.newBuilder()?.apply {
 				for ((key, value) in params) if (value != null && value.toString().isNotEmpty()) addQueryParameter(key, value.toString())
-			}?.build() ?: throw TeamworkError("Teamwork address is not valid")
+			}?.build() ?: throw TeamworkError(tr("Teamwork address is not valid"))
 			val body = payload?.let { json(it).toString().toRequestBody("application/json".toMediaType()) }
 			val request = Request.Builder().url(url).method(method, body)
 				.header("Authorization", access.auth()).header("Accept", "application/json").build()
@@ -66,7 +67,7 @@ class Teamwork(private val access: TeamworkAccess, private val http: OkHttpClien
 		}
 
 	suspend fun me(): Long = access.userId ?: request("GET", "/projects/api/v3/me.json")["person"]["id"].long.takeIf { it > 0 }
-		?: throw TeamworkError("Could not resolve the current Teamwork user id.")
+		?: throw TeamworkError(tr("Could not resolve the current Teamwork user id."))
 
 	private val fields = mapOf(
 		"include" to "projects,tasklists",

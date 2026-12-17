@@ -9,10 +9,14 @@ import qs.style.widgets
 BarButton {
 	id: root
 
+	// off while the bar shows several activities in one chip
+	property bool allowed: true
+	readonly property bool wanted: root.allowed && BarActivity.recording
+
 	tooltip: "Stop recording"
 	padding: 4
-	visible: Plugins.on("recording") && width > 0.5
-	implicitWidth: Recorder.active ? capsule.width + root.padding * 2 : 0
+	visible: width > 0.5
+	implicitWidth: root.wanted ? capsule.width + root.padding * 2 : 0
 	clip: true
 	onClicked: Recorder.stop()
 
@@ -30,8 +34,8 @@ BarButton {
 		width: content.implicitWidth + 20
 		radius: 13
 		color: root.hovered ? Theme.danger : Theme.dangerContainer
-		scale: Recorder.active ? 1 : 0.6
-		opacity: Recorder.active ? 1 : 0
+		scale: root.wanted ? 1 : 0.6
+		opacity: root.wanted ? 1 : 0
 
 		Behavior on color {
 			ColorAnim {}

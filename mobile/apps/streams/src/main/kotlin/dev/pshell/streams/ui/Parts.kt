@@ -47,8 +47,6 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.LargeTitle
-import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -181,30 +179,5 @@ fun Body(onRefresh: suspend () -> Unit, bottom: Int = 120, content: @Composable 
 		}
 	}, Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottom.dp)), content = content)
-	}
-}
-
-/** A page's head: back, a title, what is at the end. */
-@Composable
-fun PageHead(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		IconBtn("chevron_left", onBack)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(20f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		trailing()
-	}
-}
-
-/** Empty space with one quiet word. */
-@Composable
-fun Quiet(text: String) {
-	Text(text, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f))
-}
-
-/** `.large` with what sits at its end */
-@Composable
-fun BigHead(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		LargeTitle(title, Modifier.weight(1f))
-		trailing()
 	}
 }

@@ -35,10 +35,15 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Chevron
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.Segmented
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.messages.App
 import dev.pshell.messages.data.Customer
 import dev.pshell.messages.data.Sender
@@ -50,24 +55,35 @@ import java.time.ZoneId
 private fun last(seconds: Long): String {
 	val zone = ZoneId.systemDefault()
 	val said = Threads.short(seconds, zone, Instant.now())
-	return if (said.contains(':')) "today" else said
+	return if (said.contains(':')) tr("today") else said
+}
+
+/** Contacts: customers and identities, one segment each. */
+@Composable
+fun ContactsScreen(app: App, shell: Shell, nav: Nav) {
+	var making by remember { mutableStateOf(false) }
+	Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
+		PageHeader(tr("Contacts"), actions = listOf(HeaderAction("plus") { if (nav.identities) app.repo.createIdentity() else making = true }))
+		Segmented(listOf(tr("Customers"), tr("Identities")), if (nav.identities) 1 else 0, { nav.identities = it == 1 }, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp))
+		Box(Modifier.weight(1f)) {
+			if (nav.identities) IdentitiesScreen(app, shell) else CustomersScreen(app, nav, making) { making = false }
+		}
+	}
 }
 
 /** Mockup screen 6: the customers and the recent chats of the one picked. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CustomersScreen(app: App, nav: Nav) {
+private fun CustomersScreen(app: App, nav: Nav, making: Boolean, made: () -> Unit) {
 	val repo = app.repo
 	val snapshot by repo.snapshot.collectAsState()
 	val customers by repo.customers.collectAsState()
 	var picked by remember { mutableStateOf(repo.prefs.getString("customer", null).orEmpty()) }
 	var editing by remember { mutableStateOf<Customer?>(null) }
-	var making by remember { mutableStateOf(false) }
 	val chats = snapshot.chats + snapshot.archived
 	val zone = ZoneId.systemDefault()
-	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Title("Customers") { IconBtn("plus") { making = true } }
-		if (customers.isEmpty()) Empty("No customers")
+	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+		if (customers.isEmpty()) EmptyState("account_group_outline", tr("No customers"))
 		else Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 			for (customer in customers) {
 				val theirs = Threads.ofCustomer(chats, customer)
@@ -86,8 +102,8 @@ fun CustomersScreen(app: App, nav: Nav) {
 					}
 					Column(Modifier.weight(1f)) {
 						Text(customer.name, color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						val people = "${customer.people.size} ${if (customer.people.size == 1) "person" else "people"}"
-						Text(listOfNotNull(people, theirs.firstOrNull()?.let { "last: ${last(it.date)}" }).joinToString(" · "), Modifier.padding(top = 2.dp),
+						val people = trn(customer.people.size, "%d person", "%d people")
+						Text(listOfNotNull(people, theirs.firstOrNull()?.let { tr("last: %s", last(it.date)) }).joinToString(" · "), Modifier.padding(top = 2.dp),
 							color = Theme.colors.muted, style = Theme.text(12f))
 					}
 					if (unread > 0) Count(unread) else Chevron()
@@ -98,7 +114,7 @@ fun CustomersScreen(app: App, nav: Nav) {
 		if (customer != null) {
 			val recent = Threads.recentPeople(chats, customer)
 			if (recent.isNotEmpty()) {
-				Label("${customer.name} · recent")
+				Label(tr("%s · recent", customer.name))
 				Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 					for ((person, chat) in recent) ChatLine(
 						person.shown.substringBefore(' '), chat.preview.ifEmpty { chat.subject }, Threads.short(chat.date, zone, Instant.now()), 0,
@@ -111,10 +127,10 @@ fun CustomersScreen(app: App, nav: Nav) {
 	if (making) {
 		var name by remember { mutableStateOf("") }
 		var account by remember { mutableStateOf(snapshot.accounts.firstOrNull { it.kind == "outlook" }?.id ?: snapshot.accounts.firstOrNull()?.id.orEmpty()) }
-		Ask("Customer", "Add", {
+		Ask(tr("Customer"), tr("Add"), {
 			picked = repo.newCustomer(name, account, emptyList()).id
-			making = false
-		}, { making = false }, enabled = name.isNotBlank()) {
+			made()
+		}, made, enabled = name.isNotBlank()) {
 			Field(name, { name = it }, "Name")
 			Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				for (box in snapshot.accounts) Pill(box.title, box.icon, on = account == box.id) { account = box.id }
@@ -124,10 +140,10 @@ fun CustomersScreen(app: App, nav: Nav) {
 	editing?.let { customer ->
 		var name by remember(customer.id) { mutableStateOf(customer.name) }
 		var people by remember(customer.id) { mutableStateOf(customer.people) }
-		Ask("Customer", "Save", {
+		Ask(tr("Customer"), tr("Save"), {
 			repo.saveCustomer(customer.copy(name = name.trim(), people = people))
 			editing = null
-		}, { editing = null }, dismiss = "Delete", onDismissButton = {
+		}, { editing = null }, dismiss = tr("Delete"), onDismissButton = {
 			repo.removeCustomer(customer)
 			editing = null
 		}, enabled = name.isNotBlank()) {
@@ -145,28 +161,27 @@ fun CustomersScreen(app: App, nav: Nav) {
 fun often(count: Int): String {
 	val perWeek = count / 26.0
 	return when {
-		perWeek >= 1.5 -> "${Math.round(perWeek)} a week"
-		perWeek >= 0.75 -> "weekly"
-		perWeek >= 0.2 -> "monthly"
-		else -> "now and then"
+		perWeek >= 1.5 -> tr("%d a week", Math.round(perWeek))
+		perWeek >= 0.75 -> tr("weekly")
+		perWeek >= 0.2 -> tr("monthly")
+		else -> tr("now and then")
 	}
 }
 
-/** Mockup screen 7: the newsletters; only the ticked ones are left, and only on the tap of Leave. */
+/** Mockup screen 7: the newsletters (the Inbox's Letters chip); only the ticked ones are left, and only on the tap of Leave. */
 @Composable
-fun LettersScreen(app: App) {
+fun Letters(app: App, modifier: Modifier = Modifier) {
 	val repo = app.repo
 	val letters by repo.letters.collectAsState()
 	var ticked by remember { mutableStateOf(setOf<String>()) }
 	val senders = letters.senders.filter { it.id !in letters.working }
 	LaunchedEffect(letters.senders) { ticked = ticked.filter { id -> senders.any { it.id == id } }.toSet() }
-	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Title("Newsletters")
-		if (senders.isEmpty()) Empty(if (letters.scanning) "…" else "No newsletters")
+	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+		if (senders.isEmpty()) EmptyState("newspaper_variant_outline", if (letters.scanning) "…" else tr("No newsletters"))
 		else Column(Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 			for (sender in senders) Letter(sender, sender.id in ticked) { ticked = if (sender.id in ticked) ticked - sender.id else ticked + sender.id }
 		}
-		if (ticked.isNotEmpty()) Btn("Leave ${ticked.size}", {
+		if (ticked.isNotEmpty()) Btn(tr("Leave %d", ticked.size), {
 			repo.leave(ticked.toList())
 			ticked = emptySet()
 		}, Modifier.fillMaxWidth().padding(top = 4.dp), height = 50.dp)
@@ -180,7 +195,7 @@ private fun Letter(sender: Sender, on: Boolean, onClick: () -> Unit) {
 		Glyph(if (on) "check_circle_outline" else "circle_outline", 22f, if (on) Theme.colors.primary else Theme.colors.faint)
 		Column(Modifier.weight(1f)) {
 			Text(sender.name.ifEmpty { sender.domain }, color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			Text("${sender.count} mails · ${often(sender.count)}", color = Theme.colors.muted, style = Theme.text(12f))
+			Text(trn(sender.count, "%d mail", "%d mails") + " · " + often(sender.count), color = Theme.colors.muted, style = Theme.text(12f))
 		}
 	}
 }
@@ -189,7 +204,7 @@ private fun Letter(sender: Sender, on: Boolean, onClick: () -> Unit) {
 private fun made(ms: Long, short: Boolean): String {
 	if (ms <= 0) return ""
 	val at = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
-	return at.format(java.time.format.DateTimeFormatter.ofPattern(if (short) "MMM" else "MMM d", java.util.Locale.ENGLISH))
+	return at.format(java.time.format.DateTimeFormatter.ofPattern(if (short) "MMM" else if (dev.pshell.lib.ui.Lang.de) "d. MMM" else "MMM d", dev.pshell.lib.ui.Lang.locale))
 }
 
 /** "14.03.1982" of "1982-03-14" */
@@ -199,16 +214,16 @@ private fun born(iso: String): String = Regex("(\\d{4})-(\\d{2})-(\\d{2})").find
 private fun ago(ms: Long): String {
 	val minutes = ((System.currentTimeMillis() - ms) / 60_000).coerceAtLeast(0)
 	return when {
-		minutes < 1 -> "now"
-		minutes < 60 -> "$minutes min ago"
-		minutes < 1440 -> "${minutes / 60} h ago"
-		else -> "${minutes / 1440} d ago"
+		minutes < 1 -> tr("now")
+		minutes < 60 -> tr("%d min ago", minutes)
+		minutes < 1440 -> tr("%d h ago", minutes / 60)
+		else -> tr("%d d ago", minutes / 1440)
 	}
 }
 
 /** Mockup screen 8: the identities from the vault, the picked one open with its newest code from the PC. */
 @Composable
-fun IdentitiesScreen(app: App, shell: Shell) {
+private fun IdentitiesScreen(app: App, shell: Shell) {
 	val repo = app.repo
 	val identities by repo.identities.collectAsState()
 	val state by repo.identityState.collectAsState()
@@ -220,9 +235,8 @@ fun IdentitiesScreen(app: App, shell: Shell) {
 		val id = current?.id ?: return@LaunchedEffect
 		if (repo.pc() != null) runCatching { repo.call("look", mapOf("id" to id), topic = "identities") }
 	}
-	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-		Title("Identities") { IconBtn("plus") { repo.createIdentity() } }
-		if (identities.isEmpty()) Empty(state.ifEmpty { "No identities" })
+	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+		if (identities.isEmpty()) EmptyState("incognito", state.ifEmpty { tr("No identities") })
 		if (current != null) Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(16.dp)) {
 			Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 				Avatar(current.name, color = Theme.colors.cyan)
@@ -231,14 +245,14 @@ fun IdentitiesScreen(app: App, shell: Shell) {
 					Text(listOf(current.title, made(current.created, false)).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12f))
 				}
 			}
-			if (current.mail.isNotEmpty()) Kv("Mail", current.mail + if (current.mailGone) " · gone" else "") { shell.copy(current.mail) }
-			if (current.phone.isNotEmpty()) Kv("Phone", current.phone + if (current.phoneGone) " · gone" else "") { shell.copy(current.phone) }
-			if (current.birthday.isNotEmpty()) Kv("Born", listOf(born(current.birthday), current.city).filter { it.isNotEmpty() }.joinToString(" · ")) { shell.copy(born(current.birthday)) }
+			if (current.mail.isNotEmpty()) Kv(tr("Mail"), current.mail + if (current.mailGone) " · " + tr("gone") else "") { shell.copy(current.mail) }
+			if (current.phone.isNotEmpty()) Kv(tr("Phone"), current.phone + if (current.phoneGone) " · " + tr("gone") else "") { shell.copy(current.phone) }
+			if (current.birthday.isNotEmpty()) Kv(tr("Born"), listOf(born(current.birthday), current.city).filter { it.isNotEmpty() }.joinToString(" · ")) { shell.copy(born(current.birthday)) }
 			codes[current.id]?.let { code ->
 				Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.colors.primarySoft).clickable { shell.copy(code.code) }
 					.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Glyph(if (code.sms) "cellphone_message" else "email_outline", 20f, Theme.colors.primary)
-					Text("${if (code.sms) "SMS" else "Mail"} · ${ago(code.at)}", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12f))
+					Text("${if (code.sms) "SMS" else tr("Mail")} · ${ago(code.at)}", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12f))
 					Text(code.code.chunked(3).joinToString(" "), color = Theme.colors.primary, style = Theme.text(22f, 700, 3.sp))
 				}
 			}
@@ -246,7 +260,7 @@ fun IdentitiesScreen(app: App, shell: Shell) {
 		val others = identities.filter { it.id != current?.id }
 		if (others.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 			for (identity in others) ChatLine(
-				identity.name, listOf(identity.title, if (identity.mailGone) "mailbox gone" else "").filter { it.isNotEmpty() }.joinToString(" · "),
+				identity.name, listOf(identity.title, if (identity.mailGone) tr("mailbox gone") else "").filter { it.isNotEmpty() }.joinToString(" · "),
 				made(identity.created, true), 0, avatar = { Avatar(identity.name, 36.dp, muted = true) },
 			) { picked = identity.id }
 		}

@@ -114,6 +114,20 @@ Item {
 		if (root.shelf === "all") return root.shown;
 		return root.shown.filter(item => item.shelf === root.shelf);
 	}
+	// first words that 2+ visible apps share ("LibreOffice Writer", "LibreOffice Calc")
+	readonly property var sharedVendors: {
+		const counts = {};
+		for (const app of root.shelfApps) {
+			const words = String(app.name || "").split(" ");
+			if (words.length > 1 && words[0] !== "") counts[words[0]] = (counts[words[0]] || 0) + 1;
+		}
+		return Object.keys(counts).filter(word => counts[word] > 1);
+	}
+	function shortName(name) {
+		const words = String(name || "").split(" ");
+		if (words.length > 1 && root.sharedVendors.includes(words[0])) return words.slice(1).join(" ");
+		return String(name || "");
+	}
 	onShelvesChanged: if (!root.shelves.some(each => each.id === root.shelf)) root.shelf = "all"
 
 	// the windows of every app that has some, the last focused first
@@ -653,6 +667,26 @@ Item {
 		smooth: true
 		mipmap: true
 		asynchronous: true
+
+		// no icon of its own (missing, failed, or only the generic executable): the first letter
+		readonly property bool bare: String(source) === "" || status === Image.Error || String(source).includes("application-x-executable")
+
+		Rectangle {
+			anchors.centerIn: parent
+			width: Math.min(parent.width, parent.height)
+			height: width
+			visible: parent.bare && String(parent.item?.name ?? "").trim() !== ""
+			radius: Theme.radius.medium
+			color: Theme.primaryContainer
+
+			StyledText {
+				anchors.centerIn: parent
+				text: String(parent.parent.item?.name ?? "").trim().charAt(0).toUpperCase()
+				tone: Theme.primary
+				font.pixelSize: Math.round(parent.width * 0.5)
+				font.weight: Font.Bold
+			}
+		}
 	}
 
 	// the app's own colour as a soft light behind it: its icon, blurred
@@ -776,7 +810,7 @@ Item {
 			width: tile.iconSize
 			height: tile.iconSize
 			anchors.horizontalCenter: parent.horizontalCenter
-			y: (tile.height - tile.iconSize - 26) / 2 - (tile.selected ? 3 : 0)
+			y: (tile.height - tile.iconSize - 36) / 2 - (tile.selected ? 3 : 0)
 			scale: tileMouse.pressed ? 0.88 : (tile.selected ? 1.12 : 1)
 
 			Behavior on y {
@@ -838,14 +872,27 @@ Item {
 		}
 
 		StyledText {
+			id: tileLabel
+
 			anchors.horizontalCenter: parent.horizontalCenter
 			y: holder.y + tile.iconSize + 12
 			width: parent.width - 12
 			horizontalAlignment: Text.AlignHCenter
-			text: tile.item ? (tile.item.also !== "" ? `${tile.item.name} · ${tile.item.also}` : tile.item.name) : ""
+			readonly property string full: tile.item ? (tile.item.also !== "" ? `${tile.item.name} · ${tile.item.also}` : tile.item.name) : ""
+			text: tileMetrics.advanceWidth > width * 1.8 && tile.item ? (tile.item.also !== "" ? `${root.shortName(tile.item.name)} · ${tile.item.also}` : root.shortName(tile.item.name)) : full
+			wrapMode: Text.Wrap
+			maximumLineCount: 2
+			lineHeight: 0.9
 			tone: tile.selected ? Theme.text : Theme.textMuted
 			font.pixelSize: Theme.size.label
 			font.weight: tile.selected ? Font.DemiBold : Font.Medium
+
+			TextMetrics {
+				id: tileMetrics
+
+				text: tileLabel.full
+				font: tileLabel.font
+			}
 		}
 
 		// dragged onto an app tray, it goes in
@@ -879,6 +926,9 @@ Item {
 			cursorShape: tileMouse.drag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 			drag.target: AppTray.enabled ? ghost : null
 			drag.threshold: 10
+			ToolTip.visible: tileMouse.containsMouse && !tileMouse.drag.active && Boolean(tile.item) && tile.item.name !== tileLabel.text
+			ToolTip.text: tile.item?.name ?? ""
+			ToolTip.delay: 500
 			onPressed: event => {
 				ghost.x = event.x;
 				ghost.y = event.y;
@@ -1109,6 +1159,22 @@ Item {
 			width: parent.width
 			height: 34
 
+			// a chip under each shelf's name
+			Repeater {
+				model: shelfRepeater.count
+
+				delegate: Rectangle {
+					required property int index
+					readonly property Item chip: shelfRepeater.itemAt(index)
+
+					x: chip ? chip.x : 0
+					width: chip ? chip.width : 0
+					height: shelfBar.height
+					radius: height / 2
+					color: Theme.layer1
+				}
+			}
+
 			// the mark under the shelf that is open; its edges travel at
 			// different speeds, so it stretches on the way
 			Rectangle {
@@ -1143,7 +1209,7 @@ Item {
 				id: shelfRow
 
 				height: parent.height
-				spacing: 2
+				spacing: 6
 
 				Repeater {
 					id: shelfRepeater
@@ -1156,46 +1222,19 @@ Item {
 						required property var modelData
 						required property int index
 						readonly property bool open: root.shelf === chip.modelData.id
-						readonly property bool wide: chip.open || chipMouse.containsMouse
 
-						width: chipGlyph.width + 24 + (chip.wide ? chipLabel.implicitWidth + 7 : 0)
+						width: chipLabel.implicitWidth + 24
 						height: shelfRow.height
-						clip: true
-
-						Behavior on width {
-							SpatialAnim {
-								duration: Motion.medium
-							}
-						}
-
-						Glyph {
-							id: chipGlyph
-
-							x: 12
-							anchors.verticalCenter: parent.verticalCenter
-							icon: chip.modelData.glyph
-							size: 16
-							color: chip.open ? Theme.primary : Theme.textMuted
-							animated: false
-						}
 
 						StyledText {
 							id: chipLabel
 
-							x: chipGlyph.x + chipGlyph.width + 7
-							anchors.verticalCenter: parent.verticalCenter
+							anchors.centerIn: parent
 							text: chip.modelData.label
-							tone: chip.open ? Theme.primary : Theme.textMuted
+							tone: chip.open ? Theme.primary : (chipMouse.containsMouse ? Theme.text : Theme.textMuted)
 							font.pixelSize: Theme.size.label
-							font.weight: Font.DemiBold
+							font.weight: chip.open ? Font.DemiBold : Font.Medium
 							elide: Text.ElideNone
-							opacity: chip.wide ? 1 : 0
-
-							Behavior on opacity {
-								Anim {
-									duration: Motion.short
-								}
-							}
 						}
 
 						MouseArea {

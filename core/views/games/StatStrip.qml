@@ -22,7 +22,7 @@ Rectangle {
 	// the bar's panel: smaller, two weeks of bars, no achievements cell
 	property bool compact: false
 
-	readonly property var stats: root.game ? (Games.statsOf(root.game.id)) : null
+	readonly property var stats: root.game ? (root.game.pc ? (root.game.stats ?? null) : Games.statsOf(root.game.id)) : null
 	readonly property real minutes: Math.max(root.game?.playtime ?? 0, root.stats?.playtime ?? 0)
 	readonly property var progress: GameText.progress(root.stats, root.minutes)
 	readonly property var trophies: root.stats?.achievements ?? null
@@ -36,7 +36,7 @@ Rectangle {
 
 	signal statsAsked
 
-	onGameChanged: if (root.game) Games.peekStats(root.game.id)
+	onGameChanged: if (root.game && !root.game.pc) Games.peekStats(root.game.id)
 
 	implicitWidth: row.implicitWidth + (root.compact ? 28 : 36)
 	implicitHeight: root.compact ? 64 : 84
@@ -102,9 +102,9 @@ Rectangle {
 
 		// ── last played ────────────────────────────────────────────────────
 		Cell {
-			value: Games.isRunning(root.game?.id ?? "") ? "Now" : (GameText.when(root.game?.lastPlayed ?? 0) || "Never")
-			label: Games.isRunning(root.game?.id ?? "") ? "playing" : "last played"
-			valueTone: Games.isRunning(root.game?.id ?? "") ? Theme.success : "white"
+			value: Games.runs(root.game) ? "Now" : (GameText.when(root.game?.lastPlayed ?? 0) || "Never")
+			label: Games.runs(root.game) ? "playing" : "last played"
+			valueTone: Games.runs(root.game) ? Theme.success : "white"
 		}
 
 		// ── how far along ──────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
  */
 class PhoneStatus(private val app: App, private val scope: CoroutineScope) {
 	private val battery = MutableStateFlow<Intent?>(null)
-	private val use = MutableStateFlow(inUse() to System.currentTimeMillis())
+	/** in use (screen on and unlocked), and since when */
+	val use = MutableStateFlow(inUse() to System.currentTimeMillis())
 	private val receiver = object : BroadcastReceiver() {
 		override fun onReceive(context: Context, intent: Intent) {
 			battery.value = intent

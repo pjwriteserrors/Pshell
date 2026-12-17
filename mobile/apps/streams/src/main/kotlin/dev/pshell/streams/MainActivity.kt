@@ -64,11 +64,11 @@ class MainActivity : ComponentActivity(), Shell {
 	private fun handle(intent: Intent?) {
 		intent ?: return
 		when (intent.getStringExtra(EXTRA_TAB)) {
-			"tonight" -> nav.go(TabId.Tonight)
-			"plan" -> nav.go(TabId.Plan)
+			"tonight" -> { nav.go(TabId.Tonight); nav.week = false }
+			"plan" -> { nav.go(TabId.Tonight); nav.week = true }
 			"explore" -> nav.go(TabId.Explore)
-			"series" -> nav.go(TabId.Series)
-			"channels" -> nav.go(TabId.Channels)
+			"series", "library" -> { nav.go(TabId.Library); nav.channels = false }
+			"channels" -> { nav.go(TabId.Library); nav.channels = true }
 		}
 		intent.getStringExtra(EXTRA_PLAY)?.takeIf { it.isNotEmpty() }?.let { nav.push(Page.Play(video = it)) }
 		intent.getStringExtra(EXTRA_LIVE)?.takeIf { it.isNotEmpty() }?.let { nav.push(Page.Play(source = it)) }

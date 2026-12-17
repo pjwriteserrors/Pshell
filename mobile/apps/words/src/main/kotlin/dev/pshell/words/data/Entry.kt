@@ -1,5 +1,6 @@
 package dev.pshell.words.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -106,12 +107,12 @@ object Words {
 
 	/** "Substantiv, Eigenname" → "noun, proper noun"; English classes stay */
 	fun pos(value: String): String = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-		.map { classes[it.lowercase()] ?: it.lowercase() }.distinct().joinToString(", ")
+		.map { tr(classes[it.lowercase()] ?: it.lowercase()) }.distinct().joinToString(", ")
 
 	fun gender(value: String): String = when (value.lowercase()) {
-		"maskulin" -> "masculine"
-		"feminin" -> "feminine"
-		"neutrum" -> "neuter"
+		"maskulin" -> tr("masculine")
+		"feminin" -> tr("feminine")
+		"neutrum" -> tr("neuter")
 		else -> value
 	}
 }

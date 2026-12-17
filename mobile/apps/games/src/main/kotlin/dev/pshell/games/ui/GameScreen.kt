@@ -1,5 +1,10 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderIcon
+
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,8 +60,8 @@ fun GameScreen(app: App, shell: Shell, nav: Nav, key: String) {
 	val game = library.game(key)
 	if (game == null) {
 		Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-			PageHead("", nav::pop)
-			Quiet("This game is not in the library any more")
+			BackHeader("", nav::pop)
+			EmptyState("gamepad_variant_outline", tr("Not in the library"))
 		}
 		return
 	}
@@ -75,42 +80,42 @@ fun GameScreen(app: App, shell: Shell, nav: Nav, key: String) {
 
 	Body({ repo.refresh() }) {
 		Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-			IconBtn("chevron_left", nav::pop)
+			HeaderIcon("arrow_left", nav::pop, ghost = true)
 			Spacer(Modifier.weight(1f))
 			Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					if (game.storeUrl.isNotEmpty()) DropdownMenuItem({ Text("Store page", color = Theme.colors.fg) }, { menu = false; shell.open(game.storeUrl) })
-					DropdownMenuItem({ Text("Refresh", color = Theme.colors.fg) }, { menu = false; repo.refreshSoon(fresh = true) })
+					if (game.storeUrl.isNotEmpty()) DropdownMenuItem({ Text(tr("Store page"), color = Theme.colors.fg) }, { menu = false; shell.open(game.storeUrl) })
+					DropdownMenuItem({ Text(tr("Refresh"), color = Theme.colors.fg) }, { menu = false; repo.refreshSoon(fresh = true) })
 				}
 			}
 		}
 		Hero(app, game, version)
 		val running = game.id in live.running
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Play here", { nav.sheet = Play(key, stream = true) }, Modifier.weight(1.4f), icon = "cast_connected", height = 52.dp)
-			if (running) StopBtn("Stop", "stop", { nav.stop = key }, Modifier.weight(1f))
-			else Btn("On PC", { nav.sheet = Play(key, stream = false) }, Modifier.weight(1f), primary = false, icon = "monitor", height = 52.dp)
+			Btn(tr("Play here"), { nav.sheet = Play(key, stream = true) }, Modifier.weight(1.4f), icon = "cast_connected", height = 52.dp)
+			if (running) StopBtn(tr("Stop"), "stop", { nav.stop = key }, Modifier.weight(1f))
+			else Btn(tr("On PC"), { nav.sheet = Play(key, stream = false) }, Modifier.weight(1f), primary = false, icon = "monitor", height = 52.dp)
 		}
 		if (running) RunLine(Stop.runLine(game.pc, live.since[game.id] ?: 0L, now, live.sunshine))
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Fact(Format.playtime(game.playtime), "played", Modifier.weight(1f))
-			Fact(Stats.thisWeek(game, now, ZoneId.systemDefault()).let { if (it > 0) Format.duration(it) else "–" }, "this week", Modifier.weight(1f))
-			Fact(if (game.id in live.running) "now" else Format.ago(game.last, now), "last", Modifier.weight(1f))
+			Fact(Format.playtime(game.playtime), tr("played"), Modifier.weight(1f))
+			Fact(Stats.thisWeek(game, now, ZoneId.systemDefault()).let { if (it > 0) Format.duration(it) else "–" }, tr("this week"), Modifier.weight(1f))
+			Fact(if (game.id in live.running) tr("now") else Format.ago(game.last, now), tr("last"), Modifier.weight(1f))
 		}
 		val party = game.party && (pc?.info?.partydeck == true || live.partydeck)
 		if (party || game.guides.isNotEmpty()) Card(tight = true) {
-			if (party) ListRow("account_multiple_outline", "Party", iconColor = Theme.colors.pink, subtitle = { Sub("Split-screen · 2–4 players") },
+			if (party) ListRow("account_multiple_outline", tr("Party"), iconColor = Theme.colors.pink, subtitle = { Sub(tr("Split-screen · 2–4 players")) },
 				onClick = { nav.push(Page.Party(key)) }) { Chevron() }
-			if (game.guides.isNotEmpty()) ListRow("book_open_page_variant_outline", "Guides", iconColor = Theme.colors.blue, subtitle = { Sub(guidesLine(game)) },
+			if (game.guides.isNotEmpty()) ListRow("book_open_page_variant_outline", tr("Guides"), iconColor = Theme.colors.blue, subtitle = { Sub(guidesLine(game)) },
 				onClick = { nav.push(Page.Guides(key)) }) { Chevron() }
 		}
 		if (game.sessions.isNotEmpty()) {
-			Label("Sessions")
+			Label(tr("Sessions"))
 			Card(tight = true) {
 				for (session in game.sessions.sortedByDescending { it.start }.take(12)) ListRow(
 					"history", Format.span(session, now),
-					subtitle = { Sub("${Format.duration(session.seconds)} · ${if (session.via.isNotEmpty()) "streamed to ${session.via}" else "on ${game.pc}"}") },
+					subtitle = { Sub("${Format.duration(session.seconds)} · ${if (session.via.isNotEmpty()) tr("streamed to %s", session.via) else tr("on %s", game.pc)}") },
 				)
 			}
 		}
@@ -120,7 +125,7 @@ fun GameScreen(app: App, shell: Shell, nav: Nav, key: String) {
 /** "Map · Fextralife wiki · 3 more" */
 fun guidesLine(game: Game): String {
 	val names = game.guides.map { it.title.ifEmpty { it.host }.substringBefore(" | ").substringBefore(" - ").trim().take(28) }
-	return names.take(2).joinToString(" · ") + if (names.size > 2) " · ${names.size - 2} more" else ""
+	return names.take(2).joinToString(" · ") + if (names.size > 2) " · " + tr("%d more", names.size - 2) else ""
 }
 
 /** `.ghero`: the game's hero with its name and where it is. */
@@ -135,7 +140,7 @@ private fun Hero(app: App, game: Game, version: Int) {
 		Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000))))
 		Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
 			Text(game.name, color = Color.White, style = Theme.text(24f, 700, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-			Text("${game.store} · ${game.pc}", color = Color.White.copy(alpha = 0.85f), style = Theme.text(12.5f), maxLines = 1)
+			Text("${tr(game.store)} · ${game.pc}", color = Color.White.copy(alpha = 0.85f), style = Theme.text(12.5f), maxLines = 1)
 		}
 	}
 	Spacer(Modifier.height(12.dp))
@@ -156,8 +161,8 @@ fun GuidesScreen(app: App, shell: Shell, nav: Nav, key: String) {
 	val library by app.repo.library.collectAsState()
 	val game = library.game(key)
 	Body({ app.repo.refresh() }) {
-		PageHead("Guides · ${game?.name.orEmpty()}", nav::pop)
-		if (game == null || game.guides.isEmpty()) Quiet("No guides")
+		BackHeader(tr("Guides · %s", game?.name.orEmpty()), nav::pop)
+		if (game == null || game.guides.isEmpty()) EmptyState("book_open_page_variant_outline", tr("No guides"))
 		else Card(tight = true) {
 			for (guide in game.guides) ListRow("book_open_page_variant_outline", guide.title.ifEmpty { guide.url }, iconColor = Theme.colors.blue,
 				subtitle = { Sub(guide.host.ifEmpty { guide.url.substringAfter("://").substringBefore('/') }) }, onClick = { shell.open(guide.url) }) {

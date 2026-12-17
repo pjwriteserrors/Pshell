@@ -125,6 +125,15 @@
 				<data android:mimeType="*/*" />
 			</intent-filter>
 		</activity>
+		<!-- "Share → Idea": a new idea of netcore's Ideas with the shared text or link -->
+		<activity-alias android:name=".ShareIdea" android:exported="true" android:label="@string/share_idea" android:icon="@drawable/ic_tile_idea" android:targetActivity=".MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+		</activity-alias>
+		<receiver android:name=".ideas.IdeaReceiver" android:exported="false" />
 		<!-- "Share → Continue on PC": a page waits on the PC instead of opening -->
 		<activity-alias android:name=".ContinueOnPc" android:exported="true" android:label="@string/continue_on_pc" android:targetActivity=".ShareActivity">
 			<intent-filter>
@@ -186,6 +195,9 @@
 			<intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
 		</service>
 		<service android:name=".phone.UnlockTile" android:exported="true" android:icon="@drawable/ic_tile_fingerprint" android:label="@string/tile_unlock" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+			<intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+		</service>
+		<service android:name=".phone.IdeaTile" android:exported="true" android:icon="@drawable/ic_tile_idea" android:label="@string/tile_idea" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
 			<intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
 		</service>
 		<service android:name=".phone.PlayTile" android:exported="true" android:icon="@drawable/ic_tile_play" android:label="@string/tile_play" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

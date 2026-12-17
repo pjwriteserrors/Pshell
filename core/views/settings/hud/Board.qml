@@ -65,6 +65,7 @@ Rectangle {
 
 	// a tool of the bar over the picture
 	component Tool: Clickable {
+		tipShown: false
 		id: tool
 
 		property bool shown: true

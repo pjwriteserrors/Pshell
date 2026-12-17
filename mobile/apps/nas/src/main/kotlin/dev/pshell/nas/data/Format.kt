@@ -7,13 +7,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 
 /** The texts of the screens: sizes, days, counts (English like the shell). */
 object Format {
-	private val month = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-	private val monthYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
-	private val time = DateTimeFormatter.ofPattern("H:mm", Locale.ENGLISH)
-	private val longMonth = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+	private val month get() = DateTimeFormatter.ofPattern(tr("MMM d"), Lang.locale)
+	private val monthYear get() = DateTimeFormatter.ofPattern(tr("MMM d, yyyy"), Lang.locale)
+	private val time get() = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT)
+	private val longMonth get() = DateTimeFormatter.ofPattern("MMMM yyyy", Lang.locale)
 
 	/** "4 KB", "2.4 MB", "86 MB", "720 GB", "2.71 TB" (powers of 1000, like the disk's label) */
 	fun size(bytes: Long): String {
@@ -41,8 +44,8 @@ object Format {
 		if (seconds <= 0) return ""
 		val day = dayOf(seconds, zone)
 		return when {
-			day == today -> "Today"
-			day == today.minusDays(1) -> "Yesterday"
+			day == today -> tr("Today")
+			day == today.minusDays(1) -> tr("Yesterday")
 			day.year == today.year -> month.format(day)
 			else -> monthYear.format(day)
 		}
@@ -62,27 +65,28 @@ object Format {
 	fun ago(seconds: Double, now: Double = System.currentTimeMillis() / 1000.0): String {
 		val gone = (now - seconds).coerceAtLeast(0.0)
 		return when {
-			gone < 60 -> "just now"
-			gone < 3600 -> "${(gone / 60).toInt()} min ago"
-			gone < 86_400 -> "${(gone / 3600).toInt()} h ago"
-			gone < 2 * 86_400 -> "yesterday"
-			else -> "${(gone / 86_400).toInt()} days ago"
+			gone < 60 -> tr("just now")
+			gone < 3600 -> tr("%d min ago", (gone / 60).toInt())
+			gone < 86_400 -> tr("%d h ago", (gone / 3600).toInt())
+			gone < 2 * 86_400 -> tr("yesterday")
+			else -> tr("%d days ago", (gone / 86_400).toInt())
 		}
 	}
 
 	/** what a folder holds: "42 items", "7 folders", "1 item", "Empty" */
 	fun items(items: Int?, folders: Int?): String = when {
 		items == null -> ""
-		items == 0 -> "Empty"
-		folders == items -> if (items == 1) "1 folder" else "$items folders"
-		else -> if (items == 1) "1 item" else "$items items"
+		items == 0 -> tr("Empty")
+		folders == items -> trn(items, "%d folder", "%d folders")
+		else -> trn(items, "%d item", "%d items")
 	}
 
 	/** a file's second line: "2.4 MB · Mar 3" */
 	fun fileLine(entry: Entry, today: LocalDate = LocalDate.now()): String =
 		if (entry.dir) items(entry.items, entry.folders) else listOf(size(entry.size), day(entry.mtime, today)).filter { it.isNotEmpty() }.joinToString(" · ")
 
-	fun count(n: Int, one: String, many: String = one + "s") = if (n == 1) "1 $one" else "$n $many"
+	/** [one]/[many] are English words that have a German entry of their own */
+	fun count(n: Int, one: String, many: String = one + "s") = "$n ${tr(if (n == 1) one else many)}"
 
 	/** "December 2026" */
 	fun month(month: YearMonth): String = longMonth.format(month)
@@ -100,7 +104,7 @@ object Format {
 		val name = path.substringAfterLast('/')
 		val stem = name.substringBeforeLast('.')
 		val episode = Regex("(?i)\\bS(\\d{1,2})E(\\d{1,3})\\b").find(stem) ?: return stem
-		val code = "S%02dE%02d".format(episode.groupValues[1].toInt(), episode.groupValues[2].toInt())
+		val code = "S%02dE%02d".format(Locale.ROOT, episode.groupValues[1].toInt(), episode.groupValues[2].toInt())
 		val folders = path.trim('/').split('/').dropLast(1).asReversed()
 		val show = folders.firstOrNull { !Regex("(?i)^(season|staffel|s)\\s*\\d+$").matches(it.trim()) }
 			?: stem.substring(0, episode.range.first).replace('.', ' ').replace('_', ' ').trim(' ', '-')

@@ -45,7 +45,7 @@ ModalWindow {
 	property double lastSound: 0
 
 	readonly property var filters: {
-		const all = Games.games;
+		const all = Games.library;
 		const shown = all.filter(game => !game.hidden);
 		const tabs = [
 			{ id: "all", label: "All", count: shown.length },
@@ -62,7 +62,7 @@ ModalWindow {
 	readonly property var list: {
 		// a search looks through everything but what is hidden
 		const filter = root.query.trim() !== "" && root.filter !== "hidden" ? "all" : root.filter;
-		let games = Games.games.filter(game => filter === "hidden" ? game.hidden : !game.hidden);
+		let games = Games.library.filter(game => filter === "hidden" ? game.hidden : !game.hidden);
 		if (filter === "recent") games = games.filter(game => game.lastPlayed > 0);
 		else if (filter === "favorites") games = games.filter(game => game.favorite);
 		else if (filter === "steam") games = games.filter(game => game.kind === "steam");
@@ -78,14 +78,14 @@ ModalWindow {
 		// what runs first, then what was played last; never played after, by name
 		// (a game just added counts as just played)
 		const recent = game => Math.max(game.lastPlayed || 0, game.added || 0);
-		return games.sort((a, b) => (Games.isRunning(b.id) - Games.isRunning(a.id)) || recent(b) - recent(a) || byName(a, b));
+		return games.sort((a, b) => (Games.runs(b) - Games.runs(a)) || recent(b) - recent(a) || byName(a, b));
 	}
 
 	readonly property int index: Math.max(0, root.list.findIndex(game => game.id === root.selectedId))
 	readonly property var selected: root.list.length > 0 ? root.list[root.index] : null
-	readonly property bool running: !!root.selected && Games.isRunning(root.selected.id)
-	readonly property int totalMinutes: Games.games.filter(game => !game.hidden).reduce((sum, game) => sum + (game.playtime || 0), 0)
-	readonly property bool busy: curtain.up || sheet.open || menu.open || lobby.open
+	readonly property bool running: Games.runs(root.selected)
+	readonly property int totalMinutes: Games.library.filter(game => !game.hidden).reduce((sum, game) => sum + (game.playtime || 0), 0)
+	readonly property bool busy: curtain.up || journey.up || sheet.open || menu.open || lobby.open
 	// the picked game's own colour: the play button, the rings, the lines take it
 	property color accent: GameText.accent(root.selected, Theme.primary)
 	readonly property color onAccent: GameText.onColor(root.accent)
@@ -171,7 +171,17 @@ ModalWindow {
 
 	function play(game, runner) {
 		if (!game || curtain.up) return;
-		if (Games.isRunning(game.id)) {
+		// another PC's game: woken, started there and streamed here (Remote)
+		if (Games.remote) {
+			if (!Games.pcDevice || Remote.travelling) {
+				Sounds.play("attention");
+				nudge.restart();
+				return;
+			}
+			Games.playThere(game.id);
+			return;
+		}
+		if (Games.runs(game)) {
 			const window = root.windowOf(game);
 			if (window) {
 				Niri.focusWindow(window.id);
@@ -247,7 +257,18 @@ ModalWindow {
 
 	function menuFor(game, shelfId) {
 		if (!game) return [];
-		const running = Games.isRunning(game.id);
+		const running = Games.runs(game);
+		if (Games.remote) {
+			const pc = Games.pcDevice?.name ?? Games.pc;
+			return [
+				{ icon: running ? "cast" : "play", label: running ? "Stream" : `Play on ${pc}`, enabled: !!Games.pcDevice, run: () => root.play(game) },
+				{ icon: "stop", label: `Stop on ${pc}`, danger: true, shown: running, run: () => Games.stopThere(game.id) },
+				{ icon: "tag_outline", label: "Store page", shown: !!game.appid, run: () => {
+					Popups.closeModal();
+					Qt.openUrlExternally(`steam://store/${game.appid}`);
+				} }
+			];
+		}
 		const storeApp = game.kind === "steam" ? game.appid : (String(game.artChoice || "").startsWith("steam:") ? game.artChoice.slice(6) : "");
 		const others = root.startWith(game);
 		const onShelf = shelfId ? Games.shelf(shelfId) : null;
@@ -322,6 +343,7 @@ ModalWindow {
 
 	onModalOpened: {
 		Games.refresh();
+		Games.loadRemote();
 		root.query = "";
 		search.text = "";
 		if (root.filter === "hidden") root.filter = "all";
@@ -759,6 +781,84 @@ ModalWindow {
 			}
 		}
 
+		// whose library: this PC's or another's (from the sync)
+		Rectangle {
+			visible: Games.remotePcs.length > 0
+			Layout.preferredHeight: 40
+			Layout.preferredWidth: pcRow.implicitWidth + 8
+			radius: 20
+			color: Qt.rgba(1, 1, 1, 0.07)
+
+			Row {
+				id: pcRow
+
+				anchors.centerIn: parent
+				spacing: 4
+
+				Repeater {
+					model: [{ host: "", name: Remote.self?.name ?? "This PC", kind: "" }].concat(Games.remotePcs)
+
+					delegate: Clickable {
+						id: pcChip
+
+						required property var modelData
+						readonly property bool on: Games.pc === pcChip.modelData.host
+						readonly property var device: pcChip.modelData.host === "" ? null : Games.deviceOf(pcChip.modelData.host)
+
+						implicitWidth: pcLine.implicitWidth + 26
+						implicitHeight: 32
+						radius: 16
+						color: pcChip.on ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+						tint: "white"
+						sound: ""
+						onClicked: {
+							Sounds.play("select");
+							Games.setPc(pcChip.modelData.host);
+							root.selectedId = "";
+							Qt.callLater(() => {
+								root.select(0, true);
+								shelf.positionViewAtBeginning();
+								shelves.goTop();
+							});
+						}
+
+						RowLayout {
+							id: pcLine
+
+							anchors.centerIn: parent
+							spacing: 7
+
+							// another PC: awake (filled), asleep (a ring)
+							Rectangle {
+								visible: pcChip.modelData.host !== ""
+								Layout.preferredWidth: 7
+								Layout.preferredHeight: 7
+								radius: 3.5
+								color: pcChip.device?.online ? Theme.success : "transparent"
+								border.width: pcChip.device?.online ? 0 : 1.5
+								border.color: Qt.rgba(1, 1, 1, 0.45)
+							}
+
+							Glyph {
+								icon: pcChip.modelData.host === "" ? "home" : (pcChip.modelData.kind === "laptop" ? "laptop" : "desktop_tower")
+								size: 15
+								color: pcChip.on ? "white" : Qt.rgba(1, 1, 1, 0.55)
+								surface: "transparent"
+							}
+
+							StyledText {
+								text: pcChip.modelData.name
+								tone: pcChip.on ? "white" : Qt.rgba(1, 1, 1, 0.55)
+								surface: "transparent"
+								font.pixelSize: Theme.size.body
+								font.weight: Font.DemiBold
+							}
+						}
+					}
+				}
+			}
+		}
+
 		// the filters, a line under the one that is on
 		Item {
 			id: tabs
@@ -898,6 +998,7 @@ ModalWindow {
 				implicitHeight: 40
 				visible: GameDeals.online && GameDeals.free.length + GameDeals.soon.length + GameDeals.wishes.length > 0
 				icon: "tag_outline"
+				tip: "Deals"
 				iconColor: GameDeals.count > 0 ? root.accent : Qt.rgba(1, 1, 1, 0.6)
 				onClicked: {
 					const at = dealsButton.mapToItem(null, dealsButton.width - 320, dealsButton.height + 8);
@@ -910,6 +1011,7 @@ ModalWindow {
 				implicitHeight: 40
 				icon: root.sort === "name" ? "sort_ascending" : (root.sort === "playtime" ? "clock_outline" : "history")
 				iconColor: "white"
+				tip: root.sort === "name" ? "Sorted by name" : (root.sort === "playtime" ? "Sorted by playtime" : "Sorted by recent")
 				visible: root.filter !== "recent"
 				onClicked: root.cycleSort()
 			}
@@ -923,6 +1025,7 @@ ModalWindow {
 					implicitWidth: 40
 					implicitHeight: 40
 					icon: modelData.icon
+					tip: modelData.view === "cover" ? "Covers" : (modelData.view === "grid" ? "Grid" : "Shelves")
 					checked: root.view === modelData.view
 					iconColor: root.view === modelData.view ? root.accent : Qt.rgba(1, 1, 1, 0.6)
 					onClicked: root.setView(modelData.view)
@@ -934,6 +1037,7 @@ ModalWindow {
 				implicitHeight: 40
 				variant: "filled"
 				icon: "plus"
+				tip: "Add game"
 				onClicked: sheet.begin("add", null, "")
 			}
 		}
@@ -1071,6 +1175,14 @@ ModalWindow {
 					const game = root.selected;
 					if (!game) return [];
 					const out = [];
+					if (Games.remote) {
+						const d = Games.pcDevice;
+						const where = !d ? `${Games.pc} · not in Remote PCs` : (root.running ? `Running on ${d.name}` : `${d.name} · ${d.online ? (d.session ? "awake" : "signed out") : "asleep"}`);
+						out.push({ icon: root.running ? "" : (d?.online ? "monitor" : "power_sleep"), text: where, tone: root.running ? Theme.success : (d ? undefined : Theme.warning), live: root.running });
+						out.push({ icon: GameText.kindIcon(game), text: GameText.runnerLabel(game, []) });
+						if ((game.week || 0) >= 30) out.push({ icon: "fire", text: `${GameText.short(game.week)} this week`, tone: "#ff9a3c" });
+						return out;
+					}
 					if (root.running) out.push({ icon: "", text: "Playing now", tone: Theme.success, live: true });
 					if (game.missing) out.push({ icon: "alert", text: "The program is gone", tone: Theme.danger });
 					if (game.updating) out.push({ icon: "download", text: "Update pending", tone: Theme.warning });
@@ -1291,14 +1403,14 @@ ModalWindow {
 						spacing: 10
 
 						Glyph {
-							icon: root.running ? "open_in_new" : "play"
+							icon: Games.remote ? (root.running ? "cast" : "play") : (root.running ? "open_in_new" : "play")
 							size: 26
 							color: root.running ? Theme.onPrimary : root.onAccent
 							surface: playFace.color
 						}
 
 						StyledText {
-							text: root.running ? "Playing" : "Play"
+							text: Games.remote ? (root.running ? "Stream" : `Play on ${Games.pcDevice?.name ?? Games.pc}`) : (root.running ? "Playing" : "Play")
 							tone: root.running ? Theme.onPrimary : root.onAccent
 							surface: playFace.color
 							font.pixelSize: 20
@@ -1329,7 +1441,9 @@ ModalWindow {
 				radius: 26
 				variant: "tonal"
 				color: Qt.rgba(1, 1, 1, 0.12)
+				visible: !Games.remote
 				icon: root.selected?.favorite ? "heart" : "heart_outline"
+				tip: root.selected?.favorite ? "Unfavourite" : "Favourite"
 				iconColor: root.selected?.favorite ? "#ff5d7a" : "white"
 				sound: ""
 				onClicked: {
@@ -1363,7 +1477,7 @@ ModalWindow {
 				implicitWidth: implicitHeight + 64
 				variant: "tonal"
 				color: Qt.rgba(1, 1, 1, 0.12)
-				visible: Party.offered(root.selected) || Party.runs(root.selected?.id)
+				visible: !Games.remote && (Party.offered(root.selected) || Party.runs(root.selected?.id))
 				icon: Party.runs(root.selected?.id) ? "stop" : "account_multiple"
 				text: Party.runs(root.selected?.id) ? "End party" : "Party"
 				onClicked: Party.runs(root.selected?.id) ? Party.stop() : lobby.begin(root.selected)
@@ -1375,7 +1489,7 @@ ModalWindow {
 				radius: 26
 				variant: "tonal"
 				color: Qt.rgba(1, 1, 1, 0.12)
-				visible: root.selected?.kind === "custom" && !root.selected?.inSteam && Games.steam
+				visible: !Games.remote && root.selected?.kind === "custom" && !root.selected?.inSteam && Games.steam
 				icon: "steam"
 				iconColor: "white"
 				enabled: Games.steamAdding === ""
@@ -1389,14 +1503,28 @@ ModalWindow {
 				}
 			}
 
+			// a game that runs on the picked PC ends there
+			TextButton {
+				implicitHeight: 52
+				implicitWidth: implicitHeight + 64
+				variant: "tonal"
+				color: Qt.alpha(Theme.danger, 0.2)
+				visible: Games.remote && root.running
+				icon: "stop"
+				text: "Stop"
+				onClicked: Games.stopThere(root.selected.id)
+			}
+
 			// the landing page: how far along, how long it takes, the last weeks
 			IconButton {
+				visible: !Games.remote
 				implicitWidth: 52
 				implicitHeight: 52
 				radius: 26
 				variant: "tonal"
 				color: Qt.rgba(1, 1, 1, 0.12)
 				icon: "chart_bar"
+				tip: "Stats"
 				iconColor: "white"
 				onClicked: if (root.selected) stats.show(root.selected)
 			}
@@ -1669,25 +1797,17 @@ ModalWindow {
 
 		StyledText {
 			Layout.alignment: Qt.AlignHCenter
-			text: root.query !== "" ? `Nothing called “${root.query}”` : (Games.games.length === 0 ? "No games yet" : "Nothing here")
+			text: root.query !== "" ? `Nothing called “${root.query}”` : (Games.library.length === 0 ? "No games yet" : "Nothing here")
 			tone: "white"
 			surface: "transparent"
 			font.pixelSize: Theme.size.display
 			font.weight: Font.Bold
 		}
 
-		StyledText {
-			Layout.alignment: Qt.AlignHCenter
-			text: root.query !== "" ? "Escape clears the search" : (Games.games.length === 0 ? (Games.steam ? "Steam's installed games show up here, and every program you add." : "Add a game by its program – or drop one here.") : "Another filter has more")
-			tone: Qt.rgba(1, 1, 1, 0.6)
-			surface: "transparent"
-			font.pixelSize: Theme.size.title
-		}
-
 		TextButton {
 			Layout.alignment: Qt.AlignHCenter
 			Layout.topMargin: 8
-			visible: root.query === ""
+			visible: root.query === "" && !Games.remote
 			variant: "filled"
 			implicitHeight: 44
 			text: "Add a game"
@@ -1715,23 +1835,15 @@ ModalWindow {
 
 		Repeater {
 			model: Games.padUsed && Games.pads > 0 ? [
-				{ key: "A", what: root.running ? "Show" : "Play" },
-				{ key: "✛", what: "Browse" },
 				{ key: "LB RB", what: "Filter" },
 				{ key: "X", what: "Favourite" },
 				{ key: "Y", what: "More" },
-				{ key: "Select", what: root.view === "cover" ? "Grid" : (root.grid ? "Shelves" : "Covers") },
-				{ key: "B", what: root.query !== "" ? "Clear" : "Close" }
+				{ key: "Select", what: root.view === "cover" ? "Grid" : (root.grid ? "Shelves" : "Covers") }
 			] : [
-				{ key: "↵", what: root.running ? "Show" : "Play" },
-				{ key: root.view !== "cover" ? "←↑→↓" : "← →", what: root.shelving ? "Games · Shelves" : "Browse" },
 				{ key: "Tab", what: "Filter" },
 				{ key: "G", what: root.view === "cover" ? "Grid" : (root.grid ? "Shelves" : "Covers") },
 				{ key: "*", what: "Favourite" },
-				{ key: "I", what: "Stats" },
-				{ key: "☰", what: "More" },
-				{ key: "+", what: "Add" },
-				{ key: "Esc", what: root.query !== "" ? "Clear" : "Close" }
+				{ key: "I", what: "Stats" }
 			]
 
 			delegate: Row {
@@ -1846,6 +1958,15 @@ ModalWindow {
 		id: menu
 
 		onClosed: keys.forceActiveFocus()
+	}
+
+	// another PC's game on its way here
+	RemotePlay {
+		id: journey
+
+		anchors.fill: parent
+		game: Games.remote ? (Games.library.find(game => game.id === Remote.wantGame) ?? null) : null
+		onFinished: Popups.closeModal()
 	}
 
 	LaunchCurtain {

@@ -1,5 +1,6 @@
 package dev.pshell.files.work
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -56,7 +57,7 @@ class Watcher : Service() {
 
 	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 		val first = NotificationCompat.Builder(this, Notes.WATCH).setSmallIcon(R.drawable.ic_notification)
-			.setContentTitle("Downloads").setOngoing(true).setSilent(true).build()
+			.setContentTitle(tr("Downloads")).setOngoing(true).setSilent(true).build()
 		try {
 			startForeground(ONGOING, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 		} catch (error: Exception) {
@@ -104,19 +105,19 @@ class Watcher : Service() {
 		val manager = getSystemService(NotificationManager::class.java) ?: return
 		val (pc, item) = running.firstOrNull() ?: run {
 			manager.notify(ONGOING, NotificationCompat.Builder(this, Notes.WATCH).setSmallIcon(R.drawable.ic_notification)
-				.setContentTitle("Downloads").setContentText("Nothing running").setOngoing(true).setSilent(true).build())
+				.setContentTitle(tr("Downloads")).setContentText(tr("Nothing running")).setOngoing(true).setSilent(true).build())
 			return
 		}
-		val more = if (running.size > 1) " · +${running.size - 1} more" else ""
+		val more = if (running.size > 1) " · " + tr("+%d more", running.size - 1) else ""
 		val text = listOf(Format.of(item.received, item.total), Format.speed(item.speed)).filter { it.isNotEmpty() }.joinToString(" · ") + more
 		val builder = NotificationCompat.Builder(this, Notes.WATCH).setSmallIcon(R.drawable.ic_notification)
 			.setSubText(listOf(pc.name, Format.eta(item.eta)).filter { it.isNotEmpty() }.joinToString(" · "))
 			.setContentTitle(item.name).setContentText(text).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
 			.setProgress(1000, (item.fraction * 1000).toInt(), item.total <= 0)
 			.setContentIntent(openApp(this, MainActivity.TAB_DOWNLOADS))
-			.addAction(0, "Pause", action(this, WatchActions.PAUSE, pc.id, item))
-			.addAction(0, "Cancel", action(this, WatchActions.CANCEL, pc.id, item))
-		if (speed > 0 && running.size > 1) builder.setStyle(NotificationCompat.BigTextStyle().bigText("$text\n${Format.speed(speed)} in all"))
+			.addAction(0, tr("Pause"), action(this, WatchActions.PAUSE, pc.id, item))
+			.addAction(0, tr("Cancel"), action(this, WatchActions.CANCEL, pc.id, item))
+		if (speed > 0 && running.size > 1) builder.setStyle(NotificationCompat.BigTextStyle().bigText(text + "\n" + tr("%s in all", Format.speed(speed))))
 		runCatching { manager.notify(ONGOING, builder.build()) }
 	}
 
@@ -130,12 +131,12 @@ class Watcher : Service() {
 			if (!item.done || was[item.key] == null || was[item.key] == "done") continue
 			val id = DONE_BASE + (pc.id + item.key).hashCode().and(0xffff)
 			val note = NotificationCompat.Builder(this, Notes.DONE).setSmallIcon(R.drawable.ic_notification)
-				.setSubText(pc.name).setContentTitle("${item.name} finished")
+				.setSubText(pc.name).setContentTitle(tr("%s finished", item.name))
 				.setContentText(listOf(Format.size(item.total.coerceAtLeast(item.received)), Notes.short(item.path.substringBeforeLast('/'))).filter { it.isNotEmpty() }.joinToString(" · "))
 				.setContentIntent(openApp(this, MainActivity.TAB_DOWNLOADS)).setAutoCancel(true)
-				.addAction(0, "Open on PC", action(this, WatchActions.OPEN, pc.id, item, id))
-				.addAction(0, "Show", action(this, WatchActions.REVEAL, pc.id, item, id))
-				.addAction(0, "To phone", action(this, WatchActions.TO_PHONE, pc.id, item, id))
+				.addAction(0, tr("Open on PC"), action(this, WatchActions.OPEN, pc.id, item, id))
+				.addAction(0, tr("Show"), action(this, WatchActions.REVEAL, pc.id, item, id))
+				.addAction(0, tr("To phone"), action(this, WatchActions.TO_PHONE, pc.id, item, id))
 				.build()
 			runCatching { manager.notify(id, note) }
 		}

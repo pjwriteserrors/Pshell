@@ -1,5 +1,8 @@
 package dev.pshell.rhymes.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.foundation.layout.navigationBarsPadding
 
 import androidx.compose.foundation.background
@@ -42,7 +45,18 @@ import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.Segmented
+import dev.pshell.lib.ui.SettingRow
+import dev.pshell.lib.ui.SettingToggle
+import dev.pshell.lib.ui.SettingsGroup
+import dev.pshell.lib.ui.SettingsPage
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
@@ -66,68 +80,77 @@ fun SongsScreen(app: App, nav: Nav) {
 	var searching by remember { mutableStateOf(false) }
 	var query by remember { mutableStateOf("") }
 	var dropping by remember { mutableStateOf<Song?>(null) }
-	val songs = if (query.isBlank()) library.songs else library.songs.filter { song ->
-		val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+	var droppingIdea by remember { mutableStateOf<Idea?>(null) }
+	var opened by remember { mutableStateOf<Idea?>(null) }
+	var adding by remember { mutableStateOf(false) }
+	val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+	val songs = if (nav.chip == 2) emptyList() else library.songs.filter { song ->
 		terms.all { term -> song.title.lowercase().contains(term) || (song.text ?: "").lowercase().contains(term) }
 	}
-	Box(Modifier.fillMaxSize()) {
-		LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 190.dp)) {
-			item {
-				TabHead("Songs") { dev.pshell.lib.ui.RoundIcon(if (searching) "close" else "magnify", size = 36.dp) { searching = !searching; query = "" } }
-				if (searching) Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
+	val ideas = if (nav.chip == 1) emptyList() else library.ideas.filter { idea -> terms.all { idea.text.lowercase().contains(it) } }
+	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = dev.pshell.lib.ui.dockPadding(horizontal = 0.dp)) {
+		item {
+			PageHeader(tr("Songs"), actions = listOf(
+				HeaderAction("plus") { adding = true },
+				HeaderAction("cog_outline") { nav.push(Page.Settings) },
+			))
+			ChipRow(Modifier.padding(bottom = 10.dp)) {
+				listOf("All", "Songs", "Ideas").forEachIndexed { i, label -> KitChip(tr(label), on = nav.chip == i) { nav.chip = i } }
+				KitChip(tr("Search"), on = searching, icon = "magnify") { searching = !searching; query = "" }
 			}
-			val today = library.today
-			if (today != null && !searching) item { DailyCard(today, library.streak()) { nav.go(TabId.Daily) } }
-			if (songs.isNotEmpty()) item {
-				Card(tight = true) {
-					for (song in songs) SongRow(song, onClick = { nav.open(song.id) }, onLongClick = { dropping = song })
-				}
-			}
-			val ideas = if (query.isBlank()) library.ideas.take(2) else library.ideas.filter { it.text.contains(query, ignoreCase = true) }
-			if (ideas.isNotEmpty()) item {
-				Label("Ideas")
-				Card(tight = true) { ideas.forEachIndexed { index, idea -> IdeaLine(idea, index > 0) { nav.go(TabId.Ideas) } } }
+			if (searching) Field(query, { query = it }, tr("Search"), Modifier.padding(bottom = 14.dp), icon = "magnify")
+		}
+		if (songs.isNotEmpty()) item {
+			Card(tight = true) {
+				for (song in songs) SongRow(song, onClick = { nav.open(song.id) }, onLongClick = { dropping = song })
 			}
 		}
-		dev.pshell.lib.ui.Fab("plus", "Song", { scope.launch { nav.open(app.repo.create()) } }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 104.dp))
+		if (ideas.isNotEmpty()) item {
+			if (songs.isNotEmpty()) Label(tr("Ideas"))
+			Card(tight = true) { ideas.forEachIndexed { index, idea -> IdeaLine(idea, index > 0, onLongClick = { droppingIdea = idea }) { opened = idea } } }
+		}
+		if (songs.isEmpty() && ideas.isEmpty()) item {
+			EmptyState(if (nav.chip == 2) "lightbulb_outline" else "feather", if (query.isNotBlank()) tr("Nothing found") else if (nav.chip == 2) tr("No ideas") else tr("No songs"),
+				Modifier.padding(top = 40.dp))
+		}
+	}
+	if (adding) NewSheet(onDismiss = { adding = false }, start = if (nav.chip == 2) 1 else 0) { idea, title ->
+		adding = false
+		if (idea) app.repo.addIdea(title)
+		else scope.launch { nav.open(app.repo.create(title)) }
+	}
+	opened?.let { idea ->
+		KitSheet({ opened = null }, tr("Idea")) {
+			Text(idea.text, Modifier.padding(bottom = 16.dp), color = Theme.colors.fg, style = Theme.text(16f).copy(lineHeight = 22.sp))
+			Btn(tr("Write"), {
+				opened = null
+				scope.launch {
+					val id = app.repo.create(idea.text.take(60))
+					app.repo.write(id, "", idea.text)
+					app.repo.dropIdea(idea.id)
+					nav.open(id)
+				}
+			}, Modifier.fillMaxWidth(), icon = "feather")
+			Btn(tr("Delete"), { opened = null; droppingIdea = idea }, Modifier.fillMaxWidth().padding(top = 8.dp), primary = false, icon = "delete_outline")
+		}
 	}
 	dropping?.let { song ->
-		Ask("Delete “${song.title}”?", "Delete", { app.repo.delete(song.id); dropping = null }, { dropping = null })
+		ConfirmSheet(tr("Delete “%s”?", song.title), tr("Delete"), onConfirm = { app.repo.delete(song.id); dropping = null }, onDismiss = { dropping = null })
+	}
+	droppingIdea?.let { idea ->
+		ConfirmSheet(tr("Delete this idea?"), tr("Delete"), onConfirm = { app.repo.dropIdea(idea.id); droppingIdea = null }, onDismiss = { droppingIdea = null })
 	}
 }
 
-/** `.fab` */
+/** New song or idea: the kind, a title. */
 @Composable
-fun Fab(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-	Row(
-		modifier.height(56.dp).clip(RoundedCornerShape(20.dp)).background(Theme.colors.primary).clickable(onClick = onClick).padding(horizontal = 20.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-	) {
-		Glyph("plus", 22f, Theme.colors.onPrimary)
-		Text(text, color = Theme.colors.onPrimary, style = Theme.text(14.5f, 600))
-	}
-}
-
-/** `.daily-card` */
-@Composable
-private fun DailyCard(day: Song, streak: Int, onClick: () -> Unit) {
-	val info = day.day ?: return
-	Row(
-		Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.primarySoft).clickable(onClick = onClick).padding(14.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-	) {
-		Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.sweepGradient(listOf(Theme.colors.primary, Theme.colors.pink, Theme.colors.primary))), contentAlignment = Alignment.Center) {
-			Box(Modifier.size(16.dp).clip(CircleShape).background(Theme.colors.bg))
-		}
-		Column(Modifier.weight(1f)) {
-			Text(if (day.date == LocalDate.now().toString()) "Today's beat" else Format.weekday(day.date), color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1)
-			Text(listOf(info.category.let { if (it.isNotEmpty()) "$it type" else it }, info.credit).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			if (info.word.isNotEmpty()) Text("“${info.word}”", Modifier.padding(top = 4.dp), color = Theme.colors.primary, style = Theme.text(13f, 700))
-		}
-		if (streak > 0) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-			Text("$streak", color = Theme.colors.amber, style = Theme.text(20f, 700))
-			Text(if (streak == 1) "day" else "days", color = Theme.colors.muted, style = Theme.text(11f))
-		}
+private fun NewSheet(onDismiss: () -> Unit, start: Int, onCreate: (idea: Boolean, title: String) -> Unit) {
+	var kind by remember { mutableStateOf(start) }
+	var title by remember { mutableStateOf("") }
+	KitSheet(onDismiss, tr("New")) {
+		Segmented(listOf(tr("Song"), tr("Idea")), kind, { kind = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+		Field(title, { title = it }, if (kind == 1) tr("Idea…") else tr("Title"), onDone = { if (kind == 0 || title.isNotBlank()) onCreate(kind == 1, title) })
+		Btn(tr("Create"), { if (kind == 0 || title.isNotBlank()) onCreate(kind == 1, title) }, Modifier.fillMaxWidth().padding(top = 16.dp))
 	}
 }
 
@@ -167,12 +190,12 @@ private fun SongLine(song: Song, onClick: () -> Unit, onLongClick: () -> Unit) {
 			}
 		}
 		val parts = buildList {
-			if (song.beat == null) add("No beat")
-			if (song.beat != null && song.bpm <= 0) add("Beat")
+			if (song.beat == null) add(tr("No beat"))
+			if (song.beat != null && song.bpm <= 0) add(tr("Beat"))
 			when {
-				song.mix != null -> add("mixdown")
-				song.takes.isNotEmpty() -> add(Format.plural(song.takes.size, "take"))
-				song.beat == null -> add(Format.plural(song.written.lines.size, "line"))
+				song.mix != null -> add(tr("mixdown"))
+				song.takes.isNotEmpty() -> add(Format.plural(song.takes.size, "%d take", "%d takes"))
+				song.beat == null -> add(Format.plural(song.written.lines.size, "%d line", "%d lines"))
 			}
 			add(Format.day(song.modified))
 		}.filter { it.isNotEmpty() }
@@ -190,29 +213,6 @@ private fun IdeaLine(idea: Idea, divider: Boolean, onLongClick: (() -> Unit)? = 
 	)
 }
 
-// ── Ideas ────────────────────────────────────────────────────────────────────
-@Composable
-fun IdeasScreen(app: App) {
-	val library by app.repo.library.collectAsState()
-	var text by remember { mutableStateOf("") }
-	var dropping by remember { mutableStateOf<Idea?>(null) }
-	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 24.dp)) {
-		item {
-			TabHead("Ideas")
-			Field(text, { text = it }, "Idea…", Modifier.padding(bottom = 14.dp), icon = "lightbulb_outline", onDone = {
-				app.repo.addIdea(text)
-				text = ""
-			})
-		}
-		if (library.ideas.isNotEmpty()) item {
-			Card(tight = true) {
-				library.ideas.forEachIndexed { index, idea -> IdeaLine(idea, index > 0, onLongClick = { dropping = idea }) }
-			}
-		}
-	}
-	dropping?.let { idea -> Ask("Delete this idea?", "Delete", { app.repo.dropIdea(idea.id); dropping = null }, { dropping = null }) }
-}
-
 // ── 7. Daily ─────────────────────────────────────────────────────────────────
 @Composable
 fun DailyScreen(app: App, nav: Nav) {
@@ -222,14 +222,15 @@ fun DailyScreen(app: App, nav: Nav) {
 	val scope = rememberCoroutineScope()
 	val day = library.today
 	val streak = library.streak()
-	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 24.dp)) {
+	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = dev.pshell.lib.ui.dockPadding(horizontal = 0.dp)) {
 		item {
-			TabHead("Daily") { if (streak > 0) dev.pshell.lib.ui.Chip(Format.plural(streak, "day"), "fire", Theme.colors.amber) }
+			PageHeader(tr("Daily"))
+			if (streak > 0) Row(Modifier.padding(bottom = 10.dp)) { dev.pshell.lib.ui.Chip(Format.plural(streak, "%d day", "%d days"), "fire", Theme.colors.amber) }
 		}
 		item {
 			val today = LocalDate.now().toString()
 			if (day == null || day.date != today && pc != null) {
-				Btn("Draw today", { scope.launch { app.repo.draw() } }, Modifier.fillMaxWidth().padding(bottom = 12.dp), icon = "fire")
+				Btn(tr("Draw today"), { scope.launch { app.repo.draw() } }, Modifier.fillMaxWidth().padding(bottom = 12.dp), icon = "fire")
 			}
 			if (day != null) DayHero(app, day, playing && app.session.player.loaded.isNotEmpty() && app.session.loadedSong == day.id,
 				onPlay = {
@@ -245,7 +246,7 @@ fun DailyScreen(app: App, nav: Nav) {
 		item { Week(library) }
 		val log = library.log.filter { it.date != day?.date }
 		if (log.isNotEmpty()) item {
-			Label("Log")
+			Label(tr("Log"))
 			Card(tight = true) { for (entry in log) LogRow(library, entry) { library.byId["d:${entry.date}"]?.let { nav.open(it.id) } } }
 		}
 	}
@@ -261,24 +262,24 @@ private fun DayHero(app: App, day: Song, playing: Boolean, onPlay: () -> Unit, o
 			.background(Brush.linearGradient(listOf(Theme.colors.primary.copy(alpha = 0.22f), Theme.colors.pink.copy(alpha = 0.12f)))).padding(16.dp),
 	) {
 		val left = Format.left(day.date)
-		Text(listOf(Format.weekday(day.date), info.category.let { if (it.isNotEmpty()) "$it type beat" else "" }, Format.plural(left, "day") + " left").filter { it.isNotEmpty() }.joinToString(" · "),
+		Text(listOf(Format.weekday(day.date), info.category.let { if (it.isNotEmpty()) tr("%s type beat", it) else "" }, tr("%s left", Format.plural(left, "%d day", "%d days"))).filter { it.isNotEmpty() }.joinToString(" · "),
 			color = Theme.colors.muted, style = Theme.text(12f))
 		Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
 			Text(info.word, color = Theme.colors.fg, style = Theme.text(34f, 800, (-1).sp))
-			if (Lyrics.used(day.text ?: "", info.word)) Text("✓ used", Modifier.padding(start = 6.dp, bottom = 6.dp), color = Theme.colors.green, style = Theme.text(13f, 600))
+			if (Lyrics.used(day.text ?: "", info.word)) Text(tr("✓ used"), Modifier.padding(start = 6.dp, bottom = 6.dp), color = Theme.colors.green, style = Theme.text(13f, 600))
 		}
 		Text(listOf(info.credit, Format.bpm(day.bpm.takeIf { it > 0 } ?: info.bpm), day.keyName).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f))
 		val terms = buildList {
-			add("Free for profit")
-			if (info.creditRequired && info.credit.isNotEmpty()) add("credit “${info.credit}”")
+			add(tr("Free for profit"))
+			if (info.creditRequired && info.credit.isNotEmpty()) add(tr("credit “%s”", info.credit))
 			if (info.limit.isNotEmpty()) add(info.limit)
 		}
 		Text(terms.joinToString(" · "), Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 8.dp),
 			color = Theme.colors.muted, style = Theme.text(11.5f).copy(lineHeight = 16.sp))
 		Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Beat", onPlay, Modifier.weight(1f), primary = false, icon = if (playing) "pause" else "play", height = 40.dp, size = 13f, padding = 8.dp)
-			Btn("Write", onWrite, Modifier.weight(1f), primary = false, icon = "pencil_outline", height = 40.dp, size = 13f, padding = 8.dp)
-			Btn(if (kept.isNotEmpty() || day.keepAsked > 0) "Kept" else "Keep", onKeep, Modifier.weight(1f), icon = "content_save_outline", height = 40.dp, size = 13f, padding = 8.dp,
+			Btn(tr("Beat"), onPlay, Modifier.weight(1f), primary = false, icon = if (playing) "pause" else "play", height = 40.dp, size = 13f, padding = 8.dp)
+			Btn(tr("Write"), onWrite, Modifier.weight(1f), primary = false, icon = "pencil_outline", height = 40.dp, size = 13f, padding = 8.dp)
+			Btn(if (kept.isNotEmpty() || day.keepAsked > 0) tr("Kept") else tr("Keep"), onKeep, Modifier.weight(1f), icon = "content_save_outline", height = 40.dp, size = 13f, padding = 8.dp,
 				enabled = kept.isEmpty() && day.keepAsked <= 0)
 		}
 	}
@@ -301,7 +302,7 @@ private fun Week(library: dev.pshell.rhymes.data.Library) {
 				else -> Theme.colors.surface to Theme.colors.muted
 			}
 			Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(12.dp)).background(background), contentAlignment = Alignment.Center) {
-				Text(date.dayOfWeek.name.take(1), color = color, style = Theme.text(11f, if (isToday) 700 else 400))
+				Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Lang.locale), color = color, style = Theme.text(11f, if (isToday) 700 else 400))
 			}
 		}
 	}
@@ -315,38 +316,71 @@ private fun LogRow(library: dev.pshell.rhymes.data.Library, entry: LogEntry, onC
 	val keptAs = if (kept) library.songs.firstOrNull { it.folder == entry.kept }?.title ?: entry.kept else ""
 	val first = here?.written?.first?.ifEmpty { null } ?: entry.first
 	val sub = when {
-		kept -> "Kept as $keptAs"
-		here != null -> listOf(first.takeIf { it.isNotEmpty() }?.let { "“$it…”" }.orEmpty(), Format.plural(Format.left(entry.date), "day") + " left").filter { it.isNotEmpty() }.joinToString(" · ")
-		else -> listOf(first.takeIf { it.isNotEmpty() }?.let { "“$it…”" }.orEmpty(), "Gone").filter { it.isNotEmpty() }.joinToString(" · ")
+		kept -> tr("Kept as %s", keptAs)
+		here != null -> listOf(first.takeIf { it.isNotEmpty() }?.let { "“$it…”" }.orEmpty(), tr("%s left", Format.plural(Format.left(entry.date), "%d day", "%d days"))).filter { it.isNotEmpty() }.joinToString(" · ")
+		else -> listOf(first.takeIf { it.isNotEmpty() }?.let { "“$it…”" }.orEmpty(), tr("Gone")).filter { it.isNotEmpty() }.joinToString(" · ")
 	}
 	ListRow(if (kept) "content_save_outline" else "text_box_outline", title, iconColor = if (kept) Theme.colors.green else Theme.colors.fg,
 		onClick = if (here != null) onClick else null, subtitle = { Sub(sub) })
 }
 
-// ── Versions (from the sheet's menu) ─────────────────────────────────────────
+// ── Versions (a tab of the song) ─────────────────────────────────────────────
 @Composable
-fun VersionsScreen(app: App, nav: Nav, songId: String) {
+fun VersionsTab(app: App, nav: Nav, songId: String, modifier: Modifier = Modifier) {
 	val library by app.repo.library.collectAsState()
 	val versions = library.versionsOf(songId)
 	var restoring by remember { mutableStateOf<dev.pshell.rhymes.data.Version?>(null) }
-	Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-		PageHead("Versions", nav::pop) { IconBtn("content_save_outline") { app.repo.keepVersion(songId) } }
-		LazyColumn(Modifier.weight(1f)) {
-			if (versions.isNotEmpty()) item {
-				Card(tight = true) {
-					for (version in versions) {
-						val first = Lyrics.written(version.text).first
-						ListRow(if (version.why == "kept") "content_save_outline" else "history", Format.day(version.at) + " · " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date((version.at * 1000).toLong())),
-							onClick = { restoring = version }, subtitle = { Sub(first) })
-					}
-				}
+	LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+		item {
+			Card(tight = true) {
+				ListRow("content_save_outline", tr("Keep a version"), iconColor = Theme.colors.primary, onClick = { app.repo.keepVersion(songId) })
 			}
 		}
+		if (versions.isNotEmpty()) item {
+			Card(tight = true) {
+				for (version in versions) {
+					val first = Lyrics.written(version.text).first
+					ListRow(if (version.why == "kept") "content_save_outline" else "history", Format.day(version.at) + " · " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date((version.at * 1000).toLong())),
+						onClick = { restoring = version }, subtitle = { Sub(first) })
+				}
+			}
+		} else item { EmptyState("history", tr("No versions"), Modifier.padding(top = 24.dp)) }
 	}
 	restoring?.let { version ->
-		Ask("Go back to this version?", "Restore", { app.repo.restore(version); restoring = null; nav.pop() }, { restoring = null }) {
+		ConfirmSheet(tr("Go back to this version?"), tr("Restore"), onConfirm = { app.repo.restore(version); restoring = null; nav.songTab = SongTab.Sheet }, onDismiss = { restoring = null }) {
 			Text(version.text.trim().lines().take(8).joinToString("\n"), color = Theme.colors.muted, style = Theme.text(13f).copy(lineHeight = 18.sp),
-				modifier = Modifier.border(1.dp, Theme.colors.line, RoundedCornerShape(12.dp)).padding(10.dp))
+				modifier = Modifier.padding(bottom = 8.dp).border(1.dp, Theme.colors.line, RoundedCornerShape(12.dp)).padding(10.dp))
+		}
+	}
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+@Composable
+fun RhymesSettings(app: App, nav: Nav) {
+	val prefs = app.repo.prefs
+	var monitor by remember { mutableStateOf(prefs.getBoolean("monitor", false)) }
+	var latency by remember { mutableStateOf(prefs.getFloat("latency", 120f)) }
+	var editLatency by remember { mutableStateOf(false) }
+	SettingsPage(nav::pop) {
+		SettingsGroup {
+			SettingToggle("headphones", tr("Monitor while recording"), monitor, {
+				monitor = it
+				prefs.edit().putBoolean("monitor", it).apply()
+			})
+			SettingRow("timer_outline", tr("Latency"), value = "${Math.round(latency)} ms", nav = true, onClick = { editLatency = true })
+		}
+	}
+	if (editLatency) {
+		var value by remember { mutableStateOf(latency) }
+		KitSheet({ editLatency = false }, tr("Latency")) {
+			Text("${Math.round(value)} ms", color = Theme.colors.fg, style = Theme.text(15f, 600))
+			androidx.compose.material3.Slider(value, { value = it }, valueRange = 0f..400f, steps = 39,
+				colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary))
+			Btn(tr("Done"), {
+				latency = value
+				prefs.edit().putFloat("latency", value).apply()
+				editLatency = false
+			}, Modifier.fillMaxWidth().padding(top = 12.dp))
 		}
 	}
 }

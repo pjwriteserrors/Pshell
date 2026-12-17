@@ -1,5 +1,6 @@
 package dev.pshell.nas.ui
 
+import dev.pshell.lib.ui.tr
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +100,7 @@ private fun onPc(app: App, path: String) {
 		try {
 			app.core.call("", "nas", "open", json("path" to path), timeoutSeconds = 20)
 		} catch (error: LinkError) {
-			app.repo.say(error.message ?: "PC not reachable")
+			app.repo.say(error.message ?: tr("PC not reachable"))
 		}
 	}
 }
@@ -115,7 +116,6 @@ private fun keepVideo(app: App, entry: Entry, positionMs: Long, durationMs: Long
 
 @Composable
 private fun VideoView(app: App, shell: Shell, nav: Nav, entry: Entry) {
-	val pinned by app.offline.pinned.collectAsState()
 	var video by remember(entry.path) { mutableStateOf<Video?>(null) }
 	LaunchedEffect(entry.path) {
 		val names = withTimeoutOrNull(3_000) { runCatching { app.nas.ls(entry.parent).map { it.name } }.getOrNull() }.orEmpty()
@@ -126,7 +126,7 @@ private fun VideoView(app: App, shell: Shell, nav: Nav, entry: Entry) {
 		val seen = app.repo.seen(entry)
 		val start = seen?.takeIf { !it.watched && it.pos > 15 && it.pos < it.dur - 20 }?.let { (it.pos * 1000).toLong() } ?: 0L
 		val local = app.offline.file(entry.path)
-		val meta = listOf(entry.parent.substringAfterLast('/'), Format.size(entry.size), tracks.firstOrNull()?.let { if (it.name == "Subtitles") "Subtitles" else "${it.name} subtitles" }.orEmpty())
+		val meta = listOf(entry.parent.substringAfterLast('/'), Format.size(entry.size), tracks.firstOrNull()?.let { if (it.name == "Subtitles") tr("Subtitles") else tr("%s subtitles", it.name) }.orEmpty())
 			.filter { it.isNotEmpty() }.joinToString(" · ")
 		video = Video(local?.let { Uri.fromFile(it).toString() } ?: app.nas.fileUrl(entry.path), Format.videoTitle(entry.path), meta, tracks, null, start)
 	}
@@ -135,7 +135,6 @@ private fun VideoView(app: App, shell: Shell, nav: Nav, entry: Entry) {
 		Box(Modifier.fillMaxSize().background(Color.Black))
 		return
 	}
-	val kept = entry.path in pinned
 	VideoViewer(current, app.nas.client, shell.inPip, VideoActions(
 		onPip = shell::pip,
 		onPc = {
@@ -145,11 +144,6 @@ private fun VideoView(app: App, shell: Shell, nav: Nav, entry: Entry) {
 				onPc(app, entry.path)
 			}
 		},
-		onOffline = {
-			if (kept) app.offline.unpin(entry.path)
-			else background.launch { runCatching { app.offline.pin(entry.path, entry.size, entry.mtime.toLong()) }.onFailure { app.repo.say(it.message ?: "Failed") } }
-		},
-		offline = kept,
 		onProgress = { position, duration -> keepVideo(app, entry, position, duration) },
 	))
 }
@@ -158,8 +152,8 @@ private fun VideoView(app: App, shell: Shell, nav: Nav, entry: Entry) {
 private suspend fun describe(app: App, path: String, question: String): String {
 	val id = app.nas.runTask("describe", listOf(path), mapOf("question" to question))
 	val task = waitFor(app, id)
-	if (task.state != "done") throw IllegalStateException(task.error.ifEmpty { "No answer" })
-	return task.result["describe"][path].str.ifEmpty { "No answer" }
+	if (task.state != "done") throw IllegalStateException(task.error.ifEmpty { tr("No answer") })
+	return task.result["describe"][path].str.ifEmpty { tr("No answer") }
 }
 
 private suspend fun waitFor(app: App, id: String): NasTask {
@@ -215,10 +209,10 @@ private suspend fun sign(app: App, entry: Entry, png: ByteArray, page: Int) {
 		val task = waitFor(app, id)
 		if (task.state == "done") {
 			app.nas.changed.value += 1
-			app.repo.say("Signed")
-		} else app.repo.say(task.error.ifEmpty { "Not signed" })
+			app.repo.say(tr("Signed"))
+		} else app.repo.say(task.error.ifEmpty { tr("Not signed") })
 	} catch (error: Exception) {
-		app.repo.say(error.message ?: "Not signed")
+		app.repo.say(error.message ?: tr("Not signed"))
 	}
 }
 
@@ -255,7 +249,7 @@ private fun OtherView(app: App, shell: Shell, nav: Nav, entry: Entry) {
 			Text(Format.fileLine(entry), color = Theme.colors.muted, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			val ready = file
 			when {
-				ready != null -> Btn("Open with", { shell.openWith(ready) }, icon = "share_variant_outline")
+				ready != null -> Btn(tr("Open with"), { shell.openWith(ready) }, icon = "share_variant_outline")
 				failed -> Glyph("nas", 28f, Theme.colors.faint)
 				else -> Bar(progress, Modifier.width(160.dp))
 			}

@@ -1,5 +1,6 @@
 package dev.pshell.health.watch
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.Notification
@@ -26,7 +27,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -49,7 +53,7 @@ class WatchService : Service() {
 		super.onCreate()
 		val app = application as App
 		val manager = getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, "Watch connection", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Watch connection"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
 		startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
 		Forward.phoneUse(inUse(this))
 		registerReceiver(screen, IntentFilter().apply {
@@ -105,6 +109,18 @@ class WatchService : Service() {
 				app.repo.tellPcs(Link.flow.value.link == "ready", Forward.phone.value.inUse)
 			}
 		}
+		// pshell-core hears that the watch gets the phone's notifications (docs/core.md "Presence"):
+		// then a phone nobody holds keeps quiet, also where no PC is in reach; again every minute while so
+		scope.launch {
+			combine(Link.flow, app.prefs.notifyPhone.flow) { state, on -> state.link == "ready" && on }
+				.distinctUntilChanged().collectLatest { watch ->
+					while (true) {
+						runCatching { app.core.api.call("PUT", "/api/presence/self", JsonObject(mapOf("watch" to JsonPrimitive(watch)))) }
+						if (!watch) break
+						delay(60_000L)
+					}
+				}
+		}
 	}
 
 	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -120,7 +136,7 @@ class WatchService : Service() {
 		val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 		return Notification.Builder(this, CHANNEL)
 			.setSmallIcon(R.drawable.ic_notification)
-			.setContentTitle("Watch")
+			.setContentTitle(tr("Watch"))
 			.setContentIntent(open)
 			.setOngoing(true)
 			.setShowWhen(false)

@@ -1,6 +1,8 @@
 package dev.pshell.calendar
 
+import kotlinx.coroutines.flow.drop
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -34,10 +36,11 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		instance = this
 		Icons.load(this)
 		val prefs = getSharedPreferences("calendar", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core)
@@ -47,7 +50,15 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
+				dev.pshell.calendar.widget.Widgets.update(this@App)
+			}
+		}
+		// the app's own language: the widgets and the notification channels follow
+		CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+			Lang.changes.drop(1).collect {
+				dev.pshell.calendar.alarm.Notices.channels(this@App)
 				dev.pshell.calendar.widget.Widgets.update(this@App)
 			}
 		}

@@ -1,5 +1,7 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -53,7 +55,6 @@ import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -90,11 +91,11 @@ fun EventScreen(app: App, shell: Shell, nav: Nav, event: Event) {
 			if (editable) Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text("Edit", color = Theme.colors.fg) }, {
+					DropdownMenuItem({ Text(tr("Edit"), color = Theme.colors.fg) }, {
 						menu = false
 						nav.push(Page.Edit(event, event.firstDay))
 					})
-					DropdownMenuItem({ Text("Delete", color = Theme.colors.red) }, {
+					DropdownMenuItem({ Text(tr("Delete"), color = Theme.colors.red) }, {
 						menu = false
 						deleting = true
 					})
@@ -112,10 +113,10 @@ fun EventScreen(app: App, shell: Shell, nav: Nav, event: Event) {
 					val name = place?.name?.takeIf { it.isNotBlank() && !event.location.startsWith(it) }
 					Kv("map_marker_outline", name ?: event.location, if (name != null) event.location else "")
 				}
-				drive?.let { Kv("car_outline", Say.minutes(it) + " by car", "Leave at " + Say.time(event.start.minusMinutes(it.toLong()))) }
+				drive?.let { Kv("car_outline", tr("%s by car", Say.minutes(it)), tr("Leave at %s", Say.time(event.start.minusMinutes(it.toLong())))) }
 				hour?.let {
-					val dry = if (it.wet) "" else weather?.dryUntil(event.start)?.let { rain -> "Dry until " + Say.time(rain.at) }.orEmpty()
-					Kv(it.icon, Weather.deg(it.temp) + ", " + Weather.describe(it.code).lowercase(), dry)
+					val dry = if (it.wet) "" else weather?.dryUntil(event.start)?.let { rain -> tr("Dry until %s", Say.time(rain.at)) }.orEmpty()
+					Kv(it.icon, Weather.deg(it.temp) + ", " + Weather.describe(it.code).let { text -> if (Lang.de) text else text.lowercase() }, dry)
 				}
 			}
 		}
@@ -127,32 +128,32 @@ fun EventScreen(app: App, shell: Shell, nav: Nav, event: Event) {
 		if (event.notes.isNotBlank() || event.reminder >= 0 || gifts.isNotEmpty() || event.guests.isNotEmpty()) {
 			Card {
 				if (event.guests.isNotEmpty()) Kv("account_multiple_outline", Say.guests(event.guests.size), onClick = { guests = true }) { Faces(event.guests) }
-				if (event.notes.isNotBlank()) Kv("note_text_outline", if (event.source == Source.Birthday) event.notes else "Notes", if (event.source == Source.Birthday) "" else event.notes)
+				if (event.notes.isNotBlank()) Kv("note_text_outline", if (event.source == Source.Birthday) event.notes else tr("Notes"), if (event.source == Source.Birthday) "" else event.notes)
 				if (event.reminder >= 0) Kv("alarm", Say.reminder(event.reminder))
 				for (gift in gifts) Kv("gift_outline", gift.name, gift.price?.let { Say.money(it, gift.currency) }.orEmpty(), onClick = { if (gift.url.isNotEmpty()) shell.open(gift.url) })
 			}
 		}
 
 		Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			if (event.join.isNotEmpty()) Btn("Join", { shell.open(event.join) }, Modifier.weight(1f), icon = "video_outline", height = 42.dp, size = 13.5f)
-			if (event.location.isNotBlank() && event.join.isEmpty()) Btn("Route", { shell.route(event.location) }, Modifier.weight(1f), primary = false, icon = "navigation_variant_outline", height = 42.dp, size = 13.5f)
+			if (event.join.isNotEmpty()) Btn(tr("Join"), { shell.open(event.join) }, Modifier.weight(1f), icon = "video_outline", height = 42.dp, size = 13.5f)
+			if (event.location.isNotBlank() && event.join.isEmpty()) Btn(tr("Route"), { shell.route(event.location) }, Modifier.weight(1f), primary = false, icon = "navigation_variant_outline", height = 42.dp, size = 13.5f)
 			val onPc = event.join.ifEmpty { event.link }.ifEmpty { app.core.where.value.base?.let { "$it/calendar" }.orEmpty() }
 			if (event.source == Source.Birthday && event.ref.startsWith("c:") && repo.contacts.value.any { it.uid == event.ref.removePrefix("c:") }) {
-				Btn("Contact", { nav.push(Page.Contact(event.ref.removePrefix("c:"))) }, Modifier.weight(1f), primary = false, icon = "account_outline", height = 42.dp, size = 13.5f)
+				Btn(tr("Contact"), { nav.push(Page.Contact(event.ref.removePrefix("c:"))) }, Modifier.weight(1f), primary = false, icon = "account_outline", height = 42.dp, size = 13.5f)
 			}
 			if (onPc.isNotEmpty() && event.source != Source.Birthday) {
-				Btn("On PC", { scope.launch { if (repo.openOnPc(onPc)) repo.message.value = "Opened on the PC" } }, Modifier.weight(1f), primary = false, icon = "monitor", height = 42.dp, size = 13.5f)
+				Btn(tr("On PC"), { scope.launch { if (repo.openOnPc(onPc)) repo.message.value = tr("Opened on the PC") } }, Modifier.weight(1f), primary = false, icon = "monitor", height = 42.dp, size = 13.5f)
 			}
 		}
 	}
-	if (guests) Ask(Say.guests(event.guests.size), "Done", { guests = false }, { guests = false }, dismiss = null) {
+	if (guests) Ask(Say.guests(event.guests.size), tr("Done"), { guests = false }, { guests = false }, dismiss = null) {
 		Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 			for ((i, guest) in event.guests.withIndex()) {
 				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					Face(guest, i)
 					Column(Modifier.weight(1f)) {
 						Text(guest.label, color = Theme.colors.fg, style = Theme.text(14.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						val sub = listOfNotNull(guest.email.takeIf { guest.name.isNotBlank() && it.isNotBlank() }, "Organizer".takeIf { event.organizer?.email?.equals(guest.email, true) == true && guest.email.isNotEmpty() })
+						val sub = listOfNotNull(guest.email.takeIf { guest.name.isNotBlank() && it.isNotBlank() }, tr("Organizer").takeIf { event.organizer?.email?.equals(guest.email, true) == true && guest.email.isNotEmpty() })
 						if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					}
 					Text(Say.guestStatus(guest.status), color = if (guest.status == "accepted") Theme.colors.green else if (guest.status == "declined") Theme.colors.red else Theme.colors.muted, style = Theme.text(12.5f, 600))
@@ -160,11 +161,11 @@ fun EventScreen(app: App, shell: Shell, nav: Nav, event: Event) {
 			}
 		}
 	}
-	if (deleting) Ask("Delete event?", "Delete", {
+	if (deleting) Ask(tr("Delete event?"), tr("Delete"), {
 		deleting = false
 		scope.launch { if (repo.deleteEvent(event)) nav.pop() }
 	}, { deleting = false }) {
-		if (event.recurring) Text("Every repetition", color = Theme.colors.muted, style = Theme.text(13.5f))
+		if (event.recurring) Text(tr("Every repetition"), color = Theme.colors.muted, style = Theme.text(13.5f))
 	}
 }
 
@@ -190,8 +191,8 @@ private fun Face(guest: Guest, index: Int) {
 	}
 }
 
-private val repeats = listOf("" to "Once", "daily" to "Daily", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly")
-private val alarms = listOf(-1 to "None", 0 to "At start", 10 to "10 min", 30 to "30 min", 60 to "1 h", 1440 to "1 day")
+private val repeats get() = listOf("" to tr("Once"), "daily" to tr("Daily"), "weekly" to tr("Weekly"), "monthly" to tr("Monthly"), "yearly" to tr("Yearly"))
+private val alarms get() = listOf(-1 to tr("None"), 0 to tr("At start"), 10 to tr("10 min"), 30 to tr("30 min"), 60 to tr("1 h"), 1440 to tr("1 day"))
 
 /** A new event, or one of Baikal's edited (its series, as core's editor). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -271,12 +272,12 @@ fun EditScreen(app: App, nav: Nav, event: Event?, day: LocalDate) {
 	Column(Modifier.fillMaxSize()) {
 		Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
 			BackHead({ nav.pop() }) {
-				Btn("Save", { save() }, height = 38.dp, size = 14f, padding = 18.dp, enabled = title.isNotBlank() && !busy)
+				Btn(tr("Save"), { save() }, height = 38.dp, size = 14f, padding = 18.dp, enabled = title.isNotBlank() && !busy)
 			}
 		}
 		Box(Modifier.weight(1f)) {
 			Body(onRefresh = {}) {
-				Field(title, { title = it }, "Title", Modifier.padding(bottom = 12.dp))
+				Field(title, { title = it }, tr("Title"), Modifier.padding(bottom = 12.dp))
 		
 				val writable = repo.calendars.value.filter { !it.readOnly }
 				if (event == null && writable.size > 1) {
@@ -287,10 +288,10 @@ fun EditScreen(app: App, nav: Nav, event: Event?, day: LocalDate) {
 		
 				Card {
 					Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-						Text("All day", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
+						Text(tr("All day"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
 						Switch(allDay, { allDay = it }, colors = SwitchDefaults.colors(checkedTrackColor = Theme.colors.primary, checkedThumbColor = Theme.colors.onPrimary))
 					}
-					WhenRow("Starts", start, allDay, { pickDate(start) { d ->
+					WhenRow(tr("Starts"), start, allDay, { pickDate(start) { d ->
 						val length = java.time.Duration.between(start, end)
 						start = d.atTime(start.toLocalTime())
 						end = start.plus(length)
@@ -299,24 +300,24 @@ fun EditScreen(app: App, nav: Nav, event: Event?, day: LocalDate) {
 						start = start.toLocalDate().atTime(t)
 						end = start.plus(length)
 					} }
-					WhenRow("Ends", end, allDay, { pickDate(end) { d -> end = d.atTime(end.toLocalTime()).let { if (it.isBefore(start)) start else it } } }) {
+					WhenRow(tr("Ends"), end, allDay, { pickDate(end) { d -> end = d.atTime(end.toLocalTime()).let { if (it.isBefore(start)) start else it } } }) {
 						pickTime(end) { t -> end = end.toLocalDate().atTime(t).let { if (it.isBefore(start)) start else it } }
 					}
 				}
-				Field(location, { location = it }, "Place", Modifier.padding(bottom = 12.dp), icon = "map_marker_outline")
+				Field(location, { location = it }, tr("Place"), Modifier.padding(bottom = 12.dp), icon = "map_marker_outline")
 				Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(bottom = 12.dp).clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface2).padding(16.dp)) {
-					if (notes.isEmpty()) Text("Notes", color = Theme.colors.muted, style = Theme.text(15f))
+					if (notes.isEmpty()) Text(tr("Notes"), color = Theme.colors.muted, style = Theme.text(15f))
 					BasicTextField(notes, { notes = it }, Modifier.fillMaxWidth(), textStyle = Theme.text(15f).copy(color = Theme.colors.fg), cursorBrush = SolidColor(Theme.colors.primary))
 				}
-				Label("Repeat")
+				Label(tr("Repeat"))
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 					for ((value, label) in repeats) ToggleChip(label, repeat == value) { repeat = value }
-					if (repeat == "custom") ToggleChip("Custom", true) {}
+					if (repeat == "custom") ToggleChip(tr("Custom"), true) {}
 				}
-				Label("Reminder")
+				Label(tr("Reminder"))
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 					for ((value, label) in alarms) ToggleChip(label, reminder == value) { reminder = value }
-					if (reminder == null) ToggleChip("Several", true) {}
+					if (reminder == null) ToggleChip(tr("Several"), true) {}
 				}
 			}
 		}

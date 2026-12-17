@@ -1,5 +1,6 @@
 package dev.pshell.words.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,12 +58,12 @@ interface Shell {
 enum class TabId(val label: String, val icon: String) {
 	Dictionary("Dictionary", "book_open_variant"),
 	Translate("Translate", "translate"),
-	Convert("Convert", "swap_horizontal"),
 }
 
 /** A screen over the tabs. */
 sealed interface Page {
 	data class Entry(val word: String, val lang: String) : Page
+	data object Settings : Page
 }
 
 class Nav {
@@ -72,9 +73,6 @@ class Nav {
 	/** what is typed in the dictionary's field and the translator's */
 	var query by mutableStateOf("")
 	var text by mutableStateOf("")
-
-	/** what is typed into the converter */
-	var convert by mutableStateOf("")
 
 	/** bumped to bring the keyboard to that field (a widget, "open in app") */
 	var focusDictionary by mutableIntStateOf(0)
@@ -131,19 +129,19 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
 			when (page) {
 				is Page.Entry -> EntryScreen(app, shell, nav, page)
+				Page.Settings -> SettingsScreen(app, nav)
 				null -> when (nav.tab) {
 					TabId.Dictionary -> DictionaryScreen(app, nav)
 					TabId.Translate -> TranslateScreen(app, shell, nav)
-					TabId.Convert -> ConvertScreen(app, shell, nav)
 				}
 			}
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) Dock(
-			TabId.entries.map { DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+		Dock(
+			TabId.entries.map { DockItem(it.icon, tr(it.label)) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
 	}
 }

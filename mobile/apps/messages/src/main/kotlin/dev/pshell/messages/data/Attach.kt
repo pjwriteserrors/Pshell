@@ -1,5 +1,6 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
@@ -77,8 +78,8 @@ object MailPlan {
 	/** the line under the chips: what goes as a link ("" for nothing) */
 	fun linkLine(linked: List<Pick>): String = when (linked.size) {
 		0 -> ""
-		1 -> "${linked[0].name} goes as a NAS link (too big for mail)"
-		else -> "${linked.size} files go as NAS links (too big for mail)"
+		1 -> tr("%s goes as a NAS link (too big for mail)", linked[0].name)
+		else -> tr("%d files go as NAS links (too big for mail)", linked.size)
 	}
 
 	/** the text of the mail with the links of what went to the NAS below it */
@@ -120,5 +121,5 @@ object Sizes {
 
 	/** "Sending · 2.2 of 3.5 MB"; only "Sending" while nothing goes up */
 	fun progress(done: Long, total: Long): String =
-		if (total <= 0) "Sending" else String.format(Locale.ROOT, "Sending · %.1f of %.1f MB", done.coerceIn(0, total) / MB, total / MB)
+		if (total <= 0) tr("Sending") else tr("Sending · %.1f of %.1f MB", done.coerceIn(0, total) / MB, total / MB)
 }

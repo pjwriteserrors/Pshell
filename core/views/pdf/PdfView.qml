@@ -1573,6 +1573,7 @@ FocusScope {
 
 	// ── little parts ───────────────────────────────────────────────────────
 	component BarButton: IconButton {
+		tipShown: false
 		id: bar
 
 		property string tip: ""

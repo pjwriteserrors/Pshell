@@ -1,5 +1,7 @@
 package dev.pshell.health.data
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -11,7 +13,7 @@ object Format {
 	var zone: ZoneId = ZoneId.systemDefault()
 
 	/** minutes → "6 h 40", under an hour "21 min" */
-	fun hm(minutes: Int): String = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${"%02d".format(minutes % 60)}"
+	fun hm(minutes: Int): String = if (minutes < 60) tr("%d min", minutes) else "${minutes / 60} h ${"%02d".format(minutes % 60)}"
 
 	/** seconds → "5 h 10" / "54 min" */
 	fun duration(seconds: Long): String = hm((seconds / 60).toInt())
@@ -33,9 +35,9 @@ object Format {
 	fun today(now: Long = System.currentTimeMillis() / 1000): String = date(now)
 
 	/** "M" for a date (the bars' letters) */
-	fun letter(date: String): String = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH)
+	fun letter(date: String): String = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.NARROW, Lang.locale)
 
-	fun weekday(date: String): String = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+	fun weekday(date: String): String = LocalDate.parse(date).dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
 
 	/** −4 hPa (a real minus) */
 	fun signed(value: Double): String = (if (value < 0) "−" else "+") + Math.round(kotlin.math.abs(value)).toString()
@@ -48,11 +50,11 @@ object Format {
 
 	/** an alarm's days: bit 0 Monday … bit 6 Sunday → "Mon–Fri", "Sat, Sun", "Once", "Every day" */
 	fun days(mask: Int): String {
-		val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+		val names = java.time.DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT, Lang.locale).trimEnd('.') }
 		val on = (0 until 7).filter { mask and (1 shl it) != 0 }
 		return when {
-			on.isEmpty() -> "Once"
-			on.size == 7 -> "Every day"
+			on.isEmpty() -> tr("Once")
+			on.size == 7 -> tr("Every day")
 			on.size >= 3 && on.last() - on.first() == on.size - 1 -> "${names[on.first()]}–${names[on.last()]}"
 			else -> on.joinToString(", ") { names[it] }
 		}

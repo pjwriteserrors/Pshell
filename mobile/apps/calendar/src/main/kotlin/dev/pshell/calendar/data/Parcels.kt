@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import java.net.URLDecoder
 
 /** A parcel's state in words and as the mockup's four-part track. */
@@ -12,7 +15,7 @@ object Parcels {
 		"hermes" -> "Hermes"
 		"gls" -> "GLS"
 		"ups" -> "UPS"
-		else -> "Parcel"
+		else -> tr("Parcel")
 	}
 
 	/**
@@ -33,25 +36,25 @@ object Parcels {
 
 	/** "out for delivery", "at pickup point", … */
 	fun stateText(state: String, stage: Int?): String = when (state) {
-		"delivered" -> "delivered"
-		"pickup" -> "at pickup point"
-		"out" -> "out for delivery"
-		"problem" -> "problem"
-		"info" -> "announced"
-		"manual" -> "no status"
+		"delivered" -> tr("delivered")
+		"pickup" -> tr("at pickup point")
+		"out" -> tr("out for delivery")
+		"problem" -> tr("problem")
+		"info" -> tr("announced")
+		"manual" -> tr("no status")
 		"transit" -> when (stage) {
-			1 -> "handed over"
-			3 -> "in the depot"
-			else -> "on its way"
+			1 -> tr("handed over")
+			3 -> tr("in the depot")
+			else -> tr("on its way")
 		}
 		else -> when (stage) {
-			0 -> "announced"
-			1 -> "handed over"
-			2 -> "on its way"
-			3 -> "in the depot"
-			4 -> "out for delivery"
-			5 -> "delivered"
-			else -> "waiting"
+			0 -> tr("announced")
+			1 -> tr("handed over")
+			2 -> tr("on its way")
+			3 -> tr("in the depot")
+			4 -> tr("out for delivery")
+			5 -> tr("delivered")
+			else -> tr("waiting")
 		}
 	}
 
@@ -64,7 +67,7 @@ object Parcels {
 	}
 
 	/** The steps of the parcel screen: the five stages after "announced", up to the one it is at. */
-	val steps = listOf("Announced", "Handed over", "On its way", "In the depot", "Out for delivery", "Delivered")
+	val steps: List<String> get() = listOf(tr("Announced"), tr("Handed over"), tr("On its way"), tr("In the depot"), tr("Out for delivery"), tr("Delivered"))
 
 	private val query = listOf("piececode", "idc", "tracknum", "tracknumbers", "trackingnumber", "tracking_number", "parcelnumber", "nums", "match", "q")
 

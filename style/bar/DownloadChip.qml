@@ -12,7 +12,9 @@ BarButton {
 
 	readonly property string phase: Downloads.phase
 	readonly property bool busy: root.phase === "running" || root.phase === "paused"
-	readonly property bool wanted: Plugins.on("downloads") && (root.phase !== "idle" || !Downloads.hideWhenIdle)
+	// off while the bar shows several activities in one chip
+	property bool allowed: true
+	readonly property bool wanted: root.allowed && BarActivity.downloading
 	readonly property string label: {
 		if (!root.busy) return "";
 		const parts = [];

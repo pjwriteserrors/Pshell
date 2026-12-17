@@ -67,44 +67,131 @@ FloatingWindow {
 	readonly property var pages: [
 		{ id: "displays", label: "Displays", icon: "monitor_multiple", hint: "Arrangement, modes, setups" },
 		{ id: "layout", label: "Layout", icon: "view_column_outline", hint: "Gaps, columns, struts" },
+		{ id: "workspaces", label: "Workspaces", icon: "view_grid_outline", hint: "Named workspaces" },
+		{ id: "rules", label: "Window rules", icon: "application_cog_outline", hint: "Per app: size, place, look" },
+		{ id: "canvas", label: "Canvas", icon: "crop_free", hint: "When a monitor turns into a canvas", plugin: "canvas", shown: NiriCanvas.supported },
+		{ id: "overview", label: "Overview & gestures", icon: "gesture_swipe", hint: "Overview, hot corners, Alt-Tab" },
+		{ id: "colours", label: "Colours", icon: "palette", hint: "Wallpaper colours: engine, style, tuning" },
 		{ id: "looks", label: "Borders & shadows", icon: "border_style", hint: "Focus ring, border, shadow, tabs" },
-		{ id: "input", label: "Input", icon: "mouse", hint: "Keyboard, mouse, touchpad, tablet" },
+		{ id: "bar", label: "Desktop", icon: "dock_window", hint: "Bar, wallpaper, game mode", plugin: "bar" },
+		{ id: "tray", label: "App tray", icon: "dock_left", hint: "Apps and commands on a screen edge", plugin: "app-tray" },
+		{ id: "sounds", label: "Sounds", icon: "volume_high", hint: "Clicks, notifications, devices", plugin: "sounds" },
+		{ id: "lighting", label: "Lighting", icon: "led_strip_variant", hint: "Keyboard and LEDs: wallpaper or screen", shown: Lighting.enabled },
+		{ id: "wled", label: "LED strips", icon: "led_strip_variant", hint: "WLED strips of pshell-core", shown: Wled.enabled && Wled.strips.length > 0 },
+		{ id: "input", label: "Keyboard & mouse", icon: "mouse", hint: "Keyboard, mouse, touchpad, tablet" },
 		{ id: "keys", label: "Key binds", icon: "keyboard", hint: "Shortcuts and switches" },
-		{ id: "devices", label: "Devices", icon: "devices", hint: "Mice, keyboards and other HID devices" },
+		{ id: "multicursor", label: "Multicursor", icon: "cursor_text", hint: "Lines and cursors in every text field", plugin: "multicursor" },
+		{ id: "hub", label: "Devices", icon: "devices", hint: "Every device with a page" },
+		{ id: "devices", label: "All devices", icon: "devices", hint: "Mice, keyboards and other HID devices" },
+		{ id: "touchpad", label: "Touchpad", icon: "gesture_tap_button", hint: "Live contacts, on/off, gestures, power, calibration", plugin: "touchpad" },
 		{ id: "mouse", label: "Mouse", icon: "mouse_variant", hint: "Buttons, gestures, scrolling, haptics", plugin: "mouse" },
 		{ id: "hud", label: "HUD haptics", icon: "crosshairs_gps", hint: "Zones on the game's HUD the mouse feels", plugin: "mouse" },
 		{ id: "keyboard", label: "Keyboard", icon: "keyboard_settings", hint: "Special keys, backlight, Fn keys", plugin: "keyboard" },
-		{ id: "touchpad", label: "Touchpad", icon: "gesture_tap_button", hint: "Live contacts, on/off, gestures, power, calibration", plugin: "touchpad" },
 		{ id: "apex", label: "Apex Pro", icon: "keyboard_variant", hint: "Actuation, Rapid Trigger, keys, OLED", plugin: "apex" },
 		{ id: "ultimate", label: "Controller", icon: "gamepad_variant", hint: "8BitDo: buttons, sticks, light, macros", plugin: "ultimate" },
 		{ id: "headset", label: "Headset", icon: "headset", hint: "Sidetone, microphone, buttons", plugin: "headset" },
-		{ id: "fingerprint", label: "Fingerprint", icon: "fingerprint", hint: "Fingers, where they unlock", plugin: "fingerprint" },
-		{ id: "btadapter", label: "Bluetooth adapter", icon: "bluetooth_settings", hint: "Radio, channels, modes, timing, bluetoothd", plugin: "bt-adapter" },
-		{ id: "webcam", label: "Webcam", icon: "video", hint: "Picture, Enhance, virtual camera, light, microphone", plugin: "webcam" },
-		{ id: "hpcamera", label: "HP camera", icon: "video", hint: "Picture, photos, exposure spot, IR, shutter, face unlock, virtual camera", plugin: "hp-camera" },
 		{ id: "evo4", label: "Audient EVO4", icon: "tune_vertical", hint: "Gain, 48V, output, loopback", plugin: "evo4" },
 		{ id: "as50", label: "Avantree AS50", icon: "headphones", hint: "Codec, microphone, buttons, battery", plugin: "as50" },
+		{ id: "webcam", label: "Webcam", icon: "video", hint: "Picture, Enhance, virtual camera, light, microphone", plugin: "webcam" },
+		{ id: "hpcamera", label: "HP camera", icon: "video", hint: "Picture, photos, exposure spot, IR, shutter, face unlock, virtual camera", plugin: "hp-camera" },
+		{ id: "fingerprint", label: "Fingerprint", icon: "fingerprint", hint: "Fingers, where they unlock", plugin: "fingerprint" },
 		{ id: "amazfit", label: "Amazfit watch", icon: "watch", hint: "Zepp OS settings, alarms, keys, notifications", plugin: "amazfit" },
-		{ id: "multicursor", label: "Multicursor", icon: "cursor_text", hint: "Lines and cursors in every text field", plugin: "multicursor" },
-		{ id: "rules", label: "Window rules", icon: "application_cog_outline", hint: "Per app: size, place, look" },
-		{ id: "workspaces", label: "Workspaces", icon: "view_grid_outline", hint: "Named workspaces" },
-		{ id: "canvas", label: "Canvas", icon: "crop_free", hint: "When a monitor turns into a canvas", plugin: "canvas", shown: NiriCanvas.supported },
-		{ id: "overview", label: "Overview & gestures", icon: "gesture_swipe", hint: "Overview, hot corners, Alt-Tab" },
 		{ id: "system", label: "System", icon: "cog_outline", hint: "Startup, environment, screenshots, blur" },
 		{ id: "apps", label: "Default apps", icon: "apps", hint: "Which program opens what, the terminal" },
 		{ id: "browser", label: "Browser", icon: "web", hint: "Extension, look, what the shell does in it" },
 		{ id: "bitwarden", label: "Bitwarden", icon: "shield_key", hint: "Account, unlocking, defaults of sites", plugin: "bitwarden" },
-		{ id: "bar", label: "Desktop", icon: "dock_window", hint: "Bar, wallpaper, game mode", plugin: "bar" },
-		{ id: "tray", label: "App tray", icon: "dock_left", hint: "Apps and commands on a screen edge", plugin: "app-tray" },
-		{ id: "sounds", label: "Sounds", icon: "volume_high", hint: "Clicks, notifications, devices", plugin: "sounds" },
-		{ id: "colours", label: "Colours", icon: "palette", hint: "Wallpaper colours: engine, style, tuning" },
-		{ id: "lighting", label: "Lighting", icon: "led_strip_variant", hint: "Keyboard and LEDs: wallpaper or screen", shown: Lighting.enabled },
-		{ id: "wled", label: "LED strips", icon: "led_strip_variant", hint: "WLED strips of pshell-core", shown: Wled.enabled && Wled.strips.length > 0 },
 		{ id: "phone", label: "Notifications", icon: "bell_outline", hint: "Which programs notify, here and on the phone", plugin: "notifications" },
 		{ id: "nas", label: "NAS", icon: "server_network", hint: "netcore: mount, sync, backups, server", plugin: "nas" },
 		{ id: "server", label: "Server", icon: "server", hint: "netcore: services, the Pi, devices, sign-ins", plugin: "netcore", shown: Plugins.on("nas") },
-		{ id: "debug", label: "Debug", icon: "bug_outline", hint: "Rendering and driver switches" }
+		{ id: "debug", label: "Debug", icon: "bug_outline", hint: "Rendering and driver switches" },
+		{ id: "btadapter", label: "Bluetooth adapter", icon: "bluetooth_settings", hint: "Radio, channels, modes, timing, bluetoothd", plugin: "bt-adapter" }
 	].filter(page => (!page.plugin || Plugins.on(page.plugin)) && page.shown !== false)
+
+	// the sidebar: groups of pages, Ctrl+1… opens one. Device pages open from
+	// the hub, the server from a tab of the NAS page.
+	readonly property var groups: [
+		{ id: "display", label: "Display & windows", icon: "monitor_multiple", pages: ["displays", "layout", "workspaces", "rules", "canvas", "overview"] },
+		{ id: "looks", label: "Appearance", icon: "palette_outline", pages: ["colours", "looks", "bar", "tray", "sounds", "lighting", "wled"] },
+		{ id: "input", label: "Input", icon: "keyboard_outline", pages: ["input", "keys", "multicursor"] },
+		{ id: "devices", label: "Devices", icon: "devices", pages: ["hub"] },
+		{ id: "system", label: "System", icon: "cog_outline", pages: ["system", "apps", "browser", "bitwarden", "phone"] },
+		{ id: "net", label: "Network & cloud", icon: "server_network", pages: ["nas"] },
+		{ id: "advanced", label: "Advanced", icon: "flask_outline", pages: ["debug", "btadapter"] }
+	].map(group => Object.assign({}, group, { members: group.pages.filter(id => root.pages.some(page => page.id === id)) })).filter(group => group.members.length > 0)
+
+	readonly property var deviceSections: [
+		{ label: "Input", ids: ["touchpad", "mouse", "hud", "keyboard", "apex", "ultimate"] },
+		{ label: "Audio", ids: ["headset", "evo4", "as50"] },
+		{ label: "Camera & security", ids: ["webcam", "hpcamera", "fingerprint"] },
+		{ label: "Wearables", ids: ["amazfit"] }
+	]
+	readonly property var deviceIds: root.deviceSections.reduce((all, section) => all.concat(section.ids), ["devices"])
+	readonly property var netTabs: root.pages.filter(page => page.id === "nas" || page.id === "server").map(page => ({ value: page.id, label: page.label }))
+	// groups opened in the sidebar, kept while the window lives
+	property var openGroups: ({})
+
+	function groupOf(id) {
+		if (root.deviceIds.includes(id)) return "devices";
+		if (id === "server") return "net";
+		return root.groups.find(group => group.pages.includes(id))?.id ?? "";
+	}
+
+	// the sidebar entry a page sits under
+	function navId(id) {
+		if (root.deviceIds.includes(id)) return "hub";
+		if (id === "server") return "nas";
+		return id;
+	}
+
+	// connected, as its service knows it; a device without such a state counts as connected
+	function deviceOnline(id) {
+		switch (id) {
+		case "touchpad": return Touchpad.online;
+		case "mouse": return Mouse.online;
+		case "keyboard": return Keyboard.online;
+		case "apex": return Apex.online;
+		case "ultimate": return Ultimate.online;
+		case "headset": return Headset.online;
+		case "evo4": return Evo4.online;
+		case "as50": return As50.online;
+		case "webcam": return Webcam.online;
+		case "hpcamera": return HpCamera.online;
+		case "fingerprint": return Fingerprint.online || Fingerprint.present;
+		case "amazfit": return Amazfit.online;
+		default: return true;
+		}
+	}
+
+	// whether its page has anything to offer: still looking, connected, or
+	// paired and waiting for Connect
+	function deviceUsable(id) {
+		if (root.deviceOnline(id)) return true;
+		switch (id) {
+		case "touchpad": return !Touchpad.scanned;
+		case "mouse": return !Mouse.scanned;
+		case "keyboard": return !Keyboard.scanned;
+		case "apex": return !Apex.scanned;
+		case "ultimate": return !Ultimate.scanned;
+		case "headset": return !Headset.scanned;
+		case "evo4": return !Evo4.scanned;
+		case "as50": return !As50.scanned || As50.present;
+		case "webcam": return !Webcam.scanned;
+		case "hpcamera": return !HpCamera.scanned;
+		case "fingerprint": return !Fingerprint.scanned;
+		case "amazfit": return !Amazfit.scanned || Amazfit.present;
+		default: return true;
+		}
+	}
+
+	function toggleGroup(group) {
+		if (group.members.length > 1 && root.groupOf(root.current) === group.id) {
+			const open = Object.assign({}, root.openGroups);
+			open[group.id] = !open[group.id];
+			root.openGroups = open;
+			return;
+		}
+		root.go(group.members[0], "");
+	}
 
 	// what search finds: a card on a page. `take` is what an export of the card
 	// holds: paths in settings.kdl, `output:<setting>` of every monitor,
@@ -143,6 +230,7 @@ FloatingWindow {
 		{ page: "input", anchor: "input-more", title: "Power key, workspace back and forth, cursor", words: "disable-power-key-handling workspace-auto-back-and-forth hide-when-typing hide-after-inactive-ms cursor", take: ["input/disable-power-key-handling", "input/workspace-auto-back-and-forth", "cursor/hide-when-typing", "cursor/hide-after-inactive-ms"] },
 		{ page: "keys", anchor: "binds", title: "Key binds", words: "keys shortcuts binds hotkeys", take: ["@binds"] },
 		{ page: "keys", anchor: "switches", title: "Lid and tablet mode", words: "switch-events lid-close lid-open tablet-mode", take: ["switch-events"] },
+		{ page: "hub", anchor: "", title: "Devices", words: "devices connected touchpad mouse keyboard headset camera watch controller" },
 		{ page: "devices", anchor: "devices-list", title: "Connected devices", words: "hid usb bluetooth device mouse keyboard receiver unknown reverse engineer claude" },
 		{ page: "devices", anchor: "devices-bluetooth", title: "Paired Bluetooth devices", words: "bluetooth paired headphones headset watch speaker gatt reverse engineer claude" },
 		{ page: "devices", anchor: "devices-network", title: "Devices on the network", words: "network lan wifi wlan scan tv speaker printer mdns upnp ssdp smart home reverse engineer claude" },
@@ -342,7 +430,7 @@ FloatingWindow {
 	]
 
 	// a page of the shell's own: no niri file behind it, nothing to undo
-	readonly property bool shellPage: ["bar", "tray", "multicursor", "sounds", "colours", "lighting", "wled", "phone", "nas", "server", "mouse", "hud", "apps", "browser"].includes(root.current)
+	readonly property bool shellPage: ["hub", "bar", "tray", "multicursor", "sounds", "colours", "lighting", "wled", "phone", "nas", "server", "mouse", "hud", "apps", "browser"].includes(root.current)
 
 	readonly property var results: {
 		if (root.query === "") return [];
@@ -361,22 +449,33 @@ FloatingWindow {
 		return root.pages.find(page => page.id === id) ?? root.pages[0];
 	}
 
-	function go(id, anchor) {
+	function go(wanted, anchor) {
+		// a page whose plugin is off falls back to the first one
+		const id = root.pageOf(wanted)?.id ?? "displays";
+		if (id !== wanted) anchor = "";
 		NiriSettings.anchor = "";
 		const visited = Object.assign({}, root.visited);
 		visited[id] = true;
 		root.visited = visited;
 		root.current = id;
 		NiriSettings.page = id;
+		const group = root.groupOf(id);
+		if (group !== "" && !root.openGroups[group]) {
+			const open = Object.assign({}, root.openGroups);
+			open[group] = true;
+			root.openGroups = open;
+		}
 		if (anchor) Qt.callLater(() => {
 			const item = pageRepeater.itemAt(root.pages.findIndex(page => page.id === id))?.item;
 			if (item && item.reveal) item.reveal(anchor);
 		});
 	}
 
+	// along the sidebar's entries
 	function step(delta) {
-		const at = root.pages.findIndex(page => page.id === root.current);
-		root.go(root.pages[(at + delta + root.pages.length) % root.pages.length].id, "");
+		const order = root.groups.reduce((all, group) => all.concat(group.members), []);
+		const at = Math.max(0, order.indexOf(root.navId(root.current)));
+		root.go(order[(at + delta + order.length) % order.length], "");
 	}
 
 	function openResult(entry) {
@@ -495,7 +594,8 @@ FloatingWindow {
 
 							StyledText {
 								Layout.fillWidth: true
-								text: !NiriSettings.loaded ? "Reading the config…" : (NiriSettings.saving ? "Saving…" : (NiriSettings.adopted ? "Live – changes apply at once" : "Taking over your settings…"))
+								text: !NiriSettings.loaded ? "Reading the config…" : (NiriSettings.saving ? "Saving…" : (NiriSettings.adopted ? "" : "Taking over your settings…"))
+								visible: text !== ""
 								tone: Theme.textSubtle
 								font.pixelSize: Theme.size.small
 							}
@@ -518,12 +618,9 @@ FloatingWindow {
 						Layout.fillWidth: true
 						Layout.fillHeight: true
 
-						// the pages: closer together when the window is short, and
-						// scrolled when even that is not enough – never under the box below
+						// the groups, each with its pages; scrolled when the window is short
 						Flickable {
 							id: navFlick
-
-							readonly property real tabHeight: Math.max(34, Math.min(44, (navFlick.height - (root.pages.length - 1) * 2) / Math.max(1, root.pages.length)))
 
 							anchors.fill: parent
 							contentHeight: nav.height
@@ -546,41 +643,6 @@ FloatingWindow {
 								}
 							}
 
-							Rectangle {
-								id: marker
-
-								// asked again once the tabs are made (opened straight on a page)
-								readonly property Item target: navRepeater.count >= 0 ? navRepeater.itemAt(root.pages.findIndex(page => page.id === root.current)) : null
-
-								width: nav.width
-								height: navFlick.tabHeight
-								y: marker.target ? marker.target.y : 0
-
-								// the picked page stays in sight
-								onYChanged: {
-									if (marker.y < navFlick.contentY) navFlick.contentY = marker.y;
-									else if (marker.y + marker.height > navFlick.contentY + navFlick.height)
-										navFlick.contentY = marker.y + marker.height - navFlick.height;
-								}
-								radius: Theme.radius.large
-								color: Theme.primaryContainer
-
-								Behavior on y {
-									SpatialAnim {
-										duration: Motion.medium
-									}
-								}
-
-								Rectangle {
-									x: 0
-									anchors.verticalCenter: parent.verticalCenter
-									width: 3
-									height: 20
-									radius: 1.5
-									color: Theme.primary
-								}
-							}
-
 							Column {
 								id: nav
 
@@ -588,61 +650,116 @@ FloatingWindow {
 								spacing: 2
 
 								Repeater {
-									id: navRepeater
+									model: root.groups
 
-									model: root.pages
-
-									delegate: Clickable {
-										id: tab
+									delegate: Column {
+										id: group
 
 										required property var modelData
 										required property int index
-										readonly property bool picked: root.current === tab.modelData.id
+										readonly property bool single: group.modelData.members.length === 1
+										readonly property bool here: root.groupOf(root.current) === group.modelData.id
+										readonly property bool expanded: !group.single && !!root.openGroups[group.modelData.id]
 
 										width: nav.width
-										height: navFlick.tabHeight
-										radius: Theme.radius.large
-										pressedScale: 0.97
-										onClicked: root.go(tab.modelData.id, "")
+										spacing: 2
 
-										RowLayout {
-											anchors.fill: parent
-											anchors.leftMargin: 14
-											anchors.rightMargin: 12
-											spacing: 12
+										Clickable {
+											id: head
 
-											Glyph {
-												icon: tab.modelData.icon
-												size: 18
-												color: tab.picked ? Theme.primary : Theme.textMuted
-												scale: tab.picked ? 1.1 : 1
+											width: group.width
+											height: 42
+											radius: Theme.radius.large
+											pressedScale: 0.97
+											onClicked: root.toggleGroup(group.modelData)
+											tip: group.index < 9 ? `Ctrl+${group.index + 1}` : ""
 
-												Behavior on scale {
-													SpatialAnim {
-														duration: Motion.medium
+											RowLayout {
+												anchors.fill: parent
+												anchors.leftMargin: 8
+												anchors.rightMargin: 10
+												spacing: 10
+
+												Rectangle {
+													Layout.preferredWidth: 28
+													Layout.preferredHeight: 28
+													radius: Theme.radius.small
+													color: group.here ? Theme.primaryContainer : Theme.layer2
+
+													Glyph {
+														anchors.centerIn: parent
+														icon: group.modelData.icon
+														size: 16
+														color: group.here ? Theme.primary : Theme.textMuted
+													}
+												}
+
+												StyledText {
+													Layout.fillWidth: true
+													text: group.modelData.label
+													tone: group.here ? Theme.primary : Theme.text
+													font.weight: Font.DemiBold
+													elide: Text.ElideRight
+												}
+
+												Glyph {
+													visible: !group.single
+													icon: "chevron_right"
+													size: 16
+													color: Theme.textFaint
+													rotation: group.expanded ? 90 : 0
+
+													Behavior on rotation {
+														SpatialAnim {
+															duration: Motion.medium
+														}
 													}
 												}
 											}
 
-											StyledText {
-												Layout.fillWidth: true
-												text: tab.modelData.label
-												tone: tab.picked ? Theme.primary : Theme.text
-												font.weight: tab.picked ? Font.DemiBold : Font.Medium
-											}
-
-											StyledText {
-												visible: tab.hovered && !tab.picked && tab.index < 9
-												text: `^${tab.index + 1}`
-												tone: Theme.textFaint
-												font.pixelSize: Theme.size.tiny
+											Shortcut {
+												sequence: `Ctrl+${group.index + 1}`
+												enabled: root.shown && group.index < 9
+												onActivated: root.go(group.modelData.members[0], "")
 											}
 										}
 
-										Shortcut {
-											sequence: `Ctrl+${tab.index + 1}`
-											enabled: root.shown && tab.index < 9
-											onActivated: root.go(tab.modelData.id, "")
+										Column {
+											width: group.width
+											leftPadding: 38
+											bottomPadding: 4
+											spacing: 2
+											visible: group.expanded
+
+											Repeater {
+												model: group.single ? [] : group.modelData.members
+
+												delegate: Clickable {
+													id: tab
+
+													required property string modelData
+													readonly property bool picked: root.navId(root.current) === tab.modelData
+
+													width: group.width - 38
+													height: 34
+													radius: Theme.radius.medium
+													pressedScale: 0.97
+													color: tab.picked ? Theme.layer3 : "transparent"
+													onClicked: root.go(tab.modelData, "")
+
+													StyledText {
+														anchors.left: parent.left
+														anchors.right: parent.right
+														anchors.leftMargin: 12
+														anchors.rightMargin: 8
+														anchors.verticalCenter: parent.verticalCenter
+														text: root.pageOf(tab.modelData).label
+														tone: tab.picked ? Theme.text : Theme.textMuted
+														font.weight: tab.picked ? Font.DemiBold : Font.Normal
+														elide: Text.ElideRight
+													}
+												}
+											}
 										}
 									}
 								}
@@ -761,14 +878,6 @@ FloatingWindow {
 								}
 							}
 
-							StyledText {
-								Layout.fillWidth: true
-								visible: !root.shellPage
-								text: "niri takes every change at once. What it would not accept is never written."
-								tone: Theme.textSubtle
-								font.pixelSize: Theme.size.small
-								wrapMode: Text.WordWrap
-							}
 
 							RowLayout {
 								Layout.topMargin: 2
@@ -789,7 +898,7 @@ FloatingWindow {
 									variant: "ghost"
 									icon: "tray_arrow_down"
 									text: "Export"
-									visible: root.current !== "bar" && root.current !== "tray" && root.current !== "sounds" && root.current !== "lighting" && root.current !== "wled" && root.current !== "colours" && root.current !== "phone" && root.current !== "mouse" && root.current !== "hud" && root.current !== "apps"
+									visible: root.current !== "hub" && root.current !== "bar" && root.current !== "tray" && root.current !== "sounds" && root.current !== "lighting" && root.current !== "wled" && root.current !== "colours" && root.current !== "phone" && root.current !== "mouse" && root.current !== "hud" && root.current !== "apps"
 									enabled: NiriSettings.loaded
 									onActivated: exportSheet.show(root.current)
 								}
@@ -842,6 +951,7 @@ FloatingWindow {
 							case "looks": return looksPage;
 							case "input": return inputPage;
 							case "keys": return keysPage;
+							case "hub": return hubPage;
 							case "devices": return devicesPage;
 							case "mouse": return mousePage;
 							case "hud": return hudPage;
@@ -878,7 +988,25 @@ FloatingWindow {
 							default: return debugPage;
 							}
 						}
-						onLoaded: if (holder.item && "active" in holder.item) holder.item.active = Qt.binding(() => holder.picked && root.shown)
+						onLoaded: {
+							const page = holder.item;
+							const id = holder.modelData.id;
+							if (!page) return;
+							if ("active" in page) page.active = Qt.binding(() => holder.picked && root.shown);
+							// a device page: back to the hub, one line while the device is away
+							if (id !== "hub" && root.deviceIds.includes(id) && "backable" in page) {
+								page.backable = true;
+								page.back.connect(() => root.go("hub", ""));
+								if ("unavailable" in page) page.unavailable = Qt.binding(() => !root.deviceUsable(id));
+							}
+							// NAS and server: one page, a tab each
+							if ((id === "nas" || id === "server") && "pageTabs" in page) {
+								page.title = "NAS & server";
+								page.pageTabs = Qt.binding(() => root.netTabs.length > 1 ? root.netTabs : []);
+								page.pageTab = id;
+								page.tabPicked.connect(tab => root.go(tab, ""));
+							}
+						}
 
 						Behavior on opacity {
 							Anim {
@@ -1111,6 +1239,18 @@ FloatingWindow {
 		id: keysPage
 
 		KeysPage {}
+	}
+
+	Component {
+		id: hubPage
+
+		DeviceHub {
+			sections: root.deviceSections.map(section => ({
+				label: section.label,
+				devices: section.ids.filter(id => root.pages.some(page => page.id === id)).map(id => ({ id: id, label: root.pageOf(id).label, icon: root.pageOf(id).icon, online: root.deviceOnline(id) }))
+			})).filter(section => section.devices.length > 0)
+			onOpen: page => root.go(page, "")
+		}
 	}
 
 	Component {

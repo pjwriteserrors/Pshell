@@ -1,5 +1,6 @@
 package dev.pshell.remote.input
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -60,7 +61,7 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 		val problem = problem(remote.core.delivery(pc), pcName)
 		if (problem == null && remote.core.sendBytes(pc, frame)) {
 			if (error.isNotEmpty() && mode != Mode.Failed) error = ""
-		} else error = problem ?: "netcore is not reachable"
+		} else error = problem ?: tr("netcore is not reachable")
 	}
 
 	/** The PC is not linked (yet): the pad waits and says so. */
@@ -68,7 +69,7 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 		this.pc = pc
 		pcName = name
 		mode = Mode.Waiting
-		error = if (pc.isEmpty()) "" else "$name is not connected"
+		error = if (pc.isEmpty()) "" else tr("%s is not connected", name)
 	}
 
 	suspend fun open(pc: String, name: String) {
@@ -82,7 +83,7 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 			val (next, size) = modeFor(answer)
 			geometry = size
 			mode = next
-			error = if (next == Mode.Failed) "Unexpected answer from the PC" else problem(remote.core.delivery(pc), name).orEmpty()
+			error = if (next == Mode.Failed) tr("Unexpected answer from the PC") else problem(remote.core.delivery(pc), name).orEmpty()
 		} catch (failure: LinkError) {
 			mode = Mode.Failed
 			error = remote.describe(failure)
@@ -207,9 +208,9 @@ class Pad(private val remote: Remote, private val density: Float, private val xd
 		/** what to say when frames cannot reach the PC, null when they can */
 		fun problem(delivery: CoreConnection.Delivery, pc: String): String? = when (delivery) {
 			CoreConnection.Delivery.Ok -> null
-			CoreConnection.Delivery.OldCore -> "Update netcore to use the touchpad"
-			CoreConnection.Delivery.NotLinked -> "${pc.ifEmpty { "The PC" }} is not connected"
-			CoreConnection.Delivery.NoCore -> "netcore is not reachable"
+			CoreConnection.Delivery.OldCore -> tr("Update netcore to use the touchpad")
+			CoreConnection.Delivery.NotLinked -> tr("%s is not connected", pc.ifEmpty { tr("The PC") })
+			CoreConnection.Delivery.NoCore -> tr("netcore is not reachable")
 		}
 
 		/** a finger after this long re-opens the PC's pad ([touched]) */

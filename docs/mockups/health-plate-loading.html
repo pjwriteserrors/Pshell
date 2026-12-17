@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Health · plates each side</title>
+<style>
+:root{--bg:#110E0C;--fg:#F5EDE7;--surface:#1b1714;--surface-2:#241f1b;--surface-3:#2e2823;--muted:#a99f97;--faint:#6f6660;--primary:#FF9971;--on-primary:#1d0f08;--green:#84D487}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0807;color:var(--fg);font:15px system-ui,sans-serif;display:flex;gap:40px;justify-content:center;padding:30px}
+.side{width:300px;color:var(--muted);font-size:13px;line-height:1.5}
+.side h1{color:var(--fg);font-size:18px}
+.side button{display:block;width:100%;text-align:left;margin:6px 0;background:var(--surface-2);color:var(--fg);border:0;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px}
+.side button.on{outline:2px solid var(--primary)}
+.phone{width:380px;height:800px;background:var(--bg);border-radius:44px;border:8px solid #000;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;padding:46px 20px 22px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px}
+.round{width:36px;height:36px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;border:0;color:var(--fg);font-size:18px}
+.bars{display:flex;gap:4px;margin:14px 0 22px}.bars i{flex:1;height:4px;border-radius:2px;background:var(--surface-3)}.bars i.c{background:var(--primary)}
+.kicker{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+.title{font-size:30px;font-weight:750;letter-spacing:-.9px;margin:4px 0 2px}
+.muted{color:var(--muted);font-size:14px}
+.load{display:flex;align-items:center;gap:8px;margin-top:10px;background:var(--surface);border-radius:14px;padding:9px 12px;font-size:13px}
+.load svg{flex:none}
+.ring{width:150px;height:150px;border-radius:50%;border:12px solid var(--surface-3);margin:16px auto;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:42px}
+.sets{background:var(--surface);border-radius:26px;padding:6px;flex:1;overflow:auto}
+.set{display:flex;align-items:center;padding:8px 10px;border-radius:14px;font-size:14px;gap:6px}.set.cur{background:var(--surface-2)}
+.set .n{width:52px;color:var(--muted);font-size:12.5px}
+.set .v{flex:1}.set .u{color:var(--muted);font-size:12px}
+.st{display:flex;align-items:center;gap:4px;flex:1}
+.st button{width:26px;height:26px;border-radius:50%;border:0;background:var(--surface-3);color:var(--fg);cursor:pointer}
+.ok{width:28px;height:28px;border-radius:50%;background:var(--surface-3);display:flex;align-items:center;justify-content:center;color:var(--faint)}
+.btn{border:0;border-radius:999px;height:54px;font:inherit;font-weight:650;flex:1;cursor:pointer}
+.p{background:var(--primary);color:var(--on-primary)}.s{background:var(--surface-2);color:var(--muted)}
+</style></head><body>
+<div class="side">
+<h1>Plates each side</h1>
+<p>Clickable. Your profile: handle 0.5 kg, bar 1.4 kg, 4 × 1 kg, 4 × 1.25 kg, 4 × 2.5 kg. kg −/+ in the set changes the line.</p>
+<div id="pick"></div>
+</div>
+<div class="phone"><div class="screen">
+ <div class="row"><button class="round">✕</button><span class="muted" style="font-size:13px">4:12</span></div>
+ <div class="bars"><i class="c"></i><i></i><i></i><i></i><i></i></div>
+ <div class="kicker" id="kick">Exercise 2 of 5</div>
+ <div class="title" id="name"></div>
+ <div class="muted" id="target"></div>
+ <div class="load" id="load"></div>
+ <div class="ring"><b>1</b><span class="muted" style="font-size:12px" id="of"></span></div>
+ <div class="sets" id="sets"></div>
+ <div class="row" style="margin-top:12px"><button class="btn s">+30 s</button><button class="btn p" style="flex:2">Done · rest</button></div>
+</div></div>
+<script>
+const HANDLE=0.5,BAR=1.4,PLATES={2.5:4,1.25:4,1:4};
+const EX=[
+ {name:'Barbell Shrug',kind:'bar',sets:3,reps:12,kg:3.4},
+ {name:'Dumbbell Shoulder Press',kind:'db',sets:3,reps:10,kg:5},
+ {name:'Dumbbell Bicep Curl',kind:'db',sets:3,reps:12,kg:3},
+ {name:'Barbell Squat',kind:'bar',sets:4,reps:10,kg:15.9},
+];
+let cur=0,kg=EX[0].kg;
+const f=n=>(Math.round(n*100)/100).toString();
+// per side: fewest plates, heaviest first; a pair of dumbbells takes 4 of a size per step, the bar 2
+function combos(kind){
+  const per=kind==='bar'?2:4,base=kind==='bar'?BAR:HANDLE;let list=[{kg:base,side:[]}];
+  for(const [p,c] of Object.entries(PLATES).map(([k,v])=>[+k,v]).sort((a,b)=>b[0]-a[0])){
+    const max=Math.floor(c/per),next=[];
+    for(const x of list)for(let i=0;i<=max;i++)next.push({kg:Math.round((x.kg+2*p*i)*100)/100,side:x.side.concat(Array(i).fill(p))});
+    list=next;
+  }
+  const best={};for(const x of list)if(!best[x.kg]||x.side.length<best[x.kg].side.length)best[x.kg]=x;
+  return Object.values(best).sort((a,b)=>a.kg-b.kg);
+}
+function sideText(side){
+  if(!side.length)return 'no plates';
+  const n={};side.forEach(p=>n[p]=(n[p]||0)+1);
+  return Object.entries(n).sort((a,b)=>b[0]-a[0]).map(([p,c])=>(c>1?c+' × ':'')+f(+p)+' kg').join(' + ');
+}
+function icon(kind){return kind==='bar'
+ ?'<svg width="22" height="16" viewBox="0 0 22 16"><rect x="0" y="7" width="22" height="2" rx="1" fill="#a99f97"/><rect x="4" y="2" width="3" height="12" rx="1" fill="#FF9971"/><rect x="15" y="2" width="3" height="12" rx="1" fill="#FF9971"/></svg>'
+ :'<svg width="22" height="16" viewBox="0 0 22 16"><rect x="5" y="7" width="12" height="2" rx="1" fill="#a99f97"/><rect x="2" y="3" width="3" height="10" rx="1" fill="#FF9971"/><rect x="17" y="3" width="3" height="10" rx="1" fill="#FF9971"/></svg>'}
+function render(){
+  const e=EX[cur],all=combos(e.kind),c=all.find(x=>x.kg===kg)||all[0];
+  document.getElementById('pick').innerHTML=EX.map((x,i)=>`<button class="${i===cur?'on':''}" onclick="go(${i})">${x.name} · ${f(x.kg)} kg</button>`).join('');
+  document.getElementById('name').textContent=e.name;
+  document.getElementById('target').textContent=`${e.sets} × ${e.reps} · ${f(e.kg)} kg`;
+  document.getElementById('of').textContent='Set of '+e.sets;
+  const what=c.side.length?sideText(c.side)+' each side':(e.kind==='bar'?'Bar only':'Handles only');
+  document.getElementById('load').innerHTML=icon(e.kind)+`<span>${what}</span>`;
+  let h='';for(let n=0;n<e.sets;n++){
+    h+=n===0?`<div class="set cur"><span class="n">Set 1</span><div class="st"><button>−</button><b>${e.reps}</b><span class="u">reps</span><button>+</button></div><div class="st"><button onclick="step(-1)">−</button><b>${f(kg)}</b><span class="u">kg</span><button onclick="step(1)">+</button></div><span class="ok">✓</span></div>`
+     :`<div class="set"><span class="n">Set ${n+1}</span><span class="v">${e.reps} <span class="u">reps</span></span><span class="v">${f(e.kg)} <span class="u">kg</span></span><span class="ok">✓</span></div>`}
+  document.getElementById('sets').innerHTML=h;
+}
+function go(i){cur=i;kg=EX[i].kg;render()}
+function step(d){const all=combos(EX[cur].kind).map(x=>x.kg),i=all.indexOf(kg)+d;if(i>=0&&i<all.length)kg=all[i];render()}
+render();
+</script>
+</body></html>

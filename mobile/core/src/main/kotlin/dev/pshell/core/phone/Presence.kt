@@ -9,6 +9,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.JsonElement
+import dev.pshell.lib.core.get
+import dev.pshell.lib.core.parseJson
+import dev.pshell.lib.core.str
 import okhttp3.CookieJar
 import okhttp3.Request
 import okhttp3.Response
@@ -20,9 +25,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * One quiet events socket to core with the device token, open while the
  * link service runs: core counts the phone online while it is open. Nothing
- * comes over it (`quiet=1`) but the pong to the ping every 50 s; a pong that
- * does not come drops it, and it comes back with a backoff and at once when
- * a network comes back ([kick]).
+ * comes over it (`quiet=1`) but the pong to the ping every 50 s and core's
+ * word where the user is (`kinds=presence`, [where]; null while the socket
+ * is down) and that an idea's mockup is ready (`idea`, netcore's Ideas); a pong that does not come drops it, and it comes back with a
+ * backoff and at once when a network comes back ([kick]).
  */
 class Presence(private val app: App, private val scope: CoroutineScope) {
 	private val client = app.core.http.newBuilder()
@@ -31,6 +37,12 @@ class Presence(private val app: App, private val scope: CoroutineScope) {
 		.readTimeout(0, TimeUnit.SECONDS)
 		.build()
 	private val kicks = Channel<Unit>(Channel.CONFLATED)
+
+	/** core's last `presence` event ({atPc, atPhone, watch, quiet, where}), null while not linked */
+	val where = MutableStateFlow<JsonElement?>(null)
+
+	/** the socket is open (a word to core now reaches it, and its answer comes back here) */
+	val open = MutableStateFlow(false)
 	private var job: Job? = null
 
 	fun start() {
@@ -76,15 +88,19 @@ class Presence(private val app: App, private val scope: CoroutineScope) {
 		val pongs = Channel<Unit>(Channel.CONFLATED)
 		val opened = AtomicBoolean(false)
 		val refused = AtomicBoolean(false)
-		val request = Request.Builder().url(app.core.websocketUrl(address) + "?quiet=1")
+		val request = Request.Builder().url(app.core.websocketUrl(address) + "?quiet=1&kinds=presence,idea")
 			.header("Authorization", "Bearer $token").build()
 		val socket = client.newWebSocket(request, object : WebSocketListener() {
 			override fun onOpen(webSocket: WebSocket, response: Response) {
 				opened.set(true)
+				open.value = true
 			}
 
 			override fun onMessage(webSocket: WebSocket, text: String) {
 				if (text.contains("\"pong\"")) pongs.trySend(Unit)
+				else if (text.contains("\"presence\"")) runCatching { parseJson(text) }.getOrNull()?.takeIf { it["type"].str == "presence" }?.let { where.value = it }
+				// a mockup of an idea is ready (netcore's Ideas)
+				else if (text.contains("\"idea\"")) runCatching { parseJson(text) }.getOrNull()?.takeIf { it["type"].str == "idea" }?.let { app.ideas.onEvent(it) }
 			}
 
 			override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -116,6 +132,8 @@ class Presence(private val app: App, private val scope: CoroutineScope) {
 			}
 		} finally {
 			socket.cancel()
+			open.value = false
+			where.value = null
 		}
 		return Result(opened.get(), refused.get())
 	}

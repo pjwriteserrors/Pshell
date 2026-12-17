@@ -1,5 +1,7 @@
 package dev.pshell.system.widget
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -145,7 +147,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 	val size = WSize.current
 	val hot = (snap?.temp ?: 0.0) >= 85
 	val ring = if (hot) colors.amber else colors.accent
-	val name = state?.name ?: snap?.name ?: "PC"
+	val name = state?.name ?: snap?.name ?: tr("PC")
 	val icon = if ((state?.kind ?: snap?.kind) == "laptop") "laptop" else "monitor"
 	val cpu = snap?.let { (it.cpu * 100).roundToInt() }
 	val mem = snap?.let { Format.kib(it.memUsed) } ?: "–"
@@ -169,7 +171,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 	}
 	if (snap == null) {
 		if (size == WSize.S11 || size == WSize.S12) Single(colors.palette.surface, WShape.Round, go) { WGlyph("chart_line", 24.dp, colors.muted) }
-		else Line(colors, WLook.Card, go, name, "No numbers yet", lead = { Tile("chart_line", colors.faint) })
+		else Line(colors, WLook.Card, go, name, tr("No numbers yet"), lead = { Tile("chart_line", colors.faint) })
 		return
 	}
 	when (size) {
@@ -194,7 +196,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 				HGap(14.dp)
 				Value("$cpu%", "CPU", colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 				Value(mem.substringBefore(' '), "RAM ${mem.substringAfter(' ', "")}".trim(), colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
-				Value(temp, "Temp", tempColor, colors.muted, modifier = GlanceModifier.defaultWeight())
+				Value(temp, tr("Temp"), tempColor, colors.muted, modifier = GlanceModifier.defaultWeight())
 				Value(gpu, "GPU", colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 			}
 		}
@@ -214,7 +216,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 				Fill()
 				Row(GlanceModifier.fillMaxWidth()) {
 					Value(mem.substringBefore(' '), if (wide) "RAM ${mem.substringAfter(' ', "")}".trim() else mem.substringAfter(' ', "GB"), colors.fg, colors.muted, 15f, GlanceModifier.defaultWeight())
-					Value(temp, "Temp", tempColor, colors.muted, 15f, GlanceModifier.defaultWeight())
+					Value(temp, tr("Temp"), tempColor, colors.muted, 15f, GlanceModifier.defaultWeight())
 					if (wide) Value(gpu, "GPU", colors.fg, colors.muted, 15f, GlanceModifier.defaultWeight())
 				}
 			}
@@ -223,7 +225,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 			Box(GlanceModifier.clickable(next)) {
 				Head(icon, name, colors.muted) {
 					val stale = System.currentTimeMillis() - snap.at > 20 * 60_000
-					if (hot) WText("Hot", colors.amber, 12f, bold = true) else if (stale) WText(Format.ago(snap.at / 1000), colors.muted, 11f)
+					if (hot) WText(tr("Hot"), colors.amber, 12f, bold = true) else if (stale) WText(Format.ago(snap.at / 1000), colors.muted, 11f)
 				}
 			}
 			Fill()
@@ -237,7 +239,7 @@ private fun PcContent(colors: WColors, snap: Snap?, state: PcState?, history: Li
 			Fill()
 			Row(GlanceModifier.fillMaxWidth()) {
 				Value(mem, "RAM", colors.fg, colors.muted, 15f, GlanceModifier.defaultWeight())
-				Value(temp, "Temp", tempColor, colors.muted, 15f, GlanceModifier.defaultWeight())
+				Value(temp, tr("Temp"), tempColor, colors.muted, 15f, GlanceModifier.defaultWeight())
 				Value(gpu, "GPU", colors.fg, colors.muted, 15f, GlanceModifier.defaultWeight())
 			}
 		}
@@ -264,8 +266,8 @@ private fun UpdatesContent(colors: WColors, waiting: List<Waiting>, open: Intent
 	val total = waiting.sumOf { it.count }
 	val news = waiting.any { it.news }
 	val go = actionStartActivity(open)
-	val per = waiting.filter { it.count > 0 }.joinToString(" · ") { "${it.name} ${it.count}" }.ifEmpty { "All up to date" }
-	val title = if (total == 0) "Up to date" else if (total == 1) "1 update" else "$total updates"
+	val per = waiting.filter { it.count > 0 }.joinToString(" · ") { "${it.name} ${it.count}" }.ifEmpty { tr("All up to date") }
+	val title = if (total == 0) tr("Up to date") else trn(total, "%d update", "%d updates")
 	val icon = if (total > 0) "update" else "check_circle_outline"
 	@Composable
 	fun Split(width: Dp) {
@@ -285,23 +287,23 @@ private fun UpdatesContent(colors: WColors, waiting: List<Waiting>, open: Intent
 			if (total > 0) WNumber("$total", 18f, colors.onAccent) else WGlyph("check", 24.dp, colors.green)
 		}
 		WSize.S21 -> WSurface(colors, WLook.Card, WShape.Rounded, null, go, 12.dp) {
-			Head(icon, "Updates", colors.muted)
+			Head(icon, tr("Updates"), colors.muted)
 			Fill()
 			Hero("$total", 26f, if (total > 0) colors.fg else colors.green, 12.dp)
 		}
 		WSize.S31 -> Line(colors, WLook.Card, go, title, per, lead = { Tile(icon, if (total > 0) colors.accent else colors.green) })
 		WSize.S41 -> Line(colors, WLook.Card, go, title, per, lead = { Tile(icon, if (total > 0) colors.accent else colors.green) },
-			end = { if (news) WText("Arch news", colors.amber, 12f, bold = true) })
+			end = { if (news) WText(tr("Arch news"), colors.amber, 12f, bold = true) })
 		WSize.S22, WSize.S32 -> {
 			val look = if (total > 0) WLook.Ink else WLook.Card
 			// by the real width: a "2×2" on a wide grid has the room of a 3×2 elsewhere
 			val wide = androidx.glance.LocalSize.current.width >= 175.dp
 			WSurface(colors, look, WShape.Rounded, null, go, 14.dp) {
-				Head("update", "Updates", colors.secondary(look))
+				Head("update", tr("Updates"), colors.secondary(look))
 				Fill()
 				Hero("$total", 44f, if (total > 0) colors.content(look) else colors.green)
 				// Arch news under the count, never beside the label where it collides
-				if (news && wide) WText("Arch news", colors.amber, 12f, bold = true)
+				if (news && wide) WText(tr("Arch news"), colors.amber, 12f, bold = true)
 				Fill()
 				if (wide) {
 					Split(150.dp)
@@ -313,10 +315,10 @@ private fun UpdatesContent(colors: WColors, waiting: List<Waiting>, open: Intent
 		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, go, 14.dp) {
 			Row(GlanceModifier.fillMaxSize()) {
 				Column(GlanceModifier.width(110.dp).fillMaxHeight()) {
-					Head("update", "Updates", colors.muted)
+					Head("update", tr("Updates"), colors.muted)
 					Fill()
 					Hero("$total", 44f, if (total > 0) colors.fg else colors.green, share = 0.35f)
-					if (news) WText("Arch news", colors.amber, 12f, bold = true)
+					if (news) WText(tr("Arch news"), colors.amber, 12f, bold = true)
 				}
 				HGap(14.dp)
 				Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
@@ -324,7 +326,7 @@ private fun UpdatesContent(colors: WColors, waiting: List<Waiting>, open: Intent
 						WText(one.name, colors.fg, 14f, modifier = GlanceModifier.defaultWeight())
 						WText("${one.count}", if (one.count > 0) colors.accent else colors.muted, 14f, bold = true)
 					}
-					if (waiting.isEmpty()) WText("All up to date", colors.muted, 12.5f)
+					if (waiting.isEmpty()) WText(tr("All up to date"), colors.muted, 12.5f)
 				}
 			}
 		}

@@ -22,7 +22,7 @@ Clickable {
 	radius: Theme.radius.large
 	pressedScale: 0.96
 	color: root.selected ? Theme.primaryContainer : (root.hovered ? Theme.layer3 : Theme.layer2)
-	border.width: root.selected ? 1.5 : 0
+	border.width: root.selected ? 2 : 0
 	border.color: Theme.primary
 
 	Item {
@@ -62,5 +62,15 @@ Clickable {
 			horizontalAlignment: Text.AlignHCenter
 			wrapMode: Text.WordWrap
 		}
+	}
+
+	Glyph {
+		anchors.top: parent.top
+		anchors.right: parent.right
+		anchors.margins: 8
+		visible: root.selected
+		icon: "check_circle"
+		size: 16
+		color: Theme.primary
 	}
 }

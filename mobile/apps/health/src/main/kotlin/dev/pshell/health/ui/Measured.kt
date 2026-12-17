@@ -1,5 +1,7 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,7 @@ fun SleepScreen(app: App, nav: Nav) {
 		WatchHead(nav)
 		val night = nights.lastOrNull()
 		if (night == null) {
-			Empty("sleep", "No night from the watch yet")
+			Empty("sleep", tr("No night from the watch yet"))
 			return@Screen
 		}
 		Panel {
@@ -56,13 +58,13 @@ fun SleepScreen(app: App, nav: Nav) {
 				if (night.score > 0) Text("${night.score}", color = Theme.colors.fg, style = Theme.text(34f, 700, (-1).sp))
 				Text(
 					"${Format.hm(night.total)} · ${Format.clock(night.bed)} – ${Format.clock(night.wake)}" +
-						(if (night.date != repo.today()) " · ${Format.weekday(night.date)}" else "") + (if (night.estimated) " · estimated" else ""),
+						(if (night.date != repo.today()) " · ${Format.weekday(night.date)}" else "") + (if (night.estimated) " · " + tr("estimated") else ""),
 					Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f),
 				)
 			}
 			Hypnogram(night)
 			Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				for ((kind, name, minutes) in listOf(Triple("deep", "Deep", night.deep), Triple("light", "Light", night.light), Triple("rem", "REM", night.rem), Triple("wake", "Awake", night.awake))) {
+				for ((kind, name, minutes) in listOf(Triple("deep", tr("Deep"), night.deep), Triple("light", tr("Light"), night.light), Triple("rem", "REM", night.rem), Triple("wake", tr("Awake"), night.awake))) {
 					Column(Modifier.weight(1f)) {
 						Row(verticalAlignment = Alignment.CenterVertically) {
 							Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(stageColor(kind)))
@@ -77,19 +79,19 @@ fun SleepScreen(app: App, nav: Nav) {
 		val byDate = nights.associateBy { it.date }
 		val shown = dates.mapNotNull { byDate[it] }
 		Panel {
-			CardTop(if (shown.isEmpty()) "–" else Format.hm(shown.map { it.total }.average().toInt()), "average · ${shown.size} nights") {
+			CardTop(if (shown.isEmpty()) "–" else Format.hm(shown.map { it.total }.average().toInt()), trn(shown.size, "average · %d night", "average · %d nights")) {
 				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 					Glyph("head_flash_outline", 14f, Theme.colors.pink)
-					Text("Headache", color = Theme.colors.muted, style = Theme.text(11f))
+					Text(tr("Headache"), color = Theme.colors.muted, style = Theme.text(11f))
 				}
 			}
 			val most = maxOf(540, shown.maxOfOrNull { it.total } ?: 0).toFloat()
 			Bars(dates.map { d -> BarValue((byDate[d]?.total ?: 0) / most, mark = d in hurt) }, dates.map(Format::letter), color = sleepRing)
 		}
 		Facts(
-			(night.avgHr.takeIf { it > 0 }?.toString() ?: "–") to "Heart avg",
-			(if (night.breathing > 0) Math.round(night.breathing).toString() else "–") to "Breaths/min",
-			"${night.naps.size}" to (if (night.naps.isEmpty()) "Naps" else "Nap${if (night.naps.size > 1) "s" else ""} · ${Format.hm(night.napMinutes)}"),
+			(night.avgHr.takeIf { it > 0 }?.toString() ?: "–") to tr("Heart avg"),
+			(if (night.breathing > 0) Math.round(night.breathing).toString() else "–") to tr("Breaths/min"),
+			"${night.naps.size}" to (if (night.naps.isEmpty()) tr("Naps") else tr(if (night.naps.size > 1) "Naps · %s" else "Nap · %s", Format.hm(night.napMinutes))),
 		)
 	}
 }
@@ -138,29 +140,29 @@ fun BodyScreen(app: App, nav: Nav) {
 	Screen {
 		WatchHead(nav)
 		ChipRow {
-			Pill("Day", on = span == 1) { span = 1 }
-			Pill("Week", on = span == 7) { span = 7 }
-			Pill("Month", on = span == 30) { span = 30 }
+			Pill(tr("Day"), on = span == 1) { span = 1 }
+			Pill(tr("Week"), on = span == 7) { span = 7 }
+			Pill(tr("Month"), on = span == 30) { span = 30 }
 		}
 		val dates = Format.lastDays(repo.today(), span)
 		val list = dates.mapNotNull { days[it] }
 		val today = days[repo.today()] ?: days.values.maxByOrNull { it.date }
 		if (today == null) {
-			Empty("heart_pulse", "Nothing from the watch yet")
+			Empty("heart_pulse", tr("Nothing from the watch yet"))
 			return@Screen
 		}
 		if (span == 1) DayBody(today) else SpanBody(list, dates)
 		val stepDates = Format.lastDays(repo.today(), if (span == 30) 30 else 7)
 		Panel {
-			CardTop(Format.count(if (span == 1) today.steps else list.map { it.steps }.average().toInt()), (if (span == 1) "steps" else "steps a day") + (if (today.pai > 0) " · PAI ${today.pai}" else ""))
+			CardTop(Format.count(if (span == 1) today.steps else list.map { it.steps }.average().toInt()), (if (span == 1) tr("steps") else tr("steps a day")) + (if (today.pai > 0) " · PAI ${today.pai}" else ""))
 			val values = stepDates.map { days[it]?.steps ?: 0 }
 			val most = maxOf(STEPS_GOAL, values.maxOrNull() ?: 0).toFloat()
 			Bars(values.map { BarValue(it / most, low = it < STEPS_GOAL / 3) }, if (span == 30) stepDates.map { "" } else stepDates.map(Format::letter), height = 54)
 		}
 		val extra = listOfNotNull(
-			today.calories.takeIf { it > 0 }?.let { "$it kcal" to "Calories" },
-			today.distance.takeIf { it > 0 }?.let { "%.1f km".format(java.util.Locale.ROOT, it / 1000.0) to "Distance" },
-			today.paiToday.takeIf { it > 0 }?.let { "$it" to "PAI today" },
+			today.calories.takeIf { it > 0 }?.let { "$it kcal" to tr("Calories") },
+			today.distance.takeIf { it > 0 }?.let { "%.1f km".format(java.util.Locale.ROOT, it / 1000.0) to tr("Distance") },
+			today.paiToday.takeIf { it > 0 }?.let { "$it" to tr("PAI today") },
 		)
 		if (extra.isNotEmpty()) Facts(*extra.toTypedArray())
 	}
@@ -172,19 +174,19 @@ private fun DayBody(d: WatchDay) {
 		val now = if (d.last > 0) d.last else d.heartMean
 		CardTop(if (now > 0) "$now" else "–", listOfNotNull(
 			"bpm",
-			d.resting.takeIf { it > 0 }?.let { "resting $it" },
-			d.max.takeIf { it > 0 }?.let { "max $it" + if (d.maxAt > 0) " at ${Format.clock(d.maxAt)}" else "" },
+			d.resting.takeIf { it > 0 }?.let { tr("resting %d", it) },
+			d.max.takeIf { it > 0 }?.let { if (d.maxAt > 0) tr("max %1\$d at %2\$s", it, Format.clock(d.maxAt)) else tr("max %d", it) },
 		).joinToString(" · "))
 		Chart(d.heart, Metric.heart)
 	}
 	if (d.stress.any { it > 0 }) Panel {
-		CardTop(if (d.stressNow > 0) "${d.stressNow}" else "–", "stress · day ${d.stressDay}")
+		CardTop(if (d.stressNow > 0) "${d.stressNow}" else "–", tr("stress · day %d", d.stressDay))
 		Chart(d.stress, Metric.stress, low = 0.0)
 	}
 	Facts(
 		(if (d.oxygenNow > 0) "${d.oxygenNow} %" else "–") to "SpO₂",
 		(if (d.hrv > 0) "${d.hrv} ms" else "–") to "HRV",
-		(if (d.temperatureDay > 0) "%.1f°".format(java.util.Locale.ROOT, d.temperatureDay) else "–") to "Skin",
+		(if (d.temperatureDay > 0) "%.1f°".format(java.util.Locale.ROOT, d.temperatureDay) else "–") to tr("Skin"),
 	)
 }
 
@@ -194,12 +196,12 @@ private fun SpanBody(list: List<WatchDay>, dates: List<String>) {
 	fun series(value: (WatchDay) -> Number) = dates.map { d -> byDate[d]?.let { value(it).toDouble() } ?: 0.0 }
 	Panel {
 		val resting = list.mapNotNull { it.resting.takeIf { r -> r > 0 } }
-		CardTop(if (resting.isEmpty()) "–" else "${resting.average().toInt()}", "bpm resting · max ${list.maxOfOrNull { it.max } ?: 0}")
+		CardTop(if (resting.isEmpty()) "–" else "${resting.average().toInt()}", tr("bpm resting · max %d", list.maxOfOrNull { it.max } ?: 0))
 		Chart(series { it.resting }, Metric.heart)
 	}
 	val stress = list.mapNotNull { it.stressDay.takeIf { s -> s > 0 } }
 	if (stress.isNotEmpty()) Panel {
-		CardTop("${stress.average().toInt()}", "stress a day")
+		CardTop("${stress.average().toInt()}", tr("stress a day"))
 		Chart(series { it.stressDay }, Metric.stress, low = 0.0)
 	}
 	fun avg(values: List<Double>) = values.filter { it > 0 }.let { if (it.isEmpty()) 0.0 else it.average() }
@@ -209,7 +211,7 @@ private fun SpanBody(list: List<WatchDay>, dates: List<String>) {
 	Facts(
 		(if (oxygen > 0) "${oxygen.toInt()} %" else "–") to "SpO₂",
 		(if (hrv > 0) "${hrv.toInt()} ms" else "–") to "HRV",
-		(if (skin > 0) "%.1f°".format(java.util.Locale.ROOT, skin) else "–") to "Skin",
+		(if (skin > 0) "%.1f°".format(java.util.Locale.ROOT, skin) else "–") to tr("Skin"),
 	)
 }
 
@@ -219,16 +221,16 @@ fun InsightsScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val version by repo.version.collectAsState()
 	var period by remember { mutableStateOf(90) }
-	val result = remember(version, period) { Insights.compute(repo.facts(), repo.today(), period) }
+	val result = remember(version, period, dev.pshell.lib.ui.Lang.code) { Insights.compute(repo.facts(), repo.today(), period) }
 	Screen {
-		WatchHead(nav) { dev.pshell.lib.ui.IconBtn("head_flash_outline") { nav.push(Page.Headaches) } }
+		WatchHead(nav)
 		ChipRow {
-			Pill("30 days", on = period == 30) { period = 30 }
-			Pill("90 days", on = period == 90) { period = 90 }
-			Pill("Year", on = period == 365) { period = 365 }
+			Pill(tr("30 days"), on = period == 30) { period = 30 }
+			Pill(tr("90 days"), on = period == 90) { period = 90 }
+			Pill(tr("Year"), on = period == 365) { period = 365 }
 		}
 		if (result.headaches == 0) {
-			Empty("head_flash_outline", "No headache in this time")
+			Empty("head_flash_outline", tr("No headache in this time"))
 			return@Screen
 		}
 		for (f in result.findings) Row(
@@ -237,27 +239,27 @@ fun InsightsScreen(app: App, nav: Nav) {
 		) {
 			Glyph(f.icon, 22f, Theme.colors.primary, Modifier.padding(top = 2.dp))
 			Column(Modifier.weight(1f)) {
-				Text(f.title, Modifier.padding(bottom = 3.dp), color = Theme.colors.fg, style = Theme.text(14.5f, 700))
+				Text(tr(f.title), Modifier.padding(bottom = 3.dp), color = Theme.colors.fg, style = Theme.text(14.5f, 700))
 				Text(f.text, color = Theme.colors.muted, style = Theme.text(13f))
-				val share = Regex("^(\\d+) of (\\d+)").find(f.text)?.groupValues?.let { it[1].toFloat() / it[2].toFloat() }
+				val share = Regex("^(\\d+) (?:of|von) (\\d+)").find(f.text)?.groupValues?.let { it[1].toFloat() / it[2].toFloat() }
 				if (share != null) Meter(share, Theme.colors.pink)
 			}
 		}
 		Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 18.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-			Text("Headache", Modifier.width(64.dp), color = Theme.colors.pink, style = Theme.text(11f), textAlign = TextAlign.End)
-			Text("Other", Modifier.width(64.dp), color = Theme.colors.muted, style = Theme.text(11f), textAlign = TextAlign.End)
+			Text(tr("Headache"), Modifier.width(64.dp), color = Theme.colors.pink, style = Theme.text(11f), textAlign = TextAlign.End)
+			Text(tr("Other"), Modifier.width(64.dp), color = Theme.colors.muted, style = Theme.text(11f), textAlign = TextAlign.End)
 		}
 		Panel(tight = true) {
 			for (row in result.rows) {
 				if (row.headache == null && row.other == null) continue
 				Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-					Text(row.label, Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
+					Text(tr(row.label), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
 					Text(show(row.key, row.headache), Modifier.width(64.dp), color = Theme.colors.pink, style = Theme.text(13f, 700), textAlign = TextAlign.End)
 					Text(show(row.key, row.other), Modifier.width(64.dp), color = Theme.colors.fg, style = Theme.text(13f), textAlign = TextAlign.End)
 				}
 			}
 		}
-		Muted("${result.headaches} headache days of ${result.days}", Modifier.padding(start = 6.dp))
+		Muted(tr("%1\$d headache days of %2\$d", result.headaches, result.days), Modifier.padding(start = 6.dp))
 	}
 }
 

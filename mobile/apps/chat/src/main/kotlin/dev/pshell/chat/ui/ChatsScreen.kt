@@ -1,5 +1,6 @@
 package dev.pshell.chat.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +35,12 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.chat.App
 import dev.pshell.chat.data.Chat
 import dev.pshell.chat.data.Names
-import dev.pshell.lib.ui.Ask
-import dev.pshell.lib.ui.DockSpace
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.PageHeader
 import dev.pshell.lib.ui.Fab
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.Section
 import dev.pshell.lib.ui.Theme
 import dev.pshell.lib.ui.accentSoft
@@ -50,6 +52,7 @@ fun ChatsScreen(app: App, nav: Nav) {
 	val chats by repo.chats.collectAsState()
 	val pcs by repo.pcs.collectAsState()
 	val setting by repo.setting.collectAsState()
+	var searching by remember { mutableStateOf(false) }
 	var query by remember { mutableStateOf("") }
 	var question by remember { mutableStateOf("") }
 	var deleting by remember { mutableStateOf<Chat?>(null) }
@@ -71,14 +74,17 @@ fun ChatsScreen(app: App, nav: Nav) {
 	}
 
 	Box(Modifier.fillMaxSize()) {
-		Body(bottom = DockSpace + 70.dp) {
-			LargeTitle("Chats")
+		Body(bottom = 120.dp) {
+			PageHeader(tr("Assistant"), actions = listOf(
+				HeaderAction("magnify") { searching = !searching; if (!searching) query = "" },
+				HeaderAction("cog_outline", warn = setting.default == null) { nav.push(Page.Settings) },
+			))
 			// `.ask`: a question starts a chat at once
 			Column(
 				Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(14.dp),
 			) {
 				Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.TopStart) {
-					if (question.isEmpty()) Text("Ask anything", color = Theme.colors.faint, style = Theme.text(16f))
+					if (question.isEmpty()) Text(tr("Ask anything"), color = Theme.colors.faint, style = Theme.text(16f))
 					BasicTextField(
 						question, { question = it }, Modifier.fillMaxWidth(), maxLines = 5,
 						textStyle = Theme.text(16f).copy(color = Theme.colors.fg), cursorBrush = SolidColor(Theme.colors.primary),
@@ -87,13 +93,13 @@ fun ChatsScreen(app: App, nav: Nav) {
 				}
 				Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					Row(
-						Modifier.weight(1f, fill = false).clip(CircleShape).background(Theme.colors.surface2).clickable { nav.push(Page.Picker(PickFor.Default)) }
+						Modifier.weight(1f, fill = false).clip(CircleShape).background(Theme.colors.surface2).clickable { nav.picking = Picking(PickFor.Default) }
 							.padding(horizontal = 12.dp, vertical = 7.dp),
 						verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 					) {
 						Box(Modifier.size(7.dp).clip(CircleShape).background(if (use != null && !use.wake) Theme.colors.green else Theme.colors.faint))
 						Text(
-							use?.let { listOf(Names.model(it.ref, tools), it.ref.pc).filter { s -> s.isNotEmpty() }.joinToString(" · ") } ?: "Choose a model",
+							use?.let { listOf(Names.model(it.ref, tools), it.ref.pc).filter { s -> s.isNotEmpty() }.joinToString(" · ") } ?: tr("Choose a model"),
 							color = Theme.colors.fg, style = Theme.text(12.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis,
 						)
 					}
@@ -104,19 +110,20 @@ fun ChatsScreen(app: App, nav: Nav) {
 					) { Glyph("arrow_up", 21f, if (question.isBlank()) Theme.colors.primary else Theme.colors.onPrimary) }
 				}
 			}
-			Section("Recent")
-			SearchField(query, { query = it }, "Search chats")
-			if (shown.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
+			Section(tr("Recent"))
+			if (searching) SearchField(query, { query = it }, tr("Search chats"))
+			if (shown.isEmpty()) EmptyState("chat_outline", if (q.isEmpty()) tr("No chats yet") else tr("Nothing found"))
+			else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 				for (chat in shown) ChatRow(
-					chat.icon, chat.title.ifEmpty { "Chat" }, listOf(Names.model(chat.ref, tools), chat.pc).filter { it.isNotEmpty() }.joinToString(" · "),
+					chat.icon, chat.title.ifEmpty { tr("Chat") }, listOf(Names.model(chat.ref, tools), chat.pc).filter { it.isNotEmpty() }.joinToString(" · "),
 					Names.ago(chat.updated, now), onClick = { nav.open(chat.id) }, onLongClick = { deleting = chat },
 				)
 			}
 		}
-		Fab("plus", "Chat", { nav.open(repo.newChat(), focus = true) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = DockSpace - 4.dp))
+		Fab("plus", tr("Chat"), { nav.open(repo.newChat(), focus = true) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
 	}
 	deleting?.let { chat ->
-		Ask("Delete “${chat.title}”?", "Delete", onConfirm = {
+		ConfirmSheet(tr("Delete “%s”?", chat.title), tr("Delete"), onConfirm = {
 			repo.delete(chat)
 			deleting = null
 		}, onDismiss = { deleting = null })

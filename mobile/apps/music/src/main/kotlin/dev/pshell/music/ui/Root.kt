@@ -1,5 +1,6 @@
 package dev.pshell.music.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -47,7 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.Btn
+import dev.pshell.lib.ui.KitSheet
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.AppAccent
@@ -74,11 +76,9 @@ interface Shell {
 enum class Tab(val label: String, val icon: String) {
 	Listen("Listen", "home_variant"),
 	Library("Library", "bookshelf"),
-	Recognize("Recognize", "ear_hearing"),
-	Offline("Offline", "download_circle_outline"),
 }
 
-enum class Chip(val label: String, val icon: String? = null) { Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Songs("Songs"), Own("Own", "feather") }
+enum class Chip(val label: String, val icon: String? = null) { Albums("Albums"), Artists("Artists"), Playlists("Playlists"), Songs("Songs"), Own("Own", "feather"), OnPhone("On phone", "download_circle_outline") }
 
 /** A screen over the tabs. */
 sealed interface Page {
@@ -86,6 +86,8 @@ sealed interface Page {
 	data class Artist(val name: String) : Page
 	data class Playlist(val id: String) : Page
 	data object Search : Page
+	data object Recognize : Page
+	data object Settings : Page
 	data object Now : Page
 	data object Lyrics : Page
 	data object Queue : Page
@@ -154,15 +156,15 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 						is Page.Artist -> ArtistScreen(app, nav, page.name)
 						is Page.Playlist -> PlaylistScreen(app, nav, page.id)
 						Page.Search -> SearchScreen(app, nav)
+						Page.Recognize -> RecognizeScreen(app, shell, nav)
+						Page.Settings -> SettingsScreen(app, nav)
 						Page.Now -> NowScreen(app, nav)
 						Page.Lyrics -> LyricsScreen(app, nav)
 						Page.Queue -> QueueScreen(app, nav)
 						is Page.FoundWords -> FoundWordsScreen(app, nav, page.found)
 						null -> when (nav.tab) {
-							Tab.Listen -> ListenScreen(app, nav)
-							Tab.Library -> LibraryScreen(app, nav)
-							Tab.Recognize -> RecognizeScreen(app, shell, nav)
-							Tab.Offline -> OfflineScreen(app, nav)
+							Tab.Listen -> ListenScreen(app, shell, nav)
+							Tab.Library -> LibraryScreen(app, shell, nav)
 						}
 					}
 				}
@@ -170,7 +172,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (full) 24.dp else 170.dp)) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
-				if (page == null) Dock(Tab.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+				Dock(Tab.entries.map { DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 			}
 		}
 		Sheets(app, nav)
@@ -202,7 +204,7 @@ private fun MiniPlayer(app: App, nav: Nav, modifier: Modifier) {
 	val (title, sub, fraction) = when (val s = shown) {
 		is Shown.Phone -> Triple(s.now.title.ifEmpty { song?.title.orEmpty() }, s.now.artist.ifEmpty { song?.artist.orEmpty() },
 			if (s.now.durationMs > 0) app.player.positionMs().toFloat() / s.now.durationMs else 0f)
-		is Shown.Pc -> Triple(s.play.title, listOf(s.play.artist, "on ${s.play.name}").filter { it.isNotEmpty() }.joinToString(" · "),
+		is Shown.Pc -> Triple(s.play.title, listOf(s.play.artist, tr("on %s", s.play.name)).filter { it.isNotEmpty() }.joinToString(" · "),
 			if (s.play.length > 0) (s.play.positionNow() / s.play.length).toFloat() else 0f)
 		Shown.Nothing -> Triple("", "", 0f)
 	}
@@ -237,41 +239,20 @@ private fun MiniPlayer(app: App, nav: Nav, modifier: Modifier) {
 	}
 }
 
-/** `.sheet2` over a dimmed screen */
-@Composable
-fun SheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
-		Column(
-			Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Theme.colors.surface)
-				.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp),
-		) {
-			Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-			content()
-		}
-	}
-}
-
 @Composable
 private fun Sheets(app: App, nav: Nav) {
 	val sheet = nav.sheet
-	AnimatedVisibility(sheet != null && sheet !is Sheet.NewPlaylist && sheet !is Sheet.Rename, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
-		val shown = remember { mutableStateOf(sheet) }
-		if (sheet != null) shown.value = sheet
-		when (val current = shown.value) {
-			Sheet.PlayOn -> PlayOnSheet(app, nav)
-			is Sheet.Song -> SongSheet(app, nav, current)
-			is Sheet.AddTo -> AddToSheet(app, nav, current.paths)
-			is Sheet.ListMenu -> ListMenuSheet(app, nav, current.id)
-			else -> {}
-		}
-	}
 	when (sheet) {
-		is Sheet.NewPlaylist -> NameDialog("New playlist", "", { nav.sheet = null }) { name ->
+		Sheet.PlayOn -> PlayOnSheet(app, nav)
+		is Sheet.Song -> SongSheet(app, nav, sheet)
+		is Sheet.AddTo -> AddToSheet(app, nav, sheet.paths)
+		is Sheet.ListMenu -> ListMenuSheet(app, nav, sheet.id)
+		is Sheet.NewPlaylist -> NameDialog(tr("New playlist"), "", { nav.sheet = null }) { name ->
 			val id = app.repo.newPlaylist(name, sheet.paths)
 			nav.sheet = null
 			if (sheet.paths.isEmpty()) nav.push(Page.Playlist(id))
 		}
-		is Sheet.Rename -> NameDialog("Rename", sheet.name, { nav.sheet = null }) { name ->
+		is Sheet.Rename -> NameDialog(tr("Rename"), sheet.name, { nav.sheet = null }) { name ->
 			app.repo.rename(sheet.id, name)
 			nav.sheet = null
 		}
@@ -282,45 +263,45 @@ private fun Sheets(app: App, nav: Nav) {
 @Composable
 private fun NameDialog(title: String, start: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
 	var name by remember { mutableStateOf(start) }
-	Ask(title, "Save", { onDone(name) }, onDismiss, enabled = name.isNotBlank()) {
-		Field(name, { name = it }, "Name", onDone = { if (name.isNotBlank()) onDone(name) })
+	KitSheet(onDismiss, title) {
+		Field(name, { name = it }, tr("Name"), onDone = { if (name.isNotBlank()) onDone(name) })
+		Btn(tr("Save"), { onDone(name) }, Modifier.fillMaxWidth().padding(top = 16.dp), enabled = name.isNotBlank())
 	}
 }
 
 @Composable
 private fun SongSheet(app: App, nav: Nav, sheet: Sheet.Song) {
 	val library = app.repo.library.value
-	SheetFrame({ nav.sheet = null }) {
-		Text(sheet.title, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Column(Modifier.verticalScroll(rememberScrollState())) {
+	KitSheet({ nav.sheet = null }, sheet.title) {
+		Column {
 			if (sheet.paths.isNotEmpty() && !sheet.now) {
-				MenuRow("playlist_play", "Play next") {
+				MenuRow("playlist_play", tr("Play next")) {
 					app.player.add(sheet.paths, next = true)
 					nav.sheet = null
 				}
-				MenuRow("playlist_plus", "Add to queue") {
+				MenuRow("playlist_plus", tr("Add to queue")) {
 					app.player.add(sheet.paths, next = false)
 					nav.sheet = null
 				}
 			}
-			if (sheet.paths.isNotEmpty()) MenuRow("playlist_music", "Add to playlist") { nav.sheet = Sheet.AddTo(sheet.paths) }
-			if (sheet.playlist.isNotEmpty() && sheet.index >= 0) MenuRow("playlist_remove", "Remove from playlist") {
+			if (sheet.paths.isNotEmpty()) MenuRow("playlist_music", tr("Add to playlist")) { nav.sheet = Sheet.AddTo(sheet.paths) }
+			if (sheet.playlist.isNotEmpty() && sheet.index >= 0) MenuRow("playlist_remove", tr("Remove from playlist")) {
 				val list = app.repo.playlists.value.firstOrNull { it.id == sheet.playlist }
 				if (list != null) app.repo.setSongs(list.id, list.songs.filterIndexed { i, _ -> i != sheet.index })
 				nav.sheet = null
 			}
 			if (sheet.now && app.shown.value is dev.pshell.music.Shown.Phone) {
 				val sleep = app.sleep.value
-				if (sleep != null) MenuRow("sleep_off", "Sleep timer off") { app.sleepIn(null); nav.sheet = null }
-				for (minutes in listOf(15, 30, 60)) MenuRow("sleep", "Sleep in $minutes min") { app.sleepIn(minutes); nav.sheet = null }
-				MenuRow("timer_sand_complete", "Sleep at the end of the song") { app.sleepIn(0); nav.sheet = null }
+				if (sleep != null) MenuRow("sleep_off", tr("Sleep timer off")) { app.sleepIn(null); nav.sheet = null }
+				for (minutes in listOf(15, 30, 60)) MenuRow("sleep", tr("Sleep in %d min", minutes)) { app.sleepIn(minutes); nav.sheet = null }
+				MenuRow("timer_sand_complete", tr("Sleep at the end of the song")) { app.sleepIn(0); nav.sheet = null }
 			}
 			val song = sheet.paths.singleOrNull()?.let(library::song)
-			if (song != null && nav.pages.lastOrNull() !is Page.Album) MenuRow("album", "Go to album") {
+			if (song != null && nav.pages.lastOrNull() !is Page.Album) MenuRow("album", tr("Go to album")) {
 				nav.sheet = null
 				nav.push(Page.Album(song.albumId))
 			}
-			if (song != null && song.artist.isNotEmpty() && !song.isOwn) MenuRow("account_music_outline", "Go to artist") {
+			if (song != null && song.artist.isNotEmpty() && !song.isOwn) MenuRow("account_music_outline", tr("Go to artist")) {
 				nav.sheet = null
 				nav.push(Page.Artist(dev.pshell.music.data.Grouping.artistOf(song)))
 			}
@@ -331,10 +312,9 @@ private fun SongSheet(app: App, nav: Nav, sheet: Sheet.Song) {
 @Composable
 private fun AddToSheet(app: App, nav: Nav, paths: List<String>) {
 	val lists by app.repo.playlists.collectAsState()
-	SheetFrame({ nav.sheet = null }) {
-		Text("Add to playlist", Modifier.padding(start = 6.dp, bottom = 8.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
-		Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-			MenuRow("plus", "New playlist") { nav.sheet = Sheet.NewPlaylist(paths) }
+	KitSheet({ nav.sheet = null }, tr("Add to playlist")) {
+		Column {
+			MenuRow("plus", tr("New playlist")) { nav.sheet = Sheet.NewPlaylist(paths) }
 			for (list in lists) MenuRow("playlist_music", list.name) {
 				app.repo.addTo(list.id, paths)
 				nav.sheet = null
@@ -346,15 +326,14 @@ private fun AddToSheet(app: App, nav: Nav, paths: List<String>) {
 @Composable
 private fun ListMenuSheet(app: App, nav: Nav, id: String) {
 	val list = app.repo.playlists.collectAsState().value.firstOrNull { it.id == id }
-	SheetFrame({ nav.sheet = null }) {
-		Text(list?.name.orEmpty(), Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), color = Theme.colors.fg, style = Theme.text(16f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		if (list == null) return@SheetFrame
-		MenuRow("playlist_play", "Play next") {
+	KitSheet({ nav.sheet = null }, list?.name.orEmpty()) {
+		if (list == null) return@KitSheet
+		MenuRow("playlist_play", tr("Play next")) {
 			app.player.add(list.songs, next = true)
 			nav.sheet = null
 		}
-		MenuRow("pencil_outline", "Rename") { nav.sheet = Sheet.Rename(list.id, list.name) }
-		MenuRow("delete_outline", "Delete", Theme.colors.red) {
+		MenuRow("pencil_outline", tr("Rename")) { nav.sheet = Sheet.Rename(list.id, list.name) }
+		MenuRow("delete_outline", tr("Delete"), Theme.colors.red) {
 			app.repo.deletePlaylist(list.id)
 			nav.sheet = null
 			if (nav.pages.lastOrNull() == Page.Playlist(list.id)) nav.pop()

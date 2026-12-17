@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -74,13 +75,13 @@ object Asks {
 	}
 
 	fun dismiss(id: String) {
-		open.value.firstOrNull { it.id == id }?.answer?.completeExceptionally(LinkError("dismissed", "Dismissed on the phone"))
+		open.value.firstOrNull { it.id == id }?.answer?.completeExceptionally(LinkError("dismissed", tr("Dismissed on the phone")))
 	}
 
 	private fun notify(ask: Ask) {
 		val code = ask.id.hashCode()
 		val builder = Channels.builder(app, Channels.ASK)
-			.setContentTitle(ask.title.ifEmpty { "Question from the PC" })
+			.setContentTitle(ask.title.ifEmpty { tr("Question from the PC") })
 			.setContentText(ask.body)
 			.setStyle(Notification.BigTextStyle().bigText(ask.body))
 			.setCategory(Notification.CATEGORY_MESSAGE)
@@ -94,7 +95,7 @@ object Asks {
 		if (ask.form) {
 			// the fields want the form: a button here would answer them empty
 		} else if (ask.reply) {
-			val label = fields[0]["label"].str.ifEmpty { "Answer" }
+			val label = fields[0]["label"].str.ifEmpty { tr("Answer") }
 			builder.addAction(
 				Notification.Action.Builder(null, label, Channels.action(app, Actions.ASK_ANSWER, code + 1) { putExtra("ask", ask.id) })
 					.addRemoteInput(RemoteInput.Builder("text").setLabel(label).build())

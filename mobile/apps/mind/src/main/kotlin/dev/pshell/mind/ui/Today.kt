@@ -1,5 +1,7 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,13 +51,13 @@ fun TodayScreen(app: App, nav: Nav) {
 	val facts by app.repo.facts.collectAsState()
 	val today = LocalDate.now()
 	val moods = remember(entries) { dailyMood(entries) }
-	val hint = remember(entries, facts) {
+	val hint = remember(entries, facts, Lang.code) {
 		val patterns = Patterns.compute(moods, facts, tagsByDay(entries), today.minusDays(90))
 		Patterns.hint(patterns, facts[today], Patterns.thresholds(facts))
 	}
 	val todays = entries.filter { it.day() == today }
 	Body {
-		Head("Today") { IconBtn("cog_outline") { nav.push(Page.Settings) } }
+		dev.pshell.lib.ui.PageHeader(tr("Today"), actions = listOf(dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) }))
 		// the check-in that is due now, as the one big card
 		val due = Slot.entries.firstOrNull { slot ->
 			(slot == Slot.Morning || LocalTime.now().hour >= 14) && todays.filterIsInstance<CheckIn>().none { it.slot == slot }
@@ -63,8 +65,8 @@ fun TodayScreen(app: App, nav: Nav) {
 		if (due != null) dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp), onClick = { nav.push(Page.CheckIn(due)) }) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				Column(Modifier.weight(1f)) {
-					dev.pshell.lib.ui.Kicker(if (due == Slot.Morning) "Morning" else "Evening")
-					Text("How are you?", Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(24f, 750, (-0.5).sp))
+					dev.pshell.lib.ui.Kicker(slotLabel(due))
+					Text(tr("How are you?"), Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(24f, 750, (-0.5).sp))
 				}
 				dev.pshell.lib.ui.CookieButton("emoticon_outline", { nav.push(Page.CheckIn(due)) }, size = 64.dp)
 			}
@@ -76,25 +78,22 @@ fun TodayScreen(app: App, nav: Nav) {
 			}
 		}
 		Week(moods, today)
-		Label("Write")
-		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			WriteTile("pencil_outline", "Journal") { nav.push(Page.JournalEntry()) }
-			WriteTile("flower_outline", "Gratitude") { nav.push(Page.Gratitude()) }
-			WriteTile("brain", "Thought record") { nav.push(Page.Thought()) }
-			WriteTile("microphone_outline", "Voice note") { nav.push(Page.Voice()) }
+		Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			WriteTile("pencil_outline", tr("Write")) { nav.push(Page.Editor(Kind.Journal)) }
+			WriteTile("head_flash_outline", tr("Headache")) { nav.headache = HeadacheEdit(null) }
 		}
 		if (todays.isNotEmpty()) {
-			Label("Today")
+			Label(tr("Today"))
 			for (entry in todays) EntryRow(entry) { open(nav, entry) }
 		}
 		// on this day: what was written a month and a year ago
 		val earlier = remember(entries, today) {
-			listOf(today.minusYears(1) to "A year ago", today.minusMonths(1) to "A month ago").firstNotNullOfOrNull { (day, label) ->
-				entries.filter { it !is CheckIn && it.day() == day }.maxByOrNull { it.at }?.let { label to it }
+			listOf(today.minusYears(1) to true, today.minusMonths(1) to false).firstNotNullOfOrNull { (day, year) ->
+				entries.filter { it !is CheckIn && it.day() == day }.maxByOrNull { it.at }?.let { year to it }
 			}
 		}
-		earlier?.let { (label, entry) ->
-			Label(label)
+		earlier?.let { (year, entry) ->
+			Label(if (year) tr("A year ago") else tr("A month ago"))
 			JournalCard(entry) { open(nav, entry) }
 		}
 		hint?.let { (pattern, text) ->
@@ -120,17 +119,17 @@ private fun SlotRow(app: App, nav: Nav, slot: Slot, done: CheckIn?) {
 	) {
 		Box(Modifier.width(22.dp)) { Glyph(if (slot == Slot.Morning) "weather_sunny" else "weather_night", 20f, Theme.colors.muted) }
 		Column(Modifier.weight(1f)) {
-			Text(slot.name, color = Theme.colors.fg, style = Theme.text(15f, 600))
+			Text(slotLabel(slot), color = Theme.colors.fg, style = Theme.text(15f, 600))
 			val sub = when {
-				done != null -> (listOf(clock(done.at)) + done.feelings.take(2).joinToString(", ").lowercase().ifEmpty { null }).filterNotNull().joinToString(" · ")
-				due -> "due"
+				done != null -> (listOf(clock(done.at)) + done.feelings.take(2).joinToString(", ") { tr(it) }.lowercase().ifEmpty { null }).filterNotNull().joinToString(" · ")
+				due -> tr("due")
 				else -> app.repo.reminder(slot)
 			}
 			Text(sub, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
 		}
 		when {
 			done != null -> Face(done.mood, 34.dp)
-			due -> Btn("Check in", { nav.push(Page.CheckIn(slot)) }, height = 34.dp, size = 13f, padding = 14.dp)
+			due -> Btn(tr("Check in"), { nav.push(Page.CheckIn(slot)) }, height = 34.dp, size = 13f, padding = 14.dp)
 		}
 	}
 }
@@ -149,7 +148,7 @@ private fun Week(moods: Map<LocalDate, Double>, today: LocalDate) {
 				) {
 					val mood = moods[day]
 					if (mood != null) Face(mood.roundToInt(), 30.dp) else NoFace(30.dp)
-					Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11f, if (on) 600 else 400))
+					Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale), color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11f, if (on) 600 else 400))
 				}
 			}
 		}

@@ -35,4 +35,15 @@ class NavTest {
 		assertEquals(Tab.Pc, nav.tab)
 		assertTrue(nav.streaming)
 	}
+
+	@Test
+	fun `links open the windows page and the trackpad by either name`() {
+		val nav = Nav()
+		assertTrue(nav.open("windows"))
+		assertEquals(Tab.Pc, nav.tab)
+		assertEquals(dev.pshell.remote.ui.Page.Windows, nav.pages.last())
+		assertTrue(nav.open("trackpad"))
+		assertEquals(Tab.Touchpad, nav.tab)
+		assertTrue(nav.pages.isEmpty())
+	}
 }

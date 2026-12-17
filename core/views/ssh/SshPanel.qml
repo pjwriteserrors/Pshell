@@ -76,48 +76,30 @@ Drawer {
 		visible: !root.sending
 		spacing: 12
 
-		RowLayout {
-			Layout.fillWidth: true
-			spacing: 8
-
-			ColumnLayout {
-				Layout.fillWidth: true
-				spacing: 0
-
-				StyledText {
-					text: Words.of("ssh.title", "SSH")
-					font.pixelSize: Theme.size.heading
-					font.weight: Font.Bold
-				}
-
-				StyledText {
-					Layout.fillWidth: true
-					text: Ssh.statusMessage !== "" ? Ssh.statusMessage : (Ssh.entries.length === 1 ? "1 saved login" : `${Ssh.entries.length} saved logins`)
-					tone: Theme.textMuted
-					font.pixelSize: Theme.size.small
-				}
-			}
+		PanelHeader {
+			icon: "server_network"
+			title: Words.of("ssh.title", "SSH")
+			subtitle: Ssh.statusMessage !== "" && Ssh.statusMessage !== "Ready" ? Ssh.statusMessage : (Ssh.entries.length === 0 ? "" : Ssh.entries.length === 1 ? "1 saved login" : `${Ssh.entries.length} saved logins`)
+			onCloseRequested: Popups.close()
 
 			IconButton {
 				icon: "refresh"
+				tip: "Refresh"
 				variant: "tonal"
+				implicitWidth: 30
+				implicitHeight: 30
 				onClicked: Ssh.refresh()
 			}
 
 			IconButton {
-				icon: "plus"
-				checked: root.adding
-				variant: "tonal"
-				rotation: root.adding ? 45 : 0
+				visible: Ssh.entries.length > 0
+				icon: root.adding ? "close" : "plus"
+				tip: root.adding ? "Cancel" : "Add login"
+				implicitWidth: 30
+				implicitHeight: 30
 				onClicked: {
 					root.adding = !root.adding;
 					if (root.adding) Qt.callLater(() => nameField.focusInput());
-				}
-
-				Behavior on rotation {
-					SpatialAnim {
-						duration: Motion.medium
-					}
 				}
 			}
 		}
@@ -280,7 +262,6 @@ Drawer {
 			visible: Ssh.filtered.length === 0
 			icon: "server_network"
 			title: Ssh.entries.length === 0 ? "No saved logins" : "No matches"
-			subtitle: Ssh.entries.length === 0 ? "Add a host with the plus button." : ""
 		}
 
 		ListView {

@@ -1,13 +1,21 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+
 /** The kind of movement a slot of a training day asks for. */
 enum class Pattern { PUSH_H, PUSH_V, PULL_V, PULL_H, FLY, RAISE, REAR, BICEPS, TRICEPS, FOREARMS, CORE, SQUAT, HINGE, LUNGE, GLUTE, CALF }
 
 /** A variant on a ladder: from this level on it is the default. */
-data class Rung(val level: Int, val id: String, val label: String? = null)
+data class Rung(val level: Int, val id: String, val english: String? = null) {
+	/** its own label in the language in use */
+	val label: String? get() = english?.let { tr(it) }
+}
 
 /** Variants of one movement by level (push-ups: knee → … → diamond). */
-data class Ladder(val key: String, val name: String, val group: Group, val pattern: Pattern, val rungs: List<Rung>)
+data class Ladder(val key: String, private val english: String, val group: Group, val pattern: Pattern, val rungs: List<Rung>) {
+	/** the name in the language in use */
+	val name: String get() = tr(english)
+}
 
 /** What a muscle group's level means for one ladder: the default, the easier ones (a tap away), the harder ones still locked. */
 data class Variants(val ladder: Ladder, val default: Rung, val easier: List<Rung>, val harder: List<Rung>)
@@ -138,7 +146,7 @@ object Ladders {
 		val rungs = library.forGroup(group).filter { it.strength && it.category != "stretching" }
 			.map { Rung(levelOf(it), it.id) }
 			.sortedWith(compareBy<Rung>({ it.level }, { library[it.id]?.name?.length ?: 0 }, { it.id }))
-		return Ladder("more_${group.key}", "More ${group.label.lowercase()}", group, PATTERN_OF_GROUP.getValue(group), rungs)
+		return Ladder("more_${group.key}", tr("More %s", group.lower), group, PATTERN_OF_GROUP.getValue(group), rungs)
 	}
 
 	fun byKey(key: String): Ladder? = CORE.firstOrNull { it.key == key }

@@ -1,6 +1,8 @@
 package dev.pshell.music
 
+import dev.pshell.lib.ui.tr
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -72,10 +75,11 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		instance = this
 		Icons.load(this)
 		val prefs = getSharedPreferences("music-look", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core, scope)
@@ -87,10 +91,12 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
 		}
+		scope.launch { Lang.changes.drop(1).collect { Widgets.update(this@App) } }
 		// the NAS's address follows core's (home or VPN)
 		scope.launch { core.where.collect { repo.nas.forgetAddress() } }
 		// the words of the song shown
@@ -227,7 +233,7 @@ class App : Application() {
 	private suspend fun call(pc: String, action: String, args: Map<String, Any?> = emptyMap()): kotlinx.serialization.json.JsonElement? = try {
 		core.call(pc, "media", action, dev.pshell.music.data.json(args) as kotlinx.serialization.json.JsonObject)
 	} catch (error: LinkError) {
-		repo.message.value = error.message.orEmpty().ifEmpty { "The PC did not answer" }
+		repo.message.value = error.message.orEmpty().ifEmpty { tr("The PC did not answer") }
 		null
 	}
 
@@ -241,7 +247,7 @@ class App : Application() {
 				core.call(pc, "media", "playNas", args, timeoutSeconds = 20)
 				player.pause()
 			} catch (error: LinkError) {
-				repo.message.value = error.message.orEmpty().ifEmpty { "The PC did not take it" }
+				repo.message.value = error.message.orEmpty().ifEmpty { tr("The PC did not take it") }
 			}
 		}
 	}
@@ -273,7 +279,7 @@ class App : Application() {
 			val answer = call(pc, "handoff") ?: return@launch
 			val take = Handover.fromPc(answer)
 			if (take == null) {
-				repo.message.value = "${answer["title"].str.ifEmpty { "That" }} is no song of the NAS"
+				repo.message.value = tr("%s is no song of the NAS", answer["title"].str.ifEmpty { tr("That") })
 				return@launch
 			}
 			player.play(take.queue, take.index, (take.position * 1000).toLong())

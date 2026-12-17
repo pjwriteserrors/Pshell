@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,28 +37,34 @@ import dev.pshell.lib.ui.Label
 import dev.pshell.smarthome.App
 import dev.pshell.smarthome.data.Plug
 import dev.pshell.smarthome.data.Scene
-import dev.pshell.smarthome.data.PrinterState
-import dev.pshell.smarthome.data.printer
+import dev.pshell.smarthome.data.PrinterBrief
+import dev.pshell.lib.ui.Card
+import dev.pshell.lib.ui.ListRow
+import dev.pshell.lib.ui.Sub
 import kotlin.math.roundToInt
 
 /** Mockup screen 1: power now, the month, scenes, what runs, the devices (not their plugs). */
 @Composable
-fun HomeScreen(app: App, nav: Nav) {
+fun HomeScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
 	val scenes by repo.scenes.collectAsState()
 	val provider = home.provider
 	Body(onRefresh = { repo.refresh() }) {
-		Head("Home") { IconBtn("lightbulb_off_outline") { repo.launch { repo.allLightsOff() } } }
+		dev.pshell.lib.ui.PageHeader(tr("Home"), actions = listOf(
+			dev.pshell.lib.ui.HeaderAction("lightbulb_off_outline") { repo.launch { repo.allLightsOff() } },
+			dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) },
+		))
 		NowHero(app, scenes)
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			val now = provider.now
-			Figure(if (now >= 1000) "%.1f".format(now / 1000) else "${now.roundToInt()}", "now", Modifier.weight(1f), unit = if (now >= 1000) "kW" else "W")
-			Figure(eurosShort(provider.cost), "this month", Modifier.weight(1f), unit = provider.monthly?.let { "/ ${it.roundToInt()}" })
+			Figure(if (now >= 1000) "%.1f".format(now / 1000) else "${now.roundToInt()}", tr("now"), Modifier.weight(1f), unit = if (now >= 1000) "kW" else "W")
+			Figure(eurosShort(provider.cost), tr("this month"), Modifier.weight(1f), unit = provider.monthly?.let { "/ ${it.roundToInt()}" })
 		}
 		SceneBar(app, scenes.scenes, scenes.active)
 		Running(app, nav)
 		Devices(app, nav)
+		PrinterRow(app, shell)
 	}
 }
 
@@ -75,23 +84,21 @@ private fun Devices(app: App, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
 	val strips by repo.strips.collectAsState()
-	val printer by remember { repo.printer() }.collectAsState(null)
 	val items = buildList {
 		for (node in home.nodes) {
 			if (!node.strip && node.ui != "washer" && node.ui != "vacuum") continue
+			// a washer or vacuum at work is under Running, once
+			if (!node.strip && node.busy) continue
 			val strip = strips[node.id]
 			val care = node.care
 			val line = care.firstOrNull()?.let { if (care.size > 1) "$it · +${care.size - 1}" else it }
-				?: nodeState(node, strip) ?: if (node.busy) "Running" else ""
+				?: nodeState(node, strip) ?: if (node.busy) tr("Running") else ""
 			val active = if (node.strip) strip?.on == true else node.busy
 			add(DeviceItem(node.id, node.name, deviceIcon(node), line, active, null, node.busy, care.isNotEmpty()) { openNode(nav, node) })
 		}
-		printer?.takeIf { it.configured || it.pc.isNotEmpty() }?.let { p ->
-			add(DeviceItem("printer", "Printer", "printer_3d", printerLine(p), p.printing, null, p.printing) { nav.push(Page.Printer) })
-		}
 	}
 	if (items.isEmpty()) return
-	Label("Devices")
+	Label(tr("Devices"))
 	Grid(items) { item, modifier -> DeviceCard(item, modifier) }
 }
 
@@ -122,34 +129,41 @@ fun SceneBar(app: App, scenes: List<Scene>, active: Set<String>) {
 	}
 }
 
-/** `Running`: the washer, the printer, the vacuum while they work. */
+/** `Running`: the washer, the vacuum while they work. */
 @Composable
 private fun Running(app: App, nav: Nav) {
 	val repo = app.repo
 	val home by repo.home.collectAsState()
-	val printer by remember { repo.printer() }.collectAsState(null)
 	val washers = home.washers.filter { it.busy }
 	val vacuums = home.vacuums.filter { it.busy }
-	val printing = printer?.printing == true
-	if (washers.isEmpty() && vacuums.isEmpty() && !printing) return
-	Label("Running")
+	if (washers.isEmpty() && vacuums.isEmpty()) return
+	Label(tr("Running"))
 	for (washer in washers) {
 		val head = washer.head
 		RunRow("washing_machine", washer.name, head["state"].str.takeIf { head["unit"].str == "min" }?.let { "$it min" } ?: "",
-			head["name"].str.ifEmpty { "Running" }, null) { nav.push(Page.Washer(washer.id)) }
+			head["name"].str.ifEmpty { tr("Running") }, null) { nav.push(Page.Washer(washer.id)) }
 	}
-	printer?.takeIf { it.printing }?.let { p ->
-		RunRow("printer_3d_nozzle", "Printer", duration(p.secondsLeft.toInt()), "${p.title} · layer ${p.layer} / ${p.layers}", p.progress.toFloat()) { nav.push(Page.Printer) }
+	for (vacuum in vacuums) RunRow("robot_vacuum", vacuum.name, "", vacuum.head["state"].str.replaceFirstChar(Char::uppercase).ifEmpty { tr("Cleaning") }, null) { nav.push(Page.Vacuum(vacuum.id)) }
+}
+
+/** The printer: one row, it lives in the Printer app. */
+@Composable
+private fun PrinterRow(app: App, shell: Shell) {
+	val printer by app.repo.printer.collectAsState()
+	val p = printer ?: return
+	Card(tight = true) {
+		ListRow("printer_3d", tr("Printer"), subtitle = { Sub(printerLine(p)) }, onClick = { shell.openPrinter() }) {
+			Text(tr("Printer ›"), color = Theme.colors.primary, style = Theme.text(12.5f, 650))
+		}
 	}
-	for (vacuum in vacuums) RunRow("robot_vacuum", vacuum.name, "", vacuum.head["state"].str.replaceFirstChar(Char::uppercase).ifEmpty { "Cleaning" }, null) { nav.push(Page.Vacuum(vacuum.id)) }
 }
 
 /** `Printing · 63 %`, `Ready`, `Offline`, `Not set up` */
-fun printerLine(p: PrinterState): String = when {
-	p.printing -> "Printing · ${(p.progress * 100).roundToInt()} %"
-	p.online -> "Ready"
-	!p.configured -> "Not set up"
-	else -> "Offline"
+fun printerLine(p: PrinterBrief): String = when {
+	p.printing -> tr("Printing · %d %%", (p.progress * 100).roundToInt())
+	p.online -> tr("Ready")
+	!p.configured -> tr("Not set up")
+	else -> tr("Offline")
 }
 
 fun duration(seconds: Int): String {
@@ -170,18 +184,18 @@ private fun NowHero(app: App, scenes: dev.pshell.smarthome.data.Scenes) {
 	val version by repo.series.version.collectAsState()
 	val gamesVersion by repo.games.version.collectAsState()
 	val names = remember(version, gamesVersion) {
-		(dev.pshell.smarthome.data.Libraries.series(repo.series.all()) + dev.pshell.smarthome.data.Libraries.games(repo.games.all())).associate { it.key to it.name } + ("live" to "Live streams")
+		(dev.pshell.smarthome.data.Libraries.series(repo.series.all()) + dev.pshell.smarthome.data.Libraries.games(repo.games.all())).associate { it.key to it.name } + ("live" to tr("Live streams"))
 	}
 	val scene = active.first()
 	val w = scene.whenever
 	val why = when {
-		w.series.isNotEmpty() -> w.series.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { "A series" }
-		w.anySeries -> "A series"
-		w.games.isNotEmpty() -> w.games.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { "A game" }
-		w.anyGame -> "A game"
-		w.sunset -> "Sunset"
+		w.series.isNotEmpty() -> w.series.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { tr("A series") }
+		w.anySeries -> tr("A series")
+		w.games.isNotEmpty() -> w.games.mapNotNull(names::get).take(2).joinToString(", ").ifEmpty { tr("A game") }
+		w.anyGame -> tr("A game")
+		w.sunset -> tr("Sunset")
 		w.timed -> "${w.from} – ${w.to}"
-		else -> "Started by hand"
+		else -> tr("Started by hand")
 	}
 	val whyIcon = when {
 		w.series.isNotEmpty() || w.anySeries -> "play_circle_outline"
@@ -191,7 +205,7 @@ private fun NowHero(app: App, scenes: dev.pshell.smarthome.data.Scenes) {
 		else -> "gesture_tap"
 	}
 	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
-		dev.pshell.lib.ui.Kicker("Now")
+		dev.pshell.lib.ui.Kicker(tr("Now"))
 		Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 			Box(Modifier.size(56.dp).clip(dev.pshell.lib.ui.CookieShape).background(Theme.colors.primary), contentAlignment = Alignment.Center) {
 				Glyph(scene.icon, 26f, Theme.colors.onPrimary)
@@ -204,6 +218,6 @@ private fun NowHero(app: App, scenes: dev.pshell.smarthome.data.Scenes) {
 				}
 			}
 		}
-		if (scene.back) dev.pshell.lib.ui.KitPill("Goes back afterwards", dev.pshell.lib.ui.Tone.Accent, "restore", Modifier.padding(top = 12.dp))
+		if (scene.back) dev.pshell.lib.ui.KitPill(tr("Goes back afterwards"), dev.pshell.lib.ui.Tone.Accent, "restore", Modifier.padding(top = 12.dp))
 	}
 }

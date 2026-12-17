@@ -1,5 +1,7 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,7 +40,11 @@ import dev.pshell.health.train.DishPart
 import dev.pshell.health.train.Group
 import dev.pshell.health.train.Ladders
 import dev.pshell.health.train.Leveling
+import dev.pshell.health.train.Stretch
 import dev.pshell.health.train.Trainer
+import dev.pshell.lib.core.get
+import dev.pshell.lib.core.num
+import dev.pshell.lib.core.str
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
 import java.time.Instant
@@ -85,7 +92,6 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 		return
 	}
 	val cards = trainer.profile.features.cards
-	if (!cards && nav.tab == TabId.Album) nav.tab = TabId.Plan
 	// cards earned by a workout just finished open by themselves
 	val pending = if (cards) trainer.album.pending else emptyList()
 	LaunchedEffect(pending.map { it.id }) {
@@ -97,21 +103,26 @@ fun TrainScreen(app: App, shell: Shell, nav: Nav) {
 	Screen {
 		TrainHead(nav)
 		when (nav.tab) {
-			TabId.Food -> FoodTab(app, shell, nav, trainer)
+			TabId.Food -> {
+				FoodTab(app, shell, nav, trainer)
+				val context = androidx.compose.ui.platform.LocalContext.current
+				dev.pshell.lib.ui.SettingsGroup(Modifier.padding(top = 6.dp, bottom = 10.dp)) {
+					dev.pshell.lib.ui.SettingRow("chef_hat", tr("Recipes & pantry"), value = "Kitchen", nav = true, onClick = { openApp(context, "dev.pshell.kitchen", extras = mapOf("open" to "cook")) })
+				}
+			}
 			TabId.Progress -> ProgressTab(app, nav, trainer)
-			TabId.Album -> AlbumTab(app, nav, trainer)
 			else -> PlanTab(app, nav, trainer)
 		}
 	}
 }
 
+/** the tab's title; the cog (the one settings page) only on Plan */
 @Composable
 private fun TrainHead(nav: Nav) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Text(nav.tab.label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(34f, 750, (-1.1).sp))
-		SmallIcon("account_outline") { nav.push(Page.Profile) }
-		SmallIcon("cog_outline") { nav.push(Page.TrainSettings) }
-	}
+	dev.pshell.lib.ui.PageHeader(
+		tr(nav.tab.label), Modifier.padding(top = 4.dp, bottom = 8.dp),
+		actions = if (nav.tab == TabId.Plan) listOf(dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) }) else emptyList(),
+	)
 }
 
 @Composable
@@ -119,11 +130,11 @@ fun SmallIcon(icon: String, onClick: () -> Unit) {
 	Box(Modifier.size(40.dp).clip(CircleShape).background(Theme.colors.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Glyph(icon, 20f) }
 }
 
-/** a sub-page's head: back and the title */
+/** a sub-page's head: back and the title (the kit's back header, with room for more at the end) */
 @Composable
 fun SubHead(title: String, nav: Nav, icon: String = "arrow_left", trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.RoundIcon(if (icon == "arrow_left") "chevron_left" else icon, size = 38.dp) { nav.pop() }
+	Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		dev.pshell.lib.ui.HeaderIcon(icon, { nav.pop() }, ghost = icon == "arrow_left")
 		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		trailing()
 	}
@@ -203,7 +214,7 @@ private val KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 /** The days trained (plan sessions and the watch's workouts), by date. */
 fun trainedDates(app: App, trainer: Trainer): Set<String> {
 	val zone = ZoneId.systemDefault()
-	val plan = trainer.sessions.keys.mapNotNull { it.removePrefix("ses:").toLongOrNull() }.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+	val plan = trainer.sessions.filter { it.value["source"].str != "stretch" }.keys.mapNotNull { it.removePrefix("ses:").toLongOrNull() }.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
 	val watch = app.repo.store.workouts.values.map { it.optString("date") }.filter { it.isNotEmpty() }
 	return (plan + watch).toSet()
 }
@@ -240,7 +251,7 @@ private fun equipmentOf(trainer: Trainer, items: List<Trainer.Item>): String {
 			else -> it
 		}
 	}.distinct()
-	return names.joinToString(", ")
+	return names.joinToString(", ") { tr(it) }
 }
 
 @Composable
@@ -249,16 +260,19 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 	val today = remember(trainer, nav.train.swaps.toMap()) { todayItems(trainer, nav) }
 	val totals = remember(trainer) { trainer.totals() }
 	val targets = remember(trainer) { trainer.targets }
-	val weekday = trainer.today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 10.dp)) {
-		dev.pshell.lib.ui.Kicker("Today · $weekday")
+	val weekday = trainer.today.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
+	val parked = Parked.get(app).takeIf { nav.train.session == null }
+	if (parked != null) ParkedHero(app, nav, parked)
+	else dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 10.dp)) {
+		dev.pshell.lib.ui.Kicker(tr("Today · %s", weekday))
 		Text(today.name, Modifier.padding(top = 6.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.7).sp))
 		if (!today.rest) {
 			val equipment = equipmentOf(trainer, today.items)
 			Text(
-				"${today.items.size} exercises · about ${today.minutes} min" + if (equipment.isNotEmpty()) " · $equipment" else "",
+				tr("%d exercises · about %d min", today.items.size, today.minutes + today.warmMinutes + today.coolMinutes) + if (equipment.isNotEmpty()) " · $equipment" else "",
 				color = Theme.colors.muted, style = Theme.text(13f),
 			)
+			if (today.warm.isNotEmpty() || today.cool.isNotEmpty()) Phases(today)
 			Gap(12)
 			Chips(bottom = 0) {
 				for (item in today.items.take(3)) Pill(item.name) {
@@ -273,15 +287,19 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			Glyph("swap_horizontal", 15f, Theme.colors.amber)
 			Text(reason, color = Theme.colors.muted, style = Theme.text(12.5f))
 		}
+		val posture = today.items.count { it.exercise.tag == "posture" }
+		val focus = today.items.count { it.exercise.tag == "focus" }
+		if (posture > 0) HeroLine("human_male_height", Metric.posture, if (posture == 1) tr("Posture · 1 change, same muscles") else tr("Posture · %d changes, same muscles", posture))
+		if (focus > 0) HeroLine("target", Theme.colors.primary, tr("Focus · %s · +%d", trainer.profile.focus.joinToString(", ") { tr(it.replaceFirstChar(Char::uppercase)) }, focus))
 		if (today.warmup && !today.rest) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			Glyph("fire", 15f, Theme.colors.amber)
-			Text("Longer warm-up", color = Theme.colors.muted, style = Theme.text(12.5f))
+			Text(tr("Longer warm-up"), color = Theme.colors.muted, style = Theme.text(12.5f))
 		}
 		Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			dev.pshell.lib.ui.Btn("How I feel", { nav.push(Page.Feel) }, Modifier.weight(1f), primary = false, icon = "emoticon_outline", height = 48.dp, padding = 10.dp)
+			dev.pshell.lib.ui.Btn(tr("How I feel"), { nav.push(Page.Feel) }, Modifier.weight(1f), primary = false, icon = "emoticon_outline", height = 48.dp, padding = 10.dp)
 			if (!today.rest || nav.train.session != null) {
 				val running = nav.train.session != null
-				dev.pshell.lib.ui.Btn(if (running) "Resume" else "Start", {
+				dev.pshell.lib.ui.Btn(if (running) tr("Resume") else tr("Start"), {
 					if (!running) nav.train.session = Session.start(app, todayItems(repo.train.trainer(), nav)).also { s ->
 						s.ended = {
 							if (nav.train.session === s) nav.train.session = null
@@ -293,8 +311,13 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			}
 		}
 	}
+	if (parked == null) today.extra?.let { ExtraCard(app, nav, trainer, it, today.rest) }
 	Week(app, trainer)
 	DayBar(app, nav)
+	val context = androidx.compose.ui.platform.LocalContext.current
+	dev.pshell.lib.ui.SettingsGroup(Modifier.padding(bottom = 10.dp)) {
+		dev.pshell.lib.ui.SettingRow("head_heart_outline", tr("Mood & headaches"), value = "Mind", nav = true, onClick = { openApp(context, "dev.pshell.mind", "today") })
+	}
 	if (trainer.profile.features.cards) {
 		val pending = trainer.album.pending
 		if (pending.isNotEmpty()) NewCardsRow(pending.size) { nav.push(CardsPage.Reveal(pending.map { it.id })) }
@@ -309,9 +332,9 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 			Glyph("silverware_fork_knife", 22f, Color(0xFF2A1406))
 		}
 		Column(Modifier.weight(1f)) {
-			Text("Ate something", color = Theme.colors.fg, style = Theme.text(15.5f, 700))
+			Text(tr("Ate something"), color = Theme.colors.fg, style = Theme.text(15.5f, 700))
 			Text(
-				kcalText(totals["kcal"] ?: 0.0) + (targets.kcal?.let { " of ${dev.pshell.health.data.Format.count(it)}" } ?: "") + " kcal today",
+				kcalText(totals["kcal"] ?: 0.0) + (targets.kcal?.let { tr(" of %s", dev.pshell.health.data.Format.count(it)) } ?: "") + tr(" kcal today"),
 				color = Theme.colors.muted, style = Theme.text(11.5f),
 			)
 		}
@@ -320,13 +343,68 @@ private fun PlanTab(app: App, nav: Nav, trainer: Trainer) {
 		trainer.changes.filter { !it.undone && it.ended == null && it.activeOn(trainer.today) && it.what.isNotEmpty() }.sortedByDescending { it.id }
 	}
 	if (changes.isNotEmpty()) {
-		Label("The plan changed")
+		Label(tr("The plan changed"))
 		Panel(tight = true) {
 			for (c in changes) ChangeRow(
 				if (c.key.startsWith("fb:")) "emoticon_outline" else if (c.key == "rebuild") "refresh" else "swap_horizontal", Theme.colors.amber,
-				c.what, c.why, "Undo",
+				c.what, c.why, tr("Undo"),
 			) { repo.train.apply(repo.train.trainer().undo(c.id)) }
 		}
+	}
+}
+
+@Composable
+private fun HeroLine(icon: String, color: Color, text: String) {
+	Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+		Glyph(icon, 15f, color)
+		Text(text, color = Theme.colors.muted, style = Theme.text(12.5f))
+	}
+}
+
+/** Warm-up · Training · Cool-down with their minutes. */
+@Composable
+private fun Phases(today: Trainer.Today) {
+	Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+		@Composable
+		fun part(label: String, minutes: Int, weight: Float, color: Color, bg: Color) = Column(
+			Modifier.weight(weight).clip(RoundedCornerShape(12.dp)).background(bg).padding(horizontal = 10.dp, vertical = 7.dp),
+		) {
+			Text(label, color = color, style = Theme.text(12.5f, 700), maxLines = 1)
+			Text(tr("%d min", minutes), color = Theme.colors.muted, style = Theme.text(11f))
+		}
+		if (today.warm.isNotEmpty()) part(tr("Warm-up"), today.warmMinutes, 1f, Metric.stretch, Theme.colors.surface2)
+		part(tr("Training"), today.minutes, 2.4f, Theme.colors.primary, Theme.colors.primary.copy(alpha = 0.14f))
+		if (today.cool.isNotEmpty()) part(tr("Cool-down"), today.coolMinutes, 1.2f, Metric.stretch, Theme.colors.surface2)
+	}
+}
+
+/** A booked stretching session: the day's own on a rest day, the evening's on a training day. */
+@Composable
+private fun ExtraCard(app: App, nav: Nav, trainer: Trainer, extra: dev.pshell.health.train.Extra, rest: Boolean) {
+	val name = Stretch.name(extra, trainer.profile)
+	val items = remember(trainer, extra) { trainer.extraItems(extra) }
+	if (items.isEmpty()) return
+	Row(
+		Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Metric.stretch.copy(alpha = if (rest) 0.16f else 0.10f))
+			.clickable {
+				if (nav.train.session == null) nav.train.session = Session.extra(app, name, items).also { s ->
+					s.ended = {
+						if (nav.train.session === s) nav.train.session = null
+						s.finish()
+					}
+				}
+				nav.push(Page.Workout)
+			}.padding(horizontal = 14.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Box(Modifier.size(46.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Metric.stretch), contentAlignment = Alignment.Center) {
+			Glyph("yoga", 22f, Color(0xFF1A1233))
+		}
+		Column(Modifier.weight(1f)) {
+			Text(if (rest) name else tr("Evening · %s", name), color = Theme.colors.fg, style = Theme.text(15.5f, 700))
+			Text(tr("%d stretches · %d min", items.size, extra.minutes) + (extra.time.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""), color = Theme.colors.muted, style = Theme.text(11.5f))
+		}
+		Glyph("play", 22f, Metric.stretch)
 	}
 }
 
@@ -353,14 +431,16 @@ private fun Week(app: App, trainer: Trainer) {
 				day == null -> Theme.colors.faint
 				else -> Theme.colors.fg
 			}
+			val extra = day == null && Stretch.extraOn(date, trainer.profile, plan) != null
 			val icon = when {
 				done -> "check"
+				extra -> "yoga"
 				day == null -> "sofa_outline"
 				day.name.contains("run", true) || day.name.contains("cardio", true) -> "run"
 				else -> "dumbbell"
 			}
 			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-				Text(SHORT.getValue(key), color = if (now) Theme.colors.primary else Theme.colors.muted, style = Theme.text(11.5f, if (now) 700 else 500))
+				Text(tr(SHORT.getValue(key)), color = if (now) Theme.colors.primary else Theme.colors.muted, style = Theme.text(11.5f, if (now) 700 else 500))
 				Box(Modifier.size(38.dp).clip(if (done) dev.pshell.lib.ui.CookieShape else CircleShape).background(bg), contentAlignment = Alignment.Center) {
 					Glyph(icon, 18f, fg)
 				}
@@ -380,7 +460,7 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 		val own = page.ladder?.let(Ladders::byKey)
 		if (own != null) listOf(own) else Ladders.CORE.filter { it.group == group }.ifEmpty { listOf(Ladders.generated(trainer.library, group)) }
 	}
-	val title = if (ladders.size == 1) ladders[0].name else group.label
+	val title = if (ladders.size == 1) ladders[0].name else tr(group.label)
 	Screen {
 		SubHead(title, nav)
 		val levels = trainer.levels
@@ -391,16 +471,16 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 		) {
 			Glyph("arm_flex_outline", 30f, Theme.colors.primary)
 			Column {
-				Text("${group.label} · level ${g.level}", color = Theme.colors.fg, style = Theme.text(15f, 700))
-				if (g.level < Leveling.MAX) Text("${Math.round(levels.progress(group) * 100)} % to level ${g.level + 1}", color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(tr("%s · level %d", tr(group.label), g.level), color = Theme.colors.fg, style = Theme.text(15f, 700))
+				if (g.level < Leveling.MAX) Text(tr("%d %% to level %d", Math.round(levels.progress(group) * 100), g.level + 1), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
 		}
 		val profile = trainer.profile
 		for (ladder in ladders) {
 			val variants = Ladders.variants(ladder, g.level, trainer.library, profile.have, profile.limits)
-			if (ladders.size > 1) Label(ladder.name) else Label("Variant for your level")
+			if (ladders.size > 1) Label(ladder.name) else Label(tr("Variant for your level"))
 			if (variants == null) {
-				Panel { Muted("Not possible with your equipment and limits") }
+				Panel { Muted(tr("Not possible with your equipment and limits")) }
 				continue
 			}
 			val chosen = nav.train.swaps[ladder.key].takeIf { nav.train.swapsDay == trainer.today.toString() } ?: variants.default.id
@@ -423,9 +503,9 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 						Column(Modifier.weight(1f)) {
 							Text(Ladders.label(rung, trainer.library), color = if (locked) Theme.colors.faint else Theme.colors.fg, style = Theme.text(14f))
 							val sub = when {
-								locked -> "From level ${rung.level}"
-								rung in variants.harder -> "Unlocked"
-								rung == variants.default -> "Default now"
+								locked -> tr("From level %d", rung.level)
+								rung in variants.harder -> tr("Unlocked")
+								rung == variants.default -> tr("Default now")
 								else -> ""
 							}
 							if (sub.isNotEmpty()) Text(sub, color = Theme.colors.muted, style = Theme.text(11.5f))
@@ -444,8 +524,8 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 			) {
 				Glyph("arrow_down_bold", 18f, Theme.colors.red)
 				Column {
-					Text("${group.label} fell to level ${g.level}", color = Theme.colors.fg, style = Theme.text(13f))
-					if (back != null) Text("Back to level $fell with about $back session${if (back == 1) "" else "s"}", color = Theme.colors.muted, style = Theme.text(11.5f))
+					Text(tr("%s fell to level %d", tr(group.label), g.level), color = Theme.colors.fg, style = Theme.text(13f))
+					if (back != null) Text(if (back == 1) tr("Back to level %d with about 1 session", fell) else tr("Back to level %d with about %d sessions", fell, back), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
 			}
 		}
@@ -456,3 +536,36 @@ fun LevelsPage(app: App, nav: Nav, page: Page.Levels) {
 fun Gap(h: Int) = Box(Modifier.height(h.dp))
 
 fun dayOfMs(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** The workout parked with "Continue later": resume it or end it (docs/mockups/health-workout-stop.html). */
+@Composable
+private fun ParkedHero(app: App, nav: Nav, parked: dev.pshell.health.train.Fields) {
+	val session = remember(parked) { Session.restore(app, parked, live = false) }
+	if (session == null) {
+		LaunchedEffect(parked) { Parked.clear(app) }
+		return
+	}
+	val at = parked["at"].num?.toLong() ?: session.start
+	val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+	val day = if (time.toLocalDate() == java.time.LocalDate.now()) tr("today") else time.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
+	val (done, of) = session.progress()
+	val minutes = (session.active(at) / 60_000).coerceAtLeast(0)
+	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 10.dp)) {
+		dev.pshell.lib.ui.Kicker(tr("Paused · %s %02d:%02d", day, time.hour, time.minute))
+		Text(session.name, Modifier.padding(top = 6.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(26f, 750, (-0.7).sp))
+		Text(if (of == 1) tr("%d of 1 exercise · %d min", done, minutes) else tr("%d of %d exercises · %d min", done, of, minutes), color = Theme.colors.muted, style = Theme.text(13f))
+		Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			dev.pshell.lib.ui.Btn(tr("End"), { nav.sheet = Sheet.EndParked }, Modifier.weight(1f), primary = false, height = 48.dp, padding = 10.dp)
+			dev.pshell.lib.ui.Btn(tr("Resume"), {
+				val s = Session.restore(app, parked) ?: return@Btn
+				s.ended = {
+					if (nav.train.session === s) nav.train.session = null
+					s.finish()
+				}
+				nav.train.session = s
+				nav.push(Page.Workout)
+			}, Modifier.weight(1f), icon = "play", height = 48.dp, padding = 10.dp)
+		}
+	}
+}
+

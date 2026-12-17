@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.style.theme
 import qs.style.widgets
@@ -27,6 +28,19 @@ Rectangle {
 
 	function icon(kind) {
 		return ({ keyboard: "keyboard", mouse: "mouse_variant", trackball: "mouse_variant", touchpad: "gesture_tap", gamepad: "gamepad_variant", tablet: "draw", touchscreen: "gesture_tap", "media keys": "play_pause", numpad: "dialpad", presenter: "devices", headset: "headset", headphones: "headphones", speaker: "speaker", phone: "cellphone", computer: "monitor", camera: "camera", audio: "volume_high", fingerprint: "fingerprint", bluetooth: "bluetooth", storage: "harddisk", smartcard: "usb", printer: "printer", display: "television", network: "lan", router: "web", wifi: "wifi", tv: "television" })[kind] ?? "devices";
+	}
+
+	readonly property string rawName: tile.device.name || `${tile.device.vendor}:${tile.device.product}`
+	// a bare id, or a driver name that ends in one: no name a person would use
+	readonly property bool rawId: /^[0-9a-f]{4}:[0-9a-f]{4}$/i.test(tile.rawName) || /^[A-Za-z]+[0-9A-Fa-f]+:[0-9]+ [0-9a-f]{4}:[0-9a-f]{4}$/i.test(tile.rawName)
+	readonly property string kindName: ({ keyboard: "Keyboard", mouse: "Mouse", trackball: "Trackball", touchpad: "Touchpad", gamepad: "Gamepad", tablet: "Tablet", touchscreen: "Touchscreen", "media keys": "Media keys", numpad: "Numpad", presenter: "Presenter", headset: "Headset", headphones: "Headphones", speaker: "Speaker", camera: "Camera", audio: "Audio device", fingerprint: "Fingerprint reader", bluetooth: "Bluetooth device", storage: "Storage", smartcard: "Smart card reader", printer: "Printer" })[tile.device.kind] ?? ""
+	readonly property string displayName: tile.rawId && tile.kindName ? tile.kindName : tile.cleanName(tile.rawName)
+	readonly property string subLine: tile.rawId && !tile.kindName && !tile.line.includes(tile.rawName) ? `${tile.rawName} · ${tile.line}` : tile.line
+
+	// "Sennheiser Sennheiser PC 8.2" -> "Sennheiser PC 8.2"
+	function cleanName(name) {
+		const words = String(name).trim().split(/\s+/);
+		return words.filter((w, i) => i === 0 || w.toLowerCase() !== words[i - 1].toLowerCase()).join(" ");
 	}
 
 	Layout.fillWidth: true
@@ -61,14 +75,21 @@ Rectangle {
 
 			StyledText {
 				Layout.fillWidth: true
-				text: tile.device.name || `${tile.device.vendor}:${tile.device.product}`
+				text: tile.displayName
 				font.weight: Font.DemiBold
 				elide: Text.ElideRight
+
+				HoverHandler {
+					id: nameHover
+				}
+
+				ToolTip.visible: nameHover.hovered && tile.displayName !== tile.rawName
+				ToolTip.text: tile.rawName
 			}
 
 			StyledText {
 				Layout.fillWidth: true
-				text: tile.line
+				text: tile.subLine
 				tone: Theme.textSubtle
 				font.pixelSize: Theme.size.small
 				elide: Text.ElideRight
@@ -79,7 +100,8 @@ Rectangle {
 			visible: tile.isKnown && !tile.pluginOn
 			variant: "tonal"
 			icon: "power"
-			text: "Switch on"
+			text: "Enable"
+			tip: "Enable support"
 			onActivated: Plugins.set(tile.handler.plugin, true)
 		}
 
@@ -105,6 +127,7 @@ Rectangle {
 			implicitWidth: 30
 			implicitHeight: 30
 			icon: tile.dropIcon
+			tip: tile.device.source === "custom" ? "Remove" : "Hide"
 			variant: "ghost"
 			onClicked: tile.drop()
 		}

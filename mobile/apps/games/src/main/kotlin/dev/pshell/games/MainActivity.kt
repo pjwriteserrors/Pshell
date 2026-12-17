@@ -1,5 +1,6 @@
 package dev.pshell.games
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -50,16 +51,17 @@ class MainActivity : ComponentActivity(), Shell {
 		if (intent.action == Intent.ACTION_SEND) {
 			val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
 			val request = Share.parse(text, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty())
-			nav.go(TabId.Wishlist)
-			if (request == null) app.repo.say("No store page in it")
-			else lifecycleScope.launch { app.repo.wish(request)?.let { app.repo.say("${it.title} is on the wish list") } }
+			nav.go(TabId.Deals)
+			nav.deal = 1
+			if (request == null) app.repo.say(tr("No store page in it"))
+			else lifecycleScope.launch { app.repo.wish(request)?.let { app.repo.say(tr("%s is on the wish list", it.title)) } }
 			return
 		}
 		when (intent.getStringExtra(EXTRA_TAB)) {
 			"library" -> nav.go(TabId.Library)
 			"stats" -> nav.go(TabId.Stats)
-			"free" -> nav.go(TabId.Free)
-			"wishlist" -> nav.go(TabId.Wishlist)
+			"free" -> { nav.go(TabId.Deals); nav.deal = 0 }
+			"wishlist" -> { nav.go(TabId.Deals); nav.deal = 1 }
 		}
 		intent.getStringExtra(EXTRA_GAME)?.takeIf { it.isNotEmpty() }?.let { key ->
 			nav.go(TabId.Library)

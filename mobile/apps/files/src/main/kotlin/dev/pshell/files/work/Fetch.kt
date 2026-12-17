@@ -1,5 +1,6 @@
 package dev.pshell.files.work
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,9 +43,9 @@ object Notes {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(WATCH, context.getString(R.string.channel_watch), NotificationManager.IMPORTANCE_LOW))
-		manager.createNotificationChannel(NotificationChannel(DONE, context.getString(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT))
-		manager.createNotificationChannel(NotificationChannel(TRANSFER, context.getString(R.string.channel_transfer), NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(WATCH, tr("Downloads on the PC"), NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(DONE, tr("Finished downloads"), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(TRANSFER, tr("Transfers"), NotificationManager.IMPORTANCE_LOW))
 	}
 
 	fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -75,7 +76,7 @@ class FetchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
 	override suspend fun doWork(): Result {
 		val pc = inputData.getString(PC).orEmpty()
-		val pcName = inputData.getString(PC_NAME).orEmpty().ifEmpty { "PC" }
+		val pcName = inputData.getString(PC_NAME).orEmpty().ifEmpty { tr("PC") }
 		val path = inputData.getString(PATH).orEmpty()
 		val blob = inputData.getString(BLOB).orEmpty()
 		val name = inputData.getString(NAME).orEmpty().ifEmpty { path.substringAfterLast('/') }.ifEmpty { "file" }
@@ -126,7 +127,7 @@ class FetchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 				val tap = PendingIntent.getActivity(app, note, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 				runCatching {
 					manager.notify(note + 1, NotificationCompat.Builder(app, Notes.DONE).setSmallIcon(R.drawable.ic_notification)
-						.setContentTitle(name).setContentText("From $pcName · Download/$pcName").setContentIntent(tap).setAutoCancel(true).build())
+						.setContentTitle(name).setContentText(tr("From %s", pcName) + " · Download/$pcName").setContentIntent(tap).setAutoCancel(true).build())
 				}
 			}
 			app.widgets()

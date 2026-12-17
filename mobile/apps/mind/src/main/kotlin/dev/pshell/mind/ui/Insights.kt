@@ -1,5 +1,7 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -56,14 +58,22 @@ import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val PERIODS = listOf(30 to "30 days", 90 to "90 days", 365 to "Year")
+private val PERIODS = listOf(30, 90, 365)
+
+private fun periodLabel(days: Int) = when (days) {
+	30 -> tr("30 days")
+	90 -> tr("90 days")
+	365 -> tr("Year")
+	else -> tr("%d days", days)
+}
 
 @Composable
 private fun SubNav(year: Boolean, onYear: (Boolean) -> Unit) {
 	Row(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(CircleShape).background(Theme.colors.surface).padding(4.dp)) {
-		for ((label, on) in listOf("Year" to year, "Patterns" to !year)) {
+		for ((isYear, label) in listOf(true to tr("Year"), false to tr("Patterns"))) {
+			val on = isYear == year
 			Text(
-				label, Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.surface3 else Theme.colors.surface).clickable { onYear(label == "Year") }.padding(vertical = 8.dp),
+				label, Modifier.weight(1f).clip(CircleShape).background(if (on) Theme.colors.surface3 else Theme.colors.surface).clickable { onYear(isYear) }.padding(vertical = 8.dp),
 				color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(13.5f, if (on) 600 else 400), textAlign = TextAlign.Center,
 			)
 		}
@@ -80,7 +90,7 @@ fun InsightsScreen(app: App, nav: Nav) {
 	val moods = remember(entries) { dailyMood(entries) }
 	val years = remember(moods) { (moods.keys.map { it.year } + LocalDate.now().year).distinct().sortedDescending() }
 	Body {
-		Head("Insights") {
+		Head(tr("Insights")) {
 			if (yearView && years.size > 1) Box(Modifier.clip(CircleShape).clickable { year = years[(years.indexOf(year) + 1) % years.size] }) { Chip("$year", "chevron_left") }
 		}
 		SubNav(yearView) { yearView = it }
@@ -88,7 +98,7 @@ fun InsightsScreen(app: App, nav: Nav) {
 		else {
 			@OptIn(ExperimentalLayoutApi::class)
 			FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				for ((days, label) in PERIODS) Pick(label, days == period) { period = days }
+				for (days in PERIODS) Pick(periodLabel(days), days == period) { period = days }
 			}
 			val patterns = remember(moods, facts, period) { Patterns.compute(moods, facts, tagsByDay(entries), LocalDate.now().minusDays(period.toLong())) }
 			if (patterns.isNotEmpty()) Card(tight = true) {
@@ -134,7 +144,7 @@ private fun YearCard(year: Int, moods: Map<LocalDate, Double>, onDay: (LocalDate
 			val values = moods.filterKeys { it.year == year }.values
 			if (values.isNotEmpty()) {
 				Text("%.1f".format(values.average()), color = Theme.colors.fg, style = Theme.text(16f, 700))
-				Text("avg", color = Theme.colors.muted, style = Theme.text(12f))
+				Text(tr("avg"), color = Theme.colors.muted, style = Theme.text(12f))
 			}
 		}
 	}
@@ -148,8 +158,8 @@ private fun PatternRow(p: Pattern, onClick: () -> Unit) {
 	) {
 		Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) { Glyph(p.factor.icon, 18f) }
 		Column(Modifier.weight(1f)) {
-			Text(p.factor.title, color = Theme.colors.fg, style = Theme.text(14f, 600), maxLines = 1)
-			Text("${p.factor.source} · ${p.days} ${p.factor.unit}", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+			Text(tr(p.factor.title), color = Theme.colors.fg, style = Theme.text(14f, 600), maxLines = 1)
+			Text("${tr(p.factor.source)} · ${p.days} ${tr(p.factor.unit)}", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 		}
 		val neg = p.effect < 0
 		val color = moodColor(if (neg) 1 else 4)
@@ -181,16 +191,16 @@ fun PatternScreen(app: App, nav: Nav, page: Page.Pattern) {
 	val from = LocalDate.now().minusDays(page.days.toLong())
 	val pattern = remember(moods, facts) { Patterns.compute(moods, facts, tagsByDay(entries), from).firstOrNull { it.key == page.key } }
 	Body {
-		SubHead(pattern?.factor?.title ?: "", onBack = { nav.pop() })
+		dev.pshell.lib.ui.BackHeader(pattern?.factor?.title?.let { tr(it) } ?: "", nav::pop)
 		if (pattern == null) return@Body
 		val color = moodColor(if (pattern.effect < 0) 1 else 4)
 		Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 14.dp)) {
 			Text(Patterns.signed(pattern.effect), color = color, style = Theme.text(42f, 700, (-1).sp))
-			Text("${pattern.days} ${pattern.factor.unit} · ${"%.1f".format(pattern.with)} against ${"%.1f".format(pattern.without)}", color = Theme.colors.muted, style = Theme.text(13f))
+			Text(tr("%d %s · %.1f against %.1f", pattern.days, tr(pattern.factor.unit), pattern.with, pattern.without), color = Theme.colors.muted, style = Theme.text(13f))
 		}
 		val buckets = remember(pattern, moods, facts) { Patterns.buckets(pattern.factor, moods, facts, from) }
 		val bars = if (buckets.any { it.second != null }) buckets.map { it.first.label to it.second }
-		else listOf("With" to pattern.with, "Without" to pattern.without)
+		else listOf(tr("With") to pattern.with, tr("Without") to pattern.without)
 		Card {
 			Row(Modifier.fillMaxWidth().height(168.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.Bottom) {
 				for ((label, value) in bars) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -203,10 +213,10 @@ fun PatternScreen(app: App, nav: Nav, page: Page.Pattern) {
 				}
 			}
 		}
-		pattern.factor.metric?.let { metric -> Lines(moods, facts, metric, pattern.factor.title.substringBefore(' ').let { if (pattern.factor.key == "sleep") "Sleep" else pattern.factor.title }) }
+		pattern.factor.metric?.let { metric -> Lines(moods, facts, metric, pattern.factor.title.substringBefore(' ').let { if (pattern.factor.key == "sleep") tr("Sleep") else tr(pattern.factor.title) }) }
 		Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			Chip(pattern.factor.source, pattern.factor.icon)
-			Chip(PERIODS.firstOrNull { it.first == page.days }?.second ?: "${page.days} days")
+			Chip(tr(pattern.factor.source), pattern.factor.icon)
+			Chip(periodLabel(page.days))
 		}
 	}
 }
@@ -224,9 +234,9 @@ private fun Lines(moods: Map<LocalDate, Double>, facts: Map<LocalDate, DayFacts>
 	Card {
 		Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 			Legend(name, blue)
-			Legend("Mood", green)
+			Legend(tr("Mood"), green)
 			Box(Modifier.weight(1f))
-			Text("30 days", color = Theme.colors.muted, style = Theme.text(12f))
+			Text(tr("30 days"), color = Theme.colors.muted, style = Theme.text(12f))
 		}
 		Canvas(Modifier.fillMaxWidth().height(96.dp)) {
 			fun line(list: List<Double?>, color: androidx.compose.ui.graphics.Color) {
@@ -268,18 +278,18 @@ fun DayScreen(app: App, nav: Nav, page: Page.Day) {
 	val written = list.filter { it !is CheckIn }
 	val f = facts[page.date]
 	Body {
-		SubHead(shortDay(page.date), onBack = { nav.pop() })
+		dev.pshell.lib.ui.BackHeader(shortDay(page.date), nav::pop)
 		if (checkIns.isNotEmpty()) Card(modifier = Modifier) {
 			for ((i, c) in checkIns.withIndex()) {
 				if (i > 0) HorizontalDivider(color = Theme.colors.line, thickness = 1.dp)
 				Row(
-					Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { app.repo.delete(c.id); app.repo.say("Deleted") }).padding(vertical = 9.dp),
+					Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { app.repo.delete(c.id); app.repo.say(tr("Deleted")) }).padding(vertical = 9.dp),
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 				) {
 					Box(Modifier.width(22.dp)) { Glyph(entryIcon(c), 20f, Theme.colors.muted) }
 					Column(Modifier.weight(1f)) {
-						Text("${c.slot.name} · ${MOODS[c.mood - 1]}", color = Theme.colors.fg, style = Theme.text(15f, 600))
-						Text((listOf(clock(c.at)) + listOfNotNull(c.feelings.joinToString(", ").lowercase().ifEmpty { null }, c.tags.joinToString(", ").ifEmpty { null })).joinToString(" · "),
+						Text("${slotLabel(c.slot)} · ${tr(MOODS[c.mood - 1])}", color = Theme.colors.fg, style = Theme.text(15f, 600))
+						Text((listOf(clock(c.at)) + listOfNotNull(c.feelings.joinToString(", ") { tr(it) }.lowercase().ifEmpty { null }, c.tags.joinToString(", ") { tr(it) }.ifEmpty { null })).joinToString(" · "),
 							color = Theme.colors.muted, style = Theme.text(12.5f))
 						if (c.note.isNotBlank()) Text(c.note, Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(13.5f))
 					}
@@ -289,15 +299,15 @@ fun DayScreen(app: App, nav: Nav, page: Page.Day) {
 		}
 		if (f != null) {
 			val tiles = listOfNotNull(
-				f.sleepMin?.let { Triple("sleep", "${it / 60} h ${it % 60}", "Sleep") },
-				f.hrv?.let { Triple("heart_pulse", "$it ms", "HRV") },
-				f.stress?.let { Triple("thermometer", "$it", "Stress") },
-				f.steps?.let { Triple("walk", "%,d".format(it), "Steps") },
-				f.events?.let { Triple("calendar", "$it", "Events") },
-				f.screenSec?.let { Triple("cellphone", "${it / 3600} h ${it % 3600 / 60}", "Screen") },
-				f.training?.let { Triple("dumbbell", if (it) "Yes" else "–", "Training") },
-				f.headache?.let { Triple("heart_pulse", if (it) "Yes" else "No", "Headache") },
-				f.kcal?.let { Triple("coffee_outline", "%,d".format(it.roundToInt()), "kcal") },
+				f.sleepMin?.let { Triple("sleep", tr("%d h %d", it / 60, it % 60), tr("Sleep")) },
+				f.hrv?.let { Triple("heart_pulse", tr("%d ms", it), "HRV") },
+				f.stress?.let { Triple("thermometer", "$it", tr("Stress")) },
+				f.steps?.let { Triple("walk", "%,d".format(Lang.locale, it), tr("Steps")) },
+				f.events?.let { Triple("calendar", "$it", tr("Events")) },
+				f.screenSec?.let { Triple("cellphone", tr("%d h %d", it / 3600, it % 3600 / 60), tr("Screen")) },
+				f.training?.let { Triple("dumbbell", if (it) tr("Yes") else "–", tr("Training")) },
+				f.headache?.let { Triple("heart_pulse", if (it) tr("Yes") else tr("No"), tr("Headache")) },
+				f.kcal?.let { Triple("coffee_outline", "%,d".format(Lang.locale, it.roundToInt()), "kcal") },
 			)
 			@OptIn(ExperimentalLayoutApi::class)
 			FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
@@ -312,7 +322,7 @@ fun DayScreen(app: App, nav: Nav, page: Page.Day) {
 			}
 		}
 		if (written.isNotEmpty()) {
-			Label("Written")
+			Label(tr("Written"))
 			for (e in written) JournalCard(e) { open(nav, e) }
 		}
 	}

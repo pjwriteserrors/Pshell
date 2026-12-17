@@ -1,6 +1,6 @@
 // Smart Home: lights (WLED strips straight on the LAN at home, Home Assistant
 // lamps, the PCs' OpenRGB), scenes, plugs and energy, the washing machine,
-// the vacuum and the 3D printer, widgets (docs/smarthome-app.md,
+// the vacuum (the printer is the Printer app), widgets (docs/smarthome-app.md,
 // docs/mockups/smarthome-app.html). Signed like :core, so it may bind the
 // base app's CoreService.
 plugins {
@@ -64,11 +64,6 @@ dependencies {
 	implementation("com.squareup.okhttp3:okhttp:5.5.0")
 	implementation("androidx.glance:glance-appwidget:1.2.0")
 	implementation("androidx.work:work-runtime-ktx:2.11.2")
-	// the printer's camera (FLV through the PC's link)
-	implementation("androidx.media3:media3-exoplayer:1.8.0")
-	implementation("androidx.media3:media3-ui:1.8.0")
-	// spool labels (QR `pshell:spool:<id>`), scanned and shown; as the base app, Calendar and Health
-	implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
 	testImplementation("junit:junit:4.13.2")
 }

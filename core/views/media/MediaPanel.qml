@@ -256,6 +256,7 @@ Drawer {
 					IconButton {
 						visible: Plugins.on("song-detection")
 						icon: "waveform"
+						tip: "Identify song"
 						iconSize: 18
 						checked: SongDetect.listening
 						onClicked: SongDetect.toggle()
@@ -264,6 +265,7 @@ Drawer {
 					IconButton {
 						visible: Plugins.on("lyrics")
 						icon: "microphone_variant"
+						tip: "Lyrics"
 						iconSize: 18
 						checked: Lyrics.open
 						onClicked: Lyrics.toggle()
@@ -273,6 +275,7 @@ Drawer {
 					IconButton {
 						visible: root.ownPlayer || root.ownVideo
 						icon: "open_in_new"
+						tip: "Open player"
 						iconSize: 18
 						onClicked: root.ownVideo ? Video.showWindow() : Music.showWindow()
 					}
@@ -323,6 +326,7 @@ Drawer {
 							implicitHeight: 32
 							iconSize: 18
 							icon: tabRow.modelData.muted ? "volume_off" : "volume_high"
+							tip: tabRow.modelData.muted ? "Unmute tab" : "Mute tab"
 							checked: tabRow.modelData.muted
 							onClicked: WebLink.mute(tabRow.modelData, !tabRow.modelData.muted)
 						}
@@ -451,6 +455,7 @@ Drawer {
 				IconButton {
 					visible: Media.player?.shuffleSupported ?? false
 					icon: "shuffle"
+					tip: "Shuffle"
 					iconSize: 18
 					checked: Media.player?.shuffle ?? false
 					onClicked: Media.player.shuffle = !Media.player.shuffle
@@ -460,6 +465,7 @@ Drawer {
 					implicitWidth: 46
 					implicitHeight: 46
 					icon: "skip_previous"
+					tip: "Previous"
 					variant: "tonal"
 					enabled: Media.player?.canGoPrevious ?? false
 					onClicked: Media.player?.previous()
@@ -469,10 +475,11 @@ Drawer {
 					implicitWidth: 64
 					implicitHeight: 64
 					radius: Media.playing ? 22 : 32
-					color: Theme.primary
-					tint: Theme.onPrimary
+					color: Media.hasPlayer ? Theme.primary : Theme.layer2
+					tint: Media.hasPlayer ? Theme.onPrimary : Theme.textSubtle
 					pressedScale: 0.86
 					interactive: Media.hasPlayer
+					tip: Media.playing ? "Pause" : "Play"
 					onClicked: Media.player?.togglePlaying()
 
 					Behavior on radius {
@@ -485,7 +492,7 @@ Drawer {
 						anchors.centerIn: parent
 						icon: Media.playing ? "pause" : "play"
 						size: 30
-						color: Theme.onPrimary
+						color: Media.hasPlayer ? Theme.onPrimary : Theme.textSubtle
 					}
 				}
 
@@ -493,6 +500,7 @@ Drawer {
 					implicitWidth: 46
 					implicitHeight: 46
 					icon: "skip_next"
+					tip: "Next"
 					variant: "tonal"
 					enabled: Media.player?.canGoNext ?? false
 					onClicked: Media.player?.next()
@@ -501,6 +509,7 @@ Drawer {
 				IconButton {
 					visible: Media.player?.loopSupported ?? false
 					icon: (Media.player?.loopState ?? MprisLoopState.None) === MprisLoopState.Track ? "repeat_once" : "repeat"
+					tip: "Repeat"
 					iconSize: 18
 					checked: (Media.player?.loopState ?? MprisLoopState.None) !== MprisLoopState.None
 					onClicked: {
@@ -833,6 +842,7 @@ Drawer {
 						implicitWidth: 28
 						implicitHeight: 28
 						icon: "close"
+						tip: "Dismiss"
 						onClicked: SongDetect.dismiss()
 					}
 				}

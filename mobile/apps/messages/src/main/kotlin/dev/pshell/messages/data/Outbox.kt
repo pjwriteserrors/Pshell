@@ -1,5 +1,6 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.net.Uri
 import dev.pshell.lib.core.get
@@ -207,7 +208,7 @@ class Outbox(private val context: Context, private val repo: Repo) {
 
 		// big ones: onto the NAS, a link for each
 		for (pick in e.picks.filter { it.id in e.linked && it.id !in e.links }) {
-			if (nas.resolve() == null) throw LinkError("offline", "The NAS is not reachable")
+			if (nas.resolve() == null) throw LinkError("offline", tr("The NAS is not reachable"))
 			val path = if (pick.fromNas) pick.nas else e.nasPaths[pick.id] ?: run {
 				val folder = MailPlan.nasFolder(LocalDate.now().toString())
 				val taken = nas.ls(folder).map { it.name }.toSet() + e.nasPaths.values.filter { it.startsWith("$folder/") }.map { it.substringAfterLast('/') }
@@ -230,7 +231,7 @@ class Outbox(private val context: Context, private val repo: Repo) {
 				val answer = withContext(Dispatchers.IO) {
 					repo.core.upload(pc.id, pick.name, open(pick), pick.size, pick.type.ifEmpty { "application/octet-stream" }, mapOf("ticket" to ticket), ::moved)
 				}
-				val path = answer["path"].str.ifEmpty { throw LinkError("failed", "${pick.name} did not arrive") }
+				val path = answer["path"].str.ifEmpty { throw LinkError("failed", tr("%s did not arrive", pick.name)) }
 				e = e.copy(uploaded = e.uploaded + (pick.id to path))
 				update(e)
 				base += pick.size

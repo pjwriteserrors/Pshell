@@ -21,6 +21,7 @@ A member sees the PCs they own or were granted (access.py); waking,
 cancelling, pairing and commands need `control` on the PC.
 """
 import asyncio
+import ipaddress
 import re
 import secrets
 import socket
@@ -34,12 +35,16 @@ TICK = 10           # seconds between looks while nothing is going on
 FAST = 2            # … and while a wake is under way
 WAKING = 240        # how long a wake counts as under way
 TICKET = 15 * 60    # how long a woken device may take its ticket
+# Docker's own address pools: what a device's last address is when it came in through the VPN
+DOCKER = ipaddress.ip_network("172.16.0.0/12")
 SESSION = 150       # a session report is fresh this long
 KNOCK = 1.2         # seconds a knock waits
 PORTS = (22, 9, 445, 3389)   # anything that answers, even with a refusal
 SUNSHINE = 47989
 KINDS = ("pc", "laptop")
 MAC = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+GAME = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")   # a game of the PC's library (games.py ids)
+ACTIONS = ("shutdown", "reboot", "lock", "sunshine", "game", "game-stop")
 
 
 def norm_mac(mac):
@@ -52,6 +57,30 @@ def magic_packet(mac):
     if len(raw) != 6:
         raise ValueError("Bad mac")
     return b"\xff" * 6 + raw * 16
+
+
+def read_bridged(path="/proc/net/arp"):
+    """The addresses the ARP table has behind a container bridge (br-…, docker…, veth…)."""
+    found = set()
+    try:
+        lines = open(path).read().splitlines()[1:]
+    except OSError:
+        return found
+    for line in lines:
+        parts = line.split()
+        if len(parts) >= 6 and parts[5].startswith(("br-", "docker", "veth")):
+            found.add(parts[0])
+    return found
+
+
+def usable_last_ip(ip, bridged=()):
+    """Whether a device's last address can still find it: not loopback, and not
+    a container's, which is where every device seen through the VPN (wg-easy's
+    NAT) comes from; a knock there reaches the container, not the device."""
+    if not re.match(r"^\d+\.\d+\.\d+\.\d+$", ip or ""):
+        return False
+    address = ipaddress.ip_address(ip)
+    return not address.is_loopback and ip not in bridged and address not in DOCKER
 
 
 def read_arp(path="/proc/net/arp"):
@@ -130,6 +159,8 @@ class Power:
             "session": fresh, "user": session["user"] if fresh else "",
             "stream": bool(look.get("stream")) or (fresh and bool(session.get("stream"))),
             "host": session.get("host", "") if session else "",
+            "games": list(session.get("games") or []) if fresh else [],
+            "game_error": session.get("game_error") if fresh else None,
             "waking": waking and not (online and (not ticket or not ticket["login"] or fresh)),
             "ticket": {key: ticket[key] for key in ("login", "stream", "until", "by")} if ticket else None,
         }
@@ -146,12 +177,12 @@ class Power:
             self.hub.emit("power", devices=devices)
 
     # ── looking ────────────────────────────────────────────────────────────
-    async def look(self, row, arp):
+    async def look(self, row, arp, bridged=()):
         ident = row["id"]
         mac = norm_mac(row.get("mac"))
         ip = arp.get(mac) if mac else ""
         last_ip = str(row.get("last_ip") or "")
-        if not ip and re.match(r"^\d+\.\d+\.\d+\.\d+$", last_ip) and not last_ip.startswith("127."):
+        if not ip and usable_last_ip(last_ip, bridged):
             ip = last_ip
         before = self.looks.get(ident, {})
         if not ip:
@@ -169,7 +200,8 @@ class Power:
     async def round(self):
         rows = [row for row in self.rows() if norm_mac(row.get("mac")) or row.get("last_ip")]
         arp = await asyncio.to_thread(read_arp, self.arp_path)
-        await asyncio.gather(*(self.look(row, arp) for row in rows))
+        bridged = await asyncio.to_thread(read_bridged, self.arp_path)
+        await asyncio.gather(*(self.look(row, arp, bridged) for row in rows))
         now = time.time()
         for ident in [key for key, until in self.waking.items() if until < now]:
             self.waking.pop(ident, None)
@@ -294,8 +326,17 @@ async def report(request):
     if data.get("session") is False:
         power.sessions.pop(who.id, None)
     else:
+        before = power.sessions.get(who.id) or {}
+        games = data.get("games", before.get("games") or [])
+        games = [game for game in games if isinstance(game, str) and GAME.match(game)][:8] if isinstance(games, list) else []
+        error = data.get("game_error", before.get("game_error"))
+        if isinstance(error, dict) and GAME.match(str(error.get("id") or "")):
+            error = {"id": str(error["id"]), "error": str(error.get("error") or "")[:200], "at": float(error.get("at") or time.time())}
+        else:
+            error = None
         power.sessions[who.id] = {"at": time.time(), "user": str(data.get("user") or "")[:64],
-                                  "stream": bool(data.get("stream")), "host": str(data.get("host") or "")[:64]}
+                                  "stream": bool(data.get("stream")), "host": str(data.get("host") or "")[:64],
+                                  "games": games, "game_error": error}
     ticket = power.ticket_of(who.id)
     wants = bool(ticket and ticket["stream"])
     if data.get("stream_taken"):
@@ -325,13 +366,19 @@ async def command(request):
     who = access.need_device(request, request.match_info["id"], "control")
     data = await body(request)
     action = str(data.get("action") or "")
-    if action not in ("shutdown", "reboot", "lock", "sunshine"):
+    if action not in ACTIONS:
         raise Refused(400, "Unknown action", "invalid")
+    extra = {}
+    if action in ("game", "game-stop"):
+        game = str(data.get("game") or "")
+        if not GAME.match(game):
+            raise Refused(400, "Which game?", "invalid")
+        extra = {"game": game, "stream": bool(data.get("stream")), "to": str(getattr(who, "name", "") or who.label)[:40]}
     row = request.app["auth"].device(request.match_info["id"])
     if not row:
         raise Refused(404, "No such PC", "missing")
-    request.app["log"].add("device_command", who.label, client_ip(request), {"id": row["id"], "action": action})
-    request.app["hub"].emit("power_command", device=row["id"], action=action, by=who.label, nonce=secrets.token_hex(6))
+    request.app["log"].add("device_command", who.label, client_ip(request), {"id": row["id"], "action": action, **({"game": extra["game"]} if extra else {})})
+    request.app["hub"].emit("power_command", device=row["id"], action=action, by=who.label, nonce=secrets.token_hex(6), **extra)
     return {"ok": True}
 
 

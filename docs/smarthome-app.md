@@ -101,7 +101,7 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
 - **Vacuum** (`ui/VacuumScreen.kt`, `data/Vacuum.kt`; core `…/vacuum`, `…/vacuum/map`,
   `…/vacuum/call`, `…/vacuum/dismiss`): Home Assistant's notes of the robot ("Clean the sensors")
   under the buttons, ✓ dismisses one there (mockup `redesign/vacuum-care.html` A), the first on
-  Home's card in amber, each new one as notification `vacuum_care`; the map from the pixel runs (rooms, walls, path, robot, charger, obstacles), rooms
+  Home's card in amber, each new one as notification `vacuum_care`; the map from the pixel runs (rooms, walls, path, robot, charger, obstacles), live (again on every camera change, every 3 s while it drives), rooms
   tapped in order, zone (a box, ×1–3), go here, find robot; mode, suction, water, passes; one main
   button by state (all, n rooms, zone, go here, stop, resume), pause, dock; station levels, last run.
   Settings: every group of the portal compact (cleaning, per room, station, care with hold to reset,

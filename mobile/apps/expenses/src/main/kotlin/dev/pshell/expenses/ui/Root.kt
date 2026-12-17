@@ -1,5 +1,6 @@
 package dev.pshell.expenses.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,11 +48,21 @@ import dev.pshell.lib.ui.Theme
 /** What the screens ask of the activity. */
 interface Shell {
 	fun openCore()
+
+	/** another pshell app (`dev.pshell.<app>`) with one extra (its tab, what to open) */
+	fun openApp(app: String, key: String = "", value: String = "")
 }
 
-enum class TabId(val label: String, val icon: String) {
-	Overview("Overview", "wallet_outline"),
-	Due("Due", "calendar_clock"),
+enum class TabId(val icon: String) {
+	Overview("wallet_outline"),
+	Due("calendar_clock"),
+	Receipts("receipt");
+
+	val label: String get() = when (this) {
+		Overview -> tr("Overview")
+		Due -> tr("Due")
+		Receipts -> tr("Receipts")
+	}
 }
 
 /** A screen over the tabs. */
@@ -66,6 +77,7 @@ sealed interface Page {
 
 	/** a new group (null) or its name, colour and icon */
 	data class Look(val group: String?) : Page
+	data object Settings : Page
 }
 
 class Nav {
@@ -100,10 +112,10 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
-				else -> Main(app, nav)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
+				else -> Main(app, shell, nav)
 			}
 		}
 	}
@@ -119,7 +131,7 @@ private fun Needs(action: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Main(app: App, nav: Nav) {
+private fun Main(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val snackbar = remember { SnackbarHostState() }
 	val message by repo.message.collectAsState()
@@ -140,18 +152,20 @@ private fun Main(app: App, nav: Nav) {
 				is Page.New -> NewScreen(app, nav, page)
 				is Page.Members -> MembersScreen(app, nav, page.group)
 				is Page.Look -> LookScreen(app, nav, page.group)
+				Page.Settings -> SettingsScreen(app, shell, nav)
 				null -> when (nav.tab) {
-					TabId.Overview -> OverviewScreen(app, nav)
+					TabId.Overview -> OverviewScreen(app, shell, nav)
 					TabId.Due -> DueScreen(app, nav)
+					TabId.Receipts -> ReceiptsScreen(app, shell)
 				}
 			}
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) dev.pshell.lib.ui.DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(
+		dev.pshell.lib.ui.Dock(
 			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
 	}
 }

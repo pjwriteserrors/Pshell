@@ -1,6 +1,7 @@
 package dev.pshell.work
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -33,9 +34,10 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		Icons.load(this)
 		val prefs = getSharedPreferences("work-app", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core, scope)
@@ -45,6 +47,7 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
@@ -52,6 +55,7 @@ class App : Application() {
 		scope.launch {
 			repo.work.drop(1).map { listOf(it.current, it.today?.trackingMinutes, it.focus) }.distinctUntilChanged().collect { Widgets.update(this@App) }
 		}
+		scope.launch { Lang.changes.drop(1).collect { Notify.channels(this@App); Widgets.update(this@App) } }
 		scope.launch { repo.todos.drop(1).collect { Widgets.update(this@App) } }
 		scope.launch { repo.agents.drop(1).collect { Widgets.update(this@App) } }
 		scope.launch { repo.breaks.drop(1).collect { Widgets.update(this@App) } }

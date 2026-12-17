@@ -15,13 +15,29 @@ Item {
 	property string icon: ""
 	property bool active: false
 	property bool recording: false
-	property real maxWidth: 1060
+	property real maxWidth: 1100
 	default property alias content: column.data
 	property alias flickable: flick
 	property alias headerTrailing: trailing.data
 	// a column on the right that stays while the cards scroll (a preview)
 	property alias aside: asideHolder.data
 	property real asideWidth: 0
+	readonly property bool hasAside: root.asideWidth > 0 && !root.unavailable
+	// about 40 % of the page, never under 320
+	readonly property real asideW: Math.min(520, Math.max(320, root.width * 0.34))
+	// too narrow to keep the controls usable next to it: the aside stacks above the cards
+	readonly property bool asideBeside: root.hasAside && root.width - root.asideW - 28 >= 620
+	readonly property bool asideStacked: root.hasAside && !root.asideBeside
+	readonly property real asideStackHeight: 220
+	// opened from another page (a device from the hub): a way back in the header
+	property bool backable: false
+	signal back()
+	// the device is away: one line instead of the cards
+	property bool unavailable: false
+	// several pages shown as one: [{ value, label }], `pageTab` the one this is
+	property var pageTabs: []
+	property string pageTab: ""
+	signal tabPicked(string tab)
 
 	function cards() {
 		const out = [];
@@ -68,9 +84,10 @@ Item {
 		id: flick
 
 		anchors.left: parent.left
-		anchors.top: parent.top
+		anchors.top: root.asideStacked ? asideHolder.bottom : parent.top
+		anchors.topMargin: root.asideStacked ? 8 : 0
 		anchors.bottom: parent.bottom
-		width: parent.width - (root.asideWidth > 0 ? root.asideWidth + 28 : 0)
+		width: parent.width - (root.asideBeside ? root.asideW + 28 : 0)
 		contentWidth: width
 		contentHeight: body.implicitHeight + 64
 		boundsBehavior: Flickable.StopAtBounds
@@ -80,14 +97,22 @@ Item {
 		ColumnLayout {
 			id: body
 
-			x: root.asideWidth > 0 ? 32 : Math.max(32, (flick.width - root.maxWidth) / 2)
+			x: root.asideBeside ? 32 : Math.max(32, (flick.width - root.maxWidth) / 2)
 			y: 30
-			width: Math.min(root.maxWidth, flick.width - (root.asideWidth > 0 ? 36 : 64))
+			width: Math.min(root.maxWidth, flick.width - (root.asideBeside ? 36 : 64))
 			spacing: 22
 
 			RowLayout {
 				Layout.fillWidth: true
 				spacing: 16
+
+				IconButton {
+					Layout.alignment: Qt.AlignVCenter
+					visible: root.backable
+					icon: "chevron_left"
+					tip: "Back"
+					onClicked: root.back()
+				}
 
 				ColumnLayout {
 					Layout.fillWidth: true
@@ -113,7 +138,18 @@ Item {
 					id: trailing
 
 					Layout.alignment: Qt.AlignBottom
+					visible: !root.unavailable
 					spacing: 8
+				}
+			}
+
+			Segmented {
+				Layout.preferredWidth: Math.min(body.width, 120 * root.pageTabs.length)
+				visible: root.pageTabs.length > 1
+				options: root.pageTabs
+				current: root.pageTab
+				onSelected: value => {
+					if (value !== root.pageTab) root.tabPicked(value);
 				}
 			}
 
@@ -121,6 +157,7 @@ Item {
 				id: column
 
 				Layout.fillWidth: true
+				visible: !root.unavailable
 				spacing: 16
 			}
 		}
@@ -129,14 +166,14 @@ Item {
 	Item {
 		id: asideHolder
 
-		visible: root.asideWidth > 0
+		visible: root.hasAside
 		anchors.right: parent.right
 		anchors.rightMargin: 28
 		anchors.top: parent.top
 		anchors.topMargin: 30
-		anchors.bottom: parent.bottom
-		anchors.bottomMargin: 28
-		width: root.asideWidth
+		height: root.asideStacked ? root.asideStackHeight : parent.height - 58
+		clip: root.asideStacked
+		width: root.asideStacked ? parent.width - 60 : root.asideW
 		opacity: root.active ? 1 : 0
 		transform: Translate {
 			x: root.active ? 0 : 30
@@ -153,5 +190,12 @@ Item {
 				duration: Motion.medium
 			}
 		}
+	}
+
+	EmptyState {
+		anchors.centerIn: parent
+		visible: root.unavailable
+		icon: "power_plug_off"
+		title: "Not connected"
 	}
 }

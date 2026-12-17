@@ -1,5 +1,6 @@
 package dev.pshell.music.data
 
+import dev.pshell.lib.ui.tr
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -48,11 +49,11 @@ class Recognizer(private val repo: Repo, private val scope: CoroutineScope) {
 			val result = try {
 				withContext(Dispatchers.IO) { listen() }
 			} catch (error: SecurityException) {
-				State.Failed("No microphone")
+				State.Failed(tr("No microphone"))
 			} catch (error: IOException) {
-				State.Failed(error.message ?: "NAS not reachable")
+				State.Failed(error.message ?: tr("NAS not reachable"))
 			} catch (error: IllegalStateException) {
-				State.Failed("The microphone is busy")
+				State.Failed(tr("The microphone is busy"))
 			}
 			if (isActive) state.value = result
 		}
@@ -69,7 +70,7 @@ class Recognizer(private val repo: Repo, private val scope: CoroutineScope) {
 		val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, RATE))
 		if (recorder.state != AudioRecord.STATE_INITIALIZED) {
 			recorder.release()
-			return State.Failed("No microphone")
+			return State.Failed(tr("No microphone"))
 		}
 		val heard = ByteArrayOutputStream()
 		val buffer = ByteArray(RATE)                 // half a second
@@ -110,7 +111,7 @@ class Recognizer(private val repo: Repo, private val scope: CoroutineScope) {
 				State.Found(Found(Grouping.foundId(title, artist), title, artist, answer["album"].str, answer["cover"].str, System.currentTimeMillis(), "phone", song?.path.orEmpty()), song)
 			}
 			"none" -> State.Nothing(answer["silent"].bool)
-			else -> State.Failed(answer["error"].str.ifEmpty { "Recognition failed" })
+			else -> State.Failed(answer["error"].str.ifEmpty { tr("Recognition failed") })
 		}
 	}
 

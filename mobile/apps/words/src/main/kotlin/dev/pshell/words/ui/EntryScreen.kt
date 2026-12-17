@@ -1,5 +1,6 @@
 package dev.pshell.words.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,10 @@ import coil3.compose.AsyncImage
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.IconBtn
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.SettingRow
+import dev.pshell.lib.ui.SettingsGroup
+import androidx.compose.runtime.collectAsState
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import dev.pshell.words.App
@@ -55,15 +59,7 @@ fun EntryScreen(app: App, shell: Shell, nav: Nav, page: Page.Entry) {
 	}
 	val entry = (lookup as? Lookup.Found)?.entry
 	Body {
-		Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			IconBtn("chevron_left") { nav.pop() }
-			Spacer(Modifier.weight(1f))
-			if (entry != null) {
-				val other = entry.langs.firstOrNull { it != entry.lang }
-				Pill(Languages.name(entry.lang), onClick = other?.let { { nav.pop(); nav.push(Page.Entry(entry.word, it)) } })
-			}
-			IconBtn("translate") { nav.translate(entry?.word ?: page.word) }
-		}
+		BackHeader("", nav::pop)
 		when (val state = lookup) {
 			null -> Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 				Text(page.word, color = Theme.colors.muted, style = Theme.text(32f, 700, (-0.8).sp), maxLines = 2)
@@ -72,16 +68,16 @@ fun EntryScreen(app: App, shell: Shell, nav: Nav, page: Page.Entry) {
 			is Lookup.Found -> Found(app, shell, nav, state.entry)
 			Lookup.None -> Column(Modifier.padding(horizontal = 2.dp)) {
 				Text(page.word, color = Theme.colors.fg, style = Theme.text(32f, 700, (-0.8).sp))
-				Text("No entry", Modifier.padding(top = 6.dp, bottom = 18.dp), color = Theme.colors.muted, style = Theme.text(14f))
-				Btn("Translate", { nav.translate(page.word) }, icon = "translate", primary = false)
+				Text(tr("No entry"), Modifier.padding(top = 6.dp, bottom = 18.dp), color = Theme.colors.muted, style = Theme.text(14f))
+				Btn(tr("Translate"), { nav.translate(page.word) }, icon = "translate", primary = false)
 			}
 			is Lookup.Failed -> Column(Modifier.padding(horizontal = 2.dp)) {
 				Text(page.word, color = Theme.colors.fg, style = Theme.text(32f, 700, (-0.8).sp))
 				Text(state.message, Modifier.padding(top = 6.dp, bottom = 18.dp), color = Theme.colors.muted, style = Theme.text(14f))
 				Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					if (state.code == "netcore" || state.code == "signin") Btn(state.message, shell::openCore)
-					else Btn("Try again", { attempt += 1 })
-					Btn("Translate", { nav.translate(page.word) }, icon = "translate", primary = false)
+					else Btn(tr("Try again"), { attempt += 1 })
+					Btn(tr("Translate"), { nav.translate(page.word) }, icon = "translate", primary = false)
 				}
 			}
 		}
@@ -90,8 +86,11 @@ fun EntryScreen(app: App, shell: Shell, nav: Nav, page: Page.Entry) {
 
 @Composable
 private fun Found(app: App, shell: Shell, nav: Nav, entry: Entry) {
-	// `.word`: typeset like a dictionary – the language as a kicker, the headword in a serif
-	dev.pshell.lib.ui.Kicker(Languages.name(entry.lang))
+	// `.word`: typeset like a dictionary – the language (tap: the other one), the headword in a serif
+	val other = entry.langs.firstOrNull { it != entry.lang }
+	Row(Modifier.padding(start = 2.dp, bottom = 6.dp)) {
+		Pill(Languages.name(entry.lang), on = other != null, onClick = other?.let { { nav.pop(); nav.push(Page.Entry(entry.word, it)) } })
+	}
 	Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 		Text(entry.word, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(40f, 600, (-0.6).sp).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, lineHeight = 44.sp))
 		Box(
@@ -119,13 +118,14 @@ private fun Found(app: App, shell: Shell, nav: Nav, entry: Entry) {
 		if (entry.example.isNotEmpty()) Example(entry.example, entry.lang)
 	}
 	if (entry.synonyms.isNotEmpty()) {
-		Label("Synonyms")
+		Label(tr("Synonyms"))
 		Opt { for (word in entry.synonyms) Pill(word) { nav.lookUp(word, entry.lang) } }
 	}
 	if (entry.origin.isNotEmpty()) {
-		Label("Origin")
+		Label(tr("Origin"))
 		Text(entry.origin, Modifier.padding(bottom = 12.dp), color = Theme.colors.muted, style = Theme.text(13.5f).copy(lineHeight = 20.sp))
 	}
+	TranslateLink(app, nav, entry)
 	// `.src`
 	Row(
 		Modifier.padding(top = 10.dp).clip(RoundedCornerShape(8.dp)).clickable { shell.open(entry.url) }.padding(vertical = 4.dp),
@@ -133,6 +133,18 @@ private fun Found(app: App, shell: Shell, nav: Nav, entry: Entry) {
 	) {
 		Glyph("open_in_new", 13f, Theme.colors.faint)
 		Text(entry.sources, color = Theme.colors.faint, style = Theme.text(11.5f))
+	}
+}
+
+/** the way to Translate with the word filled in, its translation already shown */
+@Composable
+private fun TranslateLink(app: App, nav: Nav, entry: Entry) {
+	val target by app.repo.target.collectAsState()
+	val translation by produceState("", entry.word, entry.lang, target) {
+		value = runCatching { app.repo.translator.translate(entry.word, entry.lang, target)?.text }.getOrNull().orEmpty()
+	}
+	SettingsGroup(Modifier.padding(top = 12.dp)) {
+		SettingRow("translate", tr("Translate"), value = translation.takeIf { it.isNotBlank() && !it.equals(entry.word, ignoreCase = true) }, nav = true, onClick = { nav.translate(entry.word) })
 	}
 }
 

@@ -1,5 +1,6 @@
 package dev.pshell.nas.work
 
+import dev.pshell.lib.ui.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,8 +28,8 @@ object Downloads {
 
 	fun channels(app: App) {
 		val manager = app.getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
-		manager.createNotificationChannel(NotificationChannel(CHANNEL_DONE, "Downloaded", NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Downloads"), NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL_DONE, tr("Downloaded"), NotificationManager.IMPORTANCE_DEFAULT))
 	}
 
 	fun mimeOf(name: String): String =
@@ -48,11 +49,11 @@ object Downloads {
 			put(MediaStore.Downloads.MIME_TYPE, mime)
 			put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/NAS")
 			put(MediaStore.Downloads.IS_PENDING, 1)
-		}) ?: throw IOException("No place in Downloads")
+		}) ?: throw IOException(tr("No place in Downloads"))
 		try {
 			runInterruptible(Dispatchers.IO) {
 				app.nas.client.newCall(Request.Builder().url(app.nas.fileUrl(path)).build()).execute().use { response ->
-					if (!response.isSuccessful) throw IOException("The NAS answered ${response.code}")
+					if (!response.isSuccessful) throw IOException(tr("The NAS answered %d", response.code))
 					val total = response.body.contentLength()
 					var done = 0L
 					var shown = 0L

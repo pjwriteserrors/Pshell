@@ -1,5 +1,6 @@
 package dev.pshell.games.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.core.bool
@@ -108,11 +109,11 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 	}
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "The PC is not connected"
-		error is LinkError && error.code == "plugin-off" -> "Games is off on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is ApiError && error.status == 0 -> "pcore is not reachable"
-		else -> error.message ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("The PC is not connected")
+		error is LinkError && error.code == "plugin-off" -> tr("Games is off on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is ApiError && error.status == 0 -> tr("pcore is not reachable")
+		else -> error.message ?: tr("Failed")
 	}
 
 	// ── the library ────────────────────────────────────────────────────────
@@ -183,25 +184,47 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 	// ── playing ────────────────────────────────────────────────────────────
 	/** The game started on its PC (the daemon's `games launch`); throws LinkError. */
 	suspend fun start(game: Game, stream: Boolean): Launch.Started {
-		val pc = pcOf(game.pc)?.link?.id ?: throw LinkError("offline", "${game.pc} is not connected")
+		val pc = pcOf(game.pc)?.link?.takeIf { it.linked }?.id ?: return startThroughCore(game, stream)
 		val answer = core.call(pc, "games", "launch", JsonObject(mapOf("id" to JsonPrimitive(game.id), "stream" to JsonPrimitive(stream))), 90)
 		return Launch.Started(answer["via"].str, answer["gamemode"].bool)
 	}
 
+	/**
+	 * Without the link (the PC signed in, its phone daemon not up yet): pcore
+	 * relays the start to the PC's shell (`power_command game`), which reports
+	 * what runs; waited for up to 2 min. Throws LinkError.
+	 */
+	private suspend fun startThroughCore(game: Game, stream: Boolean): Launch.Started {
+		val id = pcOf(game.pc)?.id?.takeIf { it.isNotEmpty() } ?: throw LinkError("offline", tr("%s is not connected", game.pc))
+		// a failure from before this start (pcore's clock) does not count
+		power.refresh()
+		val before = power.look(id)?.gameError?.at ?: 0.0
+		if (!power.game(id, game.id, stream)) throw LinkError("offline", tr("%s is not connected", game.pc))
+		repeat(60) {
+			kotlinx.coroutines.delay(2_000)
+			power.refresh()
+			val look = power.look(id)
+			if (look?.games?.contains(game.id) == true) return Launch.Started("", false)
+			val error = look?.gameError
+			if (error != null && error.id == game.id && error.at > before) throw LinkError("failed", error.error.ifEmpty { tr("%s did not start", game.name) })
+		}
+		throw LinkError("timeout", tr("%1\$s did not start on %2\$s", game.name, game.pc))
+	}
+
 	/** The game ended on its PC (the daemon's `games stop`, up to ~15 s); throws LinkError. */
 	suspend fun stop(game: Game): Stop.Report {
-		val pc = pcOf(game.pc)?.link?.id ?: throw LinkError("offline", "${game.pc} is not connected")
+		val pc = pcOf(game.pc)?.link?.id ?: throw LinkError("offline", tr("%s is not connected", game.pc))
 		return Stop.Report.of(core.call(pc, "games", "stop", JsonObject(mapOf("id" to JsonPrimitive(game.id))), 60))
 	}
 
 	/** Sunshine on the PC started or stopped; whether it runs now. Throws LinkError. */
 	suspend fun sunshine(pcName: String, on: Boolean): Boolean {
-		val pc = pcOf(pcName)?.link?.id ?: throw LinkError("offline", "$pcName is not connected")
+		val pc = pcOf(pcName)?.link?.id ?: throw LinkError("offline", tr("%s is not connected", pcName))
 		return core.call(pc, "games", "sunshine", JsonObject(mapOf("on" to JsonPrimitive(on))), 60)["running"].bool
 	}
 
 	suspend fun party(pc: Pc, action: String, args: Map<String, String> = emptyMap(), timeout: Int = 30): JsonElement? =
-		core.call(pc.link?.id ?: throw LinkError("offline", "${pc.name} is not connected"), "games", action, JsonObject(args.mapValues { JsonPrimitive(it.value) }), timeout)
+		core.call(pc.link?.id ?: throw LinkError("offline", tr("%s is not connected", pc.name)), "games", action, JsonObject(args.mapValues { JsonPrimitive(it.value) }), timeout)
 
 	// ── deals (pcore) ──────────────────────────────────────────────────────
 	suspend fun refreshDeals(): Boolean {

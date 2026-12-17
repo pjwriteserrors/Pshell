@@ -1,5 +1,6 @@
 package dev.pshell.calendar.quick
 
+import dev.pshell.lib.ui.tr
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -132,7 +133,7 @@ class QuickActivity : ComponentActivity() {
 			speech.launch(ask)
 		} catch (error: ActivityNotFoundException) {
 			listening.value = false
-			app.say("No speech recognition on this phone")
+			app.say(tr("No speech recognition on this phone"))
 		}
 	}
 
@@ -235,7 +236,7 @@ class QuickActivity : ComponentActivity() {
 				) {
 					Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
 						val style = Theme.text(15f)
-						if (text.isEmpty()) Text(if (hearing) "Listening…" else "Remind me…", color = Theme.colors.muted, style = style)
+						if (text.isEmpty()) Text(if (hearing) tr("Listening…") else tr("Remind me…"), color = Theme.colors.muted, style = style)
 						BasicTextField(
 							value, { line.value = it; if (it.text != text) { picked = null; pickedAt = null } },
 							Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, textStyle = style.copy(color = Theme.colors.fg),
@@ -257,7 +258,7 @@ class QuickActivity : ComponentActivity() {
 						else shown.parsed.at?.let { Say.dayTime(Times.ofEpoch(it), shown.parsed.allDay).replaceFirstChar { c -> c.uppercase() } }.orEmpty(),
 					)
 					is Quick.Preview.NoTime -> pickedAt?.let { Parsed("bell_outline", shown.title, Say.dayTime(it, false).replaceFirstChar { c -> c.uppercase() }) }
-					Quick.Preview.Offline -> Parsed("cloud_upload_outline", Quick.title(text), listOfNotNull(pickedAt?.let { Say.dayTime(it, false).replaceFirstChar { c -> c.uppercase() } }, "Sent when online").joinToString(" · "))
+					Quick.Preview.Offline -> Parsed("cloud_upload_outline", Quick.title(text), listOfNotNull(pickedAt?.let { Say.dayTime(it, false).replaceFirstChar { c -> c.uppercase() } }, tr("Sent when online")).joinToString(" · "))
 					else -> {}
 				}
 				// .chips3
@@ -280,8 +281,8 @@ class QuickActivity : ComponentActivity() {
 				LevelRow(shownLevel, Modifier.padding(top = 10.dp)) { level = it }
 				// .act
 				Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-					Btn("Cancel", { finish() }, primary = false, height = 42.dp)
-					Btn("Add", { add() }, height = 42.dp, enabled = canAdd)
+					Btn(tr("Cancel"), { finish() }, primary = false, height = 42.dp)
+					Btn(tr("Add"), { add() }, height = 42.dp, enabled = canAdd)
 				}
 			}
 		}
@@ -311,7 +312,7 @@ class QuickActivity : ComponentActivity() {
 				Spacer(Modifier.width(8.dp))
 				Text(listOf(made.shown, made.title).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.weight(1f, fill = false).padding(vertical = 10.dp),
 					color = Theme.colors.bg, style = Theme.text(13.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Text("Undo", Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo() }.padding(horizontal = 10.dp, vertical = 10.dp),
+				Text(tr("Undo"), Modifier.clip(RoundedCornerShape(10.dp)).clickable { undo() }.padding(horizontal = 10.dp, vertical = 10.dp),
 					color = androidx.compose.ui.graphics.lerp(Theme.colors.primary, Theme.colors.bg, 0.35f), style = Theme.text(13.5f, 700))
 			}
 		}

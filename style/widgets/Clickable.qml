@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import qs.style.theme
 import qs.core.services
 
@@ -34,6 +35,10 @@ Rectangle {
 	// what a click sounds like (a moment of Sounds); "" is silent
 	property string sound: "click"
 	default property alias content: holder.data
+	// short name shown after a moment of hover; for controls without a label
+	property string tip: ""
+	// off for parts that draw their own tooltip
+	property bool tipShown: true
 
 	color: "transparent"
 	scale: layer.pressed ? root.pressedScale : 1
@@ -91,5 +96,31 @@ Rectangle {
 
 		z: 11
 		anchors.fill: parent
+	}
+
+	Loader {
+		active: root.tipShown && root.tip !== "" && root.hovered
+		sourceComponent: ToolTip {
+			parent: root
+			visible: true
+			delay: 500
+			text: root.tip
+			y: root.height + 6
+			x: Math.round((root.width - width) / 2)
+			padding: 0
+			leftPadding: 12
+			rightPadding: 12
+			topPadding: 6
+			bottomPadding: 6
+			background: Rectangle {
+				radius: height / 2
+				color: Theme.layer3
+			}
+			contentItem: StyledText {
+				text: root.tip
+				font.pixelSize: Theme.size.small
+				font.weight: Font.Medium
+			}
+		}
 	}
 }

@@ -43,6 +43,12 @@ Entscheidungen stehen am Ende; getroffene unter „Entschieden“.
 - **Ausgaben** eigene App, mit der Kalender-App verbunden.
 - **Preis- und Seiten-Watches** in der Kalender-App.
 - **Look je Gerät** (übernehmbar von einem anderen Gerät).
+- **Sprache Englisch/Deutsch** (2026-12-17): netcore wählt sie für alle Apps
+  (Apps › Einstellungen, reist mit der Palette), jede App kann sie in ihren
+  Einstellungen bzw. im Zahnrad-Blatt überschreiben. Texte bleiben englisch im
+  Code und laufen über `tr()` (`lib/ui/Lang.kt`), Deutsch je App in
+  `German.kt`, die Libs in `LangShared.kt`; `mobile/check-lang.py` findet
+  fehlende Einträge. Mockup: `docs/mockups/redesign/language.html`.
 - **Web-Apps nur für das, was schon im Portal ist** (Basis, Kalender,
   Smart Home mit Licht, Remote/Canvas, Ausgaben, NAS, Spiele-Seite). Neue Bereiche
   (Streams, Musik, Rhymes, Arbeit, KI-Chat, …) nur nativ; Web später bei
@@ -217,7 +223,7 @@ Endpunkte, melden Änderungen aber genauso.
 | 6 | NAS | Dateien, Fotos, Viewer, Teilen an NAS, Backups | Upload, Speicher, „vor einem Jahr“, letzte Dateien |
 | 7 | Dateien (PC) | PC-Dateien, Regale, Downloads mit Download-Watcher, Torrents, Viewer | Regal, Downloads, Übertragungen |
 | 8 | Nachrichten | Mail, Newsletter, Identitäten, Kunden | Ungelesen, letzte Chats |
-| 9 | Arbeit | Zeiterfassung mit Teamwork, Todos, Notizen, Agenten, Pausen | Timer, Todos, Agenten, Pause/Wasser |
+| 9 | Arbeit | Zeiterfassung mit Teamwork, Todos, Lesen (Notizen → Mind, Agenten → System) | Timer, Todos, Agenten (öffnet System), Augenpause |
 | 10 | Smart Home | Licht (WLED, OpenRGB, HA-Lampen, Szenen), Steckdosen, Energie, HA-Geräte, Roboter, Waschmaschine, Drucker | Szenen, Streifen, alles aus, Steckdosen, Strom/Kosten, Geräte |
 | 11 | Ausgaben | Gruppen, Anteile, Fälligkeiten | Monat, nächste Fälligkeit |
 | 12 | System | Monitor, Task-Manager, Updates, SSH, VMs, Studio, VPN | CPU/RAM/Temperatur, Updates |
@@ -226,6 +232,7 @@ Endpunkte, melden Änderungen aber genauso.
 | 15 | Wörterbuch & Übersetzung | Wörterbuch und Übersetzer wie am PC | Suchleiste Wörterbuch, Suchleiste Übersetzung |
 | 16 | KI-Chat | lokale Modelle aller PCs, Modelle installieren | Schnellfrage |
 | 17 | Mind | Stimmung, Tagebuch, Zusammenhänge, Ende-zu-Ende-verschlüsselt | neutraler Check-in (ohne Inhalt) |
+| 18 | Skin | Hautpflege-Routine, Produkte mit Bewertung, Kalender, Duschtage | nächste Routine zum Abhaken, Heute, Duschtag |
 
 ### 0. pcore (Basis-App)
 
@@ -309,6 +316,55 @@ Launcher mit Treffern aus den anderen Apps (braucht Such-Provider der Apps),
 ein Benachrichtigungs-Eingang für pcore-Ereignisse aller Apps (Glocke),
 24-h-Lastkurve im netcore-Widget (pcore hält keine Historie für Geräte).
 
+Stand 2026-12-17: **Struktur** nach `docs/mockups/redesign/structure-kit-netcore.html`
+(Kit aus `:lib:ui`). Tabs vorher Home · Devices · Vault · Server · Apps, jetzt
+**Home · Network · Vault · Apps**. Home: Kit-Kopf „Home“ mit Suche und Zahnrad
+(Gruß, Avatar, Glocke und Suchfeld weg), Statuszeile, Tresor-Anfrage nur solange es
+eine gibt, PC-Karten als Aktionskarten (Tippen öffnet das Geräte-Sheet), Ideas-Karte,
+Apps mit Link „Store“. Network = Server + Devices: Server-Hero, Dienste, Security,
+Geräte mit **This phone** als erster Zeile (statt drei Ebenen tief), geteilte Geräte,
+Sitzungen; Pair ist Icon im Kopf (kein FAB). Ein Geräte-Sheet für Home, Network und
+Suche (Zwischenablage, Senden, Finden/Zeiger, Sperren/Wecken; Share, Rename, Remove).
+Apps ist der einzige Store (App-Store-Zusammenfassung vom Server weg), „Check now“ ist
+das Icon im Kopf. Eine **Settings**-Seite vom Zahnrad auf Home: App store (Auto-update,
+Wi-Fi, Benachrichtigung), Widgets (Hintergrund), Account (Server-Adresse, Sign out –
+vorher im Devices-Menü), Language als letzte Zeile. Suche (Lupe auf Home): zuerst
+**Umrechnen** (Einheiten, Zahlensysteme, Zeiten offline, Geld zu den Kursen eines
+verbundenen PCs; `convert/Convert.kt`, aus Words hierher verschoben, Words hat keinen
+Umrechner mehr), dann Geräte, Apps, ein Wort → Eintrag in Words, Einstellungen (springt
+auf die Seite). Das Dock verschwindet auf Seiten unter einem Tab; Vault trägt einen
+Punkt, solange ein Gerät wartet. netcore selbst hat keine Kopien von Drucker, Agents,
+Sounds, Media, Commands, Touchpad, Updates oder VMs (nur Dienste für die
+Besitzer-Apps: Druckerkamera-Proxy, Touchpad-Frames, PC-Player als Medien-Sitzung
+unter This phone, Schnelleinstellungs-Kachel Play/Pause).
+
+Stand 2026-12-17: **Ideas** in netcore (Entwurf `docs/mockups/redesign/netcore-ideas.html`,
+freigegeben, Build 503489). Bleibt in netcore statt eigener App, weil es klein ist und
+vor allem schnelles Festhalten braucht: Karte auf Home (Eingabe, Mikrofon, die zwei
+neuesten), Liste mit Open/Done, Kategorien (eigene, mit Farbe) und Suche, Idee mit
+Kategorie, Link, „Add to Todos“ (PC-Link `todos add`, mit Mockup-Link) und „Mark done“.
+„Create mockup“ schickt die Idee an Claude: ein PC mit Claude Code (Sync-Daemon) oder
+der AI-Worker auf dem Pi schreibt ein interaktives HTML-Mockup im Redesign-Kit, pcore
+legt es ab (`/api/ideas/<id>/v<n>.html`, sandboxed) und schickt `idea`; netcore zeigt
+„Mockup ready“ mit Open und Revise (Antwort direkt in der Benachrichtigung → neue
+Version). Mockups öffnen in netcore (WebView) oder auf dem PC; Versionen v1, v2, …
+mit der Änderungsnotiz. Teilen → „Idea“ (Text/Link) und Schnelleinstellungs-Kachel
+„New idea“. Daten: Sync-Sammlung `ideas` (docs/core.md „Ideas“). Offen: Shell-Ansicht
+(Launcher `idea:`, Liste) – braucht erst ein Mockup; Foto/Skizze an einer Idee.
+
+Stand 2026-12-15: Benachrichtigungen dort, wo der Nutzer ist. Am PC nur PC,
+am Handy nur Handy, sonst nur Uhr. Gehört in netcore (keine eigene App), weil
+netcore die Handy-Benachrichtigungen und die Spiegelung der PCs schon trägt.
+Entschieden wird auf pcore (`docs/core.md` › Presence): PC, netcore und
+Health melden dorthin, netcore hört `presence` über seinen stillen Socket.
+Rückfall ohne pcore: Der PC sagt im Topic `notifications`, ob jemand am PC sitzt (`away`, aus
+`core/services/Presence.qml`: Eingabe in der letzten Minute oder ein
+Player hält Idle bis 3 h) und ob die Uhr gerade Benachrichtigungen bekommt
+(`watch`). netcore schaltet daraus eine eigene Nicht-stören-Regel
+„PC or watch“ (`phone/Quiet.kt`): Handy nicht in der Hand (30 s Nachlauf)
+und am PC oder Uhr zuständig, dann still. Anrufe und Wecker klingeln
+weiter, die Benachrichtigungen bleiben in der Leiste.
+
 ### 1. Remote
 
 Heute: Touchpad, Tastatur, Befehle, Terminal, Fenster, Launcher, Radialmenü,
@@ -363,6 +419,22 @@ Layout je Größe. Offen: Qualitäts-Chips an Moonlight (nimmt sie nur aus den
 eigenen Einstellungen), Anzeige „Workspace 2“ bei Gesten (bräuchte Rückmeldung
 von niri über den Daemon), Spielmodus-Befehl gemeinsam mit Games.
 
+Stand 2026-12-16: Trackpad mit Vorschau (`ui/ScreenPreview.kt`): der Bildschirm des PCs
+als 16:9-Karte über dem Pad (alle ~1,8 s, `capture screen`), Chips pro Monitor
+(Standard der mittlere nach x), Auge in der Leiste schaltet sie ab.
+
+Stand 2026-12-17: Struktur nach `docs/mockups/redesign/structure-home-pc.html`:
+Tabs PC · Trackpad · Media · Commands. PC: PC-Name als Titel (Auswahl-Sheet),
+Power-Icon → Neustart/Herunterfahren mit Bestätigung, Zahnrad → Einstellungen
+(Bildschirmvorschau, Sprache zuletzt); schlafender PC als Leerzustand mit
+„Wake“; vier Kacheln Trackpad, Keyboard, Present, Windows. Sperren/Schlafen nur
+noch in Commands; die Fensterliste ist aus Commands auf die Seite „Windows“
+gezogen (nach Workspace). Trackpad-Kopf: Tastatur + Gesten (Air mouse in der
+Leiste unten). Media: „Nothing plays“ als kompakter Leerzustand, Lautstärken,
+eine Link-Zeile zur Musik-App. Links von netcore: `dev.pshell.remote/.MainActivity`
+mit Extra `open` = `pc` | `trackpad` (`touchpad`) | `keyboard` | `media` |
+`commands` | `stream` | `windows` | `present`.
+
 ### 2. Streams
 
 Heute: nur Weiterschauen und Live, Wiedergabe auf dem PC.
@@ -377,10 +449,6 @@ Ziel: alles wie auf dem Desktop.
 - Story/Recaps, Fragen (Q), Wer ist das (W), Charakterbögen, „Was gesagt
   wurde“, Highlights (H), Clips (X).
 - Twitch-Chat, Together (auch über VPN).
-Stand 2026-12-16: Trackpad mit Vorschau (`ui/ScreenPreview.kt`): der Bildschirm des PCs
-als 16:9-Karte über dem Pad (alle ~1,8 s, `capture screen`), Chips pro Monitor
-(Standard der mittlere nach x), Auge in der Leiste schaltet sie ab.
-
 - Offline: was nachts geladen wurde, aufs Handy holen.
 - Benachrichtigungen: neue Folge einer Serie, Lieblingskanal live.
 
@@ -419,6 +487,18 @@ Ende der Folge). Widgets neu mit `:lib:widget` (Live 1×1–4×4 mit Avataren,
 Nächste Folge im Poster, Diese Woche). Offen: Vorschaubilder in der
 Suchleiste (Storyboards müsste der PC exportieren), Recaps über das
 Standardmodell (KI-Chat), Widgets ausblenden wenn leer.
+
+Stand 2026-12-17: Struktur nach docs/mockups/redesign/structure-media.html.
+3 Tabs Tonight, Explore, Library (vorher 5: Tonight, Plan, Explore, Series,
+Channels). Plan ist das Segment „Week“ in Tonight; Series und Channels sind
+Chips in Library (+ für Kanal hinzufügen dort). Die „maybe“-Folgen aller
+Serien als eine Zeile „Inbox“ mit Zahl in Tonight → eigene Seite (Workshop
+einer Serie zeigt weiter ihre eigenen). Kein Eintrag doppelt: was auf der
+Liste für heute Abend steht, fehlt bei Continue/Also begun. Explore: Chips All ·
+Channels · Series · No playlists (statt Filter-Icon). Zahnrad → Einstellungen
+(Skip sponsors, Next episode automatically, Trim silence – die Einstellungen
+des PCs, geändert über `do:`-Op `settings`), Language zuletzt. Kit-Teile
+(PageHeader, BackHeader, EmptyState, ConfirmSheet statt Dialoge).
 
 ### 3. Kalender & Wetter
 
@@ -512,6 +592,18 @@ Heute (1×1 Anzahl, 2×2 nächster Termin), Wetter (1×1, 2×2, 4×2 Stundenkurv
 Termins im Zeitstrahl-Widget, „Add to calendar“-Karte aus Mails (braucht
 Messages/pcore), Abfahrtszeit-Hinweis über pcore.
 
+**Struktur (2026-12-17, `docs/mockups/redesign/structure-daily.html`)**: vier
+Tabs Today, Calendar, People, Tracking. Wetter ist kein Tab mehr: die Karte
+oben auf Today öffnet ein Sheet mit Stunden, Warnungen und 7 Tagen (ohne
+Radarkarte); der Ort ist eine Zeile in den Einstellungen. Ein Zahnrad auf
+Today öffnet die eine Einstellungsseite (Accounts: Baikal-Passwort als Zeile
+mit Warnpunkt statt Karte auf Today, Handykalender, Kontakte aufs Handy,
+Kontakte nach Baikal; Weather: Ort; Reminders from: Work, Mind, Skin;
+Language zuletzt). „Debited this week“ ist weg (gehört Ausgaben › Due).
+Erinnerungen anderer Apps (pcore-`source` work/mind/skin) tragen auf Today
+eine Herkunftsmarke, das Sheet hat eine Zeile zurück in die App. Kein
+„System alarm“ (gehört zu Systems Task-Manager-Alarmen).
+
 ### 4. Musik
 
 Heute: NAS-Musik, PC-Player, Lyrics, „Was läuft?“, Ton, Sounds.
@@ -566,6 +658,15 @@ Offen: Lyrics-Zeile als Bild teilen (jetzt Text); „Licht folgt dem Cover“
 erkannte Songs als „Wanted“-Liste zum Holen am PC; Shared-Element-Übergang
 Cover → Now playing.
 
+Stand 2026-12-17: Struktur nach docs/mockups/redesign/structure-media.html
+(Build 503626): 2 Tabs Listen, Library. Erkennen ist das Ohr im Kopf von
+Listen und Library (Seite, hört sofort zu; Widget öffnet dieselbe Seite),
+kein Tab mehr. Offline ist der Library-Chip „On phone“ (Speicherzeile oben).
+Eigene Songs einmal: Library-Chip „Own“; Listen zeigt nur den neuesten als
+Zeile „My songs“, die ihn in Rhymes öffnet. Zahnrad → Einstellungen
+(Offline-Speicher, Play on, Sprache zuletzt). Kit-Teile (PageHeader,
+BackHeader, KitSheet, ConfirmSheet, EmptyState, SettingsPage) statt eigener.
+
 ### 5. Rhymes (Lyrics-Editor)
 
 Heute: nur am Desktop (`Rhymes.qml`, `scripts/rhymes/`, `docs/rhymes.md`).
@@ -594,6 +695,17 @@ denselben Song bearbeiten), Tondateien auf der NAS, Versionen als Datensätze
 (jedes Gerät macht weiter seine automatischen), Wörterbuch in der App,
 Thesaurus (19 MB) wird beim ersten Öffnen von „Words“ geladen. Zeichnen des
 Tagesbeats und „Behalten“ macht ein PC; ohne PC zeigt die App den letzten Tag.
+
+Stand 2026-12-17: Struktur nach docs/mockups/redesign/structure-media.html
+(Build 503627): 2 Tabs Songs, Daily (Ideas kein Tab mehr, sondern Chip
+All · Songs · Ideas in Songs; Idee antippen → Sheet „Write“ macht daraus
+einen Song). Neu (Song oder Idee) über das + im Kopf. Ein Song-Screen mit
+Tabs Sheet, Takes, Rap, Versions; der Beat-Player (Play/Pause, Welle,
+Takt, Loop) steht auf Sheet über dem Text, kein Beat-Tab. Die Timing-Werkzeuge
+(Tap-BPM, Klick, Speed, „Line starts now“) sind die Seite „Timing“ aus dem
+Song-Menü bzw. beim Antippen einer Zeilenzeit. Zahnrad → Einstellungen
+(Mithören beim Aufnehmen, Latenz, Sprache zuletzt). Daily-Karte nicht mehr
+in Songs (Daily ist der Tab).
 
 Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/rhymes.html,
 rhymes-widgets.html; Build 499145): Akzent Rhymes, Dock, große Titel, FAB,
@@ -667,6 +779,16 @@ Offen: Titel von „Vor einem Jahr“ aus den Kalender-Ereignissen des Tages
 Warn-Widget (braucht `nas backup` im Phone-Daemon); Filme/Musik der NAS in
 Streams/Music verlinken; NAS-Transfers in Files.
 
+Stand 2026-12-17 (Struktur, docs/mockups/redesign/structure-files-talk.html):
+Dock Photos, Activity, Storage. Der Datei-Browser der NAS-App ist weg, Files
+ist der eine Browser (Ort „NAS“); größte Ordner und „Browse files“ im
+Speicher öffnen Files an diesem NAS-Ordner (Extras `location=nas`, `path`).
+„Offline auf diesem Handy“ ist nach Files umgezogen (Ort NAS und Phone);
+bereits behaltene Kopien öffnet der Viewer der NAS-App weiter. Kamera-Backup
+schaltet man in den Einstellungen (Zahnrad auf Photos, Sprache zuletzt),
+Activity zeigt nur den Stand. Der Viewer bleibt für Fotos, Videos und PDFs
+aus Photos, Duplikate und das Zuletzt-Widget.
+
 ### 7. Dateien (PC)
 
 Heute: PC-Dateien, Dateimanager (Tags, Favoriten, Sammlungen), Regale,
@@ -727,6 +849,18 @@ vom PC); „Retry“/„Wecken und wiederholen“ bei fehlgeschlagenen Transfers
 in Transfers; Watcher-Benachrichtigung mit Pause/Abbrechen/„To phone“;
 Auswahl-Aktionen im Dock statt eigener Leiste.
 
+Stand 2026-12-17 (Struktur, docs/mockups/redesign/structure-files-talk.html):
+Dock Files, Transfers, Shelves. Files hat die Orte als Chips: die PCs, NAS,
+Phone. NAS wird direkt über pshell-nas gelesen (derselbe Client wie in der
+NAS-App, Geräte-Token von netcore bzw. NAS-Token vom PC): Ordner, Suche,
+Vorschaubilder, Viewer, aufs Handy, offline behalten, Freigabe-Link, teilen,
+am PC öffnen, umbenennen, löschen; ein Link „Photos & backups“ öffnet die
+NAS-App. „Offline on this phone“ unter NAS und Phone. Downloads und
+Transfers sind zu **Transfers** zusammengelegt (Chips All, Downloads,
+Torrents, Devices; + fügt einen Torrent hinzu). Das Zahnrad öffnet echte
+Einstellungen (Torrents auf PC …, Sprache zuletzt) statt nur der Sprache.
+Datei- und Auswahl-Sheets sind das Kit-Sheet.
+
 ### 8. Nachrichten
 
 Heute: Mail als Chats, Newsletter, Identitäten.
@@ -779,6 +913,16 @@ rechts archiviert, nach links öffnet Snooze, „Write“-FAB; Widgets Unread
 Schreiben). Offen: Termine aus Mails als „Add to calendar“-Karte mit
 Frei/Belegt (braucht Kalenderdaten in Messages), Kundenseite mit
 Teamwork-Stunden (braucht Work/pcore), Antwortfeld direkt im Widget.
+
+Stand 2026-12-17: Struktur nach `docs/mockups/redesign/structure-files-talk.html`
+(Build 503627). Dock 4 → 2: **Inbox, Contacts**. Newsletter, Kunden und
+Zurückgestellte sind Filter-Chips der Inbox (All/Unread/Customers/Letters/
+Snoozed); das Postfach ist ein Chip mit Sheet (Postfächer + Ordner), die
+Mailboxes-Seite ist weg. Contacts: Segment Customers / Identities. Zahnrad →
+Settings: Benachrichtigung je Postfach (Anmeldefehler als Warnpunkt, auch am
+Zahnrad), „Model“ öffnet den Assistant (`dev.pshell.chat`), Language zuletzt.
+Der Mail-Assistent wählt kein eigenes Modell mehr (Fast/Good weg), er nimmt
+den Standard des Assistant.
 
 ### 9. Arbeit
 
@@ -848,6 +992,20 @@ Projekt, Woche als Hero mit Tagesbalken, Fokus-Ring; Widgets Timer (2×1 Pille,
 Augenpause), Augenpause (Ring, Pille). Offen: gerundete neben echter Zeit im
 Tagesrückblick vor dem Senden an Teamwork, Pausen/Bildschirmzeit in Health
 (braucht Health).
+
+Stand 2026-12-17: Struktur nach `docs/mockups/redesign/structure-files-talk.html`
+(Build 503631): Dock **Track, Days, Todos** (Agents-Tab weg). Notizen gehören
+**Mind** (Journal, Chip „Notes“): Todos hat nur noch eine Zeile „Notes → Mind“,
+die eigene Notizen-Ansicht und ihr Sync sind weg (noch nicht gesendete
+Änderungen gehen beim nächsten Abgleich raus). Agenten gehören **System**
+(Tasks, Chip „Agents“): Track hat eine Zeile „Agents · n waiting → System“,
+Agenten-Liste und Transkript sind weg; Benachrichtigung (Antworten, Ja/Nein)
+und Agents-Widget bleiben, öffnen aber System (Extras `tab=tasks`,
+`view=agents`; Mind: `tab=journal`, `view=notes`). Wasser nur noch in Health:
+Wasser-Kachel und Wasser-Widget entfernt. Fokus bleibt das Ziel-Icon; das
+Zahnrad öffnet Einstellungen (Teamwork-Zugang mit Warnpunkt, Fokus: Pause
+nach / Nicht stören, Bildschirmzeit-Zugriff, Sprache zuletzt). Kit-Kopfzeilen,
+-Sheet, -Dock.
 
 ### 10. Smart Home (mit Licht)
 
@@ -985,6 +1143,47 @@ Verbindungen: Hero-Link in die laufende Folge/das Spiel (Streams/Games),
 „Waschmaschine fertig“ im Kalender, Strom-Prognose in Ausgaben, Szenen-Trigger
 „Musik am PC“ – brauchen pcore bzw. die anderen Apps.
 
+Stand 2026-12-17 (Struktur, `docs/mockups/redesign/structure-home-pc.html`,
+Build 503637): Tabs Home · Light · Energy · Sockets. **Drucker, Filament,
+Spulen, Kamera sind in die eigene App Printer gezogen** (siehe 10a); Home
+behält eine Zeile „Printer ›“, alte Links `page=printer` leiten dorthin weiter,
+die Drucker-Notices (`print_*`, `spool_*`, `filament_low`) zeigt nur noch
+Printer, das Filament-Widget gibt es nur dort. Zahnrad auf Home → Einstellungen
+(Abschlag/Preis – vorher €-Knopf auf Energy –, Home Assistant, Gerät
+hinzufügen, Benachrichtigungen Waschmaschine/Sauger, Sprache zuletzt). Jedes
+Gerät einmal auf Home: laufende Waschmaschine/Sauger nur unter Running.
+Steckdosen schalten nur auf Sockets und der Steckdosenseite; Ausschalten einer
+Steckdose, an der etwas hängt, fragt erst. Light: Chips Lights/Scenes unter
+dem Kopf, „+“ für Szenen im Kopf statt FAB. Kit: PageHeader/BackHeader,
+KitSheet, ConfirmSheet, EmptyState. Links hinein: `tab` = home, light,
+energy, sockets (+ `node` = Steckdose öffnet deren Seite), `page` = settings,
+strip/washer/vacuum/plug + `node`.
+
+### 10a. Printer (eigene App, `dev.pshell.printer`)
+
+Seit 2026-12-17 (`docs/mockups/redesign/structure-home-pc.html`, Build 503636)
+eine kleine App, aus Smart Home herausgelöst: ein Kobra S1, **eine Spule, kein
+ACE** (Slots und Trockner gibt es in der App nicht mehr). Tabs Print ·
+Filament · Stats. Print: Kamera (Licht, Vollbild), Druck mit Pause/Stopp,
+Wechsel-Karte während des Drucks, Spule im Drucker, Jobs vom PC mit dem
+Plugin (Job gegen die eingelegte Spule), Tempo, Steckdose (nur Anzeige,
+„Smart Home ›“ öffnet Sockets mit der Steckdose – geschaltet wird nur dort).
+Filament: Spule im Drucker (Wiegen, Wechseln), Bestand mit Chips All/Low,
+QR-Scan und „+“ im Kopf, Spulenseite mit Etikett. Stats: Monat, Drucke.
+Einstellungen: Drucker, Filament-Schwellen (Low, Wechselreserve, Warnung,
+Trocknen; `PATCH /api/smarthome/filament/settings`), Steckdose des Druckers,
+Strompreis kommt aus Smart Home (die App gleicht `kwh` der Filament-Einstellung
+an `provider.price` an), Benachrichtigungen Druck fertig / Wechsel steht an.
+Daten wie zuvor aus pcore (`/api/smarthome`, `/api/smarthome/printer`,
+`/api/smarthome/filament`, Events `printer`, `filament`, `smarthome_notice`).
+Links hinein: `tab` = print, filament, stats; `ask` = weigh, load, swap, add;
+`page` = camera, settings, spool (+ `node`). Offen: Drucken ohne ACE vom
+Handy – das PC-Topic `printer` (core/phone/PrinterTopic.qml, `print`) verlangt
+noch je Filament einen Slot; die App schickt `mapping: []`, das Topic muss das
+für einen Drucker ohne ACE annehmen (`Printer.start(id, [])` bzw.
+`Filament.start`). Kamera an/aus in den Einstellungen fehlt (pcore hat keine
+Aktion dafür).
+
 ### 11. Ausgaben
 
 Heute: nur im Portal (`expenses.py`): Gruppen, Anteile, Preise mit
@@ -996,7 +1195,7 @@ Neu/besser: nativ, Abo aus einer Mail erkennen.
 Kündigungsfristen stehen als eigener Kalender in der Kalender-App (eigene
 Farbe, ein-/ausblendbar), Erinnerung vor Fälligkeit und vor Ablauf der
 Kündigungsfrist; ein Tippen auf so einen Eintrag öffnet ihn in Ausgaben.
-Die Heute-Seite zeigt, was diese Woche abgebucht wird.
+Was diese Woche abgebucht wird, steht in Ausgaben › Due (nicht mehr auf Kalenders Heute).
 
 Widgets: Diesen Monat, nächste Fälligkeit.
 
@@ -1035,6 +1234,16 @@ Offen: Jahresansicht mit 12 Balken, Wischen auf Einträgen (Pause/neuer Betrag),
 Preisverlauf als Stufen-Diagramm, Anbieter-Initialen als Icon; Verbindungen:
 „Add to Expenses“ in Messages, Strom aus Smart Home mit Monatsprognose,
 ungenutzte Abos aus Streams/Games – brauchen die anderen Apps/pcore.
+
+**Struktur (2026-12-17, `docs/mockups/redesign/structure-daily.html`)**: die
+eine Stelle für Geld, drei Tabs Overview, Due, Receipts. Receipts liest die
+Bons, die Kitchen nach dem Einkauf speichert (`bon:` der Haushalts-Sammlung
+`kitchen`), mit Monatssumme, je Laden und den Positionen im Sheet; die Kamera
+oben öffnet Kitchens Bon-Sheet (Scannen bleibt in Kitchen). Due hat dazu
+„Debited this week“ (früher auf Kalenders Today). Overview: Strom-Abschlag und
+Prognose als Karte, der Verbrauch selbst ist eine Zeile nach Smart Home.
+Zahnrad → Einstellungsseite (Net income, Due payments-Stufe, Kitchen receipts,
+Language zuletzt).
 
 ### 12. System
 
@@ -1088,6 +1297,19 @@ amber, wenn er stetig wächst); Widgets PC und Updates mit eigenem Layout je
 Größe. Offen: Flatpak als dritte Quelle (Updates-Topic der Shell), Schalter
 „melden, wenn es leckt“ je Prozess (Shell), Alarme in netcores Eingang
 (pcore), VPN als Karte, zwischen Rechnern wischen.
+
+Stand 2026-12-17 (Struktur `docs/mockups/redesign/structure-home-pc.html`):
+Tabs Monitor · Tasks · Access · Look. Monitor: Zahnrad → Einstellungen,
+Updates als Zeile (eigene Seite), Server nur noch als eine Zeile, die netcore
+öffnet (kein Server-Chip, keine eigenen Server-Werte). Tasks: Prozesse |
+Agenten (aus Work: Topic `agents` jedes PCs, Antworten Ja/Nein/Text, „Am PC
+zeigen“; Verlauf/Transkript bleibt vorerst in Work). Alarme Hitze, Speicher,
+Leck, Last als Schalter in den Einstellungen (Glocke weg), Sprache als
+letzte Zeile. Access: VPN, SSH, VMs, je PC „Dateien senden“ und Plugins.
+Look (statt Studio): Look je PC, Stile/Bewegung/Cursor/Icons, Sounds, Bild
+des Tages. Öffnen von außen: `dev.pshell.system/.MainActivity` mit Extra
+`tab` = `monitor`, `tasks`, `agents`, `access`, `look`, `updates`, `sounds`,
+`daily`, `settings` (optional `pc`).
 
 ### 13. Uhr & Gesundheit
 
@@ -1159,6 +1381,37 @@ Speichern. Widgets über `:lib:widget` mit eigenem Layout je Größe: Today
 (1×1 bis 4×4), Water (Glas, „+ Glass“ ohne App), Headache (Cookie-Knopf,
 14-Tage-Punkte, Druck), neu: Workout des Tages.
 
+Stand 2026-12-15: Stretching, Haltung, Trainingstage, Fokus und Ess-Log
+(docs/health-stretching.md, Entwurf `docs/mockups/redesign/health-stretch.html`,
+Build 500780): Warm-up/Cool-down in jedem Workout, buchbare Stretch-Sessions,
+Haltung (Hohlkreuz, Kopf vorne) als Tausch im Plan ohne Muskelverlust,
+Trainingstage von Hand, Fokus-Gruppen, neue Übungen mit Form-Figuren,
+Mobility-Karten, Progress › Flexibility/Posture, Food › gegessene Einträge
+mit Entfernen und Nährstoff-Herkunft. Bleibt in der Health-App (dieselben
+Daten, derselbe Trainer); kein pcore-Deploy nötig (Sync `training`).
+Stück pro Zutat (Build 500854, Entwurf `docs/mockups/redesign/health-pieces.html`):
+`ing:` hat `piece` (g) und `piece_name` („Toast“), im Haushalt geteilt; Essen
+und Gerichte in Stück („2 × Toast“), ein Gericht-Teil merkt sich `pieces`,
+gerechnet wird mit Gramm; `ate:` speichert `pieces`/`piece_name`.
+Workout-Pause (2026-12-16, Build 501969, Entwurf `docs/mockups/workout-pause.html`):
+Pause-Knopf im Workout und im PC-Coach, Uhr/Satzpause/Puls stehen still,
+`ses:` speichert `paused_ms`, Minuten und kcal ohne Pausen. Bleibt in der
+Health-App (gehört zur laufenden Session); PC über `train.act` pause/resume.
+Struktur 2026-12-17 (`docs/mockups/redesign/structure-daily.html`): Dock
+Plan · Food · Progress · Watch – Album ist jetzt der Chip „Cards“ in Progress
+(neben Strength/Flexibility/Posture), Watch hat nur noch Today/Sleep/Body/
+Insights, „Device“ (Uhr, Akku, Fetch/Find, Wecker) ist eine Seite unter
+Settings › Watch. Ein Settings-Seite (Zahnrad nur auf Plan, Kit-SettingsPage):
+Profile, Training (alle Features, Progress photos), Coach, Watch (Device,
+Faces, Keep connected, Watch settings), Notifications (Notify, Water & breaks),
+Language zuletzt – statt Train settings + Watch-Zahnrad + Profil-Knopf.
+Kopfschmerzen gehören Mind: Plan zeigt nur noch Wasser plus Link-Zeile
+„Mood & headaches“ → Mind; Kopfschmerz-Sheet und -Liste sind weg, das
+Kopfschmerz-Widget öffnet Mind (Ein-Tipp-Eintrag bleibt im Widget, Daten
+weiter `health` › `h:`). Food hat die Link-Zeile „Recipes & pantry“ → Kitchen.
+Alle Sheets über `KitSheet`. Wecker der Uhr bleiben auf der Device-Seite
+(Calendar kann die Zepp-Wecker nicht stellen).
+
 Offen (braucht andere Apps/Server):
 - Music: „Start“ eines Workouts startet die Workout-Playlist (Music-App/PC).
 - Work/Shell: Pausen und Bildschirmzeit in den Insights, nach Kopfschmerz-Tag
@@ -1206,6 +1459,11 @@ Store, Party-Lobby über den PC, Anleitungen, vier Widgets,
 Benachrichtigungen (stündlich in der App, pcore meldet dem Handy nichts).
 `:lib:stream` aus Remote herausgezogen (Remote nutzt es unverändert).
 
+Stand 2026-12-15: Die Shell spielt Spiele anderer PCs genauso (docs/games.md „Another PC's
+games“): Bibliothek mit PC-Auswahl aus dem Sync, Start über pcore `command game`. Kein neues
+Handy-UI nötig, die App kann das schon über den Link; sie nimmt den pcore-Weg dazu, wenn der PC
+angemeldet, aber noch nicht verbunden ist (`Repo.startThroughCore`, `Power.game`, `PowerPc.games`).
+
 Stand 2026-12-14: Redesign umgesetzt (docs/mockups/redesign/games.html): Akzent
 Indigo, Dock, große Titel, „Continue“-Hero mit Play here / On PC, Suche findet
 auch Guides, „Recent“ sortiert nach zuletzt gespielt, Spielseite mit großem
@@ -1218,6 +1476,17 @@ Gratis-Spiele und Preisstürze als Event statt stündlich abzufragen,
 Preisverlauf gegen Zielpreis (pcore-Preisdaten), Erinnerung für kommende
 Gratis-Spiele, Licht-Szene „Gaming“ (Smart Home), Spielzeiten im Kalender,
 gekauftes Wunschspiel als Ausgabe.
+
+Stand 2026-12-17: Struktur nach docs/mockups/redesign/structure-media.html
+(Kit aus `:lib:ui`): 3 Tabs Library, Stats, Deals (vorher 4: Library, Stats,
+Free, Wishlist); Deals mit Segment Free | Wishlist (+ im Kopf nur bei
+Wishlist). Library zeigt alle PCs zusammen, ein Spiel pro Name (Kopie des
+Standard-PCs zuerst, `Library.merged`); die PC-Chips sind weg, der PC wird im
+Play-Sheet gewählt (Segment, wenn das Spiel auf mehreren PCs liegt; dann
+Start statt Sofortstart). Eine Chip-Reihe All · N, Recent, Co-op, Steam,
+Other. Zahnrad → Einstellungsseite: Standard-PC, Free games (vorher Glocke im
+Free-Tab), Wishlist discounts (neu, `tell-sale`), Language zuletzt. Leere
+Zustände mit `EmptyState`, Sheets mit `KitSheet`.
 
 ### 15. Wörterbuch & Übersetzung
 
@@ -1256,8 +1525,17 @@ Textauswahl-Popup ein Umschalter Meaning/Translation. Widgets je Größe:
 Cookie-Knopf, Pille, Suchleiste mit Mikrofon (spricht direkt ins Wörterbuch
 bzw. den Übersetzer), ab 2×2 das zuletzt nachgeschlagene Wort bzw. die letzte
 Übersetzung.
-Offen: Umrechner-Kategorien als Raster und Eingaben wie „250 € in $“,
-Merkliste mit Karteikarten, Wort des Tages (von pcore, gleich in Shell und
+Stand 2026-12-17: Struktur nach `docs/mockups/redesign/structure-media.html`
+(Build 503626): zwei Tabs Dictionary und Translate. Der Umrechner ist raus
+(Tab, `Convert.kt`, `ConvertView.kt`, Kurse im Repo, `ConvertTest`) und gehört
+jetzt in die Suche von netcore. Wörterbuch-Sprache als Chips unter dem Kopf,
+das Zahnrad öffnet die Einstellungen (Aus anderen Apps nachschlagen = die
+beiden Textauswahl-Einträge an/aus, Übersetzen in, Sprache zuletzt). Der
+Eintrag hat eine Zeile „Translate“ mit der Übersetzung, die den Übersetzer
+mit dem Wort öffnet. Die Quellsprache wählen Chips Auto · German · English
+(weitere über „More“); die Zielsprache steht in den Einstellungen, Tauschen
+sitzt im Ergebnis.
+Offen: Merkliste mit Karteikarten, Wort des Tages (von pcore, gleich in Shell und
 Handy), Rhymes-Verknüpfung („Rhymes for this word“), Übersetzen in
 Messages/Chat.
 
@@ -1323,6 +1601,14 @@ letzte Antwort mit Kopieren). Offen: Spracheingabe über Whisper am PC (jetzt
 Androids Spracherkennung), Dateien/PDFs von NAS und Files in einen Chat,
 „Explain in context“ aus Words, GPU-Last des PCs während er antwortet (Remote).
 
+Stand 2026-12-17 (docs/mockups/redesign/structure-files-talk.html): Name
+**Assistant** (Paket/applicationId bleiben `dev.pshell.chat`), kein Dock mehr.
+Eine Startseite (Suche + Zahnrad, Frage-Feld, Recent, + Chat); die Modellwahl
+ist ein Sheet (vom Frage-Feld und vom Chat-Kopf). Settings: „For other apps“
+(Default model, Fallback), „Models on PCs“ (Installieren/Entfernen, vorher Tab
+Models), Language zuletzt. Direkt öffnen: Extra `page` = `settings` / `models`
+(Messages' Settings verlinken so hierher).
+
 ### 17. Mind (Stimmung und Tagebuch)
 
 Eigene App statt Tab in Health, weil sie andere Datenschutz-Regeln braucht
@@ -1374,6 +1660,193 @@ oder Serie; alles öffnet hinter der Sperre.
 Offen: Stimmungsformen als weiche Blobs, Gedankenprotokoll eine Frage pro
 Screen, Atemübung bei hoher Angst; Verbindungen (Kalender-Tage, Musik des
 Tages, „Mood to Health“) nur nach Freigabe.
+
+Struktur 2026-12-17 (`docs/mockups/redesign/structure-daily.html`): Mind
+besitzt Stimmung, **Kopfschmerzen** (aus Health) und **Notizen** (aus Work).
+Tabs Today · Journal · Insights. Ein Editor mit Typ-Chips Journal /
+Gratitude / Thought / Voice / Note (statt vier Seiten und dem „New“-Sheet);
+Today hat die Kacheln Write und Headache. Journal: Kopf mit Suche und +,
+Chips All / Check-ins / Entries / Notes / Headaches. Kopfschmerzen schreibt
+Mind wie Health in `health` › `h:<ms>` (Stärke, wo, genommen, Wasser und
+Bildschirmzeit des Tages); Notizen sind die Sammlung `notes` (Automerge-Texte
+wie auf den PCs, nicht verschlüsselt). Intents: `tab=today|journal|insights`,
+`view=notes|headaches|checkins|entries` (Work verlinkt auf Journal › Notes),
+`write=headache` (Health-Widget). Settings über die Kit-Seite: Privacy,
+Check-ins (Erinnerungszeiten bleiben in Mind, Calendar liefert sie noch nicht),
+Data (Sources, Mood to Health, Export, Delete everything), Language zuletzt.
+
+### 18. Skin (Hautpflege)
+
+Idee von EV (Mitglied auf pcore, Android, ohne Uhr). Nur Handy, kein
+Shell-Teil. Eigene App, weil Routine, Produkt-Datenbank und Bewertungen
+zusammen zu groß für einen Tab in Health sind.
+
+- **Daten**: Sync-Sammlung `skin`, Klasse `user` (nur sie): Produkte
+  (Mine/Wishlist/Used up, Inhaltsstoffe, Preis, geöffnet am + Haltbarkeit
+  nach dem Öffnen, Füllstand), zwei Bewertungen je 1–5 Sterne (Online: Qualität,
+  Rezeptur, Preis – von der KI aus den Inhaltsstoffen; Meine: Wirkung, Preis,
+  Gefühl), Routine (Slots Morning/Evening/Before shower, Produkt pro
+  Wochentag), Protokoll (benutzt/übersprungen mit Grund), Duschtage.
+- **Ohne Uhr**: Erinnerungen über pcores Reminder-Trigger (Zeit oder „zu
+  Hause nach 21:00“ über `presence`), beantwortet direkt in der
+  Benachrichtigung (Done / Not all / Skip; „Shower today?“ Yes/No);
+  Widget mit der fälligen Routine zum Abhaken.
+- **Keine Werbung**: die App schlägt nie Produkte vor (keine Empfehlungen,
+  keine Kauf-Links, kein „passt zu dir“ für Fremdprodukte). Vorschläge gibt
+  es nur für die Routine aus ihren eigenen Produkten.
+- **Sofort-Check beim Scannen, ohne KI**: lokale Inhaltsstoff-Tabelle (INCI,
+  mit der App ausgeliefert) und ihr Hautprofil (Typ, Anliegen, Meiden,
+  schwanger/stillend) → *Safety* (Safe/Caution/Avoid: in der EU verbotene
+  Stoffe, Allergene, Schwangerschaft), *For you* (Worth it/Maybe/Skip:
+  hilft bei ihren Anliegen, Wirkstoff schon in einem ihrer Produkte,
+  Konflikt mit der Routine, Meiden-Liste, wie sie Produkte mit demselben
+  Wirkstoff bewertet hat), *Does* (Wirkungen). Auch auf jeder Produktseite.
+- **Meiden-Liste** (startet leer): freie Liste von Inhaltsstoffen; Tipp auf
+  einen Inhaltsstoff → Wirkung, worin er steckt, „Avoid“. „Feel“ 1–2★ oder
+  „Skin irritated“ fragt nach, welche Stoffe sie meiden will (vorgeschlagen:
+  die, die in gut vertragenen Produkten nicht vorkommen).
+- **Erkennen ohne KI**: Barcode → Open Beauty Facts (Abzug auf pcore
+  gespiegelt); Foto → OCR auf dem Handy (ML Kit), Liste nach
+  „Ingredients/INCI“ an Kommas trennen, unscharf gegen die INCI-Tabelle
+  abgleichen, Unbekanntes als „unknown“; Link → GTIN aus den Produktdaten
+  der Seite (dann wie Barcode) oder der Inhaltsstoff-Abschnitt, sonst Foto/KI.
+- **KI** (optional, nur auf Knopfdruck) über pcores Claude-Anfragen:
+  Online-Bewertung aus den Inhaltsstoffen, Konflikte (z. B. Retinal + Säuren am selben Abend),
+  Routine-Vorschlag aus ihren Produkten und Zielen.
+- **Duschtage planen** (in den Einstellungen abschaltbar): die nächsten 14
+  Tage, gleichmäßige Abstände ab der letzten Dusche, Anzahl pro Woche
+  automatisch aus den letzten 4 Wochen oder fest, gewohnte Wochentage aus
+  dem Verlauf, Sport-Tage immer (kommen aus Health: Sammlung `training`,
+  `plan.split` + `chg:` für den Tag, `ses:` für erledigte; im Prototyp nur
+  von Hand); „Shower today?“ nur an geplanten Tagen.
+- **Schritte ohne Produkt** in der Routine (z. B. Zähne putzen abends,
+  eigene Namen möglich) und **eigene Erinnerungen** (Haarmaske,
+  Gesichtsmaske, Nägel …; Tag, Uhrzeit, einmal/wöchentlich/alle 2 Wochen/
+  monatlich; in der Benachrichtigung Done / In 1 h / Tomorrow) über pcores
+  Reminder, im Kalender sichtbar.
+- **Anlegen**: Barcode, Link, Foto der Inhaltsstoffe.
+- **Verbindungen**: Kalender-Ebene (Routine, Duschtage), Ausgaben (Kauf,
+  Preis pro Anwendung), Todos („fast leer“ → Einkaufsliste), Pakete
+  (Wishlist-Produkt kommt an → Mine); später Luftfeuchte im Bad als
+  Dusch-Hinweis, Health-Daten für Muster.
+
+Entwurf: `docs/mockups/redesign/skin.html` (klickbarer Prototyp),
+`skin-widgets.html` (freigegeben 2026-12-15).
+
+Gebaut 2026-12-15 als `:apps:skin` (`dev.pshell.skin`, docs/skin-app.md,
+Build 500766 im App-Store): alles aus dem Prototyp außer KI-Online-Bewertung
+(EV hat keinen PC, der pcores KI-Anfragen abarbeitet), „nur wenn zu Hause“
+und „fast leer → Einkaufsliste“ (es gibt noch keine Einkaufsliste auf pcore).
+
+Struktur 2026-12-17 (`docs/mockups/redesign/structure-daily.html`): Tabs
+Today · Products · Routine – der eigene Calendar-Tab ist weg, Routine hat
+die Link-Zeile „Reminders & shower days“ → Calendar. Ein Zahnrad (Today) für
+die Kit-Settings: Times, Shower, Routine (Erinnerungen, Training days from
+Health, My skin als Unterseite), Language zuletzt; Glocke auf Routine und
+die Karte in die Settings sind weg, „netcore fehlt“ ist eine Settings-Zeile
+mit Warnpunkt. Products: Status als Chips (Mine / Wishlist / Used up), Suche
+und + im Kopf statt FAB; Suggest ist das Icon im Routine-Kopf. Sheets über
+`KitSheet`.
+
+### 19. Kitchen (Kochen, Einkauf, Vorrat)
+
+Eigene App für Rezepte, Einkaufsliste, Vorrat und Ausgaben/Angebote. Dazu
+ein Shell-Panel (Shop, diese Woche) und `+ …` im Launcher, eine Seite in der
+Uhr-App.
+
+- **Zutaten und Gerichte aus Health**: die Haushalts-Sammlung `food`
+  (`ing:` mit Nährwerten pro 100 g, Barcode, Stückgewicht; `dish:` mit
+  Zutaten in Gramm und Portionen). Ein Rezept ist ein Gericht plus
+  Schritte, Zeit und Herkunft. Jedes Rezept ist automatisch ein Gericht in
+  Health; Health-Gerichte werden nur auf Wunsch Rezepte („From a Health
+  dish“). Bei verknüpften gehen Änderungen an Name, Portionen und Zutaten
+  auf die andere Seite, Löschen auch. Instagram-Bildposts (ohne Video)
+  liest der PC als Bildunterschrift plus Bilder. Für Videos, Posts und Fotos
+  wählt Claude ein Bild, das das fertige Gericht zeigt (oder keins, wenn
+  keins passt); es erscheint auf Kachel und Rezeptseite. Auf der Rezeptseite
+  sucht ein Knopf das Bild später noch einmal aus dem Video/Post (ohne
+  Transkript) oder von der Rezeptseite (Chefkoch & Co.: die Bilder der Seite,
+  schon beim Import); ein Bild lässt sich dort auch entfernen.
+  Ein Rezept ist in Health immer **eine Portion**. Kennt Health die Zutaten
+  nicht (keine Nährwerte), schätzt Claude eine Portion auf Knopfdruck
+  (Kitchen: Rezeptseite, Health: Gericht › Estimate with Claude; `aq:` mit
+  `for_dish`, die Antwort geht ins Gericht). Kitchen schickt dafür alles an
+  den PC (`kq:` Quelle "nutrition": Rezept mit Zeilen und Schritten, Bild,
+  Link samt Caption/Transkript/Folien); vom Post selbst genannte Werte gehen
+  vor. Schon der Import liefert die Nährwerte einer Portion mit.
+  Unbekannte Zutaten über Open Food Facts (Suche, Barcode) wie in Health.
+- **Rezept-Import**: Link einfügen oder aus TikTok/Instagram/YouTube/Browser
+  an Kitchen teilen. Ein Link mit `schema.org/Recipe` (Chefkoch & Co.) liest
+  pcore selbst (Parser, z. B. `recipe-scrapers`). Ohne gute Daten, bei
+  Videos und bei Fotos (bis 6, z. B. Kochbuchseiten) geht eine Anfrage mit
+  optionaler Notiz an Claude: Sammlung wie Health's `aq:` (warten →
+  ein PC übernimmt → fertig/fehlgeschlagen), ohne PC mit Claude Code wartet
+  sie. Weil `ai_run.py` Claude keine Werkzeuge gibt, holt der PC vorher alles:
+  Seite als Text; Video mit `yt-dlp` (Instagram braucht
+  oft eine Anmeldung → Fehler mit „Screenshots schicken“), Ton mit
+  `whisper-cli` (large-v3-turbo liegt in `~/.local/share/pshell/whisper`),
+  Beschreibung/Untertitel und einige Einzelbilder (`ffmpeg`, Text im Bild).
+  Ergebnis immer über einen **Prüfschritt**: jede Zutat einer Health-Zutat
+  zugeordnet, Gramm, Originalzeile daneben, unsichere markiert, neue über
+  Open Food Facts; erst „Save“ legt Rezept und Gericht an. Kocht ein Video
+  mehrere Gerichte, legt Claude mehrere an; der Prüfschritt zeigt sie
+  nacheinander (Chips oben), jedes wird einzeln gespeichert oder verworfen.
+- **Kochen**: Schritt für Schritt mit Timern, Display bleibt an; danach
+  Portionen in Health eintragen und die verbrauchten Mengen vom Vorrat
+  abziehen. Wochenplan (Kalender), fehlende Zutaten gehen auf die Liste.
+- **Shop**: nur Karten; Tippen = im Wagen, nochmal Tippen = zurückgelegt.
+  „Done shopping“ → Bon scannen (OCR auf dem Handy) → Ausgaben (Haushalt
+  geteilt mit EV oder nur ich), gekaufte Mengen in den Vorrat. Preise
+  stammen aus den Bons.
+- **Vorrat**: echte Mengen (g/ml/Stück, Packungsgröße), von Hand erfassbar
+  (Suche in Health-Zutaten, Barcode mit Packungsgröße aus Open Food
+  Facts); unter ¼ Packung → Shop (abschaltbar).
+  **Haltbarkeit**: jedes Vorrats-Teil hat ein Mindesthaltbarkeitsdatum mit
+  Herkunft: vom Etikett gelesen (Foto, Texterkennung auf dem Handy wie beim
+  Bon), von Hand gesetzt oder geschätzt (typische Haltbarkeit je Lebensmittel,
+  ungeöffnet/geöffnet, Tabelle wie USDA FoodKeeper; „geöffnet“ verkürzt sie).
+  Open Food Facts und Bons kennen kein Datum. Gekaufte Mengen bekommen die
+  Schätzung, bis ein Datum gelesen oder gesetzt ist.
+- **Use up** (eigener Tab): was in den nächsten 5 Tagen abläuft, Rezepte
+  danach sortiert, wie viel davon sie verbrauchen (frühere Daten zählen mehr,
+  fehlende Zutaten kosten), „In den Plan“; „Neues Rezept daraus“ fragt
+  Claude (wie der Rezept-Import, über einen PC); Erinnerung am Vortag.
+- **Mit Health** (dasselbe Mitglied, Sync `training`): Ziele des Tages
+  (`Targets`: kcal, Protein, Kohlenhydrate, Fett, Trainingstag), schon
+  gegessen (`ate:`), Mikros soweit bekannt. Cook zeigt „Today · left“ und
+  „Suggested“ (Protein Richtung Rest, nicht über die kcal, Kohlenhydrate im
+  Rest, niedrige Mikros wie Eisen; dazu bald Ablaufendes und vorhandene
+  Zutaten), Filter „Fits today“, im Rezept „Today with a serving“; Use up
+  sortiert mit; die Claude-Anfrage nimmt den Rest des Tages mit; Gekochtes
+  geht in Health und zählt sofort.
+  „For you“: Hinweise aus den letzten 7 Tagen und heute (Protein an n Tagen
+  zu wenig, wenig Ballaststoffe, viel Zucker/Salz, Eisen niedrig wo bekannt,
+  heute noch x g Protein), jeweils mit dem Rezept, das am meisten hilft;
+  wegwischbar für die Woche.
+- **Spent**: Monat aus den Bons, je Laden, Bons; **Angebote** der Läden in
+  der Nähe von marktguru (bündelt die Prospekte von REWE, Lidl, Aldi,
+  Edeka, Penny, Kaufland; inoffizielle API, pcore fragt sie wie
+  `gamedeals.py` ab), „For you“ = auf der Liste, im Wochenplan, knapp im
+  Vorrat oder oft gekauft; Rabatt auch als Marke auf der Shop-Karte.
+- **Verbindungen**: Printer/Filament (Spule knapp → Shop, heute als Todo),
+  Presence/Places (am Laden erinnern), Kalender, Ausgaben, Health.
+  Nicht: Waschmittel (hOn meldet keinen Stand), Paketverfolgung (braucht
+  eine Sendungsnummer, kommt über Parcels in Kalender).
+- **Uhr**: Shop-Seite in der pshell-Uhr-App (Active 2 Square); die App
+  spricht heute nur mit dem PC, im Laden bräuchte sie eine Verbindung
+  über das Handy.
+
+Entwurf: `docs/mockups/redesign/kitchen.html` (klickbarer Prototyp mit
+Handy, Shell-Panel und Uhr, 2026-12-15, noch nicht freigegeben).
+
+**Struktur (2026-12-17, `docs/mockups/redesign/structure-daily.html`)**: drei
+Tabs Cook, Shop, Pantry. *Use up* ist ein Chip in Pantry (neben Fridge,
+Cupboard, Freezer), *Spent* ist weg: Bons gehen nach Ausgaben › Receipts
+(Bon-Symbol oben in Shop → Save to Expenses), *On sale* ist ein Abschnitt in
+Shop. Cooks Filter-Chips stehen unter dem Kopf; „Left today“ ist eine Zeile
+nach Health (Nährwerte gehören Health). Die Postleitzahl und ein Fehler von
+marktguru sind Zeilen mit Warnpunkt in den Einstellungen (Zahnrad auf Cook),
+kein Hinweis im Inhalt.
 
 ### Nicht geplant
 
@@ -1432,6 +1905,12 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
   Auf dem PC bleiben Player-Proxy (HLS/DASH für den Desktop-Player), KI,
   Analyse, Recap-Schnitt und Nachtladen – als Worker der Queue. Pi-Speicher
   beobachten (yt-dlp-Aufrufe begrenzen, ein Video nach dem anderen).
+- **Claude auf netcore** (entschieden 2026-12-16, Claude Code mit dem Abo):
+  der AI-Worker `pshell-ai` (docs/core.md "AI worker") beantwortet Healths
+  Essensschätzungen, Skins Bewertungen und Kitchens Importe sofort, auch bei
+  ausgeschaltetem PC; die PCs bleiben Ersatz. Keine eigene App: Health, Skin
+  und Kitchen sagen nur noch "Waiting for Claude" statt "… for a PC"
+  (Kitchen steht noch aus).
 
 ---
 

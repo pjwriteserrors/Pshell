@@ -1,5 +1,8 @@
 package dev.pshell.lib.viewer
 
+import dev.pshell.lib.ui.Lang
+
+import dev.pshell.lib.ui.tr
 import java.util.Locale
 
 /** A subtitle file to show with a video: where it is, its name and language. */
@@ -43,10 +46,10 @@ object Subtitles {
 
 	/** "de" → "German", "German" stays, "forced" stays as it is, "" → "Subtitles". */
 	fun label(language: String): String {
-		if (language.isEmpty()) return "Subtitles"
+		if (language.isEmpty()) return tr("Subtitles")
 		val code = language.substringBefore('.').substringBefore('-').substringBefore('_')
 		if (code.length in 2..3 && code.all { it.isLetter() }) {
-			val name = Locale.forLanguageTag(code.lowercase()).getDisplayLanguage(Locale.ENGLISH)
+			val name = Locale.forLanguageTag(code.lowercase()).getDisplayLanguage(Lang.locale)
 			if (name.isNotEmpty() && !name.equals(code, ignoreCase = true)) return name
 		}
 		return language.replaceFirstChar { it.uppercase() }
@@ -59,7 +62,7 @@ object Subtitles {
 			val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
 			if (name.isNotEmpty() && name.lowercase() != code) return code
 		}
-		return Locale.getISOLanguages().firstOrNull { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).equals(language, ignoreCase = true) }
+		return Locale.getISOLanguages().firstOrNull { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).equals(language, ignoreCase = true) || Locale.forLanguageTag(it).getDisplayLanguage(Lang.locale).equals(language, ignoreCase = true) }
 	}
 }
 

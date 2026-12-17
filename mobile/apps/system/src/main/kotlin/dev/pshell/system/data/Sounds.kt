@@ -1,5 +1,6 @@
 package dev.pshell.system.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -33,7 +34,7 @@ data class Sounds(
 	fun switched(id: String, value: Boolean) = copy(moments = moments.map { if (it.id == id) it.copy(on = value) else it }, modified = true)
 
 	companion object {
-		val MODES = listOf("off" to "Off", "buttons" to "Buttons", "all" to "All")
+		val MODES get() = listOf("off" to tr("Off"), "buttons" to tr("Buttons"), "all" to tr("All"))
 
 		fun of(json: JsonElement?): Sounds? {
 			if (json !is JsonObject || json["mode"].str.isEmpty()) return null

@@ -1,5 +1,6 @@
 package dev.pshell.chat
 
+import dev.pshell.lib.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -126,7 +127,7 @@ class PopupActivity : ComponentActivity() {
 			Glyph("creation", 14f, Theme.colors.primary)
 			val ref = use?.ref
 			Text(
-				listOfNotNull("Ask AI", ref?.let { Names.model(it, tools) }, ref?.pc?.takeIf { it.isNotEmpty() }).joinToString(" · "),
+				listOfNotNull(tr("Ask AI"), ref?.let { Names.model(it, tools) }, ref?.pc?.takeIf { it.isNotEmpty() }).joinToString(" · "),
 				Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis,
 			)
 			if (!answer?.text.isNullOrEmpty()) Box(Modifier.size(30.dp).clip(CircleShape).clickable { copy(answer!!.text) }, contentAlignment = Alignment.Center) {
@@ -141,11 +142,11 @@ class PopupActivity : ComponentActivity() {
 		when {
 			!ready -> CircularProgressIndicator(Modifier.padding(4.dp).size(18.dp), color = Theme.colors.primary, strokeWidth = 2.dp)
 			target == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-				Text("No default model", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13.5f))
-				Text("Choose", Modifier.clip(CircleShape).clickable { openApp { putExtra(MainActivity.EXTRA_FOCUS, "models") } }.padding(10.dp, 6.dp), color = Theme.colors.primary, style = Theme.text(13.5f, 600))
+				Text(tr("No default model"), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13.5f))
+				Text(tr("Choose"), Modifier.clip(CircleShape).clickable { openApp { putExtra(MainActivity.EXTRA_FOCUS, "models") } }.padding(10.dp, 6.dp), color = Theme.colors.primary, style = Theme.text(13.5f, 600))
 			}
 			target.wake -> Row(verticalAlignment = Alignment.CenterVertically) {
-				Text("${repo.pcOf(target.ref.pc)?.name ?: target.ref.pc} is off", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13.5f))
+				Text(tr("%s is off", repo.pcOf(target.ref.pc)?.name ?: target.ref.pc), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13.5f))
 				WakeButton { repo.wake(target.ref.pc) }
 			}
 			else -> {
@@ -164,7 +165,7 @@ class PopupActivity : ComponentActivity() {
 								verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 							) {
 								Glyph(action.icon, 18f, Theme.colors.primary)
-								Text(action.label, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1)
+								Text(tr(action.label), color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1)
 							}
 						}
 					}
@@ -198,7 +199,7 @@ class PopupActivity : ComponentActivity() {
 				) {
 					Glyph("chat_outline", 17f, Theme.colors.primary)
 					Spacer(Modifier.size(8.dp))
-					Text("Continue in chat", color = Theme.colors.primary, style = Theme.text(13.5f, 650))
+					Text(tr("Continue in chat"), color = Theme.colors.primary, style = Theme.text(13.5f, 650))
 				}
 				// `.ask2`
 				Row(
@@ -206,7 +207,7 @@ class PopupActivity : ComponentActivity() {
 					verticalAlignment = Alignment.CenterVertically,
 				) {
 					Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-						if (question.isEmpty()) Text("Ask something else about it", color = Theme.colors.faint, style = Theme.text(13.5f), maxLines = 1)
+						if (question.isEmpty()) Text(tr("Ask something else about it"), color = Theme.colors.faint, style = Theme.text(13.5f), maxLines = 1)
 						BasicTextField(
 							question, { question = it }, Modifier.fillMaxWidth(), singleLine = true,
 							textStyle = Theme.text(13.5f).copy(color = Theme.colors.fg), cursorBrush = SolidColor(Theme.colors.primary),

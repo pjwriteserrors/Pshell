@@ -1,5 +1,6 @@
 package dev.pshell.messages
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ClipData
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity(), Shell {
 	private fun handle(intent: Intent?) {
 		intent ?: return
 		intent.getStringExtra(EXTRA_CHAT)?.let { chat ->
-			nav.go(TabId.Chats)
+			nav.go(TabId.Inbox)
 			nav.push(if (chat == "compose") Page.Compose() else Page.Chat(chat))
 			return
 		}
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity(), Shell {
 		if (data?.scheme == "mailto") {
 			val to = data.schemeSpecificPart.substringBefore('?')
 			val subject = Uri.parse("mailto:?" + data.schemeSpecificPart.substringAfter('?', "")).getQueryParameter("subject").orEmpty()
-			nav.go(TabId.Chats)
+			nav.go(TabId.Inbox)
 			nav.push(Page.Compose(Uri.decode(to), subject))
 		}
 	}
@@ -67,12 +68,18 @@ class MainActivity : ComponentActivity(), Shell {
 		startActivity(CoreConnection.openOrInstall(this))
 	}
 
+	override fun openAssistant() {
+		val open = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ASSISTANT)
+			.putExtra("page", "settings").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		runCatching { startActivity(open) }.onFailure { app.repo.say(tr("Assistant is not installed")) }
+	}
+
 	override fun openFile(file: File, type: String) {
 		val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
 		val mime = type.ifEmpty { contentResolver.getType(uri) ?: "application/octet-stream" }
 		val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		runCatching { startActivity(Intent.createChooser(view, file.name)) }
-			.onFailure { app.repo.say("No app opens ${file.name}") }
+			.onFailure { app.repo.say(tr("No app opens %s", file.name)) }
 	}
 
 	override fun copy(text: String) {
@@ -87,5 +94,6 @@ class MainActivity : ComponentActivity(), Shell {
 
 	companion object {
 		const val EXTRA_CHAT = "chat"
+		const val ASSISTANT = "dev.pshell.chat"
 	}
 }

@@ -1,5 +1,6 @@
 package dev.pshell.music.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,13 +69,13 @@ private fun playing(app: App, shown: Shown, tick: Long): Playing {
 	return when (shown) {
 		is Shown.Phone -> Playing(
 			shown.now.title.ifEmpty { song?.title.orEmpty() }, listOf(shown.now.artist, shown.now.album).filter { it.isNotEmpty() }.joinToString(" · "),
-			cover, song?.albumId ?: shown.now.title, shown.now.path, shown.now.playing, shown.now.durationMs / 1000.0, app.player.positionMs() / 1000.0, "This phone", false,
+			cover, song?.albumId ?: shown.now.title, shown.now.path, shown.now.playing, shown.now.durationMs / 1000.0, app.player.positionMs() / 1000.0, tr("This phone"), false,
 		)
 		is Shown.Pc -> Playing(
 			shown.play.title, listOf(shown.play.artist, shown.play.album).filter { it.isNotEmpty() }.joinToString(" · "), cover, song?.albumId ?: shown.play.title,
 			shown.play.nas, shown.play.playing, shown.play.length, shown.play.positionNow(tick), shown.play.name, true,
 		)
-		Shown.Nothing -> Playing("", "", "", "", "", false, 0.0, 0.0, "This phone", false)
+		Shown.Nothing -> Playing("", "", "", "", "", false, 0.0, 0.0, tr("This phone"), false)
 	}
 }
 
@@ -204,7 +205,7 @@ private fun Lyrics(app: App, title: String, artist: String, seed: String, words:
 		}
 		when {
 			words.state == "loading" || words.state == "" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Theme.colors.primary) }
-			!words.found -> Quiet(if (words.state == "error") "The lyrics could not be fetched" else "No lyrics for this song")
+			!words.found -> dev.pshell.lib.ui.EmptyState("text_box_remove_outline", if (words.state == "error") tr("Lyrics failed") else tr("No lyrics"))
 			else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), list, contentPadding = PaddingValues(bottom = 200.dp)) {
 				itemsIndexed(words.lines) { index, line ->
 					val color = when {
@@ -246,7 +247,7 @@ fun QueueScreen(app: App, nav: Nav) {
 				Spacer(Modifier.weight(1f))
 				if (now.queue.isNotEmpty()) IconBtn("playlist_plus") { nav.sheet = Sheet.AddTo(now.queue) }
 			}
-			Label("Queue")
+			Label(tr("Queue"))
 		}
 		itemsIndexed(now.queue) { index, path ->
 			val song = library.song(path)
@@ -271,11 +272,10 @@ fun PlayOnSheet(app: App, nav: Nav) {
 	val scope = androidx.compose.runtime.rememberCoroutineScope()
 	LaunchedEffect(Unit) { app.repo.power.refresh() }
 	val position = Grouping.clock(app.positionOf(shown))
-	SheetFrame({ nav.sheet = null }) {
-		Text("Play on", Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
+	dev.pshell.lib.ui.KitSheet({ nav.sheet = null }, tr("Play on")) {
 		val onPhone = shown is Shown.Phone
 		val pcSong = (shown as? Shown.Pc)?.play
-		Device("cellphone", "This phone", if (onPhone) listOf(phone.title, position).filter { it.isNotEmpty() }.joinToString(" · ") else if (pcSong?.nas?.isNotEmpty() == true) "Continues at $position" else "", onPhone) {
+		Device("cellphone", tr("This phone"), if (onPhone) listOf(phone.title, position).filter { it.isNotEmpty() }.joinToString(" · ") else if (pcSong?.nas?.isNotEmpty() == true) tr("Continues at %s", position) else "", onPhone) {
 			if (!onPhone && pcSong != null && pcSong.nas.isNotEmpty()) app.fromPc(pcSong.pc)
 			nav.sheet = null
 		}
@@ -285,7 +285,7 @@ fun PlayOnSheet(app: App, nav: Nav) {
 			val here = pcSong?.pc == pc.id
 			val sub = when {
 				here -> listOf(pcSong.title, Grouping.clock(pcSong.positionNow(tick))).filter { it.isNotEmpty() }.joinToString(" · ")
-				onPhone && phone.has -> "Continues at $position"
+				onPhone && phone.has -> tr("Continues at %s", position)
 				play != null && play.title.isNotEmpty() -> play.title
 				else -> ""
 			}
@@ -295,7 +295,7 @@ fun PlayOnSheet(app: App, nav: Nav) {
 			}
 		}
 		for (pc in power.filter { off -> !off.online && linked.none { it.id == off.id } }) {
-			Device(if (pc.kind == "laptop") "laptop" else "monitor", pc.name, if (pc.waking) "Waking…" else "Off", false, wake = if (pc.waking) null else ({ scope.launch { app.repo.power.wake(pc.id) } })) {}
+			Device(if (pc.kind == "laptop") "laptop" else "monitor", pc.name, if (pc.waking) tr("Waking…") else tr("Off"), false, wake = if (pc.waking) null else ({ scope.launch { app.repo.power.wake(pc.id) } })) {}
 		}
 	}
 }
@@ -318,7 +318,7 @@ private fun Device(icon: String, name: String, sub: String, on: Boolean, wake: (
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
 		) {
 			Glyph("power", 15f, Theme.colors.fg)
-			Text("Wake", color = Theme.colors.fg, style = Theme.text(12.5f, 700))
+			Text(tr("Wake"), color = Theme.colors.fg, style = Theme.text(12.5f, 700))
 		}
 	}
 }

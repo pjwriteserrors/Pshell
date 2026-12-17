@@ -1,5 +1,6 @@
 package dev.pshell.music.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -174,14 +175,6 @@ fun MenuRow(icon: String, text: String, color: Color = Theme.colors.fg, onClick:
 	}
 }
 
-/** "Empty" in the middle of a screen */
-@Composable
-fun Quiet(text: String) {
-	Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
-		Text(text, color = Theme.colors.muted, style = Theme.text(14f))
-	}
-}
-
 /**
  * The cover's own colour (vibrant, else dominant) for tinting a page, like
  * the shell's wallust; the seed's colour until the picture is there.
@@ -233,7 +226,7 @@ fun Swipe(onRight: (() -> Unit)?, onLeft: (() -> Unit)?, content: @Composable ()
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (right) Arrangement.Start else Arrangement.End,
 			) {
 				Glyph(if (right) "playlist_play" else "playlist_plus", 22f, Theme.colors.primary)
-				Text(if (right) "  Play next" else "  Add to playlist", color = Theme.colors.primary, style = Theme.text(13f, 600))
+				Text(if (right) "  " + tr("Play next") else "  " + tr("Add to playlist"), color = Theme.colors.primary, style = Theme.text(13f, 600))
 			}
 		},
 	) { Box(Modifier.background(Theme.colors.bg)) { content() } }

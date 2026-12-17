@@ -1,5 +1,6 @@
 package dev.pshell.nas
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.Intent
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity(), Shell {
 	private fun handle(intent: Intent?) {
 		intent ?: return
 		when (intent.getStringExtra(EXTRA_TAB)) {
-			"files" -> nav.go(Tab.Files)
+			"files" -> dev.pshell.nas.ui.openInFiles(this)
 			"photos" -> nav.go(Tab.Photos)
 			"activity" -> nav.go(Tab.Activity)
 			"storage" -> nav.go(Tab.Storage)
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity(), Shell {
 		}
 		if (intent.getBooleanExtra(EXTRA_YEAR_AGO, false)) {
 			nav.go(Tab.Photos)
-			app.repo.yearAgo.value?.let { nav.push(Page.Photos("A year ago", it.photos)) }
+			app.repo.yearAgo.value?.let { nav.push(Page.Photos(tr("A year ago"), it.photos)) }
 		}
 	}
 

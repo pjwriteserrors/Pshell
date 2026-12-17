@@ -1,5 +1,6 @@
 package dev.pshell.work.data
 
+import dev.pshell.lib.ui.tr
 import android.app.NotificationManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -62,15 +63,6 @@ data class TodoState(
 	val board: TodoText.Board = TodoText.Board(emptyList(), emptyList()),
 )
 
-/** A sticky note of the PC (notes.json; `pinned`: on its desktop). */
-data class Note(val id: String, val title: String, val body: String, val pinned: Boolean, val order: Long) {
-	/** as Notes.titleOf: the title, else the body's first line */
-	val shownTitle: String
-		get() = title.trim().ifEmpty { body.lineSequence().firstOrNull { it.isNotBlank() }?.replace(Regex("^#+\\s*"), "")?.trim() ?: "Note" }
-}
-
-data class NotesState(val loaded: Boolean = false, val notes: List<Note> = emptyList(), val syncedAt: Long = 0)
-
 data class Agent(val pc: String, val pcName: String, val window: Int, val agent: String, val state: String, val topic: String, val question: String, val since: Long, val waitingSince: Long)
 
 data class Breaks(val waterMl: Int = 0, val goalMl: Int = 0, val eyesLeft: Int = -1, val at: Long = 0) {
@@ -80,9 +72,9 @@ data class Breaks(val waterMl: Int = 0, val goalMl: Int = 0, val eyesLeft: Int =
 data class Guess(val project: String, val description: String, val task: TaskRef?)
 
 /**
- * The Work app's data: time tracking, todos, screen time, the PC's notes and
+ * The Work app's data: time tracking, todos, screen time and
  * the fast reader's texts from pcore's sync (collections `qtrack`, `todo`,
- * `screentime`, `notes`, `progress`; docs/work-app.md), the
+ * `screentime`, `progress`; docs/work-app.md), the
  * PCs' agents, breaks and "looks like" over their links, Teamwork with the
  * access from the vault. Works without a PC; sending a day needs pcore (its
  * lock) and Teamwork.
@@ -98,12 +90,12 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	val qtrack = Records(dir, CoreRemote(core.api, "qtrack"), node, "qtrack")
 	val todo = Records(dir, CoreRemote(core.api, "todo"), node, "todo")
 	val screen = Records(dir, CoreRemote(core.api, "screentime"), node, "screentime")
-	val noteRecords = Records(dir, CoreRemote(core.api, "notes"), node, "notes")
+	/** only to send notes typed here before they moved to Mind */
+	private val noteRecords = Records(dir, CoreRemote(core.api, "notes"), node, "notes")
 	val progress = Records(dir, CoreRemote(core.api, "progress"), node, "progress")
 
 	val work = MutableStateFlow(WorkState())
 	val todos = MutableStateFlow(TodoState())
-	val notes = MutableStateFlow(NotesState(syncedAt = prefs.getLong("notes-synced", 0)))
 	val reading = MutableStateFlow<List<ReadText>>(emptyList())
 	val agents = MutableStateFlow(cachedAgents())
 	val breaks = MutableStateFlow(cachedBreaks())
@@ -116,7 +108,6 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	init {
 		scope.launch { combine(qtrack.version, screen.version, tick) { _, _, _ -> }.debounce(120).collect { recompute() } }
 		scope.launch { todo.version.debounce(120).collect { recomputeTodos() } }
-		scope.launch { noteRecords.version.debounce(120).collect { recomputeNotes() } }
 		scope.launch { progress.version.debounce(120).collect { recomputeReading() } }
 		scope.launch {
 			while (true) {
@@ -136,11 +127,12 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	suspend fun refresh() {
 		val where = withTimeoutOrNull(15_000) { core.where.first { it.base != null } } ?: return
 		where.base ?: return
-		for (records in listOf(qtrack, todo, screen, noteRecords, progress)) {
+		for (records in listOf(qtrack, todo, screen, progress)) {
 			runCatching { records.flush() }
 			runCatching { records.pull() }
 		}
-		notesSynced()
+		// notes live in Mind now; what was typed here before still goes out
+		if (noteRecords.waiting > 0) runCatching { noteRecords.flush() }
 		dropOldTexts()
 		putScreenTime()
 		val fix = ops.oneRunning(sessions())
@@ -246,6 +238,20 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	// ── Teamwork ───────────────────────────────────────────────────────────
 	@Volatile private var access: TeamworkAccess? = null
 
+	/** why there is no Teamwork access (shown in Settings, a dot on the cog); null while it works or is unknown */
+	val teamworkProblem = MutableStateFlow<String?>(null)
+
+	suspend fun checkTeamwork() {
+		teamworkProblem.value = try {
+			teamwork()
+			null
+		} catch (error: TeamworkError) {
+			error.message?.takeIf { it != tr("pcore is not reachable") }
+		} catch (_: Exception) {
+			null
+		}
+	}
+
 	/** the Teamwork access from the vault (through netcore), kept while the app runs */
 	suspend fun teamwork(): Teamwork {
 		access?.let { return Teamwork(it) }
@@ -254,14 +260,14 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		} catch (error: LinkError) {
 			throw TeamworkError(
 				when (error.code) {
-					"missing" -> "No Teamwork access in the vault"
-					"vault" -> "This phone is not in the vault"
-					"offline" -> "pcore is not reachable"
-					else -> error.message ?: "Vault refused"
+					"missing" -> tr("No Teamwork access in the vault")
+					"vault" -> tr("This phone is not in the vault")
+					"offline" -> tr("pcore is not reachable")
+					else -> error.message ?: tr("Vault refused")
 				},
 			)
-		} ?: throw TeamworkError("netcore is too old for the vault")
-		val found = TeamworkAccess.of(fields) ?: throw TeamworkError("No Teamwork access in the vault")
+		} ?: throw TeamworkError(tr("netcore is too old for the vault"))
+		val found = TeamworkAccess.of(fields) ?: throw TeamworkError(tr("No Teamwork access in the vault"))
 		access = found
 		return Teamwork(found)
 	}
@@ -295,11 +301,11 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 			}
 			val probe = mapOf("lock" to null)
 			val first = qtrack.pushNow(rid, probe, PROBE)
-			holder(first).takeIf { it.isNotEmpty() && it != deviceName }?.let { throw TeamworkError("$it is sending this day to Teamwork right now") }
+			holder(first).takeIf { it.isNotEmpty() && it != deviceName }?.let { throw TeamworkError(tr("%s is sending this day to Teamwork right now", it)) }
 			qtrack.pushNow(rid, mapOf("lock" to mapOf("by" to deviceName, "until" to System.currentTimeMillis() / 1000 + 180)))
 			delay(3_000)
 			val fields = qtrack.pushNow(rid, probe, PROBE)
-			holder(fields).takeIf { it != deviceName }?.let { throw TeamworkError("${it.ifEmpty { "Another device" }} is sending this day to Teamwork right now") }
+			holder(fields).takeIf { it != deviceName }?.let { throw TeamworkError(tr("%s is sending this day to Teamwork right now", it.ifEmpty { tr("Another device") })) }
 			val booked = LinkedHashMap<String, Any?>()
 			var error = ""
 			var count = 0
@@ -335,12 +341,12 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 				runCatching { qtrack.pushNow(rid, booked) }.onFailure { qtrack.put(rid, booked) }
 			}
 			recompute()
-			say(if (error.isNotEmpty()) error else if (count == 0) "Nothing new to send" else "Sent $count to Teamwork")
+			say(if (error.isNotEmpty()) error else if (count == 0) tr("Nothing new to send") else tr("Sent %d to Teamwork", count))
 			return error.isEmpty()
 		} catch (error: TeamworkError) {
 			say(error.message.orEmpty())
 		} catch (error: ApiError) {
-			say(if (error.status == 0) "pcore is not reachable" else error.message.orEmpty())
+			say(if (error.status == 0) tr("pcore is not reachable") else error.message.orEmpty())
 		} finally {
 			sending.value = false
 		}
@@ -462,66 +468,6 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		editTodo { TodoText.addTask(it, group, text).first }
 	}
 
-	// ── the PC's notes (`notes`: title, pinned, order; the body as text) ───
-	private suspend fun recomputeNotes() {
-		val all = noteRecords.all()
-		for ((id, fields) in all) if (fields["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
-		val list = all.map { (id, fields) -> Note(id, fields["title"].str, noteRecords.text(id) ?: "", fields["pinned"].str != "false", fields["order"].long) }
-			.sortedWith(compareBy({ !it.pinned }, { it.order }, { it.id }))
-		notes.value = notes.value.copy(loaded = true, notes = list)
-	}
-
-	fun note(id: String): Note? = notes.value.notes.firstOrNull { it.id == id }
-
-	private fun notesSynced() {
-		if (!noteRecords.online.value || noteRecords.waiting > 0) return
-		val now = System.currentTimeMillis()
-		prefs.edit().putLong("notes-synced", now).apply()
-		notes.value = notes.value.copy(syncedAt = now)
-	}
-
-	/** what the shell's notes have of pcore now (while they are shown) */
-	suspend fun pullNotes() {
-		runCatching { noteRecords.flush() }
-		runCatching { noteRecords.pull() }
-		notesSynced()
-	}
-
-	fun newNoteId(): String = "${System.currentTimeMillis()}-${random.nextInt(100_000)}"
-
-	/** A note's title and body as typed; a new one goes to the end, on the PC's desktop like the ones made there. */
-	suspend fun saveNote(id: String, title: String, body: String) {
-		val old = noteRecords.get(id)
-		if (old == null) {
-			if (title.isBlank() && body.isBlank()) return
-			val order = (noteRecords.all().values.maxOfOrNull { it["order"].long } ?: -1) + 1
-			noteRecords.put(id, mapOf("title" to title.trim(), "pinned" to true, "order" to order, "_text" to true), send = false)
-		} else if (old["title"].str != title.trim()) noteRecords.put(id, mapOf("title" to title.trim()), send = false)
-		if (old != null && old["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
-		// the body only onto its document (one made here anew would double it when they meet)
-		if (old == null || !old["_text"].bool || noteRecords.hasDoc(id)) {
-			if ((noteRecords.text(id) ?: "") != body || old == null) noteRecords.setText(id, body)
-			if (old != null && !old["_text"].bool) noteRecords.put(id, mapOf("_text" to true), send = false)
-		}
-		runCatching { noteRecords.flush() }
-		notesSynced()
-		recomputeNotes()
-	}
-
-	suspend fun pinNote(id: String, on: Boolean) {
-		if (noteRecords.get(id) == null) return
-		noteRecords.put(id, mapOf("pinned" to on))
-		notesSynced()
-		recomputeNotes()
-	}
-
-	suspend fun deleteNote(id: String) {
-		if (noteRecords.get(id) == null) return
-		noteRecords.delete(id)
-		notesSynced()
-		recomputeNotes()
-	}
-
 	// ── the fast reader (`progress`, kind `read`: where a text stood, the text as document) ──
 	private suspend fun recomputeReading() {
 		val list = progress.all().filter { it.value["kind"].str == "read" && !it.value["_deleted"].bool }.mapNotNull { (id, fields) ->
@@ -560,7 +506,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** The text on the PC's reader, from [index] on. */
 	suspend fun readOnPc(read: ReadText): Boolean {
 		val pc = readerPc() ?: run {
-			say("No PC linked")
+			say(tr("No PC linked"))
 			return false
 		}
 		keepReading(read, send = true)
@@ -568,7 +514,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 			core.call(pc.id, "reader", "read", json(mapOf("text" to read.text, "id" to read.id, "title" to read.title, "index" to read.index)) as JsonObject)
 			true
 		} catch (error: LinkError) {
-			say(error.message ?: "The PC is not reachable")
+			say(error.message ?: tr("The PC is not reachable"))
 			false
 		}
 	}
@@ -618,25 +564,8 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		agents.value = agents.value.map { if (it == agent) it.copy(state = "busy", question = "", waitingSince = 0) else it }
 		true
 	} catch (error: LinkError) {
-		say(error.message ?: "The PC is not reachable")
+		say(error.message ?: tr("The PC is not reachable"))
 		false
-	}
-
-	/** The agent's recent turns from its session on the PC; [file] once known keeps to that session. Throws [LinkError]. */
-	suspend fun transcript(agent: Agent, file: String): Transcript? = Transcript.of(
-		core.call(agent.pc, "transcript", "turns", JsonObject(mapOf(
-			"topic" to kotlinx.serialization.json.JsonPrimitive(agent.topic), "agent" to kotlinx.serialization.json.JsonPrimitive(agent.agent),
-			"file" to kotlinx.serialization.json.JsonPrimitive(file),
-		)), 30),
-	)
-
-	/** The agent's window to the front on its PC. */
-	fun showOnPc(agent: Agent) = launch {
-		try {
-			core.call(agent.pc, "agents", "focus", JsonObject(mapOf("window" to kotlinx.serialization.json.JsonPrimitive(agent.window))))
-		} catch (error: LinkError) {
-			say(error.message ?: "The PC is not reachable")
-		}
 	}
 
 	fun takeBreaks(data: JsonElement?) {
@@ -656,15 +585,6 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		val parts = context.getSharedPreferences("work-app", Context.MODE_PRIVATE).getString("breaks", "")!!.split(",").map { it.toLong() }
 		Breaks(parts[0].toInt(), parts[1].toInt(), parts[2].toInt(), parts[3])
 	}.getOrDefault(Breaks())
-
-	suspend fun drink() {
-		val pc = core.pcs.value.firstOrNull { it.linked } ?: return say("No PC linked")
-		try {
-			core.call(pc.id, "breaks", "glass")
-		} catch (error: LinkError) {
-			say(error.message ?: "The PC is not reachable")
-		}
-	}
 
 	// ── screen time ────────────────────────────────────────────────────────
 	fun usageAllowed(): Boolean {

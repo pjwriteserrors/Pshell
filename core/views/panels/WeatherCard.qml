@@ -229,6 +229,7 @@ Rectangle {
 			color: Theme.layer2
 			pressedScale: 0.98
 			onClicked: root.asteroidsPicked()
+			tip: "Next asteroid flyby"
 
 			RowLayout {
 				anchors.fill: parent
@@ -248,7 +249,7 @@ Rectangle {
 				}
 				StyledText {
 					Layout.fillWidth: true
-					text: passing.next ? Asteroids.distance(passing.next.dist) : ""
+					text: passing.next ? `${passing.next.dist < 10 ? passing.next.dist.toFixed(1) : Math.round(passing.next.dist)}× Moon distance` : ""
 					tone: Theme.textMuted
 					tabular: true
 					font.pixelSize: Theme.size.small

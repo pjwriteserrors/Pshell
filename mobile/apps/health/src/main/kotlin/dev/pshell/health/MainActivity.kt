@@ -45,26 +45,41 @@ class MainActivity : ComponentActivity(), Shell {
 		result.contents?.takeIf { it.isNotBlank() }?.let { done?.invoke(it) }
 	}
 	private var shot: ((Bitmap) -> Unit)? = null
-	private val camera = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+	// the whole picture, not the preview (a label has to be readable): into the cache, then decoded
+	private var shotFile: java.io.File? = null
+	private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
 		val done = shot
+		val file = shotFile
 		shot = null
-		if (bitmap != null) done?.invoke(bitmap)
+		shotFile = null
+		if (!ok || done == null || file == null) return@registerForActivityResult
+		runCatching { decode(android.graphics.ImageDecoder.createSource(file)) }.onSuccess(done)
+		file.delete()
 	}
 	private val cameraAllowed = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-		if (ok) runCatching { camera.launch(null) }.onFailure { shot = null } else shot = null
+		if (ok) launchCamera() else shot = null
 	}
+
+	private fun launchCamera() {
+		val dir = java.io.File(cacheDir, "shots").apply { mkdirs() }
+		val file = java.io.File(dir, "shot-${System.currentTimeMillis()}.jpg")
+		shotFile = file
+		val uri = androidx.core.content.FileProvider.getUriForFile(this, "dev.pshell.health.files", file)
+		runCatching { camera.launch(uri) }.onFailure { shot = null; shotFile = null }
+	}
+
+	/** upright (ImageDecoder turns it by its EXIF), at most 2400 px */
+	private fun decode(source: android.graphics.ImageDecoder.Source): Bitmap =
+		android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+			decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+			val side = maxOf(info.size.width, info.size.height)
+			if (side > 2400) decoder.setTargetSampleSize(side / 2400)
+		}
 	private val gallery = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
 		val done = shot
 		shot = null
 		if (uri == null || done == null) return@registerForActivityResult
-		runCatching {
-			val source = android.graphics.ImageDecoder.createSource(contentResolver, uri)
-			android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-				decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
-				val side = maxOf(info.size.width, info.size.height)
-				if (side > 1280) decoder.setTargetSampleSize(side / 1280)
-			}
-		}.onSuccess(done)
+		runCatching { decode(android.graphics.ImageDecoder.createSource(contentResolver, uri)) }.onSuccess(done)
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,18 +105,22 @@ class MainActivity : ComponentActivity(), Shell {
 		handle(intent)
 	}
 
-	/** a tab or a sheet from a widget */
+	/** a tab or a sheet from a widget, or a tab from another app's link (Kitchen's "Nutrition today") */
 	private fun handle(intent: Intent?) {
+		when (intent?.getStringExtra(EXTRA_TAB)) {
+			"plan" -> nav.go(TabId.Plan)
+			"food" -> nav.go(TabId.Food)
+			"progress" -> nav.go(TabId.Progress)
+			"watch" -> nav.go(TabId.Watch)
+		}
 		when (intent?.getStringExtra(EXTRA_OPEN)) {
 			OPEN_SLEEP -> nav.go(WatchTab.Sleep)
 			OPEN_WATER -> {
 				nav.go(TabId.Plan)
 				nav.push(Page.Water)
 			}
-			OPEN_HEADACHE -> {
-				nav.go(TabId.Plan)
-				nav.headache()
-			}
+			// headaches live in Mind now
+			OPEN_HEADACHE -> dev.pshell.health.ui.openApp(this, "dev.pshell.mind", extras = mapOf("write" to "headache"))
 			OPEN_TODAY -> nav.go(WatchTab.Today)
 			OPEN_PLAN -> nav.go(TabId.Plan)
 			OPEN_PHOTO -> {
@@ -147,9 +166,17 @@ class MainActivity : ComponentActivity(), Shell {
 		shot = done
 		if (gallery) {
 			runCatching { this.gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }.onFailure { shot = null }
-		} else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-			runCatching { camera.launch(null) }.onFailure { shot = null }
-		} else cameraAllowed.launch(Manifest.permission.CAMERA)
+		} else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
+		else cameraAllowed.launch(Manifest.permission.CAMERA)
+	}
+
+	/** on the phone, no download: ML Kit's bundled Latin model */
+	override fun read(bitmap: Bitmap, done: (String?) -> Unit) {
+		val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
+		recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0))
+			.addOnSuccessListener { done(it.text.takeIf { t -> t.isNotBlank() }) }
+			.addOnFailureListener { done(null) }
+			.addOnCompleteListener { recognizer.close() }
 	}
 
 	override fun keepOn(on: Boolean) {
@@ -162,6 +189,7 @@ class MainActivity : ComponentActivity(), Shell {
 
 	companion object {
 		const val EXTRA_OPEN = "open"
+		const val EXTRA_TAB = "tab"
 		const val OPEN_TODAY = "today"
 		const val OPEN_PHOTO = "photo"
 		const val OPEN_MEASURE = "measure"

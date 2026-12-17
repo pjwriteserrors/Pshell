@@ -1,6 +1,7 @@
 package dev.pshell.health
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Health: the watch's link lives here, the rest comes through the base app (CoreConnection) and pcore's sync. */
@@ -31,9 +33,10 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		Icons.load(this)
 		val look = getSharedPreferences("health-look", MODE_PRIVATE)
-		Palette.decode(look.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(look.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		prefs = Prefs(this)
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
@@ -47,11 +50,13 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				look.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
 		}
 		scope.launch { repo.version.collect { Widgets.update(this@App) } }
+		scope.launch { Lang.changes.drop(1).collect { Widgets.update(this@App) } }
 		// the muted apps are the base app's (ICore 6), one list with the PCs; this app's
 		// own from before is handed over once
 		scope.launch {

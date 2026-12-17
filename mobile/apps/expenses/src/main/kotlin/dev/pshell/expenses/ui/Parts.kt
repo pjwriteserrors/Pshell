@@ -1,5 +1,6 @@
 package dev.pshell.expenses.ui
 
+import dev.pshell.lib.ui.tr
 import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,8 +55,8 @@ import androidx.compose.ui.unit.sp
 import dev.pshell.expenses.data.MonthSum
 import dev.pshell.expenses.data.Say
 import dev.pshell.expenses.data.Segment
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Field
+import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Palette
@@ -92,10 +94,11 @@ fun Body(onRefresh: (suspend () -> Unit)? = null, bottom: Dp = dev.pshell.lib.ui
 
 /** `.head` of a page: back (or close), an h2 of 22, what is at the end. */
 @Composable
-fun PageHead(title: String, onBack: () -> Unit, icon: String = "chevron_left", trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		IconBtn(icon, onBack)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun PageHead(title: String, onBack: () -> Unit, icon: String = "arrow_left", trailing: @Composable RowScope.() -> Unit = {}) {
+	// the kit's BackHeader, with room for more than one thing on the right
+	Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		dev.pshell.lib.ui.HeaderIcon(if (icon == "chevron_left") "arrow_left" else icon, onBack, ghost = true)
+		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		trailing()
 	}
 }
@@ -185,7 +188,7 @@ fun GroupRow(
 		if (end != null) end()
 		else Column(horizontalAlignment = Alignment.End) {
 			Text(amount, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1)
-			if (of != null) Text("of $of", color = Theme.colors.muted, style = Theme.text(11.5f, 500), maxLines = 1)
+			if (of != null) Text(tr("of %s", of), color = Theme.colors.muted, style = Theme.text(11.5f, 500), maxLines = 1)
 		}
 	}
 }
@@ -313,14 +316,35 @@ fun Swatch(color: Color, on: Boolean, onClick: () -> Unit) {
 
 /** One of a few (`.opt .chip`) in a dialog. */
 @Composable
-fun <T> Choose(title: String, options: List<T>, selected: T, label: (T) -> String, onDismiss: () -> Unit, onPick: (T) -> Unit) {
-	Ask(title, "Done", onDismiss, onDismiss, dismiss = null) {
-		Opt {
-			for (option in options) Pill(label(option), on = option == selected) {
-				onPick(option)
-				onDismiss()
-			}
+fun <T> Choose(title: String, options: List<T>, selected: T, label: (T) -> String, onDismiss: () -> Unit, onPick: (T) -> Unit) =
+	dev.pshell.lib.ui.PickSheet(title, options, selected, label, onPick, onDismiss)
+
+/** The app's dialogs as the one sheet: [title], [content], then [dismiss] | [confirm]. */
+@Composable
+fun Ask(
+	title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, dismiss: String? = tr("Cancel"),
+	enabled: Boolean = true, onDismissButton: (() -> Unit)? = null, content: (@Composable () -> Unit)? = null,
+) {
+	dev.pshell.lib.ui.KitSheet(onDismiss, title) {
+		if (content != null) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+		Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			if (dismiss != null) Btn(dismiss, onDismissButton ?: onDismiss, Modifier.weight(1f), primary = false)
+			Btn(confirm, onConfirm, Modifier.weight(1f), enabled = enabled)
 		}
+	}
+}
+
+/** `.lk`: the one row into the app that owns a feature */
+@Composable
+fun LinkRow(icon: String, text: String, app: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+	Row(
+		modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+	) {
+		Glyph(icon, 19f, Theme.colors.primary)
+		Text(text, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(app, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+		Glyph("chevron_right", 18f, Theme.colors.faint)
 	}
 }
 
@@ -329,7 +353,7 @@ fun <T> Choose(title: String, options: List<T>, selected: T, label: (T) -> Strin
 fun AskNumber(title: String, value: Double?, suffix: String, onDismiss: () -> Unit, allowEmpty: Boolean = false, onDone: (Double?) -> Unit) {
 	var text by remember { mutableStateOf(value?.let(Say::plain).orEmpty()) }
 	val number = text.trim().replace(',', '.').toDoubleOrNull()
-	Ask(title, "Save", {
+	Ask(title, tr("Save"), {
 		if (number != null || (allowEmpty && text.isBlank())) {
 			onDone(number)
 			onDismiss()
@@ -345,12 +369,6 @@ fun AskNumber(title: String, value: Double?, suffix: String, onDismiss: () -> Un
 fun pickDate(context: Context, of: LocalDate?, set: (LocalDate) -> Unit) {
 	val day = of ?: LocalDate.now()
 	DatePickerDialog(context, { _, y, m, d -> set(LocalDate.of(y, m + 1, d)) }, day.year, day.monthValue - 1, day.dayOfMonth).show()
-}
-
-/** Empty space with one quiet line. */
-@Composable
-fun Quiet(text: String) {
-	Text(text, Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 8.dp), color = Theme.colors.muted, style = Theme.text(13.5f))
 }
 
 @Composable

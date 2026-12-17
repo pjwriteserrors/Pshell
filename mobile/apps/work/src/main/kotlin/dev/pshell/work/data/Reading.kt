@@ -89,27 +89,3 @@ data class ReadText(val id: String, val title: String, val text: String, val ind
 	val finished get() = count > 0 && index >= count - 1
 	val progress get() = if (count > 1) index.toFloat() / (count - 1) else 0f
 }
-
-/** The notes' grid: two columns, a long note over both; the order stays as far as it can. */
-object NoteGrid {
-	data class Row(val notes: List<Note>, val wide: Boolean)
-
-	fun wide(note: Note) = note.body.trim().length > 110
-
-	fun rows(notes: List<Note>): List<Row> {
-		val rows = ArrayList<Row>()
-		var waiting: Note? = null
-		for (note in notes) {
-			when {
-				wide(note) -> rows += Row(listOf(note), true)
-				waiting == null -> waiting = note
-				else -> {
-					rows += Row(listOf(waiting, note), false)
-					waiting = null
-				}
-			}
-		}
-		waiting?.let { rows += Row(listOf(it), false) }
-		return rows
-	}
-}

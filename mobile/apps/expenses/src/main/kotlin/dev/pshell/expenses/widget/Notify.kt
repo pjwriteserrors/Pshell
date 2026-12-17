@@ -1,5 +1,6 @@
 package dev.pshell.expenses.widget
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -36,9 +37,9 @@ object Notify {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(DUE, context.getString(R.string.channel_due), NotificationManager.IMPORTANCE_DEFAULT))
-		manager.createNotificationChannel(NotificationChannel(NOTICE, context.getString(R.string.channel_notice), NotificationManager.IMPORTANCE_HIGH))
-		manager.createNotificationChannel(NotificationChannel(DUE_HIGH, context.getString(R.string.channel_due), NotificationManager.IMPORTANCE_HIGH).apply { description = "important" })
+		manager.createNotificationChannel(NotificationChannel(DUE, tr("Due payments"), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(NOTICE, tr("Notice periods"), NotificationManager.IMPORTANCE_HIGH))
+		manager.createNotificationChannel(NotificationChannel(DUE_HIGH, tr("Due payments"), NotificationManager.IMPORTANCE_HIGH).apply { description = "important" })
 	}
 
 	@Synchronized

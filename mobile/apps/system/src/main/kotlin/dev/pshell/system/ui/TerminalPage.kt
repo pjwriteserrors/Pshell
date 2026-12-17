@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.util.Base64
@@ -74,7 +75,7 @@ fun TerminalPage(app: App, nav: Nav, page: Page.Terminal) {
 	LaunchedEffect(page.pc) { app.core.topic(page.pc, "theme").collect { theme = it } }
 	var web by remember { mutableStateOf<WebView?>(null) }
 	var terminal by remember { mutableStateOf<CoreConnection.Terminal?>(null) }
-	var status by remember { mutableStateOf("Connecting") }
+	var status by remember { mutableStateOf(tr("Connecting")) }
 	var ctrl by remember { mutableStateOf(false) }
 	var alt by remember { mutableStateOf(false) }
 	var attempt by remember { mutableIntStateOf(0) }
@@ -115,7 +116,7 @@ fun TerminalPage(app: App, nav: Nav, page: Page.Terminal) {
 	LaunchedEffect(web, linked, attempt) {
 		if (web == null || !linked) return@LaunchedEffect
 		terminal?.close()
-		status = "Connecting"
+		status = tr("Connecting")
 		val query = "cols=80&rows=24" + if (page.query.isNotEmpty()) "&${page.query}" else ""
 		terminal = app.core.terminal(page.pc, query, object : CoreConnection.TerminalListener {
 			override fun opened() {
@@ -129,13 +130,13 @@ fun TerminalPage(app: App, nav: Nav, page: Page.Terminal) {
 
 			override fun closed(code: Int, reason: String) {
 				status = when (code) {
-					403 -> "The terminal is off on the PC"
-					0 -> "No connection"
-					else -> "The shell ended"
+					403 -> tr("The terminal is off on the PC")
+					0 -> tr("No connection")
+					else -> tr("The shell ended")
 				}
 			}
 		})
-		if (terminal == null) status = if (app.core.coreVersion.value in 1..4) "Update netcore" else "Not connected"
+		if (terminal == null) status = if (app.core.coreVersion.value in 1..4) tr("Update netcore") else tr("Not connected")
 	}
 	DisposableEffect(Unit) {
 		view.keepScreenOn = true
@@ -179,7 +180,7 @@ fun TerminalPage(app: App, nav: Nav, page: Page.Terminal) {
 		// a line typed here goes as one piece: surer than typing into the page, and right for a password
 		var line by remember { mutableStateOf("") }
 		Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Field(line, { line = it }, "Line", Modifier.weight(1f), icon = "keyboard_return", onDone = {
+			Field(line, { line = it }, tr("Line"), Modifier.weight(1f), icon = "keyboard_return", onDone = {
 				send((line + "\n").toByteArray())
 				line = ""
 			})

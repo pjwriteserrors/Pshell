@@ -1,5 +1,6 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import java.time.DayOfWeek
@@ -85,7 +86,7 @@ object Measures {
 	/** `profile.measures` of round 1 → the measures now. */
 	val LEGACY = mapOf("chest" to "chest", "waist" to "waist", "arm" to "biceps_l")
 
-	fun label(m: Measure): String = if (m.side.isEmpty()) m.name else "${m.name} ${m.side}"
+	fun label(m: Measure): String = if (m.side.isEmpty()) tr(m.name) else "${tr(m.name)} ${tr(m.side)}"
 
 	/** to the measure's step: 0.5 for cm and %, 0.1 for kg */
 	fun round(m: Measure, value: Double): Double = (Math.round(value / m.step) * m.step).round2()
@@ -225,7 +226,13 @@ data class BodySettings(
 object Poses {
 	val ALL = listOf("front", "side", "back")
 
-	fun label(pose: String) = pose.replaceFirstChar { it.uppercase() }
+	/** "Back" the pose is not "Back" the muscle group: German has its own words */
+	fun label(pose: String): String = if (dev.pshell.lib.ui.Lang.de) when (pose) {
+		"front" -> "Vorne"
+		"side" -> "Seite"
+		"back" -> "Hinten"
+		else -> pose.replaceFirstChar { it.uppercase() }
+	} else pose.replaceFirstChar { it.uppercase() }
 }
 
 /** When the reminders are due. */

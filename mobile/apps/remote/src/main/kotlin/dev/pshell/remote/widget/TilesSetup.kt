@@ -1,5 +1,6 @@
 package dev.pshell.remote.widget
 
+import dev.pshell.lib.ui.tr
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -45,7 +46,7 @@ class TilesSetup : ComponentActivity() {
 			PshellTheme(palette) {
 				val picked = remember { mutableStateListOf<String>().apply { addAll(app.remote.widgetTiles.value) } }
 				Column(Modifier.fillMaxSize().background(Theme.colors.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
-					Head("Commands")
+					Head(tr("Commands"))
 					LazyColumn(Modifier.weight(1f)) {
 						items(all, key = { it.id }) { tile ->
 							val index = picked.indexOf(tile.id)
@@ -56,7 +57,7 @@ class TilesSetup : ComponentActivity() {
 							}
 						}
 					}
-					Btn("Done", {
+					Btn(tr("Done"), {
 						app.remote.setWidgetTiles(picked.toList())
 						Widgets.update(app)
 						setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget))

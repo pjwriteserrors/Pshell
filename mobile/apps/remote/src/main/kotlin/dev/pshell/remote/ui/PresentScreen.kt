@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -143,7 +144,7 @@ fun PresentScreen(app: App, shell: Shell, nav: Nav) {
 			contentAlignment = Alignment.Center,
 		) {
 			if (pad.mode == Pad.Mode.Failed || pad.error.isNotEmpty()) Text(pad.error, Modifier.padding(24.dp), color = Theme.colors.muted, style = Theme.text(13f), textAlign = TextAlign.Center)
-			else if (pointing == null) Text("Hold to point", color = Theme.colors.muted, style = Theme.text(13f))
+			else if (pointing == null) Text(tr("Hold to point"), color = Theme.colors.muted, style = Theme.text(13f))
 			pointing?.let { at ->
 				val half = with(LocalDensity.current) { 9.dp.toPx() }
 				Box(
@@ -152,7 +153,7 @@ fun PresentScreen(app: App, shell: Shell, nav: Nav) {
 				)
 			}
 		}
-		session?.slides?.let { Text("Slide ${it.page} / ${it.pages}", Modifier.fillMaxWidth().padding(bottom = 10.dp), color = Theme.colors.muted, style = Theme.text(13f), textAlign = TextAlign.Center) }
+		session?.slides?.let { Text(tr("Slide %d / %d", it.page, it.pages), Modifier.fillMaxWidth().padding(bottom = 10.dp), color = Theme.colors.muted, style = Theme.text(13f), textAlign = TextAlign.Center) }
 		Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface2).clickable { key("Left") }, contentAlignment = Alignment.Center) {
 				Glyph("chevron_left", 34f)

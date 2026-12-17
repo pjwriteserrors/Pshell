@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
@@ -74,7 +76,7 @@ object Leveling {
 		val (from, name) = TIERS[index]
 		val to = TIERS.getOrNull(index + 1)?.first ?: (from + 15)
 		val third = ((total - from) * 3 / (to - from)).coerceIn(0, 2)
-		return "$name ${listOf("I", "II", "III")[third]}"
+		return "${tr(name)} ${listOf("I", "II", "III")[third]}"
 	}
 
 	/** Start levels from experience; for a female body the upper body starts one lower (all can be changed). */
@@ -135,7 +137,7 @@ object Leveling {
 			val total = old.points + gain
 			val level = adjust(old.level, total)
 			if (level > old.best) unlocks += level - old.best
-			if (level > old.level) events += LevelEvent(group, old.level, level, "${group.label} level $level")
+			if (level > old.level) events += LevelEvent(group, old.level, level, tr("%1\$s level %2\$d", tr(group.label), level))
 			groups[group] = GroupLevel(level, total, day, maxOf(old.best, level), old.fell?.takeIf { level < it })
 		}
 		return levels.copy(groups = groups, unlocks = unlocks) to events
@@ -183,7 +185,7 @@ object Leveling {
 			val level = adjust(v.level, v.points)
 			if (level < v.level) {
 				val n = missed[g] ?: 0
-				val why = if (n > 0) "$n ${g.label.lowercase()} day${if (n == 1) "" else "s"} skipped" else "Not trained for over two weeks"
+				val why = if (n > 0) if (n == 1) tr("%1\$d %2\$s day skipped", n, g.lower) else tr("%1\$d %2\$s days skipped", n, g.lower) else tr("Not trained for over two weeks")
 				events += LevelEvent(g, v.level, level, why)
 				groups[g] = v.copy(level = level, fell = v.fell ?: v.level)
 			}

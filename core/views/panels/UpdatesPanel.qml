@@ -90,38 +90,19 @@ Drawer {
 				spacing: 14
 
 				// ── header ────────────────────────────────────────────────────────
-				RowLayout {
-					Layout.fillWidth: true
-					spacing: 10
-
-					Glyph {
-						icon: "package_variant"
-						size: 20
-						color: Updates.count > 0 ? Theme.primary : Theme.textMuted
-					}
-
-					StyledText {
-						text: Words.of("updates.title", "Updates")
-						font.pixelSize: Theme.size.title
-						font.weight: Font.Bold
-					}
+				PanelHeader {
+					icon: "package_variant"
+					title: Words.of("updates.title", "Updates")
+					subtitle: Updates.checking ? "checking…" : (Updates.error !== "" ? Updates.error : root.ago(Updates.lastCheck))
+					onCloseRequested: Popups.close()
 
 					Badge {
 						count: Updates.count
 					}
 
-					Item {
-						Layout.fillWidth: true
-					}
-
-					StyledText {
-						text: Updates.checking ? "checking…" : (Updates.error !== "" ? Updates.error : root.ago(Updates.lastCheck))
-						tone: Updates.error !== "" ? Theme.danger : Theme.textSubtle
-						font.pixelSize: Theme.size.small
-					}
-
 					IconButton {
 						icon: "wrench"
+						tip: Updates.attention > 0 ? `Maintenance · ${Updates.attention} to review` : "Maintenance"
 						iconSize: 17
 						onClicked: root.page = "maintenance"
 
@@ -139,6 +120,7 @@ Drawer {
 						id: refreshButton
 
 						icon: "refresh"
+						tip: "Check now"
 						iconSize: 17
 						enabled: !Updates.checking && !Updates.running
 						onClicked: Updates.check(true)
@@ -241,6 +223,7 @@ Drawer {
 								implicitHeight: 26
 								visible: Updates.unreadNews.length > 1
 								icon: "check_all"
+								tip: "Mark all read"
 								iconSize: 15
 								onClicked: Updates.markAllRead()
 							}
@@ -535,7 +518,7 @@ Drawer {
 					StyledText {
 						Layout.fillWidth: true
 						Layout.topMargin: 4
-						text: "Remind me from"
+						text: "Remind at"
 						font.pixelSize: Theme.size.label
 						font.weight: Font.Medium
 					}
@@ -544,9 +527,9 @@ Drawer {
 						Layout.fillWidth: true
 						options: [
 							{ value: "0", label: "Off" },
-							{ value: "50", label: "50" },
-							{ value: "100", label: "100" },
-							{ value: "200", label: "200" }
+							{ value: "50", label: "50 updates" },
+							{ value: "100", label: "100 updates" },
+							{ value: "200", label: "200 updates" }
 						]
 						current: String(Updates.remindAt)
 						onSelected: value => Updates.setRemindAt(Number(value))
@@ -572,6 +555,7 @@ Drawer {
 						id: rescanButton
 
 						icon: "refresh"
+						tip: "Rescan"
 						iconSize: 17
 						enabled: !Updates.scanning
 						onClicked: Updates.scan()
@@ -934,7 +918,7 @@ Drawer {
 
 					StyledText {
 						text: entry.modelData.current
-						tone: Theme.textFaint
+						tone: Theme.textMuted
 						font.family: Theme.monoFamily
 						font.pixelSize: Theme.size.tiny
 					}
@@ -942,7 +926,7 @@ Drawer {
 					Glyph {
 						icon: "arrow_right"
 						size: 11
-						color: Theme.textFaint
+						color: Theme.textMuted
 					}
 
 					StyledText {

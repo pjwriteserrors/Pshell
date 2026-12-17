@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,17 +55,23 @@ fun FilesScreen(app: App, shell: Shell, nav: Nav) {
 	val pc = Repo.choose(selected, pcs)
 	var searching by remember { mutableStateOf(false) }
 	var query by remember { mutableStateOf("") }
+	val nas = selected == Repo.NAS
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-		TabHead("Files") { if (selected != Repo.PHONE && pc != null) IconBtn(if (searching) "close" else "magnify") { searching = !searching } }
-		if (searching && pc != null) {
-			Field(query, { query = it }, "Search ${pc.name}", Modifier.padding(bottom = 14.dp), icon = "magnify", onDone = {
-				if (query.isNotBlank()) nav.push(Page.Found(pc.id, library?.home.orEmpty(), query.trim()))
+		val actions = buildList {
+			if (selected != Repo.PHONE && (pc != null || nas)) add(dev.pshell.lib.ui.HeaderAction(if (searching) "close" else "magnify") { searching = !searching })
+			add(dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) })
+		}
+		dev.pshell.lib.ui.PageHeader(tr("Files"), actions = actions)
+		if (searching && selected != Repo.PHONE && (pc != null || nas)) {
+			Field(query, { query = it }, tr("Search %s", if (nas) "NAS" else pc!!.name), Modifier.padding(bottom = 14.dp), icon = "magnify", onDone = {
+				if (query.isNotBlank()) nav.push(if (nas) Page.Found(Repo.NAS, "/", query.trim()) else Page.Found(pc!!.id, library?.home.orEmpty(), query.trim()))
 			})
 		}
-		PcChips(pcs, selected, phone = true) { repo.select(it) }
+		PcChips(pcs, selected, phone = true, nas = true) { searching = false; repo.select(it) }
 		when {
 			selected == Repo.PHONE -> PhoneFiles(app, shell, nav)
-			pc == null -> Muted("No PC yet", Modifier.padding(8.dp))
+			nas -> NasFiles(app, shell, nav)
+			pc == null -> Muted(tr("No PC yet"), Modifier.padding(8.dp))
 			!pc.linked -> Muted("${pc.name} · ${Repo.offline(pc)}", Modifier.padding(8.dp))
 			library == null -> Unit
 			else -> Home(app, nav, pc.id, library!!)
@@ -94,28 +102,28 @@ private fun Home(app: App, nav: Nav, pc: String, library: dev.pshell.files.data.
 		}
 	}
 	if (library.favorites.isNotEmpty()) {
-		Label("Favorites")
+		Label(tr("Favorites"))
 		Card(tight = true) {
 			for (entry in library.favorites) EntryRow(app, pc, entry, Format.short(entry.parent, library.home), star = true) { open(nav, pc, entry) }
 		}
 	}
 	if (library.tags.isNotEmpty()) {
-		Label("Tags")
+		Label(tr("Tags"))
 		FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (tag in library.tags) Pill(tag.name, dot = tagColor(tag.color), count = tag.count.toString()) { nav.push(Page.Tagged(pc, tag)) }
 		}
 	}
 	if (library.collections.isNotEmpty()) {
-		Label("Collections")
+		Label(tr("Collections"))
 		FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (collection in library.collections) Pill(collection.name, icon = "folder_multiple_outline") { nav.push(Page.Collected(pc, collection)) }
 		}
 	}
 	if (library.recent.isNotEmpty()) {
-		Label("Recent")
+		Label(tr("Recent"))
 		Card(tight = true) {
 			for (entry in library.recent.take(8)) {
-				val sub = listOf(if (entry.at > 0) "Opened ${Format.time(entry.at)}" else "", if (entry.size > 0) Format.size(entry.size) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+				val sub = listOf(if (entry.at > 0) tr("Opened %s", Format.time(entry.at)) else "", if (entry.size > 0) Format.size(entry.size) else "").filter { it.isNotEmpty() }.joinToString(" · ")
 				EntryRow(app, pc, entry, sub) { open(nav, pc, entry) }
 			}
 		}
@@ -147,15 +155,71 @@ private fun PhoneFiles(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val recent by repo.transfers.recent.collectAsState()
 	val came = recent.filter { it.to == "Phone" && it.state == Move.DONE && it.uri.isNotEmpty() }
+	OfflineRow(app, nav)
 	Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Btn("Send files", { shell.pickFiles { files -> sendTarget(app, files, nav) } }, icon = "upload", primary = false)
+		Btn(tr("Send files"), { shell.pickFiles { files -> sendTarget(app, files, nav) } }, icon = "upload", primary = false)
 	}
 	if (came.isNotEmpty()) {
-		Label("From the PCs")
+		Label(tr("From the PCs"))
 		Card(tight = true) {
-			for (move in came) ListRow(move.kind.icon, move.label, iconColor = kindColor(move.kind), subtitle = { Sub("${move.from} · ${Format.time(move.at)}") },
+			for (move in came) ListRow(move.kind.icon, labelName(move.label), iconColor = kindColor(move.kind), subtitle = { Sub("${placeName(move.from)} · ${Format.time(move.at)}") },
 				onClick = { shell.openUri(move.uri, move.label) })
 		}
+	}
+}
+
+/** NAS files kept on the phone. */
+@Composable
+private fun OfflineRow(app: App, nav: Nav) {
+	val pinned by app.repo.offline.pinned.collectAsState()
+	Card(tight = true) {
+		ListRow("arrow_collapse_down", tr("Offline on this phone"), subtitle = { Sub(listOf(trn(pinned.size, "%d file", "%d files"), if (pinned.isEmpty()) "" else Format.size(pinned.values.sumOf { it.size })).filter { it.isNotEmpty() }.joinToString(" · ")) },
+			onClick = { nav.push(Page.Offline) }, end = { dev.pshell.lib.ui.Chevron() })
+	}
+}
+
+/** The NAS chip: its top folders, what is kept offline, a link to the NAS app for photos and backups. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NasFiles(app: App, shell: Shell, nav: Nav) {
+	val repo = app.repo
+	var top by remember { mutableStateOf<List<Entry>?>(null) }
+	var failed by remember { mutableStateOf("") }
+	val changed by repo.nas.changed.collectAsState()
+	androidx.compose.runtime.LaunchedEffect(changed) {
+		try {
+			top = repo.nas.ls("/")
+			failed = ""
+		} catch (error: Exception) {
+			failed = repo.describe(error)
+		}
+	}
+	val folders = top.orEmpty().filter { it.dir }
+	val files = top.orEmpty().filter { !it.dir }
+	folders.chunked(2).forEach { row ->
+		Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			for (folder in row) {
+				Column(
+					Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).clickable { nav.push(Page.Folder(Repo.NAS, folder.path)) }.padding(14.dp),
+					verticalArrangement = Arrangement.SpaceBetween,
+				) {
+					Glyph("folder_outline", 24f, Theme.colors.primary)
+					Text(folder.name, color = Theme.colors.fg, style = Theme.text(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				}
+			}
+			if (row.size == 1) Row(Modifier.weight(1f)) {}
+		}
+	}
+	if (files.isNotEmpty()) Card(tight = true) {
+		for (entry in files) EntryRow(app, Repo.NAS, entry, Format.size(entry.size)) { open(nav, Repo.NAS, entry) }
+	}
+	if (top == null && failed.isNotEmpty()) Muted(failed, Modifier.padding(8.dp))
+	OfflineRow(app, nav)
+	Card(tight = true) {
+		ListRow("image_multiple_outline", tr("Photos & backups"), onClick = { shell.openApp("dev.pshell.nas") }, end = {
+			Text("NAS", color = Theme.colors.muted, style = Theme.text(13f))
+			dev.pshell.lib.ui.Chevron()
+		})
 	}
 }
 
@@ -166,16 +230,16 @@ fun sendTarget(app: App, files: List<dev.pshell.files.data.Outgoing>, nav: Nav? 
 	val pcs = repo.core.pcs.value.filter { it.linked }
 	if (pcs.isEmpty()) {
 		files.forEach { runCatching { it.input.close() } }
-		return repo.say("No PC is connected")
+		return repo.say(tr("No PC is connected"))
 	}
 	val choices = pcs.flatMap { pc ->
 		listOf(
-			Choice(pcIcon(pc), "${pc.name} · Downloads") { repo.upload(pc, files) },
-			Choice("tray_arrow_down", "${pc.name} · Shelf") {
+			Choice(pcIcon(pc), tr("%s · Downloads", pc.name)) { repo.upload(pc, files) },
+			Choice("tray_arrow_down", tr("%s · Shelf", pc.name)) {
 				repo.upload(pc, files, shelf = repo.shelves.value.open.firstOrNull()?.id ?: "new", to = "Shelf")
 			},
 		)
 	}
 	if (nav == null || choices.size == 1) return choices.first().run()
-	nav.choose("Send to", choices)
+	nav.choose(tr("Send to"), choices)
 }

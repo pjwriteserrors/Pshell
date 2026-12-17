@@ -1,5 +1,6 @@
 package dev.pshell.lib.stream
 
+import dev.pshell.lib.ui.tr
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.compose.runtime.getValue
@@ -160,7 +161,7 @@ class Stream(
 			val host = look?.ip?.takeIf { it.isNotEmpty() }?.let { serverInfo(it) }
 				?: Moonlight.Host("", look?.host?.ifEmpty { null } ?: pcName())
 			if (host.name.isEmpty()) {
-				say("The PC's name is not known")
+				say(tr("The PC's name is not known"))
 				return null
 			}
 			return Moonlight.launch(host, appName)

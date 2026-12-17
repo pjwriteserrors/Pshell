@@ -1,5 +1,6 @@
 package dev.pshell.expenses.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import dev.pshell.expenses.data.Overview
 import dev.pshell.expenses.data.Say
 import dev.pshell.expenses.data.day
 import dev.pshell.expenses.data.jsonOf
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Bar
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
@@ -73,33 +73,33 @@ fun EntryScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 			val big = if (item.source.isNotEmpty()) item.monthly else item.amount
 			Text(Say.euro(big), color = Theme.colors.fg, style = Theme.text(46f, 700, (-1.5).sp))
 			val line = buildList {
-				add(if (item.source.isNotEmpty()) "monthly" else Say.interval(item.interval).lowercase())
-				if (item.interval != "monthly" && item.source.isEmpty()) add(Say.euro(Calc.monthly(item.amount, item.interval)) + " a month")
-				if (g.shared) add("your part " + Say.euro(item.part))
+				add(if (item.source.isNotEmpty()) tr("monthly") else Say.interval(item.interval).lowercase())
+				if (item.interval != "monthly" && item.source.isEmpty()) add(tr("%s a month", Say.euro(Calc.monthly(item.amount, item.interval))))
+				if (g.shared) add(tr("your part %s", Say.euro(item.part)))
 			}.joinToString(" · ")
 			Text(line, Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(13f), textAlign = TextAlign.Center)
 		}
 		Mini {
 			var first = true
 			fun once(): Boolean = first.also { first = false }
-			if (item.source.isNotEmpty()) MiniRow("Amount from", Say.source(item.source), icon = "lightning_bolt", first = once())
-			MiniRow("Due on", if (item.paused != null) "Paused" else Calc.dueText(item, today), icon = "calendar_month", first = once())
-			MiniRow("Reminder", Say.remind(item.remind), icon = "bell_outline", first = once(), onClick = if (write) ({ asking = "remind" }) else null)
+			if (item.source.isNotEmpty()) MiniRow(tr("Amount from"), Say.source(item.source), icon = "lightning_bolt", first = once())
+			MiniRow(tr("Due on"), if (item.paused != null) tr("Paused") else Calc.dueText(item, today), icon = "calendar_month", first = once())
+			MiniRow(tr("Reminder"), Say.remind(item.remind), icon = "bell_outline", first = once(), onClick = if (write) ({ asking = "remind" }) else null)
 			if (item.termEnd != null) {
 				val term = item.termDay
-				MiniRow("Term until", listOfNotNull(term?.let { Say.date(it, today) }, if (item.ended) "ended" else Say.then(item.renewMonths)).joinToString(" · "), icon = "file_document_outline", first = once())
+				MiniRow(tr("Term until"), listOfNotNull(term?.let { Say.date(it, today) }, if (item.ended) tr("ended") else Say.then(item.renewMonths)).joinToString(" · "), icon = "file_document_outline", first = once())
 				if (item.noticeDays > 0) {
 					val cancel = item.cancelDay
-					val text = Say.notice(item.noticeDays) + (cancel?.let { " · by " + Say.date(it, today) } ?: "")
+					val text = if (cancel != null) tr("%s · by %s", Say.notice(item.noticeDays), Say.date(cancel, today)) else Say.notice(item.noticeDays)
 					val color = when (item.notice) {
 						"late" -> Theme.colors.red
 						"soon" -> Theme.colors.amber
 						else -> if (cancel != null && !cancel.isAfter(today.plusDays(60))) Theme.colors.amber else null
 					}
-					MiniRow("Notice period", if (item.notice == "late") "Too late · renews ${term?.let { Say.date(it, today) }}" else text, icon = "alert_circle_outline", first = once(), valueColor = color)
+					MiniRow(tr("Notice period"), if (item.notice == "late") tr("Too late · renews %s", term?.let { Say.date(it, today) }.orEmpty()) else text, icon = "alert_circle_outline", first = once(), valueColor = color)
 				}
 			}
-			if (g.shared) MiniRow("Own split", icon = "percent", first = once()) {
+			if (g.shared) MiniRow(tr("Own split"), icon = "percent", first = once()) {
 				Switch(item.split != null) { on ->
 					if (on) asking = "split" else scope.launch { repo.changeItem(g.id, item.id, jsonOf("split" to null)) }
 				}
@@ -109,13 +109,13 @@ fun EntryScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 		if (g.shared && item.split != null) {
 			Opt(Modifier.padding(bottom = 12.dp)) {
 				val ownerShare = 100 - item.split.filterKeys { it != g.owner }.values.sum()
-				Pill("${if (g.owner == overview.me) "You" else g.owner} ${Say.pct(ownerShare)}") { if (write) asking = "split" }
-				for ((user, pct) in item.split) Pill("${if (user == overview.me) "You" else user} ${Say.pct(pct)}") { if (write) asking = "split" }
+				Pill("${if (g.owner == overview.me) tr("You") else g.owner} ${Say.pct(ownerShare)}") { if (write) asking = "split" }
+				for ((user, pct) in item.split) Pill("${if (user == overview.me) tr("You") else user} ${Say.pct(pct)}") { if (write) asking = "split" }
 			}
 		}
 		val history = remember(item.prices) { Calc.history(item.prices, today) }
 		if (history.isNotEmpty() && item.source.isEmpty()) {
-			Label("Price history")
+			Label(tr("Price history"))
 			Card(modifier = Modifier) {
 				for (row in history) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Text(row.label, Modifier.width(84.dp), color = Theme.colors.muted, style = Theme.text(13f), maxLines = 1)
@@ -125,16 +125,16 @@ fun EntryScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 			}
 		}
 		if (write) Opt(Modifier.padding(top = 4.dp)) {
-			Pill(if (item.paused != null) "Resume" else "Pause", icon = if (item.paused != null) "play_circle_outline" else "pause_circle_outline") {
+			Pill(if (item.paused != null) tr("Resume") else tr("Pause"), icon = if (item.paused != null) "play_circle_outline" else "pause_circle_outline") {
 				scope.launch { repo.pause(g.id, item) }
 			}
-			if (item.source.isEmpty()) Pill("New amount from", icon = "history") { asking = "price" }
-			Pill("Delete", icon = "delete_outline", color = Theme.colors.red) { asking = "delete" }
+			if (item.source.isEmpty()) Pill(tr("New amount from"), icon = "history") { asking = "price" }
+			Pill(tr("Delete"), icon = "delete_outline", color = Theme.colors.red) { asking = "delete" }
 		}
 	}
 
 	when (asking) {
-		"remind" -> Choose("Reminder", Say.reminders, item.remind, Say::remind, { asking = null }) { days ->
+		"remind" -> Choose(tr("Reminder"), Say.reminders, item.remind, Say::remind, { asking = null }) { days ->
 			scope.launch { repo.changeItem(g.id, item.id, jsonOf("remind" to days)) }
 		}
 		"split" -> SplitAsk(g, item, overview, { asking = null }) { split ->
@@ -143,7 +143,7 @@ fun EntryScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 		"price" -> PriceAsk(item, { asking = null }) { amount, interval, since ->
 			scope.launch { repo.changeItem(g.id, item.id, jsonOf("amount" to amount, "interval" to interval, "since" to since)) }
 		}
-		"delete" -> Ask("Delete “${item.name}”?", "Delete", {
+		"delete" -> Ask(tr("Delete “%s”?", item.name), tr("Delete"), {
 			asking = null
 			scope.launch { if (repo.deleteItem(g.id, item.id)) nav.pop() }
 		}, { asking = null })
@@ -155,18 +155,18 @@ fun EntryScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 private fun SplitAsk(g: Group, item: Item, overview: Overview, onDismiss: () -> Unit, onDone: (Map<String, Double>) -> Unit) {
 	val values = remember { mutableStateMapOf<String, String>().apply { g.members.forEach { put(it.user, Say.plain((item.split ?: g.split)[it.user] ?: 0.0)) } } }
 	val sum = values.values.sumOf { it.replace(',', '.').toDoubleOrNull() ?: 0.0 }
-	Ask("Own split", "Save", {
+	Ask(tr("Own split"), tr("Save"), {
 		if (sum <= 100) {
 			onDone(values.mapValues { it.value.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0 })
 			onDismiss()
 		}
 	}, onDismiss, enabled = sum <= 100) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
-			Text(if (g.owner == overview.me) "You" else g.owner, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+			Text(if (g.owner == overview.me) tr("You") else g.owner, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
 			Text(Say.pct((100 - sum).coerceAtLeast(0.0)), color = if (sum > 100) Theme.colors.red else Theme.colors.fg, style = Theme.text(15f, 700))
 		}
 		for (member in g.members) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Text(if (member.user == overview.me) "You" else member.user, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
+			Text(if (member.user == overview.me) tr("You") else member.user, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
 			Field(values[member.user].orEmpty(), { values[member.user] = it }, "0", Modifier.width(110.dp), keyboard = KeyboardType.Decimal)
 			Text("%", color = Theme.colors.muted, style = Theme.text(15f, 600))
 		}
@@ -181,7 +181,7 @@ private fun PriceAsk(item: Item, onDismiss: () -> Unit, onDone: (Double, String,
 	var interval by remember { mutableStateOf(item.interval) }
 	var since by remember { mutableStateOf(LocalDate.now()) }
 	val value = amount.replace(',', '.').toDoubleOrNull()
-	Ask("New amount from", "Save", {
+	Ask(tr("New amount from"), tr("Save"), {
 		if (value != null) {
 			onDone(value, interval, since)
 			onDismiss()
@@ -192,7 +192,7 @@ private fun PriceAsk(item: Item, onDismiss: () -> Unit, onDone: (Double, String,
 			Text("€", color = Theme.colors.muted, style = Theme.text(16f, 600))
 		}
 		Opt { for (each in Say.intervals) Pill(Say.every(each), on = each == interval) { interval = each } }
-		Opt { Pill("From " + Say.date(since), icon = "calendar_month") { pickDate(context, since) { since = it } } }
+		Opt { Pill(tr("From %s", Say.date(since)), icon = "calendar_month") { pickDate(context, since) { since = it } } }
 	}
 }
 
@@ -247,13 +247,13 @@ class Form(item: Item?, group: Group?) {
 private fun FormFields(form: Form, group: Group?, overview: Overview, full: Boolean) {
 	val context = LocalContext.current
 	var picking by remember { mutableStateOf<String?>(null) }
-	FieldInput("Name", form.name, { form.name = it })
-	if (overview.power != null && full) FieldBox("Amount from", Say.source(form.source), onClick = { picking = "source" })
+	FieldInput(tr("Name"), form.name, { form.name = it })
+	if (overview.power != null && full) FieldBox(tr("Amount from"), Say.source(form.source), onClick = { picking = "source" })
 	if (form.source.isEmpty()) Two(
-		{ FieldInput("Amount", form.amount, { form.amount = it }, it, keyboard = KeyboardType.Decimal, suffix = " €") },
-		{ FieldBox("Every", Say.every(form.interval), it, onClick = { picking = "interval" }) },
+		{ FieldInput(tr("Amount"), form.amount, { form.amount = it }, it, keyboard = KeyboardType.Decimal, suffix = " €") },
+		{ FieldBox(tr("Every"), Say.every(form.interval), it, onClick = { picking = "interval" }) },
 	)
-	if (form.priceChanged) FieldBox("New amount from", Say.date(form.since), onClick = { pickDate(context, form.since) { form.since = it } })
+	if (form.priceChanged) FieldBox(tr("New amount from"), Say.date(form.since), onClick = { pickDate(context, form.since) { form.since = it } })
 	Two(
 		{
 			val due = form.due
@@ -263,44 +263,44 @@ private fun FormFields(form: Form, group: Group?, overview: Overview, full: Bool
 				form.interval == "weekly" -> Say.dayName(due)
 				else -> Say.date(due)
 			}
-			FieldBox("Due on", text, it, onClick = { pickDate(context, form.due) { day -> form.due = day } })
+			FieldBox(tr("Due on"), text, it, onClick = { pickDate(context, form.due) { day -> form.due = day } })
 		},
-		{ FieldBox("Reminder", if (form.due == null) "" else Say.remind(form.remind), it, onClick = { if (form.due != null) picking = "remind" }) },
+		{ FieldBox(tr("Reminder"), if (form.due == null) "" else Say.remind(form.remind), it, onClick = { if (form.due != null) picking = "remind" }) },
 	)
 	if (!full) return
 	Two(
-		{ FieldBox("Term until", form.termEnd?.let { Say.date(it) }.orEmpty(), it, onClick = { pickDate(context, form.termEnd) { day -> form.termEnd = day } }) },
-		{ FieldBox("Notice period", if (form.termEnd == null) "" else Say.notice(form.noticeDays), it, onClick = { if (form.termEnd != null) picking = "notice" }) },
+		{ FieldBox(tr("Term until"), form.termEnd?.let { Say.date(it) }.orEmpty(), it, onClick = { pickDate(context, form.termEnd) { day -> form.termEnd = day } }) },
+		{ FieldBox(tr("Notice period"), if (form.termEnd == null) "" else Say.notice(form.noticeDays), it, onClick = { if (form.termEnd != null) picking = "notice" }) },
 	)
-	if (form.termEnd != null) FieldBox("Then", Say.renew(form.renewMonths), onClick = { picking = "renew" })
+	if (form.termEnd != null) FieldBox(tr("Then"), Say.renew(form.renewMonths), onClick = { picking = "renew" })
 	if (form.due != null || form.termEnd != null) Opt(Modifier.padding(bottom = 8.dp)) {
-		if (form.due != null) Pill("No due day", icon = "close") { form.due = null }
-		if (form.termEnd != null) Pill("No term", icon = "close") { form.termEnd = null }
+		if (form.due != null) Pill(tr("No due day"), icon = "close") { form.due = null }
+		if (form.termEnd != null) Pill(tr("No term"), icon = "close") { form.termEnd = null }
 	}
 	if (group != null && group.shared) {
-		Mini { MiniRow("Own split", icon = "percent", first = true) { Switch(form.own) { form.own = it } } }
+		Mini { MiniRow(tr("Own split"), icon = "percent", first = true) { Switch(form.own) { form.own = it } } }
 		if (form.own) Card(modifier = Modifier) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text(if (group.owner == overview.me) "You" else group.owner, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+				Text(if (group.owner == overview.me) tr("You") else group.owner, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
 				Text(Say.pct((100 - form.splitSum).coerceAtLeast(0.0)), color = if (form.splitSum > 100) Theme.colors.red else Theme.colors.fg, style = Theme.text(15f, 700))
 			}
 			for (member in group.members) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Text(if (member.user == overview.me) "You" else member.user, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
+				Text(if (member.user == overview.me) tr("You") else member.user, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)
 				Field(form.split[member.user].orEmpty(), { form.split[member.user] = it }, "0", Modifier.width(110.dp), keyboard = KeyboardType.Decimal)
 				Text("%", color = Theme.colors.muted, style = Theme.text(15f, 600))
 			}
 		}
 	}
-	FieldInput("Note", form.note, { form.note = it })
+	FieldInput(tr("Note"), form.note, { form.note = it })
 
 	when (picking) {
-		"interval" -> Choose("Every", Say.intervals, form.interval, Say::every, { picking = null }) { form.interval = it }
-		"remind" -> Choose("Reminder", Say.reminders, form.remind, Say::remind, { picking = null }) { form.remind = it }
-		"notice" -> Choose("Notice period", Say.notices, form.noticeDays, Say::notice, { picking = null }) { form.noticeDays = it }
-		"renew" -> Choose("Then", Say.renewals, form.renewMonths, Say::renew, { picking = null }) { form.renewMonths = it }
+		"interval" -> Choose(tr("Every"), Say.intervals, form.interval, Say::every, { picking = null }) { form.interval = it }
+		"remind" -> Choose(tr("Reminder"), Say.reminders, form.remind, Say::remind, { picking = null }) { form.remind = it }
+		"notice" -> Choose(tr("Notice period"), Say.notices, form.noticeDays, Say::notice, { picking = null }) { form.noticeDays = it }
+		"renew" -> Choose(tr("Then"), Say.renewals, form.renewMonths, Say::renew, { picking = null }) { form.renewMonths = it }
 		"source" -> {
 			val power = overview.power
-			Choose("Amount from", listOf("", "power_monthly", "power_forecast"), form.source, { s ->
+			Choose(tr("Amount from"), listOf("", "power_monthly", "power_forecast"), form.source, { s ->
 				Say.source(s) + when (s) {
 					"power_monthly" -> power?.monthly?.let { " · " + Say.euro(it) }.orEmpty()
 					"power_forecast" -> power?.forecast?.let { " · " + Say.euro(it) }.orEmpty()
@@ -327,7 +327,7 @@ fun EditScreen(app: App, nav: Nav, groupId: String, itemId: String) {
 	var busy by remember { mutableStateOf(false) }
 	Body {
 		PageHead(item.name, { nav.pop() }, icon = "close") {
-			Btn("Save", {
+			Btn(tr("Save"), {
 				if (!form.ok || busy) return@Btn
 				busy = true
 				scope.launch {
@@ -365,8 +365,8 @@ fun NewScreen(app: App, nav: Nav, page: Page.New) {
 	var newGroup by remember { mutableStateOf(false) }
 
 	Body {
-		PageHead("New entry", { nav.pop() }, icon = "close") {
-			Btn("Add", {
+		PageHead(tr("New entry"), { nav.pop() }, icon = "close") {
+			Btn(tr("Add"), {
 				val target = g ?: return@Btn
 				if (!form.ok || busy) return@Btn
 				busy = true
@@ -383,8 +383,8 @@ fun NewScreen(app: App, nav: Nav, page: Page.New) {
 		}
 		if (page.mail != null) MailCard(page.mail.from.ifEmpty { draft?.sender.orEmpty() }, page.mail.subject, draft?.summary().orEmpty(), page.mail.body, draft)
 		FormFields(form, g, overview, full = more)
-		if (!more) Opt(Modifier.padding(bottom = 4.dp)) { Pill("Term, notice, note", icon = "plus") { more = true } }
-		Label("Group")
+		if (!more) Opt(Modifier.padding(bottom = 4.dp)) { Pill(tr("Term, notice, note"), icon = "plus") { more = true } }
+		Label(tr("Group"))
 		Opt {
 			for (each in writable) Pill(each.name, on = each.id == groupId) {
 				groupId = each.id
@@ -396,13 +396,13 @@ fun NewScreen(app: App, nav: Nav, page: Page.New) {
 	}
 	if (newGroup) {
 		var name by remember { mutableStateOf("") }
-		Ask("New group", "Create", {
+		Ask(tr("New group"), tr("Create"), {
 			if (name.isNotBlank()) {
 				newGroup = false
 				scope.launch { repo.addGroup(name.trim(), "currency_eur", Calc.COLORS[overview.groups.size % Calc.COLORS.size])?.let { groupId = it } }
 			}
 		}, { newGroup = false }, enabled = name.isNotBlank()) {
-			Field(name, { name = it }, "Name")
+			Field(name, { name = it }, tr("Name"))
 		}
 	}
 }
@@ -413,7 +413,7 @@ private fun MailCard(from: String, subject: String, summary: String, body: Strin
 	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2).padding(horizontal = 14.dp, vertical = 12.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			Glyph("email_outline", 14f, Theme.colors.muted)
-			Text(from.ifEmpty { "Mail" }, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
+			Text(from.ifEmpty { tr("Mail") }, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
 		}
 		if (subject.isNotBlank()) Text(subject, Modifier.padding(vertical = 2.dp), color = Theme.colors.fg, style = Theme.text(14f, 700), maxLines = 2)
 		if (summary.isNotBlank()) Text(summary, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)

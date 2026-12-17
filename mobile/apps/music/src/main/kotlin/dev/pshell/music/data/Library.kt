@@ -1,5 +1,6 @@
 package dev.pshell.music.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -180,7 +181,7 @@ object Grouping {
 	/** "41 min", "1 h 12 min" */
 	fun minutes(seconds: Double): String {
 		val total = (seconds / 60).toInt()
-		return if (total >= 60) "${total / 60} h ${total % 60} min" else "$total min"
+		return if (total >= 60) tr("%d h %d min", total / 60, total % 60) else tr("%d min", total)
 	}
 
 	/** "3:42" */
@@ -191,7 +192,7 @@ object Grouping {
 
 	/** "98 MB", "3.2 GB" */
 	fun bytes(value: Long): String = when {
-		value >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", value / (1L shl 30).toDouble())
+		value >= 1L shl 30 -> String.format(dev.pshell.lib.ui.Lang.locale, "%.1f GB", value / (1L shl 30).toDouble())
 		value >= 1L shl 20 -> "${value shr 20} MB"
 		else -> "${(value shr 10).coerceAtLeast(if (value > 0) 1 else 0)} KB"
 	}

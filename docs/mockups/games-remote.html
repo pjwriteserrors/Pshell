@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games · play on another PC</title>
+<style>
+	:root { --accent: #f0a24a; --bg: #120d0a; --glass: rgba(255,255,255,.08); --line: rgba(255,255,255,.12); --dim: rgba(255,255,255,.55); --ok: #6fd08c; --bad: #ff6b6b; }
+	* { box-sizing: border-box; }
+	body { margin: 0; background: #0a0a0c; color: #fff; font: 15px/1.4 Inter, "Segoe UI", system-ui, sans-serif; padding: 40px; }
+	h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #8a8a99; margin: 48px 0 12px; font-weight: 600; }
+	h2:first-child { margin-top: 0; }
+	.note { color: #77778a; font-size: 13px; margin: -6px 0 14px; }
+	.screen { position: relative; width: 1280px; height: 720px; border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+	.hero { position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 30%, #6b3a1c 0%, #2a160c 45%, var(--bg) 75%); }
+	.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,13,10,.95) 0%, rgba(18,13,10,.4) 55%, transparent 100%), linear-gradient(0deg, rgba(18,13,10,1) 0%, transparent 45%); }
+	.hero.blue { background: radial-gradient(ellipse at 70% 30%, #1f4a6b 0%, #0e1d2a 45%, #0a0f14 75%); }
+	.hero.blue::after { background: linear-gradient(90deg, rgba(10,15,20,.95) 0%, rgba(10,15,20,.4) 55%, transparent 100%), linear-gradient(0deg, rgba(10,15,20,1) 0%, transparent 45%); }
+	header { position: absolute; top: 28px; left: 56px; right: 56px; display: flex; align-items: center; gap: 26px; z-index: 2; }
+	.brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; }
+	.brand i { color: var(--accent); font-style: normal; font-size: 24px; }
+	.tabs { display: flex; gap: 4px; }
+	.tab { padding: 7px 12px; color: var(--dim); font-weight: 500; position: relative; }
+	.tab b { font-size: 12px; color: rgba(255,255,255,.3); margin-left: 5px; }
+	.tab.on { color: #fff; font-weight: 700; }
+	.tab.on b { color: var(--accent); }
+	.tab.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -4px; height: 3px; border-radius: 2px; background: var(--accent); }
+	.spacer { flex: 1; }
+	.search { width: 220px; height: 38px; border-radius: 19px; background: rgba(255,255,255,.1); display: flex; align-items: center; padding: 0 14px; color: rgba(255,255,255,.4); font-size: 14px; gap: 8px; }
+	/* the PC switch */
+	.pcs { display: flex; gap: 6px; padding: 4px; border-radius: 22px; background: rgba(255,255,255,.07); }
+	.pc { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 16px; color: var(--dim); font-weight: 600; font-size: 14px; }
+	.pc.on { background: rgba(255,255,255,.14); color: #fff; }
+	.pc .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
+	.pc .dot.up { background: var(--ok); }
+	.pc .dot.sleep { background: transparent; border: 1.5px solid rgba(255,255,255,.45); }
+	.pc .ico { font-size: 15px; opacity: .8; }
+	.info { position: absolute; left: 56px; top: 150px; width: 560px; z-index: 2; }
+	.logo { font-size: 54px; font-weight: 900; letter-spacing: -.02em; line-height: 1; margin-bottom: 14px; }
+	.facts { color: var(--dim); display: flex; gap: 14px; margin-bottom: 18px; font-size: 14px; }
+	.facts span + span::before { content: "·"; margin-right: 14px; color: rgba(255,255,255,.3); }
+	.where { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 13px; color: rgba(255,255,255,.75); margin-bottom: 22px; }
+	.where .dot { width: 7px; height: 7px; border-radius: 50%; }
+	.strip { display: flex; gap: 28px; padding: 14px 20px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--line); width: max-content; margin-bottom: 24px; }
+	.strip div { font-size: 12px; color: var(--dim); }
+	.strip b { display: block; font-size: 20px; color: #fff; }
+	.actions { display: flex; gap: 10px; align-items: center; }
+	.play { height: 52px; padding: 0 26px; border-radius: 26px; background: var(--accent); color: #1b1006; font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 30px rgba(240,162,74,.35); }
+	.round { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.1); display: grid; place-items: center; font-size: 20px; }
+	.btn { height: 52px; padding: 0 22px; border-radius: 26px; background: rgba(255,255,255,.1); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+	.btn.red { background: rgba(255,107,107,.16); color: var(--bad); }
+	.shelf { position: absolute; left: 56px; right: 0; bottom: 34px; display: flex; gap: 14px; align-items: flex-end; z-index: 2; }
+	.cover { width: 112px; height: 168px; border-radius: 10px; flex: none; position: relative; overflow: hidden; box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+	.cover.big { width: 150px; height: 225px; outline: 3px solid var(--accent); outline-offset: 3px; }
+	.cover .t { position: absolute; left: 8px; right: 8px; bottom: 8px; font-weight: 800; font-size: 12px; text-shadow: 0 1px 4px #000; }
+	.cover .run { position: absolute; top: 6px; left: 6px; font-size: 9px; font-weight: 800; letter-spacing: .08em; background: var(--ok); color: #062; padding: 2px 6px; border-radius: 6px; }
+	.c1 { background: linear-gradient(160deg, #c46a2a, #3a1a0a); }
+	.c2 { background: linear-gradient(160deg, #3a6ea5, #0d1a2a); }
+	.c3 { background: linear-gradient(160deg, #6a8a3a, #18220c); }
+	.c4 { background: linear-gradient(160deg, #8a3a6a, #220c1a); }
+	.c5 { background: linear-gradient(160deg, #3a8a85, #0c2220); }
+	.c6 { background: linear-gradient(160deg, #a5a53a, #2a2a0d); }
+	.c7 { background: linear-gradient(160deg, #5a4aa5, #120d2a); }
+	/* the journey */
+	.veil { position: absolute; inset: 0; background: rgba(8,6,4,.62); backdrop-filter: blur(6px); z-index: 3; display: grid; place-items: center; }
+	.journey { width: 620px; padding: 30px 34px; border-radius: 22px; background: rgba(30,22,16,.92); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+	.jhead { display: flex; gap: 18px; align-items: center; margin-bottom: 26px; }
+	.jhead .cover { width: 64px; height: 96px; }
+	.jhead h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+	.jhead p { margin: 0; color: var(--dim); font-size: 14px; }
+	.steps { display: flex; flex-direction: column; gap: 4px; }
+	.step { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; border-radius: 12px; color: rgba(255,255,255,.4); }
+	.step .mark { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); display: grid; place-items: center; font-size: 13px; font-weight: 900; flex: none; }
+	.step.done { color: rgba(255,255,255,.75); }
+	.step.done .mark { background: var(--ok); border-color: var(--ok); color: #062; }
+	.step.now { color: #fff; background: rgba(240,162,74,.1); font-weight: 700; }
+	.step.now .mark { border-color: var(--accent); border-top-color: transparent; animation: spin 1s linear infinite; }
+	.step.fail { color: #fff; background: rgba(255,107,107,.1); font-weight: 700; }
+	.step.fail .mark { background: var(--bad); border-color: var(--bad); color: #300; }
+	.step .t { flex: 1; }
+	.step .s { font-size: 13px; color: var(--dim); font-weight: 500; font-variant-numeric: tabular-nums; }
+	.err { margin: 6px 0 0 54px; color: #ffb3b3; font-size: 13px; }
+	@keyframes spin { to { transform: rotate(360deg); } }
+	.jfoot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+	.jfoot .btn, .jfoot .play { height: 42px; font-size: 14px; }
+	.pin { display: flex; gap: 10px; align-items: center; margin: 4px 0 0 54px; }
+	.pin .box { width: 170px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid var(--accent); display: flex; align-items: center; padding: 0 14px; letter-spacing: .5em; font-weight: 800; font-size: 18px; }
+	.pin .btn { height: 40px; font-size: 14px; }
+	/* >pc popup */
+	.popup { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 560px; border-radius: 20px; background: rgba(24,24,30,.96); border: 1px solid var(--line); padding: 20px; z-index: 3; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+	.prow { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.05); }
+	.prow .big { font-size: 30px; }
+	.prow h4 { margin: 0; font-size: 17px; }
+	.prow p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+	.prow .spacer { flex: 1; }
+	.mini { height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(255,255,255,.1); font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+	.mini.acc { background: var(--accent); color: #1b1006; }
+	.recent { display: flex; gap: 10px; margin-top: 14px; padding: 0 4px; }
+	.recent .cover { width: 76px; height: 114px; }
+	.label { font-size: 12px; color: #8a8a99; margin: 16px 4px 0; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+	.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+</style>
+</head>
+<body>
+
+<h2>1 · Library – another PC picked</h2>
+<p class="note">The PC switch sits beside the title (only when another PC has games). Picking “cogi” shows its games from the sync; it may be asleep.</p>
+<div class="screen">
+	<div class="hero"></div>
+	<header>
+		<div class="brand"><i>🎮</i>Games</div>
+		<div class="pcs">
+			<div class="pc"><span class="ico">💻</span>lu-book</div>
+			<div class="pc on"><span class="dot sleep"></span><span class="ico">🖥</span>cogi</div>
+		</div>
+		<div class="tabs">
+			<div class="tab on">All<b>84</b></div>
+			<div class="tab">Recent<b>9</b></div>
+			<div class="tab">Favourites<b>12</b></div>
+			<div class="tab">Steam<b>71</b></div>
+			<div class="tab">Non-Steam<b>13</b></div>
+		</div>
+		<div class="spacer"></div>
+		<div class="search">⌕ Search games</div>
+	</header>
+	<div class="info">
+		<div class="logo">EMBER HOLLOW</div>
+		<div class="facts"><span>Steam</span><span>Proton 9.0-4</span><span>Co-op</span></div>
+		<div class="where"><span class="dot" style="border:1.5px solid rgba(255,255,255,.5)"></span>cogi · asleep</div>
+		<div class="strip">
+			<div><b>42 h</b>played</div>
+			<div><b>3 h 10</b>this week</div>
+			<div><b>Yesterday</b>last played</div>
+		</div>
+		<div class="actions">
+			<div class="play">▶ Play on cogi</div>
+			<div class="round">♡</div>
+			<div class="round">⋯</div>
+		</div>
+	</div>
+	<div class="shelf">
+		<div class="cover big c1"><div class="t">Ember Hollow</div></div>
+		<div class="cover c2"><div class="t">Tidebound</div></div>
+		<div class="cover c3"><div class="t">Moss &amp; Iron</div></div>
+		<div class="cover c4"><div class="t">Neon Parish</div></div>
+		<div class="cover c5"><div class="t">Glass Orbit</div></div>
+		<div class="cover c6"><div class="t">Harvest Rail</div></div>
+		<div class="cover c7"><div class="t">Night Ferry</div></div>
+		<div class="cover c2"><div class="t">Cold Signal</div></div>
+	</div>
+</div>
+
+<h2>2 · Play on cogi – the way there</h2>
+<p class="note">Over the library. Steps that are already true (cogi awake, signed in) are ticked at once. Done: the Moonlight window comes up with the game and this goes.</p>
+<div class="grid2">
+<div class="screen" style="width:620px;height:520px">
+	<div class="hero"></div>
+	<div class="veil" style="background:rgba(8,6,4,.4)">
+		<div class="journey" style="width:560px">
+			<div class="jhead">
+				<div class="cover c1"></div>
+				<div><h3>Ember Hollow</h3><p>on cogi</p></div>
+			</div>
+			<div class="steps">
+				<div class="step done"><span class="mark">✓</span><span class="t">Wake</span><span class="s">8 s</span></div>
+				<div class="step done"><span class="mark">✓</span><span class="t">Sign in</span><span class="s">31 s</span></div>
+				<div class="step now"><span class="mark"></span><span class="t">Start game</span><span class="s">0:06</span></div>
+				<div class="step"><span class="mark">4</span><span class="t">Sunshine</span></div>
+				<div class="step"><span class="mark">5</span><span class="t">Moonlight</span></div>
+			</div>
+			<div class="jfoot"><div class="btn">Cancel</div></div>
+		</div>
+	</div>
+</div>
+
+<div class="screen" style="width:620px;height:520px">
+	<div class="hero"></div>
+	<div class="veil" style="background:rgba(8,6,4,.4)">
+		<div class="journey" style="width:560px">
+			<div class="jhead">
+				<div class="cover c1"></div>
+				<div><h3>Ember Hollow</h3><p>on cogi</p></div>
+			</div>
+			<div class="steps">
+				<div class="step done"><span class="mark">✓</span><span class="t">Wake</span></div>
+				<div class="step done"><span class="mark">✓</span><span class="t">Sign in</span></div>
+				<div class="step done"><span class="mark">✓</span><span class="t">Start game</span></div>
+				<div class="step done"><span class="mark">✓</span><span class="t">Sunshine</span></div>
+				<div class="step now"><span class="mark"></span><span class="t">Moonlight</span><span class="s">Pairing</span></div>
+				<div class="pin"><div class="box">4 8 1 _</div><div class="btn">Pair</div></div>
+			</div>
+			<div class="jfoot"><div class="btn">Cancel</div></div>
+		</div>
+	</div>
+</div>
+</div>
+
+<h2>2b · A step failed</h2>
+<div class="screen" style="width:620px;height:470px">
+	<div class="hero"></div>
+	<div class="veil" style="background:rgba(8,6,4,.4)">
+		<div class="journey" style="width:560px">
+			<div class="jhead">
+				<div class="cover c1"></div>
+				<div><h3>Ember Hollow</h3><p>on cogi</p></div>
+			</div>
+			<div class="steps">
+				<div class="step done"><span class="mark">✓</span><span class="t">Wake</span></div>
+				<div class="step done"><span class="mark">✓</span><span class="t">Sign in</span></div>
+				<div class="step fail"><span class="mark">!</span><span class="t">Start game</span></div>
+				<div class="err">Ember Hollow did not start on cogi</div>
+				<div class="step"><span class="mark">4</span><span class="t">Sunshine</span></div>
+				<div class="step"><span class="mark">5</span><span class="t">Moonlight</span></div>
+			</div>
+			<div class="jfoot"><div class="btn">Close</div><div class="play">Retry</div></div>
+		</div>
+	</div>
+</div>
+
+<h2>3 · The game runs on cogi</h2>
+<p class="note">Back in the library later (or the stream closed): Stream goes straight back into Moonlight, Stop closes the game there (and Sunshine, as on the phone).</p>
+<div class="screen" style="height:520px">
+	<div class="hero"></div>
+	<header>
+		<div class="brand"><i>🎮</i>Games</div>
+		<div class="pcs">
+			<div class="pc"><span class="ico">💻</span>lu-book</div>
+			<div class="pc on"><span class="dot up"></span><span class="ico">🖥</span>cogi</div>
+		</div>
+		<div class="tabs">
+			<div class="tab on">All<b>84</b></div>
+			<div class="tab">Recent<b>9</b></div>
+		</div>
+		<div class="spacer"></div>
+		<div class="search">⌕ Search games</div>
+	</header>
+	<div class="info" style="top:130px">
+		<div class="logo">EMBER HOLLOW</div>
+		<div class="where"><span class="dot" style="background:var(--ok)"></span>Running on cogi · 1 h 28 · Sunshine on</div>
+		<div class="actions">
+			<div class="play">▶ Stream</div>
+			<div class="btn red">■ Stop</div>
+			<div class="round">⋯</div>
+		</div>
+	</div>
+	<div class="shelf" style="bottom:24px">
+		<div class="cover big c1"><span class="run">RUNNING</span><div class="t">Ember Hollow</div></div>
+		<div class="cover c2"><div class="t">Tidebound</div></div>
+		<div class="cover c3"><div class="t">Moss &amp; Iron</div></div>
+		<div class="cover c4"><div class="t">Neon Parish</div></div>
+		<div class="cover c5"><div class="t">Glass Orbit</div></div>
+	</div>
+</div>
+
+<h2>4 · Remote PCs (&gt;pc) – games of a PC</h2>
+<p class="note">The PC card in the existing Remote popup gets the last played games of that PC; a cover starts the same way as in 2, “All games” opens the library on that PC.</p>
+<div class="screen" style="height:470px;background:#0d0d12">
+	<div class="popup">
+		<div class="prow">
+			<span class="big">🖥</span>
+			<div><h4>cogi</h4><p>Asleep · since 23:14</p></div>
+			<div class="spacer"></div>
+			<div class="mini acc">⏻ Wake</div>
+			<div class="mini">▶ Stream</div>
+		</div>
+		<div class="label">Games</div>
+		<div class="recent">
+			<div class="cover c1"><div class="t">Ember Hollow</div></div>
+			<div class="cover c2"><div class="t">Tidebound</div></div>
+			<div class="cover c4"><div class="t">Neon Parish</div></div>
+			<div class="cover c5"><div class="t">Glass Orbit</div></div>
+			<div class="cover c3"><div class="t">Moss &amp; Iron</div></div>
+			<div class="mini" style="align-self:center">All games ›</div>
+		</div>
+	</div>
+</div>
+
+</body>
+</html>

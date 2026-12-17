@@ -32,6 +32,15 @@ import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Fab
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.SheetOption
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.messages.App
 import dev.pshell.messages.data.Chat
 import dev.pshell.messages.data.Customer
@@ -44,7 +53,7 @@ import java.time.ZonedDateTime
 /** What a chat's second line says: snoozed until, you, who wrote in a group, else the preview. */
 fun chatSub(chat: Chat, until: Long?, now: ZonedDateTime): String = when {
 	until != null && until > now.toInstant().toEpochMilli() -> Snooze.until(until, now)
-	chat.mine -> "You: ${chat.preview.ifEmpty { chat.subject }}"
+	chat.mine -> tr("You: %s", chat.preview.ifEmpty { chat.subject })
 	chat.group && chat.sender.isNotEmpty() -> "${chat.sender.substringBefore(' ')}: ${chat.preview.ifEmpty { chat.subject }}"
 	else -> chat.preview.ifEmpty { chat.subject }
 }
@@ -53,7 +62,7 @@ fun chatSub(chat: Chat, until: Long?, now: ZonedDateTime): String = when {
 fun customerOf(chat: Chat, customers: List<Customer>): Customer? =
 	customers.firstOrNull { it.id == chat.customer } ?: customers.firstOrNull { c -> (c.account.isEmpty() || c.account == chat.account) && chat.people.any { it.email in c.people } }
 
-/** Mockup screen 1. */
+/** Mockup screen 1: the Inbox, with the mailbox chip and the filter chips. */
 @Composable
 fun ChatsScreen(app: App, nav: Nav) {
 	val repo = app.repo
@@ -61,45 +70,59 @@ fun ChatsScreen(app: App, nav: Nav) {
 	val snoozed by repo.snoozed.collectAsState()
 	val customers by repo.customers.collectAsState()
 	val live by repo.live.collectAsState()
+	val seenAt by repo.seenAt.collectAsState()
 	var searching by remember { mutableStateOf(false) }
 	var query by remember { mutableStateOf("") }
+	var boxes by remember { mutableStateOf(false) }
 	val now = ZonedDateTime.now()
 	val zone = ZoneId.systemDefault()
-	val shown = Threads.shown(snapshot.chats, snapshot.archived, nav.account, nav.folder, query)
+	val nowMs = System.currentTimeMillis()
+	val inBox = Threads.shown(snapshot.chats, snapshot.archived, nav.account, nav.folder, query)
+	fun isSnoozed(chat: Chat) = (snoozed[chat.id] ?: 0L) > nowMs
+	val shown = when (nav.filter) {
+		Filter.All -> inBox.filter { !isSnoozed(it) }
+		Filter.Unread -> inBox.filter { !isSnoozed(it) && it.unread > 0 }
+		Filter.Customers -> inBox.filter { !isSnoozed(it) && customerOf(it, customers) != null }
+		Filter.Snoozed -> inBox.filter(::isSnoozed)
+		Filter.Letters -> emptyList()
+	}
+	val warn = snapshot.accounts.any { it.error.isNotEmpty() }
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
-			val unreadAll = Threads.unreadBy(snapshot.chats, emptyMap(), 0L).values.sum()
-			Title("Messages", if (unreadAll > 0) "$unreadAll unread" else null) {
-				IconBtn("magnify") {
+			PageHeader(tr("Inbox"), actions = listOf(
+				HeaderAction("magnify") {
 					searching = !searching
 					if (!searching) query = ""
-				}
-				IconBtn("folder_outline") { nav.push(Page.Mailboxes) }
-			}
-			if (searching) {
-				Field(query, { query = it }, "Search", Modifier.padding(bottom = 12.dp), icon = "magnify")
-			}
-			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				val unread = Threads.unreadBy(snapshot.chats, emptyMap(), 0L).values.sum()
-				Pill(if (unread > 0) "All · $unread" else "All", on = nav.account.isEmpty()) { nav.account = "" }
-				for (account in snapshot.accounts) Pill(account.title, account.icon, on = nav.account == account.id) { nav.account = if (nav.account == account.id) "" else account.id }
+				},
+				HeaderAction("cog_outline", warn = warn) { nav.push(Page.Settings) },
+			))
+			if (searching) Field(query, { query = it }, tr("Search mail"), Modifier.padding(top = 6.dp, bottom = 6.dp), icon = "magnify")
+			ChipRow(Modifier.padding(bottom = 6.dp)) {
+				val account = snapshot.accounts.firstOrNull { it.id == nav.account }
 				val folder = Threads.FOLDERS.firstOrNull { it.id == nav.folder }
-				if (folder != null) Pill(folder.name, "close", on = true) { nav.folder = "" }
-				if (!live && repo.seenAt.collectAsState().value > 0) Pill(Threads.short(repo.seenAt.value / 1000, zone, Instant.now()), "wifi_off") {}
+				val box = listOfNotNull(account?.title ?: tr("All mailboxes"), folder?.takeIf { it.id != "inbox" }?.let { tr(it.name) }).joinToString(" · ")
+				KitChip("$box ▾", on = account != null || folder != null, icon = account?.icon ?: "email_outline") { boxes = true }
+				val unread = Threads.unreadBy(inBox, snoozed, nowMs).values.sum()
+				for (f in Filter.entries) {
+					val label = if (f == Filter.All && unread > 0) tr("All · %d", unread) else tr(f.label)
+					KitChip(label, on = nav.filter == f) { nav.filter = f }
+				}
+				if (!live && seenAt > 0) KitChip(Threads.short(seenAt / 1000, zone, Instant.now()), icon = "wifi_off", outline = true)
 			}
-			LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-				if (shown.isEmpty()) item { Empty(if (snapshot.known || live) "No chats" else "No PC has shown mail yet") }
+			if (nav.filter == Filter.Letters) Letters(app, Modifier.weight(1f))
+			else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+				if (shown.isEmpty()) item { EmptyState(if (nav.filter == Filter.Snoozed) "alarm_snooze" else "email_outline", if (snapshot.known || live) tr("No mail") else tr("No PC yet")) }
 				else item {
 					Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp)) {
 						for (chat in shown) {
 							val customer = customerOf(chat, customers)
-							val until = snoozed[chat.id]?.takeIf { it > System.currentTimeMillis() }
+							val until = snoozed[chat.id]?.takeIf { it > nowMs }
 							Swiped(onArchive = { repo.archive(chat.id) }, onSnooze = { nav.snoozing = chat.id }) {
 							ChatLine(
 								customer?.name ?: chat.title, chatSub(chat, until, now), Threads.short(chat.date, zone, Instant.now()), chat.unread,
 								avatar = { Avatar(customer?.name ?: chat.title, muted = chat.unread == 0 && !chat.important && customer == null && chat.people.isEmpty()) },
 								titleEnd = {
-									if (customer != null) Tag("Customer")
+									if (customer != null) Tag(tr("Customer"))
 									if (chat.attachments) Glyph("paperclip", 14f, Theme.colors.muted)
 									if (until != null) Glyph("alarm_snooze", 14f, Theme.colors.muted)
 								},
@@ -111,7 +134,37 @@ fun ChatsScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		Fab("pencil_outline", "Write", { nav.push(Page.Compose()) }, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp))
+		if (nav.filter != Filter.Letters) Fab("pencil_outline", tr("Write"), { nav.push(Page.Compose()) }, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp))
+	}
+	if (boxes) MailboxSheet(app, nav) { boxes = false }
+}
+
+/** The mailbox chip's sheet: all mailboxes or one, and that one's folders. */
+@Composable
+private fun MailboxSheet(app: App, nav: Nav, onDismiss: () -> Unit) {
+	val snapshot by app.repo.snapshot.collectAsState()
+	KitSheet(onDismiss, tr("Mailbox")) {
+		SheetOption(tr("All mailboxes"), nav.account.isEmpty(), {
+			nav.account = ""
+			nav.folder = ""
+			onDismiss()
+		}, first = true)
+		for (account in snapshot.accounts) SheetOption(account.title, nav.account == account.id && nav.folder.isEmpty(), {
+			nav.account = account.id
+			nav.folder = ""
+			onDismiss()
+		})
+		val account = snapshot.accounts.firstOrNull { it.id == nav.account }
+		if (account != null) {
+			val folders = Threads.folders(snapshot.chats, snapshot.archived, account.id).filter { it.first.id != "inbox" }
+			if (folders.isNotEmpty()) {
+				IconLabel(null, tr("Folders"))
+				for ((folder, unread) in folders) SheetLine(folder.icon, tr(folder.name), if (unread > 0) "$unread" else "") {
+					nav.folder = folder.id
+					onDismiss()
+				}
+			}
+		}
 	}
 }
 

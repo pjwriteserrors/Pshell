@@ -1,6 +1,7 @@
 package dev.pshell.remote
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -33,10 +34,11 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		instance = this
 		Icons.load(this)
 		val prefs = getSharedPreferences("remote", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		remote = Remote(this, core)
@@ -47,10 +49,12 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
 		}
+		scope.launch { Lang.changes.drop(1).collect { Widgets.update(this@App) } }
 		// the widgets show the PCs as they last were
 		scope.launch {
 			remote.pcs.map { list -> list.map { Triple(it.id, it.name, it.awake) } }.distinctUntilChanged().drop(1).collect {

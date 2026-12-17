@@ -1,6 +1,8 @@
 package dev.pshell.smarthome
 
+import dev.pshell.lib.ui.tr
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -37,10 +39,11 @@ class App : Application() {
 	@OptIn(FlowPreview::class)
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		instance = this
 		Icons.load(this)
 		val prefs = getSharedPreferences("smarthome-app", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core)
@@ -50,11 +53,13 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
 		}
-		scope.launch { combine(repo.home, repo.scenes, repo.strips, repo.filament, repo.printerServer.map { it?.printing }.distinctUntilChanged()) { _, _, _, _, _ -> }.drop(1).debounce(800).collect { Widgets.update(this@App) } }
+		scope.launch { combine(repo.home, repo.scenes, repo.strips) { _, _, _ -> }.drop(1).debounce(800).collect { Widgets.update(this@App) } }
+		scope.launch { Lang.changes.drop(1).collect { Notify.channels(this@App); Widgets.update(this@App) } }
 		scope.launch { repo.notices.collect { Notify.show(this@App, listOf(it)) } }
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"smarthome-refresh", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build(),

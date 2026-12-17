@@ -1,5 +1,6 @@
 package dev.pshell.music.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.core.bool
@@ -204,7 +205,7 @@ class Repo(private val context: Context, val core: CoreConnection, private val s
 	fun addTo(id: String, paths: List<String>) {
 		val list = playlists.value.firstOrNull { it.id == id } ?: return
 		setSongs(id, list.songs + paths.filter { it !in list.songs })
-		message.value = if (paths.size == 1) "Added to ${list.name}" else "${paths.size} songs added to ${list.name}"
+		message.value = if (paths.size == 1) tr("Added to %s", list.name) else tr("%d songs added to %s", paths.size, list.name)
 	}
 
 	fun rename(id: String, name: String) {

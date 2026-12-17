@@ -1,5 +1,6 @@
 package dev.pshell.nas.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.layout.width
@@ -177,10 +178,10 @@ fun PhotosScreen(app: App, nav: Nav) {
 	) {
 		full {
 			Column {
-				TabHead("Photos")
-				Field(query, { query = it }, "Dog on the beach, Anna, Hamburg…", Modifier.padding(top = 8.dp, bottom = 14.dp), icon = "image_search_outline")
+				TabHead(tr("Photos"), listOf(dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) }))
+				Field(query, { query = it }, tr("Dog on the beach, Anna, Hamburg…"), Modifier.padding(top = 8.dp, bottom = 14.dp), icon = "image_search_outline")
 				Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					for (each in Mode.entries) ToggleChip(each.label, each.icon, each == mode) { mode = each; query = "" }
+					for (each in Mode.entries) ToggleChip(tr(each.label), each.icon, each == mode) { mode = each; query = "" }
 				}
 			}
 		}
@@ -189,7 +190,7 @@ fun PhotosScreen(app: App, nav: Nav) {
 			results != null -> photoCells(results) { show(results, it) }
 			mode == Mode.All -> {
 				memory?.let { m ->
-					full { Memory(app, m) { nav.push(Page.Photos("A year ago", m.photos)) } }
+					full { Memory(app, m) { nav.push(Page.Photos(tr("A year ago"), m.photos)) } }
 				}
 				if (people.any { it.cover.isNotEmpty() } || places.isNotEmpty()) full {
 					PeopleRow(app, people.filter { it.cover.isNotEmpty() }.take(12), places.size, onPlaces = { mode = Mode.Places }) { person ->
@@ -241,7 +242,7 @@ private fun Memory(app: App, memory: YearAgo, onClick: () -> Unit) {
 		memory.photos.firstOrNull()?.let { PendingImage(app.nas.thumbUrl(it.path, 1024), app.images, Modifier.fillMaxSize()) }
 		Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 14.dp)) {
 			val shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 12f)
-			Text("A year ago", color = Color.White, style = Theme.text(26f, 750, (-0.6).sp).copy(shadow = shadow))
+			Text(tr("A year ago"), color = Color.White, style = Theme.text(26f, 750, (-0.6).sp).copy(shadow = shadow))
 			Text(YearAgo.line(memory), color = Color.White.copy(alpha = 0.9f), style = Theme.text(12.5f).copy(shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 	}
@@ -255,9 +256,9 @@ private fun MonthLabel(month: YearMonth, count: Int, waiting: Int?, camera: Bool
 		when {
 			camera && waiting == 0 -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				Glyph("cloud_upload_outline", 13f, Theme.colors.green)
-				Text("all saved", color = Theme.colors.muted, style = Theme.text(12f))
+				Text(tr("all saved"), color = Theme.colors.muted, style = Theme.text(12f))
 			}
-			camera && waiting != null -> Text("$waiting to save", color = Theme.colors.muted, style = Theme.text(12f))
+			camera && waiting != null -> Text(tr("%d to save", waiting), color = Theme.colors.muted, style = Theme.text(12f))
 			else -> Text(count.toString(), color = Theme.colors.muted, style = Theme.text(12f))
 		}
 	}
@@ -277,7 +278,7 @@ private fun PeopleRow(app: App, people: List<Person>, places: Int, onPlaces: () 
 			Box(Modifier.size(60.dp).clip(dev.pshell.lib.ui.SquircleShape).background(Theme.colors.primary.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
 				Glyph("map_outline", 26f, Theme.colors.primary)
 			}
-			Text("Places", color = Theme.colors.fg, style = Theme.text(11.5f), maxLines = 1)
+			Text(tr("Places"), color = Theme.colors.fg, style = Theme.text(11.5f), maxLines = 1)
 		}
 	}
 }

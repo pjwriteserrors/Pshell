@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,46 +93,45 @@ fun StreamSheet(app: App, shell: Shell, onDismiss: () -> Unit) {
 		}
 	}
 
-	Sheet(onDismiss) {
-		SheetTitle(current.name)
+	dev.pshell.lib.ui.KitSheet(onDismiss, current.name) {
 		Box(
 			Modifier.fillMaxWidth().height(210.dp).padding(bottom = 14.dp).clip(RoundedCornerShape(22.dp))
 				.background(Brush.linearGradient(listOf(Color(0xFF263445), Color(0xFF121820), Color(0xFF2C2118)))),
 		) {
 			preview?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
 			if (previewAt > 0) Text(
-				"Preview · ${((now - previewAt) / 1000).coerceAtLeast(0)} s ago",
+				tr("Preview · %d s ago", ((now - previewAt) / 1000).coerceAtLeast(0)),
 				Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x66000000)).padding(horizontal = 8.dp, vertical = 3.dp),
 				color = Color(0xB3FFFFFF), style = Theme.text(11.5f),
 			)
 		}
 		Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 18.dp)) {
-			if (stream.waking) StepRow("Waking", Stream.Phase.Current)
+			if (stream.waking) StepRow(tr("Waking"), Stream.Phase.Current)
 			StepRow("Sunshine", stream.sunshine, when (stream.sunshine) {
-				Stream.Phase.Done -> "running"
-				Stream.Phase.Current -> "starting"
-				Stream.Phase.Failed -> "not running"
+				Stream.Phase.Done -> tr("running")
+				Stream.Phase.Current -> tr("starting")
+				Stream.Phase.Failed -> tr("not running")
 				Stream.Phase.Todo -> ""
 			})
-			StepRow("Paired", if (stream.paired) Stream.Phase.Done else Stream.Phase.Todo, onClick = { stream.forgetPairing() })
+			StepRow(tr("Paired"), if (stream.paired) Stream.Phase.Done else Stream.Phase.Todo, onClick = { stream.forgetPairing() })
 			if (!stream.paired) PairRow(pin, { pin = it }, { scope.launch { if (stream.pair(pin)) pin = "" } }, if (moonlight) ({ Moonlight.open(context)?.let(shell::start) }) else null)
-			StepRow(if (moonlight) "Opening Moonlight" else "Moonlight", if (stream.opening) Stream.Phase.Current else Stream.Phase.Todo, icon = "open_in_new")
+			StepRow(if (moonlight) tr("Opening Moonlight") else "Moonlight", if (stream.opening) Stream.Phase.Current else Stream.Phase.Todo, icon = "open_in_new")
 		}
 		Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Pill("Desktop", appName == Moonlight.DESKTOP) { appName = Moonlight.DESKTOP; remote.prefs.edit().putString("stream-app", appName).apply() }
-			Pill("Apps", appName == null) { appName = null; remote.prefs.edit().remove("stream-app").apply() }
-			Pill("Mute PC", mute) { mute = !mute; remote.prefs.edit().putBoolean("stream-mute", mute).apply() }
+			Pill(tr("Desktop"), appName == Moonlight.DESKTOP) { appName = Moonlight.DESKTOP; remote.prefs.edit().putString("stream-app", appName).apply() }
+			Pill(tr("Apps"), appName == null) { appName = null; remote.prefs.edit().remove("stream-app").apply() }
+			Pill(tr("Mute PC"), mute) { mute = !mute; remote.prefs.edit().putBoolean("stream-mute", mute).apply() }
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Btn("Cancel", onDismiss, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
-			if (moonlight) Btn("Connect", {
+			Btn(tr("Cancel"), onDismiss, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
+			if (moonlight) Btn(tr("Connect"), {
 				scope.launch {
 					if (mute) remote.attempt("sound", "mute", JsonObject(mapOf("on" to JsonPrimitive(true))))
 					val launch = stream.connect(appName) ?: return@launch
-					if (shell.start(Moonlight.intent(launch))) onDismiss() else remote.say("Moonlight did not open")
+					if (shell.start(Moonlight.intent(launch))) onDismiss() else remote.say(tr("Moonlight did not open"))
 				}
 			}, Modifier.weight(1f), icon = "cast_connected", height = 52.dp, size = 15f, enabled = stream.sunshine == Stream.Phase.Done && !stream.opening)
-			else Btn("Install Moonlight", { shell.start(Moonlight.install(context)) }, Modifier.weight(1f), icon = "download", height = 52.dp, size = 15f)
+			else Btn(tr("Install Moonlight"), { shell.start(Moonlight.install(context)) }, Modifier.weight(1f), icon = "download", height = 52.dp, size = 15f)
 		}
 	}
 }

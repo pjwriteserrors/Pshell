@@ -1,5 +1,7 @@
 package dev.pshell.music.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -43,9 +45,11 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.ChipRow
 import dev.pshell.lib.ui.KitChip
-import dev.pshell.lib.ui.LargeTitle
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.ConfirmSheet
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.Head
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -60,7 +64,7 @@ val MINI = 180.dp
 
 /** Screen 1: the library – albums, artists, playlists, songs and own songs. */
 @Composable
-fun LibraryScreen(app: App, nav: Nav) {
+fun LibraryScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val library by repo.library.collectAsState()
 	val lists by repo.playlists.collectAsState()
@@ -70,13 +74,13 @@ fun LibraryScreen(app: App, nav: Nav) {
 	val now by app.player.now.collectAsState()
 	val other by repo.other.collectAsState()
 	var showOther by rememberSaveable { mutableStateOf(false) }
+	var letGo by remember { mutableStateOf<Keep?>(null) }
 	LaunchedEffect(showOther) { if (showOther && repo.other.value == null) repo.fetchOther() }
 	val head: @Composable () -> Unit = {
 		Column {
-			TopIcons(nav)
-			LargeTitle("Library")
+			PageHeader(tr("Library"), actions = listOf(recognizeAction(shell, nav), HeaderAction("magnify") { nav.push(Page.Search) }))
 			ChipRow(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
-				for (chip in Chip.entries) KitChip(chip.label, chip == nav.chip, chip.icon) { nav.chip = chip }
+				for (chip in Chip.entries) KitChip(tr(chip.label), chip == nav.chip, chip.icon) { nav.chip = chip }
 			}
 		}
 	}
@@ -93,7 +97,7 @@ fun LibraryScreen(app: App, nav: Nav) {
 		) {
 			item(span = { GridItemSpan(2) }) { head() }
 			val albums = library.albums.filter { !it.own } + library.albums.filter { it.own }
-			if (albums.isEmpty()) item(span = { GridItemSpan(2) }) { Quiet(if (pending > 0) "The NAS is reading $pending songs" else "No songs on the NAS") }
+			if (albums.isEmpty()) item(span = { GridItemSpan(2) }) { EmptyState(if (pending > 0) "progress_clock" else "music_note_off", if (pending > 0) tr("Reading %d songs", pending) else tr("No songs")) }
 			items(albums, key = { it.id }) { album ->
 				val complete = keeps.any { it.id == album.id } && album.songs.all { it.path in kept }
 				AlbumTile(app, album, complete) { nav.push(Page.Album(album.id)) }
@@ -104,17 +108,17 @@ fun LibraryScreen(app: App, nav: Nav) {
 		Chip.Artists -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = MINI)) {
 			item { head() }
 			items(library.artists, key = { it.name }) { artist ->
-				CoverRow(app, artist.cover, artist.name, artist.name, "${artist.albums.size} ${if (artist.albums.size == 1) "album" else "albums"} · ${artist.songs} songs", round = true,
+				CoverRow(app, artist.cover, artist.name, artist.name, trn(artist.albums.size, "%d album", "%d albums") + " · " + trn(artist.songs, "%d song", "%d songs"), round = true,
 					onClick = { nav.push(Page.Artist(artist.name)) })
 			}
 		}
 		Chip.Playlists -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = MINI)) {
 			item { head() }
-			item { MenuRow("plus", "New playlist") { nav.sheet = Sheet.NewPlaylist(emptyList()) } }
+			item { MenuRow("plus", tr("New playlist")) { nav.sheet = Sheet.NewPlaylist(emptyList()) } }
 			items(lists, key = { it.id }) { list ->
 				val first = list.songs.firstNotNullOfOrNull(library::song)
 				val offline = keeps.any { it.kind == Keep.Kind.Playlist && it.id == list.id }
-				CoverRow(app, first?.let { library.albumOf(it)?.cover ?: it.path }.orEmpty(), list.id, list.name, "${list.songs.size} songs" + if (offline) " · on the phone" else "",
+				CoverRow(app, first?.let { library.albumOf(it)?.cover ?: it.path }.orEmpty(), list.id, list.name, trn(list.songs.size, "%d song", "%d songs") + if (offline) " · " + tr("on the phone") else "",
 					onClick = { nav.push(Page.Playlist(list.id)) })
 			}
 		}
@@ -131,7 +135,7 @@ fun LibraryScreen(app: App, nav: Nav) {
 		}
 		Chip.Own -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = MINI)) {
 			item { head() }
-			if (library.own.isEmpty()) item { Quiet("No mixdowns from Rhymes yet") }
+			if (library.own.isEmpty()) item { EmptyState("feather", tr("No own songs")) }
 			val own = library.own.sortedByDescending { it.mtime }
 			items(own, key = { it.path }) { song ->
 				SongRow(app, song, song.path == now.path, { play(own, own.indexOf(song)) }, { menu(song) }) {
@@ -139,6 +143,16 @@ fun LibraryScreen(app: App, nav: Nav) {
 				}
 			}
 		}
+		Chip.OnPhone -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = MINI)) {
+			item { head() }
+			onPhoneItems(app, nav, keeps) { letGo = it }
+		}
+	}
+	letGo?.let { keep ->
+		ConfirmSheet(tr("Remove %s from the phone?", keep.name), tr("Remove"), onConfirm = {
+			app.repo.unkeep(keep.kind, keep.id)
+			letGo = null
+		}, onDismiss = { letGo = null })
 	}
 }
 
@@ -146,7 +160,7 @@ fun LibraryScreen(app: App, nav: Nav) {
 @Composable
 private fun OtherHead(app: App, open: Boolean, onClick: () -> Unit) {
 	val other by app.repo.other.collectAsState()
-	MenuRow(if (open) "chevron_down" else "chevron_right", "Other audio files" + (other?.let { " · ${it.size}" } ?: ""), Theme.colors.muted, onClick)
+	MenuRow(if (open) "chevron_down" else "chevron_right", tr("Other audio files") + (other?.let { " · ${it.size}" } ?: ""), Theme.colors.muted, onClick)
 }
 
 /** `.agrid > div`: cover, title, artist · year (own: "Own · n songs"), a tick when it is on the phone */
@@ -163,7 +177,7 @@ private fun AlbumTile(app: App, album: Album, offline: Boolean, onClick: () -> U
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
 			if (album.own) {
 				Glyph("feather", 13f, Theme.colors.muted)
-				Text("Own · ${album.count} songs", color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+				Text(tr("Own · %d songs", album.count), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 			} else Text(listOf(album.artist, if (album.year > 0) "${album.year}" else "").filter { it.isNotEmpty() }.joinToString(" · "),
 				color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
@@ -186,19 +200,19 @@ fun SearchScreen(app: App, nav: Nav) {
 		item {
 			Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				IconBtn("chevron_left") { nav.pop() }
-				Field(query, { query = it }, "Songs, albums, artists", Modifier.weight(1f).focusRequester(focus), icon = "magnify")
+				Field(query, { query = it }, tr("Songs, albums, artists"), Modifier.weight(1f).focusRequester(focus), icon = "magnify")
 			}
 		}
-		if (query.isNotBlank() && results.empty) item { Quiet("Nothing found") }
-		if (results.artists.isNotEmpty()) item { Label("Artists") }
+		if (query.isNotBlank() && results.empty) item { EmptyState("magnify", tr("Nothing found")) }
+		if (results.artists.isNotEmpty()) item { Label(tr("Artists")) }
 		items(results.artists, key = { "a" + it.name }) { artist ->
-			CoverRow(app, artist.cover, artist.name, artist.name, "${artist.songs} songs", round = true, onClick = { nav.push(Page.Artist(artist.name)) })
+			CoverRow(app, artist.cover, artist.name, artist.name, trn(artist.songs, "%d song", "%d songs"), round = true, onClick = { nav.push(Page.Artist(artist.name)) })
 		}
-		if (results.albums.isNotEmpty()) item { Label("Albums") }
+		if (results.albums.isNotEmpty()) item { Label(tr("Albums")) }
 		items(results.albums, key = { "b" + it.id }) { album ->
-			CoverRow(app, album.cover, album.id, album.title, if (album.own) "Own · ${album.count} songs" else album.artist, onClick = { nav.push(Page.Album(album.id)) })
+			CoverRow(app, album.cover, album.id, album.title, if (album.own) tr("Own · %d songs", album.count) else album.artist, onClick = { nav.push(Page.Album(album.id)) })
 		}
-		if (results.songs.isNotEmpty()) item { Label("Songs") }
+		if (results.songs.isNotEmpty()) item { Label(tr("Songs")) }
 		items(results.songs, key = { "s" + it.path }) { song ->
 			SongRow(app, song, song.path == now.path, {
 				val album = library.albumOf(song)?.songs ?: listOf(song)
@@ -210,6 +224,6 @@ fun SearchScreen(app: App, nav: Nav) {
 
 /** "2024 · 10 songs · 41 min" */
 fun albumLine(album: Album) = listOfNotNull(
-	album.year.takeIf { it > 0 }?.toString(), "${album.count} ${if (album.count == 1) "song" else "songs"}",
+	album.year.takeIf { it > 0 }?.toString(), trn(album.count, "%d song", "%d songs"),
 	album.duration.takeIf { it > 0 }?.let(Grouping::minutes),
 ).joinToString(" · ")

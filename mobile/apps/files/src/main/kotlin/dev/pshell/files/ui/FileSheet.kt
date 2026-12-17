@@ -1,5 +1,6 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.files.App
 import dev.pshell.files.data.Entry
 import dev.pshell.files.data.Format
+import dev.pshell.files.data.Repo
+import kotlinx.coroutines.launch
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.long
 import dev.pshell.lib.core.num
@@ -73,15 +76,16 @@ fun ColumnScope.FileSheet(app: App, shell: Shell, nav: Nav, pc: String, start: E
 		listOf(Format.size(entry.size), Format.time(entry.mtime), Format.short(entry.parent, library?.home.orEmpty())).filter { it.isNotEmpty() }.joinToString(" · "),
 		Modifier.padding(top = 3.dp, bottom = 12.dp), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis,
 	)
-	val actions = listOf<Triple<String, String, () -> Unit>>(
-		Triple("eye_outline", "View") { view(nav, pc, entry) },
-		Triple("cellphone_arrow_down", "To phone") { nav.sheet = null; Actions.toPhone(app, pc, listOf(entry)) },
-		Triple("monitor_screenshot", "Open on PC") { Actions.openOnPc(app, pc, entry) },
-		Triple("folder_eye_outline", "Show") { Actions.reveal(app, pc, entry.path) },
-		Triple("tray_arrow_down", "Shelf") { nav.sheet = null; Actions.shelf(app, nav, pc, listOf(entry.path)) },
-		Triple("send_outline", "Send to") { Actions.sendTo(app, nav, pc, listOf(entry)) },
-		Triple("share_variant_outline", "Share") { nav.sheet = null; Actions.share(app, shell, pc, entry) },
-		Triple("pencil_outline", "Rename") {
+	val pinned by app.repo.offline.pinned.collectAsState()
+	val actions = if (pc == Repo.NAS) nasActions(app, shell, nav, entry, entry.path in pinned) else listOf<Triple<String, String, () -> Unit>>(
+		Triple("eye_outline", tr("View")) { view(nav, pc, entry) },
+		Triple("cellphone_arrow_down", tr("To phone")) { nav.sheet = null; Actions.toPhone(app, pc, listOf(entry)) },
+		Triple("monitor_screenshot", tr("Open on PC")) { Actions.openOnPc(app, pc, entry) },
+		Triple("folder_eye_outline", tr("Show")) { Actions.reveal(app, pc, entry.path) },
+		Triple("tray_arrow_down", tr("Shelf")) { nav.sheet = null; Actions.shelf(app, nav, pc, listOf(entry.path)) },
+		Triple("send_outline", tr("Send to")) { Actions.sendTo(app, nav, pc, listOf(entry)) },
+		Triple("share_variant_outline", tr("Share")) { nav.sheet = null; Actions.share(app, shell, pc, entry) },
+		Triple("pencil_outline", tr("Rename")) {
 			nav.sheet = null
 			Actions.rename(app, nav, pc, entry) { path -> entry = entry.copy(path = path, name = path.substringAfterLast('/')) }
 		},
@@ -90,7 +94,7 @@ fun ColumnScope.FileSheet(app: App, shell: Shell, nav: Nav, pc: String, start: E
 	for (row in actions.chunked(4)) {
 		Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			for ((icon, label, run) in row) {
-				val primary = label == "View"
+				val primary = icon == "eye_outline"
 				Column(
 					Modifier.weight(1f).height(70.dp).clip(RoundedCornerShape(18.dp)).background(if (primary) Theme.colors.primary else Theme.colors.surface2).clickable(onClick = run),
 					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
@@ -101,14 +105,47 @@ fun ColumnScope.FileSheet(app: App, shell: Shell, nav: Nav, pc: String, start: E
 			}
 		}
 	}
+	if (pc == Repo.NAS) return
 	val tags = library?.tags.orEmpty()
 	val collections = library?.collections.orEmpty()
 	FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 		for (id in entry.tags) tags.firstOrNull { it.id == id }?.let { tag -> Pill(tag.name, dot = tagColor(tag.color)) { Actions.tag(app, nav, pc, listOf(entry)) } }
 		for (id in entry.collections) collections.firstOrNull { it.id == id }?.let { collection -> Pill(collection.name, icon = "folder_multiple_outline") { Actions.collect(app, nav, pc, listOf(entry)) } }
-		Pill("Tag", icon = "plus") { Actions.tag(app, nav, pc, listOf(entry)) }
-		Pill("Collection", icon = "plus") { Actions.collect(app, nav, pc, listOf(entry)) }
+		Pill(tr("Tag"), icon = "plus") { Actions.tag(app, nav, pc, listOf(entry)) }
+		Pill(tr("Collection"), icon = "plus") { Actions.collect(app, nav, pc, listOf(entry)) }
 	}
+}
+
+/** A NAS file: view, to the phone, offline, a share link, share, on the PC, rename, delete. */
+private fun nasActions(app: App, shell: Shell, nav: Nav, entry: Entry, kept: Boolean): List<Triple<String, String, () -> Unit>> {
+	val repo = app.repo
+	fun later(block: suspend () -> Unit) {
+		nav.sheet = null
+		app.scope.launch {
+			try {
+				block()
+			} catch (error: Exception) {
+				repo.say(repo.describe(error))
+			}
+		}
+	}
+	return listOf(
+		Triple("eye_outline", tr("View")) { view(nav, Repo.NAS, entry) },
+		Triple("cellphone_arrow_down", tr("To phone")) { nav.sheet = null; Actions.toPhone(app, Repo.NAS, listOf(entry)) },
+		Triple("arrow_collapse_down", if (kept) tr("Remove offline") else tr("Keep offline")) {
+			if (kept) { nav.sheet = null; repo.offline.unpin(entry.path) } else later { repo.offline.pin(entry.path, entry.size, entry.mtime / 1000) }
+		},
+		Triple("link_variant", tr("Share link")) { later { shell.shareText(repo.nas.share(listOf(entry.path))) } },
+		Triple("share_variant_outline", tr("Share")) { later { shell.share(repo.cached(Repo.NAS, entry), entry.name) } },
+		Triple("monitor", tr("On PC")) { later { repo.core.call("", "nas", "open", dev.pshell.files.nas.json("path" to entry.path), timeoutSeconds = 20) } },
+		Triple("pencil_outline", tr("Rename")) {
+			nav.sheet = null
+			nav.ask = Asking(tr("Rename"), entry.name, tr("Rename"), tr("Name")) { name ->
+				if (name.isNotBlank() && '/' !in name) app.scope.launch { runCatching { repo.nas.rename(entry.path, name.trim()) }.onFailure { repo.say(repo.describe(it)) } }
+			}
+		},
+		Triple("delete_outline", tr("Delete")) { nav.sheet = null; nav.confirm = Confirm(tr("Delete %s?", entry.name), tr("Delete")) { later { repo.nas.delete(listOf(entry.path)) } } },
+	)
 }
 
 /** The file in its viewer; the pictures of the folder around it when the screen has them. */

@@ -63,27 +63,30 @@ interface Shell {
 	fun launch(pkg: String)
 	fun pickFiles(done: (List<android.net.Uri>) -> Unit)
 	fun clipboardText(): String
+	/** on-device speech recognition; [done] gets what was said */
+	fun speak(done: (String) -> Unit)
 }
 
 enum class Tab(val label: String, val icon: String) {
-	Home("Home", "home_outline"),
-	Devices("Devices", "devices"),
+	Home("Home", "home_variant"),
+	Network("Network", "lan"),
 	Vault("Vault", "shield_lock_outline"),
-	Server("Server", "server_network"),
 	Apps("Apps", "apps"),
 }
 
-enum class Page(val parent: String? = null) { Log, Recovery, Phone, Muted("Phone"), Clipboard("Phone") }
+/** The pages below a tab; [parent] is where back goes (null: the tab). */
+enum class Page(val parent: String? = null) {
+	Settings, Search, Log, Recovery, Phone, Muted("Phone"), Clipboard("Phone"),
+	Installed, App, InstalledApp("Installed"), Ideas, Idea("Ideas"), Mockup("Idea"),
+}
 
 @Composable
 fun Root(app: App, shell: Shell, approveRequest: String?, approveHandled: () -> Unit) {
 	val palette by app.palette.collectAsState()
 	PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Netcore) {
 		val core = app.core
-		val store = app.store
 		val signedIn by core.signedIn.collectAsState()
 		val base by core.base.collectAsState()
-		val searching by core.searching.collectAsState()
 		var looked by remember { mutableStateOf(false) }
 		LaunchedEffect(Unit) {
 			if (core.base.value == null) core.find()
@@ -105,6 +108,9 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 	var tab by rememberSaveable { mutableStateOf(Tab.Home) }
 	var page by rememberSaveable { mutableStateOf<Page?>(null) }
 	var approving by remember { mutableStateOf<VaultMember?>(null) }
+	// the one sheet of a device: from Home's PC cards, Network's rows and the search
+	var device by rememberSaveable { mutableStateOf<String?>(null) }
+	var appPkg by rememberSaveable { mutableStateOf("") }
 	val vault by store.vault.collectAsState()
 	val snackbar = remember { SnackbarHostState() }
 	val message by store.message.collectAsState()
@@ -126,18 +132,40 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 		val wanted = approveRequest ?: return@LaunchedEffect
 		val member = vault?.pending?.firstOrNull { it.device == wanted } ?: return@LaunchedEffect
 		tab = Tab.Vault
+		page = null
 		approving = member
 		approveHandled()
 	}
 	val opened by app.openTab.collectAsState()
 	LaunchedEffect(opened) {
 		val name = opened ?: return@LaunchedEffect
-		Tab.entries.firstOrNull { it.name == name }?.let { tab = it; page = null }
+		// the tabs before Network: Devices and Server
+		val wanted = if (name == "Devices" || name == "Server") "Network" else name
+		Tab.entries.firstOrNull { it.name == wanted }?.let { tab = it; page = null }
 		app.openTab.value = null
 	}
 	val updates by app.appStore.installed.collectAsState()
 	val storeApps by app.appStore.apps.collectAsState()
 	val badge = remember(updates, storeApps) { app.appStore.updates().size }
+	val me = app.core.deviceId
+	val request = vault?.takeIf { it.inVault }?.pending?.any { it.device != me } == true
+	var ideaId by rememberSaveable { mutableStateOf("") }
+	var ideaV by rememberSaveable { mutableStateOf(0) }
+	var draft by remember { mutableStateOf<dev.pshell.core.ideas.IdeaNav.New?>(null) }
+	// a notification, the tile or a share: the idea, its mockup or a new one
+	val ideaNav by app.ideas.nav.collectAsState()
+	LaunchedEffect(ideaNav) {
+		when (val nav = ideaNav ?: return@LaunchedEffect) {
+			is dev.pshell.core.ideas.IdeaNav.List -> page = Page.Ideas
+			is dev.pshell.core.ideas.IdeaNav.Open -> {
+				ideaId = nav.id
+				ideaV = nav.v
+				page = if (nav.v > 0) Page.Mockup else Page.Idea
+			}
+			is dev.pshell.core.ideas.IdeaNav.New -> draft = nav
+		}
+		app.ideas.nav.value = null
+	}
 	val back = { page = page?.parent?.let(Page::valueOf) }
 	BackHandler(page != null) { back() }
 	BackHandler(page == null && tab != Tab.Home) { tab = Tab.Home }
@@ -145,60 +173,83 @@ private fun Main(app: App, shell: Shell, approveRequest: String?, approveHandled
 	Box(Modifier.fillMaxSize()) {
 		Box(Modifier.fillMaxSize().statusBarsPadding()) {
 			when (page) {
-				Page.Log -> LogScreen(app) { page = null }
-				Page.Recovery -> RecoveryScreen(app) { page = null }
+				Page.Settings -> NetcoreSettings(app, onBack = back)
+				Page.Search -> SearchScreen(app, shell, onBack = back, onDevice = { device = it }, onJump = { page = it })
+				Page.Log -> LogScreen(app, onBack = back)
+				Page.Recovery -> RecoveryScreen(app, onBack = back)
 				Page.Phone -> PhoneScreen(app, onBack = back, onMuted = { page = Page.Muted }, onClipboard = { page = Page.Clipboard })
 				Page.Muted -> MutedAppsScreen(app, onBack = back)
 				Page.Clipboard -> ClipboardScreen(app, onBack = back)
+				Page.Installed -> InstalledList(app, onBack = back) { appPkg = it; page = Page.InstalledApp }
+				Page.App, Page.InstalledApp -> AppDetail(app, appPkg, onBack = back)
+				Page.Ideas -> IdeasScreen(app, onBack = back, onOpen = { ideaId = it; page = Page.Idea }, onNew = { draft = dev.pshell.core.ideas.IdeaNav.New() })
+				Page.Idea -> IdeaScreen(app, shell, ideaId, onBack = back, onView = { ideaV = it; page = Page.Mockup })
+				Page.Mockup -> MockupScreen(app, shell, ideaId, ideaV, onClose = back)
 				null -> when (tab) {
-					Tab.Home -> HomeScreen(app, shell, onReview = { approving = it }, onBell = { page = Page.Log })
-					Tab.Devices -> DevicesScreen(app, shell, confirmer, onPhone = { page = Page.Phone })
+					Tab.Home -> HomeScreen(app, shell, onReview = { approving = it }, onSearch = { page = Page.Search }, onSettings = { page = Page.Settings },
+						onPc = { device = it }, onStore = { tab = Tab.Apps },
+						onIdeas = { page = Page.Ideas }, onIdea = { ideaId = it; page = Page.Idea }, onNewIdea = { draft = dev.pshell.core.ideas.IdeaNav.New(voice = it) })
+					Tab.Network -> NetworkScreen(app, shell, confirmer, onPhone = { page = Page.Phone }, onDevice = { device = it }, onSecurity = { page = Page.Log })
 					Tab.Vault -> VaultScreen(app, onReview = { approving = it }, onRecovery = { page = Page.Recovery })
-					Tab.Server -> ServerScreen(app, onSecurity = { page = Page.Log })
-					Tab.Apps -> AppsScreen(app)
+					Tab.Apps -> AppsScreen(app, onApp = { appPkg = it; page = Page.App }, onInstalled = { page = Page.Installed })
 				}
 			}
 		}
-		Dock(tab, badge, Modifier.align(Alignment.BottomCenter)) {
+		Dock(tab, badge, request, Modifier.align(Alignment.BottomCenter), visible = page == null) {
 			tab = it
 			page = null
 		}
-		SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = dev.pshell.lib.ui.DockSpace + if (tab == Tab.Devices && page == null) 70.dp else 0.dp)) {
+		SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) dev.pshell.lib.ui.DockSpace else 16.dp)) {
 			Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
 		}
 	}
 	approving?.let { member -> ApproveSheet(app, shell, member) { approving = null } }
+	device?.let { id -> DeviceSheet(app, shell, confirmer, id) { device = null } }
+	draft?.let { start ->
+		NewIdeaSheet(app, shell, start, "", onClose = { draft = null }) { id ->
+			draft = null
+			ideaId = id
+			page = Page.Idea
+		}
+	}
 	confirmer.Dialog()
 }
 
 /**
- * The floating dock (lib's Dock) with the Apps tab's count of waiting
- * updates as a red dot.
+ * The floating dock (lib's Dock, which has no marks) with the Apps tab's
+ * count of waiting updates and a dot on Vault while a device asks to join.
  */
 @Composable
-private fun Dock(selected: Tab, badge: Int, modifier: Modifier, onSelect: (Tab) -> Unit) {
+private fun Dock(selected: Tab, badge: Int, request: Boolean, modifier: Modifier, visible: Boolean, onSelect: (Tab) -> Unit) {
 	val c = Theme.colors
-	Row(
-		modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).fillMaxWidth().height(66.dp)
-			.shadow(18.dp, androidx.compose.foundation.shape.RoundedCornerShape(33.dp)).clip(androidx.compose.foundation.shape.RoundedCornerShape(33.dp))
-			.background(c.surface2.copy(alpha = 0.94f).compositeOver(c.bg)).padding(horizontal = 6.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround,
+	androidx.compose.animation.AnimatedVisibility(
+		visible, modifier,
+		enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+		exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
 	) {
-		for (tab in Tab.entries) {
-			val on = tab == selected
-			Row(
-				Modifier.height(46.dp).clip(CircleShape).background(if (on) c.primary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
-					.clickable { onSelect(tab) }.animateContentSize().padding(horizontal = if (on) 15.dp else 12.dp),
-				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-			) {
-				Box {
-					Glyph(tab.icon, 23f, if (on) c.primary else c.muted)
-					if (tab == Tab.Apps && badge > 0) Box(
-						Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(16.dp).clip(CircleShape).background(c.red),
-						contentAlignment = Alignment.Center,
-					) { Text("$badge", color = androidx.compose.ui.graphics.Color(0xFF1D0808), style = Theme.text(10f, 700)) }
+		Row(
+			Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).fillMaxWidth().height(66.dp)
+				.shadow(18.dp, androidx.compose.foundation.shape.RoundedCornerShape(33.dp)).clip(androidx.compose.foundation.shape.RoundedCornerShape(33.dp))
+				.background(c.surface2.copy(alpha = 0.94f).compositeOver(c.bg)).padding(horizontal = 6.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround,
+		) {
+			for (tab in Tab.entries) {
+				val on = tab == selected
+				Row(
+					Modifier.height(46.dp).clip(CircleShape).background(if (on) c.primary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
+						.clickable { onSelect(tab) }.animateContentSize().padding(horizontal = if (on) 15.dp else 12.dp),
+					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+				) {
+					Box {
+						Glyph(tab.icon, 23f, if (on) c.primary else c.muted)
+						if (tab == Tab.Apps && badge > 0) Box(
+							Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).size(16.dp).clip(CircleShape).background(c.red),
+							contentAlignment = Alignment.Center,
+						) { Text("$badge", color = androidx.compose.ui.graphics.Color(0xFF1D0808), style = Theme.text(10f, 700)) }
+						if (tab == Tab.Vault && request && !on) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(9.dp).clip(CircleShape).background(c.amber))
+					}
+					if (on) Text(tr(tab.label), color = c.primary, style = Theme.text(13.5f, 650), maxLines = 1)
 				}
-				if (on) Text(tab.label, color = c.primary, style = Theme.text(13.5f, 650), maxLines = 1)
 			}
 		}
 	}
@@ -207,7 +258,7 @@ private fun Dock(selected: Tab, badge: Int, modifier: Modifier, onSelect: (Tab) 
 /** `.body`: a scrolling column with the mockup's padding, pulled down to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Body(onRefresh: () -> Unit, bottom: Int = 16, content: @Composable ColumnScope.() -> Unit) {
+fun Body(onRefresh: () -> Unit, bottom: Int = 16, dock: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
 	var refreshing by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 	PullToRefreshBox(refreshing, onRefresh = {
@@ -220,8 +271,8 @@ fun Body(onRefresh: () -> Unit, bottom: Int = 16, content: @Composable ColumnSco
 	}, Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottom.dp))) {
 			content()
-			// room for the floating dock
-			Spacer(Modifier.navigationBarsPadding().height(dev.pshell.lib.ui.DockSpace))
+			// room for the floating dock (none on a page below a tab)
+			Spacer(Modifier.navigationBarsPadding().height(if (dock) dev.pshell.lib.ui.DockSpace else 8.dp))
 		}
 	}
 }
@@ -237,15 +288,6 @@ fun rememberMinute(): Int {
 		}
 	}
 	return minute
-}
-
-/** `.large` with what sits at its end: a tab's title */
-@Composable
-fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
-		trailing()
-	}
 }
 
 /** `.sect`: a section's head */

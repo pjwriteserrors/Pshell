@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pshell – settings, launcher, control center</title>
+<style>
+@font-face { font-family: "Adwaita Sans"; src: url("redesign/fonts/adwaita_sans.ttf"); font-weight: 100 900; }
+:root {
+	--bg: #101214; --fg: #e9e6e1; --l1: #181b1e; --l2: #212529; --l3: #2b3035; --line: rgba(220,230,240,.08);
+	--dim: #a09d98; --faint: #67676a; --primary: #7aa7e0; --on-primary: #0b1422; --pc: #22344b; --green: #8fb573; --amber: #e0a458; --red: #e07a5f;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; background: #08090a; color: var(--fg); font-size: 13px; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+.top { display: flex; gap: 8px; align-items: center; padding: 12px 20px; flex-wrap: wrap; }
+.top h1 { font-size: 15px; font-weight: 700; margin-right: 12px; }
+.tab { padding: 7px 14px; border-radius: 999px; background: var(--l2); color: var(--dim); }
+.tab.on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.ab { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12px; }
+.ab .tab { padding: 5px 11px; }
+.desk { position: relative; margin: 0 20px 20px; height: calc(100vh - 80px); min-height: 680px; border-radius: 16px; overflow: hidden;
+	background: radial-gradient(1200px 600px at 70% 20%, #1d2a3a, #0d1117 70%); }
+.bar { height: 38px; background: rgba(16,18,20,.92); display: flex; align-items: center; padding: 0 12px; gap: 8px; font-size: 12px; }
+.bar .sp { flex: 1; }
+.view { display: none; position: absolute; inset: 38px 0 0 0; }
+.view.on { display: block; }
+.note { position: absolute; right: 16px; bottom: 14px; max-width: 380px; background: rgba(0,0,0,.6); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.note b { color: var(--fg); }
+.sub { color: var(--dim); font-size: 11px; }
+.ic { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; position: relative; flex: none; }
+.ic:hover { background: var(--l3); }
+[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+	background: var(--l3); padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 500; z-index: 20; color: var(--fg); }
+.seg { display: inline-flex; background: var(--l2); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { padding: 5px 12px; border-radius: 999px; color: var(--dim); font-size: 12px; }
+.seg button.on { background: var(--l3); color: var(--fg); font-weight: 600; }
+
+/* ---------- settings ---------- */
+.win { position: absolute; top: 12px; left: 12px; right: 12px; bottom: 12px; background: var(--bg); border-radius: 16px; display: flex; overflow: hidden; border: 1px solid var(--line); }
+.nav { width: 232px; flex: none; background: var(--l1); padding: 10px 8px; display: flex; flex-direction: column; gap: 1px; overflow: auto; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--l2); border-radius: 999px; padding: 7px 12px; margin: 2px 2px 8px; color: var(--dim); }
+.search input { flex: 1; color: var(--fg); }
+.grp { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--fg); text-align: left; width: 100%; }
+.grp:hover { background: var(--l2); }
+.grp .gi { width: 26px; height: 26px; border-radius: 8px; background: var(--l2); display: grid; place-items: center; font-size: 13px; }
+.grp.on .gi { background: var(--pc); color: var(--primary); }
+.grp .gn { flex: 1; font-weight: 600; }
+.grp .k { font-size: 10px; color: var(--faint); }
+.grp .ch { color: var(--faint); transition: transform .15s; }
+.grp.open .ch { transform: rotate(90deg); }
+.pages { display: none; flex-direction: column; gap: 1px; padding: 2px 0 6px 36px; }
+.grp.open + .pages { display: flex; }
+.pages button { text-align: left; padding: 6px 10px; border-radius: 9px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+.pages button:hover { background: var(--l2); }
+.pages button.on { background: var(--l3); color: var(--fg); font-weight: 600; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex: none; }
+.dot.off { background: var(--l3); }
+.content { flex: 1; min-width: 0; padding: 18px 24px; overflow: auto; }
+.crumb { color: var(--faint); font-size: 12px; margin-bottom: 4px; }
+.content h2 { font-size: 20px; margin-bottom: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.scard { background: var(--l1); border-radius: 16px; padding: 14px 16px; }
+.scard h3 { font-size: 13px; margin-bottom: 8px; }
+.srow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.srow:first-of-type { border-top: 0; }
+.srow span { flex: 1; color: var(--dim); }
+.sw { width: 36px; height: 20px; border-radius: 999px; background: var(--l3); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: left .15s; }
+.sw.on { background: var(--primary); }
+.sw.on::after { left: 19px; background: var(--on-primary); }
+.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.dev { background: var(--l1); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; text-align: left; min-height: 104px; }
+.dev:hover { background: var(--l2); }
+.dev .di { width: 36px; height: 36px; border-radius: 12px; background: var(--l2); display: grid; place-items: center; font-size: 17px; }
+.dev.live .di { background: var(--pc); color: var(--primary); }
+.dev .dn { font-weight: 600; }
+.dev.off { opacity: .55; }
+.hubsec { font-size: 11px; color: var(--faint); letter-spacing: .5px; text-transform: uppercase; margin: 18px 0 8px; }
+.hubsec:first-child { margin-top: 0; }
+.notconn { display: grid; place-items: center; gap: 10px; padding: 80px 0; color: var(--dim); }
+.notconn .big { width: 60px; height: 60px; border-radius: 18px; background: var(--l2); display: grid; place-items: center; font-size: 26px; color: var(--fg); }
+.ptabs { margin-bottom: 14px; }
+
+/* ---------- launcher ---------- */
+.launch { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 720px; background: var(--bg); border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); padding: 14px; }
+.lsearch { display: flex; align-items: center; gap: 10px; background: var(--l2); border-radius: 999px; padding: 0 14px; height: 46px; }
+.lsearch .lead { width: 28px; height: 28px; border-radius: 999px; background: var(--pc); color: var(--primary); display: grid; place-items: center; font-size: 13px; }
+.lsearch input { flex: 1; font-size: 15px; padding-left: 8px; }
+.lsearch input::placeholder { color: var(--faint); }
+.lbody { height: 390px; overflow: auto; margin: 12px 0; }
+.lgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; text-align: center; }
+.app:hover, .app.sel { background: var(--l2); }
+.app .ai { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+.app .an { font-size: 12px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+.cats { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--l2); color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.chip.on { background: var(--pc); color: var(--primary); font-weight: 600; }
+.lfoot { display: flex; align-items: center; gap: 8px; }
+.lfoot .sp { flex: 1; }
+.key { font-size: 11px; color: var(--faint); }
+.key b { background: var(--l2); color: var(--dim); padding: 1px 6px; border-radius: 6px; font-weight: 500; }
+.cmdgrp { font-size: 11px; color: var(--faint); letter-spacing: .5px; text-transform: uppercase; margin: 12px 4px 6px; }
+.cmdgrp:first-child { margin-top: 0; }
+.cmds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cmd { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--l1); text-align: left; }
+.cmd:hover { background: var(--l2); }
+.cmd .ci { width: 30px; height: 30px; border-radius: 10px; background: var(--l2); display: grid; place-items: center; font-size: 14px; }
+.cmd .cn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd .tok { font-size: 11px; color: var(--faint); }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--pc); color: var(--primary); }
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.bub { max-width: 78%; padding: 10px 14px; border-radius: 16px; background: var(--l2); line-height: 1.45; }
+.bub.me { align-self: flex-end; background: var(--pc); }
+.hist .row, .models .row { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; }
+.row:hover { background: var(--l2); }
+.row .t { flex: 1; }
+.calc { font-size: 34px; text-align: right; padding: 60px 20px 0; color: var(--dim); }
+.calc b { color: var(--fg); display: block; font-size: 44px; }
+
+/* ---------- control center ---------- */
+.cc { position: absolute; top: 8px; right: 12px; width: 420px; background: var(--bg); border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.45); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.cchead { display: flex; align-items: center; gap: 8px; }
+.av { width: 38px; height: 38px; border-radius: 50%; background: var(--pc); color: var(--primary); display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+.tb { width: 36px; height: 36px; border-radius: 999px; background: var(--l2); display: grid; place-items: center; position: relative; }
+.tb:hover { background: var(--l3); }
+.tb.danger { background: rgba(224,122,95,.18); color: var(--red); }
+.ccsec { display: flex; flex-direction: column; gap: 8px; }
+.ccsec > .h { font-size: 11px; color: var(--faint); letter-spacing: .5px; text-transform: uppercase; padding-left: 4px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tiles.four { grid-template-columns: repeat(4, 1fr); }
+.qt { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--l1); text-align: left; min-width: 0; }
+.qt .qi { width: 34px; height: 34px; border-radius: 12px; background: var(--l2); display: grid; place-items: center; font-size: 15px; flex: none; }
+.qt.on .qi { background: var(--primary); color: var(--on-primary); }
+.qt .t { flex: 1; min-width: 0; }
+.qt .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qt .t div:first-child { font-weight: 600; }
+.qt .arr { color: var(--faint); width: 22px; height: 34px; display: grid; place-items: center; border-radius: 8px; }
+.qt .arr:hover { background: var(--l3); color: var(--fg); }
+.sq { flex-direction: column; gap: 6px; padding: 10px 4px; text-align: center; align-items: center; }
+.sq .t div:first-child { font-weight: 500; font-size: 11px; }
+.slider { display: flex; align-items: center; gap: 10px; background: var(--l1); border-radius: 999px; height: 40px; padding: 0 6px; }
+.slider .si { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; }
+.slider input { flex: 1; accent-color: var(--primary); }
+.slider .v { width: 38px; text-align: right; color: var(--dim); font-size: 12px; padding-right: 8px; }
+.media { background: var(--l1); border-radius: 18px; overflow: hidden; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.mart { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #5d7fa8, #2c3d55); flex: none; }
+.mbig { padding: 0 12px 12px; display: none; }
+.media.open .mbig { display: block; }
+.prog { height: 4px; background: var(--l3); border-radius: 999px; margin: 6px 0 10px; }
+.prog i { display: block; width: 38%; height: 100%; background: var(--primary); border-radius: 999px; }
+.mctl { display: flex; justify-content: center; gap: 14px; }
+
+/* ---------- bar ---------- */
+.chipb { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--l2); font-size: 12px; position: relative; }
+.chipb .c { width: 8px; height: 8px; border-radius: 50%; }
+.more { position: absolute; top: 44px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 8px; width: 300px; display: none; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.more.on { display: block; }
+.more .row { display: flex; gap: 10px; align-items: center; padding: 9px 10px; }
+.more .row .qi { width: 30px; height: 30px; border-radius: 10px; background: var(--l2); display: grid; place-items: center; }
+.progline { height: 3px; background: var(--l3); border-radius: 999px; margin-top: 5px; }
+.progline i { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+.prio { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px; }
+</style>
+</head>
+<body>
+<div class="top">
+	<h1>pshell – structure</h1>
+	<button class="tab on" data-v="settings">1 · Settings</button>
+	<button class="tab" data-v="launcher">2 · Launcher</button>
+	<button class="tab" data-v="cc">3 · Control center</button>
+	<button class="tab" data-v="bar">4 · Bar activity</button>
+</div>
+<div class="desk">
+	<div class="bar">
+		<span style="font-weight:600">Thu 17 Dec · 14:12</span>
+		<span class="sp"></span>
+		<span id="barChips" style="display:flex;gap:6px;position:relative"></span>
+		<span class="sp"></span>
+		<button class="ic" data-tip="Control center" onclick="show('cc')">◐</button>
+	</div>
+
+	<!-- 1 · SETTINGS -->
+	<div class="view on" id="v-settings">
+		<div class="win">
+			<div class="nav" id="nav"></div>
+			<div class="content" id="content"></div>
+		</div>
+		<div class="note"><b>Settings:</b> 39 pages → 7 groups. Ctrl+1–7 open a group, not a list position. Device pages live behind a hub; a device that is not connected shows one line instead of its controls. NAS and Server become one page with tabs. Connection states here are examples.</div>
+	</div>
+
+	<!-- 2 · LAUNCHER -->
+	<div class="view" id="v-launcher">
+		<div class="launch">
+			<div class="lsearch">
+				<span class="lead" id="lLead">⌕</span>
+				<input id="lInput" placeholder="Search apps">
+				<span class="key" id="lHint"><b>&gt;</b> commands</span>
+			</div>
+			<div class="lbody" id="lBody"></div>
+			<div class="lfoot">
+				<div class="seg" id="lModes"></div>
+				<span class="sp"></span>
+				<span class="key"><b>Tab</b></span>
+			</div>
+		</div>
+		<div class="note"><b>Launcher:</b> the Tab ring has 4 stops; Chat, Chats and Ollama are one “AI” stop with a switch inside. Every mode brings its own short placeholder. “&gt;” opens a palette with named groups; categories in the app grid have labels. Type “&gt;” in the field to try it.</div>
+	</div>
+
+	<!-- 3 · CONTROL CENTER -->
+	<div class="view" id="v-cc">
+		<div class="cc">
+			<div class="cchead">
+				<div class="av">P</div>
+				<div style="flex:1"><div style="font-weight:600">pj@cogi</div><div class="sub">up 4 h</div></div>
+				<button class="tb" data-tip="Studio">🎨</button>
+				<button class="tb" data-tip="Lock">🔒</button>
+				<button class="tb danger" data-tip="Power">⏻</button>
+			</div>
+
+			<div class="ccsec">
+				<div class="h">Connections</div>
+				<div class="tiles">
+					<div class="qt on"><span class="qi">≋</span><div class="t"><div>Network</div><div class="sub">Connected</div></div><button class="arr" data-tip="Details">›</button></div>
+					<div class="qt on"><span class="qi">ᛒ</span><div class="t"><div>Bluetooth</div><div class="sub">On</div></div><button class="arr" data-tip="Details">›</button></div>
+					<div class="qt on"><span class="qi">▯</span><div class="t"><div>Phone</div><div class="sub">Reachable</div></div><button class="arr" data-tip="Details">›</button></div>
+					<div class="qt"><span class="qi">▤</span><div class="t"><div>netcore</div><div class="sub">Online</div></div><button class="arr" data-tip="Details">›</button></div>
+				</div>
+			</div>
+
+			<div class="ccsec">
+				<div class="h">Sound & screen</div>
+				<div class="slider"><button class="si" data-tip="Mute">🔊</button><input type="range" value="62" oninput="this.nextElementSibling.textContent=this.value+'%'"><span class="v">62%</span><button class="arr ic" data-tip="Output and apps">›</button></div>
+				<div class="slider"><button class="si" data-tip="Microphone">🎙</button><input type="range" value="80" oninput="this.nextElementSibling.textContent=this.value+'%'"><span class="v">80%</span><button class="arr ic" data-tip="Input">›</button></div>
+				<div class="slider"><span class="si">☀</span><input type="range" value="70" oninput="this.nextElementSibling.textContent=this.value+'%'"><span class="v">70%</span><span style="width:30px"></span></div>
+			</div>
+
+			<div class="slider" style="gap:10px"><span class="si">💧</span><div style="flex:1"><div class="prog" style="margin:0"><i id="wbar" style="width:48%"></i></div></div><span class="v" id="wv" style="width:auto">1.2 / 2.5 l</span><button class="ic" data-tip="Add a glass" onclick="addWater()">+</button></div>
+			<div class="ccsec">
+				<div class="h">Toggles</div>
+				<div class="tiles four" id="toggles"></div>
+			</div>
+
+			<div class="media" id="media">
+				<div class="mrow">
+					<div class="mart"></div>
+					<div style="flex:1;min-width:0"><div style="font-weight:600">Nothing playing</div><div class="sub">Music</div></div>
+					<button class="ic" data-tip="Play">▶</button>
+					<button class="ic" data-tip="More" onclick="document.getElementById('media').classList.toggle('open')">⌄</button>
+				</div>
+				<div class="mbig">
+					<div class="prog"><i></i></div>
+					<div class="mctl"><button class="ic" data-tip="Previous">⏮</button><button class="ic" data-tip="Play">▶</button><button class="ic" data-tip="Next">⏭</button></div>
+				</div>
+			</div>
+		</div>
+		<div class="note"><b>Control center:</b> one Studio button instead of Wallpaper + Motion (both opened Studio). Tiles in three groups: connections with details, sound and screen as sliders (mic becomes a slider, no tile), toggles as small squares. Water is a progress line with a + button. Media is one row and opens on demand. Power profile is a toggle that cycles; long press opens its page.</div>
+	</div>
+
+	<!-- 4 · BAR -->
+	<div class="view" id="v-bar">
+		<div class="prio">
+			<span class="sub" style="align-self:center">Active right now:</span>
+			<span id="actToggles" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+		</div>
+		<div class="note"><b>Bar activity:</b> Download, file job and recording become one activity chip with a type. At most three chips by priority; the rest goes behind “+N”. Switch things on and off above to see the bar change.</div>
+	</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+function show(v) {
+	document.querySelectorAll('.tab[data-v]').forEach(t => t.classList.toggle('on', t.dataset.v === v));
+	document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+}
+document.querySelectorAll('.tab[data-v]').forEach(t => t.onclick = () => show(t.dataset.v));
+
+/* ---------- settings data (real pages from SettingsWindow.qml) ---------- */
+const groups = [
+	{ id: 'display', name: 'Display & windows', icon: '▭', pages: ['Displays', 'Layout', 'Workspaces', 'Window rules', 'Canvas', 'Overview & gestures'] },
+	{ id: 'looks', name: 'Appearance', icon: '◑', pages: ['Colours', 'Borders & shadows', 'Desktop', 'App tray', 'Sounds', 'Lighting', 'LED strips'] },
+	{ id: 'input', name: 'Input', icon: '⌨', pages: ['Keyboard & mouse', 'Key binds', 'Multicursor'] },
+	{ id: 'devices', name: 'Devices', icon: '⎔', pages: ['All devices'] },
+	{ id: 'system', name: 'System', icon: '⚙', pages: ['System', 'Default apps', 'Browser', 'Bitwarden', 'Notifications'] },
+	{ id: 'net', name: 'Network & cloud', icon: '☁', pages: ['NAS & server'] },
+	{ id: 'adv', name: 'Advanced', icon: '⚑', pages: ['Debug', 'Bluetooth adapter'] }
+];
+const devices = [
+	{ sec: 'Input', list: [['Touchpad', '◫', 1], ['Mouse', '🖱', 1], ['HUD haptics', '⌖', 1], ['Keyboard', '⌨', 0], ['Apex Pro', '⌨', 0], ['Controller', '🎮', 0]] },
+	{ sec: 'Audio', list: [['Headset', '🎧', 1], ['Audient EVO4', '🎚', 0], ['Avantree AS50', '🎧', 0]] },
+	{ sec: 'Camera & security', list: [['Webcam', '📷', 0], ['HP camera', '📷', 1], ['Fingerprint', '☝', 1]] },
+	{ sec: 'Wearables', list: [['Amazfit watch', '⌚', 0]] }
+];
+let curGroup = 'display', curPage = 'Displays', openGroups = new Set(['display']), devPage = null;
+
+function renderNav() {
+	const nav = $('#nav');
+	nav.innerHTML = '<div class="search">⌕ <input placeholder="Search settings"></div>';
+	groups.forEach((g, i) => {
+		const b = document.createElement('button');
+		b.className = 'grp' + (g.id === curGroup ? ' on' : '') + (openGroups.has(g.id) ? ' open' : '');
+		const single = g.pages.length === 1;
+		b.innerHTML = `<span class="gi">${g.icon}</span><span class="gn">${g.name}</span><span class="k">Ctrl+${i + 1}</span>${single ? '' : '<span class="ch">›</span>'}`;
+		b.onclick = () => {
+			if (single) { curGroup = g.id; curPage = g.pages[0]; devPage = null; }
+			else if (openGroups.has(g.id) && curGroup === g.id) openGroups.delete(g.id);
+			else { openGroups.add(g.id); curGroup = g.id; curPage = g.pages[0]; devPage = null; }
+			render();
+		};
+		nav.appendChild(b);
+		const p = document.createElement('div');
+		p.className = 'pages';
+		if (!single) g.pages.forEach(name => {
+			const pb = document.createElement('button');
+			pb.className = name === curPage && g.id === curGroup ? 'on' : '';
+			pb.textContent = name;
+			pb.onclick = () => { curGroup = g.id; curPage = name; devPage = null; render(); };
+			p.appendChild(pb);
+		});
+		nav.appendChild(p);
+	});
+}
+const sampleCards = {
+	'Displays': [['Arrangement', ['Primary monitor', 'Mirror']], ['Mode', ['Variable refresh rate', 'Fractional scale']], ['Setups', ['Switch by connected monitors']]],
+	'Keyboard & mouse': [['Keyboard', ['Num Lock at start', 'Layout per window']], ['Pointer', ['Natural scrolling', 'Tap to click', 'Disable while typing']], ['Focus', ['Focus follows mouse', 'Warp mouse to focus']]],
+	'NAS & server': null
+};
+function cardsHtml(list) {
+	return '<div class="cards">' + list.map(([h, rows]) => `<div class="scard"><h3>${h}</h3>${rows.map((r, i) => `<div class="srow"><span>${r}</span><button class="sw${i % 2 ? '' : ' on'}" onclick="this.classList.toggle('on')"></button></div>`).join('')}</div>`).join('') + '</div>';
+}
+function renderContent() {
+	const g = groups.find(x => x.id === curGroup);
+	const c = $('#content');
+	let html = `<div class="crumb">${g.name}${devPage ? ' › All devices' : ''}</div>`;
+	if (curGroup === 'devices' && !devPage) {
+		html += '<h2>Devices</h2>';
+		devices.forEach(s => {
+			html += `<div class="hubsec">${s.sec}</div><div class="hub">` + s.list.map(([n, i, on]) =>
+				`<button class="dev ${on ? 'live' : 'off'}" data-d="${n}" data-on="${on}"><span class="di">${i}</span><div><div class="dn">${n}</div><div class="sub" style="display:flex;gap:6px;align-items:center"><span class="dot ${on ? '' : 'off'}"></span>${on ? 'Connected' : 'Not connected'}</div></div></button>`).join('') + '</div>';
+		});
+		c.innerHTML = html;
+		c.querySelectorAll('.dev').forEach(d => d.onclick = () => { devPage = { name: d.dataset.d, on: d.dataset.on === '1' }; renderContent(); });
+		return;
+	}
+	if (devPage) {
+		html += `<h2 style="display:flex;align-items:center;gap:8px"><button class="ic" data-tip="Back" id="back">‹</button>${devPage.name}</h2>`;
+		html += devPage.on ? cardsHtml([['Device', ['Enabled', 'Show battery in the bar']], ['Buttons', ['Per-app profiles', 'Swap left and right']], ['Power', ['Sleep when idle']]])
+			: `<div class="notconn"><div class="big">⎔</div><div style="color:var(--fg);font-weight:600">Not connected</div></div>`;
+		c.innerHTML = html;
+		$('#back').onclick = () => { devPage = null; renderContent(); };
+		return;
+	}
+	html += `<h2>${curPage}</h2>`;
+	if (curPage === 'NAS & server') {
+		html += `<div class="seg ptabs" id="nsTabs"><button class="on">Mount & sync</button><button>Backups</button><button>Server</button><button>Sign-ins</button></div>`;
+		html += cardsHtml([['Mount', ['Mount at login', 'Read only']], ['Sync', ['Sync notes', 'Sync music']], ['Backups', ['Nightly backup']]]);
+	} else if (curPage === 'Bluetooth adapter') {
+		html += `<div class="seg ptabs"><button class="on">Radio</button><button>Modes</button><button>Timing</button><button>bluetoothd</button><button>Debug</button></div>`;
+		html += cardsHtml([['Adapter', ['Powered', 'Discoverable']], ['Radio', ['LE 2M PHY', 'Avoid Wi-Fi channels']]]);
+	} else html += cardsHtml(sampleCards[curPage] || [['General', ['Option one', 'Option two']], ['More', ['Option three']]]);
+	c.innerHTML = html;
+	c.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+}
+function render() { renderNav(); renderContent(); }
+render();
+document.addEventListener('keydown', e => {
+	if (!$('#v-settings').classList.contains('on') || !e.ctrlKey) return;
+	const n = +e.key; if (n >= 1 && n <= 7) { e.preventDefault(); const g = groups[n - 1]; curGroup = g.id; curPage = g.pages[0]; devPage = null; openGroups.add(g.id); render(); }
+});
+
+/* ---------- launcher ---------- */
+const apps = [
+	['Floorp', '🌐', 'web'], ['Chromium', '◎', 'web'], ['Discord', '✆', 'web'], ['Teams for Linux', 'T', 'web'], ['Code - OSS', '{}', 'dev'], ['Alacritty', '›_', 'dev'],
+	['kitty', '›_', 'dev'], ['Moonlight', '🎮', 'games'], ['Sunshine', '☀', 'games'], ['Oomox', '🎨', 'graphics'], ['OpenRGB', '◆', 'system'], ['mpv', '▶', 'media'],
+	['Spotify', '♪', 'media'], ['LibreOffice Writer', 'W', 'office'], ['LibreOffice Calc', 'C', 'office'], ['LibreOffice Impress', 'I', 'office'], ['Files', '📁', 'system'], ['btop', '▤', 'system']
+];
+const cats = [['all', 'All'], ['web', 'Internet'], ['dev', 'Development'], ['games', 'Games'], ['graphics', 'Graphics'], ['media', 'Media'], ['office', 'Office'], ['system', 'System']];
+const cmdGroups = [
+	['Panels', [['Messages', '✉', 'messages', ''], ['Updates', '⟳', 'updates', '2'], ['VPN', '⛨', 'vpn', ''], ['Watches', '♡', 'watches', '3'], ['Screen Time', '◔', 'screentime', ''], ['3D Printer', '⎙', 'printer', '']]],
+	['Tools', [['Calculator', '∑', 'c', ''], ['Files', '📁', 'file', ''], ['Downloads', '↓', 'downloads', '1'], ['Translate', 'あ', 'translate', ''], ['Dictionary', '📖', 'dict', ''], ['Todo', '☑', 'todo', ''], ['Shelf', '⧉', 'shelf', ''], ['Torrents', '⇅', 'torrents', ''], ['Streams', '▶', 'streams', '']]],
+	['AI', [['AI', '✦', 'chat', '']]],
+	['System', [['Pshell Settings', '⚙', 'settings', ''], ['Task Manager', '▤', 'top', ''], ['Studio', '🎨', 'studio', ''], ['Plugins', '⧉', 'plugins', ''], ['Display Setup', '▭', 'display', ''], ['Virtual Machines', '▣', 'vm', '']]]
+];
+const modes = [
+	{ id: 'apps', label: 'Apps', lead: '⌕', ph: 'Search apps' },
+	{ id: 'calc', label: 'Calculator', lead: '∑', ph: '12*(3+4)' },
+	{ id: 'files', label: 'Files', lead: '📁', ph: 'Filter this folder' },
+	{ id: 'ai', label: 'AI', lead: '✦', ph: 'Message' }
+];
+let lMode = 'apps', lCat = 'all', aiSub = 'chat';
+const pal = ['#3b5578', '#4f6b3a', '#6b4a3a', '#5a3b6b', '#3a6b66', '#6b5f3a'];
+function renderLauncher() {
+	const m = modes.find(x => x.id === lMode);
+	const inp = $('#lInput'), q = inp.value.trim();
+	const cmd = q.startsWith('>');
+	$('#lLead').textContent = cmd ? '›' : m.lead;
+	inp.placeholder = lMode === 'ai' ? (aiSub === 'chat' ? 'Message' : aiSub === 'history' ? 'Search chats' : 'Search models') : m.ph;
+	$('#lHint').style.display = lMode === 'apps' && !q ? '' : 'none';
+	$('#lModes').innerHTML = modes.map(x => `<button class="${x.id === lMode ? 'on' : ''}" data-m="${x.id}">${x.label}</button>`).join('');
+	$('#lModes').querySelectorAll('button').forEach(b => b.onclick = () => { lMode = b.dataset.m; inp.value = ''; renderLauncher(); });
+	const body = $('#lBody');
+	if (cmd) {
+		const f = q.slice(1).trim().toLowerCase();
+		body.innerHTML = cmdGroups.map(([g, list]) => {
+			const hit = list.filter(c => !f || c[0].toLowerCase().includes(f) || c[2].includes(f));
+			return hit.length ? `<div class="cmdgrp">${g}</div><div class="cmds">${hit.map(c => `<button class="cmd"><span class="ci">${c[1]}</span><span class="cn">${c[0]}</span>${c[3] ? `<span class="badge">${c[3]}</span>` : `<span class="tok">&gt;${c[2]}</span>`}</button>`).join('')}</div>` : '';
+		}).join('');
+		return;
+	}
+	if (lMode === 'apps') {
+		const list = apps.filter(a => (lCat === 'all' || a[2] === lCat) && (!q || a[0].toLowerCase().includes(q.toLowerCase())));
+		body.innerHTML = `<div class="cats">${cats.map(([id, n]) => `<button class="chip ${id === lCat ? 'on' : ''}" data-c="${id}">${n}</button>`).join('')}</div>
+			<div class="lgrid">${list.map((a, i) => `<button class="app ${i === 0 ? 'sel' : ''}"><span class="ai" style="background:${pal[i % pal.length]}">${a[1]}</span><span class="an">${a[0]}</span></button>`).join('')}</div>`;
+		body.querySelectorAll('.chip').forEach(c => c.onclick = () => { lCat = c.dataset.c; renderLauncher(); });
+	} else if (lMode === 'calc') {
+		let r = '';
+		try { r = q && /^[\d\s+\-*/().%^]+$/.test(q) ? Function('return (' + q.replace(/\^/g, '**') + ')')() : ''; } catch (e) { r = ''; }
+		body.innerHTML = `<div class="calc">${q || '&nbsp;'}<b>${r === '' ? '' : '= ' + r}</b></div>`;
+	} else if (lMode === 'files') {
+		const fs = ['Documents', 'Downloads', 'Music', 'Pictures', 'Projects', 'Videos'].filter(n => !q || n.toLowerCase().includes(q.toLowerCase()));
+		body.innerHTML = `<div class="sub" style="margin:0 4px 8px">~</div>` + fs.map(n => `<div class="row"><span class="ci" style="width:30px;height:30px;border-radius:10px;background:var(--l2);display:grid;place-items:center">📁</span><div class="t">${n}</div></div>`).join('');
+	} else {
+		let html = `<div class="seg" style="margin-bottom:12px" id="aiSub"><button data-s="chat" class="${aiSub === 'chat' ? 'on' : ''}">Chat</button><button data-s="history" class="${aiSub === 'history' ? 'on' : ''}">History</button><button data-s="models" class="${aiSub === 'models' ? 'on' : ''}">Models</button></div>`;
+		if (aiSub === 'chat') html += `<div class="chat"><div class="bub me">What does niri's struts setting do?</div><div class="bub">Struts keep a margin at the screen edges that columns don't use, so floating bars or docks stay visible.</div></div>`;
+		else if (aiSub === 'history') html += `<div class="hist">${['niri struts', 'QML ToolTip delay', 'Spool weight PLA'].map(t => `<div class="row"><span>💬</span><div class="t">${t}</div><span class="sub">Today</span></div>`).join('')}</div>`;
+		else html += `<div class="models">${['qwen3:14b', 'llama3.2:3b'].map((t, i) => `<div class="row"><span>◆</span><div class="t">${t}</div><span class="sub">${i ? 'Installed' : 'Running'}</span></div>`).join('')}</div>`;
+		body.innerHTML = html;
+		body.querySelectorAll('#aiSub button').forEach(b => b.onclick = () => { aiSub = b.dataset.s; renderLauncher(); });
+	}
+}
+$('#lInput').addEventListener('input', renderLauncher);
+$('#lInput').addEventListener('keydown', e => {
+	if (e.key !== 'Tab') return;
+	e.preventDefault();
+	const i = modes.findIndex(x => x.id === lMode);
+	lMode = modes[(i + (e.shiftKey ? -1 : 1) + modes.length) % modes.length].id;
+	$('#lInput').value = ''; renderLauncher();
+});
+renderLauncher();
+
+/* ---------- control center toggles ---------- */
+const toggles = [['☾', 'Silence', 0], ['☕', 'Keep awake', 1], ['✎', 'Autocorrect', 1], ['⚡', 'Balanced', 1]];
+$('#toggles').innerHTML = toggles.map(([i, n, on]) => `<button class="qt sq ${on ? 'on' : ''}" onclick="this.classList.toggle('on')"><span class="qi">${i}</span><div class="t"><div>${n}</div></div></button>`).join('');
+
+
+let water=1.2;function addWater(){water=Math.min(2.5,+(water+0.25).toFixed(2));document.getElementById('wbar').style.width=(water/2.5*100)+'%';document.getElementById('wv').textContent=water.toFixed(1)+' / 2.5 l';}
+/* ---------- bar activity ---------- */
+const acts = [
+	{ id: 'rec', name: 'Recording', icon: '⏺', col: 'var(--red)', text: '02:14', prio: 0, on: 1 },
+	{ id: 'timer', name: 'Timer', icon: '⏱', col: 'var(--amber)', text: '12:40', prio: 1, on: 1 },
+	{ id: 'dl', name: 'Download', icon: '↓', col: 'var(--primary)', text: '2 · 41%', prio: 2, on: 1, p: 41 },
+	{ id: 'job', name: 'File job', icon: '⧉', col: 'var(--primary)', text: 'Copy 63%', prio: 3, on: 1, p: 63 },
+	{ id: 'media', name: 'Media', icon: '♪', col: 'var(--green)', text: 'Playing', prio: 4, on: 0 },
+	{ id: 'notes', name: 'Notes', icon: '✎', col: 'var(--dim)', text: 'Pinned', prio: 5, on: 0 }
+];
+function renderBar() {
+	$('#actToggles').innerHTML = acts.map(a => `<button class="chip ${a.on ? 'on' : ''}" data-a="${a.id}">${a.icon} ${a.name}</button>`).join('');
+	$('#actToggles').querySelectorAll('button').forEach(b => b.onclick = () => { const a = acts.find(x => x.id === b.dataset.a); a.on = !a.on; renderBar(); });
+	const on = acts.filter(a => a.on).sort((a, b) => a.prio - b.prio);
+	// download + file job merge into one activity chip
+	const merged = [];
+	on.forEach(a => {
+		if ((a.id === 'dl' || a.id === 'job') && merged.find(m => m.id === 'act')) { merged.find(m => m.id === 'act').n++; return; }
+		if (a.id === 'dl' || a.id === 'job') merged.push({ ...a, id: 'act', n: 1 }); else merged.push(a);
+	});
+	const shown = merged.slice(0, 3), rest = merged.slice(3);
+	const bc = $('#barChips');
+	bc.innerHTML = shown.map(a => `<span class="chipb" data-tip="${a.id === 'act' ? (a.n > 1 ? 'Download, file job' : a.name) : a.name}"><span class="c" style="background:${a.col}"></span>${a.icon} ${a.id === 'act' && a.n > 1 ? '2 activities' : a.text}</span>`).join('')
+		+ (rest.length ? `<button class="chipb" id="moreBtn">+${rest.length}</button>` : '')
+		+ `<div class="more" id="more">${merged.map(a => `<div class="row"><span class="qi">${a.icon}</span><div class="t" style="flex:1"><div>${a.name}</div>${a.p ? `<div class="progline"><i style="width:${a.p}%"></i></div>` : `<div class="sub">${a.text}</div>`}</div></div>`).join('')}</div>`;
+	const mb = $('#moreBtn'); if (mb) mb.onclick = () => $('#more').classList.toggle('on');
+	bc.querySelectorAll('.chipb').forEach(c => { if (c.id !== 'moreBtn') c.onclick = () => $('#more').classList.toggle('on'); });
+}
+renderBar();
+</script>
+</body>
+</html>

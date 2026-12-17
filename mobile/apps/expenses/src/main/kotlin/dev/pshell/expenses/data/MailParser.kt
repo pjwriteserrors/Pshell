@@ -1,5 +1,6 @@
 package dev.pshell.expenses.data
 
+import dev.pshell.lib.ui.tr
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -22,7 +23,7 @@ data class MailDraft(
 ) {
 	/** the mockup's line under the subject: "Dec 8 · 11.99 € · next payment Jan 8" */
 	fun summary(today: LocalDate = LocalDate.now()): String = listOfNotNull(
-		sent?.let { Say.date(it, today) }, amount?.let { Say.euro(it) }, next?.let { "next payment " + Say.date(it, today) },
+		sent?.let { Say.date(it, today) }, amount?.let { Say.euro(it) }, next?.let { tr("next payment %s", Say.date(it, today)) },
 	).joinToString(" · ")
 }
 

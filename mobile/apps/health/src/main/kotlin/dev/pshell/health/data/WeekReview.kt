@@ -1,5 +1,6 @@
 package dev.pshell.health.data
 
+import dev.pshell.lib.ui.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -42,11 +43,11 @@ object WeekReview {
 			val trainer = repo.train.trainer()
 			val week = trainer.week()
 			val parts = listOfNotNull(
-				if (week.planned > 0) "${week.sessions} of ${week.planned} sessions" else "${week.sessions} session${if (week.sessions == 1) "" else "s"}",
-				trainer.streak(headaches = repo.train.headaches()).takeIf { trainer.profile.features.streak && it > 0 }?.let { "$it week${if (it == 1) "" else "s"} in a row" },
+				if (week.planned > 0) tr("%1\$d of %2\$d sessions", week.sessions, week.planned) else if (week.sessions == 1) tr("%d session", week.sessions) else tr("%d sessions", week.sessions),
+				trainer.streak(headaches = repo.train.headaches()).takeIf { trainer.profile.features.streak && it > 0 }?.let { if (it == 1) tr("%d week in a row", it) else tr("%d weeks in a row", it) },
 			)
 			val manager = context.getSystemService(NotificationManager::class.java)
-			manager.createNotificationChannel(NotificationChannel(CHANNEL, "Training", NotificationManager.IMPORTANCE_DEFAULT))
+			manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Training"), NotificationManager.IMPORTANCE_DEFAULT))
 			val open = PendingIntent.getActivity(
 				context, WORK.hashCode(), Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_WEEK)
 					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -54,7 +55,7 @@ object WeekReview {
 			)
 			manager.notify(
 				33,
-				NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle("Your week")
+				NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Your week"))
 					.setContentText(parts.joinToString(" · ")).setContentIntent(open).setAutoCancel(true).build(),
 			)
 		}

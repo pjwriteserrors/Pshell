@@ -68,7 +68,7 @@ ColumnLayout {
 				radius: Theme.radius.large
 				pressedScale: 0.96
 				color: tile.on ? Theme.primaryContainer : (tile.hovered ? Theme.layer3 : Theme.layer2)
-				border.width: tile.on ? 1.5 : 0
+				border.width: tile.on ? 2 : 0
 				border.color: Theme.primary
 				onClicked: root.toggle(tile.modelData.value)
 
@@ -103,6 +103,16 @@ ColumnLayout {
 						size: 24
 						lit: tile.on
 					}
+				}
+
+				Glyph {
+					anchors.top: parent.top
+					anchors.right: parent.right
+					anchors.margins: 8
+					visible: tile.on
+					icon: "check_circle"
+					size: 16
+					color: Theme.primary
 				}
 
 				StyledText {

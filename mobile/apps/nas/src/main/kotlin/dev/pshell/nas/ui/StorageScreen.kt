@@ -1,5 +1,6 @@
 package dev.pshell.nas.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,16 +63,16 @@ fun StorageScreen(app: App, nav: Nav) {
 	val dupes by repo.dupes.collectAsState()
 	val shares by repo.shares.collectAsState()
 	val trash by repo.trash.collectAsState()
-	val pinned by app.offline.pinned.collectAsState()
+	val context = androidx.compose.ui.platform.LocalContext.current
 	LaunchedEffect(Unit) { repo.refreshStorage() }
 
 	Body(onRefresh = { repo.refreshStorage() }) {
-		TabHead("Storage")
+		TabHead(tr("Storage"))
 		status?.disk?.let { disk ->
 			Card {
 				Text(buildAnnotatedString {
 					append(Format.size(disk.used))
-					withStyle(SpanStyle(color = Theme.colors.muted, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, letterSpacing = 0.sp)) { append(" of ${Format.size(disk.total)}") }
+					withStyle(SpanStyle(color = Theme.colors.muted, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, letterSpacing = 0.sp)) { append(" " + tr("of %s", Format.size(disk.total))) }
 				}, color = Theme.colors.fg, style = Theme.text(30f, 700, (-0.8).sp))
 				val legend = Du.legend(du?.kinds.orEmpty())
 				// .disk: the kinds as parts of the whole disk
@@ -89,7 +90,7 @@ fun StorageScreen(app: App, nav: Nav) {
 						for ((label, size) in pair) {
 							Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
 								Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(legendColor(Theme.colors, label)))
-								Text(label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(12.5f))
+								Text(tr(label), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(12.5f))
 								Text(Format.size(size), color = Theme.colors.fg, style = Theme.text(12.5f, 600))
 							}
 						}
@@ -102,12 +103,12 @@ fun StorageScreen(app: App, nav: Nav) {
 		// two bento tiles, one action each
 		Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			dev.pshell.lib.ui.KitCard(Modifier.weight(1f), onClick = { nav.push(Page.Dupes) }) {
-				dev.pshell.lib.ui.Label("Duplicates", icon = "content_copy", color = Theme.colors.amber)
+				dev.pshell.lib.ui.Label(tr("Duplicates"), icon = "content_copy", color = Theme.colors.amber)
 				dev.pshell.lib.ui.BigNumber(if (dupes == null) "–" else Format.size(wasted).substringBefore(' '), Modifier.padding(top = 10.dp), unit = if (dupes == null) null else Format.size(wasted).substringAfter(' ', ""), size = 28f)
-				Text(if (dupes == null) "" else if (extra == 0) "None" else Format.count(extra, "file"), color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(if (dupes == null) "" else if (extra == 0) tr("None") else Format.count(extra, "file"), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
 			dev.pshell.lib.ui.KitCard(Modifier.weight(1f), onClick = { nav.push(Page.Trash) }) {
-				dev.pshell.lib.ui.Label("Trash", icon = "delete_outline")
+				dev.pshell.lib.ui.Label(tr("Trash"), icon = "delete_outline")
 				val bytes = trash?.sumOf { it.size } ?: 0L
 				dev.pshell.lib.ui.BigNumber(if (trash == null) "–" else Format.size(bytes).substringBefore(' '), Modifier.padding(top = 10.dp), unit = if (trash == null) null else Format.size(bytes).substringAfter(' ', ""), size = 28f)
 				Text(trash?.let { Format.count(it.size, "file") }.orEmpty(), color = Theme.colors.muted, style = Theme.text(12.5f))
@@ -117,22 +118,26 @@ fun StorageScreen(app: App, nav: Nav) {
 			val now = System.currentTimeMillis() / 1000.0
 			val active = shares.filter { it.active(now) }
 			val uploads = active.count { it.kind == "upload" }
-			Row2("link_variant", Theme.colors.blue, "Shared links", onClick = { nav.push(Page.Shares) },
-				lines = { Line2(listOf("${active.size - uploads} active", if (uploads > 0) Format.count(uploads, "upload link") else "").filter { it.isNotEmpty() }.joinToString(" · ")) }, end = { Chevron() })
-			Row2("arrow_collapse_down", Theme.colors.fg, "Offline on this phone", onClick = { nav.push(Page.Offline) },
-				lines = { Line2("${Format.count(pinned.size, "file")} · ${Format.size(pinned.values.sumOf { it.size })}") }, end = { Chevron() })
+			Row2("link_variant", Theme.colors.blue, tr("Shared links"), onClick = { nav.push(Page.Shares) },
+				lines = { Line2(listOf(tr("%d active", active.size - uploads), if (uploads > 0) Format.count(uploads, "upload link") else "").filter { it.isNotEmpty() }.joinToString(" · ")) }, end = { Chevron() })
 		}
 		du?.let { root ->
 			val largest = Du.largest(root)
 			if (largest.isNotEmpty()) {
-				Label("Largest folders")
+				Label(tr("Largest folders"))
 				Card(tight = true) {
 					for ((folder, fraction) in largest) {
-						Row2("folder_outline", Theme.colors.primary, Paths.display(folder.path), folder = true, onClick = { nav.folder = folder.path; nav.go(Tab.Files) },
+						Row2("folder_outline", Theme.colors.primary, Paths.display(folder.path), folder = true, onClick = { openInFiles(context, folder.path) },
 							lines = { Prog(fraction, Format.size(folder.size)) })
 					}
 				}
 			}
+		}
+		Card(tight = true, modifier = Modifier.padding(top = 12.dp)) {
+			Row2("folder_outline", Theme.colors.primary, tr("Browse files"), onClick = { openInFiles(context) }, end = {
+				Text(tr("Files"), color = Theme.colors.muted, style = Theme.text(13f))
+				Chevron()
+			})
 		}
 	}
 }
@@ -145,7 +150,7 @@ fun DupesPage(app: App, nav: Nav) {
 	val dupes by repo.dupes.collectAsState()
 	var deleting by remember { mutableStateOf<String?>(null) }
 	Body(onRefresh = { repo.refreshStorage() }) {
-		PageHead("Duplicates", nav::pop)
+		PageHead(tr("Duplicates"), nav::pop)
 		for (group in dupes.orEmpty().take(200)) {
 			Card(tight = true) {
 				Text("${Format.count(group.paths.size, "copy", "copies")} · ${Format.size(group.each.takeIf { it > 0 } ?: group.size)}",
@@ -160,10 +165,10 @@ fun DupesPage(app: App, nav: Nav) {
 		}
 	}
 	deleting?.let { path ->
-		Ask("Delete ${path.substringAfterLast('/')}?", "Delete", onConfirm = {
+		Ask(tr("Delete %s?", path.substringAfterLast('/')), tr("Delete"), onConfirm = {
 			deleting = null
 			scope.launch {
-				runCatching { app.nas.delete(listOf(path)) }.onFailure { repo.say(it.message ?: "Failed") }
+				runCatching { app.nas.delete(listOf(path)) }.onFailure { repo.say(it.message ?: tr("Failed")) }
 				repo.dupes.value = repo.dupes.value?.map { g -> g.copy(paths = g.paths - path, size = (g.size - g.each).coerceAtLeast(0)) }?.filter { it.paths.size > 1 }
 			}
 		}, onDismiss = { deleting = null })
@@ -179,40 +184,23 @@ fun SharesPage(app: App, shell: Shell, nav: Nav) {
 	LaunchedEffect(Unit) { repo.refreshShares() }
 	val now = System.currentTimeMillis() / 1000.0
 	Body(onRefresh = { repo.refreshShares() }) {
-		PageHead("Shared links", nav::pop)
+		PageHead(tr("Shared links"), nav::pop)
 		if (shares.isNotEmpty()) Card(tight = true) {
 			for (share in shares) {
 				val upload = share.kind == "upload"
-				val title = if (upload) share.note.ifEmpty { "Upload link" } else share.paths.map { it.substringAfterLast('/') }.joinToString(", ")
+				val title = if (upload) share.note.ifEmpty { tr("Upload link") } else share.paths.map { it.substringAfterLast('/') }.joinToString(", ")
 				Row2(if (upload) "upload" else "link_variant", if (share.active(now)) Theme.colors.blue else Theme.colors.faint, title, onClick = { shell.shareText(share.url) }, lines = {
 					Line2(listOf(
 						if (share.downloads > 0) Format.count(share.downloads, "download") else "",
 						when {
-							!share.active(now) -> "Expired"
-							share.expires != null && share.expires > 0 -> "until ${Format.day(share.expires)}"
+							!share.active(now) -> tr("Expired")
+							share.expires != null && share.expires > 0 -> tr("until %s", Format.day(share.expires))
 							else -> ""
 						},
 					).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { share.url })
 				}, end = {
 					EndIcon("close") { scope.launch { runCatching { app.nas.unshare(share.id) }; repo.refreshShares() } }
 				})
-			}
-		}
-	}
-}
-
-/** Files kept on the phone. */
-@Composable
-fun OfflinePage(app: App, nav: Nav) {
-	val pinned by app.offline.pinned.collectAsState()
-	Body(onRefresh = {}) {
-		PageHead("Offline", nav::pop)
-		if (pinned.isNotEmpty()) Card(tight = true) {
-			for (pin in pinned.values.sortedBy { it.path.substringAfterLast('/').lowercase() }) {
-				val entry = Entry(pin.path.substringAfterLast('/'), pin.path, false, pin.size, pin.mtime.toDouble(), "", Kinds.of(pin.path), false, false)
-				EntryRow(entry, "${Format.size(pin.size)} · ${Paths.display(Paths.parent(pin.path))}", { nav.push(Page.View(entry)) }) {
-					EndIcon("close") { app.offline.unpin(pin.path) }
-				}
 			}
 		}
 	}
@@ -227,9 +215,7 @@ fun TrashPage(app: App, nav: Nav) {
 	var emptying by remember { mutableStateOf(false) }
 	LaunchedEffect(Unit) { repo.refreshStorage() }
 	Body(onRefresh = { repo.refreshStorage() }) {
-		PageHead("Trash", nav::pop) {
-			if (!trash.isNullOrEmpty()) Btn("Empty", { emptying = true }, primary = false, height = 36.dp, size = 13f, padding = 14.dp)
-		}
+		PageHead(tr("Trash"), nav::pop, if (!trash.isNullOrEmpty()) dev.pshell.lib.ui.HeaderAction("delete_sweep_outline") { emptying = true } else null)
 		trash?.takeIf { it.isNotEmpty() }?.let { list ->
 			Card(tight = true) {
 				for (item in list) {
@@ -238,7 +224,7 @@ fun TrashPage(app: App, nav: Nav) {
 					}, end = {
 						EndIcon("backup_restore", Theme.colors.primary) {
 							scope.launch {
-								runCatching { app.nas.restore(listOf(item.id)) }.onFailure { repo.say(it.message ?: "Failed") }
+								runCatching { app.nas.restore(listOf(item.id)) }.onFailure { repo.say(it.message ?: tr("Failed")) }
 								repo.trash.value = repo.trash.value?.filter { it.id != item.id }
 							}
 						}
@@ -247,10 +233,10 @@ fun TrashPage(app: App, nav: Nav) {
 			}
 		}
 	}
-	if (emptying) Ask("Empty the trash?", "Empty", onConfirm = {
+	if (emptying) Ask(tr("Empty the trash?"), tr("Empty"), onConfirm = {
 		emptying = false
 		scope.launch {
-			runCatching { app.nas.emptyTrash() }.onFailure { repo.say(it.message ?: "Failed") }
+			runCatching { app.nas.emptyTrash() }.onFailure { repo.say(it.message ?: tr("Failed")) }
 			repo.trash.value = emptyList()
 		}
 	}, onDismiss = { emptying = false })

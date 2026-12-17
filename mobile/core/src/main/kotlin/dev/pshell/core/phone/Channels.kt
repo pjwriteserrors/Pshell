@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,13 +27,13 @@ object Channels {
 		val manager = context.getSystemService(NotificationManager::class.java)
 		fun channel(id: String, name: String, importance: Int, badge: Boolean = true) =
 			manager.createNotificationChannel(NotificationChannel(id, name, importance).apply { setShowBadge(badge) })
-		channel(LINK, "Connection", NotificationManager.IMPORTANCE_MIN, badge = false)
-		channel(PC, "Notifications of the PC", NotificationManager.IMPORTANCE_HIGH)
-		channel(ASK, "Questions of the PC", NotificationManager.IMPORTANCE_HIGH)
-		channel(FILES, "Files", NotificationManager.IMPORTANCE_LOW)
-		channel(LINKS, "Links and text of the PC", NotificationManager.IMPORTANCE_HIGH)
-		channel(FIND, "Find my phone", NotificationManager.IMPORTANCE_HIGH)
-		channel(MEDIA, "Media on the PC", NotificationManager.IMPORTANCE_LOW, badge = false)
+		channel(LINK, tr("Connection"), NotificationManager.IMPORTANCE_MIN, badge = false)
+		channel(PC, tr("Notifications of the PC"), NotificationManager.IMPORTANCE_HIGH)
+		channel(ASK, tr("Questions of the PC"), NotificationManager.IMPORTANCE_HIGH)
+		channel(FILES, tr("Files"), NotificationManager.IMPORTANCE_LOW)
+		channel(LINKS, tr("Links and text of the PC"), NotificationManager.IMPORTANCE_HIGH)
+		channel(FIND, tr("Find my phone"), NotificationManager.IMPORTANCE_HIGH)
+		channel(MEDIA, tr("Media on the PC"), NotificationManager.IMPORTANCE_LOW, badge = false)
 	}
 
 	fun builder(context: Context, channel: String): Notification.Builder =

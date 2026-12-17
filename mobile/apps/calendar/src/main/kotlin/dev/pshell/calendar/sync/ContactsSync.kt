@@ -1,5 +1,6 @@
 package dev.pshell.calendar.sync
 
+import dev.pshell.lib.ui.tr
 import android.accounts.Account
 import android.app.Service
 import android.content.AbstractThreadedSyncAdapter
@@ -76,7 +77,7 @@ class ContactsSync(private val app: App, private val provider: ContentProviderCl
 
 	suspend fun run() {
 		app.core.connect()
-		withTimeoutOrNull(15_000) { app.core.where.first { it.base != null } } ?: throw ApiError(0, "offline", "Server not reachable")
+		withTimeoutOrNull(15_000) { app.core.where.first { it.base != null } } ?: throw ApiError(0, "offline", tr("Server not reachable"))
 		var server = contacts()
 		if (upload(server)) server = contacts()
 		val twice = PhoneContacts.davx5Has(server, PhoneContacts.davx5Ids(app))

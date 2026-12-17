@@ -1,12 +1,14 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.parseJson
 import dev.pshell.lib.core.str
 
 /** Our muscle groups; the fine muscles of free-exercise-db stay on the exercise for the anatomy figure. */
-enum class Group(val key: String, val label: String) {
+enum class Group(val key: String, private val english: String) {
 	CHEST("chest", "Chest"),
 	BACK("back", "Back"),
 	SHOULDERS("shoulders", "Shoulders"),
@@ -16,6 +18,11 @@ enum class Group(val key: String, val label: String) {
 	CORE("core", "Core"),
 	GLUTES("glutes", "Glutes"),
 	LEGS("legs", "Legs");
+
+	/** the label in running text: lower case in English (German nouns keep their capital) */
+	val label: String get() = tr(english)
+
+	val lower: String get() = if (Lang.de) label else label.lowercase()
 
 	companion object {
 		fun of(key: String): Group? = entries.firstOrNull { it.key == key }
@@ -76,6 +83,8 @@ data class Exercise(
 	val primary: List<String>,
 	val secondary: List<String>,
 	val how: String,
+	/** the form guide's pattern, checked by hand (scripts/health/exercise-forms.tsv) */
+	val form: String = "",
 ) {
 	val group: Group? get() = primary.firstNotNullOfOrNull(Group::ofMuscle)
 	val groups: Set<Group> get() = (primary + secondary).mapNotNull(Group::ofMuscle).toSet()
@@ -146,7 +155,7 @@ class Library(val exercises: List<Exercise>) {
 			if (id.isEmpty()) null
 			else Exercise(
 				id, row["name"].str, row["category"].str, row["level"].str, row["equipment"].str, row["force"].str, row["mechanic"].str,
-				row["primary"].strings(), row["secondary"].strings(), row["how"].str,
+				row["primary"].strings(), row["secondary"].strings(), row["how"].str, row["form"].str,
 			)
 		})
 	}

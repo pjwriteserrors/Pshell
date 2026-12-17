@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -201,9 +202,9 @@ class MediaControls(private val app: App, private val scope: CoroutineScope) {
 			.setVisibility(Notification.VISIBILITY_PUBLIC)
 			.setOngoing(playing)
 			.setShowWhen(false)
-			.addAction(action(android.R.drawable.ic_media_previous, "Previous", Actions.MEDIA_PREVIOUS))
-			.addAction(action(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) "Pause" else "Play", Actions.MEDIA_TOGGLE))
-			.addAction(action(android.R.drawable.ic_media_next, "Next", Actions.MEDIA_NEXT))
+			.addAction(action(android.R.drawable.ic_media_previous, tr("Previous"), Actions.MEDIA_PREVIOUS))
+			.addAction(action(if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) tr("Pause") else tr("Play"), Actions.MEDIA_TOGGLE))
+			.addAction(action(android.R.drawable.ic_media_next, tr("Next"), Actions.MEDIA_NEXT))
 			.setStyle(Notification.MediaStyle().setMediaSession(current.sessionToken).setShowActionsInCompactView(0, 1, 2))
 			.build()
 		manager.notify(Channels.ID_MEDIA, notification)

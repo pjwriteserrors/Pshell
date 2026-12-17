@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -109,9 +110,9 @@ private class VacModel(val repo: Repo, val id: String, val scope: CoroutineScope
 			info = repo.vacuum(id)
 			failed = null
 		} catch (error: ApiError) {
-			failed = if (error.status == 0) "Offline" else error.message?.ifEmpty { null } ?: "Failed"
+			failed = if (error.status == 0) tr("Offline") else error.message?.ifEmpty { null } ?: tr("Failed")
 		} catch (error: LinkError) {
-			failed = "Offline"
+			failed = tr("Offline")
 		}
 		if (info != null) repo.vacuumMap(id)?.let { map = it }
 	}
@@ -131,6 +132,14 @@ private class VacModel(val repo: Repo, val id: String, val scope: CoroutineScope
 			}
 			"vacuum_notes" -> if (event["node"].str == id) info?.let { info = it.copy(notes = VacNote.list(event["notes"])) }
 			"hello" -> scope.launch { load() }
+		}
+	}
+
+	/** while the robot drives the map comes every few seconds even when Home Assistant's camera state lags */
+	suspend fun follow() {
+		while (true) {
+			delay(3_000)
+			if (info != null && Vacuum.busy(Vacuum.phase(e)) && mapJob?.isActive != true) repo.vacuumMap(id)?.let { map = it }
 		}
 	}
 
@@ -167,6 +176,7 @@ private fun rememberVacModel(app: App, id: String): VacModel {
 	val model = remember(id) { VacModel(app.repo, id, scope) }
 	LaunchedEffect(id) { model.load() }
 	LaunchedEffect(id) { app.repo.events.collect { model.onEvent(it) } }
+	LaunchedEffect(id) { model.follow() }
 	return model
 }
 
@@ -186,7 +196,7 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 	val phase = Vacuum.phase(e)
 
 	Body(onRefresh = { m.load() }) {
-		PageHead(info?.name ?: "Vacuum", nav::pop) {
+		PageHead(info?.name ?: tr("Vacuum"), nav::pop) {
 			if (info != null) {
 				val battery = e.num("sensor.battery_level")
 				val charging = e.on("binary_sensor.charging_state") || phase == "docked"
@@ -224,14 +234,14 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 			}
 		}
 		Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			if (e.has("select.suction_level")) PickCell(Vacuum.word(e.st("select.suction_level")), "Suction", e.live("select.suction_level"), Modifier.weight(1f)) {
+			if (e.has("select.suction_level")) PickCell(Vacuum.word(e.st("select.suction_level")), tr("Suction"), e.live("select.suction_level"), Modifier.weight(1f)) {
 				sheet = VacSheet.Suction
 			}
 			if (e.has("select.mop_pad_humidity") || e.has("number.wetness_level")) PickCell(
 				if (e.has("select.mop_pad_humidity")) Vacuum.word(e.st("select.mop_pad_humidity")) else e.st("number.wetness_level").orEmpty(),
-				"Water", e.live("select.mop_pad_humidity") || e.live("number.wetness_level"), Modifier.weight(1f),
+				tr("Water"), e.live("select.mop_pad_humidity") || e.live("number.wetness_level"), Modifier.weight(1f),
 			) { sheet = VacSheet.Water }
-			PickCell("$repeats×", "Passes", true, Modifier.weight(1f)) { repeats = repeats % 3 + 1 }
+			PickCell("$repeats×", tr("Passes"), true, Modifier.weight(1f)) { repeats = repeats % 3 + 1 }
 		}
 		val (action, icon, label) = Vacuum.mainAction(phase, tool, picked.size, zone != null, pin != null)
 		Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -263,7 +273,7 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 			val (value, fill) = Vacuum.level(e, key)
 			Column(modifier.clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface).padding(horizontal = 10.dp, vertical = 8.dp)) {
 				Text(value, color = Theme.colors.fg, style = Theme.text(13f, 700), maxLines = 1)
-				Text(name, color = Theme.colors.muted, style = Theme.text(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(tr(name), color = Theme.colors.muted, style = Theme.text(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3)) {
 					val good = Vacuum.good(e.st(key))
 					Box(Modifier.fillMaxHeight().fillMaxWidth(fill ?: 1f).background(if (good) Theme.colors.primary else Theme.colors.amber))
@@ -275,37 +285,36 @@ fun VacuumScreen(app: App, nav: Nav, id: String) {
 			when (phase) {
 				"washing", "drying", "emptying" -> MiniRow(
 					Vacuum.phaseWord(phase).replaceFirstChar { it.uppercaseChar() },
-					if (phase == "drying" && e.live("sensor.drying_left")) "${Vacuum.minutes(e.num("sensor.drying_left"))} left" else e.num("sensor.drying_progress")?.let { "${it.roundToInt()} %" },
+					if (phase == "drying" && e.live("sensor.drying_left")) tr("%s left", Vacuum.minutes(e.num("sensor.drying_left"))) else e.num("sensor.drying_progress")?.let { "${it.roundToInt()} %" },
 					first = true,
 				)
-				"error" -> MiniRow("Error", e.at("sensor.error")["description"].str.ifEmpty { Vacuum.word(e.st("sensor.error")) }, first = true)
+				"error" -> MiniRow(tr("Error"), e.at("sensor.error")["description"].str.ifEmpty { Vacuum.word(e.st("sensor.error")) }, first = true)
 			}
 			val first = phase !in setOf("washing", "drying", "emptying", "error")
 			if (Vacuum.busy(phase)) MiniRow(
-				listOfNotNull(e.st("sensor.current_room")?.takeIf { e.live("sensor.current_room") }, "Now").first(),
+				listOfNotNull(e.st("sensor.current_room")?.takeIf { e.live("sensor.current_room") }, tr("Now")).first(),
 				listOfNotNull(e.num("sensor.cleaned_area")?.let { "${it.roundToInt()} m²" }, e.num("sensor.cleaning_time")?.let { "${it.roundToInt()} min" }).joinToString(" · "),
 				first = first,
-			) else MiniRow("Last run", Vacuum.history(e).lastOrNull()?.let { Vacuum.runLine(it) } ?: "None", first = first)
-			MiniRow("Settings · care · schedule", onClick = { nav.push(Page.VacuumSettings(id)) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
+			) else MiniRow(tr("Last run"), Vacuum.history(e).lastOrNull()?.let { Vacuum.runLine(it) } ?: tr("None"), first = first)
+			MiniRow(tr("Settings · care · schedule"), onClick = { nav.push(Page.VacuumSettings(id)) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
 		}
 	}
 
 	when (sheet) {
 		VacSheet.Suction -> e["select.suction_level"]?.let { entity ->
-			OptionSheet("Suction", entity.options, entity.s, { sheet = null }) { m.select("select.suction_level", it); sheet = null }
+			OptionSheet(tr("Suction"), entity.options, entity.s, { sheet = null }) { m.select("select.suction_level", it); sheet = null }
 		}
 		VacSheet.Water -> {
 			var wet by remember { mutableStateOf(false) }
 			val humidity = e["select.mop_pad_humidity"]
 			val wetness = e["number.wetness_level"]
-			Sheet({ sheet = null }) {
-				SheetTitle("Water")
+			dev.pshell.lib.ui.KitSheet({ sheet = null }, tr("Water")) {
 				if (humidity != null) Segmented(humidity.options.map(Vacuum::word), humidity.options.indexOf(humidity.s), Modifier.padding(bottom = 10.dp)) {
 					m.select("select.mop_pad_humidity", humidity.options[it])
 				}
-				if (wetness != null) Mini { MiniRow("Wetness", wetness.s.orEmpty(), first = true, onClick = { wet = true }) }
+				if (wetness != null) Mini { MiniRow(tr("Wetness"), wetness.s.orEmpty(), first = true, onClick = { wet = true }) }
 			}
-			if (wet && wetness != null) NumberSheet("Wetness", wetness, { wet = false }) { m.number("number.wetness_level", it); wet = false }
+			if (wet && wetness != null) NumberSheet(tr("Wetness"), wetness, { wet = false }) { m.number("number.wetness_level", it); wet = false }
 		}
 		null -> {}
 	}
@@ -337,8 +346,8 @@ private fun noteTime(at: String): String {
 	val hhmm = "%02d:%02d".format(time.hour, time.minute)
 	return when (days) {
 		0L -> hhmm
-		1L -> "yesterday $hhmm"
-		else -> "${time.dayOfMonth} ${time.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)}"
+		1L -> tr("yesterday %s", hhmm)
+		else -> "${time.dayOfMonth} ${time.month.getDisplayName(java.time.format.TextStyle.SHORT, dev.pshell.lib.ui.Lang.locale)}"
 	}
 }
 
@@ -354,8 +363,7 @@ private fun PickCell(value: String, caption: String, live: Boolean, modifier: Mo
 @Composable
 private fun OptionSheet(title: String, options: List<String>, selected: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
 	if (options.size > 4) ChoiceList(title, options, selected, onDismiss, Vacuum::word, onPick)
-	else Sheet(onDismiss) {
-		SheetTitle(title)
+	else dev.pshell.lib.ui.KitSheet(onDismiss, title) {
 		Segmented(options.map(Vacuum::word), options.indexOf(selected), Modifier.padding(bottom = 8.dp)) { onPick(options[it]) }
 	}
 }
@@ -504,7 +512,7 @@ fun VacuumSettingsScreen(app: App, nav: Nav, id: String) {
 	var edit by remember { mutableStateOf<VacEdit?>(null) }
 	val e = m.e
 	Body(onRefresh = { m.load() }) {
-		PageHead("${m.info?.name ?: "Vacuum"} · settings", nav::pop)
+		dev.pshell.lib.ui.BackHeader(tr("%s · settings", m.info?.name ?: tr("Vacuum")), nav::pop)
 		if (m.info == null) {
 			Quiet(m.failed ?: "")
 			return@Body
@@ -512,7 +520,7 @@ fun VacuumSettingsScreen(app: App, nav: Nav, id: String) {
 		for (group in Vacuum.GROUPS) {
 			val rows = group.rows.filter { Vacuum.shows(it, e, m.map) }
 			if (rows.isEmpty()) continue
-			Grp(group.title)
+			Grp(tr(group.title))
 			Mini {
 				var first = true
 				for (row in rows) {
@@ -525,10 +533,10 @@ fun VacuumSettingsScreen(app: App, nav: Nav, id: String) {
 
 	when (val now = edit) {
 		is VacEdit.Choose -> e[now.key]?.let { entity ->
-			OptionSheet(now.label, entity.options, entity.s, { edit = null }) { m.select(now.key, it); edit = null }
+			OptionSheet(tr(now.label), entity.options, entity.s, { edit = null }) { m.select(now.key, it); edit = null }
 		}
-		is VacEdit.Number -> e[now.key]?.let { entity -> NumberSheet(now.label, entity, { edit = null }) { m.number(now.key, it); edit = null } }
-		is VacEdit.Time -> TimeAsk(now.label, Vacuum.hhmm(e.st(now.key)), { edit = null }) { m.time(now.key, it); edit = null }
+		is VacEdit.Number -> e[now.key]?.let { entity -> NumberSheet(tr(now.label), entity, { edit = null }) { m.number(now.key, it); edit = null } }
+		is VacEdit.Time -> TimeAsk(tr(now.label), Vacuum.hhmm(e.st(now.key)), { edit = null }) { m.time(now.key, it); edit = null }
 		is VacEdit.Room -> RoomSheet(now.room, m) { edit = null }
 		VacEdit.Drive -> DriveSheet(m) { edit = null }
 		null -> {}
@@ -543,24 +551,24 @@ private fun SettingRow(row: VacRow, m: VacModel, first: Boolean, depth: Int, onE
 	val indent = Modifier.padding(start = (depth * 14).dp)
 	Box(indent) {
 		when (row) {
-			is VacRow.Toggle -> MiniRow(row.label, first = first, muted = !e.live(row.key)) {
+			is VacRow.Toggle -> MiniRow(tr(row.label), first = first, muted = !e.live(row.key)) {
 				Switch(e.on(row.key), 0.75f) { if (e.live(row.key)) m.toggle(row.key, it) }
 			}
-			is VacRow.Choice -> MiniRow(row.label, Vacuum.word(e.st(row.key)), first = first, muted = !e.live(row.key), onClick = { if (e.live(row.key)) onEdit(VacEdit.Choose(row.key, row.label)) })
-			is VacRow.Number -> MiniRow(row.label, e.st(row.key)?.let { it + row.unit }.orEmpty(), first = first, muted = !e.live(row.key), onClick = { if (e.live(row.key)) onEdit(VacEdit.Number(row.key, row.label)) })
-			is VacRow.Times -> MiniRow(row.label, "${Vacuum.hhmm(e.st(row.start))}–${Vacuum.hhmm(e.st(row.end))}", first = first) {
+			is VacRow.Choice -> MiniRow(tr(row.label), Vacuum.word(e.st(row.key)), first = first, muted = !e.live(row.key), onClick = { if (e.live(row.key)) onEdit(VacEdit.Choose(row.key, row.label)) })
+			is VacRow.Number -> MiniRow(tr(row.label), e.st(row.key)?.let { it + row.unit }.orEmpty(), first = first, muted = !e.live(row.key), onClick = { if (e.live(row.key)) onEdit(VacEdit.Number(row.key, row.label)) })
+			is VacRow.Times -> MiniRow(tr(row.label), "${Vacuum.hhmm(e.st(row.start))}–${Vacuum.hhmm(e.st(row.end))}", first = first) {
 				Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-					Pill(Vacuum.hhmm(e.st(row.start)).ifEmpty { "–" }) { onEdit(VacEdit.Time(row.start, "From")) }
-					Pill(Vacuum.hhmm(e.st(row.end)).ifEmpty { "–" }) { onEdit(VacEdit.Time(row.end, "To")) }
+					Pill(Vacuum.hhmm(e.st(row.start)).ifEmpty { "–" }) { onEdit(VacEdit.Time(row.start, tr("From"))) }
+					Pill(Vacuum.hhmm(e.st(row.end)).ifEmpty { "–" }) { onEdit(VacEdit.Time(row.end, tr("To"))) }
 				}
 			}
-			is VacRow.Info -> MiniRow(row.label, Vacuum.info(e, row.key), first = first)
+			is VacRow.Info -> MiniRow(tr(row.label), Vacuum.info(e, row.key), first = first)
 			is VacRow.Buttons -> Column {
 				if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.line))
 				FlowRow(Modifier.padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 					for ((key, label, icon) in row.buttons) {
-						if (key == "locate") Pill(label, icon = icon) { m.robot("vacuum.locate") }
-						else if (e.has(key)) Pill(label, icon = icon) { m.press(key); m.repo.say(label) }
+						if (key == "locate") Pill(tr(label), icon = icon) { m.robot("vacuum.locate") }
+						else if (e.has(key)) Pill(tr(label), icon = icon) { m.press(key); m.repo.say(tr(label)) }
 					}
 				}
 			}
@@ -568,8 +576,8 @@ private fun SettingRow(row: VacRow, m: VacModel, first: Boolean, depth: Int, onE
 				var firstPart = first
 				for (part in Vacuum.PARTS) {
 					if (!e.has("sensor.${part.key}_left")) continue
-					PartRow(part.name, e.num("sensor.${part.key}_left"), e.num("sensor.${part.key}_time_left"), e["sensor.${part.key}_time_left"]?.unit ?: "h", firstPart,
-						resettable = e.has(part.reset)) { m.press(part.reset); m.repo.say("${part.name} reset") }
+					PartRow(tr(part.name), e.num("sensor.${part.key}_left"), e.num("sensor.${part.key}_time_left"), e["sensor.${part.key}_time_left"]?.unit ?: "h", firstPart,
+						resettable = e.has(part.reset)) { m.press(part.reset); m.repo.say(tr("%s reset", tr(part.name))) }
 					firstPart = false
 				}
 			}
@@ -585,11 +593,11 @@ private fun SettingRow(row: VacRow, m: VacModel, first: Boolean, depth: Int, onE
 				}
 			}
 			VacRow.Schedule -> Column {
-				MiniRow("Schedule", first = first) { Switch(e.on("input_boolean.schedule_enabled"), 0.75f) { m.toggle("input_boolean.schedule_enabled", it) } }
-				if (e.has("input_datetime.schedule_time")) MiniRow("Daily", Vacuum.hhmm(e.st("input_datetime.schedule_time")), onClick = { onEdit(VacEdit.Time("input_datetime.schedule_time", "Daily")) })
-				if (e.has("input_select.schedule_target")) MiniRow("Rooms", e.st("input_select.schedule_target").orEmpty(), onClick = { onEdit(VacEdit.Choose("input_select.schedule_target", "Rooms")) })
+				MiniRow(tr("Schedule"), first = first) { Switch(e.on("input_boolean.schedule_enabled"), 0.75f) { m.toggle("input_boolean.schedule_enabled", it) } }
+				if (e.has("input_datetime.schedule_time")) MiniRow(tr("Daily"), Vacuum.hhmm(e.st("input_datetime.schedule_time")), onClick = { onEdit(VacEdit.Time("input_datetime.schedule_time", tr("Daily"))) })
+				if (e.has("input_select.schedule_target")) MiniRow(tr("Rooms"), e.st("input_select.schedule_target").orEmpty(), onClick = { onEdit(VacEdit.Choose("input_select.schedule_target", tr("Rooms"))) })
 			}
-			VacRow.Drive -> MiniRow("Drive", first = first, onClick = { onEdit(VacEdit.Drive) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
+			VacRow.Drive -> MiniRow(tr("Drive"), first = first, onClick = { onEdit(VacEdit.Drive) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
 		}
 	}
 	if (row is VacRow.Toggle && e.on(row.key)) for (kid in row.kids) SettingRow(kid, m, false, depth + 1, onEdit)
@@ -631,12 +639,11 @@ private fun PartRow(name: String, left: Double?, hours: Double?, unit: String, f
 @Composable
 private fun RoomSheet(room: VacRoom, m: VacModel, onDismiss: () -> Unit) {
 	val e = m.e
-	Sheet(onDismiss) {
-		SheetTitle(room.name)
+	dev.pshell.lib.ui.KitSheet(onDismiss, room.name) {
 		for ((name, label) in Vacuum.ROOM_SELECTS) {
 			val key = "select.room_${room.id}_$name"
 			val entity = e[key] ?: continue
-			Sec(label)
+			Sec(tr(label))
 			Segmented(entity.options.map(Vacuum::word), entity.options.indexOf(entity.s)) { if (entity.live) m.select(key, entity.options[it]) }
 		}
 	}
@@ -647,7 +654,7 @@ private fun RoomSheet(room: VacRoom, m: VacModel, onDismiss: () -> Unit) {
 private fun TimeAsk(title: String, now: String, onDismiss: () -> Unit, onSet: (String) -> Unit) {
 	val parts = now.split(":")
 	val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: 22, parts.getOrNull(1)?.toIntOrNull() ?: 0, true)
-	Ask(title, "Set", onConfirm = { onSet("%02d:%02d".format(state.hour, state.minute)) }, onDismiss = onDismiss) {
+	dev.pshell.lib.ui.ConfirmSheet(title, tr("Set"), onConfirm = { onSet("%02d:%02d".format(state.hour, state.minute)) }, onDismiss = onDismiss) {
 		TimeInput(
 			state, colors = TimePickerDefaults.colors(
 				timeSelectorSelectedContainerColor = Theme.colors.primarySoft, timeSelectorUnselectedContainerColor = Theme.colors.surface2,
@@ -660,11 +667,11 @@ private fun TimeAsk(title: String, now: String, onDismiss: () -> Unit, onSet: (S
 /** the remote control: a step every 300 ms while an arrow is held */
 @Composable
 private fun DriveSheet(m: VacModel, onDismiss: () -> Unit) {
-	Sheet({
+	dev.pshell.lib.ui.KitSheet({
 		m.robot("dreame_vacuum.vacuum_remote_control_move_step", Vacuum.driveData(0f, 0f))
 		onDismiss()
 	}) {
-		SheetTitle("Drive")
+		SheetTitle(tr("Drive"))
 		Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			DriveKey("arrow_up", m, 0f, -1f)
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

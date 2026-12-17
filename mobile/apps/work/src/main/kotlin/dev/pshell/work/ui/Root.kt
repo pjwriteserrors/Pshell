@@ -1,5 +1,6 @@
 package dev.pshell.work.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,20 +55,16 @@ interface Shell {
 
 enum class TabId(val label: String, val icon: String) {
 	Track("Track", "timer_outline"),
-	Days("Days", "calendar_today"),
+	Days("Days", "calendar_week"),
 	Todos("Todos", "format_list_checks"),
-	Agents("Agents", "robot_outline"),
 }
 
 sealed interface Page {
 	data object Start : Page
 	data class Day(val day: String) : Page
 	data object Focus : Page
-	data class Note(val id: String) : Page
 	data class Reader(val read: dev.pshell.work.data.ReadText) : Page
-
-	/** an agent's transcript; [agent] as it was when opened */
-	data class Agent(val agent: dev.pshell.work.data.Agent) : Page
+	data object Settings : Page
 }
 
 class Nav {
@@ -75,7 +72,7 @@ class Nav {
 	val pages = mutableStateListOf<Page>()
 	/** the "Read fast" sheet, over whatever is shown */
 	var offer by mutableStateOf<dev.pshell.work.data.ReadText?>(null)
-	/** a chip of the Todos tab to show next (Notes, Reading) */
+	/** a chip of the Todos tab to show next (Reading) */
 	var todosView by mutableStateOf("")
 
 	fun push(page: Page) {
@@ -100,9 +97,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -118,7 +115,7 @@ private fun Needs(action: String, onClick: () -> Unit) {
 	}
 }
 
-/** The PCs' topics while the app is in front: agents of every linked PC, breaks and the guess of the first. */
+/** The PCs' topics while the app is in front: agents of every linked PC (the count on Track), breaks and the guess of the first. */
 @Composable
 private fun Topics(app: App) {
 	val pcs by app.core.pcs.collectAsState()
@@ -149,28 +146,25 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Track) { nav.go(TabId.Track) }
 	val page = nav.pages.lastOrNull()
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+	Box(Modifier.fillMaxSize()) {
+		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 			when (page) {
 				Page.Start -> StartScreen(app, nav)
 				is Page.Day -> DayScreen(app, nav, page.day)
 				Page.Focus -> FocusScreen(app, shell, nav)
-				is Page.Note -> NoteScreen(app, nav, page.id)
 				is Page.Reader -> ReaderScreen(app, nav, page.read)
-				is Page.Agent -> TranscriptScreen(app, nav, page.agent)
+				Page.Settings -> SettingsScreen(app, shell, nav)
 				null -> when (nav.tab) {
 					TabId.Track -> TrackScreen(app, nav)
 					TabId.Days -> DaysScreen(app, shell, nav)
 					TabId.Todos -> TodosScreen(app, nav)
-					TabId.Agents -> AgentsScreen(app, nav)
 				}
 			}
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) 96.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) })
-		else Box(Modifier.navigationBarsPadding())
+		Dock(TabId.entries.map { DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 	}
 	nav.offer?.let { ReadSheet(app, nav, it) }
 }

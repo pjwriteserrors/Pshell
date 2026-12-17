@@ -1,5 +1,6 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.Lang
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,5 +34,7 @@ fun Title(title: String, kicker: String? = null, trailing: @Composable RowScope.
 /** "Monday, 14 December" */
 fun todayKicker(): String {
 	val d = LocalDate.now()
-	return d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ", " + d.dayOfMonth + " " + d.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+	val weekday = d.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
+	val month = d.month.getDisplayName(TextStyle.FULL, Lang.locale)
+	return if (Lang.de) "$weekday, ${d.dayOfMonth}. $month" else weekday + ", " + d.dayOfMonth + " " + month
 }

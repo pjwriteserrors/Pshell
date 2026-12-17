@@ -34,6 +34,7 @@ Item {
 	}
 	readonly property var current: root.devices.find(d => d.id === TaskManager.device) ?? root.devices[0] ?? null
 	readonly property int currentIndex: Math.max(0, root.devices.findIndex(d => d.id === root.current?.id))
+	readonly property real graphRoom: stage.height - 330
 	property int lastIndex: 0
 	property int direction: 1
 
@@ -319,9 +320,11 @@ Item {
 		property alias format: live.format
 		property alias names: live.names
 		property alias fill: live.fill
+		property bool legend: false
+		property real room: 0
 
 		Layout.fillWidth: true
-		Layout.preferredHeight: 210
+		Layout.preferredHeight: Math.max(210, Math.min(440, graph.room))
 		radius: Theme.radius.huge
 		color: Theme.layer1
 		border.width: 1
@@ -334,6 +337,27 @@ Item {
 			anchors.fill: parent
 			anchors.topMargin: 10
 			span: TaskManager.span
+		}
+
+		Row {
+			visible: graph.legend && graph.colors.length > 1
+			anchors.right: parent.right
+			anchors.top: parent.top
+			anchors.rightMargin: Theme.gap.md
+			anchors.topMargin: Theme.gap.sm + 2
+			spacing: Theme.gap.md
+
+			StyledText {
+				text: "↓ Receive"
+				tone: graph.colors[0]
+				font.pixelSize: Theme.size.small
+			}
+
+			StyledText {
+				text: "↑ Send"
+				tone: graph.colors[1]
+				font.pixelSize: Theme.size.small
+			}
 		}
 	}
 
@@ -460,6 +484,7 @@ Item {
 			spacing: 18
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series.cpu ?? []]
 				colors: [Theme.primary]
 				maximum: 1
@@ -588,6 +613,7 @@ Item {
 			readonly property var memory: TaskManager.memory
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series.memory ?? [], root.series.swap ?? []]
 				colors: [Theme.secondary, Theme.warning]
 				names: ["Memory", "Swap"]
@@ -725,6 +751,7 @@ Item {
 			readonly property var gpu: TaskManager.gpus.find(g => `gpu:${g.pci}` === view.device) ?? null
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series[view.device] ?? []]
 				colors: [Theme.tertiary]
 				maximum: 1
@@ -814,6 +841,7 @@ Item {
 			readonly property var disk: TaskManager.disks.find(d => d.name === name) ?? null
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series[`disk:${parent.name}:r`] ?? [], root.series[`disk:${parent.name}:w`] ?? []]
 				colors: [Theme.success, Theme.primary]
 				names: ["Read", "Write"]
@@ -915,9 +943,11 @@ Item {
 			readonly property var net: TaskManager.network.find(n => n.name === name) ?? null
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series[`net:${parent.name}:d`] ?? [], root.series[`net:${parent.name}:u`] ?? []]
 				colors: [Theme.warning, Theme.primary]
 				names: ["In", "Out"]
+				legend: true
 				minimumScale: 131072
 				format: value => Format.rate(value)
 			}
@@ -955,6 +985,7 @@ Item {
 			spacing: 14
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series.temp ?? []]
 				colors: [Theme.danger]
 				minimumScale: 100
@@ -1085,6 +1116,7 @@ Item {
 			readonly property var power: root.system?.power ?? {}
 
 			Graph {
+				room: root.graphRoom
 				series: [root.series.watts ?? []]
 				colors: [Theme.success]
 				minimumScale: 10

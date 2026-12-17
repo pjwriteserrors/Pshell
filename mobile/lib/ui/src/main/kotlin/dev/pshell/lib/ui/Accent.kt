@@ -28,7 +28,9 @@ enum class AppAccent(private val role: ((Palette) -> Color)?, private val fixed:
 	Games(null, 0xFF8B7BFF),
 	Words(null, 0xFFA0B4C8),
 	Chat(null, 0xFFE8B98A),
-	Mind(null, 0xFFC4A7FF);
+	Mind(null, 0xFFC4A7FF),
+	Skin(null, 0xFFF4A7B9),
+	Kitchen(null, 0xFFFFA45C);
 
 	/** the accent on [palette]: a fixed colour gets darker on a light background until it reads */
 	fun color(palette: Palette): Color {

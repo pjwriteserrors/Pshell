@@ -1,5 +1,6 @@
 package dev.pshell.streams.ui
 
+import dev.pshell.lib.ui.tr
 import android.content.res.Configuration
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -68,7 +69,7 @@ import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
-import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.ConfirmSheet
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
@@ -125,7 +126,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 		try {
 			playable = repo.resolve(video = page.video.takeIf { !live }, channel = channel.takeIf { live }, liveUrl = liveItem?.url.orEmpty())
 		} catch (error: Exception) {
-			failed = error.message ?: "This does not play"
+			failed = error.message ?: tr("This does not play")
 		}
 		if (!live) segments = repo.sponsor(page.video)
 	}
@@ -216,7 +217,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 			}
 
 			override fun onPlayerError(error: PlaybackException) {
-				failed = error.message ?: "This does not play"
+				failed = error.message ?: tr("This does not play")
 				repo.message.value = failed
 			}
 		}
@@ -316,7 +317,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 		onSleep = {
 			sleep = Playback.nextSleep(sleep)
 			sleepAt = if (sleep > 0) System.currentTimeMillis() + sleep * 60_000L else 0L
-			if (sleep != 0) repo.message.value = if (sleep == Playback.END) "Stops at the end of this episode" else "Stops in $sleep min"
+			if (sleep != 0) repo.message.value = if (sleep == Playback.END) tr("Stops at the end of this episode") else tr("Stops in %d min", sleep)
 		},
 		onPrevious = previous?.let { { switchTo(it.id) } },
 		onNext = next?.let { { switchTo(it.id) } },
@@ -326,7 +327,7 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 	if (shell.inPip || landscape) {
 		Box(Modifier.fillMaxSize().background(Color.Black)) {
 			Picture(player, Modifier.fillMaxSize())
-			if (!shell.inPip && skipTo != null) SkipButton(if (inIntro) "Skip intro" else "Skip outro", Modifier.align(Alignment.BottomEnd).padding(24.dp)) { player.seekTo((skipTo * 1000).toLong()) }
+			if (!shell.inPip && skipTo != null) SkipButton(if (inIntro) tr("Skip intro") else tr("Skip outro"), Modifier.align(Alignment.BottomEnd).padding(24.dp)) { player.seekTo((skipTo * 1000).toLong()) }
 			if (!shell.inPip) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { if (player.isPlaying) player.pause() else player.play() })
 			if (menu) PauseMenu(player, paused, wide = true)
 		}
@@ -344,15 +345,15 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 					if (line.isNotEmpty()) Text(line, color = Color.White, style = Theme.text(11.5f), maxLines = 3, overflow = TextOverflow.Ellipsis)
 				}
 			}
-			if (skipTo != null) SkipButton(if (inIntro) "Skip intro" else "Skip outro", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 14.dp)) { player.seekTo((skipTo * 1000).toLong()) }
-			if (inRecap) SkipButton("Skip recap", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 14.dp)) { player.seekToNextMediaItem() }
+			if (skipTo != null) SkipButton(if (inIntro) tr("Skip intro") else tr("Skip outro"), Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 14.dp)) { player.seekTo((skipTo * 1000).toLong()) }
+			if (inRecap) SkipButton(tr("Skip recap"), Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 14.dp)) { player.seekToNextMediaItem() }
 			upNext?.let { next ->
 				val nextTitle = repo.snapshot.value.episodeById[next]?.let { (s, e) -> "${s.name} · ${Format.episode(e)}" } ?: ""
 				Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.75f)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 					Text(nextTitle, color = Color.White, style = Theme.text(13.5f, 600), maxLines = 1)
 					Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-						Btn("Stop", { upNext = null }, primary = false, height = 36.dp, size = 13f)
-						Btn("Play · $countdown", { upNext = null; nav.push(Page.Play(video = next)) }, icon = "play", height = 36.dp, size = 13f)
+						Btn(tr("Stop"), { upNext = null }, primary = false, height = 36.dp, size = 13f)
+						Btn(tr("Play · %d", countdown), { upNext = null; nav.push(Page.Play(video = next)) }, icon = "play", height = 36.dp, size = 13f)
 					}
 				}
 			}
@@ -377,26 +378,26 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 		if (pc != null) {
 			Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				if (!live && series != null) {
-					ToolTile("account_question_outline", "Who", tool == "who") {
+					ToolTile("account_question_outline", tr("Who"), tool == "who") {
 						tool = "who"
 						scope.launch {
 							runCatching { repo.pcCall("who", mapOf("series" to series.id, "video" to page.video, "at" to position / 1000.0)) }
 								.onSuccess { data ->
 									val person = data["people"].list.firstOrNull()
-									who = if (person == null) ("Nobody named just now" to "") else {
+									who = if (person == null) (tr("Nobody named just now") to "") else {
 										val ago = ((position / 1000.0 - (person["at"].num ?: 0.0)) / 60).toInt()
 										val fact = person["facts"].list.firstOrNull()?.let { it["value"].str }.orEmpty()
-										person["name"].str to listOf(fact, if (ago >= 1) "last named $ago min ago" else "named just now").filter { it.isNotEmpty() }.joinToString(" · ")
+										person["name"].str to listOf(fact, if (ago >= 1) tr("last named %d min ago", ago) else tr("named just now")).filter { it.isNotEmpty() }.joinToString(" · ")
 									}
 								}
 								.onFailure { repo.message.value = it.message }
 							tool = ""
 						}
 					}
-					ToolTile("help_circle_outline", "Ask", tool == "ask" || answer != null) { asking = true }
+					ToolTile("help_circle_outline", tr("Ask"), tool == "ask" || answer != null) { asking = true }
 				}
 				if (!live) {
-					ToolTile("flash_outline", "Highlights", moments.isNotEmpty()) {
+					ToolTile("flash_outline", tr("Highlights"), moments.isNotEmpty()) {
 						if (moments.isNotEmpty()) {
 							moments = emptyList()
 							return@ToolTile
@@ -406,20 +407,20 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 							runCatching { repo.pcCall("highlights", mapOf("video" to page.video)) }
 								.onSuccess { data ->
 									moments = data["moments"].list.map { Moment(it["at"].num ?: 0.0, it["end"].num ?: 0.0) }
-									if (moments.isEmpty()) repo.message.value = "Listening to it first"
+									if (moments.isEmpty()) repo.message.value = tr("Listening to it first")
 								}
 								.onFailure { repo.message.value = it.message }
 							tool = ""
 						}
 					}
-					ToolTile("content_cut", "Clip", false) {
+					ToolTile("content_cut", tr("Clip"), false) {
 						scope.launch {
 							runCatching { repo.pcCall("clip", mapOf("video" to page.video, "at" to position / 1000.0, "seconds" to 30)) }
-								.onSuccess { repo.message.value = "Clip kept" }.onFailure { repo.message.value = it.message }
+								.onSuccess { repo.message.value = tr("Clip kept") }.onFailure { repo.message.value = it.message }
 						}
 					}
 				}
-				ToolTile("monitor", "On PC", false) { playOnPc() }
+				ToolTile("monitor", tr("On PC"), false) { playOnPc() }
 			}
 		}
 		answer?.let { found ->
@@ -444,23 +445,23 @@ fun PlayerScreen(app: App, shell: Shell, nav: Nav, page: Page.Play) {
 
 	if (asking && series != null) {
 		var question by remember { mutableStateOf("") }
-		Ask("Ask", "Ask", {
+		ConfirmSheet(tr("Ask"), tr("Ask"), onDismiss = { asking = false }, onConfirm = confirm@{
 			asking = false
 			val asked = question.trim()
-			if (asked.isEmpty()) return@Ask
+			if (asked.isEmpty()) return@confirm
 			tool = "ask"
 			scope.launch {
 				runCatching { repo.pcCall("ask", mapOf("series" to series.id, "video" to page.video, "at" to position / 1000.0, "question" to asked), 240) }
 					.onSuccess { data ->
 						val text = data["answer"].str
 						answer = if (text.isNotEmpty()) Answer(asked, text, data["quote"].str)
-						else Answer(asked, data["why"].str.ifEmpty { "No sure answer" }, data["lines"].list.firstOrNull()?.let { it["text"].str }.orEmpty())
+						else Answer(asked, data["why"].str.ifEmpty { tr("No sure answer") }, data["lines"].list.firstOrNull()?.let { it["text"].str }.orEmpty())
 					}
 					.onFailure { repo.message.value = it.message }
 				tool = ""
 			}
-		}, { asking = false }, enabled = question.isNotBlank()) {
-			Field(question, { question = it }, "Where did the key come from?")
+		}) {
+			Field(question, { question = it }, tr("Where did the key come from?"))
 		}
 	}
 }
@@ -473,7 +474,7 @@ private fun Info(title: String, channel: String, live: Boolean, synced: Boolean)
 			if (live) LiveTag()
 			Text(title, color = Color(0xFFEEEEEE), style = Theme.text(16.5f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
 		}
-		val meta = listOf(channel, if (synced) "progress synced" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+		val meta = listOf(channel, if (synced) tr("progress synced") else "").filter { it.isNotEmpty() }.joinToString(" · ")
 		if (meta.isNotEmpty()) Text(meta, Modifier.padding(top = 3.dp), color = Color(0xFF999999), style = Theme.text(12f), maxLines = 1)
 	}
 }

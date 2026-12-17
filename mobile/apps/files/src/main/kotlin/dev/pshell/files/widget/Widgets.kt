@@ -1,5 +1,7 @@
 package dev.pshell.files.widget
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.lib.ui.AppAccent
 import dev.pshell.lib.widget.Pics
 import dev.pshell.lib.widget.WColors
@@ -59,6 +61,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.pshell.files.App
+import dev.pshell.files.ui.labelName
+import dev.pshell.files.ui.placeName
 import dev.pshell.files.MainActivity
 import dev.pshell.files.data.Format
 import dev.pshell.files.data.Kind
@@ -167,10 +171,10 @@ class ShelfWidget : GlanceAppWidget() {
 			val colors = WColors(app.palette.collectAsState().value, AppAccent.Files)
 			val shelf = app.repo.shelves.collectAsState().value.open.firstOrNull()
 			val items = shelf?.items.orEmpty()
-			val name = shelf?.name ?: "Shelf"
+			val name = shelf?.name ?: tr("Shelf")
 			val open = actionStartActivity(Widgets.open(context, MainActivity.TAB_SHELVES))
 			val add = actionStartActivity(Widgets.open(context, MainActivity.TAB_SHELVES, add = true))
-			val count = if (items.size == 1) "1 item" else "${items.size} items"
+			val count = trn(items.size, "%d item", "%d items")
 			when (WSize.current) {
 				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = add, padding = 0.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("tray_arrow_down", 26.dp, colors.onAccent) }
@@ -248,7 +252,7 @@ private fun ColumnScope.EmptyShelf(colors: WColors, add: androidx.glance.action.
 	Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 		Tile("plus", 48.dp, colors.accent, colors.onAccent, add)
 		Spacer(GlanceModifier.height(8.dp))
-		WText("Shelf is empty", colors.muted, 12.5f)
+		WText(tr("Shelf is empty"), colors.muted, 12.5f)
 	}
 }
 
@@ -268,7 +272,7 @@ class DownloadsWidget : GlanceAppWidget() {
 			val fraction = if (busy) summary.fraction else 0f
 			val percent = "${(fraction * 100).toInt()} %"
 			val eta = Format.eta(summary.eta)
-			val running = if (summary.running == 1) "1 running" else "${summary.running} running"
+			val running = trn(summary.running, "%d running", "%d running")
 			val look = if (busy) WLook.Solid else WLook.Card
 			val fg = colors.content(look)
 			val soft = colors.secondary(look)
@@ -285,8 +289,8 @@ class DownloadsWidget : GlanceAppWidget() {
 						RingBox(fraction, colors.accent, colors.track, 44.dp, 5.dp) { WGlyph("download", 18.dp, colors.accent) }
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(if (busy) speed else "Idle", colors.fg, 14f, bold = true)
-							WText(if (busy) running else "Downloads", colors.muted, 11.5f)
+							WText(if (busy) speed else tr("Idle"), colors.fg, 14f, bold = true)
+							WText(if (busy) running else tr("Downloads"), colors.muted, 11.5f)
 						}
 					}
 				}
@@ -305,7 +309,7 @@ class DownloadsWidget : GlanceAppWidget() {
 					} else Row(verticalAlignment = Alignment.CenterVertically) {
 						WGlyph("check_circle", 24.dp, colors.green)
 						Spacer(GlanceModifier.width(8.dp))
-						WText("No downloads", colors.fg, 14f, bold = true)
+						WText(tr("No downloads"), colors.fg, 14f, bold = true)
 					}
 					Spacer(GlanceModifier.defaultWeight())
 				}
@@ -315,7 +319,7 @@ class DownloadsWidget : GlanceAppWidget() {
 						Spacer(GlanceModifier.width(12.dp))
 						Column(GlanceModifier.defaultWeight()) {
 							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-								WText(if (busy) summary.name else "No downloads", colors.fg, 13.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+								WText(if (busy) summary.name else tr("No downloads"), colors.fg, 13.5f, bold = true, modifier = GlanceModifier.defaultWeight())
 								if (busy) WText(percent, colors.muted, 12f)
 							}
 							Spacer(GlanceModifier.height(5.dp))
@@ -333,7 +337,7 @@ class DownloadsWidget : GlanceAppWidget() {
 				WSize.S22, WSize.S32 -> WSurface(colors, look, onClick = open) {
 					val wide = WSize.current == WSize.S32
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Downloads", soft, "download_outline")
+						WLabel(tr("Downloads"), soft, "download_outline")
 						Spacer(GlanceModifier.defaultWeight())
 						if (wide && busy) WText(running, soft, 11.5f)
 					}
@@ -350,8 +354,8 @@ class DownloadsWidget : GlanceAppWidget() {
 					} else {
 						WGlyph("check_circle", 34.dp, colors.green)
 						Spacer(GlanceModifier.height(6.dp))
-						WText("No downloads", colors.fg, 14f, bold = true)
-						WText("All done", colors.muted, 12f)
+						WText(tr("No downloads"), colors.fg, 14f, bold = true)
+						WText(tr("All done"), colors.muted, 12f)
 						Spacer(GlanceModifier.defaultWeight())
 					}
 				}
@@ -360,7 +364,7 @@ class DownloadsWidget : GlanceAppWidget() {
 					val inkSoft = colors.secondary(WLook.Ink)
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-							WLabel(if (busy) "Downloads · $running" else "Downloads", inkSoft, "download_outline")
+							WLabel(if (busy) tr("Downloads · %s", running) else tr("Downloads"), inkSoft, "download_outline")
 							Spacer(GlanceModifier.defaultWeight())
 							if (busy) {
 								Row(verticalAlignment = Alignment.Bottom) {
@@ -369,12 +373,12 @@ class DownloadsWidget : GlanceAppWidget() {
 									WText(unit, inkSoft, 13f)
 								}
 								WText(summary.name, inkSoft, 12.5f)
-								WText(listOf(percent, eta.let { if (it.isNotEmpty()) "$it left" else "" }).filter { it.isNotEmpty() }.joinToString(" · "), inkSoft, 12f)
+								WText(listOf(percent, eta.let { if (it.isNotEmpty()) tr("%s left", it) else "" }).filter { it.isNotEmpty() }.joinToString(" · "), inkSoft, 12f)
 							} else {
 								WGlyph("check_circle", 34.dp, colors.green)
 								Spacer(GlanceModifier.height(8.dp))
-								WText("No downloads", ink, 18f, bold = true)
-								WText("All done", inkSoft, 12.5f)
+								WText(tr("No downloads"), ink, 18f, bold = true)
+								WText(tr("All done"), inkSoft, 12.5f)
 								Spacer(GlanceModifier.defaultWeight())
 							}
 						}
@@ -416,11 +420,11 @@ class TransfersWidget : GlanceAppWidget() {
 					Tile(icon(line.to), 32.dp, if (line.failed) colors.red.copy(alpha = 0.2f) else colors.accentSoft, if (line.failed) colors.red else colors.accent)
 					Spacer(GlanceModifier.width(10.dp))
 					if (wide) {
-						WText(line.label, colors.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
-						WText("${line.from} → ${line.to} · " + if (line.failed) "failed" else Format.time(line.at), if (line.failed) colors.red else colors.muted, 11.5f)
+						WText(labelName(line.label), colors.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText("${placeName(line.from)} → ${placeName(line.to)} · " + if (line.failed) tr("failed") else Format.time(line.at), if (line.failed) colors.red else colors.muted, 11.5f)
 					} else Column(GlanceModifier.defaultWeight()) {
-						WText(line.label, colors.fg, 13f, bold = true)
-						WText("${line.from} → ${line.to}" + if (line.failed) " · failed" else "", if (line.failed) colors.red else colors.muted, 11.5f)
+						WText(labelName(line.label), colors.fg, 13f, bold = true)
+						WText("${placeName(line.from)} → ${placeName(line.to)}" + if (line.failed) " · " + tr("failed") else "", if (line.failed) colors.red else colors.muted, 11.5f)
 					}
 				}
 			}
@@ -430,45 +434,45 @@ class TransfersWidget : GlanceAppWidget() {
 						Tile("swap_horizontal", 40.dp, colors.accentSoft, colors.accent)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(last?.label ?: "Transfers", colors.fg, 13.5f, bold = true)
-							WText(last?.let { "${it.from} → ${it.to}" } ?: "Nothing yet", if (last?.failed == true) colors.red else colors.muted, 11.5f)
+							WText(last?.label?.let(::labelName) ?: tr("Transfers"), colors.fg, 13.5f, bold = true)
+							WText(last?.let { "${placeName(it.from)} → ${placeName(it.to)}" } ?: tr("Nothing yet"), if (last?.failed == true) colors.red else colors.muted, 11.5f)
 						}
 					}
 				}
 				WSize.S31, WSize.S41 -> WSurface(colors, WLook.Card, onClick = open, padding = 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						if (last == null) WText("No transfers yet", colors.muted, 13f)
+						if (last == null) WText(tr("No transfers yet"), colors.muted, 13f)
 						else {
 							val roomy = LocalSize.current.width >= 300.dp
 							Devices(if (roomy) 36.dp else 30.dp)
 							Spacer(GlanceModifier.width(10.dp))
 							Column(GlanceModifier.defaultWeight()) {
-								WText(last.label, colors.fg, 13.5f, bold = true)
-								WText(if (roomy) "${last.from} → ${last.to} · ${Format.time(last.at)}" else Format.time(last.at), if (last.failed) colors.red else colors.muted, 11.5f)
+								WText(labelName(last.label), colors.fg, 13.5f, bold = true)
+								WText(if (roomy) "${placeName(last.from)} → ${placeName(last.to)} · ${Format.time(last.at)}" else Format.time(last.at), if (last.failed) colors.red else colors.muted, 11.5f)
 							}
 							Spacer(GlanceModifier.width(8.dp))
-							WText(if (last.failed) "Failed" else "Done", if (last.failed) colors.red else colors.green, 12f, bold = true)
+							WText(if (last.failed) tr("Failed") else tr("Done"), if (last.failed) colors.red else colors.green, 12f, bold = true)
 						}
 					}
 				}
 				WSize.S22 -> WSurface(colors, WLook.Card, onClick = open) {
-					WLabel("Transfers", colors.muted, "swap_horizontal")
+					WLabel(tr("Transfers"), colors.muted, "swap_horizontal")
 					Spacer(GlanceModifier.defaultWeight())
-					if (last == null) WText("Nothing yet", colors.muted, 13f)
+					if (last == null) WText(tr("Nothing yet"), colors.muted, 13f)
 					else {
 						Row(verticalAlignment = Alignment.CenterVertically) { Devices(36.dp) }
 						Spacer(GlanceModifier.height(8.dp))
-						WText(last.label, colors.fg, 13.5f, bold = true)
-						WText(if (last.failed) "failed" else Format.time(last.at), if (last.failed) colors.red else colors.muted, 11.5f)
+						WText(labelName(last.label), colors.fg, 13.5f, bold = true)
+						WText(if (last.failed) tr("failed") else Format.time(last.at), if (last.failed) colors.red else colors.muted, 11.5f)
 					}
 				}
 				else -> {
 					val wide = WSize.current != WSize.S32
 					val rows = when (WSize.current) { WSize.S32 -> 2; WSize.S43 -> 5; WSize.S44 -> 5; else -> 3 }
 					WSurface(colors, WLook.Card, onClick = open, padding = if (wide) 16.dp else 14.dp) {
-						WLabel("Transfers", colors.muted, "swap_horizontal")
+						WLabel(tr("Transfers"), colors.muted, "swap_horizontal")
 						Spacer(GlanceModifier.defaultWeight())
-						if (lines.isEmpty()) WText("No transfers yet", colors.muted, 13f)
+						if (lines.isEmpty()) WText(tr("No transfers yet"), colors.muted, 13f)
 						for (line in lines.take(rows)) Line(line, wide)
 					}
 				}

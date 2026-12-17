@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.core.App
 import dev.pshell.core.link.PcLink
 import kotlinx.coroutines.launch
@@ -47,7 +48,7 @@ object Phone {
 	/** A call whose answer nobody waits for; a failure is shown once. */
 	fun run(app: App, pc: String, topic: String, action: String, args: JsonObject = JsonObject(emptyMap()), quiet: Boolean = false) {
 		app.links.scope.launch {
-			val link = pc(app, pc) ?: return@launch if (!quiet) app.say("Not connected") else Unit
+			val link = pc(app, pc) ?: return@launch if (!quiet) app.say(tr("Not connected")) else Unit
 			try {
 				link.call(topic, action, args)
 			} catch (error: kotlinx.coroutines.CancellationException) {

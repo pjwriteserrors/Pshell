@@ -97,6 +97,14 @@ class Coach(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Refused):
             await self.hub.call("train", "coach", dict(STATE, id=""), origin=self.phone)
 
+    async def test_a_pause_holds_the_rest_and_starts_on_the_pc_clock(self):
+        await self.hub.call("train", "coach", dict(STATE, paused=True, paused_ms=30_000), origin=self.phone)
+        data = self.shell.events("coach")[0]["data"]
+        self.assertEqual((data["paused"], data["rest_until"], data["rest_held"]), (True, 0, 52_000))
+        self.assertTrue(train.now_ms() - 31_000 <= data["paused_since"] <= train.now_ms() - 30_000)
+        await self.hub.call("train", "act", {"action": "resume"}, origin=self.shell)
+        self.assertEqual(self.phone.events("action")[0]["data"]["action"], "resume")
+
     async def test_the_shells_buttons_reach_only_the_phone_of_the_session(self):
         with self.assertRaises(Refused) as caught:
             await self.hub.call("train", "act", {"action": "done"}, origin=self.shell)

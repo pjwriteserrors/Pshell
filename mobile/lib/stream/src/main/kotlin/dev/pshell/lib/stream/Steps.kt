@@ -1,5 +1,6 @@
 package dev.pshell.lib.stream
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,6 @@ fun PairRow(pin: String, onPin: (String) -> Unit, onPair: () -> Unit, onMoonligh
 	Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Field(pin, { onPin(it.filter(Char::isDigit).take(4)) }, "PIN", Modifier.weight(1f), icon = "dialpad", keyboard = KeyboardType.NumberPassword, mono = true)
 		if (onMoonlight != null) Btn("Moonlight", onMoonlight, primary = false, height = 48.dp, padding = 16.dp)
-		Btn("Pair", onPair, height = 48.dp, padding = 16.dp, enabled = pin.length == 4)
+		Btn(tr("Pair"), onPair, height = 48.dp, padding = 16.dp, enabled = pin.length == 4)
 	}
 }

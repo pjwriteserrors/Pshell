@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen – prototype</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.stage { display: flex; justify-content: center; align-items: flex-start; gap: 28px; padding: 10px 20px 60px; flex-wrap: wrap; }
+.devcol { display: flex; flex-direction: column; gap: 22px; align-items: center; }
+.devcap { font-size: 12.5px; color: var(--muted); align-self: flex-start; margin-left: 6px; }
+.demo { width: 210px; display: flex; flex-direction: column; gap: 7px; position: sticky; top: 20px; }
+.demo h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.demo button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--fg); }
+.demo button:hover { background: var(--surface-3); }
+.demo button.on { background: var(--app-soft); color: var(--app); }
+.demo button .i { font-size: 17px; }
+.phone [data-a], #pc [data-a], #watch [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.sheet { max-height: 90%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes sp { to { transform: rotate(360deg); } }
+@keyframes pop { 50% { transform: scale(.94); } }
+.view { animation: fade .15s; }
+.dock > div { cursor: pointer; }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 30; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; animation: up .2s; }
+.toast .u { margin-left: auto; color: var(--app); font-weight: 750; }
+[data-palette="paper"] .toast .u { color: color-mix(in oklab, var(--app) 60%, #fff); }
+.spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--surface-3); border-top-color: var(--app); animation: sp .8s linear infinite; margin: 0 auto; }
+.in { width: 100%; height: 50px; border-radius: 18px; background: var(--surface-2); border: 0; outline: none; color: var(--fg); font: inherit; font-size: 16px; padding: 0 16px; }
+.in:focus { box-shadow: inset 0 0 0 2px var(--app-line); }
+.stepper { display: flex; align-items: center; gap: 2px; background: var(--surface-2); border-radius: 999px; padding: 3px; flex: none; }
+.stepper > div { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; }
+.stepper > b { min-width: 52px; text-align: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.kv { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-top: 1px solid var(--line); font-size: 14px; }
+.kv:first-child { border-top: 0; }
+.kv .k { color: var(--muted); flex: 1; }
+.ah { display: flex; align-items: center; gap: 8px; margin: 20px 6px 9px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.ah .i { font-size: 17px; color: var(--app); }
+.ah .r { margin-left: auto; color: var(--app); font-size: 12.5px; }
+.src { display: inline-flex; align-items: center; gap: 3px; height: 19px; padding: 0 7px; border-radius: 7px; background: var(--surface-3); color: var(--muted); font-size: 11px; font-weight: 650; flex: none; }
+.src .i { font-size: 12px; }
+.av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 750; flex: none; }
+.av.me { background: var(--app); color: var(--on-app); }
+.av.ev { background: #f4a7b9; color: #3a0d1a; }
+
+/* shop cards */
+.addbar { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.addbar .in { height: 48px; border-radius: 24px; padding-left: 44px; }
+.addbar .wrap { position: relative; flex: 1; }
+.addbar .wrap > .i { position: absolute; left: 15px; top: 13px; font-size: 21px; color: var(--app); }
+.sugg { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+.sugg .chip { height: 32px; font-size: 13px; }
+.sugg .chip .i { color: var(--app); }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sc { background: var(--surface); border-radius: 22px; padding: 13px 14px 12px; min-height: 92px; display: flex; flex-direction: column; position: relative; box-shadow: inset 0 1px 0 var(--hi); transition: background .15s; }
+.sc:active { animation: pop .18s; }
+.sc .ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: var(--app-soft); color: var(--app); }
+.sc .n { font-size: 15.5px; font-weight: 680; letter-spacing: -.2px; margin-top: auto; padding-top: 8px; line-height: 1.2; }
+.sc .q { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.sc .s { position: absolute; right: 12px; top: 12px; font-size: 15px; color: var(--faint); }
+.sc.got { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.sc.got .n { color: var(--muted); text-decoration: line-through; }
+.sc.got .ic { background: var(--app); color: var(--on-app); }
+.sc .x { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); display: grid; place-items: center; font-size: 15px; }
+.sc .stepper { margin-top: 8px; align-self: flex-start; transform: scale(.88); transform-origin: left; }
+.donebar { position: absolute; left: 14px; right: 14px; bottom: 96px; z-index: 7; }
+.donebar .btn { width: 100%; height: 54px; border-radius: 20px; box-shadow: 0 10px 26px color-mix(in oklab, var(--app) 35%, transparent); }
+
+/* cook */
+.rc { border-radius: 24px; padding: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); display: flex; flex-direction: column; gap: 5px; }
+.rc .ph { height: 74px; border-radius: 16px; display: grid; place-items: center; font-size: 32px; background: linear-gradient(135deg, var(--c1), var(--c2)); color: rgba(255,255,255,.92); position: relative; }
+.rc .ph .tag { position: absolute; left: 7px; top: 7px; height: 22px; padding: 0 7px; border-radius: 8px; background: rgba(0,0,0,.35); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; gap: 3px; }
+.rc .ph .tag .i { font-size: 12px; }
+.pic { background: radial-gradient(circle at 50% 52%, var(--c1) 0 26%, color-mix(in srgb, var(--c1) 55%, #fff) 27% 31%, #f4f1ea 32% 44%, #d9d3c7 45% 47%, transparent 48%), linear-gradient(135deg, #6b4a32, #3a2817) !important; }
+.pic > .i { display: none; }
+.picbox { position: relative; height: 190px; border-radius: 24px; }
+.picbox .x { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center; font-size: 18px; }
+.rc .ph.pic { height: 96px; }
+.rc .n { font-weight: 700; font-size: 14.5px; letter-spacing: -.2px; margin-top: 4px; }
+.rc .m { display: flex; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.week { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; }
+.wd { flex: none; width: 116px; border-radius: 20px; padding: 11px 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.wd .d { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.wd .n { font-size: 13.5px; font-weight: 680; margin-top: 4px; line-height: 1.2; min-height: 33px; }
+.wd .st { font-size: 11.5px; margin-top: 4px; }
+.wd.empty { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.wd.empty .n { color: var(--faint); font-weight: 600; }
+.nut { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.nut b { display: block; font-size: 19px; font-weight: 750; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.nut span { font-size: 11px; color: var(--muted); }
+.ing { display: flex; align-items: center; gap: 11px; padding: 10px 4px; }
+.ing + .ing { border-top: 1px solid var(--line); }
+.ing .d { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; flex: none; }
+.ing .d.have { background: color-mix(in oklab, var(--green) 20%, transparent); color: var(--green); }
+.ing .d.miss { background: color-mix(in oklab, var(--amber) 20%, transparent); color: var(--amber); }
+.ing .d.list { background: var(--app-soft); color: var(--app); }
+.stp { display: flex; gap: 12px; padding: 10px 4px; }
+.stp + .stp { border-top: 1px solid var(--line); }
+.stp .k { width: 26px; height: 26px; border-radius: 50%; background: var(--surface-3); display: grid; place-items: center; font-size: 12.5px; font-weight: 750; flex: none; }
+.stp .t { font-size: 14px; line-height: 1.45; flex: 1; }
+.botbar { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 8px; z-index: 7; }
+.botbar .btn { height: 56px; border-radius: 20px; }
+.cook { position: absolute; inset: 0; background: var(--bg); z-index: 12; display: flex; flex-direction: column; animation: fade .15s; }
+.cook .body { flex: 1; padding: 10px 24px; display: flex; flex-direction: column; }
+.cook .stxt { font-size: 26px; font-weight: 650; letter-spacing: -.6px; line-height: 1.3; margin-top: 18px; }
+.cook .dots { display: flex; gap: 5px; }
+.cook .dots i { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); }
+.cook .dots i.on { background: var(--app); }
+.timer { margin-top: 26px; align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 14px; border-radius: 22px; background: var(--app-soft); color: var(--app); font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.timer .i { font-size: 26px; }
+.timer.run { background: var(--app); color: var(--on-app); }
+.cook .nav { display: flex; gap: 10px; padding: 0 16px 26px; }
+.cook .nav .btn { flex: 1; height: 58px; border-radius: 22px; }
+.pick { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.pick:first-child { border-top: 0; }
+.pick .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--surface-3); flex: none; }
+
+/* import / Claude requests */
+.req { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.req + .req { margin-top: 8px; }
+.req .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); flex: none; position: relative; }
+.req .tx { flex: 1; min-width: 0; }
+.req .tt { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.req .st { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.req.ready { background: var(--app-soft); }
+.req.failed .st { color: var(--red); }
+.mini-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--app); animation: sp .8s linear infinite; flex: none; }
+.ta { width: 100%; min-height: 70px; border-radius: 16px; background: var(--surface-2); border: 0; outline: none; color: var(--fg); font: inherit; font-size: 14.5px; padding: 12px 14px; resize: none; }
+.ta:focus { box-shadow: inset 0 0 0 2px var(--app-line); }
+.srcrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); font-size: 13.5px; }
+.srcrow .i { font-size: 20px; }
+.thumbs { display: flex; gap: 8px; }
+.thumbs > div { width: 64px; height: 80px; border-radius: 12px; background: linear-gradient(160deg, #e9dcc4, #b49a74); display: grid; place-items: center; color: #5a4632; font-size: 24px; }
+.thumbs > div.add { background: var(--surface-2); color: var(--muted); }
+.rv { display: flex; align-items: center; gap: 10px; padding: 9px 4px; }
+.rv + .rv { border-top: 1px solid var(--line); }
+.rv .o { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+.rv.unsure { background: color-mix(in oklab, var(--amber) 10%, transparent); border-radius: 12px; margin: 2px -4px; padding: 9px 8px; }
+.rv .q { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; flex: none; }
+.rv.unsure .q { background: color-mix(in oklab, var(--amber) 22%, transparent); color: var(--amber); }
+.rv:not(.unsure) .q { background: color-mix(in oklab, var(--green) 20%, transparent); color: var(--green); }
+.newtag { font-size: 10.5px; font-weight: 750; color: var(--app); margin-left: 6px; }
+/* offers */
+.off { display: flex; align-items: center; gap: 12px; padding: 11px 10px; }
+.off + .off { box-shadow: 0 -1px 0 var(--line); }
+.off .pct { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 13.5px; font-weight: 800; background: color-mix(in oklab, var(--red) 18%, transparent); color: var(--red); flex: none; }
+.off .tx { flex: 1; min-width: 0; }
+.off .tt { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.off .st { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.off .pr { text-align: right; flex: none; }
+.off .pr b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.off .pr s { font-size: 11.5px; color: var(--faint); }
+.sale { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; height: 19px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 750; background: color-mix(in oklab, var(--red) 16%, transparent); color: var(--red); align-self: flex-start; }
+.sc.got .sale { display: none; }
+/* pantry */
+.lvl { display: flex; gap: 3px; }
+.lvl i { width: 16px; height: 22px; border-radius: 6px; background: var(--surface-3); }
+.lvl i.on { background: var(--app); }
+.lvl.low i.on { background: var(--amber); }
+.lvl.out i { background: color-mix(in oklab, var(--red) 25%, var(--surface-3)); }
+
+.exp { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 700; background: var(--surface-3); color: var(--muted); flex: none; }
+.exp.soon { background: color-mix(in oklab, var(--amber) 22%, transparent); color: var(--amber); }
+.exp.now { background: color-mix(in oklab, var(--red) 22%, transparent); color: var(--red); }
+.exp .i { font-size: 12px; }
+.fit { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 700; background: color-mix(in oklab, var(--green) 18%, transparent); color: var(--green); flex: none; }
+.fit.warn { background: color-mix(in oklab, var(--amber) 20%, transparent); color: var(--amber); }
+.fit .i { font-size: 12px; }
+.hint { display: flex; gap: 12px; align-items: flex-start; padding: 12px 12px 12px 14px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.hint + .hint { margin-top: 6px; }
+.hint .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; flex: none; background: var(--app-soft); color: var(--app); }
+.hint.warn .ic { background: color-mix(in oklab, var(--amber) 18%, transparent); color: var(--amber); }
+.hint .t { font-size: 14px; font-weight: 680; line-height: 1.3; }
+.hint .b { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.mac { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.mac + .mac { margin-top: 7px; }
+.mac .k { width: 58px; color: var(--muted); }
+.mac .bar { flex: 1; height: 7px; position: relative; }
+.mac .bar .add { position: absolute; top: 0; bottom: 0; border-radius: 0 4px 4px 0; opacity: .55; }
+.mac .v { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.uc { background: var(--surface); border-radius: 24px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.uc + .uc { margin-top: 8px; }
+.uc .top { display: flex; gap: 12px; align-items: center; }
+.uc .ph { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; color: #fff; flex: none; }
+.uc .uses { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+
+/* lock / home */
+.lock { background: radial-gradient(120% 70% at 30% 10%, color-mix(in oklab, var(--app) 30%, #2a1a10) 0%, #1a120c 55%, #0b0806 100%); color: #fff; }
+.lock .clock { text-align: center; font-size: 84px; font-weight: 300; letter-spacing: -3px; margin-top: 40px; line-height: 1; }
+.lock .date { text-align: center; font-size: 15px; opacity: .8; margin-top: 8px; }
+.notif { margin: 8px 12px 0; background: rgba(34,28,24,.9); backdrop-filter: blur(16px); border-radius: 24px; padding: 13px 14px; color: #f1eeea; animation: up .2s; }
+.notif .hd { display: flex; align-items: center; gap: 7px; font-size: 12px; color: rgba(255,255,255,.6); }
+.notif .hd .i { color: var(--app); font-size: 15px; }
+.notif .t { font-weight: 700; font-size: 15px; margin-top: 7px; }
+.notif .b { font-size: 13px; color: rgba(255,255,255,.72); margin-top: 2px; }
+.notif .acts { display: flex; gap: 8px; margin-top: 11px; }
+.notif .acts > div { flex: 1; height: 36px; border-radius: 18px; background: rgba(255,255,255,.1); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.notif .acts > div.p { background: var(--app); color: var(--on-app); }
+.unlock { text-align: center; font-size: 12.5px; opacity: .6; padding: 16px 0 26px; }
+.home { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(120% 70% at 30% 0%, color-mix(in oklab, var(--app) 26%, #22160e), #0c0907 70%); color: #fff; }
+.hw { border-radius: 26px; background: rgba(34,26,20,.74); backdrop-filter: blur(16px); padding: 14px 16px; }
+.hw .wl { font-size: 11.5px; font-weight: 650; opacity: .72; display: flex; align-items: center; gap: 5px; }
+.hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px; }
+.hgrid .span { grid-column: span 2; }
+.hcards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.hcards > div { background: rgba(255,255,255,.08); border-radius: 13px; padding: 8px 9px; font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hplus { width: 32px; height: 32px; border-radius: 11px; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 19px; }
+.appgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 8px; padding: 6px 22px; }
+.appgrid > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; }
+.appgrid .ic { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 28px; background: rgba(255,255,255,.12); }
+.appgrid .ic.me { background: color-mix(in oklab, var(--app) 30%, #2a1a10); color: var(--app); }
+
+/* PC shell */
+#pc { width: 430px; height: 806px; border-radius: 18px; overflow: hidden; position: relative; background: radial-gradient(120% 80% at 80% 0%, #2a3a52 0%, #141b26 50%, #0b0e13 100%); box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 0 0 1.5px #262b33; }
+[data-palette="paper"] #pc { background: radial-gradient(120% 80% at 80% 0%, #c9d6e6 0%, #e3e8ee 60%, #d5dbe2 100%); }
+.pcbar { height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 12.5px; font-weight: 650; background: var(--glass); backdrop-filter: blur(18px); }
+.pcbar .i { font-size: 16px; }
+.pcbar .ws { display: flex; gap: 5px; }
+.pcbar .ws i { width: 7px; height: 7px; border-radius: 4px; background: var(--muted); opacity: .5; }
+.pcbar .ws i.on { width: 18px; background: var(--app); opacity: 1; }
+.launch { margin: 16px 16px 0; background: var(--glass); backdrop-filter: blur(22px); border-radius: 20px; box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 0 0 1px var(--line); overflow: hidden; }
+.launch .lin { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 50px; }
+.launch .lin .i { font-size: 20px; color: var(--muted); }
+.launch input { flex: 1; background: none; border: 0; outline: none; color: var(--fg); font: inherit; font-size: 15px; }
+.launch .res { border-top: 1px solid var(--line); padding: 6px; }
+.launch .rr { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; font-size: 14px; }
+.launch .rr.sel { background: var(--app-soft); }
+.launch .rr .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-2); font-size: 18px; color: var(--app); flex: none; }
+.launch .rr .k { margin-left: auto; font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.pop { position: absolute; left: 16px; right: 16px; bottom: 16px; top: 140px; background: var(--surface); border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.4), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; overflow: hidden; }
+.pop .ph { display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
+.pop .ph .t { font-size: 17px; font-weight: 750; letter-spacing: -.3px; }
+.pop .seg { margin: 0 14px 8px; }
+.pop .seg > * { padding: 6px 10px; font-size: 12.5px; }
+.pcl { flex: 1; overflow-y: auto; scrollbar-width: thin; padding: 0 12px 12px; }
+.pcards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+.pcards .sc { min-height: 66px; padding: 9px 10px; border-radius: 15px; background: var(--surface-2); }
+.pcards .sc.got { background: transparent; }
+.pcards .sc .n { font-size: 13px; padding-top: 0; }
+.pcards .sc .q { font-size: 11.5px; }
+.pcards .sc .x { opacity: 0; width: 22px; height: 22px; font-size: 13px; right: 5px; top: 5px; }
+.pcards .sc:hover .x { opacity: 1; }
+.pch { font-size: 11px; font-weight: 750; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); margin: 12px 2px 6px; }
+.prc { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 12px; font-size: 13.5px; }
+.prc:hover { background: var(--surface-2); }
+.prc .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; color: #fff; flex: none; }
+.pfoot { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.padd { padding: 0 14px 10px; }
+.padd input { width: 100%; height: 38px; border-radius: 12px; background: var(--surface-2); border: 0; outline: none; color: var(--fg); font: inherit; font-size: 13.5px; padding: 0 12px; }
+
+/* watch */
+#watch { width: 215px; height: 245px; border-radius: 52px; background: #000; padding: 10px; box-shadow: 0 0 0 8px #1c1c1e, 0 0 0 10px #333, 0 20px 50px rgba(0,0,0,.5); position: relative; }
+.wface { width: 100%; height: 100%; border-radius: 42px; overflow-y: auto; scrollbar-width: none; color: #fff; padding: 16px 14px 30px; text-align: center; background: #000; }
+.wface::-webkit-scrollbar { display: none; }
+.wface .wt { font-size: 12px; font-weight: 700; color: var(--app); }
+.wface .wn { font-size: 11px; opacity: .6; }
+.wrow { background: #1d1a17; border-radius: 14px; padding: 9px 10px; margin-top: 5px; font-size: 13.5px; font-weight: 650; }
+.wrow.got { background: transparent; box-shadow: inset 0 0 0 1.5px #333; color: #777; text-decoration: line-through; }
+.wnote { background: color-mix(in oklab, var(--app) 30%, #111); border-radius: 16px; padding: 9px; margin-bottom: 6px; font-size: 12px; font-weight: 650; }
+</style>
+</head>
+<body style="--app: #ffa45c; --on-app: #2a1300">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="chef_hat"></i></div>
+	<div><h1>Kitchen</h1><div class="sub">Prototype · recipes, shop and pantry; ingredients and dishes shared with Health</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="stage">
+	<div class="devcol"><div class="devcap">Phone</div><div class="phone"><div class="screen" id="screen"></div></div></div>
+	<div class="devcol"><div class="devcap">Shell · launcher <span class="mono">+ item</span> and panel</div><div id="pc"></div></div>
+	<div class="devcol"><div class="devcap">Watch · Active 2 Square, page of the pshell watch app</div><div id="watch"></div></div>
+	<div class="demo" id="demo">
+		<h4>Phone</h4>
+		<button data-d="mode:lock"><i class="i" data-i="cellphone_lock"></i>Lock screen</button>
+		<button data-d="mode:home"><i class="i" data-i="view_grid_outline"></i>Home screen</button>
+		<button data-d="mode:app"><i class="i" data-i="chef_hat"></i>App</button>
+		<h4>Events</h4>
+		<button data-d="ev:store"><i class="i" data-i="store_marker_outline"></i>Arrive at REWE</button>
+		<button data-d="ev:cook"><i class="i" data-i="pot_steam_outline"></i>Dinner in 1 h</button>
+		<button data-d="ev:ev"><i class="i" data-i="account_outline"></i>EV adds an item</button>
+		<button data-d="ev:health"><i class="i" data-i="heart_pulse"></i>New Health dish</button>
+		<button data-d="ev:exp"><i class="i" data-i="clock_alert_outline"></i>Something expires</button>
+		<button data-d="ev:spool"><i class="i" data-i="printer_3d"></i>Filament low</button>
+		<h4>Recipe import</h4>
+		<button data-d="paste:chefkoch"><i class="i" data-i="content_paste"></i>Paste Chefkoch link</button>
+		<button data-d="paste:blog"><i class="i" data-i="content_paste"></i>Paste blog link</button>
+		<button data-d="share:tiktok"><i class="i" data-i="share_variant"></i>Share TikTok → Kitchen</button>
+		<button data-d="share:youtube"><i class="i" data-i="share_variant"></i>Share YouTube → Kitchen</button>
+		<button data-d="share:instagram"><i class="i" data-i="share_variant"></i>Share Instagram → Kitchen</button>
+		<button data-d="pc" id="pcbtn"><i class="i" data-i="monitor"></i>cogi on</button>
+		<h4>Demo</h4>
+		<button data-d="reset"><i class="i" data-i="restore"></i>Reset data</button>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const NOW = new Date();
+const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const eur = v => v.toFixed(2).replace(".", ",") + " €";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const dayOff = n => { const d = new Date(NOW); d.setDate(d.getDate() + n); return d; };
+const dayTxt = n => n === 0 ? "Today" : n === 1 ? "Tomorrow" : DN[dayOff(n).getDay()];
+const r0 = v => Math.round(v);
+
+// ── fixed data ───────────────────────────────────────────────────────────
+const AISLES = {
+	produce: "fruit_cherries", bakery: "bread_slice_outline", dairy: "cheese", meat: "food_steak", frozen: "snowflake",
+	pantry: "cupboard_outline", drinks: "bottle_soda_outline", house: "spray_bottle", care: "toothbrush_paste", other: "tag_outline",
+};
+const ORDER = ["produce", "bakery", "dairy", "meat", "frozen", "pantry", "drinks", "house", "care", "other"];
+// shop catalog: aisle, price
+const CAT = {
+	"Bananas": ["produce", 1.49], "Tomatoes": ["produce", 1.99], "Onions": ["produce", 1.19], "Garlic": ["produce", 0.69], "Avocado": ["produce", 1.29], "Spinach": ["produce", 1.79], "Lemons": ["produce", 1.49], "Apples": ["produce", 2.29],
+	"Sourdough bread": ["bakery", 3.49],
+	"Oat milk": ["dairy", 1.49], "Milk": ["dairy", 1.15], "Butter": ["dairy", 2.39], "Eggs": ["dairy", 2.99], "Greek yogurt": ["dairy", 1.89], "Feta": ["dairy", 1.99], "Parmesan": ["dairy", 3.29],
+	"Chicken breast": ["meat", 6.49], "Salmon": ["meat", 5.99], "Tofu": ["meat", 2.19],
+	"Frozen berries": ["frozen", 3.29],
+	"Coffee beans": ["pantry", 12.99], "Pasta": ["pantry", 1.29], "Rice": ["pantry", 2.49], "Olive oil": ["pantry", 8.99], "Oats": ["pantry", 1.39], "Peanut butter": ["pantry", 3.49], "Chickpeas": ["pantry", 0.99], "Dark chocolate": ["pantry", 1.99], "Red lentils": ["pantry", 2.29], "Coconut milk": ["pantry", 1.59], "Whey protein": ["pantry", 24.9],
+	"Sparkling water": ["drinks", 3.54],
+	"Dish soap": ["house", 1.95], "Toilet paper": ["house", 4.45], "Detergent": ["house", 6.95],
+	"Toothpaste": ["care", 1.95],
+	"PLA Black 1 kg": ["other", 19.99],
+};
+// Health's ingredients (`ing:` in the household's `food`): per 100 g/ml kcal, protein, carbs, fat; piece grams
+const ING = {
+	"Eggs": [143, 12.6, 0.7, 9.5, 60], "Tomatoes": [18, 0.9, 3.9, 0.2, 120], "Onions": [40, 1.1, 9.3, 0.1, 110], "Feta": [264, 14, 4, 21], "Sourdough bread": [260, 9, 50, 2, 50],
+	"Chicken breast": [110, 23, 0, 1.5], "Rice": [350, 7, 78, 0.6], "Spinach": [23, 2.9, 3.6, 0.4], "Avocado": [160, 2, 9, 15, 150], "Lemons": [29, 1.1, 9, 0.3, 90],
+	"Oats": [372, 13, 59, 7], "Greek yogurt": [97, 9, 4, 5], "Frozen berries": [50, 1, 11, 0.3], "Peanut butter": [590, 25, 16, 49], "Pasta": [355, 12, 71, 1.5],
+	"Butter": [741, 0.7, 0.6, 82], "Parmesan": [392, 35, 4, 28], "Garlic": [149, 6, 33, 0.5, 5], "Oat milk": [46, 1, 6.5, 1.5], "Milk": [64, 3.4, 4.8, 3.5],
+	"Bananas": [89, 1.1, 23, 0.3, 120], "Red lentils": [340, 24, 50, 1.5], "Coconut milk": [180, 1.6, 3, 18], "Chickpeas": [120, 7, 16, 2.6], "Whey protein": [380, 78, 6, 6],
+	"Salmon": [208, 20, 0, 13, 125], "Olive oil": [884, 0, 0, 100], "Tofu": [144, 15, 2, 9],
+};
+const SRC = {
+	ev: ["EV", "account_outline"], printer: ["Printer", "printer_3d"], recipe: ["Recipe", "chef_hat"],
+	health: ["Health", "heart_pulse"], pantry: ["Pantry", "fridge_outline"], pc: ["PC", "monitor"],
+};
+const PLACES = { fridge: ["Fridge", "fridge_outline"], cupboard: ["Cupboard", "cupboard_outline"], freezer: ["Freezer", "snowflake"] };
+
+const FREQ = ["Bananas", "Oat milk", "Eggs", "Sourdough bread", "Tomatoes", "Greek yogurt", "Sparkling water", "Butter", "Pasta", "Apples"];
+
+// ── state ────────────────────────────────────────────────────────────────
+const LS = "pshell-kitchen-mock";
+// dishes made in Health without a recipe (New recipe › From a Health dish)
+const HEALTH_ONLY = [
+	{ n: "Tofu scramble", i: "egg_fried", c1: "#e8d36a", c2: "#5a4a0e", parts: [["Tofu", 200], ["Spinach", 60], ["Onions", 55], ["Olive oil", 8]] },
+	{ n: "Salmon & rice", i: "fish", c1: "#ff8f7a", c2: "#5c1d14", parts: [["Salmon", 125], ["Rice", 75], ["Spinach", 80], ["Lemons", 20]] },
+];
+function seed() {
+	let id = 1;
+	const it = (n, q, src) => ({ id: "i" + id++, n, q, got: false, ...(src ? { src } : {}) });
+	return {
+		nid: 100,
+		shop: [it("Bananas", "6"), it("Tomatoes", "500 g", "recipe"), it("Sourdough bread", ""), it("Oat milk", "2", "ev"), it("Eggs", "10", "pantry"), it("Greek yogurt", "2", "health"),
+			it("Chicken breast", "600 g", "health"), it("Coffee beans", "1 kg", "pantry"), it("Sparkling water", "6"), it("Toothpaste", "2"), it("Toilet paper", "", "ev")],
+		// name: [place, amount, pack, unit]; pcs are converted with Health's piece weight
+		pantry: {
+			"Eggs": ["fridge", 0, 10, "pcs"], "Feta": ["fridge", 0, 200, "g"], "Greek yogurt": ["fridge", 120, 500, "g"], "Butter": ["fridge", 140, 250, "g"], "Parmesan": ["fridge", 90, 150, "g"], "Milk": ["fridge", 300, 1000, "ml"], "Spinach": ["fridge", 0, 250, "g"], "Chicken breast": ["fridge", 0, 600, "g"], "Oat milk": ["fridge", 1600, 1000, "ml"],
+			"Pasta": ["cupboard", 1000, 500, "g"], "Rice": ["cupboard", 600, 1000, "g"], "Oats": ["cupboard", 300, 500, "g"], "Olive oil": ["cupboard", 150, 750, "ml"], "Red lentils": ["cupboard", 400, 500, "g"], "Coconut milk": ["cupboard", 400, 400, "ml"], "Peanut butter": ["cupboard", 300, 350, "g"],
+			"Garlic": ["cupboard", 6, 8, "pcs"], "Onions": ["cupboard", 3, 5, "pcs"], "Coffee beans": ["cupboard", 0, 1000, "g"], "Chickpeas": ["cupboard", 800, 400, "g"], "Whey protein": ["cupboard", 250, 1000, "g"], "Tomatoes": ["cupboard", 0, 500, "g"], "Lemons": ["cupboard", 1, 3, "pcs"],
+			"Frozen berries": ["freezer", 500, 750, "g"], "Salmon": ["freezer", 2, 2, "pcs"],
+		},
+		// best before (days from today), source, opened
+		exp: { "Greek yogurt": [4, "scan"], "Butter": [38, "scan"], "Parmesan": [21, "hand"], "Milk": [2, "est", 1], "Oat milk": [7, "est", 1], "Feta": [3, "scan"], "Spinach": [1, "est"], "Chicken breast": [1, "scan"], "Eggs": [9, "scan"], "Tomatoes": [3, "est"],
+			"Pasta": [240, "scan"], "Rice": [300, "est"], "Oats": [150, "scan"], "Olive oil": [400, "est", 1], "Red lentils": [330, "est"], "Coconut milk": [200, "scan"], "Peanut butter": [70, "est", 1], "Garlic": [20, "est"], "Onions": [12, "est"],
+			"Chickpeas": [280, "scan"], "Whey protein": [160, "est", 1], "Lemons": [10, "est"], "Frozen berries": [150, "est"], "Salmon": [90, "est"] },
+		stockup: { "Feta": 200, "Spinach": 150, "Chicken breast": 400, "Eggs": 6, "Tomatoes": 400 },
+		recipes: [
+			{ id: "r1", n: "Shakshuka", serv: 2, time: 25, c1: "#d9583b", c2: "#6e1f0e", i: "pot_steam_outline", dish: true, from: "me",
+				parts: [["Eggs", 240], ["Tomatoes", 500], ["Onions", 110], ["Feta", 100], ["Olive oil", 10], ["Garlic", 10]],
+				steps: [["Dice onion and garlic, soften in the oil.", 5], ["Add the tomatoes and simmer.", 10], ["Make four hollows and crack in the eggs."], ["Cover and cook until the whites set.", 6], ["Crumble the feta over and serve with bread."]] },
+			{ id: "r2", n: "Chicken rice bowl", serv: 2, time: 30, c1: "#7fc95a", c2: "#24461a", i: "food_drumstick_outline", dish: true, from: "health",
+				parts: [["Chicken breast", 300], ["Rice", 150], ["Spinach", 100], ["Avocado", 150], ["Lemons", 45]],
+				steps: [["Cook the rice.", 15], ["Season and fry the chicken.", 8], ["Slice the avocado, wilt the spinach."], ["Fill bowls, squeeze lemon over."]] },
+			{ id: "r3", n: "Overnight oats", serv: 1, time: 5, c1: "#b79cff", c2: "#3a2a66", i: "cup_outline", dish: true, from: "health",
+				parts: [["Oats", 60], ["Greek yogurt", 150], ["Frozen berries", 80], ["Peanut butter", 15]],
+				steps: [["Stir oats and yogurt together."], ["Top with berries and peanut butter, chill overnight."]] },
+			{ id: "r4", n: "Protein shake", serv: 1, time: 2, c1: "#e8c27a", c2: "#5e4314", i: "cup_water", dish: true, from: "health",
+				parts: [["Whey protein", 30], ["Oat milk", 300], ["Bananas", 120]], steps: [] },
+			{ id: "r5", n: "Pasta al limone", serv: 2, time: 20, c1: "#ffd166", c2: "#6e520e", i: "food_variant", dish: true, from: "web",
+				parts: [["Pasta", 250], ["Lemons", 180], ["Butter", 40], ["Parmesan", 60], ["Garlic", 5]],
+				steps: [["Boil the pasta, keep a cup of the water.", 10], ["Melt butter with garlic and lemon zest."], ["Toss pasta, lemon juice, parmesan and some water."]] },
+			{ id: "r6", n: "Red lentil curry", serv: 3, time: 35, c1: "#f08a3c", c2: "#5e2a08", i: "pot_mix_outline", dish: true, from: "web",
+				parts: [["Red lentils", 200], ["Coconut milk", 400], ["Tomatoes", 400], ["Onions", 110], ["Spinach", 100], ["Garlic", 10]],
+				steps: [["Soften onion and garlic.", 5], ["Add lentils, tomatoes and coconut milk.", 20], ["Stir in the spinach and season."]] },
+		],
+		plan: { 0: "r1", 1: "r2", 3: "r5" },
+		reqs: [],
+		receipts: [{ store: "REWE", d: -3, total: 38.4, n: 14, split: "house" }, { store: "Lidl", d: -6, total: 24.3, n: 11, split: "house" }, { store: "dm", d: -8, total: 17.85, n: 5, split: "me" }, { store: "REWE", d: -10, total: 52.1, n: 21, split: "house" }],
+		set: { pantryAuto: true, storeNote: true, watch: true, awake: true, logHealth: true },
+	};
+}
+// saved state of an older version of this mockup is dropped
+const VER = 7;
+let S;
+try { S = JSON.parse(localStorage.getItem(LS)); } catch { S = null; }
+const withDates = s => { for (const [n, v] of Object.entries(s.stockup || {})) if (s.pantry[n]) s.pantry[n][1] = v; for (const [n, [d, src, op]] of Object.entries(s.exp || {})) if (s.pantry[n]) { s.pantry[n][4] = d; s.pantry[n][5] = src; s.pantry[n][6] = op ? 1 : 0; } delete s.exp; delete s.stockup; return s; };
+if (!S || S.v !== VER) S = withDates({ ...seed(), v: VER });
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+const U0 = () => ({ mode: "app", tab: "cook", recipe: null, cook: null, sheet: null, notifs: [], toast: null, lq: "", pctab: "shop", wnote: null, place: "fridge", filter: "all", q: "", edit: false, serv: null, pcOn: true });
+const U = U0();
+
+// ── helpers ──────────────────────────────────────────────────────────────
+const aisle = n => (CAT[n] || ["other"])[0];
+const price = n => (CAT[n] || [0, 0])[1];
+const findName = t => { const l = t.toLowerCase(); const all = [...new Set([...Object.keys(CAT), ...Object.keys(ING)])]; return all.find(k => k.toLowerCase() === l) || all.find(k => k.toLowerCase().startsWith(l) && l.length >= 3) || all.find(k => k.toLowerCase().replace(/s$/, "") === l.replace(/s$/, "")); };
+const parse = txt => {
+	let t = txt.replace(/^\s*\+\s*/, "").trim(), q = "", m;
+	if ((m = t.match(/^(.*?)[\s,]+(\d+(?:[.,]\d+)?\s*(?:x|×|g|kg|l|ml)?)$/i))) { t = m[1]; q = m[2]; }
+	else if ((m = t.match(/^(\d+(?:[.,]\d+)?\s*(?:x|×|g|kg|l|ml)?)\s+(.+)$/i))) { q = m[1]; t = m[2]; }
+	q = q.replace(/\s*(x|×)$/i, "").replace(/(\d)(g|kg|l|ml)$/i, "$1 $2");
+	return { n: findName(t) || cap(t), q };
+};
+const left = () => S.shop.filter(i => !i.got);
+const inCart = () => S.shop.filter(i => i.got);
+const onShop = n => S.shop.find(i => i.n === n && !i.got);
+const est = () => left().reduce((a, i) => a + price(i.n) * (/^\d+$/.test(i.q) ? +i.q : 1), 0);
+// micros per 100 g where Health knows them (Open Food Facts `per100`; missing = unknown)
+const MICRO = {
+	"Spinach": { fibre: 2.2, iron: 2.7, magnesium: 79, calcium: 99 }, "Red lentils": { fibre: 11, iron: 7.5, magnesium: 110 }, "Chickpeas": { fibre: 7.6, iron: 2.9, magnesium: 48 },
+	"Oats": { fibre: 10, iron: 4.7, magnesium: 138 }, "Salmon": { vit_d: 11 }, "Eggs": { vit_d: 2, iron: 1.8 }, "Feta": { calcium: 493 }, "Parmesan": { calcium: 1184 },
+	"Greek yogurt": { calcium: 110 }, "Peanut butter": { fibre: 6, magnesium: 168 }, "Avocado": { fibre: 6.7, magnesium: 29 }, "Tomatoes": { fibre: 1.2 }, "Chicken breast": { iron: 0.7 },
+};
+const MREF = { fibre: [30, "Fibre", "g"], iron: [14, "Iron", "mg"], magnesium: [375, "Magnesium", "mg"], vit_d: [20, "Vitamin D", "µg"], calcium: [1000, "Calcium", "mg"] };
+// from Health (same member, sync `training`): today's targets (Targets.of: Push day), what was eaten (ate:), micros where known
+const HEALTH = { day: "Push day", target: [2650, 145, 300, 75], eaten: [1640, 94, 190, 48], micro: { fibre: 21, iron: 4.9, magnesium: 265, vit_d: 0, calcium: 765 }, known: { vit_d: false } };
+// the last 7 days from Health's `ate:` sums (oldest first): protein against that day's target, fibre, sugar, salt, iron (null = unknown that day)
+HEALTH.week = [
+	{ p: 112, pt: 145, fibre: 17, sugar: 74, salt: 7.4, iron: 6 }, { p: 150, pt: 160, fibre: 22, sugar: 48, salt: 5.1, iron: 9 }, { p: 98, pt: 145, fibre: 14, sugar: 81, salt: 8.2, iron: null },
+	{ p: 139, pt: 160, fibre: 19, sugar: 66, salt: 6.9, iron: 5 }, { p: 121, pt: 145, fibre: 25, sugar: 58, salt: 4.8, iron: 7 }, { p: 165, pt: 160, fibre: 16, sugar: 70, salt: 7.7, iron: 6 },
+	{ p: 104, pt: 145, fibre: 18, sugar: 62, salt: 6.2, iron: null },
+];
+const SUGAR = { "Frozen berries": 7, "Bananas": 12, "Oat milk": 4, "Greek yogurt": 4, "Milk": 4.8, "Coconut milk": 3, "Tomatoes": 2.6, "Onions": 4.2, "Peanut butter": 9, "Pasta": 3, "Lemons": 2.5 };
+const sugarOf = r => r.parts.reduce((a, [n, g]) => a + (SUGAR[n] || 0) * g / 100, 0) / r.serv;
+// hints: what the last days and today say, each with the recipe that helps most
+function hints() {
+	const W = HEALTH.week, out = [], left = leftToday(), avg = k => W.filter(d => d[k] != null).reduce((a, d) => a + d[k], 0) / W.filter(d => d[k] != null).length;
+	const best = (f, ok = () => true) => S.recipes.filter(ok).sort((a, b) => f(b) - f(a))[0];
+	if (left[1] >= 25) { const r = best(r => Math.min(nutr(r)[1], left[1]) - Math.max(0, nutr(r)[0] - left[0]) / 20); out.push({ k: "ptoday", i: "arm_flex", t: `${left[1]} g protein still to go today`, b: `${r.n} has ${r0(nutr(r)[1])} g`, r: r.id }); }
+	const shortDays = W.filter(d => d.p < d.pt * 0.85).length;
+	if (shortDays >= 3) { const r = best(r => nutr(r)[1] / Math.max(1, nutr(r)[0]) * 100); out.push({ k: "pweek", i: "chart_bar", t: `Protein short on ${shortDays} of the last 7 days`, b: `${r.n}: ${r0(nutr(r)[1])} g for ${r0(nutr(r)[0])} kcal`, r: r.id }); }
+	const fib = avg("fibre");
+	if (fib < 25) { const r = best(r => microOf(r).fibre || 0); out.push({ k: "fibre", i: "leaf", t: `Little fibre last week: ${r0(fib)} g a day`, b: `Goal 30 g · ${r.n} has ${r0(microOf(r).fibre)} g`, r: r.id }); }
+	const sug = avg("sugar");
+	if (sug > 55) { const r = best(r => -sugarOf(r), r => nutr(r)[0] > 300); out.push({ k: "sugar", i: "candy_outline", t: `Lots of sugar last week: ${r0(sug)} g a day`, b: `Limit 50 g · ${r.n} has ${r0(sugarOf(r))} g`, r: r.id, warn: 1 }); }
+	const ironDays = W.filter(d => d.iron != null && d.iron < 14 * 0.6).length, known = W.filter(d => d.iron != null).length;
+	if (ironDays >= 3) { const r = best(r => microOf(r).iron || 0); out.push({ k: "iron", i: "water_outline", t: `Iron low on ${ironDays} of ${known} days`, b: `${r.n}: +${Math.round((microOf(r).iron || 0) / 14 * 100)} % a serving`, r: r.id }); }
+	const salt = avg("salt");
+	if (salt > 6.5) out.push({ k: "salt", i: "shaker_outline", t: `Salt above 6 g on most days: ${salt.toFixed(1).replace(".", ",")} g a day`, b: "Cooking at home helps: season at the end", warn: 1 });
+	return out.filter(h => !(S.hid || []).includes(h.k));
+}
+const leftToday = () => HEALTH.target.map((v, k) => Math.max(0, v - HEALTH.eaten[k]));
+const microOf = r => { const t = {}; r.parts.forEach(([n, g]) => { const m = MICRO[n]; if (m) for (const k in m) t[k] = (t[k] || 0) + m[k] * g / 100 / r.serv; }); return t; };
+const lowMicros = () => Object.keys(MREF).filter(k => HEALTH.known[k] !== false && HEALTH.micro[k] / MREF[k][0] < 0.6);
+// how well a serving fits what is left today: protein towards the rest, not over the kcal, carbs within the rest, low micros
+function fit(r) {
+	const nu = nutr(r), left = leftToday(), why = [];
+	let s = 0;
+	if (left[1] > 0) { const p = Math.min(nu[1], left[1]) / left[1]; s += p * 4; if (p >= 0.3) why.push(["arm_flex", `${r0(nu[1])} g protein`, "ok"]); }
+	if (nu[0] > left[0]) { s -= (nu[0] - left[0]) / 150; why.push(["alert_outline", `${r0(nu[0] - left[0])} kcal over`, "warn"]); }
+	if (nu[2] > left[2] * 1.1) { s -= 1; why.push(["bread_slice_outline", `${r0(nu[2])} g carbs`, "warn"]); }
+	const m = microOf(r);
+	for (const k of lowMicros()) if ((m[k] || 0) / MREF[k][0] >= 0.15) { s += 1; why.push(["leaf", `${MREF[k][1]} +${Math.round(m[k] / MREF[k][0] * 100)}%`, "ok"]); }
+	return { s, why, nu };
+}
+const pickScore = r => fit(r).s + useScore(r).score * 0.6 + (missing(r).length ? -1 : 0.5);
+const fitChips = (r, max = 3) => fit(r).why.slice(0, max).map(([i, t, c]) => `<span class="fit ${c}"><i class="i" data-i="${i}"></i>${t}</span>`).join("");
+const byAisle = a => a.slice().sort((x, y) => ORDER.indexOf(aisle(x.n)) - ORDER.indexOf(aisle(y.n)));
+function addShop(n, q = "", src) {
+	if (!n) return null;
+	const ex = onShop(n); if (ex) { if (q) ex.q = q; return ex; }
+	const old = S.shop.find(i => i.n === n); if (old) { old.got = false; if (q) old.q = q; return old; }
+	const it = { id: "i" + S.nid++, n, q, got: false, ...(src ? { src } : {}) };
+	S.shop.push(it); return it;
+}
+// pantry amounts in grams (pcs × Health's piece weight, ml ≈ g)
+const pg = n => { const e = S.pantry[n]; if (!e) return 0; return e[3] === "pcs" ? e[1] * ((ING[n] && ING[n][4]) || 100) : e[1]; };
+const share = n => { const e = S.pantry[n]; return e ? e[1] / e[2] : 0; };
+const lowN = n => S.pantry[n] && share(n) <= 0.25;
+const amtTxt = (n, v) => { const e = S.pantry[n]; v = v === undefined ? e[1] : v; return e[3] === "pcs" ? `${v} pcs` : v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0).replace(".", ",")} ${e[3] === "ml" ? "l" : "kg"}` : `${v} ${e[3]}`; };
+const lvl = n => S.pantry[n] ? pg(n) : -1;
+let NEED = 1; // servings factor while a recipe is open
+const ingState = (n, g) => onShop(n) ? "list" : S.pantry[n] && pg(n) >= (g || 1) * NEED ? "have" : "miss";
+const rec = id => S.recipes.find(r => r.id === id);
+const nutr = r => { const t = [0, 0, 0, 0]; r.parts.forEach(([n, g]) => { const v = ING[n]; if (v) for (let k = 0; k < 4; k++) t[k] += v[k] * g / 100; }); return t.map(v => v / r.serv); };
+const gramsTxt = (n, g) => { const p = (ING[n] || (U.sheet && U.sheet.dr && U.sheet.dr.newIng && U.sheet.dr.newIng[n]) || [])[4]; return p && g % p === 0 ? `${g / p}` : `${r0(g)} g`; };
+const qtyFor = (n, g) => { const p = ING[n] && ING[n][4]; return p ? String(Math.max(1, Math.ceil(g / p))) : `${Math.ceil(g / 50) * 50} g`; };
+const missing = (r, k = 1) => { const o = NEED; NEED = k; const m = r.parts.filter(([n, g]) => ingState(n, g) === "miss"); NEED = o; return m; };
+let undoSnap = null; const snap = () => { undoSnap = JSON.stringify(S); };
+let tt; const toast = (t, undo) => { U.toast = { t, undo }; clearTimeout(tt); tt = setTimeout(() => { U.toast = null; render(); }, 3500); };
+const status = light => `<div class="status"${light ? ' style="color:#fff"' : ""}><span>${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>`;
+const lowPantry = () => Object.keys(S.pantry).filter(n => lowN(n) && !onShop(n));
+// best before: e[4] days from today, e[5] where it came from (scan | est | hand), e[6] opened
+// estimates: typical shelf life by food (unopened / opened, days; USDA FoodKeeper-style table)
+const SHELF = { "Chicken breast": [2, 2], "Salmon": [2, 2], "Milk": [7, 4], "Oat milk": [90, 7], "Greek yogurt": [14, 5], "Feta": [30, 7], "Parmesan": [60, 30], "Butter": [60, 30], "Eggs": [28, 28], "Spinach": [5, 3],
+	"Tomatoes": [7, 3], "Lemons": [21, 7], "Avocado": [4, 2], "Bananas": [5, 5], "Sourdough bread": [4, 4], "Pasta": [365, 365], "Rice": [365, 365], "Oats": [270, 120], "Red lentils": [365, 365],
+	"Coconut milk": [365, 4], "Peanut butter": [180, 90], "Onions": [30, 7], "Garlic": [60, 10], "Chickpeas": [365, 4], "Whey protein": [365, 180], "Olive oil": [540, 180], "Coffee beans": [180, 30], "Frozen berries": [240, 240], "Tofu": [30, 4], "Skyr": [21, 5] };
+const estimate = (n, opened) => { const s = SHELF[n] || (S.pantry[n] && S.pantry[n][0] === "freezer" ? [180, 180] : aisle(n) === "pantry" ? [365, 90] : [7, 3]); return s[opened ? 1 : 0]; };
+const expOf = n => { const e = S.pantry[n]; return e && e[1] > 0 && e[4] !== undefined ? e[4] : null; };
+const expTxt = d => d < 0 ? "Expired" : d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 14 ? `${d} days` : d < 60 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30)} months`;
+const expCls = d => d <= 1 ? "now" : d <= 4 ? "soon" : "";
+const expBadge = n => { const d = expOf(n); if (d === null) return ""; const src = S.pantry[n][5]; return `<span class="exp ${expCls(d)}">${src === "est" ? "≈ " : ""}${expTxt(d)}</span>`; };
+const SOON = 5;
+const expiring = () => Object.keys(S.pantry).filter(n => { const d = expOf(n); return d !== null && d <= SOON; }).sort((a, b) => expOf(a) - expOf(b));
+// a recipe's use-up score: how much of what expires soon it uses, earlier dates count more; missing items cost
+function useScore(r) {
+	const uses = r.parts.filter(([n]) => { const d = expOf(n); return d !== null && d <= SOON; });
+	const s = uses.reduce((a, [n, g]) => a + (SOON + 1 - Math.max(0, expOf(n))) * Math.min(1, g / Math.max(1, pg(n))), 0);
+	return { uses, score: s - missing(r).length * 1.5 };
+}
+const tag = r => r.from === "health" ? `<span class="tag"><i class="i" data-i="heart_pulse"></i>Health</span>` : r.from === "web" ? `<span class="tag"><i class="i" data-i="web"></i>Web</span>` : "";
+
+// ── Claude requests ─────────────────────────────────────────────────────
+function reqState(q) {
+	if (q.state === "wait") return `<i class="i" data-i="progress_clock" style="font-size:14px"></i>Waiting for a PC`;
+	if (q.state === "work") return `<span class="mini-spin"></span>cogi · ${STEPS[q.kind][q.step]}`;
+	if (q.state === "ready") { const n = 1 + (DRAFTS[q.d]?.more || []).length - (q.saved || []).length; return `<i class="i" data-i="creation" style="font-size:14px;color:var(--app)"></i><span style="color:var(--app)">${n > 1 ? `${n} dishes to check` : "Ready to check"}</span>`; }
+	return `<i class="i" data-i="alert_circle_outline" style="font-size:14px"></i>${q.err}`;
+}
+function vReqs() {
+	if (!S.reqs.length) return "";
+	return `<div class="ah"><i class="i" data-i="creation"></i>Imports</div>` + S.reqs.map(q => `<div class="req ${q.state}" data-a="reqopen" data-id="${q.id}"><div class="ic"><i class="i" data-i="${q.icon}"></i></div><div class="tx"><div class="tt">${esc(q.state === "ready" ? DRAFTS[q.d].n : q.title)}</div><div class="st">${reqState(q)}</div></div>${q.state === "failed" ? `<i class="i" data-i="chevron_right" style="color:var(--faint)"></i>` : q.state === "ready" ? `<i class="i" data-i="chevron_right" style="color:var(--app)"></i>` : `<i class="i" data-i="close" data-a="reqdel" data-id="${q.id}" style="color:var(--faint);font-size:18px"></i>`}</div>`).join("");
+}
+// a request runs through its steps on a PC that has Claude Code (here: cogi)
+function runReq(q) {
+	if (!U.pcOn) { q.state = "wait"; return; }
+	q.state = "work"; q.step = 0;
+	const tick = () => {
+		const cur = S.reqs.find(x => x.id === q.id); if (!cur || cur.state !== "work") return;
+		if (cur.fail && cur.step === 0) { cur.state = "failed"; cur.err = cur.fail; render(); return; }
+		if (cur.step < STEPS[cur.kind].length - 1) { cur.step++; render(); setTimeout(tick, 1400); return; }
+		cur.state = "ready"; render();
+		if (U.mode === "lock") { notify({ k: "rq" + cur.id, icon: "creation", t: DRAFTS[cur.d].n, b: "Recipe ready to check", acts: [["open", "Check"]], tab: "cook", req: cur.id }); render(); }
+		else toast(`${DRAFTS[cur.d].n} ready`);
+	};
+	setTimeout(tick, 1400);
+}
+function sendReq(o) {
+	const q = { id: "q" + S.nid++, state: "wait", step: 0, ...o };
+	S.reqs.unshift(q); runReq(q); return q;
+}
+
+// ── cook tab ─────────────────────────────────────────────────────────────
+function vCook() {
+	let h = `<div class="appbar"><div class="grow"></div><div class="ib ghost" data-a="sheet" data-s="settings"><i class="i" data-i="cog_outline"></i></div></div><div class="large">Cook</div>`;
+	h += vReqs();
+	h += `<div class="ah"><i class="i" data-i="calendar_week"></i>This week</div><div class="week">${[0, 1, 2, 3, 4, 5, 6].map(d => {
+		const r = S.plan[d] && rec(S.plan[d]);
+		if (!r) return `<div class="wd empty" data-a="sheet" data-s="planday" data-d="${d}"><div class="d">${dayTxt(d)}</div><div class="n"><i class="i" data-i="plus"></i></div></div>`;
+		const m = missing(r).length;
+		return `<div class="wd" data-a="recipe" data-r="${r.id}"><div class="d">${dayTxt(d)}</div><div class="n">${r.n}</div><div class="st" style="color:${m ? "var(--amber)" : "var(--green)"}">${m ? m + " missing" : "All there"}</div></div>`;
+	}).join("")}</div>`;
+	const L = leftToday(), low = lowMicros();
+	h += `<div class="ah"><i class="i" data-i="heart_pulse"></i>Today · ${HEALTH.day}</div><div class="card" style="padding:12px 14px"><div class="row" style="gap:14px;text-align:center">${[["kcal", L[0]], ["protein", L[1] + " g"], ["carbs", L[2] + " g"], ["fat", L[3] + " g"]].map(([k, v]) => `<div class="grow"><div class="b" style="font-size:17px">${typeof v === "number" ? v.toLocaleString("en") : v}</div><div class="tiny muted">${k} left</div></div>`).join("")}</div>
+		${low.length ? `<div class="row mt8" style="gap:5px;flex-wrap:wrap"><span class="tiny muted">Low today</span>${low.map(k => `<span class="exp soon">${MREF[k][1]} ${Math.round(HEALTH.micro[k] / MREF[k][0] * 100)}%</span>`).join("")}</div>` : ""}</div>`;
+	const hs = hints().slice(0, 3);
+	if (hs.length) h += `<div class="ah"><i class="i" data-i="lightbulb_on_outline"></i>For you</div>` + hs.map(x => `<div class="hint ${x.warn ? "warn" : ""}" ${x.r ? `data-a="recipe" data-r="${x.r}"` : ""}><div class="ic"><i class="i" data-i="${x.i}"></i></div><div class="grow"><div class="t">${x.t}</div><div class="b">${x.b}</div></div><i class="i" data-i="close" data-a="hhide" data-k="${x.k}" style="color:var(--faint);font-size:17px"></i></div>`).join("");
+	const top = S.recipes.slice().sort((a, b) => pickScore(b) - pickScore(a)).slice(0, 3);
+	h += `<div class="ah"><i class="i" data-i="star_four_points_outline"></i>Suggested</div>` + top.map(r => { const u = useScore(r).uses, m = missing(r).length; return `<div class="uc" data-a="recipe" data-r="${r.id}">
+		<div class="top"><div class="ph" style="background:linear-gradient(140deg,${r.c1},${r.c2})"><i class="i" data-i="${r.i}"></i></div><div class="grow"><div class="b" style="font-size:15.5px">${r.n}</div><div class="small muted">${r.time} min · ${r0(nutr(r)[0])} kcal${m ? ` · <span style="color:var(--amber)">${m} missing</span>` : ""}</div></div></div>
+		<div class="uses">${fitChips(r)}${u.slice(0, 2).map(([n]) => `<span class="exp ${expCls(expOf(n))}">${n} · ${expTxt(expOf(n))}</span>`).join("")}</div></div>`; }).join("");
+	const F = [["all", "All"], ["fits", "Fits today"], ["now", "Can cook now"], ["health", "Health"], ["quick", "Under 20 min"]];
+	h += `<div class="chips mt16">${F.map(([k, n]) => `<div class="chip ${U.filter === k ? "on" : ""}" data-a="filter" data-f="${k}">${n}</div>`).join("")}</div>`;
+	const rs = S.recipes.filter(r => U.filter === "all" || U.filter === "fits" && fit(r).s > 1 && !fit(r).why.some(w => w[2] === "warn") || U.filter === "now" && !missing(r).length || U.filter === "health" && r.from === "health" || U.filter === "quick" && r.time < 20);
+	h += `<div class="grid2 mt8">${rs.map(r => { const m = missing(r).length, nu = nutr(r); return `<div class="rc" data-a="recipe" data-r="${r.id}" style="--c1:${r.c1};--c2:${r.c2}"><div class="ph ${r.pic ? "pic" : ""}">${tag(r)}<i class="i" data-i="${r.i}"></i></div><div class="n">${r.n}</div>
+		<div class="m"><span>${r.time} min</span>${r.dish ? `<span>${r0(nu[0])} kcal</span><span>${r0(nu[1])} g P</span>` : `<span style="color:var(--faint)">No dish yet</span>`}</div>
+		<div class="m" style="color:${m ? "var(--amber)" : "var(--green)"}">${m ? m + " missing" : "All there"}</div></div>`; }).join("") || `<div class="muted small" style="padding:20px">–</div>`}</div>`;
+	return h;
+}
+function vRecipe() {
+	const r = rec(U.recipe), k = (U.serv || r.serv) / r.serv, nu = nutr(r), miss = missing(r, k); NEED = k;
+	const day = Object.entries(S.plan).find(([, id]) => id === r.id);
+	let h = `<div class="appbar"><div class="ib sm" data-a="rback"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div>${r.from === "video" ? `<div class="ib ghost" data-a="findpic"><i class="i" data-i="image_search_outline"></i></div>` : ""}<div class="ib ghost" data-a="editr"><i class="i" data-i="pencil_outline"></i></div><div class="ib ghost" data-a="sheet" data-s="plan"><i class="i" data-i="calendar_plus"></i></div></div>
+	<div class="hero mt4 ${r.pic ? "pic" : ""}" style="position:relative;--c1:${r.c1};background:linear-gradient(140deg,${r.c1},${r.c2});color:#fff;height:${r.pic ? 210 : 120}px;display:grid;place-items:center;font-size:54px"><i class="i" data-i="${r.i}"></i>${r.pic ? `<div class="picbox" style="position:absolute;inset:0;height:auto"><div class="x" data-a="nopic"><i class="i" data-i="close"></i></div></div>` : ""}</div>
+	${r.looking ? `<div class="row mt8 small muted"><i class="i" data-i="progress_clock"></i>Looking for a picture</div>` : ""}
+	<div class="large" style="font-size:28px;margin-top:14px">${r.n}</div>
+	<div class="row mt8" style="flex-wrap:wrap"><span class="pill"><i class="i" data-i="timer_outline"></i>${r.time} min</span>${day ? `<span class="pill app"><i class="i" data-i="calendar_check"></i>${dayTxt(+day[0])}</span>` : ""}<span class="grow"></span>
+	<div class="stepper"><div data-a="serv" data-v="-1"><i class="i" data-i="minus"></i></div><b>${U.serv || r.serv} <i class="i" data-i="account_outline" style="font-size:14px;opacity:.6"></i></b><div data-a="serv" data-v="1"><i class="i" data-i="plus"></i></div></div></div>`;
+	h += r.dish
+		? `<div class="card mt16"><div class="lbl"><i class="i" data-i="heart_pulse" style="color:var(--app)"></i>Health · per serving</div><div class="nut mt12"><div><b>${r0(nu[0])}</b><span>kcal</span></div><div><b>${r0(nu[1])}</b><span>protein</span></div><div><b>${r0(nu[2])}</b><span>carbs</span></div><div><b>${r0(nu[3])}</b><span>fat</span></div></div></div>`
+		: `<div class="card mt16 row"><div class="grow"><div class="b">Not in Health yet</div><div class="small muted mt4">≈ ${r0(nu[0])} kcal · ${r0(nu[1])} g protein</div></div><div class="btn sm" data-a="mkdish"><i class="i" data-i="heart_plus_outline"></i>Save as dish</div></div>`;
+	{ const T = HEALTH.target, E = HEALTH.eaten, names = ["kcal", "Protein", "Carbs", "Fat"], units = ["", " g", " g", " g"];
+		h += `<div class="ah"><i class="i" data-i="heart_pulse"></i>Today with a serving</div><div class="card" style="padding:12px 14px">${[0, 1, 2, 3].map(k => { const a = E[k] / T[k] * 100, b = Math.min(100 - Math.min(100, a), nu[k] / T[k] * 100), over = E[k] + nu[k] > T[k]; return `<div class="mac"><span class="k">${names[k]}</span><div class="bar"><i style="width:${Math.min(100, a)}%"></i><span class="add" style="left:${Math.min(100, a)}%;width:${b}%;background:${over ? "var(--amber)" : "var(--app)"}"></span></div><span class="v" style="${over ? "color:var(--amber)" : ""}">${r0(E[k] + nu[k]).toLocaleString("en")} / ${T[k].toLocaleString("en")}${units[k]}</span></div>`; }).join("")}
+		${fit(r).why.length ? `<div class="uses" style="margin-top:10px">${fitChips(r, 5)}</div>` : ""}</div>`; }
+	h += `<div class="ah"><i class="i" data-i="format_list_bulleted"></i>Ingredients${miss.length ? `<span class="r" data-a="addmiss">Add ${miss.length} to Shop</span>` : ""}</div>
+	<div class="card" style="padding:4px 12px">${r.parts.map(([n, g]) => { const s = ingState(n, g); const hv = S.pantry[n] && S.pantry[n][1] > 0 ? `<span class="tiny" style="color:${s === "have" ? "var(--faint)" : "var(--amber)"}">${amtTxt(n)} at home</span>` : ""; return `<div class="ing" ${s === "miss" ? `data-a="addone" data-n="${n}"` : ""}><span class="d ${s}"><i class="i" data-i="${s === "have" ? "check" : s === "list" ? "cart_outline" : "plus"}"></i></span><div class="grow"><div class="b" style="font-size:14.5px">${n}</div>${hv}</div><span class="muted small">${gramsTxt(n, r0(g * k))}</span></div>`; }).join("")}</div>`;
+	NEED = 1;
+	if (r.steps.length) h += `<div class="ah"><i class="i" data-i="chef_hat"></i>Steps</div><div class="card" style="padding:4px 12px">${r.steps.map((s, j) => `<div class="stp"><span class="k">${j + 1}</span><span class="t">${esc(s[0])}${s[1] ? ` <span class="pill" style="height:20px;font-size:11px"><i class="i" data-i="timer_outline"></i>${s[1]} min</span>` : ""}</span></div>`).join("")}</div>`;
+	else h += `<div class="ah"><i class="i" data-i="chef_hat"></i>Steps</div><div class="btn block quiet" data-a="editr"><i class="i" data-i="plus"></i>Add steps</div>`;
+	return h + `<div style="height:60px"></div>`;
+}
+function vCookMode() {
+	const r = rec(U.cook.r), j = U.cook.j, n = r.steps.length, s = r.steps[j];
+	const tm = U.cook.timer, tl = tm && tm.j === j ? Math.max(0, tm.end - Date.now()) : null;
+	return `<div class="cook">${status()}<div class="appbar" style="padding:6px 16px"><div class="ib sm" data-a="cookx"><i class="i" data-i="close"></i></div><div class="grow" style="text-align:center;font-weight:700">${r.n}</div>${S.set.awake ? `<span class="pill"><i class="i" data-i="cellphone_screenshot"></i></span>` : ""}</div>
+	<div class="body"><div class="dots">${r.steps.map((_, k) => `<i class="${k <= j ? "on" : ""}"></i>`).join("")}</div>
+		<div class="kicker mt16">Step ${j + 1} of ${n}</div><div class="stxt">${esc(s[0])}</div>
+		${s[1] ? `<div class="timer ${tl !== null ? "run" : ""}" data-a="timer"><i class="i" data-i="${tl !== null ? "timer_sand" : "timer_outline"}"></i>${tl !== null ? `${pad(Math.floor(tl / 60000))}:${pad(Math.floor(tl / 1000) % 60)}` : `${s[1]}:00`}</div>` : ""}
+		<div style="flex:1"></div>
+		<div class="card flat" style="padding:4px 12px;margin-bottom:14px">${r.parts.filter(([pn]) => s[0].toLowerCase().includes(pn.toLowerCase().split(" ")[0].replace(/s$/, ""))).map(([pn, g]) => `<div class="ing"><span class="d have"><i class="i" data-i="check"></i></span><div class="grow b" style="font-size:14px">${pn}</div><span class="muted small">${gramsTxt(pn, g)}</span></div>`).join("") || `<div class="ing muted small">–</div>`}</div></div>
+	<div class="nav"><div class="btn quiet" data-a="cstep" data-v="-1" style="${j ? "" : "opacity:.4"}"><i class="i" data-i="arrow_left"></i></div>${j < n - 1 ? `<div class="btn" data-a="cstep" data-v="1" style="flex:2.4">Next<i class="i" data-i="arrow_right"></i></div>` : `<div class="btn" data-a="sheet" data-s="cooked" style="flex:2.4"><i class="i" data-i="check"></i>Done</div>`}</div></div>`;
+}
+
+// ── shop tab ─────────────────────────────────────────────────────────────
+function card(i) {
+	return `<div class="sc ${i.got ? "got" : ""}" data-a="${U.edit ? "" : "got"}" data-id="${i.id}"><div class="ic"><i class="i" data-i="${i.got ? "check" : AISLES[aisle(i.n)]}"></i></div>
+	${U.edit ? `<div class="x" data-a="del" data-id="${i.id}"><i class="i" data-i="close"></i></div>` : i.src ? `<i class="i s" data-i="${SRC[i.src][1]}"></i>` : ""}
+	<div class="n">${esc(i.n)}</div>${!U.edit && offerOf(i.n) ? `<span class="sale">−${pctOf(offerOf(i.n))}% ${offerOf(i.n).store}</span>` : ""}${U.edit ? `<div class="stepper"><div data-a="qty" data-id="${i.id}" data-v="-1"><i class="i" data-i="minus"></i></div><b>${esc(i.q || "1")}</b><div data-a="qty" data-id="${i.id}" data-v="1"><i class="i" data-i="plus"></i></div></div>` : i.q ? `<div class="q">${esc(i.q)}</div>` : ""}</div>`;
+}
+function vShop() {
+	const l = byAisle(left()), c = inCart();
+	const q = U.q.trim(), pq = q ? parse(q) : null;
+	const pool = q ? [...new Set([...Object.keys(CAT), ...Object.keys(ING)])].filter(n => n.toLowerCase().includes(q.toLowerCase().replace(/[\d\s]+(g|kg|l|ml)?$/i, "").trim() || "§")) : [];
+	let h = `<div class="appbar"><div class="grow"></div><div class="ib ghost ${U.edit ? "app" : ""}" data-a="editmode"><i class="i" data-i="${U.edit ? "check" : "pencil_outline"}"></i></div><div class="ib ghost" data-a="sheet" data-s="share"><i class="i" data-i="account_group_outline"></i></div></div>
+	<div class="large">Shop</div><div class="lede">${l.length} left · ≈ ${eur(est())}</div>
+	<div class="addbar"><div class="wrap"><i class="i" data-i="plus"></i><input class="in" id="addq" placeholder="Add" value="${esc(U.q)}" autocomplete="off"></div><div class="ib" data-a="voice"><i class="i" data-i="${U.listen ? "microphone" : "microphone_outline"}" style="${U.listen ? "color:var(--red)" : ""}"></i></div></div>`;
+	if (q) h += `<div class="sugg">${pq.n ? `<div class="chip on" data-a="addq"><i class="i" data-i="plus" style="color:inherit"></i>${esc(pq.n)}${pq.q ? " · " + esc(pq.q) : ""}</div>` : ""}${pool.filter(n => n !== pq.n && !onShop(n)).slice(0, 5).map(n => `<div class="chip" data-a="quick" data-n="${n}"><i class="i" data-i="plus"></i>${n}</div>`).join("")}</div>`;
+	else {
+		const low = lowPantry().slice(0, 4), fr = FREQ.filter(n => !onShop(n) && !low.includes(n)).slice(0, 4);
+		h += `<div class="sugg">${low.map(n => `<div class="chip" data-a="quick" data-n="${n}" data-src="pantry"><i class="i" data-i="fridge_alert_outline" style="color:var(--amber)"></i>${n}</div>`).join("")}${fr.map(n => `<div class="chip" data-a="quick" data-n="${n}"><i class="i" data-i="history"></i>${n}</div>`).join("")}</div>`;
+	}
+	h += `<div class="cards mt16">${l.map(card).join("")}</div>`;
+	if (!l.length) h += `<div class="col" style="align-items:center;padding:30px 0;color:var(--muted)"><i class="i" data-i="basket_check_outline" style="font-size:44px;color:var(--app)"></i><div class="b mt8" style="color:var(--fg)">All in the cart</div></div>`;
+	if (c.length) h += `<div class="ah"><i class="i" data-i="cart_check"></i>In cart · ${c.length}</div><div class="cards">${c.map(card).join("")}</div>`;
+	return h + (c.length ? `<div style="height:70px"></div>` : "");
+}
+
+// ── use-up tab: what expires, the recipes that use most of it ────────────
+function vUse() {
+	const ex = expiring();
+	let h = `<div class="appbar"><div class="grow"></div></div><div class="large">Use up</div>`;
+	h += `<div class="ah"><i class="i" data-i="clock_alert_outline"></i>Expires soon</div>`;
+	h += ex.length ? `<div class="chips" style="flex-wrap:wrap;row-gap:6px">${ex.map(n => `<div class="chip" data-a="sheet" data-s="stock" data-n="${n}">${n}<span class="exp ${expCls(expOf(n))}" style="margin-left:4px">${expTxt(expOf(n))}</span></div>`).join("")}</div>`
+		: `<div class="muted small" style="padding:6px 4px">Nothing in the next ${SOON} days</div>`;
+	h += vReqs();
+	const rs = S.recipes.map(r => ({ r, ...useScore(r) })).filter(x => x.uses.length).sort((a, b) => (b.score + fit(b.r).s * 0.5) - (a.score + fit(a.r).s * 0.5));
+	if (rs.length) h += `<div class="ah"><i class="i" data-i="chef_hat"></i>Cook first</div>` + rs.map(({ r, uses }) => { const m = missing(r); return `<div class="uc" data-a="recipe" data-r="${r.id}">
+		<div class="top"><div class="ph" style="background:linear-gradient(140deg,${r.c1},${r.c2})"><i class="i" data-i="${r.i}"></i></div><div class="grow"><div class="b" style="font-size:16px">${r.n}</div><div class="small muted">${r.time} min · uses ${uses.length} of ${ex.length}${m.length ? ` · <span style="color:var(--amber)">${m.length} missing</span>` : ""}</div></div>
+		<div class="ib ghost" data-a="uplan" data-r="${r.id}"><i class="i" data-i="calendar_plus"></i></div></div>
+		<div class="uses">${uses.map(([n]) => `<span class="exp ${expCls(expOf(n))}">${n} · ${expTxt(expOf(n))}</span>`).join("")}${fitChips(r, 2)}</div></div>`; }).join("");
+	if (ex.length) h += `<div class="uc mt8" data-a="uask" style="display:flex;align-items:center;gap:12px"><div class="ph" style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:var(--app-soft);color:var(--app)"><i class="i" data-i="creation"></i></div><div class="grow"><div class="b">New recipe from these</div><div class="small muted">${ex.slice(0, 4).join(", ")} · ${leftToday()[1]} g protein left</div></div><i class="i" data-i="chevron_right" style="color:var(--faint)"></i></div>`;
+	return h;
+}
+
+// ── pantry tab ───────────────────────────────────────────────────────────
+function vPantry() {
+	let h = `<div class="appbar"><div class="grow"></div></div><div class="large">Pantry</div>
+	<div class="seg mt12">${Object.entries(PLACES).map(([k, p]) => `<button class="${U.place === k ? "on" : ""}" data-a="place" data-p="${k}">${p[0]}</button>`).join("")}</div>`;
+	const ps = Object.keys(S.pantry).filter(n => S.pantry[n][0] === U.place).sort((a, b) => (expOf(a) ?? 9999) - (expOf(b) ?? 9999) || share(a) - share(b));
+	h += `<div class="list mt16">${ps.map(n => {
+		const e = S.pantry[n], ol = onShop(n), sh = Math.min(1, share(n)), out = e[1] <= 0;
+		return `<div class="li" data-a="sheet" data-s="stock" data-n="${n}"><div class="tx"><div class="tt row" style="gap:8px"><span class="ell">${n}</span>${expBadge(n)}</div><div class="st">${ol ? `<span style="color:var(--app)">On Shop</span> · ` : ""}${out ? "Out" : amtTxt(n)}</div><div class="bar mt8" style="height:6px"><i style="width:${sh * 100}%;background:${lowN(n) ? "var(--amber)" : "var(--app)"}"></i></div></div>
+		<div class="stepper" style="transform:scale(.9)"><div data-a="pstep" data-n="${n}" data-v="-1"><i class="i" data-i="minus"></i></div><div data-a="pstep" data-n="${n}" data-v="1"><i class="i" data-i="plus"></i></div></div></div>`;
+	}).join("")}</div>`;
+	return h;
+}
+
+// ── spent tab ────────────────────────────────────────────────────────────
+function vSpent() {
+	const rc = S.receipts, tot = rc.reduce((a, r) => a + r.total, 0), mine = rc.reduce((a, r) => a + (r.split === "house" ? r.total / 2 : r.total), 0);
+	const by = {}; rc.forEach(r => by[r.store] = (by[r.store] || 0) + r.total);
+	const os = OFFERS.filter(o => U.offers === "all" || (o.n && whyOf(o))).sort((a, b) => (whyOf(b) ? 1 : 0) - (whyOf(a) ? 1 : 0) || pctOf(b) - pctOf(a));
+	let h = `<div class="appbar"><div class="grow"></div></div><div class="large">Spent</div>
+	<div class="hero glow mt12"><div class="small muted" style="position:relative;z-index:1">${MN[NOW.getMonth()]}</div><div class="big mt4" style="position:relative;z-index:1">${tot.toFixed(2).replace(".", ",")}<small>€</small></div><div class="small muted mt8" style="position:relative;z-index:1">Your share ${eur(mine)}</div>
+		<div class="row mt12" style="position:relative;z-index:1"><span class="pill app"><i class="i" data-i="wallet_outline"></i>Expenses · Household</span></div></div>
+	<div class="ah"><i class="i" data-i="sale"></i>On sale<span class="r" style="color:var(--faint);font-weight:600">marktguru · 06:00</span></div>
+	<div class="seg"><button class="${U.offers !== "all" ? "on" : ""}" data-a="offers" data-v="mine">For you</button><button class="${U.offers === "all" ? "on" : ""}" data-a="offers" data-v="all">All nearby</button></div>
+	<div class="list mt12">${os.map(o => { const w = o.n && whyOf(o), on = o.n && onShop(o.n); return `<div class="off"><div class="pct">−${pctOf(o)}%</div><div class="tx"><div class="tt">${esc(o.t)}</div><div class="st"><b style="color:var(--fg)">${o.store}</b> · until ${o.until}${w ? ` · <span style="color:var(--app)"><i class="i" data-i="${w[0]}" style="font-size:12px"></i> ${w[1]}</span>` : ""}</div></div>
+		<div class="pr"><b>${eur(o.p)}</b><s>${eur(o.was)}</s></div>${o.n ? (on ? `<div class="ib sm" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="cart_check"></i></div>` : `<div class="ib sm" data-a="offadd" data-n="${o.n}"><i class="i" data-i="cart_plus"></i></div>`) : `<div class="ib sm" data-a="offadd" data-t="${esc(o.t)}"><i class="i" data-i="cart_plus"></i></div>`}</div>`; }).join("") || `<div class="muted small" style="padding:16px">–</div>`}</div>
+	<div class="ah"><i class="i" data-i="store_outline"></i>By store</div><div class="card" style="padding:8px 16px">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([st, v]) => `<div class="kv"><span class="grow b">${st}</span><div class="bar" style="width:90px"><i style="width:${v / tot * 100}%"></i></div><span class="num" style="width:74px;text-align:right">${eur(v)}</span></div>`).join("")}</div>
+	<div class="ah"><i class="i" data-i="receipt_outline"></i>Receipts</div><div class="list">${rc.map(r => `<div class="li"><div class="ic app"><i class="i" data-i="receipt_text_check_outline"></i></div><div class="tx"><div class="tt">${r.store}</div><div class="st">${r.d === 0 ? "Today" : -r.d + " days ago"} · ${r.n} items · ${r.split === "house" ? "Household" : "Me"}</div></div><div class="end b num" style="color:var(--fg)">${eur(r.total)}</div></div>`).join("")}</div>`;
+	return h;
+}
+
+// ── sheets ───────────────────────────────────────────────────────────────
+function sheet() {
+	const s = U.sheet; if (!s) return "";
+	let b = "";
+	if (s.t === "done") {
+		const c = inCart();
+		if (!s.step) b = `<div class="b" style="font-size:20px">${c.length} in the cart</div><div class="small muted mt4">${left().length ? left().length + " stay on the list" : "List done"}</div>
+			<div class="btn block mt16" data-a="scanr"><i class="i" data-i="camera_document"></i>Scan receipt</div><div class="btn block quiet mt8" data-a="finish" data-r="0">Done</div>`;
+		else if (s.step === "busy") b = `<div style="padding:40px 0;text-align:center"><div class="spin"></div><div class="muted small mt12">Reading receipt</div></div>`;
+		else {
+			const lines = c.map(i => [i.n, price(i.n) * (/^\d+$/.test(i.q) ? +i.q : 1)]); lines.push(["Deposit", 1.5]);
+			s.total = lines.reduce((a, l) => a + l[1], 0);
+			b = `<div class="row"><div class="grow"><div class="b" style="font-size:20px">REWE</div><div class="small muted">Today ${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</div></div><div class="mid">${eur(s.total)}</div></div>
+			<div class="card flat mt12" style="padding:2px 14px;max-height:190px;overflow-y:auto">${lines.map(l => `<div class="kv" style="padding:8px 0"><span class="k" style="color:var(--fg)">${l[0]}</span><span class="num">${eur(l[1])}</span></div>`).join("")}</div>
+			<div class="seg mt16"><button class="${s.split !== "me" ? "on" : ""}" data-a="split" data-v="house">Household · ½ EV</button><button class="${s.split === "me" ? "on" : ""}" data-a="split" data-v="me">Me</button></div>
+			<div class="btn block mt16" data-a="finish" data-r="1"><i class="i" data-i="wallet_outline"></i>Save to Expenses</div>`;
+		}
+	}
+	if (s.t === "plan" || s.t === "planday") {
+		if (s.t === "plan") { const r = rec(U.recipe); b = `<div class="b" style="font-size:20px">Cook ${r.n}</div><div class="chips mt16" style="flex-wrap:wrap">${[0, 1, 2, 3, 4, 5, 6].map(d => `<div class="chip ${S.plan[d] === r.id ? "on" : ""}" data-a="plan" data-d="${d}" data-r="${r.id}">${dayTxt(d)}</div>`).join("")}</div>`; }
+		else b = `<div class="b" style="font-size:20px">${dayTxt(+s.d)}</div><div class="mt12">${S.recipes.map(r => `<div class="pick" data-a="plan" data-d="${s.d}" data-r="${r.id}"><div class="ic" style="background:linear-gradient(135deg,${r.c1},${r.c2});color:#fff"><i class="i" data-i="${r.i}"></i></div><div class="grow"><div class="b">${r.n}</div><div class="small muted">${r.time} min · ${missing(r).length ? missing(r).length + " missing" : "all there"}</div></div></div>`).join("")}</div>`;
+		b += `<div class="kv mt12" data-a="settog" data-k="planShop"><span class="grow">Add missing to Shop</span><div class="toggle ${S.set.planShop !== false ? "on" : ""}"></div></div>`;
+	}
+	if (s.t === "cooked") {
+		const r = rec(s.direct || U.cook.r), nu = nutr(r), p = s.p || 1;
+		b = `<div class="b" style="font-size:20px">${r.n}</div>
+		<div class="card flat mt12" style="padding:4px 14px">
+			<div class="kv"><span class="grow">${S.set.logHealth ? "Log in Health" : "Health"}</span><div class="stepper"><div data-a="por" data-v="-1"><i class="i" data-i="minus"></i></div><b>${p} serv.</b><div data-a="por" data-v="1"><i class="i" data-i="plus"></i></div></div></div>
+			<div class="kv"><span class="k">${r0(nu[0] * p)} kcal · ${r0(nu[1] * p)} g protein</span></div>
+			<div class="kv" data-a="settog" data-k="usePantry"><span class="grow">Take from pantry</span><div class="toggle ${S.set.usePantry !== false ? "on" : ""}"></div></div></div>
+		<div class="btn block mt16" data-a="cooked"><i class="i" data-i="check"></i>Save</div>`;
+	}
+	if (s.t === "new") {
+		const u = (s.url || "").trim(), k = kindOf(u), m = s.m;
+		const back = `<div class="row"><div class="ib sm" data-a="newback"><i class="i" data-i="arrow_left"></i></div><div class="b grow" style="font-size:20px">${m === "video" ? "Video" : m === "photo" ? "Photo" : "Link"}</div></div>`;
+		const note = `<textarea class="ta mt8" id="rp" placeholder="Note for Claude (optional)">${esc(s.prompt || "")}</textarea>`;
+		if (!m) b = `<div class="b" style="font-size:20px">New recipe</div><div class="mt12">
+			<div class="pick" data-a="newm" data-m="link"><div class="ic"><i class="i" data-i="link_variant"></i></div><div class="grow b">Link</div></div>
+			<div class="pick" data-a="newm" data-m="video"><div class="ic"><i class="i" data-i="play_box_outline"></i></div><div class="grow"><div class="b">Video</div><div class="small muted">TikTok · Instagram · YouTube</div></div></div>
+			<div class="pick" data-a="newm" data-m="photo"><div class="ic"><i class="i" data-i="camera_outline"></i></div><div class="grow b">Photo</div></div>
+			<div class="pick" data-a="blank"><div class="ic"><i class="i" data-i="pencil_outline"></i></div><div class="grow b">Write it</div></div>
+			<div class="pick" data-a="fromdish"><div class="ic"><i class="i" data-i="heart_pulse"></i></div><div class="grow b">From a Health dish</div><span class="pill">${HEALTH_ONLY.filter(d => !S.recipes.some(r => r.n === d.n)).length}</span></div></div>`;
+		else if (m === "link" || m === "video") {
+			b = back + `<div class="row mt12"><input class="in" id="rl" placeholder="${m === "video" ? "Video link" : "Link"}" value="${esc(u)}" autocomplete="off"><div class="ib" data-a="pastelink"><i class="i" data-i="content_paste"></i></div></div>`;
+			if (m === "video" && !k) b += `<div class="row mt12" style="justify-content:center;gap:22px;color:var(--muted);font-size:26px"><i class="i" data-i="play_box_outline"></i><i class="i" data-i="instagram"></i><i class="i" data-i="youtube"></i></div>`;
+			if (k) {
+				b += `<div class="srcrow mt8"><i class="i" data-i="${k[2]}"></i><span class="grow ell b">${esc(k[1])}</span>${s.parsing ? `<span class="mini-spin"></span>` : ""}</div>`;
+				if (s.nodata) b += `<div class="srcrow mt8" style="background:color-mix(in oklab,var(--amber) 12%,transparent)"><i class="i" data-i="alert_circle_outline" style="color:var(--amber)"></i><span class="grow">No recipe data on this page</span></div>`;
+				if (k[0] !== "web" || s.nodata) b += note + `<div class="btn block mt12" data-a="toclaude"><i class="i" data-i="creation"></i>Send to Claude</div>`;
+				else if (!s.parsing) b += `<div class="btn block mt12" data-a="parse"><i class="i" data-i="download_outline"></i>Import</div>`;
+			}
+		} else {
+			b = back + `<div class="thumbs mt12">${Array.from({ length: s.photos || 0 }, () => `<div><i class="i" data-i="image_outline"></i></div>`).join("")}${(s.photos || 0) < 6 ? `<div class="add" data-a="photo"><i class="i" data-i="${s.photos ? "plus" : "camera_outline"}"></i></div>` : ""}</div>`;
+			if (s.photos) b += note + `<div class="btn block mt12" data-a="photosend"><i class="i" data-i="creation"></i>Send to Claude</div>`;
+		}
+	}
+	if (s.t === "reqfail") {
+		const q = S.reqs.find(x => x.id === s.id);
+		b = `<div class="row"><div class="ic" style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:var(--surface-2)"><i class="i" data-i="${q.icon}"></i></div><div class="grow"><div class="b" style="font-size:17px">${esc(q.title)}</div><div class="small" style="color:var(--red)">${q.err}</div></div></div>
+		<div class="mt12"><div class="pick" data-a="reqretry" data-id="${q.id}"><div class="ic"><i class="i" data-i="refresh"></i></div><div class="grow b">Try again</div></div>
+		<div class="pick" data-a="reqphoto" data-id="${q.id}"><div class="ic"><i class="i" data-i="cellphone_screenshot"></i></div><div class="grow b">Send screenshots instead</div></div>
+		<div class="pick" data-a="reqdel" data-id="${q.id}"><div class="ic"><i class="i" data-i="delete_outline"></i></div><div class="grow b">Remove</div></div></div>`;
+	}
+	if (s.t === "review") {
+		const q = S.reqs.find(x => x.id === s.id), dr = s.dr;
+		const kn = q.kind === "photo" ? ["image_multiple_outline", `${q.photos} photos`] : [kindOf(q.url)[2], kindOf(q.url)[1]];
+		const unsure = dr.parts.filter(p => !p[3]).length;
+		b = `<div class="row"><span class="pill"><i class="i" data-i="${kn[0]}"></i>${esc(kn[1])}</span><span class="pill ${dr.by === "claude" ? "app" : ""}"><i class="i" data-i="${dr.by === "claude" ? "creation" : "code_json"}"></i>${dr.by === "claude" ? "Claude" : "Recipe data"}</span></div>
+		${s.list && s.list.length > 1 ? `<div class="row mt12" style="flex-wrap:wrap;gap:6px">${s.list.map(k => { const done = (q.saved || []).includes(k); return `<span class="pill ${k === s.k ? "app" : ""}" ${!done && k !== s.k ? `data-a="rvpick" data-k="${k}"` : ""} style="${done ? "opacity:.5" : ""}">${done ? `<i class="i" data-i="check"></i>` : ""}${esc(DRAFTS[k].n)}</span>`; }).join("")}</div>` : ""}
+		${dr.pic ? `<div class="picbox pic mt12" style="--c1:${dr.c1}"><div class="x" data-a="rvnopic"><i class="i" data-i="close"></i></div></div>` : ""}
+		<input class="in mt12" id="rvn" value="${esc(dr.n)}">
+		<div class="row mt12"><span class="pill"><i class="i" data-i="timer_outline"></i>${dr.time} min</span><span class="grow"></span><div class="stepper"><div data-a="rvserv" data-v="-1"><i class="i" data-i="minus"></i></div><b>${dr.serv} <i class="i" data-i="account_outline" style="font-size:14px;opacity:.6"></i></b><div data-a="rvserv" data-v="1"><i class="i" data-i="plus"></i></div></div></div>
+		<div class="ah" style="margin-left:2px"><i class="i" data-i="format_list_bulleted"></i>Ingredients${unsure ? `<span class="r" style="color:var(--amber)">${unsure} to check</span>` : ""}</div>
+		<div class="card flat" style="padding:4px 10px">${dr.parts.map((p, j) => `<div class="rv ${p[3] ? "" : "unsure"}" data-a="rvok" data-j="${j}"><span class="q"><i class="i" data-i="${p[3] ? "check" : "help"}"></i></span><div class="grow"><div class="b" style="font-size:14px">${p[0]}${dr.newIng && dr.newIng[p[0]] ? `<span class="newtag">NEW · Open Food Facts</span>` : ""}</div><div class="o">${esc(p[2])}</div></div><div class="stepper" style="transform:scale(.85);transform-origin:right"><div data-a="rvg" data-j="${j}" data-v="-1"><i class="i" data-i="minus"></i></div><b>${gramsTxt(p[0], p[1])}</b><div data-a="rvg" data-j="${j}" data-v="1"><i class="i" data-i="plus"></i></div></div></div>`).join("")}</div>
+		<div class="ah" style="margin-left:2px"><i class="i" data-i="chef_hat"></i>Steps</div><div class="card flat" style="padding:2px 12px">${dr.steps.map((st, j) => `<div class="stp"><span class="k">${j + 1}</span><span class="t">${esc(st[0])}${st[1] ? ` <span class="pill" style="height:20px;font-size:11px"><i class="i" data-i="timer_outline"></i>${st[1]} min</span>` : ""}</span></div>`).join("")}</div>
+		<div class="row mt12"><div class="btn quiet" data-a="reqdel" data-id="${q.id}"><i class="i" data-i="delete_outline"></i></div><div class="btn grow" data-a="rvsave">${unsure ? `Save · ${unsure} unchecked` : "Save"}</div></div>`;
+	}
+	if (s.t === "fromdish") {
+		const ds = HEALTH_ONLY.filter(d => !S.recipes.some(r => r.n === d.n));
+		b = `<div class="b" style="font-size:20px">Health dishes</div><div class="mt12">${ds.map(d => `<div class="pick" data-a="takedish" data-n="${d.n}"><div class="ic"><i class="i" data-i="${d.i}"></i></div><div class="grow"><div class="b">${d.n}</div><div class="small muted">${d.parts.map(p => p[0]).join(", ")}</div></div><i class="i" data-i="plus" style="color:var(--app);font-size:20px"></i></div>`).join("") || `<div class="muted small">–</div>`}</div>`;
+	}
+	if (s.t === "edit") {
+		const e = U.ed;
+		b = `<input class="in" id="ename" placeholder="Name" value="${esc(e.n)}"><div class="row mt12"><span class="grow muted small">Servings</span><div class="stepper"><div data-a="eserv" data-v="-1"><i class="i" data-i="minus"></i></div><b>${e.serv}</b><div data-a="eserv" data-v="1"><i class="i" data-i="plus"></i></div></div></div>
+		<div class="ah" style="margin-left:2px"><i class="i" data-i="format_list_bulleted"></i>Ingredients</div><div class="card flat" style="padding:2px 12px">${e.parts.map(([n, g], j) => `<div class="ing"><div class="grow b" style="font-size:14px">${n}<div class="tiny muted" style="font-weight:500">${ING[n] ? r0(ING[n][0] * g / 100) + " kcal" : ""}</div></div><div class="stepper"><div data-a="eg" data-j="${j}" data-v="-1"><i class="i" data-i="minus"></i></div><b>${gramsTxt(n, g)}</b><div data-a="eg" data-j="${j}" data-v="1"><i class="i" data-i="plus"></i></div></div><i class="i" data-i="close" data-a="epdel" data-j="${j}" style="font-size:18px;color:var(--faint)"></i></div>`).join("")}
+			<div class="ing" data-a="pickopen"><span class="d list"><i class="i" data-i="plus"></i></span><div class="grow b" style="color:var(--app);font-size:14px">Ingredient</div></div></div>
+		<div class="ah" style="margin-left:2px"><i class="i" data-i="chef_hat"></i>Steps</div><div class="card flat" style="padding:2px 12px">${e.steps.map((st, j) => `<div class="stp"><span class="k">${j + 1}</span><span class="t">${esc(st[0])}</span><i class="i" data-i="close" data-a="esdel" data-j="${j}" style="font-size:18px;color:var(--faint)"></i></div>`).join("")}
+			<div class="stp"><span class="k">${e.steps.length + 1}</span><input id="estep" placeholder="Step" style="flex:1;background:none;border:0;outline:none;color:var(--fg);font:inherit;font-size:14px"></div></div>
+
+		<div class="row mt12">${e.id ? `<div class="btn quiet" data-a="rdel"><i class="i" data-i="delete_outline"></i></div>` : ""}<div class="btn grow" data-a="esave">Save</div></div>`;
+	}
+	if (s.t === "pick") {
+		const q = (s.q || "").toLowerCase();
+		const ns = Object.keys(ING).filter(n => !q || n.toLowerCase().includes(q)).filter(n => !U.ed.parts.some(p => p[0] === n));
+		b = `<div class="row"><input class="in" id="pq" placeholder="Health ingredients" value="${esc(s.q || "")}" autocomplete="off"><div class="ib" data-a="pscan"><i class="i" data-i="barcode_scan"></i></div></div>
+		<div class="mt8">${ns.slice(0, 8).map(n => `<div class="pick" data-a="pickone" data-n="${n}"><div class="ic"><i class="i" data-i="${AISLES[aisle(n)]}"></i></div><div class="grow"><div class="b">${n}</div><div class="small muted">${ING[n][0]} kcal · ${ING[n][1]} g protein / 100 g</div></div>${lvl(n) > 0 ? `<span class="pill ok">Home</span>` : ""}</div>`).join("")}
+		${q && !ns.length ? `<div class="pick" data-a="off" data-n="${esc(cap(s.q))}"><div class="ic"><i class="i" data-i="magnify"></i></div><div class="grow"><div class="b">“${esc(cap(s.q))}”</div><div class="small muted">Open Food Facts</div></div></div>` : ""}</div>`;
+	}
+	if (s.t === "stock" || s.t === "stockadd") {
+		const n = s.n, e = n && S.pantry[n];
+		if (s.t === "stockadd" && !n) {
+			const q = (s.q || "").toLowerCase(), ns = Object.keys(ING).filter(x => !S.pantry[x] && (!q || x.toLowerCase().includes(q)));
+			b = `<div class="row"><input class="in" id="sq" placeholder="Health ingredients" value="${esc(s.q || "")}" autocomplete="off"><div class="ib" data-a="sscan"><i class="i" data-i="barcode_scan"></i></div></div>
+			<div class="mt8">${ns.slice(0, 7).map(x => `<div class="pick" data-a="snew" data-n="${x}"><div class="ic"><i class="i" data-i="${AISLES[aisle(x)]}"></i></div><div class="grow"><div class="b">${x}</div><div class="small muted">${ING[x][0]} kcal · ${ING[x][1]} g protein / 100 g</div></div></div>`).join("") || `<div class="muted small" style="padding:10px 4px">–</div>`}</div>`;
+		} else {
+			const st = e[3] === "pcs" ? 1 : e[2] >= 500 ? 50 : 10;
+			b = `<div class="row"><div class="grow"><div class="b" style="font-size:20px">${n}</div><div class="small muted mt4">Pack ${amtTxt(n, e[2])}${ING[n] ? ` · ${ING[n][0]} kcal / 100 g` : ""}</div></div>${e[1] > 0 ? `<div class="btn sm quiet" data-a="sset" data-v="0">Out</div>` : ""}</div>
+			<div class="row mt16" style="justify-content:center;gap:14px"><div class="ib" data-a="sadj" data-v="${-st}"><i class="i" data-i="minus"></i></div><div class="big" style="min-width:150px;text-align:center">${e[1] >= 1000 && e[3] !== "pcs" ? (e[1] / 1000).toFixed(e[1] % 1000 ? 1 : 0).replace(".", ",") : e[1]}<small>${e[3] === "pcs" ? "pcs" : e[1] >= 1000 ? (e[3] === "ml" ? "l" : "kg") : e[3]}</small></div><div class="ib" data-a="sadj" data-v="${st}"><i class="i" data-i="plus"></i></div></div>
+			<div class="chips mt16" style="justify-content:center;flex-wrap:wrap">${[0.25, 0.5, 1, 2].map(f => `<div class="chip line ${e[1] === r0(e[2] * f) ? "on" : ""}" data-a="sset" data-v="${r0(e[2] * f)}">${f === 1 ? "1 pack" : f === 2 ? "2 packs" : f === 0.5 ? "½" : "¼"}</div>`).join("")}</div>
+			<div class="seg mt16">${Object.entries(PLACES).map(([k, p]) => `<button class="${e[0] === k ? "on" : ""}" data-a="splace" data-p="${k}">${p[0]}</button>`).join("")}</div>
+			<div class="ah" style="margin-top:16px"><i class="i" data-i="calendar_clock"></i>Best before</div>
+			<div class="card flat" style="padding:12px 14px">
+				<div class="row"><div class="grow"><div class="b" style="font-size:17px">${e[4] === undefined ? "–" : expTxt(e[4])}</div><div class="small muted">${e[4] === undefined ? "No date" : { scan: "From the pack", est: "Estimated", hand: "Set by hand" }[e[5]] + " · " + dayOff(e[4]).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</div></div>
+				<div class="ib" data-a="xscan"><i class="i" data-i="${s.scanning ? "loading" : "camera_outline"}"></i></div></div>
+				<div class="chips mt12" style="flex-wrap:wrap;row-gap:6px">${[["≈", "est"], ["+1", 1], ["+3", 3], ["+7", 7], ["+30", 30]].map(([l, v]) => `<div class="chip line" data-a="xset" data-v="${v}">${l === "≈" ? `<i class="i" data-i="auto_fix"></i>Estimate` : l}</div>`).join("")}<input type="date" class="chip line" style="font:inherit;color:var(--fg)" data-in="xdate"></div>
+				<div class="row mt12"><div class="grow small">Opened</div><div class="toggle ${e[6] ? "on" : ""}" data-a="xopen"></div></div>
+			</div>
+			<div class="row mt16">${s.t === "stock" ? `<div class="btn quiet" data-a="sdel"><i class="i" data-i="delete_outline"></i></div>` : ""}<div class="btn grow" data-a="close">Done</div></div>`;
+		}
+	}
+	if (s.t === "share") {
+		b = `<div class="b" style="font-size:20px">Household</div>
+		<div class="card flat mt12" style="padding:4px 14px"><div class="kv"><span class="av me">Me</span><span class="grow b">You</span></div><div class="kv"><span class="av ev">EV</span><span class="grow b">EV</span><span class="muted small">Shop · Recipes · Pantry</span></div></div>
+		<div class="btn block tonal mt16"><i class="i" data-i="account_plus_outline"></i>Invite</div>`;
+	}
+	if (s.t === "settings") {
+		const T = [["logHealth", "heart_pulse", "Log cooked meals in Health"], ["pantryAuto", "fridge_outline", "Under ¼ pack → Shop"], ["storeNote", "store_marker_outline", "Remind me at the store"], ["watch", "watch_variant", "Shop on the watch"], ["awake", "cellphone_screenshot", "Keep screen on while cooking"]];
+		b = `<div class="b" style="font-size:20px">Settings</div><div class="card flat mt12" style="padding:4px 14px">${T.map(([k, i, n]) => `<div class="kv" data-a="settog" data-k="${k}"><i class="i" data-i="${i}" style="font-size:19px;color:var(--muted)"></i><span class="grow">${n}</span><div class="toggle ${S.set[k] ? "on" : ""}"></div></div>`).join("")}</div>`;
+	}
+	return `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${b}</div>`;
+}
+// weekly offers of the stores nearby, fetched by pcore from marktguru (aggregates the leaflets of REWE, Lidl, Aldi, Edeka, Penny, Kaufland)
+const OFFERS = [
+	{ n: "Oat milk", t: "Oatly Hafer Barista 1 l", store: "REWE", p: 1.79, was: 2.49, until: "Sat" },
+	{ n: "Chicken breast", t: "Hähnchenbrustfilet 600 g", store: "Lidl", p: 5.49, was: 7.29, until: "Sat" },
+	{ n: "Coffee beans", t: "Lavazza Crema e Aroma 1 kg", store: "Kaufland", p: 11.99, was: 17.99, until: "Wed" },
+	{ n: "Bananas", t: "Bananen 1 kg", store: "Penny", p: 1.11, was: 1.59, until: "Sat" },
+	{ n: "Parmesan", t: "Parmigiano Reggiano 150 g", store: "REWE", p: 2.99, was: 3.99, until: "Sat" },
+	{ n: "Butter", t: "Kerrygold Butter 250 g", store: "Edeka", p: 2.22, was: 3.29, until: "Sat" },
+	{ n: "Olive oil", t: "Bertolli Extra Vergine 750 ml", store: "Kaufland", p: 7.99, was: 10.99, until: "Wed" },
+	{ n: "Pasta", t: "Barilla Spaghetti n.5 500 g", store: "Lidl", p: 1.11, was: 1.99, until: "Sat" },
+	{ n: null, t: "Haribo Goldbären 175 g", store: "Aldi Süd", p: 0.79, was: 1.19, until: "Sat" },
+	{ n: null, t: "Coca-Cola 6 × 1,5 l", store: "REWE", p: 6.99, was: 9.54, until: "Sat" },
+];
+const offerOf = n => OFFERS.find(o => o.n === n);
+const pctOf = o => Math.round((1 - o.p / o.was) * 100);
+const BOUGHT = ["Bananas", "Oat milk", "Coffee beans", "Butter", "Pasta", "Greek yogurt", "Eggs"];
+const whyOf = o => onShop(o.n) ? ["cart_outline", "On Shop"] : Object.values(S.plan).some(id => rec(id) && rec(id).parts.some(p => p[0] === o.n)) ? ["chef_hat", "This week"] : lowN(o.n) ? ["fridge_alert_outline", "Low"] : BOUGHT.includes(o.n) ? ["history", "You buy it"] : null;
+// what the import gets: from the page's schema.org/Recipe (parser on pcore) or from Claude on a PC
+// parts: [Health ingredient, grams, line as written, sure]; newIng: ingredients Open Food Facts adds to Health
+const LINKS = {
+	chefkoch: "https://www.chefkoch.de/rezepte/1186941224961620/Rotes-Linsen-Dal.html",
+	blog: "https://kuechenliebe-blog.de/2024/11/omas-kartoffelsuppe/",
+	tiktok: "https://www.tiktok.com/@cookingwithmia/video/7441029384756",
+	youtube: "https://youtu.be/9XkPq3fT1sA",
+	instagram: "https://www.instagram.com/reel/DCx81mPoQ2a/",
+};
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const kindOf = u => /tiktok\.com/.test(u) ? ["tiktok", "TikTok", "play_box_outline"] : /instagram\.com/.test(u) ? ["instagram", "Instagram", "instagram"] : /youtu\.?be/.test(u) ? ["youtube", "YouTube", "youtube"] : u ? ["web", hostOf(u), "web"] : null;
+const DRAFTS = {
+	useup: { n: "Spinach feta frittata", serv: 2, time: 20, i: "egg_fried", c1: "#9bd36b", c2: "#2f4d16", from: "me", by: "claude",
+		parts: [["Eggs", 300, "5 eggs (pantry, 9 days)", 1], ["Spinach", 150, "150 g spinach (pantry, tomorrow)", 1], ["Feta", 100, "100 g feta (pantry, 3 days)", 1], ["Tomatoes", 200, "2 tomatoes (pantry, 3 days)", 1], ["Milk", 100, "100 ml milk (pantry, 2 days)", 1], ["Onions", 110, "1 onion", 1]],
+		steps: [["Soften the onion in a pan.", 4], ["Wilt the spinach, add the tomatoes.", 3], ["Whisk eggs with milk, pour over, crumble feta on top."], ["Cook covered on low heat until set.", 10]] },
+	chefkoch: { n: "Rotes Linsen-Dal", serv: 4, time: 35, i: "pot_mix_outline", c1: "#f0a23c", c2: "#5e3008", from: "web", by: "parser",
+		parts: [["Red lentils", 250, "250 g rote Linsen", 1], ["Coconut milk", 400, "1 Dose Kokosmilch", 0], ["Onions", 110, "1 Zwiebel", 1], ["Garlic", 10, "2 Zehen Knoblauch", 1], ["Tomatoes", 400, "1 Dose gehackte Tomaten", 0], ["Spinach", 60, "1 Handvoll Spinat", 0]],
+		steps: [["Zwiebel und Knoblauch in Öl andünsten.", 5], ["Linsen, Tomaten und Kokosmilch zugeben.", 20], ["Spinat unterrühren, mit Salz und Garam Masala abschmecken."]] },
+	tiktok: { n: "Crispy salmon rice bowl", serv: 2, time: 25, i: "fish", c1: "#ff9a7a", c2: "#5c2014", from: "video", by: "claude", pic: true,
+		parts: [["Salmon", 250, "2 salmon fillets (spoken)", 1], ["Rice", 150, "“leftover rice, about two cups” (spoken)", 0], ["Avocado", 150, "1 avocado (on screen)", 1], ["Gochujang", 30, "2 tbsp gochujang (on screen)", 0], ["Spinach", 50, "some greens (seen)", 0]],
+		newIng: { "Gochujang": [190, 4, 40, 1] },
+		steps: [["Cube the salmon and coat it in gochujang.", 0], ["Air-fry at 200 °C.", 10], ["Press the rice flat in a hot pan until crispy.", 6], ["Top with salmon, avocado and greens."]] },
+	youtube: { n: "One-pot lemon pasta", serv: 2, time: 20, i: "food_variant", c1: "#ffd166", c2: "#6e520e", from: "video", by: "claude", pic: true,
+		parts: [["Pasta", 250, "250 g spaghetti (description)", 1], ["Lemons", 90, "1 lemon (description)", 1], ["Parmesan", 50, "50 g parmesan (description)", 1], ["Butter", 30, "2 tbsp butter (spoken)", 0], ["Garlic", 10, "2 cloves garlic (description)", 1], ["Spinach", 100, "“a big handful of spinach” (spoken)", 0]],
+		steps: [["Put pasta, garlic and water in one pot.", 0], ["Boil, stirring, until the water is almost gone.", 11], ["Stir in butter, lemon zest and juice, parmesan and spinach."]], more: ["youtube2"] },
+	youtube2: { n: "Garlic bread", serv: 4, time: 15, i: "hamburger", c1: "#e8b06a", c2: "#5a3410", from: "video", by: "claude",
+		parts: [["Baguette", 250, "1 baguette (on screen)", 0], ["Butter", 60, "60 g butter (description)", 1], ["Garlic", 15, "3 cloves garlic (spoken)", 1]],
+		newIng: { "Baguette": [270, 9, 55, 1.5] },
+		steps: [["Mash butter with crushed garlic."], ["Slice the baguette, fill with the butter."], ["Bake at 200 °C.", 10]] },
+	blog: { n: "Omas Kartoffelsuppe", serv: 4, time: 45, i: "pot_steam_outline", c1: "#d9b26a", c2: "#5a3f10", from: "web", by: "claude",
+		parts: [["Potatoes", 800, "800 g mehligkochende Kartoffeln", 1], ["Onions", 110, "1 Zwiebel", 1], ["Carrots", 200, "2 Möhren", 0], ["Butter", 20, "1 EL Butter", 0]],
+		newIng: { "Potatoes": [77, 2, 17, 0.1, 150], "Carrots": [41, 0.9, 10, 0.2, 100] },
+		steps: [["Gemüse schälen und würfeln."], ["In Butter anschwitzen, mit Brühe auffüllen.", 25], ["Teilweise pürieren, abschmecken."]] },
+	photo: { n: "Apfelkuchen", serv: 12, time: 70, i: "cupcake", c1: "#e8b06a", c2: "#5a3410", from: "photo", by: "claude",
+		parts: [["Flour", 250, "250 g Mehl", 1], ["Sugar", 150, "150 g Zucker", 1], ["Butter", 125, "125 g Butter", 1], ["Eggs", 180, "3 Eier", 1], ["Apples", 720, "4 Äpfel", 0], ["Baking powder", 15, "1 P. Backpulver (handwriting unclear)", 0]],
+		newIng: { "Flour": [364, 10, 76, 1], "Sugar": [400, 0, 100, 0], "Apples": [52, 0.3, 14, 0.2, 180], "Baking powder": [120, 0, 30, 0] },
+		steps: [["Butter, Zucker und Eier schaumig rühren."], ["Mehl und Backpulver unterheben, in die Form."], ["Äpfel schälen, in Spalten auf den Teig legen."], ["Bei 180 °C backen.", 45]] },
+};
+const STEPS = { use: ["Claude"], web: ["Reading page", "Claude"], video: ["Downloading video", "Transcribing", "Frames", "Claude"], photo: ["Claude"] };
+
+// ── lock / home ──────────────────────────────────────────────────────────
+function lock() {
+	let h = `<div class="lock" style="position:absolute;inset:0;display:flex;flex-direction:column">${status(1)}<div class="clock">${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</div><div class="date">${DL[NOW.getDay()]}, ${NOW.getDate()} ${MN[NOW.getMonth()]}</div><div style="flex:1"></div>`;
+	for (const n of U.notifs) h += `<div class="notif"><div class="hd"><i class="i" data-i="${n.icon || "chef_hat"}"></i>${n.app || "Kitchen"} · now<span style="margin-left:auto" data-a="ndis" data-n="${n.id}"><i class="i" data-i="close"></i></span></div><div class="t" data-a="nact" data-n="${n.id}" data-v="open">${n.t}</div><div class="b" data-a="nact" data-n="${n.id}" data-v="open">${n.b}</div>
+		${n.acts ? `<div class="acts">${n.acts.map(([k, l], j) => `<div class="${j === 0 ? "p" : ""}" data-a="nact" data-n="${n.id}" data-v="${k}">${l}</div>`).join("")}</div>` : ""}</div>`;
+	return h + `<div class="unlock" data-a="mode" data-v="home"><i class="i" data-i="chevron_up"></i><br>Tap to unlock</div></div>`;
+}
+function home() {
+	const l = byAisle(left()), tr = S.plan[0] && rec(S.plan[0]);
+	return `<div class="home">${status(1)}
+	<div style="padding:26px 26px 18px"><div style="font-size:54px;font-weight:300;letter-spacing:-2px;line-height:1">${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</div><div style="opacity:.75;margin-top:4px">${DN[NOW.getDay()]}, ${NOW.getDate()} ${MN[NOW.getMonth()].slice(0, 3)}</div></div>
+	<div class="hgrid">
+		<div class="hw span"><div class="row"><span class="wl" data-a="go" data-t="shop"><i class="i" data-i="cart_outline" style="color:var(--app)"></i>Shop · ${l.length}</span><span class="grow"></span><div class="hplus" data-a="go" data-t="shop" data-f="1"><i class="i" data-i="plus"></i></div></div>
+			<div class="hcards">${l.slice(0, 6).map(i => `<div data-a="got" data-id="${i.id}">${esc(i.n)}</div>`).join("")}</div>${l.length > 6 ? `<div class="small" style="opacity:.55;margin-top:6px">+${l.length - 6}</div>` : ""}</div>
+		<div class="hw" data-a="${tr ? "recipe" : "go"}" data-r="${tr ? tr.id : ""}" data-t="cook" style="min-height:104px"><span class="wl"><i class="i" data-i="pot_steam_outline" style="color:var(--app)"></i>Tonight</span>${tr ? `<div class="b mt8" style="font-size:16px">${tr.n}</div><div class="small" style="opacity:.65;color:${missing(tr).length ? "var(--amber)" : "inherit"}">${missing(tr).length ? missing(tr).length + " missing" : tr.time + " min"}</div>` : `<div class="b mt8" style="opacity:.5">–</div>`}</div>
+		<div class="hw" data-a="go" data-t="pantry" style="min-height:104px"><span class="wl"><i class="i" data-i="fridge_alert_outline" style="color:var(--amber)"></i>Running low</span><div class="b mt8" style="font-size:26px">${lowPantry().length}</div><div class="small ell" style="opacity:.65">${lowPantry().slice(0, 2).join(", ")}</div></div>
+	</div>
+	<div style="flex:1"></div>
+	<div class="appgrid" style="margin-bottom:34px">
+		<div><div class="ic"><i class="i" data-i="phone"></i></div>Phone</div>
+		<div><div class="ic"><i class="i" data-i="wallet_outline"></i></div>Expenses</div>
+		<div><div class="ic"><i class="i" data-i="heart_pulse"></i></div>Health</div>
+		<div data-a="go" data-t="cook"><div class="ic me"><i class="i" data-i="chef_hat"></i></div>Kitchen</div>
+	</div></div>`;
+}
+
+// ── PC shell ─────────────────────────────────────────────────────────────
+function pc() {
+	const q = U.lq.trim();
+	let res = "";
+	if (q.startsWith("+") && q.length > 1) { const p = parse(q); res = `<div class="res"><div class="rr sel" data-a="ladd"><div class="ic"><i class="i" data-i="cart_plus"></i></div><div class="grow"><b>${esc(p.n)}</b>${p.q ? ` <span class="muted">${esc(p.q)}</span>` : ""}<div class="small muted">Shop</div></div><span class="k">Enter</span></div></div>`; }
+	else if (q) {
+		const rs = S.recipes.filter(r => r.n.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
+		res = `<div class="res">${rs.map(r => `<div class="rr" data-a="pcrecipe" data-r="${r.id}"><div class="ic" style="background:linear-gradient(135deg,${r.c1},${r.c2});color:#fff"><i class="i" data-i="${r.i}"></i></div><div class="grow">${r.n}<div class="small muted">Recipe · ${r.time} min</div></div></div>`).join("")}<div class="rr"><div class="ic" style="color:var(--muted)"><i class="i" data-i="magnify"></i></div><div class="grow muted">Search “${esc(q)}”</div></div></div>`;
+	}
+	let body = "";
+	if (U.pctab === "shop") {
+		const l = byAisle(left()), c = inCart();
+		const pc = i => `<div class="sc ${i.got ? "got" : ""}" data-a="got" data-id="${i.id}"><div class="x" data-a="del" data-id="${i.id}"><i class="i" data-i="close"></i></div><div class="n">${esc(i.n)}</div>${i.q ? `<div class="q">${esc(i.q)}</div>` : ""}</div>`;
+		body = `<div class="padd"><input id="pa" placeholder="Add" autocomplete="off"></div><div class="pcl"><div class="pcards">${l.map(pc).join("")}</div>${c.length ? `<div class="pch">In cart</div><div class="pcards">${c.map(pc).join("")}</div>` : ""}</div>
+		<div class="pfoot"><span class="av me" style="width:20px;height:20px;font-size:9px">Me</span><span class="av ev" style="width:20px;height:20px;font-size:8px;margin-left:-6px">EV</span><span class="grow"></span>${l.length} left · ≈ ${eur(est())}</div>`;
+	} else {
+		body = `<div class="pcl">${[0, 1, 2, 3, 4, 5, 6].map(d => { const r = S.plan[d] && rec(S.plan[d]); return `<div class="prc" ${r ? `data-a="pcrecipe" data-r="${r.id}"` : ""}><div class="ic" style="${r ? `background:linear-gradient(135deg,${r.c1},${r.c2})` : "background:var(--surface-2);color:var(--faint)"}"><i class="i" data-i="${r ? r.i : "plus"}"></i></div><div class="grow"><div class="small muted">${dayTxt(d)}</div><div class="b">${r ? r.n : "–"}</div></div>${r ? `<span class="small" style="color:${missing(r).length ? "var(--amber)" : "var(--green)"}">${missing(r).length ? missing(r).length + " missing" : "✓"}</span>` : ""}</div>`; }).join("")}</div>`;
+	}
+	return `<div class="pcbar"><div class="ws"><i class="on"></i><i></i><i></i></div><span class="grow"></span><span style="color:var(--app)"><i class="i" data-i="cart_outline"></i> ${left().length}</span><i class="i" data-i="wifi"></i><span>${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</span></div>
+	<div class="launch"><div class="lin"><i class="i" data-i="magnify"></i><input id="lq" placeholder="Search" value="${esc(U.lq)}" autocomplete="off"></div>${res}</div>
+	<div class="pop"><div class="ph"><i class="i" data-i="chef_hat" style="font-size:20px;color:var(--app)"></i><span class="t">Kitchen</span></div>
+		<div class="seg"><button class="${U.pctab === "shop" ? "on" : ""}" data-a="pctab" data-v="shop">Shop</button><button class="${U.pctab === "week" ? "on" : ""}" data-a="pctab" data-v="week">This week</button></div>${body}</div>`;
+}
+
+// ── watch ────────────────────────────────────────────────────────────────
+function watch() {
+	if (!S.set.watch) return `<div class="wface" style="display:grid;place-items:center"><i class="i" data-i="watch_variant" style="font-size:40px;opacity:.3"></i></div>`;
+	const l = byAisle(left()), c = inCart();
+	return `<div class="wface">${U.wnote ? `<div class="wnote" data-a="wdis">${U.wnote}</div>` : ""}<div class="wt">Shop</div><div class="wn">${l.length} left</div>
+	${l.map(i => `<div class="wrow" data-a="got" data-id="${i.id}">${esc(i.n)}</div>`).join("")}${c.map(i => `<div class="wrow got" data-a="got" data-id="${i.id}">${esc(i.n)}</div>`).join("")}</div>`;
+}
+
+// ── render ───────────────────────────────────────────────────────────────
+function render() {
+	const ae = document.activeElement, fid = ae && ae.id, fs = ae && ae.selectionStart;
+	const sc = $("#screen"), top = sc.querySelector(".scroll")?.scrollTop || 0, shTop = sc.querySelector(".sheet")?.scrollTop || 0, pcTop = $("#pc .pcl")?.scrollTop || 0;
+	let h;
+	if (U.mode === "lock") h = lock();
+	else if (U.mode === "home") h = home();
+	else {
+		const v = U.recipe ? vRecipe() : U.tab === "cook" ? vCook() : U.tab === "shop" ? vShop() : U.tab === "pantry" ? vPantry() : U.tab === "use" ? vUse() : vSpent();
+		const dock = `<div class="dock">${[["cook", "chef_hat", "Cook"], ["use", "clock_alert_outline", "Use up"], ["shop", "cart_outline", "Shop"], ["pantry", "fridge_outline", "Pantry"], ["spent", "receipt_outline", "Spent"]].map(([k, i, n]) => `<div class="${U.tab === k && !U.recipe ? "on" : ""}" data-a="tab" data-t="${k}"><i class="i" data-i="${i}"></i><span>${n}</span>${k === "use" && expiring().filter(x => expOf(x) <= 1).length ? `<b style="font-size:11px;color:var(--red)">${expiring().filter(x => expOf(x) <= 1).length}</b>` : ""}${k === "shop" && left().length ? `<b style="font-size:11px;opacity:.7">${left().length}</b>` : ""}</div>`).join("")}</div>`;
+		let extra = "";
+		if (U.recipe) { const r = rec(U.recipe); extra = `<div class="botbar">${r.steps.length ? `<div class="btn grow" data-a="cookgo"><i class="i" data-i="chef_hat"></i>Cook</div>` : `<div class="btn grow" data-a="sheet" data-s="cooked" data-direct="1"><i class="i" data-i="silverware_fork_knife"></i>Eat</div>`}</div>`; }
+		else if (U.tab === "shop" && inCart().length && !U.edit) extra = `<div class="donebar"><div class="btn" data-a="sheet" data-s="done"><i class="i" data-i="basket_check_outline"></i>Done shopping · ${inCart().length}</div></div>${dock}`;
+		else if (U.tab === "cook") extra = `<div class="fab" data-a="sheet" data-s="new"><i class="i" data-i="plus"></i>Recipe</div>${dock}`;
+		else if (U.tab === "pantry") extra = `<div class="fab" data-a="sheet" data-s="stockadd"><i class="i" data-i="plus"></i>Add</div>${dock}`;
+		else extra = dock;
+		h = `${status()}<div class="scroll view" data-v="${U.tab}${U.recipe || ""}">${v}<div style="height:120px"></div></div>${extra}${U.cook ? vCookMode() : ""}`;
+	}
+	if (U.mode !== "lock") h += sheet();
+	if (U.toast && U.mode !== "lock") h += `<div class="toast"><i class="i" data-i="check_circle"></i>${U.toast.t}${U.toast.undo ? `<span class="u" data-a="undo">Undo</span>` : ""}</div>`;
+	const vk = U.mode + U.tab + (U.recipe || ""), keep = sc.dataset.view === vk;
+	sc.innerHTML = h; sc.dataset.view = vk;
+	const s = sc.querySelector(".scroll"); if (s && keep) { s.classList.remove("view"); s.scrollTop = top; }
+	const shEl = sc.querySelector(".sheet"); if (shEl && U.sheetSeen === U.sheet) { shEl.style.animation = "none"; sc.querySelector(".scrim").style.animation = "none"; shEl.scrollTop = shTop; } U.sheetSeen = U.sheet;
+	$("#pc").innerHTML = pc(); const pl = $("#pc .pcl"); if (pl) pl.scrollTop = pcTop;
+	$("#watch").innerHTML = watch();
+	glyph(sc); glyph($("#pc")); glyph($("#watch"));
+	if (fid) { const n = document.getElementById(fid); if (n) { n.focus(); try { n.setSelectionRange(fs, fs); } catch {} } }
+	if (U.focus) { const n = document.getElementById(U.focus); if (n) n.focus(); U.focus = null; }
+	document.querySelectorAll("#demo [data-d^=mode]").forEach(b => b.classList.toggle("on", b.dataset.d === "mode:" + U.mode));
+	const pb = document.getElementById("pcbtn"); pb.classList.toggle("on", U.pcOn); pb.lastChild.textContent = U.pcOn ? "cogi on" : "cogi off";
+	save();
+}
+// running timer ticks
+setInterval(() => { if (U.cook && U.cook.timer) { if (U.cook.timer.end <= Date.now()) { U.cook.timer = null; toast("Timer done"); } render(); } }, 1000);
+
+// ── actions ──────────────────────────────────────────────────────────────
+// bought: "10" → 10 pcs (or packs), "500 g" → 500, "" → one pack
+const toPantry = (n, q) => {
+	if (!ING[n]) return;
+	if (!S.pantry[n]) { const pc = ING[n][4]; S.pantry[n] = [["dairy", "meat", "produce"].includes(aisle(n)) ? "fridge" : aisle(n) === "frozen" ? "freezer" : "cupboard", 0, pc ? 6 : 500, pc ? "pcs" : "g"]; }
+	const e = S.pantry[n], m = String(q || "").match(/^(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l)?$/i);
+	let add = e[2];
+	if (m) { const v = +m[1].replace(",", "."), u = (m[2] || "").toLowerCase(); add = u === "kg" || u === "l" ? v * 1000 : u ? v : e[3] === "pcs" ? v : v * e[2]; }
+	e[1] = r0(e[1] + add);
+	const est = estimate(n, 0); if (e[4] === undefined || e[4] > est || e[1] === r0(add)) { e[4] = est; e[5] = "est"; e[6] = 0; }
+};
+const lowCheck = n => { if (lowN(n) && S.set.pantryAuto && !onShop(n)) { addShop(n, "", "pantry"); toast(`${n} → Shop`, 1); return true; } return false; };
+const usePantry = (r, f) => { const added = []; r.parts.forEach(([n, g]) => { const e = S.pantry[n]; if (!e) return; const take = e[3] === "pcs" ? Math.ceil(g * f / ((ING[n] && ING[n][4]) || 100)) : r0(g * f); e[1] = Math.max(0, e[1] - take); if (lowN(n) && S.set.pantryAuto && !onShop(n)) { addShop(n, "", "pantry"); added.push(n); } }); return added; };
+const addMissing = (r, k = 1) => { const m = missing(r); m.forEach(([n, g]) => addShop(n, qtyFor(n, g * k), "recipe")); return m.length; };
+const newRecipe = o => { const r = { id: "r" + S.nid++, serv: 2, time: 20, c1: "#9a8cff", c2: "#2e2766", i: "silverware_fork_knife", dish: true, from: "me", parts: [], steps: [], ...o }; S.recipes.push(r); return r; };
+const A = {
+	tab: d => { U.tab = d.t; U.recipe = null; U.sheet = null; U.edit = false; },
+	go: d => { U.mode = "app"; U.tab = d.t; U.recipe = null; if (d.f) U.focus = "addq"; },
+	sheet: d => { U.sheet = { t: d.s, d: d.d, n: d.n }; if (d.s === "stockadd") U.focus = "sq"; if (d.s === "cooked" && d.direct) U.cook = null, U.sheet.direct = rec(U.recipe).id; },
+	close: () => { U.sheet = U.sheet && U.sheet.prev || null; },
+	filter: d => { U.filter = d.f; },
+	recipe: d => { U.mode = "app"; U.recipe = d.r; U.serv = null; U.sheet = null; },
+	rback: () => { U.recipe = null; },
+	serv: d => { const r = rec(U.recipe); U.serv = Math.max(1, (U.serv || r.serv) + +d.v); },
+	mkdish: () => { rec(U.recipe).dish = true; toast("Saved as dish in Health"); },
+	addmiss: () => { snap(); const r = rec(U.recipe); const n = addMissing(r, (U.serv || r.serv) / r.serv); toast(`${n} → Shop`, 1); },
+	addone: d => { const r = rec(U.recipe), g = r.parts.find(p => p[0] === d.n)[1]; addShop(d.n, qtyFor(d.n, g), "recipe"); toast(`${d.n} → Shop`); },
+	plan: d => { const r = rec(d.r); S.plan[d.d] = d.r; U.sheet = null; const n = S.set.planShop !== false ? addMissing(r) : 0; toast(`${r.n} · ${dayTxt(+d.d)}${n ? ` · ${n} → Shop` : ""}`); },
+	cookgo: () => { U.cook = { r: U.recipe, j: 0, timer: null }; },
+	cookx: () => { U.cook = null; },
+	cstep: d => { const r = rec(U.cook.r); U.cook.j = Math.max(0, Math.min(r.steps.length - 1, U.cook.j + +d.v)); },
+	timer: () => { const s = rec(U.cook.r).steps[U.cook.j]; U.cook.timer = U.cook.timer && U.cook.timer.j === U.cook.j ? null : { j: U.cook.j, end: Date.now() + s[1] * 60000 }; },
+	por: d => { U.sheet.p = Math.max(1, (U.sheet.p || 1) + +d.v); },
+	cooked: () => {
+		const r = rec(U.sheet.direct || U.cook.r), p = U.sheet.p || 1;
+		const added = S.set.usePantry !== false ? usePantry(r, (U.serv || r.serv) / r.serv) : [];
+		if (!r.dish && S.set.logHealth) r.dish = true;
+		if (S.set.logHealth) { const nu = nutr(r); for (let k = 0; k < 4; k++) HEALTH.eaten[k] += nu[k] * p; const m = microOf(r); for (const k in m) HEALTH.micro[k] = (HEALTH.micro[k] || 0) + m[k] * p; }
+		U.cook = null; U.sheet = null;
+		toast(`${S.set.logHealth ? `${p} serv. → Health` : "Done"}${added.length ? ` · ${added.length} → Shop` : ""}`);
+	},
+	// edit / new
+	editr: () => { const r = rec(U.recipe); U.ed = JSON.parse(JSON.stringify(r)); U.sheet = { t: "edit" }; },
+	blank: () => { U.ed = { n: "", serv: 2, parts: [], steps: [], dish: true }; U.sheet = { t: "edit" }; U.focus = "ename"; },
+	newm: d => { U.sheet = { t: "new", m: d.m }; if (d.m !== "photo") U.focus = "rl"; },
+	newback: () => { U.sheet = { t: "new" }; },
+	pastelink: () => { U.sheet.url = U.sheet.m === "video" ? LINKS.tiktok : LINKS.chefkoch; U.sheet.nodata = false; },
+	parse: () => {
+		const s = U.sheet; s.parsing = true;
+		setTimeout(() => {
+			if (U.sheet !== s) return; s.parsing = false;
+			if (/chefkoch/.test(s.url)) { const q = { id: "q" + S.nid++, kind: "web", url: s.url, d: "chefkoch", icon: "web", title: hostOf(s.url), state: "ready" }; S.reqs.unshift(q); U.sheet = { t: "review", id: q.id, dr: JSON.parse(JSON.stringify({ ...DRAFTS.chefkoch, dish: true })) }; }
+			else s.nodata = true;
+			render();
+		}, 900);
+	},
+	toclaude: () => {
+		const s = U.sheet, u = s.url.trim(), k = kindOf(u), pr = (document.getElementById("rp") || {}).value || "";
+		const d = k[0] === "web" ? "blog" : k[0];
+		sendReq({ kind: k[0] === "web" ? "web" : "video", url: u, d, icon: k[2], title: k[0] === "web" ? hostOf(u) : `${k[1]} video`, prompt: pr, fail: k[0] === "instagram" ? "Instagram wants a sign-in on cogi" : null });
+		U.sheet = null; U.tab = "cook"; U.recipe = null;
+	},
+	photo: () => { U.sheet.photos = Math.min(6, (U.sheet.photos || 0) + (U.sheet.photos ? 1 : 2)); },
+	photosend: () => { const s = U.sheet, pr = (document.getElementById("rp") || {}).value || ""; sendReq({ kind: "photo", photos: s.photos, d: s.d || "photo", icon: "image_multiple_outline", title: `${s.photos} photos`, prompt: pr }); U.sheet = null; U.tab = "cook"; U.recipe = null; },
+	reqopen: d => { const q = S.reqs.find(x => x.id === d.id); if (q.state === "ready") { const list = [q.d, ...(DRAFTS[q.d].more || [])], left = list.filter(k => !(q.saved || []).includes(k)); U.sheet = { t: "review", id: q.id, list, k: left[0], dr: JSON.parse(JSON.stringify({ ...DRAFTS[left[0]], dish: true })) }; } else if (q.state === "failed") U.sheet = { t: "reqfail", id: q.id }; },
+	rvpick: d => { const s = U.sheet; s.k = d.k; s.dr = JSON.parse(JSON.stringify({ ...DRAFTS[d.k], dish: true })); },
+	reqdel: d => { S.reqs = S.reqs.filter(x => x.id !== d.id); U.sheet = null; },
+	reqretry: d => { const q = S.reqs.find(x => x.id === d.id); q.fail = null; U.sheet = null; runReq(q); },
+	reqphoto: d => { const q = S.reqs.find(x => x.id === d.id); S.reqs = S.reqs.filter(x => x !== q); U.sheet = { t: "new", m: "photo", photos: 3, prompt: q.prompt, d: "tiktok" }; },
+	rvok: d => { const p = U.sheet.dr.parts[+d.j]; p[3] = p[3] ? 0 : 1; },
+	rvg: d => { const p = U.sheet.dr.parts[+d.j], pc = (ING[p[0]] || U.sheet.dr.newIng?.[p[0]] || [])[4], st = pc || (p[1] >= 100 ? 50 : 10); p[1] = Math.max(st, p[1] + st * +d.v); p[3] = 1; },
+	findpic: () => { const r = S.recipes.find(x => x.id === U.recipe); r.looking = true; setTimeout(() => { r.looking = false; r.pic = true; toast("Picture added"); render(); }, 1800); },
+	nopic: () => { S.recipes.find(x => x.id === U.recipe).pic = false; },
+	rvnopic: () => { U.sheet.dr.pic = false; },
+	rvserv: d => { U.sheet.dr.serv = Math.max(1, U.sheet.dr.serv + +d.v); },
+	rvdish: () => { U.sheet.dr.dish = !U.sheet.dr.dish; },
+	rvsave: () => {
+		const dr = U.sheet.dr; dr.n = (document.getElementById("rvn").value || "").trim() || dr.n;
+		if (dr.newIng) for (const [k, v] of Object.entries(dr.newIng)) { ING[k] = v; CAT[k] = CAT[k] || ["produce", 1.99]; }
+		const r = newRecipe({ pic: !!dr.pic, n: dr.n, serv: dr.serv, time: dr.time, i: dr.i, c1: dr.c1, c2: dr.c2, from: dr.from === "web" ? "web" : dr.from, dish: dr.dish, parts: dr.parts.map(p => [p[0], p[1]]), steps: dr.steps.map(x => x[1] ? [x[0], x[1]] : [x[0]]) });
+		const s = U.sheet, q = S.reqs.find(x => x.id === s.id);
+		if (q && s.list && s.list.length > 1) { q.saved = [...(q.saved || []), s.k]; const left = s.list.filter(k => !q.saved.includes(k)); if (left.length) { s.k = left[0]; s.dr = JSON.parse(JSON.stringify({ ...DRAFTS[left[0]], dish: true })); toast("Saved"); return; } }
+		S.reqs = S.reqs.filter(x => x.id !== s.id); U.sheet = null; U.recipe = r.id; toast("Saved");
+	},
+	fromdish: () => { U.sheet = { t: "fromdish", prev: U.sheet }; },
+	takedish: d => { const h = HEALTH_ONLY.find(x => x.n === d.n); const r = newRecipe({ n: h.n, i: h.i, c1: h.c1, c2: h.c2, serv: 1, time: 15, dish: true, from: "health", parts: h.parts.map(p => [...p]) }); U.sheet = null; U.recipe = r.id; },
+	eserv: d => { U.ed.serv = Math.max(1, U.ed.serv + +d.v); },
+	eg: d => { const p = U.ed.parts[+d.j], pc = ING[p[0]] && ING[p[0]][4], st = pc || (p[1] >= 100 ? 50 : 10); p[1] = Math.max(st, p[1] + st * +d.v); },
+	epdel: d => { U.ed.parts.splice(+d.j, 1); },
+	esdel: d => { U.ed.steps.splice(+d.j, 1); },
+	edish: () => { U.ed.dish = !U.ed.dish; },
+	pickopen: () => { U.sheet = { t: "pick", prev: U.sheet }; U.focus = "pq"; },
+	pickone: d => { const pc = ING[d.n][4]; U.ed.parts.push([d.n, pc || 100]); U.sheet = U.sheet.prev; },
+	pscan: () => { const s = U.sheet; s.q = "…"; setTimeout(() => { if (U.sheet !== s) return; ING["Skyr"] = [63, 11, 4, 0.2]; CAT["Skyr"] = ["dairy", 1.69]; U.ed.parts.push(["Skyr", 150]); U.sheet = s.prev; toast("Skyr · Open Food Facts"); render(); }, 800); },
+	off: d => { ING[d.n] = [120, 5, 15, 4]; U.ed.parts.push([d.n, 100]); U.sheet = U.sheet.prev; toast(`${d.n} → Health ingredients`); },
+	esave: () => {
+		const e = U.ed; e.n = (document.getElementById("ename").value || "").trim() || e.n || "Untitled";
+		const st = (document.getElementById("estep").value || "").trim(); if (st) e.steps.push([st]);
+		if (e.id) { const r = rec(e.id); Object.assign(r, e); } else { const r = newRecipe(e); U.recipe = r.id; }
+		U.sheet = null; toast(e.dish ? "Saved · dish in Health" : "Saved");
+	},
+	rdel: () => { snap(); S.recipes = S.recipes.filter(r => r.id !== U.ed.id); for (const d in S.plan) if (S.plan[d] === U.ed.id) delete S.plan[d]; U.sheet = null; U.recipe = null; toast("Deleted", 1); },
+	// shop
+	got: d => { const i = S.shop.find(x => x.id === d.id); if (i) i.got = !i.got; },
+	editmode: () => { U.edit = !U.edit; },
+	del: d => { snap(); S.shop = S.shop.filter(i => i.id !== d.id); toast("Removed", 1); },
+	qty: d => { const i = S.shop.find(x => x.id === d.id); const m = String(i.q || "1").match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/); if (!m) { i.q = "1"; return; } const u = m[2], st = u === "g" ? 100 : u === "ml" ? 250 : 1; i.q = Math.max(st, +m[1].replace(",", ".") + st * +d.v) + (u ? " " + u : ""); if (i.q === "1") i.q = ""; },
+	quick: d => { addShop(d.n, "", d.src); U.q = ""; U.focus = "addq"; },
+	addq: () => { const p = parse(U.q); if (!p.n) return; addShop(p.n, p.q); U.q = ""; U.focus = "addq"; },
+	voice: () => { U.listen = true; setTimeout(() => { U.listen = false; addShop("Lemons", "3"); addShop("Garlic"); toast("Lemons, Garlic"); render(); }, 1200); },
+	scanr: () => { const s = U.sheet; s.step = "busy"; setTimeout(() => { if (U.sheet !== s) return; s.step = "found"; render(); }, 1000); },
+	split: d => { U.sheet.split = d.v; },
+	finish: d => { const c = inCart(), tot = U.sheet.total; c.forEach(i => toPantry(i.n, i.q)); if (+d.r) S.receipts.unshift({ store: "REWE", d: 0, total: tot, n: c.length + 1, split: U.sheet.split === "me" ? "me" : "house" }); S.shop = S.shop.filter(i => !i.got); U.sheet = null; toast(+d.r ? `${eur(tot)} → Expenses · pantry filled` : `${c.length} → pantry`); },
+	offers: d => { U.offers = d.v; },
+	offadd: d => { if (d.n) { const o = offerOf(d.n); addShop(d.n, ""); toast(`${d.n} → Shop · ${o.store}`); } else { const o = OFFERS.find(x => x.t === d.t); const nm = o.t.replace(/\s[\d,×].*$/, ""); CAT[nm] = CAT[nm] || ["other", o.p]; addShop(nm, ""); toast(`${nm} → Shop · ${o.store}`); } },
+	// pantry
+	place: d => { U.place = d.p; },
+	pstep: d => { const e = S.pantry[d.n], st = e[3] === "pcs" ? 1 : e[2] >= 500 ? 50 : 10; e[1] = Math.max(0, e[1] + st * +d.v); lowCheck(d.n); },
+	xset: d => { const n = U.sheet.n, e = S.pantry[n]; if (d.v === "est") { e[4] = estimate(n, e[6]); e[5] = "est"; } else { e[4] = (e[4] ?? 0) + +d.v; e[5] = "hand"; } },
+	xopen: () => { const n = U.sheet.n, e = S.pantry[n]; e[6] = e[6] ? 0 : 1; if (e[6]) { const o = estimate(n, 1); if (e[4] === undefined || e[4] > o) { e[4] = o; e[5] = "est"; toast(`Opened · ${expTxt(o)}`); } } },
+	xscan: () => { const s = U.sheet, n = s.n; s.scanning = true; setTimeout(() => { if (U.sheet !== s) return; s.scanning = false; const e = S.pantry[n]; e[4] = Math.max(1, Math.round(estimate(n, 0) * 0.8)); e[5] = "scan"; toast(`Read: ${dayOff(e[4]).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}`); render(); }, 900); },
+	hhide: d => { snap(); S.hid = [...(S.hid || []), d.k]; toast("Hidden for this week", 1); },
+	uplan: d => { S.plan[0] = d.r; toast(`${rec(d.r).n} → today`); },
+	uask: () => { const ex = expiring().slice(0, 5); sendReq({ kind: "use", d: "useup", icon: "clock_alert_outline", title: `Recipe with ${ex.slice(0, 3).join(", ")}`, prompt: `${ex.join(", ")} · left today ${leftToday()[0]} kcal, ${leftToday()[1]} g protein, ${leftToday()[2]} g carbs${lowMicros().length ? " · low: " + lowMicros().map(k => MREF[k][1]).join(", ") : ""}` }); toast("Asked Claude"); },
+	sadj: d => { const e = S.pantry[U.sheet.n]; e[1] = Math.max(0, e[1] + +d.v); lowCheck(U.sheet.n); },
+	sset: d => { S.pantry[U.sheet.n][1] = +d.v; lowCheck(U.sheet.n); },
+	splace: d => { S.pantry[U.sheet.n][0] = d.p; U.place = d.p; },
+	sdel: () => { snap(); delete S.pantry[U.sheet.n]; U.sheet = null; toast("Removed", 1); },
+	snew: d => { const pc = ING[d.n][4], pack = pc ? (d.n === "Eggs" ? 10 : 4) : aisle(d.n) === "drinks" || /milk|oil/i.test(d.n) ? 1000 : 500; S.pantry[d.n] = [U.place === "freezer" ? "freezer" : ["dairy", "meat", "produce"].includes(aisle(d.n)) ? "fridge" : "cupboard", pack, pack, pc ? "pcs" : /milk|oil/i.test(d.n) ? "ml" : "g"]; U.place = S.pantry[d.n][0]; S.pantry[d.n][4] = estimate(d.n, 0); S.pantry[d.n][5] = "est"; U.sheet = { t: "stockadd", n: d.n }; },
+	sscan: () => { const s = U.sheet; s.q = "…"; setTimeout(() => { if (U.sheet !== s) return; ING["Skyr"] = [63, 11, 4, 0.2]; CAT["Skyr"] = ["dairy", 1.69]; S.pantry["Skyr"] = ["fridge", 450, 450, "g"]; U.place = "fridge"; U.sheet = { t: "stockadd", n: "Skyr" }; toast("Skyr 450 g · Open Food Facts"); render(); }, 800); },
+	settog: d => { S.set[d.k] = S.set[d.k] === undefined ? false : !S.set[d.k]; },
+	undo: () => { if (undoSnap) { S = JSON.parse(undoSnap); undoSnap = null; } U.toast = null; },
+	mode: d => { U.mode = d.v; U.sheet = null; },
+	ndis: d => { U.notifs = U.notifs.filter(n => n.id !== +d.n); },
+	nact: d => {
+		const n = U.notifs.find(x => x.id === +d.n); U.notifs = U.notifs.filter(x => x !== n); if (!n) return;
+		if (d.v === "undo" && n.item) { S.shop = S.shop.filter(i => i.id !== n.item); return; }
+		if (d.v === "later") return;
+		U.mode = "app"; U.recipe = null; U.cook = null; U.tab = n.tab || "shop";
+		if (n.recipe) U.recipe = n.recipe;
+		if (n.req) A.reqopen({ id: n.req });
+		if (d.v === "addmiss" && n.recipe) { const k = addMissing(rec(n.recipe)); toast(`${k} → Shop`); }
+	},
+	wdis: () => { U.wnote = null; },
+	pctab: d => { U.pctab = d.v; },
+	pcrecipe: d => { U.mode = "app"; U.recipe = d.r; U.lq = ""; },
+	ladd: () => { const p = parse(U.lq); addShop(p.n, p.q, "pc"); U.lq = ""; U.pctab = "shop"; toast(`${p.n} → Shop`); },
+};
+for (const id of ["#screen", "#pc", "#watch"]) $(id).addEventListener("click", ev => {
+	const el = ev.target.closest("[data-a]"); if (!el || !el.dataset.a) return;
+	ev.stopPropagation(); const fn = A[el.dataset.a]; if (!fn) return;
+	fn({ ...el.dataset }); render();
+});
+document.addEventListener("input", ev => {
+	const el = ev.target;
+	if (el.id === "addq") { U.q = el.value; render(); }
+	if (el.id === "lq") { U.lq = el.value; render(); }
+	if (el.id === "pq" || el.id === "sq") { U.sheet.q = el.value; render(); }
+	if (el.id === "ename") U.ed.n = el.value;
+	if (el.id === "rl") { U.sheet.url = el.value; U.sheet.nodata = false; render(); }
+	if (el.id === "rp") U.sheet.prompt = el.value;
+	if (el.dataset.in === "xdate" && el.value && U.sheet && U.sheet.n) { const e = S.pantry[U.sheet.n], d = Math.round((new Date(el.value) - new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) / 864e5); e[4] = d; e[5] = "hand"; render(); }
+});
+document.addEventListener("keydown", ev => {
+	if (ev.key !== "Enter") return;
+	const el = ev.target;
+	if (el.id === "addq" && U.q.trim()) { A.addq(); render(); }
+	if (el.id === "lq" && U.lq.trim().startsWith("+")) { A.ladd(); render(); }
+	if (el.id === "pa" && el.value.trim()) { const p = parse(el.value); addShop(p.n, p.q, "pc"); el.value = ""; render(); $("#pa").focus(); }
+	if (el.id === "estep" && el.value.trim()) { U.ed.steps.push([el.value.trim()]); render(); $("#estep").focus(); }
+	if (el.id === "pq") { const f = document.querySelector("#screen .pick"); if (f) f.click(); }
+});
+
+// ── demo events ──────────────────────────────────────────────────────────
+const notify = n => { n.id = Date.now() + Math.random(); U.notifs = U.notifs.filter(x => x.k !== n.k); U.notifs.unshift(n); U.mode = "lock"; U.sheet = null; U.cook = null; if (S.set.watch) U.wnote = n.t; };
+$("#demo").addEventListener("click", ev => {
+	const b = ev.target.closest("[data-d]"); if (!b) return;
+	const [k, v] = b.dataset.d.split(":");
+	if (k === "mode") { U.mode = v; U.sheet = null; }
+	if (k === "paste" || k === "share") { U.mode = "app"; U.recipe = null; U.cook = null; U.tab = "cook"; U.sheet = { t: "new", m: ["tiktok", "youtube", "instagram"].includes(v) ? "video" : "link", url: LINKS[v] }; }
+	if (k === "pc") { U.pcOn = !U.pcOn; if (U.pcOn) S.reqs.filter(q => q.state === "wait").forEach(runReq); }
+	if (k === "reset") { localStorage.removeItem(LS); S = withDates({ ...seed(), v: VER }); Object.assign(U, U0()); }
+	if (k === "ev") {
+		if (v === "store") { const l = byAisle(left()); notify({ k: "store", icon: "store_marker_outline", t: `REWE · ${l.length} on Shop`, b: l.slice(0, 4).map(i => i.n).join(", ") + (l.length > 4 ? " …" : ""), acts: [["open", "Open Shop"], ["later", "Later"]], tab: "shop" }); }
+		if (v === "cook") { const r = rec(S.plan[0] || "r1"); const m = missing(r); notify({ k: "cook", icon: "pot_steam_outline", t: `${r.n} at 19:00`, b: m.length ? `Missing: ${m.map(p => p[0]).join(", ")}` : `${r.time} min · all there`, acts: m.length ? [["addmiss", "Add to Shop"], ["open", "Open"]] : [["open", "Open"]], tab: "cook", recipe: r.id }); }
+		if (v === "ev") { addShop("Dark chocolate", "2", "ev"); notify({ k: "ev", icon: "account_outline", t: "EV added Dark chocolate", b: "Shop · 2", acts: [["open", "Open"]], tab: "shop" }); }
+		if (v === "health") { notify({ k: "health", app: "Health", icon: "heart_pulse", t: "Tofu scramble saved", b: "Dish without a recipe", acts: [["open", "Add steps"]], tab: "cook" }); }
+		if (v === "exp") { const ex = expiring().filter(x => expOf(x) <= 1), best = S.recipes.map(r => ({ r, ...useScore(r), hit: r.parts.filter(([n]) => ex.includes(n)).length })).filter(x => x.hit).sort((a, b) => b.hit - a.hit || b.score - a.score)[0]; notify({ k: "exp", icon: "clock_alert_outline", t: `${ex.join(", ")} expire${ex.length === 1 ? "s" : ""} tomorrow`, b: best ? `${best.r.n} uses ${best.hit === ex.length ? (ex.length === 1 ? "it" : "both") : best.hit + " of them"}` : "", acts: [["open", "Use up"], ["later", "Later"]], tab: "use" }); }
+		if (v === "spool") { const it = addShop("PLA Black 1 kg", "", "printer"); notify({ k: "spool", app: "Printer", icon: "printer_3d", t: "PLA Black → Shop", b: "Spool: 85 g left", acts: [["open", "Open"], ["undo", "Undo"]], tab: "shop", item: it.id }); }
+	}
+	render();
+});
+glyph($("#demo"));
+render();
+})();
+</script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

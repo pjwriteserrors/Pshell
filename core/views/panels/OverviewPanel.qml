@@ -161,7 +161,8 @@ Drawer {
 			StyledText {
 				Layout.fillWidth: true
 				horizontalAlignment: Text.AlignRight
-				text: root.hoveredWindow ? root.hoveredWindow.title : "Click to focus · drag to move · middle-click to close"
+				text: root.hoveredWindow ? root.hoveredWindow.title : ""
+				elide: Text.ElideRight
 				tone: root.hoveredWindow ? Theme.text : Theme.textSubtle
 				font.pixelSize: Theme.size.small
 			}

@@ -1,5 +1,7 @@
 package dev.pshell.smarthome.data
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -94,10 +96,10 @@ data class When(val from: String?, val to: String?, val days: List<Int>, val any
 		}
 
 		fun days(days: List<Int>): String = when (days.sorted()) {
-			ALL_DAYS -> "Every day"
-			WORKDAYS -> "Mo–Fr"
-			listOf(5, 6) -> "Weekends"
-			else -> days.sorted().joinToString(", ") { DAY_NAMES[it] }
+			ALL_DAYS -> tr("Every day")
+			WORKDAYS -> tr("Mo–Fr")
+			listOf(5, 6) -> tr("Weekends")
+			else -> days.sorted().joinToString(", ") { tr(DAY_NAMES[it]) }
 		}
 
 		val DAY_NAMES = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
@@ -124,16 +126,16 @@ data class Scene(val id: String, val name: String, val icon: String, val lights:
 		fun describe(scene: Scene, names: (String) -> String?, allLights: Int): String {
 			val w = scene.whenever
 			val start = when {
-				w.series.isNotEmpty() -> w.series.mapNotNull(names).take(2).joinToString(", ").ifEmpty { "Series" }
-				w.anySeries -> "Any series"
-				w.games.isNotEmpty() -> w.games.mapNotNull(names).take(2).joinToString(", ").ifEmpty { "Games" }
-				w.anyGame -> "Any game"
-				w.sunset -> "Sunset"
+				w.series.isNotEmpty() -> w.series.mapNotNull(names).take(2).joinToString(", ").ifEmpty { tr("Series") }
+				w.anySeries -> tr("Any series")
+				w.games.isNotEmpty() -> w.games.mapNotNull(names).take(2).joinToString(", ").ifEmpty { tr("Games") }
+				w.anyGame -> tr("Any game")
+				w.sunset -> tr("Sunset")
 				w.timed -> "${w.from} – ${w.to}"
 				else -> null
 			}
 			val count = scene.lights.size
-			val lights = if (count >= allLights && allLights > 1 && scene.lights.none { it.on }) "all lights" else "$count light${if (count == 1) "" else "s"}"
+			val lights = if (count >= allLights && allLights > 1 && scene.lights.none { it.on }) tr("all lights") else trn(count, "%d light", "%d lights")
 			return listOfNotNull(start, lights).joinToString(" · ")
 		}
 	}

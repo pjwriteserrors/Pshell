@@ -360,6 +360,7 @@ Item {
 						width: 30
 						height: 30
 						icon: "close"
+						tip: "Remove"
 						visible: rowMouse.containsMouse || hovered || handle.containsMouse
 						onClicked: Music.remove(row.index)
 					}
@@ -424,7 +425,7 @@ Item {
 			visible: rows.count === 0
 			icon: "playlist_music"
 			title: "Nothing queued"
-			subtitle: "Drop songs here, or open some from Files"
+			subtitle: ""
 		}
 	}
 }

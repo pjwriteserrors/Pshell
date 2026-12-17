@@ -180,6 +180,17 @@ def watts(value):
     return f"{value / 1000:.1f} kW" if value >= 1000 else f"{round(value)} W"
 
 
+CARE_FRESH = 12                # h: a vacuum's note older than that is shown, not told
+
+
+def recent(iso, seconds, now=None):
+    try:
+        at = datetime.datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return False
+    return (now or time.time()) - at < seconds
+
+
 class Notices:
     """What happened at home, for the phone (it polls or listens): the last 7 days, at most 200."""
 
@@ -511,7 +522,8 @@ class SmartHome:
 
     def notes_changed(self, added, gone):
         """hass.py: Home Assistant's notifications changed. A vacuum's go to its page (event
-        `vacuum_notes`), a new one also as notice `vacuum_care` (once per text; a finished run is no care)."""
+        `vacuum_notes`), a new one also as notice `vacuum_care` (once per text, only of the last
+        CARE_FRESH hours: what lay in Home Assistant for long is on the page, not told again)."""
         for node in self.nodes:
             device = node.get("device")
             if not device or self.hass.ui_of(device) != "vacuum":
@@ -521,7 +533,7 @@ class SmartHome:
             fresh = {n["notification_id"] for n in added}
             name = hass.device_name(self.hass.devices.get(device) or {"id": device})
             for note in notes:
-                if note["id"] not in fresh or note["kind"] == "cleanup_completed":
+                if note["id"] not in fresh or not recent(note["at"], CARE_FRESH * 3600):
                     continue
                 if any(n.get("ha") == note["id"] and n.get("title") == note["title"] for n in self.notices.items):
                     continue

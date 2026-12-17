@@ -61,7 +61,7 @@ phone daemon topic `streams-pc` → streams.sock (resolve, recap, who, ask, high
 
 The decisions (`do:` ops, `phone.decide`): `follow {key}`, `dismiss {key}`, `teach {series, video, answer:
 yes|no}`, `mark {video, watched, upTo?}`, `source {id, favorite?, notify: all|live|silent}`, `series {id,
-notify: all|silent, rule (merged into the rule), pauseDays, resume}`, `add {input}`, `unfollow {id}`.
+notify: all|silent, rule (merged into the rule), pauseDays, resume}`, `add {input}`, `unfollow {id}`, `settings {sponsorBlock?, autoNext?, trimSilence?}`.
 Anything else is dropped. The result comes back with the next export.
 
 Progress does not use the collection `progress`: that one stands for local files (known by name and

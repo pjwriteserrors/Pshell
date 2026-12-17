@@ -1,5 +1,6 @@
 package dev.pshell.system.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -357,11 +358,27 @@ object Format {
 
 	/** "12 s ago", from a time in seconds */
 	fun ago(epochSeconds: Long, now: Long = System.currentTimeMillis() / 1000): String =
-		if (epochSeconds <= 0) "never" else "${duration((now - epochSeconds).coerceAtLeast(0))} ago"
+		if (epochSeconds <= 0) tr("never") else tr("%s ago", duration((now - epochSeconds).coerceAtLeast(0)))
 
 	/** "18:02" of a time in ms */
 	fun clock(ms: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
 
 	/** KiB → "11.2 GB" */
 	fun kib(kib: Long) = bytes(kib * 1024)
+}
+
+/** An agent session on a PC (topic `agents`): [state] waiting, busy or done; times in ms. */
+data class Agent(val pc: String, val pcName: String, val window: Int, val agent: String, val state: String, val topic: String, val question: String, val since: Long, val waitingSince: Long) {
+	val waiting: Boolean get() = state == "waiting"
+
+	companion object {
+		fun list(pc: String, name: String, data: JsonElement?): List<Agent> = data["agents"].list.map {
+			Agent(
+				pc, it["host"].str.ifEmpty { name }, it["window"].long.toInt(), it["agent"].str.ifEmpty { "Agent" }, it["state"].str, it["topic"].str,
+				it["question"].str, it["since"].long, it["waitingSince"].long,
+			)
+		}
+
+		fun sorted(list: List<Agent>): List<Agent> = list.sortedWith(compareBy({ !it.waiting }, { it.state != "busy" }, { -maxOf(it.since, it.waitingSince) }))
+	}
 }

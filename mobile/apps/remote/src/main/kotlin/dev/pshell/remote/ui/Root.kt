@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -68,6 +69,8 @@ enum class Tab(val label: String, val icon: String) {
 /** A screen over the tabs. */
 sealed interface Page {
 	data object Present : Page
+	data object Windows : Page
+	data object Settings : Page
 }
 
 class Nav {
@@ -97,11 +100,13 @@ class Nav {
 	fun open(what: String?): Boolean {
 		when (what) {
 			"pc" -> go(Tab.Pc)
-			"touchpad" -> { typing = false; go(Tab.Touchpad) }
+			"touchpad", "trackpad" -> { typing = false; go(Tab.Touchpad) }
 			"keyboard" -> { typing = true; go(Tab.Touchpad) }
 			"media" -> go(Tab.Media)
 			"commands" -> go(Tab.Commands)
 			"stream" -> { go(Tab.Pc); streaming = true }
+			"windows" -> { go(Tab.Pc); push(Page.Windows) }
+			"present" -> { go(Tab.Pc); push(Page.Present) }
 			else -> return false
 		}
 		return true
@@ -116,9 +121,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -159,10 +164,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page == null) Modifier.navigationBarsPadding().padding(bottom = dev.pshell.lib.ui.DockSpace - 14.dp) else Modifier.navigationBarsPadding())) {
 			when (page) {
 				Page.Present -> PresentScreen(app, shell, nav)
+				Page.Windows -> WindowsScreen(app, nav)
+				Page.Settings -> SettingsScreen(app, nav)
 				null -> when (nav.tab) {
 					Tab.Pc -> PcScreen(app, shell, nav)
 					Tab.Touchpad -> TouchpadScreen(app, shell, nav)
-					Tab.Media -> MediaScreen(app)
+					Tab.Media -> MediaScreen(app, shell)
 					Tab.Commands -> CommandsScreen(app, nav)
 				}
 			}
@@ -170,9 +177,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(
-			Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, Tab.entries.indexOf(nav.tab), { nav.go(Tab.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+		dev.pshell.lib.ui.Dock(
+			Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, Tab.entries.indexOf(nav.tab), { nav.go(Tab.entries[it]) },
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
 	}
 	if (nav.streaming) StreamSheet(app, shell) { nav.streaming = false }

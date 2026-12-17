@@ -1,5 +1,8 @@
 package dev.pshell.lib.viewer
 
+import dev.pshell.lib.ui.trn
+
+import dev.pshell.lib.ui.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -227,7 +230,7 @@ fun PdfViewer(file: File, name: String, actions: PdfActions) {
 		Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			IconBtn("chevron_left", actions.onBack)
 			if (searching) {
-				Field(query, { query = it }, "Search", Modifier.weight(1f).height(38.dp), onDone = ::search)
+				Field(query, { query = it }, tr("Search"), Modifier.weight(1f).height(38.dp), onDone = ::search)
 				IconBtn("close") { searching = false; query = ""; hits = emptyMap() }
 			} else {
 				Text(name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -248,14 +251,14 @@ fun PdfViewer(file: File, name: String, actions: PdfActions) {
 		Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding()) {
 			// .pbar
 			Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-				Text("Page ${(page + 1).coerceAtMost(count)} / $count", color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(tr("Page %d / %d", (page + 1).coerceAtMost(count), count), color = Theme.colors.muted, style = Theme.text(12.5f))
 				Row(
 					Modifier.clip(CircleShape).clickable { marking = !marking }.padding(horizontal = 6.dp, vertical = 2.dp),
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
 				) {
 					val color = if (marking) Theme.colors.primary else Theme.colors.muted
 					Glyph("draw_pen", 14f, color)
-					Text(when (marks.size) { 0 -> "Mark"; 1 -> "1 mark"; else -> "${marks.size} marks" }, color = color, style = Theme.text(12.5f))
+					Text(if (marks.isEmpty()) tr("Mark") else trn(marks.size, "%d mark", "%d marks"), color = color, style = Theme.text(12.5f))
 				}
 			}
 			answer?.let { (question, text) ->
@@ -272,14 +275,14 @@ fun PdfViewer(file: File, name: String, actions: PdfActions) {
 			Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				val ai = actions.ai
 				if (ai != null) {
-					Tool("creation", "Ask") { asking = true }
-					Tool("text_box_search_outline", "Summary") {
-						answer = "Summary" to null
-						scope.launch { answer = "Summary" to runCatching { ai.summary() }.getOrElse { it.message ?: "No answer" } }
+					Tool("creation", tr("Ask")) { asking = true }
+					Tool("text_box_search_outline", tr("Summary")) {
+						answer = tr("Summary") to null
+						scope.launch { answer = tr("Summary") to runCatching { ai.summary() }.getOrElse { it.message ?: tr("No answer") } }
 					}
 				}
-				if (actions.onSign != null) Tool("signature_freehand", "Sign") { signing = true }
-				if (PdfDoc.hasText) Tool(if (reading) "stop" else "volume_high", if (reading) "Stop" else "Read") {
+				if (actions.onSign != null) Tool("signature_freehand", tr("Sign")) { signing = true }
+				if (PdfDoc.hasText) Tool(if (reading) "stop" else "volume_high", if (reading) tr("Stop") else tr("Read")) {
 					if (reading) {
 						speaker.stop()
 						reading = false
@@ -299,13 +302,13 @@ fun PdfViewer(file: File, name: String, actions: PdfActions) {
 	if (asking) {
 		var question by remember { mutableStateOf("") }
 		val ai = actions.ai
-		Ask("Ask", "Ask", enabled = question.isNotBlank(), onConfirm = {
+		Ask(tr("Ask"), tr("Ask"), enabled = question.isNotBlank(), onConfirm = {
 			asking = false
 			val q = question.trim()
 			answer = q to null
-			if (ai != null) scope.launch { answer = q to runCatching { ai.ask(q) }.getOrElse { it.message ?: "No answer" } }
+			if (ai != null) scope.launch { answer = q to runCatching { ai.ask(q) }.getOrElse { it.message ?: tr("No answer") } }
 		}, onDismiss = { asking = false }) {
-			Field(question, { question = it }, "Question")
+			Field(question, { question = it }, tr("Question"))
 		}
 	}
 	if (signing) {
@@ -376,7 +379,7 @@ private fun SignaturePad(onDone: (ByteArray?) -> Unit) {
 	var area by remember { mutableStateOf(Size.Zero) }
 	val ink = Color(0xFF1F3F8F)
 	val density = LocalDensity.current.density
-	Ask("Sign", "Sign", enabled = strokes.isNotEmpty(), dismiss = "Clear", onDismissButton = { strokes.clear() }, onConfirm = {
+	Ask(tr("Sign"), tr("Sign"), enabled = strokes.isNotEmpty(), dismiss = tr("Clear"), onDismissButton = { strokes.clear() }, onConfirm = {
 		onDone(png(strokes, area, ink, 3f * density))
 	}, onDismiss = { onDone(null) }) {
 		Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4EFE9))) {

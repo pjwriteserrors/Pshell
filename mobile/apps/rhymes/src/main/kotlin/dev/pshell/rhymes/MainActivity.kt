@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity(), Shell {
 		when (intent.getStringExtra(EXTRA_TAB)) {
 			"songs" -> nav.go(TabId.Songs)
 			"daily" -> nav.go(TabId.Daily)
-			"ideas" -> nav.go(TabId.Ideas)
+			"ideas" -> { nav.go(TabId.Songs); nav.chip = 2 }
 		}
 		intent.getStringExtra(EXTRA_SONG)?.takeIf { it.isNotEmpty() }?.let { nav.open(it) }
 		if (intent.getBooleanExtra(EXTRA_PLAY, false)) {

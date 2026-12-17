@@ -43,7 +43,7 @@ FIELD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
 HLC = re.compile(r"^(\d{15})-([0-9a-f]{4})-([A-Za-z0-9_.:-]{1,64})$")
 SCOPES = ("user", "device", "household")
 HOUSEHOLD = "@household"       # the owner of scope household (a user name starts with a letter or digit)
-HOUSEHOLD_COLS = ("food",)     # the collections that may be shared that way
+HOUSEHOLD_COLS = ("food", "ai", "kitchen")     # the collections that may be shared that way (ai: requests to a member's PC, skinai.py/kitchenai.py; kitchen: the Kitchen app)
 RESERVED = ("vault",)          # written through vault.py's rules as well, see there
 MAX_RECORD = 64 * 1024         # JSON of one record's fields
 MAX_CHANGE = 256 * 1024        # one CRDT change or snapshot, decoded
@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS sync_records (owner TEXT, col TEXT, scope TEXT, id TE
     fields TEXT, clocks TEXT, deleted INTEGER DEFAULT 0, size INTEGER, updated REAL, by TEXT,
     PRIMARY KEY (owner, col, scope, id));
 CREATE INDEX IF NOT EXISTS sync_records_seq ON sync_records(owner, col, scope, seq);
+CREATE INDEX IF NOT EXISTS sync_records_all ON sync_records(seq);
 CREATE TABLE IF NOT EXISTS sync_changes (seq INTEGER PRIMARY KEY, owner TEXT, col TEXT, scope TEXT, id TEXT,
     kind TEXT, data BLOB, size INTEGER, at REAL, by TEXT);
 CREATE INDEX IF NOT EXISTS sync_changes_feed ON sync_changes(owner, col, scope, seq);

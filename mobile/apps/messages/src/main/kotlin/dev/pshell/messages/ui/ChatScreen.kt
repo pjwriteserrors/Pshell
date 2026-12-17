@@ -44,6 +44,7 @@ import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.tr
 import dev.pshell.messages.App
 import dev.pshell.messages.data.Attachment
 import dev.pshell.messages.data.Chat
@@ -136,18 +137,18 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 						{ Text(label, color = Theme.colors.fg, style = Theme.text(14f)) }, { menu = false; run() },
 						leadingIcon = { Glyph(icon, 18f, Theme.colors.muted) },
 					)
-					item("Mark unread", "email_mark_as_unread") { repo.markRead(id, false); nav.pop() }
-					item(if (chat?.flagged == true) "Unflag" else "Flag", "flag_outline") { repo.flag(id, chat?.flagged != true) }
-					if (repo.snoozed.value.containsKey(id)) item("Wake", "alarm") { repo.wake(id) }
-					item("Archive", "archive_outline") { repo.archive(id); nav.pop() }
-					item("Delete", "delete_outline") { repo.remove(id); nav.pop() }
-					if (customer == null && chat != null && chat.people.isNotEmpty()) item("Customer", "account_group_outline") { naming = true }
+					item(tr("Mark unread"), "email_mark_as_unread") { repo.markRead(id, false); nav.pop() }
+					item(if (chat?.flagged == true) tr("Unflag") else tr("Flag"), "flag_outline") { repo.flag(id, chat?.flagged != true) }
+					if (repo.snoozed.value.containsKey(id)) item(tr("Wake"), "alarm") { repo.wake(id) }
+					item(tr("Archive"), "archive_outline") { repo.archive(id); nav.pop() }
+					item(tr("Delete"), "delete_outline") { repo.remove(id); nav.pop() }
+					if (customer == null && chat != null && chat.people.isNotEmpty()) item(tr("Customer"), "account_group_outline") { naming = true }
 				}
 			}
 		}
 		LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), state = list, contentPadding = PaddingValues(bottom = 12.dp),
 			verticalArrangement = Arrangement.spacedBy(8.dp)) {
-			if (lines.isEmpty()) item { Empty(if (open?.loading == true || repo.pc() != null) "…" else "Not on this phone yet") }
+			if (lines.isEmpty()) item { Empty(if (open?.loading == true || repo.pc() != null) "…" else tr("Not on this phone yet")) }
 			items(lines.size) { index ->
 				when (val line = lines[index]) {
 					is Line.Day -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
@@ -174,15 +175,15 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 					Glyph("package_variant_closed", 18f, Theme.colors.blue)
 					Text(parcel.number, color = Theme.colors.blue, style = Theme.text(12.5f, 600))
 					Glyph("calendar_plus", 18f, Theme.colors.blue, Modifier.padding(start = 6.dp))
-					Text("Track in Calendar", color = Theme.colors.blue, style = Theme.text(12.5f, 600))
+					Text(tr("Track in Calendar"), color = Theme.colors.blue, style = Theme.text(12.5f, 600))
 				}
 			}
 		}
 		// `.compose`
 		Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
 			if (snapshot.assistant) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				Pill("Draft reply", "creation") { nav.push(Page.Assist(id, false)) }
-				Pill("Summarize", "text_short") { nav.push(Page.Assist(id, true)) }
+				Pill(tr("Draft reply"), "creation") { nav.push(Page.Assist(id, false)) }
+				Pill(tr("Summarize"), "text_short") { nav.push(Page.Assist(id, true)) }
 			}
 			if (picks.isNotEmpty()) AttachChips(picks, split.linked, MailPlan.linkLine(split.linked)) { pick ->
 				repo.outbox.setPicks(id, Picks.remove(picks, pick.id))
@@ -192,7 +193,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 				Row(Modifier.padding(start = 8.dp, bottom = 6.dp).clip(CircleShape).clickable(enabled = account.from.size > 1) { fromMenu = true },
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
 					Glyph("account_circle_outline", 13f, Theme.colors.muted)
-					Text("From $from", color = Theme.colors.muted, style = Theme.text(11.5f))
+					Text(tr("From %s", from), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
 				DropdownMenu(fromMenu, { fromMenu = false }, containerColor = Theme.colors.surface2) {
 					for (address in account.from) DropdownMenuItem({ Text(address, color = Theme.colors.fg, style = Theme.text(14f)) }, { from = address; fromMenu = false })
@@ -206,7 +207,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 					Glyph("paperclip", 19f, Theme.colors.muted)
 				}
 				Box(Modifier.weight(1f).heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
-					if (text.isEmpty()) Text("Reply", color = Theme.colors.faint, style = Theme.text(14f))
+					if (text.isEmpty()) Text(tr("Reply"), color = Theme.colors.faint, style = Theme.text(14f))
 					BasicTextField(text, {
 						text = it
 						repo.keepDraft(Draft(id, account?.id.orEmpty(), emptyList(), "", it, 0))
@@ -214,7 +215,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 				}
 				Box(Modifier.size(36.dp).clip(CircleShape).background(Theme.colors.primary).clickable(enabled = (text.isNotBlank() || picks.isNotEmpty()) && account != null) {
 					val to = replyTo(chat, mails, account?.from.orEmpty())
-					if (to.isEmpty()) return@clickable repo.say("Nobody to send it to")
+					if (to.isEmpty()) return@clickable repo.say(tr("Nobody to send it to"))
 					val reply = mails.lastOrNull { !it.mine }?.id ?: mails.lastOrNull()?.id
 					val sent = text
 					val files = picks
@@ -229,13 +230,13 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 	if (attaching) AttachSheet(app, picks, { repo.outbox.setPicks(id, it) }, { attaching = false })
 	if (naming && chat != null) {
 		var name by remember { mutableStateOf(chat.people.firstOrNull()?.email?.substringAfter('@')?.substringBefore('.')?.replaceFirstChar { it.uppercase() }.orEmpty()) }
-		Ask("Customer", "Add", {
+		Ask(tr("Customer"), tr("Add"), {
 			val existing = repo.customers.value.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) && (it.account.isEmpty() || it.account == chat.account) }
 			if (existing != null) repo.saveCustomer(existing.copy(people = (existing.people + chat.people.map { it.email }).distinct()))
 			else repo.newCustomer(name, chat.account, chat.people.map { it.email })
 			naming = false
 		}, { naming = false }, enabled = name.isNotBlank()) {
-			Field(name, { name = it }, "Name")
+			Field(name, { name = it }, tr("Name"))
 		}
 	}
 }

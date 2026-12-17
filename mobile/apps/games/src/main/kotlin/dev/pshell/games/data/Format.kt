@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 
 /** The words and numbers of the mockup: "1 h 50", "148 h", "2 h ago", "14,99 €". */
 object Format {
@@ -14,36 +16,36 @@ object Format {
 		val hours = minutes / 60
 		val rest = minutes % 60
 		return when {
-			hours == 0L -> "$minutes min"
-			rest == 0L -> "$hours h"
-			else -> "$hours h ${rest.toString().padStart(2, '0')}"
+			hours == 0L -> tr("%d min", minutes)
+			rest == 0L -> tr("%d h", hours)
+			else -> tr("%d h", hours) + " ${rest.toString().padStart(2, '0')}"
 		}
 	}
 
 	/** A game's play time (minutes) as the library says it: "148 h", "40 min". */
 	fun playtime(minutes: Long): String = when {
 		minutes <= 0 -> "–"
-		minutes < 60 -> "$minutes min"
-		else -> "${minutes / 60} h"
+		minutes < 60 -> tr("%d min", minutes)
+		else -> tr("%d h", minutes / 60)
 	}
 
 	/** "now", "12 min ago", "2 h ago", "3 days ago", else the date. */
 	fun ago(at: Long, now: Long): String {
-		if (at <= 0) return "never"
+		if (at <= 0) return tr("never")
 		val seconds = (now - at).coerceAtLeast(0)
 		return when {
-			seconds < 120 -> "now"
-			seconds < 3600 -> "${seconds / 60} min ago"
-			seconds < 86400 -> "${seconds / 3600} h ago"
-			seconds < 86400 * 2 -> "yesterday"
-			seconds < 86400 * 14 -> "${seconds / 86400} days ago"
+			seconds < 120 -> tr("now")
+			seconds < 3600 -> tr("%d min ago", seconds / 60)
+			seconds < 86400 -> tr("%d h ago", seconds / 3600)
+			seconds < 86400 * 2 -> tr("yesterday")
+			seconds < 86400 * 14 -> tr("%d days ago", seconds / 86400)
 			else -> date(at)
 		}
 	}
 
 	fun date(at: Long, zone: ZoneId = ZoneId.systemDefault()): String {
 		val day = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
-		return "${day.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${day.dayOfMonth}"
+		return tr("%1\$s %2\$d", day.month.getDisplayName(TextStyle.SHORT, Lang.locale), day.dayOfMonth)
 	}
 
 	fun time(at: Long, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -56,14 +58,14 @@ object Format {
 		val day = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
 		val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
 		return when {
-			day == today -> "Today"
-			day == today.minusDays(1) -> "Yesterday"
+			day == today -> tr("Today")
+			day == today.minusDays(1) -> tr("Yesterday")
 			day.isAfter(today.minusDays(7)) -> weekday(day)
 			else -> date(at, zone)
 		}
 	}
 
-	fun weekday(day: LocalDate): String = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+	fun weekday(day: LocalDate): String = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
 
 	/** A session's line: "Today 18:12 – 20:02". */
 	fun span(session: Session, now: Long, zone: ZoneId = ZoneId.systemDefault()) =
@@ -75,9 +77,9 @@ object Format {
 		val s = at - now
 		return when {
 			s <= 0 -> ""
-			s >= 86400 -> "${s / 86400} d" + ((s % 86400) / 3600).let { if (it > 0) " $it h" else "" }
-			s >= 3600 -> "${s / 3600} h"
-			else -> "${(s / 60).coerceAtLeast(1)} min"
+			s >= 86400 -> tr("%d d", s / 86400) + ((s % 86400) / 3600).let { if (it > 0) " " + tr("%d h", it) else "" }
+			s >= 3600 -> tr("%d h", s / 3600)
+			else -> tr("%d min", (s / 60).coerceAtLeast(1))
 		}
 	}
 

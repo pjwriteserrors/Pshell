@@ -1,5 +1,6 @@
 package dev.pshell.expenses.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -114,9 +115,9 @@ private fun app(context: Context) = context.applicationContext as App
 private fun leftLine(overview: Overview): String {
 	val left = overview.left
 	return when {
-		left == null -> "${Say.euro(overview.yearly)} a year"
-		left < 0 -> "${Say.euro(-left)} short"
-		else -> "${Say.euro(left)} left"
+		left == null -> tr("%s a year", Say.euro(overview.yearly))
+		left < 0 -> tr("%s short", Say.euro(-left))
+		else -> tr("%s left", Say.euro(left))
 	}
 }
 
@@ -149,7 +150,7 @@ class MonthWidget : GlanceAppWidget() {
 						Spacer(GlanceModifier.width(10.dp))
 						// one clear number: your share this month (what is left belongs to the 5×1 and up)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Your share · ${month.take(3)}", c.muted, 11.5f, bold = true)
+							WText(tr("Your share · %s", month.take(3)), c.muted, 11.5f, bold = true)
 							Hero(Say.euro(overview.part), 22f, c.fg, inner(10.dp) - 54.dp)
 						}
 					}
@@ -159,14 +160,14 @@ class MonthWidget : GlanceAppWidget() {
 						RoundButton("wallet_outline", c.accent, c.onAccent, 46.dp)
 						Spacer(GlanceModifier.width(12.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Your share · $month", c.muted, 12f, bold = true)
+							WText(tr("Your share · %s", month), c.muted, 12f, bold = true)
 							Hero(Say.euro(overview.part), 24f, c.fg, inner(12.dp) - 170.dp)
 						}
 						Spacer(GlanceModifier.width(10.dp))
 						// the rest of the month, as words: no tiny bar that reads as a second amount
 						Column(horizontalAlignment = Alignment.End) {
 							WText(leftLine(overview), if ((overview.left ?: 0.0) < 0) c.red else c.fg, 13f, bold = true)
-							WText(if (overview.left == null) "all groups" else "of your income", c.muted, 11f)
+							WText(if (overview.left == null) tr("all groups") else tr("of your income"), c.muted, 11f)
 						}
 					}
 				}
@@ -175,7 +176,7 @@ class MonthWidget : GlanceAppWidget() {
 					val soft = c.secondary(WLook.Ink)
 					Row(GlanceModifier.fillMaxSize()) {
 						Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-							Head("Your part · $month", soft, "wallet_outline", c.accent)
+							Head(tr("Your part · %s", month), soft, "wallet_outline", c.accent)
 							Fill()
 							Hero(Say.euro(overview.part), 40f, fg, 150.dp)
 							Fill()
@@ -203,10 +204,10 @@ class MonthWidget : GlanceAppWidget() {
 					val fg = if (ink) c.content(WLook.Ink) else c.fg
 					val soft = if (ink) c.secondary(WLook.Ink) else c.muted
 					Panel(fill, open) {
-						Head(if (size == WSize.S22) month else "Your part · $month", soft, "wallet_outline", c.accent)
+						Head(if (size == WSize.S22) month else tr("Your part · %s", month), soft, "wallet_outline", c.accent)
 						Fill()
 						Hero(Say.euro(overview.part), if (size.wide) 44f else 34f, fg, inner(14.dp))
-						overview.income?.let { if (size != WSize.S22) WText("of ${Say.euro(it)}", soft, 12f) }
+						overview.income?.let { if (size != WSize.S22) WText(tr("of %s", Say.euro(it)), soft, 12f) }
 						Fill()
 						if (size.tall) {
 							for ((index, g) in overview.groups.take(if (size == WSize.S44) 5 else 3).withIndex()) Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -229,8 +230,8 @@ class MonthWidget : GlanceAppWidget() {
 
 // ── the next due ───────────────────────────────────────────────────────────
 private fun whenText(today: LocalDate, due: Due): String = when (val days = ChronoUnit.DAYS.between(today, due.date)) {
-	0L -> "Today"
-	1L -> "Tomorrow"
+	0L -> tr("Today")
+	1L -> tr("Tomorrow")
 	in 2..6 -> Say.dayName(due.date)
 	else -> Say.short(due.date)
 }
@@ -260,19 +261,19 @@ class NextWidget : GlanceAppWidget() {
 						Column(horizontalAlignment = Alignment.CenterHorizontally) {
 							val shown = notice?.days ?: days
 							Hero(shown?.toString() ?: "–", 22f, onTone, 40.dp)
-							WText(if (shown == 1L) "day" else "days", onTone, 10f, bold = true)
+							WText(if (shown == 1L) tr("day") else tr("days"), onTone, 10f, bold = true)
 						}
 					}
 				}
-				WSize.S21 -> InfoLine(palette.surface, if (notice != null) "Cancel by" else next?.name ?: "Next", if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else icon, tone, open) {
+				WSize.S21 -> InfoLine(palette.surface, if (notice != null) tr("Cancel by") else next?.name ?: tr("Next"), if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else icon, tone, open) {
 					when {
 						notice != null -> Hero(Say.short(notice.cancelBy), 20f, c.amber, inner(12.dp))
-						days == null -> WText("Nothing due", c.fg, 14f, bold = true)
-						days == 0L -> Hero("Today", 22f, c.fg, inner(12.dp))
+						days == null -> WText(tr("Nothing due"), c.fg, 14f, bold = true)
+						days == 0L -> Hero(tr("Today"), 22f, c.fg, inner(12.dp))
 						else -> Row(verticalAlignment = Alignment.Bottom) {
 							Hero(days.toString(), 24f, c.fg, 50.dp)
 							Spacer(GlanceModifier.width(3.dp))
-							WText(if (days == 1L) "day" else "days", c.muted, 12f, bold = true)
+							WText(if (days == 1L) tr("day") else tr("days"), c.muted, 12f, bold = true)
 						}
 					}
 				}
@@ -281,9 +282,9 @@ class NextWidget : GlanceAppWidget() {
 						RoundButton(if (notice != null) "alert_outline" else icon, tone, onTone, 44.dp)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(if (notice != null) "Cancel ${notice.item.name}" else next?.name ?: "Nothing due", c.fg, 14.5f, bold = true)
+							WText(if (notice != null) tr("Cancel %s", notice.item.name) else next?.name ?: tr("Nothing due"), c.fg, 14.5f, bold = true)
 							WText(
-								if (notice != null) "by ${Say.short(notice.cancelBy)}"
+								if (notice != null) tr("by %s", Say.short(notice.cancelBy))
 								// 3×1: the day only, so nothing is cut ("Tomorrow · 5…"); 5×1 has the amount on the right
 								else next?.let { whenText(today, it) } ?: "",
 								if (notice != null) c.amber else c.muted, 12f,
@@ -292,16 +293,16 @@ class NextWidget : GlanceAppWidget() {
 						if (next != null && size == WSize.S41) Hero(Say.euro(next.part), 18f, c.fg, 90.dp)
 						if (days != null && size == WSize.S41 && notice == null) {
 							Spacer(GlanceModifier.width(10.dp))
-							Chip(if (days == 0L) "today" else "in $days d", c.accentSoft, c.accent)
+							Chip(if (days == 0L) tr("today") else tr("in %d d", days), c.accentSoft, c.accent)
 						}
 					}
 				}
 				WSize.S42, WSize.S43 -> Panel(palette.surface, open) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						Head(if (notice != null) "Cancel by ${Say.short(notice.cancelBy)} · ${notice.item.name}" else "Next due", if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else "calendar_clock", tone)
+						Head(if (notice != null) tr("Cancel by %s · %s", Say.short(notice.cancelBy), notice.item.name) else tr("Next due"), if (notice != null) c.amber else c.muted, if (notice != null) "alert_outline" else "calendar_clock", tone)
 					}
 					Fill()
-					if (upcoming.isEmpty()) WText("Nothing due", c.fg, 16f, bold = true)
+					if (upcoming.isEmpty()) WText(tr("Nothing due"), c.fg, 16f, bold = true)
 					for (due in upcoming.take(if (size == WSize.S43) 4 else 2)) {
 						Row(
 							GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(Widgets.open(context, "due", due.group, due.item))),
@@ -323,20 +324,20 @@ class NextWidget : GlanceAppWidget() {
 					Panel(if (warn) palette.surface else c.fill(WLook.Ink), open) {
 						val fg = if (warn) c.fg else c.content(WLook.Ink)
 						val soft = if (warn) c.muted else c.secondary(WLook.Ink)
-						if (warn) Head("Cancel by", c.amber, "alert_outline") else Head("Next", soft, "calendar_clock", c.accent)
+						if (warn) Head(tr("Cancel by"), c.amber, "alert_outline") else Head(tr("Next"), soft, "calendar_clock", c.accent)
 						Fill()
 						// amber: the days until the notice period ends, else until the next payment
 						val shown = if (warn) notice!!.days.toLong() else days
-						if (shown == null) WText("Nothing due", fg, 16f, bold = true)
+						if (shown == null) WText(tr("Nothing due"), fg, 16f, bold = true)
 						else Row(verticalAlignment = Alignment.Bottom) {
 							Hero(shown.toString(), if (size.wide) 52f else 44f, if (warn) c.amber else fg, 70.dp)
 							Spacer(GlanceModifier.width(4.dp))
-							WText(if (shown == 1L) "day" else "days", soft, 13f, bold = true)
+							WText(if (shown == 1L) tr("day") else tr("days"), soft, 13f, bold = true)
 						}
 						Fill()
 						if (warn) {
 							WText(notice!!.item.name, fg, 14f, bold = true)
-							WText("by ${Say.short(notice.cancelBy)}", c.amber, 12.5f)
+							WText(tr("by %s", Say.short(notice.cancelBy)), c.amber, 12.5f)
 						}
 						else if (next != null) {
 							WText(next.name, fg, 14f, bold = true)

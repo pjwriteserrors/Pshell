@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -59,7 +60,7 @@ object PhoneMedia {
 			else Collection(files, "$path LIKE ? AND $type != ${MediaStore.Files.FileColumns.MEDIA_TYPE_NONE}", arrayOf("%WhatsApp/Media/%"))
 			"music" -> Collection(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, null, null)
 			"documents" -> Collection(files, "${MediaStore.Files.FileColumns.MIME_TYPE} IN (${documentTypes.joinToString { "?" }})", documentTypes)
-			else -> throw LinkError("no-collection", "Nothing called $name on the phone")
+			else -> throw LinkError("no-collection", tr("Nothing called %s on the phone", name))
 		}
 	}
 
@@ -85,7 +86,7 @@ object PhoneMedia {
 		else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
 
 	private fun check() {
-		if (!allowed(app) && !allFiles()) throw LinkError("permission", "Allow netcore to see photos and videos (on the phone: Settings › Apps › netcore › Permissions)")
+		if (!allowed(app) && !allFiles()) throw LinkError("permission", tr("Allow netcore to see photos and videos (on the phone: Settings › Apps › netcore › Permissions)"))
 	}
 
 	fun install(app: App) {
@@ -159,9 +160,9 @@ object PhoneMedia {
 		Phone.serve(app, "phone.files", "upload") { link, args ->
 			check()
 			val ticket = args["ticket"].str
-			if (ticket.isEmpty()) throw LinkError("no-ticket", "The PC gave no folder")
+			if (ticket.isEmpty()) throw LinkError("no-ticket", tr("The PC gave no folder"))
 			val uris = args["ids"].list.mapNotNull { uriOf(it.str) }
-			if (uris.isEmpty()) throw LinkError("no-file", "Those files are gone")
+			if (uris.isEmpty()) throw LinkError("no-file", tr("Those files are gone"))
 			app.links.scope.launch(Dispatchers.IO) { for (uri in uris) runCatching { upload(link, uri, ticket) } }
 			json("accepted" to uris.size)
 		}

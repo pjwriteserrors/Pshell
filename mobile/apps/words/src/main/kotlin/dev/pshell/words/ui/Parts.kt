@@ -121,31 +121,5 @@ fun FootButton(icon: String, background: Color = Theme.colors.surface2, color: C
 	}
 }
 
-/** `.dim` + `.sheet2`: a sheet from below over a dimmed screen */
-@Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	Box(Modifier.fillMaxSize()) {
-		Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss))
-		Column(
-			Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Theme.colors.surface)
-				.clickable(remember { MutableInteractionSource() }, null) {}.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
-		) {
-			Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-			content()
-		}
-	}
-}
-
-/** `.lgrid span`: one choice of the language sheet */
-@Composable
-fun GridChoice(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-	Box(
-		modifier.height(42.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Theme.colors.primarySoft else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 14.dp),
-		contentAlignment = Alignment.CenterStart,
-	) {
-		Text(text, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(14f, if (on) 700 else 400), maxLines = 1)
-	}
-}
-
 @Composable
 fun Grow(modifier: Modifier = Modifier) = Spacer(modifier)

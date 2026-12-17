@@ -1,5 +1,7 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.ui.graphics.Color
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
@@ -38,31 +40,31 @@ fun stripLook(node: Node, state: StripState?, effects: List<String>, palette: Pa
 	var colours = main?.col.orEmpty().filter { !it.black }.map { it.color() }
 	if (layer in setOf("music", "screen")) colours = listOf(palette.blue, palette.pink, palette.primary)
 	else if (colours.isEmpty() && on) colours = listOf(palette.primary, palette.pink)
-	if (!(node.view["online"].bool || state != null)) return Look(emptyList(), false, 0f, "Offline")
-	if (!on) return Look(emptyList(), false, bri / 255f, "Off")
-	val what = layer?.let { SOURCE_NAMES[it] ?: it.replaceFirstChar(Char::uppercase) } ?: fxName ?: "Solid"
+	if (!(node.view["online"].bool || state != null)) return Look(emptyList(), false, 0f, tr("Offline"))
+	if (!on) return Look(emptyList(), false, bri / 255f, tr("Off"))
+	val what = layer?.let { SOURCE_NAMES[it]?.let(::tr) ?: it.replaceFirstChar(Char::uppercase) } ?: fxName ?: tr("Solid")
 	return Look(colours, true, bri / 255f, "${pct(bri)} · $what", layer?.let { SOURCE_ICONS[it] })
 }
 
 fun pcLook(lighting: Lighting?, palette: Palette): Look {
-	if (lighting == null) return Look(emptyList(), false, 0f, "Not reachable")
+	if (lighting == null) return Look(emptyList(), false, 0f, tr("Not reachable"))
 	val present = lighting.devices.count { it.present }
 	val mode = lighting.mode
-	if (mode == "off") return Look(emptyList(), false, 0f, "Off · $present devices")
-	return Look(listOf(palette.primary, palette.pink, palette.blue), true, 1f, "${MODE_NAMES[mode] ?: mode} · $present devices", if (mode == "live") "television_ambient_light" else null)
+	if (mode == "off") return Look(emptyList(), false, 0f, trn(present, "Off · %d device", "Off · %d devices"))
+	return Look(listOf(palette.primary, palette.pink, palette.blue), true, 1f, MODE_NAMES[mode]?.let(::tr).orEmpty().ifEmpty { mode } + " · " + trn(present, "%d device", "%d devices"), if (mode == "live") "television_ambient_light" else null)
 }
 
 val MODE_NAMES = mapOf("wallpaper" to "Wallpaper", "live" to "Live", "off" to "Off")
 val MODE_ICONS = mapOf("wallpaper" to "palette_swatch_outline", "live" to "television_ambient_light", "off" to "power")
 
 fun plugLook(plug: Plug): Look = when {
-	!plug.online -> Look(emptyList(), false, 0f, "Offline")
-	plug.on == false -> Look(emptyList(), false, 0f, "Off")
+	!plug.online -> Look(emptyList(), false, 0f, tr("Offline"))
+	plug.on == false -> Look(emptyList(), false, 0f, tr("Off"))
 	else -> Look(listOf(Color(0xFFD99A3A), Color(0xFF8A5A1A)), true, 1f, watts(plug.reading?.power))
 }
 
 fun watts(value: Double?): String = when {
-	value == null -> "On"
+	value == null -> tr("On")
 	value >= 1000 -> "%.1f kW".format(value / 1000)
 	else -> "${value.roundToInt()} W"
 }
@@ -83,9 +85,9 @@ fun deviceIcon(node: Node): String = when {
 
 /** what a node says next to its name (`.kid span`) */
 fun nodeState(node: Node, state: StripState?): String? = when {
-	node.strip -> state?.let { if (it.on) pct(it.bri) else "Off" }
-	node.ui == "washer" -> node.head?.get("state")?.str?.takeIf { node.busy }?.let { "Running" }
-	node.busy -> "Running"
+	node.strip -> state?.let { if (it.on) pct(it.bri) else tr("Off") }
+	node.ui == "washer" -> node.head?.get("state")?.str?.takeIf { node.busy }?.let { tr("Running") }
+	node.busy -> tr("Running")
 	else -> node.head?.get("state")?.str?.takeIf { it.isNotEmpty() && it != "unknown" && it != "unavailable" }?.let { value ->
 		listOf(value.replaceFirstChar(Char::uppercase), node.head["unit"].str).filter { it.isNotEmpty() }.joinToString(" ")
 	}
@@ -93,10 +95,10 @@ fun nodeState(node: Node, state: StripState?): String? = when {
 
 /** a light of a scene in words (`.inc span`) */
 fun sceneLightText(light: SceneLight, effects: List<String>): String = when {
-	light.kind == "pc" -> MODE_NAMES[light.mode] ?: "Off"
-	!light.on -> "Off"
-	light.follow != null -> SOURCE_NAMES[light.follow] ?: light.follow
-	else -> listOfNotNull(light.fx?.let { effects.getOrNull(it) }?.let(Effects::name) ?: light.fx?.let { "Effect $it" }, light.col.firstOrNull()?.hex, light.bri?.let(::pct)).joinToString(" · ")
+	light.kind == "pc" -> MODE_NAMES[light.mode]?.let(::tr) ?: tr("Off")
+	!light.on -> tr("Off")
+	light.follow != null -> SOURCE_NAMES[light.follow]?.let(::tr) ?: light.follow
+	else -> listOfNotNull(light.fx?.let { effects.getOrNull(it) }?.let(Effects::name) ?: light.fx?.let { tr("Effect %d", it) }, light.col.firstOrNull()?.hex, light.bri?.let(::pct)).joinToString(" · ")
 }
 
 fun sceneLightColour(light: SceneLight, palette: Palette): Color = when {

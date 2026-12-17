@@ -176,7 +176,7 @@ fun Hero(swatch: Color, caption: String, title: String, sub: String) {
 @Composable
 fun BackHead(onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
 	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn("chevron_left", onBack)
+		dev.pshell.lib.ui.HeaderIcon("arrow_left", onBack, ghost = true)
 		Spacer(Modifier.weight(1f))
 		trailing()
 	}

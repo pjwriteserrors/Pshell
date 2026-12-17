@@ -1,6 +1,7 @@
 package dev.pshell.rhymes
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +49,11 @@ class App : Application() {
 	@OptIn(FlowPreview::class)
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		instance = this
 		Icons.load(this)
 		val prefs = getSharedPreferences("rhymes-app", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		val node = prefs.getString("node", null) ?: ("r" + java.util.UUID.randomUUID().toString().replace("-", "").take(10)).also { prefs.edit().putString("node", it).apply() }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
@@ -62,10 +64,12 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
 		}
+		scope.launch { Lang.changes.drop(1).collect { Widgets.update(this@App) } }
 		scope.launch { repo.library.drop(1).debounce(800).collect { Widgets.update(this@App) } }
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"rhymes-refresh", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES).build(),

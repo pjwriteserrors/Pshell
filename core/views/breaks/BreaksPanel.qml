@@ -41,55 +41,12 @@ Drawer {
 		anchors.right: parent.right
 		spacing: 18
 
-		RowLayout {
-			Layout.fillWidth: true
-			spacing: 10
-
-			ColumnLayout {
-				spacing: 0
-
-				StyledText {
-					text: Words.of("breaks.title", "Breaks")
-					font.pixelSize: Theme.size.heading
-					font.weight: Font.Bold
-				}
-
-				RowLayout {
-					spacing: 6
-
-					StyledText {
-						text: `${Format.duration(Breaks.screenSeconds)} screen · ${Breaks.todayEntry.breaks} breaks today`
-						tone: Theme.textMuted
-						font.pixelSize: Theme.size.label
-					}
-
-					StyledText {
-						visible: Breaks.pressureNow !== null
-						text: "·"
-						tone: Theme.textMuted
-						font.pixelSize: Theme.size.label
-					}
-
-					Glyph {
-						visible: Breaks.pressureNow !== null
-						icon: Breaks.pressureChange3h <= -1 ? "arrow_bottom_right" : (Breaks.pressureChange3h >= 1 ? "arrow_top_right" : "arrow_right")
-						size: 13
-						color: Breaks.pressureChange3h <= -3 ? Theme.warning : Theme.textMuted
-					}
-
-					StyledText {
-						visible: Breaks.pressureNow !== null
-						text: Breaks.pressureNow ? `${Math.round(Breaks.pressureNow.hPa)} hPa` : ""
-						tone: Breaks.pressureChange3h <= -3 ? Theme.warning : Theme.textMuted
-						font.pixelSize: Theme.size.label
-						tabular: true
-					}
-				}
-			}
-
-			Item {
-				Layout.fillWidth: true
-			}
+		PanelHeader {
+			icon: "cup_water"
+			title: Words.of("breaks.title", "Breaks")
+			subtitle: `${Format.duration(Breaks.screenSeconds)} screen · ${Breaks.todayEntry.breaks} breaks today` + (Breaks.pressureNow !== null ? ` · ${Math.round(Breaks.pressureNow.hPa)} hPa` : "")
+			subtitleTone: Breaks.pressureNow !== null && Breaks.pressureChange3h <= -3 ? Theme.warning : Theme.textMuted
+			onCloseRequested: Popups.close()
 
 			Toggle {
 				checked: Breaks.enabled
@@ -100,6 +57,7 @@ Drawer {
 		// ── hero ──────────────────────────────────────────────────────────
 		RowLayout {
 			Layout.fillWidth: true
+			visible: root.reminders.length > 0 || Plugins.on("water")
 			spacing: 22
 
 			ColumnLayout {
@@ -153,6 +111,7 @@ Drawer {
 			}
 
 			Item {
+				visible: root.reminders.length > 0
 				Layout.preferredWidth: 158
 				Layout.preferredHeight: 158
 

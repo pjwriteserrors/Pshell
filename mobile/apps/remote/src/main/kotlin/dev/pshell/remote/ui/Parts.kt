@@ -74,48 +74,23 @@ fun Pill(text: String, on: Boolean = false, icon: String? = null, height: Int = 
 	}
 }
 
-/** `.pcsw`: the PCs to pick from, and what sits at the end. */
+/** `.hdr .pcsw`: the PC in front as the tab's title; tapping it picks another (sheet). */
 @Composable
-fun PcSwitch(app: App, end: @Composable RowScope.() -> Unit = {}) {
+fun PcTitle(app: App, actions: List<dev.pshell.lib.ui.HeaderAction>) {
 	val pcs by app.remote.pcs.collectAsState()
 	val pc by app.remote.pc.collectAsState()
-	Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			for (each in pcs) Pill(each.name, each.id == pc?.id, pcIcon(each), 34) { app.remote.choose(each.id) }
+	var picking by remember { mutableStateOf(false) }
+	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(enabled = pcs.size > 1) { picking = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			dev.pshell.lib.ui.LargeTitle(pc?.name ?: "PC", Modifier.weight(1f, fill = false))
+			if (pcs.size > 1) Glyph("chevron_down", 24f, Theme.colors.muted)
 		}
-		end()
+		actions.take(2).forEach { dev.pshell.lib.ui.HeaderIcon(it.icon, it.onClick, warn = it.warn) }
 	}
+	if (picking) dev.pshell.lib.ui.PickSheet("PC", pcs, pc, { it.name }, { app.remote.choose(it.id) }) { picking = false }
 }
 
 fun pcIcon(pc: Pc?) = if (pc?.kind == "laptop") "laptop" else "monitor"
-
-/** A sheet from below in the app's colours (`.sheet`). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	ModalBottomSheet(
-		onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Theme.colors.surface,
-		shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-	) {
-		Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 30.dp).navigationBarsPadding(), content = content)
-	}
-}
-
-/** `.sheet h3` */
-@Composable
-fun SheetTitle(text: String) {
-	Text(text, Modifier.padding(bottom = 14.dp), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-/** A page over the tabs: back, the title, what is at the end. */
-@Composable
-fun PageHead(title: String, onBack: () -> Unit, back: String = "chevron_left", trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn(back, onBack)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		trailing()
-	}
-}
 
 /** A slider in the app's colours (volume, brightness), set when let go and while dragging at most every so often. */
 @Composable

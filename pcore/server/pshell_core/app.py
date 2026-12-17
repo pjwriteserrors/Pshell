@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import VERSION, access, account, appstore, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, peers, power, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
+from . import VERSION, access, account, aiwork, appstore, auth, browse, calendar, canvas, contacts, devices, expenses, gamedeals, ideas, kitchen, peers, power, presence, reminders, scenes, services as services_mod, smarthome, streams, sync, vault, verify, watches, words
 from .auth import Auth, Refused, need
 from .db import Db
 from .docker import Docker
@@ -206,6 +206,8 @@ def build(config):
     app["peers"] = peers.Peers(db, hub, a)
     hub.listeners.append(vault.on_event(app))
     hub.listeners.append(peers.on_event(app))
+    app["presence"] = presence.Presence(hub, a)
+    hub.listeners.append(presence.on_event(app))
     app["games"] = gamedeals.GameDeals(state, hub, lambda: {user["name"] for user in a.users()})
     app["watches"] = watches.Watches(state, hub, app["reminders"], a)
     app["words"] = words.Words(state)
@@ -239,9 +241,13 @@ def build(config):
     reminders.routes(app)
     browse.routes(app)
     sync.routes(app)
+    aiwork.routes(app)
+    ideas.routes(app)
     vault.routes(app)
     peers.routes(app)
+    presence.routes(app)
     gamedeals.routes(app)
+    kitchen.routes(app)
     watches.routes(app)
     contacts.routes(app)
     streams.routes(app)
@@ -258,7 +264,7 @@ def build(config):
         app["background"] = [asyncio.ensure_future(job) for job in (ticker(app), watcher(app), housekeeping(app), calendar.nightly(app), calendar.follow(app),
                                                                     smarthome.poller(app), app["power"].run(), app["smarthome"].hass.run(),
                                                                     app["smarthome"].hass.flusher(), app["smarthome"].wled.run(), app["smarthome"].printer.run(), app["scenes"].run(), expenses.reminder(app),
-                                                                    reminders.scheduler(app), gamedeals.poller(app), watches.scheduler(app))]
+                                                                    reminders.scheduler(app), gamedeals.poller(app), watches.scheduler(app), app["presence"].run())]
 
     async def cleanup(app):
         for job in app.get("background", []):

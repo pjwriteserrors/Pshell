@@ -1,5 +1,8 @@
 package dev.pshell.mind.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -108,24 +111,24 @@ object Patterns {
 		}
 	}
 
-	fun signed(value: Double): String = (if (value >= 0) "+" else "−") + "%.1f".format(abs(value))
+	fun signed(value: Double): String = (if (value >= 0) "+" else "−") + "%.1f".format(Lang.locale, abs(value))
 
 	/** "1.5 lower" / "0.8 higher" */
-	fun phrase(effect: Double): String = "%.1f".format(abs(effect)) + if (effect < 0) " lower" else " higher"
+	fun phrase(effect: Double): String = tr(if (effect < 0) "%.1f lower" else "%.1f higher", abs(effect))
 
 	/** Today's hint: the strongest pattern that holds today (or last night), with what was measured. */
 	fun hint(patterns: List<Pattern>, today: DayFacts?, t: Thresholds): Pair<Pattern, String>? {
 		today ?: return null
 		val hit = patterns.filter { it.tag == null && abs(it.effect) >= 0.5 && it.factor.test(today, t) == true }.maxByOrNull { abs(it.effect) } ?: return null
 		val what = when (hit.factor.key) {
-			"sleep" -> today.sleepMin?.let { "${it / 60} h ${it % 60} min sleep" }
-			"steps" -> today.steps?.let { "%,d steps".format(it) }
-			"events" -> today.events?.let { "$it events" }
-			"screen" -> today.screenSec?.let { "${(it / 3600.0).roundToInt()} h screen time" }
-			"hrv" -> today.hrv?.let { "HRV $it ms" }
-			"stress" -> today.stress?.let { "Stress $it" }
-			else -> hit.factor.title
-		} ?: hit.factor.title
-		return hit to "$what · ${hit.factor.onSuch} your mood is ${phrase(hit.effect)}"
+			"sleep" -> today.sleepMin?.let { tr("%d h %d min sleep", it / 60, it % 60) }
+			"steps" -> today.steps?.let { tr("%,d steps", it) }
+			"events" -> today.events?.let { trn(it, "%d event", "%d events") }
+			"screen" -> today.screenSec?.let { tr("%d h screen time", (it / 3600.0).roundToInt()) }
+			"hrv" -> today.hrv?.let { tr("HRV %d ms", it) }
+			"stress" -> today.stress?.let { tr("Stress %d", it) }
+			else -> tr(hit.factor.title)
+		} ?: tr(hit.factor.title)
+		return hit to tr("%s · %s your mood is %s", what, tr(hit.factor.onSuch), phrase(hit.effect))
 	}
 }

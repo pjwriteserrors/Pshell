@@ -42,7 +42,7 @@ Item {
 		}
 	}
 
-	readonly property bool running: !!root.game && Games.isRunning(root.game.id)
+	readonly property bool running: Games.runs(root.game)
 	readonly property bool missing: !!root.game?.missing
 	readonly property bool hovered: mouse.containsMouse
 	readonly property color accent: GameText.accent(root.game, Theme.primary)

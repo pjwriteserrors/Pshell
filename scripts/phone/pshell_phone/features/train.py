@@ -3,13 +3,15 @@ watch as coach"). The Health app runs the session; while it does, it sends
 the session's state here and the shell shows it big (core/services/TrainCoach.qml).
 
   coach {id, day, started, exercise, name, index, total, set, sets, reps, kg,
-         hold, rest_ms, rest_total, hr, next, done_sets, playlist}  (phone)
+         hold, rest_ms, rest_total, hr, next, done_sets, playlist, paused,
+         paused_ms}  (phone)
       → event "coach" to the shell, rest_ms turned into rest_until on this
-        PC's clock; with playlist true the workout playlist's file once
+        PC's clock (in a pause rest_held, the rest left; paused_ms into
+        paused_since); with playlist true the workout playlist's file once
   end {id}                                            (phone) → event "end"
   card {name, rarity, sub, number, frame, foil}       (phone) → event "card"
   get                                                 (shell) → {session}
-  act {action: done | more | skip | end}              (shell) → event "action"
+  act {action: done | more | skip | end | pause | resume}  (shell) → event "action"
       to the phone that runs the session
 
 A session that has not been heard of for STALE seconds ends by itself (the
@@ -26,7 +28,7 @@ from .. import config
 from ..hub import Refused
 
 STALE = 15 * 60
-ACTIONS = ("done", "more", "skip", "end")
+ACTIONS = ("done", "more", "skip", "end", "pause", "resume")
 RARITIES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 DEFAULT_PLAYLIST = "Workout"
 # what a playlist for training is called when the chosen one is not there
@@ -116,6 +118,7 @@ def clean(args, at):
     if not session:
         raise Refused("bad-args", "id is missing")
     rest_ms = int(number(args.get("rest_ms"), 0, 3600_000))
+    paused = args.get("paused") is True
     hr = int(number(args.get("hr"), 0, 260))
     logged = args.get("logged") if isinstance(args.get("logged"), list) else []
     return {
@@ -132,7 +135,10 @@ def clean(args, at):
         "kg": round(number(args.get("kg"), 0, 1000), 2),
         "hold": args.get("hold") is True,
         "logged": [{"reps": int(number(s.get("reps"), 0, 9999)), "kg": round(number(s.get("kg"), 0, 1000), 2)} for s in logged[:30] if isinstance(s, dict)],
-        "rest_until": at + rest_ms if rest_ms > 0 else 0,
+        "rest_until": at + rest_ms if rest_ms > 0 and not paused else 0,
+        "rest_held": rest_ms if paused else 0,
+        "paused": paused,
+        "paused_since": at - int(number(args.get("paused_ms"), 0, 1e10)) if paused else 0,
         "rest_total": int(number(args.get("rest_total"), 0, 3600)),
         "hr": hr or None,
         "next": step(args.get("next")),

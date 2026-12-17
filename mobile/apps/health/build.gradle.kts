@@ -70,6 +70,8 @@ dependencies {
 	implementation("androidx.work:work-runtime-ktx:2.11.2")
 	// barcodes of food (Train › Food), as the base app and Calendar scan
 	implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+	// a nutrition label read on the phone (its text goes to Claude with the photo), as Kitchen does
+	implementation("com.google.mlkit:text-recognition:16.0.1")
 	// progress photos (Train › Progress › Photos): the preview with last time's photo over it
 	implementation("androidx.camera:camera-camera2:1.6.2")
 	implementation("androidx.camera:camera-lifecycle:1.6.2")

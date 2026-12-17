@@ -1,5 +1,12 @@
 package dev.pshell.work.ui
 
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.DockSpace
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.PageHeader
+
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -59,23 +66,23 @@ import java.util.Locale
 fun DaysScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val work by repo.work.collectAsState()
-	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-		item { Title("Days", "This week") }
+	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = DockSpace)) {
+		item { PageHeader(tr("Days"), Modifier.padding(bottom = 8.dp)) }
 		item { WeekHero(work.trackedWeek, work.days.take(7).reversed().map { LocalDate.parse(it.day) to it.trackingMinutes }) }
 		item {
 			Card(tight = true) {
-				if (work.days.isEmpty()) Text("Nothing tracked", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f))
+				if (work.days.isEmpty()) Text(tr("Nothing tracked"), Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f))
 				for (day in work.days.take(21)) DayLine(day) { nav.push(Page.Day(day.day)) }
 			}
 		}
-		item { Label("This week") }
+		item { Label(tr("This week")) }
 		item {
 			Mini {
-				MiniRow("clock_outline", "Tracked", first = true) { MiniValue(Say.hours(work.trackedWeek), strong = true) }
-				MiniRow("monitor_screenshot", "Screen time · all devices", onClick = if (repo.usageAllowed()) null else shell::askUsage) {
+				MiniRow("clock_outline", tr("Tracked"), first = true) { MiniValue(Say.hours(work.trackedWeek), strong = true) }
+				MiniRow("monitor_screenshot", tr("Screen time · all devices"), onClick = if (repo.usageAllowed()) null else shell::askUsage) {
 					MiniValue(Say.hours((work.screenWeek / 60).toInt()))
 				}
-				MiniRow("target", "Focus sessions") { MiniValue("${work.focusWeek}") }
+				MiniRow("target", tr("Focus sessions")) { MiniValue("${work.focusWeek}") }
 			}
 		}
 	}
@@ -89,7 +96,7 @@ private fun DayLine(day: Day, onClick: () -> Unit) {
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-			Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), color = Theme.colors.muted, style = Theme.text(11f))
+			Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale), color = Theme.colors.muted, style = Theme.text(11f))
 			Text("${date.dayOfMonth}", color = Theme.colors.fg, style = Theme.text(19f, 600))
 		}
 		Column(Modifier.weight(1f)) {
@@ -97,9 +104,9 @@ private fun DayLine(day: Day, onClick: () -> Unit) {
 				Text(Say.hours(day.trackingMinutes), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 700))
 				val open = day.entries.count { !it.checked }
 				when {
-					day.queued > 0 -> Tag("${day.queued} to send")
-					open > 0 -> Tag("$open open", "warn")
-					day.entries.isNotEmpty() && day.sent == day.entries.size -> Tag("sent", "ok")
+					day.queued > 0 -> Tag(tr("%d to send", day.queued))
+					open > 0 -> Tag(tr("%d open", open), "warn")
+					day.entries.isNotEmpty() && day.sent == day.entries.size -> Tag(tr("sent"), "ok")
 				}
 			}
 			Bar(day.trackingMinutes / 480f, Modifier.fillMaxWidth().padding(top = 6.dp))
@@ -122,16 +129,13 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 	LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
 		item {
 			val date = LocalDate.parse(dayKey)
-			Row(Modifier.padding(start = 2.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				IconBtn("chevron_left") { nav.pop() }
-				Text(
-					"${date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}, ${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.dayOfMonth}",
-					color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.5).sp),
-				)
-			}
+			BackHeader(
+				"${date.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)}, ${if (Lang.de) "${date.dayOfMonth}. ${date.month.getDisplayName(TextStyle.SHORT, Lang.locale)}" else "${date.month.getDisplayName(TextStyle.SHORT, Lang.locale)} ${date.dayOfMonth}"}",
+				nav::pop,
+			)
 		}
 		if (day == null || day.entries.isEmpty()) {
-			item { Text("Nothing tracked", Modifier.padding(10.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
+			item { EmptyState("calendar_week", tr("Nothing tracked")) }
 			return@LazyColumn
 		}
 		item { Timeline(app, day, colors) }
@@ -150,11 +154,11 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 						onLongClick = { deleting = item },
 						sub = {
 							if (ranges.isNotEmpty()) Muted(ranges.joinToString(", ") { "${repo.tracker.clock(it.start)}–${repo.tracker.clock(it.end)}" })
-							if (item.taskId == null) Tag("pick a ticket", "warn")
+							if (item.taskId == null) Tag(tr("pick a ticket"), "warn")
 							else Muted("#${item.taskId}")
 							if (item.billable) Glyph("currency_eur", 12f, Theme.colors.muted)
-							if (item.running) Muted("running")
-							else if (item.synced && item.trackingMinutes > 0) Tag("sent", "ok")
+							if (item.running) Muted(tr("running"))
+							else if (item.synced && item.trackingMinutes > 0) Tag(tr("sent"), "ok")
 						},
 						end = { Duration(Say.hm(item.trackingMinutes)) },
 					)
@@ -164,10 +168,10 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 		item {
 			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				val on = entry != null
-				ActionChip("Description", "pencil_outline", enabled = on) { dialog = "description" }
-				ActionChip("Ticket", "tag_outline", enabled = on) { dialog = "ticket" }
-				ActionChip("Shift time", "swap_horizontal", enabled = on) { dialog = "shift" }
-				ActionChip("Billable", "currency_eur", on = entry?.billable == true, enabled = on) {
+				ActionChip(tr("Description"), "pencil_outline", enabled = on) { dialog = "description" }
+				ActionChip(tr("Ticket"), "tag_outline", enabled = on) { dialog = "ticket" }
+				ActionChip(tr("Shift time"), "swap_horizontal", enabled = on) { dialog = "shift" }
+				ActionChip(tr("Billable"), "currency_eur", on = entry?.billable == true, enabled = on) {
 					entry?.let { e -> repo.launch { repo.billable(dayKey, e, !e.billable) } }
 				}
 			}
@@ -182,7 +186,7 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 			}
 			val (count, minutes, _) = summary
 			Btn(
-				if (sending) "Sending…" else if (count == 0) "Nothing to send" else "Send $count to Teamwork · ${Say.hours(minutes)}",
+				if (sending) tr("Sending…") else if (count == 0) tr("Nothing to send") else tr("Send %d to Teamwork · %s", count, Say.hours(minutes)),
 				{ repo.launch { repo.send(dayKey) } }, Modifier.fillMaxWidth(), icon = "cloud_upload_outline", height = 50.dp,
 				enabled = count > 0 && !sending,
 			)
@@ -193,14 +197,14 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 		"description" -> if (target != null) {
 			var text by remember { mutableStateOf(target.description) }
 			val done = { repo.launch { repo.describe(dayKey, target, text) }; dialog = "" }
-			Ask("Description", "Save", { done() }, { dialog = "" }) { Field(text, { text = it }, "Description", onDone = { done() }) }
+			Ask(tr("Description"), tr("Save"), { done() }, { dialog = "" }) { Field(text, { text = it }, tr("Description"), onDone = { done() }) }
 		}
 		"ticket" -> if (target != null) TicketPicker(app, { dialog = "" }) { ticket ->
 			dialog = ""
 			repo.launch { repo.assign(dayKey, target, ticket) }
 		}
-		"shift" -> if (target != null) Ask("Shift time", "Done", { dialog = "" }, { dialog = "" }, dismiss = null) {
-			for ((edge, label) in listOf("start" to "Start", "end" to "End", "both" to "Both")) {
+		"shift" -> if (target != null) Ask(tr("Shift time"), tr("Done"), { dialog = "" }, { dialog = "" }, dismiss = null) {
+			for ((edge, label) in listOf("start" to tr("Start"), "end" to tr("End"), "both" to tr("Both"))) {
 				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					Text(label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f))
 					ActionChip("−15") { repo.launch { repo.shift(dayKey, target, -15, edge) } }
@@ -210,7 +214,7 @@ fun DayScreen(app: App, nav: Nav, dayKey: String) {
 		}
 	}
 	deleting?.let { gone ->
-		Ask("Delete “${gone.description}”?", "Delete", {
+		Ask(tr("Delete “%s”?", gone.description), tr("Delete"), {
 			deleting = null
 			repo.launch { repo.delete(dayKey, gone) }
 		}, { deleting = null })
@@ -258,11 +262,11 @@ fun TicketPicker(app: App, onDismiss: () -> Unit, onPick: (Ticket) -> Unit) {
 			problem = error.message.orEmpty()
 		}
 	}
-	Ask("Ticket", "Close", onDismiss, onDismiss, dismiss = null) {
-		Field(query, { query = it }, "Search tickets", icon = "magnify")
+	Ask(tr("Ticket"), tr("Close"), onDismiss, onDismiss, dismiss = null) {
+		Field(query, { query = it }, tr("Search tickets"), icon = "magnify")
 		Column(Modifier.height(320.dp)) {
 			LazyColumn {
-				if (tickets.isEmpty()) item { Text(problem.ifEmpty { "No tickets" }, color = Theme.colors.muted, style = Theme.text(13f)) }
+				if (tickets.isEmpty()) item { Text(problem.ifEmpty { tr("No tickets") }, color = Theme.colors.muted, style = Theme.text(13f)) }
 				for (ticket in tickets.filter { it.projectId != null }.take(40)) item {
 					EntryLine(ticket.taskName, onClick = { onPick(ticket) }, sub = { Muted("${ticket.projectName} · #${ticket.taskId}") })
 				}
@@ -275,7 +279,7 @@ fun TicketPicker(app: App, onDismiss: () -> Unit, onPick: (Ticket) -> Unit) {
 @Composable
 private fun WeekHero(minutes: Int, days: List<Pair<LocalDate, Int>>) {
 	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
-		dev.pshell.lib.ui.Label("Tracked", icon = "clock_outline")
+		dev.pshell.lib.ui.Label(tr("Tracked"), icon = "clock_outline")
 		dev.pshell.lib.ui.BigNumber("${minutes / 60}", Modifier.padding(top = 6.dp), unit = "h %02d".format(minutes % 60), size = 44f)
 		if (days.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
 			val top = days.maxOf { it.second }.coerceAtLeast(60)
@@ -285,7 +289,7 @@ private fun WeekHero(minutes: Int, days: List<Pair<LocalDate, Int>>) {
 					Modifier.fillMaxWidth().height((44 * value / top.toFloat()).coerceAtLeast(4f).dp).clip(RoundedCornerShape(6.dp))
 						.background(if (date == today) Theme.colors.primary else Theme.colors.primary.copy(alpha = 0.45f)),
 				)
-				Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(11f))
+				Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Lang.locale), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(11f))
 			}
 		}
 	}

@@ -1,5 +1,6 @@
 package dev.pshell.calendar
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -118,7 +119,10 @@ class MainActivity : ComponentActivity(), Shell {
 		when (intent.getStringExtra(EXTRA_TAB)) {
 			"today" -> nav.go(Tab.Today)
 			"tracking" -> nav.go(Tab.Tracking)
-			"weather" -> nav.go(Tab.Weather)
+			"weather" -> {
+				nav.go(Tab.Today)
+				nav.weather = true
+			}
 			"calendar" -> nav.go(Tab.Calendar)
 			"people" -> nav.go(Tab.People)
 		}
@@ -135,7 +139,7 @@ class MainActivity : ComponentActivity(), Shell {
 	}.getOrNull().orEmpty()
 
 	override fun open(url: String) {
-		runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { app.repo.message.value = "No app for this link" }
+		runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { app.repo.message.value = tr("No app for this link") }
 	}
 
 	/** The maps app's route to a place. */
@@ -180,7 +184,17 @@ class MainActivity : ComponentActivity(), Shell {
 		try {
 			startActivity(intent)
 		} catch (error: android.content.ActivityNotFoundException) {
-			app.repo.message.value = "Expenses is not installed"
+			app.repo.message.value = tr("Expenses is not installed")
+		}
+	}
+
+	override fun openApp(app: String, tab: String) {
+		val intent = Intent().setClassName(app, "$app.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+		if (tab.isNotEmpty()) intent.putExtra("tab", tab)
+		try {
+			startActivity(intent)
+		} catch (error: android.content.ActivityNotFoundException) {
+			this.app.repo.message.value = tr("Not installed")
 		}
 	}
 

@@ -85,15 +85,6 @@ fun Body(onRefresh: (suspend () -> Unit)? = null, content: @Composable ColumnSco
 	}, Modifier.fillMaxSize()) { column() }
 }
 
-/** a tab's title, large and editorial, with its buttons at the end */
-@Composable
-fun Head(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
-		trailing()
-	}
-}
-
 /** `.head` of a page: back, an h2 of 22, what is at the end. */
 @Composable
 fun PageHead(title: String, onBack: () -> Unit, size: Float = 22f, trailing: @Composable RowScope.() -> Unit = {}) {
@@ -348,18 +339,6 @@ fun Figure(value: String, caption: String, modifier: Modifier = Modifier, unit: 
 @Composable
 fun Quiet(text: String) {
 	Text(text, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f), textAlign = TextAlign.Center)
-}
-
-/** A sheet from below in the app's colours (`.sheet`). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	ModalBottomSheet(
-		onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Theme.colors.surface,
-		shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-	) {
-		Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 30.dp).navigationBarsPadding(), content = content)
-	}
 }
 
 @Composable

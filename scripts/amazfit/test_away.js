@@ -9,7 +9,7 @@ const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "core", "lib", "WatchAway.js"), "utf8").replace(/^\.pragma library/m, "");
 const away = {};
-vm.runInNewContext(source + "\nthis.out = { phoneState, atPhone, decide, pcId, phoneId, remember, forget, keyOf };", away);
+vm.runInNewContext(source + "\nthis.out = { atPc, phoneState, atPhone, decide, pcId, phoneId, remember, forget, keyOf };", away);
 const A = away.out;
 
 const now = 1796900000 * 1000;
@@ -73,5 +73,17 @@ test("the phone in use by phone.status: nothing goes to the watch", () => {
 	assert.strictEqual(A.decide(true, null, now, { inUse: true, since: now - 1000 }), "at-phone");
 	assert.strictEqual(A.decide(true, null, now, { inUse: false, since: now - 5000 }), "at-phone");
 	assert.strictEqual(A.decide(true, null, now, { inUse: false, since: now - 60000 }), "deliver");
+});
+test("at the PC: input within the minute, or a player that holds idle off", () => {
+	assert.strictEqual(A.atPc(false, false, false, false, false), true);
+	assert.strictEqual(A.atPc(true, false, false, false, false), false);
+	assert.strictEqual(A.atPc(false, true, true, false, false), false);
+	// a video plays: still here
+	assert.strictEqual(A.atPc(false, true, false, false, false), true);
+	// ... but not after hours without input
+	assert.strictEqual(A.atPc(false, true, false, true, false), false);
+	// the shell's own keep-awake says nothing about the user
+	assert.strictEqual(A.atPc(false, true, false, false, true), false);
+	assert.strictEqual(A.atPc(true, false, false, false, false), false);
 });
 console.log(`${n} tests ok`);

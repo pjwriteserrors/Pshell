@@ -5,14 +5,16 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import qs.style.theme
 import qs.core.services
 import qs.style.widgets
 import qs.core.views.network
 
-// Quick settings: tiles for network / bluetooth / sound / mic, do not
-// disturb, keep awake, power profile and the phone (KDE Connect); volume,
-// laptop and external monitor brightness sliders and a live system strip.
+// Quick settings: connection tiles (network, bluetooth, phone, netcore);
+// volume, mic, laptop and external monitor brightness sliders; water; small
+// toggles (do not disturb, keep awake, autocorrect, power profile); now
+// playing and a live system strip.
 // Chevrons slide into detail pages; the panel morphs to each page's height.
 Drawer {
 	id: root
@@ -20,6 +22,9 @@ Drawer {
 	property string page: "main"
 	property string userHost: ""
 	property string uptime: ""
+	property string netTab: "connection"
+	// the media block's controls, open until the shell restarts
+	property bool mediaOpen: false
 
 	panelId: "control"
 	panelWidth: 430
@@ -35,6 +40,7 @@ Drawer {
 
 	onPanelOpened: {
 		root.page = Popups.page !== "" && root.offers(Popups.page) ? Popups.page : "main";
+		root.netTab = "connection";
 		root.userHost = `${Host.user}@${Host.hostname}`;
 		root.uptime = Host.uptime();
 	}
@@ -123,22 +129,17 @@ Drawer {
 					}
 
 					IconButton {
-						visible: Plugins.on("studio-wallpaper")
+						visible: Plugins.on("studio-wallpaper") || Plugins.on("studio-motion")
 						icon: "palette"
+						tip: "Studio"
 						variant: "tonal"
-						onClicked: Popups.openStudio("wallpaper", root.targetScreen)
-					}
-
-					IconButton {
-						visible: Plugins.on("studio-motion")
-						icon: "animation_play"
-						variant: "tonal"
-						onClicked: Popups.openStudio("motion", root.targetScreen)
+						onClicked: Popups.openStudio("", root.targetScreen)
 					}
 
 					IconButton {
 						visible: Plugins.on("lock-screen")
 						icon: "lock"
+						tip: "Lock"
 						variant: "tonal"
 						onClicked: {
 							Popups.close();
@@ -149,169 +150,166 @@ Drawer {
 					IconButton {
 						visible: Plugins.on("power-menu")
 						icon: "power"
+						tip: "Power"
 						variant: "danger"
 						onClicked: Popups.openModal("power", root.targetScreen)
 					}
 				}
 
-				GridLayout {
+				ColumnLayout {
 					Layout.fillWidth: true
-					columns: 2
-					columnSpacing: 10
-					rowSpacing: 10
+					visible: Plugins.on("network") || Plugins.on("bluetooth") || Phone.available || Netcore.online
+					spacing: 8
 
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Plugins.on("network")
-						icon: Network.icon
-						title: Network.label
-						subtitle: Network.online ? (Network.ip || Network.iface) : "Not connected"
-						active: Network.online
-						onClicked: root.page = "network"
-						onDetailsRequested: root.page = "network"
+					SectionLabel {
+						Layout.leftMargin: 4
+						text: "Connections"
 					}
 
-					QuickTile {
+					GridLayout {
 						Layout.fillWidth: true
-						visible: Plugins.on("bluetooth")
-						icon: Bluetooth.icon
-						title: Words.of("control.bluetooth", "Bluetooth")
-						subtitle: Bluetooth.summary
-						active: Bluetooth.powered
-						onClicked: Bluetooth.togglePower()
-						onDetailsRequested: root.page = "bluetooth"
-					}
+						columns: 2
+						columnSpacing: 10
+						rowSpacing: 10
 
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Plugins.on("sound")
-						icon: Audio.icon
-						title: Audio.muted ? "Muted" : "Sound"
-						subtitle: Audio.shortSinkName(Audio.sinkName)
-						active: !Audio.muted
-						onClicked: Audio.toggleMute()
-						onDetailsRequested: root.page = "audio"
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Plugins.on("sound")
-						icon: Audio.micIcon
-						title: Words.of("control.microphone", "Microphone")
-						subtitle: Audio.micMuted ? "Muted" : `${Math.round(Audio.micVolume * 100)}%`
-						active: !Audio.micMuted
-						hasDetails: false
-						onClicked: Audio.toggleMicMute()
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Plugins.on("dnd")
-						icon: Notifs.dnd ? "bell_sleep" : "bell_outline"
-						title: Words.of("control.silence", "Silence")
-						subtitle: Notifs.dndReason
-						active: Notifs.dnd
-						onClicked: Notifs.toggleDnd()
-						onDetailsRequested: root.page = "dnd"
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: KeepAwake.available
-						icon: KeepAwake.active ? "coffee" : "coffee_outline"
-						title: Words.of("control.keepAwake", "Keep awake")
-						subtitle: KeepAwake.active ? "On" : "Off"
-						active: KeepAwake.active
-						hasDetails: false
-						onClicked: KeepAwake.toggle()
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Autocorrect.available
-						icon: "keyboard"
-						title: Words.of("control.autocorrect", "Autocorrect")
-						subtitle: Autocorrect.on ? "On" : "Off"
-						active: Autocorrect.on
-						hasDetails: false
-						onClicked: Autocorrect.toggle()
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Plugins.on("water")
-						icon: "cup_water"
-						title: Words.of("control.water", "Water")
-						subtitle: `${Breaks.formatLitres(Breaks.waterMl)} / ${Breaks.formatLitres(Breaks.goalMl)}`
-						active: Breaks.waterMl >= Breaks.goalMl
-						onClicked: Popups.open("breaks", root.targetScreen)
-						onDetailsRequested: Popups.open("breaks", root.targetScreen)
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: PowerProfile.available
-						icon: PowerProfile.icon(PowerProfile.current)
-						title: Words.of("control.power", "Power")
-						subtitle: PowerProfile.label(PowerProfile.current)
-						active: PowerProfile.current !== "balanced"
-						onClicked: PowerProfile.cycle()
-						onDetailsRequested: root.page = "power"
-					}
-
-					QuickTile {
-						Layout.fillWidth: true
-						visible: Phone.available
-						icon: Phone.reachable ? "cellphone" : "cellphone_off"
-						title: Phone.name
-						subtitle: Phone.summary
-						active: Phone.reachable
-						onClicked: root.page = "phone"
-						onDetailsRequested: root.page = "phone"
-					}
-
-					// netcore (pshell-core): the guard's level, the Pi's memory and heat
-					QuickTile {
-						Layout.fillWidth: true
-						// only once core answered: before it is deployed it stays away
-						visible: Netcore.online
-						icon: "server"
-						title: "netcore"
-						subtitle: Netcore.online && Netcore.memTotal > 0 ? (Netcore.guardOk ? [`${Math.round(Netcore.memFill * 100)} % mem`, Netcore.temp > 0 ? `${Math.round(Netcore.temp)} °C` : ""].filter(s => s).join(" · ") : `${Netcore.levelText(Netcore.level)} · ${Format.bytes(Netcore.memAvailable)}`) : Netcore.summary
-						active: Netcore.online && Netcore.guardOk
-						onClicked: {
-							Popups.close();
-							Netcore.openSettings();
+						QuickTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: Plugins.on("network")
+							icon: Network.icon
+							title: Network.label
+							subtitle: Network.online ? (Network.ip || Network.iface) : "Not connected"
+							active: Network.online
+							onClicked: root.page = "network"
+							onDetailsRequested: root.page = "network"
 						}
-						onDetailsRequested: {
-							Popups.close();
-							Netcore.openSettings();
+
+						QuickTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: Plugins.on("bluetooth")
+							icon: Bluetooth.icon
+							title: Words.of("control.bluetooth", "Bluetooth")
+							subtitle: Bluetooth.summary
+							active: Bluetooth.powered
+							onClicked: Bluetooth.togglePower()
+							onDetailsRequested: root.page = "bluetooth"
+						}
+
+						QuickTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: Phone.available
+							icon: Phone.reachable ? "cellphone" : "cellphone_off"
+							title: Phone.name
+							subtitle: Phone.summary
+							active: Phone.reachable
+							onClicked: root.page = "phone"
+							onDetailsRequested: root.page = "phone"
+						}
+
+						// netcore (pshell-core): the guard's level, the Pi's memory and heat
+						QuickTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							// only once core answered: before it is deployed it stays away
+							visible: Netcore.online
+							icon: "server"
+							title: "netcore"
+							subtitle: Netcore.online && Netcore.memTotal > 0 ? (Netcore.guardOk ? [`${Math.round(Netcore.memFill * 100)} % mem`, Netcore.temp > 0 ? `${Math.round(Netcore.temp)} °C` : ""].filter(s => s).join(" · ") : `${Netcore.levelText(Netcore.level)} · ${Format.bytes(Netcore.memAvailable)}`) : Netcore.summary
+							active: Netcore.online && Netcore.guardOk
+							onClicked: {
+								Popups.close();
+								Netcore.openSettings();
+							}
+							onDetailsRequested: {
+								Popups.close();
+								Netcore.openSettings();
+							}
 						}
 					}
 				}
 
 				ColumnLayout {
 					Layout.fillWidth: true
+					visible: Plugins.on("sound") || Brightness.available || Ddc.available
 					spacing: 8
 
-					PillSlider {
-						Layout.fillWidth: true
-						visible: Plugins.on("sound")
-						icon: Audio.icon
-						iconInteractive: true
-						dimmed: Audio.muted
-						value: Audio.volume
-						onMoved: value => Audio.setVolume(value)
-						onIconClicked: Audio.toggleMute()
+					SectionLabel {
+						Layout.leftMargin: 4
+						text: "Sound & screen"
 					}
 
-					PillSlider {
+					RowLayout {
+						Layout.fillWidth: true
+						visible: Plugins.on("sound")
+						spacing: 4
+
+						PillSlider {
+							Layout.fillWidth: true
+							icon: Audio.icon
+							iconInteractive: true
+							dimmed: Audio.muted
+							value: Audio.volume
+							onMoved: value => Audio.setVolume(value)
+							onIconClicked: Audio.toggleMute()
+						}
+
+						IconButton {
+							Layout.preferredWidth: 30
+							Layout.preferredHeight: 40
+							radius: 15
+							icon: "chevron_right"
+							iconSize: 18
+							tip: "Output and apps"
+							onClicked: root.page = "audio"
+						}
+					}
+
+					RowLayout {
+						Layout.fillWidth: true
+						visible: Plugins.on("sound")
+						spacing: 4
+
+						PillSlider {
+							Layout.fillWidth: true
+							icon: Audio.micIcon
+							iconInteractive: true
+							dimmed: Audio.micMuted
+							value: Audio.micVolume
+							onMoved: value => Audio.setMicVolume(value)
+							onIconClicked: Audio.toggleMicMute()
+						}
+
+						IconButton {
+							Layout.preferredWidth: 30
+							Layout.preferredHeight: 40
+							radius: 15
+							icon: "chevron_right"
+							iconSize: 18
+							tip: "Input"
+							onClicked: root.page = "audio"
+						}
+					}
+
+					RowLayout {
 						Layout.fillWidth: true
 						visible: Brightness.available
-						icon: Brightness.icon(Brightness.value)
-						label: Ddc.available ? "Laptop" : ""
-						value: Brightness.value
-						onMoved: value => Brightness.set(value)
+						spacing: 4
+
+						PillSlider {
+							Layout.fillWidth: true
+							icon: Brightness.icon(Brightness.value)
+							label: Ddc.available ? "Laptop" : ""
+							value: Brightness.value
+							onMoved: value => Brightness.set(value)
+						}
+
+						// lines up with the chevrons above
+						Item {
+							visible: Plugins.on("sound")
+							Layout.preferredWidth: 30
+						}
 					}
 
 					Repeater {
@@ -341,6 +339,290 @@ Drawer {
 								current: monitor.modelData.input
 								options: monitor.modelData.inputs.map(input => ({ value: input.code, label: input.label }))
 								onSelected: value => Ddc.setInput(monitor.modelData.bus, value)
+							}
+						}
+					}
+				}
+
+				// water: what was drunk today; the row opens breaks
+				Clickable {
+					Layout.fillWidth: true
+					visible: Plugins.on("water")
+					implicitHeight: 40
+					radius: height / 2
+					color: Theme.layer1
+					pressedScale: 0.98
+					onClicked: Popups.open("breaks", root.targetScreen)
+
+					RowLayout {
+						anchors.fill: parent
+						anchors.leftMargin: 12
+						anchors.rightMargin: 4
+						spacing: 10
+
+						Glyph {
+							icon: "cup_water"
+							size: 18
+							color: Breaks.waterMl >= Breaks.goalMl ? Theme.primary : Theme.text
+						}
+
+						Rectangle {
+							Layout.fillWidth: true
+							Layout.preferredHeight: 4
+							radius: 2
+							color: Theme.layer3
+
+							Rectangle {
+								height: parent.height
+								radius: parent.radius
+								width: parent.width * Math.min(1, Breaks.waterMl / Math.max(1, Breaks.goalMl))
+								color: Theme.primary
+
+								Behavior on width {
+									Anim {
+										duration: Motion.medium
+									}
+								}
+							}
+						}
+
+						StyledText {
+							text: `${Breaks.formatLitres(Breaks.waterMl)} / ${Breaks.formatLitres(Breaks.goalMl)}`
+							tabular: true
+							tone: Theme.textMuted
+							font.pixelSize: Theme.size.label
+						}
+
+						IconButton {
+							Layout.preferredWidth: 32
+							Layout.preferredHeight: 32
+							icon: "plus"
+							iconSize: 18
+							tip: "Add a glass"
+							onClicked: Breaks.drinkGlass()
+						}
+					}
+				}
+
+				ColumnLayout {
+					Layout.fillWidth: true
+					visible: Plugins.on("dnd") || KeepAwake.available || Autocorrect.available || PowerProfile.available
+					spacing: 8
+
+					SectionLabel {
+						Layout.leftMargin: 4
+						text: "Toggles"
+					}
+
+					RowLayout {
+						Layout.fillWidth: true
+						spacing: 8
+
+						SquareTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: Plugins.on("dnd")
+							icon: Notifs.dnd ? "bell_sleep" : "bell_outline"
+							title: Words.of("control.silence", "Silence")
+							active: Notifs.dnd
+							hasDetails: true
+							onClicked: Notifs.toggleDnd()
+							onDetailsRequested: root.page = "dnd"
+						}
+
+						SquareTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: KeepAwake.available
+							icon: KeepAwake.active ? "coffee" : "coffee_outline"
+							title: Words.of("control.keepAwake", "Keep awake")
+							active: KeepAwake.active
+							onClicked: KeepAwake.toggle()
+						}
+
+						SquareTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: Autocorrect.available
+							icon: "keyboard"
+							title: Words.of("control.autocorrect", "Autocorrect")
+							active: Autocorrect.on
+							onClicked: Autocorrect.toggle()
+						}
+
+						SquareTile {
+							Layout.fillWidth: true
+							Layout.preferredWidth: 1
+							visible: PowerProfile.available
+							icon: PowerProfile.icon(PowerProfile.current)
+							title: PowerProfile.label(PowerProfile.current)
+							active: PowerProfile.current !== "balanced"
+							hasDetails: true
+							onClicked: PowerProfile.cycle()
+							onDetailsRequested: root.page = "power"
+						}
+					}
+				}
+
+				// now playing: one row, the controls open on demand
+				Rectangle {
+					Layout.fillWidth: true
+					visible: Plugins.on("media") && Media.hasPlayer
+					implicitHeight: mediaColumn.implicitHeight
+					radius: Theme.radius.large
+					color: Theme.layer1
+					clip: true
+
+					Behavior on implicitHeight {
+						SpatialAnim {
+							duration: Motion.medium
+						}
+					}
+
+					ColumnLayout {
+						id: mediaColumn
+
+						anchors.left: parent.left
+						anchors.right: parent.right
+						spacing: 0
+
+						RowLayout {
+							Layout.fillWidth: true
+							Layout.margins: 8
+							Layout.leftMargin: 10
+							spacing: 10
+
+							ClippingRectangle {
+								Layout.preferredWidth: 38
+								Layout.preferredHeight: 38
+								radius: Theme.radius.medium
+								color: Theme.layer2
+
+								Image {
+									anchors.fill: parent
+									source: Media.art
+									sourceSize: Qt.size(96, 96)
+									visible: Media.art !== ""
+									fillMode: Image.PreserveAspectCrop
+									asynchronous: true
+									smooth: true
+								}
+
+								Glyph {
+									anchors.centerIn: parent
+									visible: Media.art === ""
+									icon: "music"
+									size: 18
+									color: Theme.textSubtle
+								}
+							}
+
+							ColumnLayout {
+								Layout.fillWidth: true
+								spacing: 0
+
+								StyledText {
+									Layout.fillWidth: true
+									text: Media.title
+									elide: Text.ElideRight
+									font.weight: Font.DemiBold
+								}
+
+								StyledText {
+									Layout.fillWidth: true
+									visible: text !== ""
+									text: Media.artist || (Media.player?.identity ?? "")
+									elide: Text.ElideRight
+									tone: Theme.textMuted
+									font.pixelSize: Theme.size.small
+								}
+							}
+
+							IconButton {
+								icon: Media.playing ? "pause" : "play"
+								tip: Media.playing ? "Pause" : "Play"
+								enabled: Media.player?.canTogglePlaying ?? true
+								onClicked: Media.player?.togglePlaying()
+							}
+
+							IconButton {
+								icon: root.mediaOpen ? "chevron_up" : "chevron_down"
+								tip: root.mediaOpen ? "Less" : "More"
+								onClicked: root.mediaOpen = !root.mediaOpen
+							}
+						}
+
+						ColumnLayout {
+							Layout.fillWidth: true
+							Layout.leftMargin: 12
+							Layout.rightMargin: 12
+							Layout.bottomMargin: 10
+							visible: root.mediaOpen
+							spacing: 8
+
+							Rectangle {
+								Layout.fillWidth: true
+								Layout.preferredHeight: 4
+								visible: Media.hasProgress
+								radius: 2
+								color: Theme.layer3
+
+								Rectangle {
+									height: parent.height
+									radius: parent.radius
+									width: parent.width * (Media.hasProgress ? Media.position / Media.length : 0)
+									color: Theme.primary
+								}
+							}
+
+							RowLayout {
+								Layout.fillWidth: true
+								spacing: 6
+
+								StyledText {
+									Layout.preferredWidth: 44
+									visible: Media.hasProgress
+									text: Media.formatTime(Media.position)
+									tabular: true
+									tone: Theme.textMuted
+									font.pixelSize: Theme.size.small
+								}
+
+								Item {
+									Layout.fillWidth: true
+								}
+
+								IconButton {
+									icon: "skip_previous"
+									tip: "Previous"
+									enabled: Media.player?.canGoPrevious ?? false
+									onClicked: Media.player?.previous()
+								}
+
+								IconButton {
+									icon: Media.playing ? "pause" : "play"
+									tip: Media.playing ? "Pause" : "Play"
+									variant: "tonal"
+									onClicked: Media.player?.togglePlaying()
+								}
+
+								IconButton {
+									icon: "skip_next"
+									tip: "Next"
+									enabled: Media.player?.canGoNext ?? false
+									onClicked: Media.player?.next()
+								}
+
+								Item {
+									Layout.fillWidth: true
+								}
+
+								IconButton {
+									Layout.preferredWidth: 44
+									icon: "open_in_new"
+									tip: "Now playing"
+									onClicked: Popups.open("media", root.targetScreen)
+								}
 							}
 						}
 					}
@@ -497,9 +779,22 @@ Drawer {
 					}
 				}
 
+				Segmented {
+					Layout.fillWidth: true
+					visible: Plugins.on("downloads")
+					options: [
+						{ value: "connection", label: "Connection" },
+						{ value: "downloads", label: "Downloads" }
+					]
+					current: root.netTab
+					onSelected: value => root.netTab = value
+				}
+
 				// side by side once the globe needs the room
 				GridLayout {
 					id: graphs
+
+					visible: root.netTab === "connection" || !Plugins.on("downloads")
 
 					readonly property bool compact: Plugins.on("connections")
 
@@ -520,6 +815,8 @@ Drawer {
 								? { label: "Download", icon: "arrow_down", speed: Network.download, history: Network.downloadHistory, color: Theme.primary }
 								: { label: "Upload", icon: "arrow_up", speed: Network.upload, history: Network.uploadHistory, color: Theme.secondary }
 
+							// no traffic in the whole history: nothing to draw
+							visible: graph.modelData.speed > 0 || (graph.modelData.history ?? []).some(value => value > 0)
 							Layout.fillWidth: true
 							Layout.preferredWidth: 1
 							implicitHeight: graphs.compact ? 88 : 112
@@ -567,7 +864,7 @@ Drawer {
 				Loader {
 					Layout.fillWidth: true
 					active: Plugins.on("connections")
-					visible: active
+					visible: active && (root.netTab === "connection" || !Plugins.on("downloads"))
 					sourceComponent: ConnectionMap {
 						shown: root.shown && root.page === "network"
 					}
@@ -576,8 +873,8 @@ Drawer {
 				DownloadList {
 					Layout.fillWidth: true
 					Layout.topMargin: 4
-					visible: Plugins.on("downloads")
-					shown: root.shown && root.page === "network"
+					visible: Plugins.on("downloads") && root.netTab === "downloads"
+					shown: root.shown && root.page === "network" && root.netTab === "downloads"
 				}
 			}
 		}
@@ -1292,12 +1589,12 @@ Drawer {
 				PageHeader {
 					Layout.fillWidth: true
 					title: Words.of("control.system", "System")
-					subtitle: SysStats.cpuText
 					onBack: root.page = "main"
 
 					IconButton {
 						visible: Plugins.on("task-manager")
 						icon: "monitor_dashboard"
+						tip: "Task manager"
 						onClicked: {
 							Popups.close();
 							TaskManager.open("performance");
@@ -1342,6 +1639,7 @@ Drawer {
 							width: parent.width - 28
 
 							Glyph {
+								Layout.preferredWidth: 22
 								icon: usage.modelData.icon
 								size: 17
 								color: usage.modelData.color
@@ -1349,12 +1647,16 @@ Drawer {
 
 							ColumnLayout {
 								Layout.fillWidth: true
+								Layout.leftMargin: Theme.gap.sm
 								spacing: 0
 								StyledText {
+									Layout.fillWidth: true
 									text: usage.modelData.label
 									font.weight: Font.DemiBold
 								}
 								StyledText {
+									Layout.fillWidth: true
+									elide: Text.ElideRight
 									text: usage.modelData.detail
 									tone: Theme.textMuted
 									font.pixelSize: Theme.size.small

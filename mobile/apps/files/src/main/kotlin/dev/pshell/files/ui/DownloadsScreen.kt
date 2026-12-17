@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.compose.runtime.remember
 
 import androidx.compose.foundation.layout.height
@@ -51,44 +53,6 @@ import dev.pshell.lib.ui.ListRow
 import dev.pshell.lib.ui.Sub
 import dev.pshell.lib.ui.Theme
 
-/** Mockup screens 4 and 5: the PC's downloads live, its torrents, what came to the phone; a shared magnet as a card. */
-@Composable
-fun DownloadsScreen(app: App, shell: Shell, nav: Nav) {
-	val repo = app.repo
-	val pcs by app.core.pcs.collectAsState()
-	val selected by repo.selected.collectAsState()
-	val downloads by repo.downloads.collectAsState()
-	val torrents by repo.torrents.collectAsState()
-	val magnet by repo.magnet.collectAsState()
-	val running by repo.transfers.running.collectAsState()
-	val recent by repo.transfers.recent.collectAsState()
-	val pc = Repo.choose(selected.takeIf { it != Repo.PHONE }.orEmpty(), pcs)
-	val browser = downloads.items.filter { !it.torrent }
-	val torrentList = torrents?.list.orEmpty()
-	val toPhone = running.filter { it.to == "Phone" }
-	Box(Modifier.fillMaxSize()) {
-		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-			TabHead("Downloads") { if (pc != null) IconBtn("plus") { addTorrent(app, nav, pc.id) } }
-			if (pcs.size > 1) PcChips(pcs, selected, phone = false) { repo.select(it) }
-			ChipRow {
-				Pill("Browser · ${browser.count { !it.done }}", on = nav.downloads == DownloadsView.Browser) { nav.downloads = DownloadsView.Browser }
-				Pill("Torrents · ${torrentList.size}", on = nav.downloads == DownloadsView.Torrents, icon = "magnet") { nav.downloads = DownloadsView.Torrents }
-				Pill("Phone", on = nav.downloads == DownloadsView.Phone, icon = "cellphone", count = if (toPhone.isNotEmpty()) toPhone.size.toString() else "") { nav.downloads = DownloadsView.Phone }
-			}
-			when {
-				nav.downloads == DownloadsView.Phone -> Phone(app, shell, toPhone, recent.filter { it.to == "Phone" })
-				pc == null -> Muted("No PC yet", Modifier.padding(8.dp))
-				!pc.linked -> Muted("${pc.name} · ${Repo.offline(pc)}", Modifier.padding(8.dp))
-				nav.downloads == DownloadsView.Browser -> Browser(app, nav, pc.id, pc.name, browser, downloads.speed)
-				else -> TorrentList(app, nav, pc.id, torrents)
-			}
-			Gap(if (magnet != null) 220 else 120)
-		}
-		val link = magnet
-		if (link != null && pc != null) MagnetCard(app, pc.id, pc.name, link, torrents?.destination.orEmpty(), Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
-	}
-}
-
 /** the running download as the hero: the speed big, a live curve of the last minute, the file */
 @Composable
 private fun SpeedHero(speed: Double, about: String, item: Download?) {
@@ -128,16 +92,16 @@ private fun Speed(value: String, about: String) {
 }
 
 @Composable
-private fun Browser(app: App, nav: Nav, pc: String, pcName: String, items: List<Download>, speed: Double) {
+fun Browser(app: App, nav: Nav, pc: String, pcName: String, items: List<Download>, speed: Double) {
 	val active = items.filter { !it.done }
 	val done = items.filter { it.done }
-	SpeedHero(speed, "$pcName · ${active.count { it.running }} running", active.firstOrNull { it.running })
+	SpeedHero(speed, tr("%s · %d running", pcName, active.count { it.running }), active.firstOrNull { it.running })
 	if (active.isNotEmpty()) Card(tight = true) {
 		for (item in active) {
 			val kind = Kind.of(item.name, item.mime)
 			val left = when {
-				item.state == "failed" -> item.error.ifEmpty { "Failed" }
-				item.paused -> "Paused · ${Format.of(item.received, item.total)}"
+				item.state == "failed" -> item.error.ifEmpty { tr("Failed") }
+				item.paused -> tr("Paused · %s", Format.of(item.received, item.total))
 				else -> Format.of(item.received, item.total)
 			}
 			val right = if (item.running) listOf(Format.speed(item.speed), Format.eta(item.eta)).filter { it.isNotEmpty() }.joinToString(" · ") else ""
@@ -152,17 +116,17 @@ private fun Browser(app: App, nav: Nav, pc: String, pcName: String, items: List<
 		}
 	}
 	if (done.isNotEmpty()) {
-		Label("Finished")
+		Label(tr("Finished"))
 		Card(tight = true) {
 			for (item in done.take(20)) {
 				val kind = Kind.of(item.name, item.mime)
 				ListRow(kind.icon, item.name, iconColor = kindColor(kind), subtitle = { Sub(listOf(Format.size(item.total.coerceAtLeast(item.received)), Format.time(item.finished)).filter { it.isNotEmpty() }.joinToString(" · ")) },
 					onClick = {
 						nav.choose(item.name, listOf(
-							Choice("monitor_screenshot", "Open on PC") { app.repo.act(pc, "downloads", "open", obj("key" to item.key)) },
-							Choice("folder_eye_outline", "Show") { app.repo.act(pc, "downloads", "reveal", obj("key" to item.key)) },
-							Choice("cellphone_arrow_down", "To phone") { fetch(app, pc, item) },
-							Choice("close", "Remove from the list") { app.repo.act(pc, "downloads", "dismiss", obj("key" to item.key)) },
+							Choice("monitor_screenshot", tr("Open on PC")) { app.repo.act(pc, "downloads", "open", obj("key" to item.key)) },
+							Choice("folder_eye_outline", tr("Show")) { app.repo.act(pc, "downloads", "reveal", obj("key" to item.key)) },
+							Choice("cellphone_arrow_down", tr("To phone")) { fetch(app, pc, item) },
+							Choice("close", tr("Remove from the list")) { app.repo.act(pc, "downloads", "dismiss", obj("key" to item.key)) },
 						))
 					}) {
 					Ctl("cellphone_arrow_down") { fetch(app, pc, item) }
@@ -171,20 +135,20 @@ private fun Browser(app: App, nav: Nav, pc: String, pcName: String, items: List<
 			}
 		}
 	}
-	if (items.isEmpty()) Muted("Nothing downloaded lately", Modifier.padding(8.dp))
+	if (items.isEmpty()) Muted(tr("Nothing downloaded lately"), Modifier.padding(8.dp))
 }
 
 private fun fetch(app: App, pc: String, item: Download) {
-	if (item.path.isEmpty()) return app.repo.say("The file is gone")
+	if (item.path.isEmpty()) return app.repo.say(tr("The file is gone"))
 	Actions.toPhone(app, pc, listOf(Entry(item.name, item.path, false, item.total.coerceAtLeast(item.received))))
 }
 
 @Composable
-private fun TorrentList(app: App, nav: Nav, pc: String, torrents: dev.pshell.files.data.Torrents?) {
-	if (torrents == null) return Muted("Torrents are off on the PC", Modifier.padding(8.dp))
+fun TorrentList(app: App, nav: Nav, pc: String, torrents: dev.pshell.files.data.Torrents?) {
+	if (torrents == null) return Muted(tr("Torrents are off on the PC"), Modifier.padding(8.dp))
 	val active = torrents.list.count { it.active }
-	Speed(Format.speed(torrents.down), "↑ ${Format.speed(torrents.up)} · $active active")
-	if (torrents.list.isEmpty()) return Muted("No torrents", Modifier.padding(8.dp))
+	Speed(Format.speed(torrents.down), tr("↑ %s · %d active", Format.speed(torrents.up), active))
+	if (torrents.list.isEmpty()) return Muted(tr("No torrents"), Modifier.padding(8.dp))
 	Card(tight = true) {
 		for (torrent in torrents.list) TorrentRow(app, nav, pc, torrent)
 	}
@@ -193,30 +157,30 @@ private fun TorrentList(app: App, nav: Nav, pc: String, torrents: dev.pshell.fil
 @Composable
 private fun TorrentRow(app: App, nav: Nav, pc: String, torrent: Torrent) {
 	val fraction = if (torrent.finished) null else torrent.progress.toFloat()
-	val left = if (torrent.size > 0) Format.of(torrent.done, torrent.size) else "Fetching metadata"
-	val right = if (torrent.paused) "Paused" else Format.eta(torrent.eta)
+	val left = if (torrent.size > 0) Format.of(torrent.done, torrent.size) else tr("Fetching metadata")
+	val right = if (torrent.paused) tr("Paused") else Format.eta(torrent.eta)
 	fun menu() = nav.choose(torrent.name, listOfNotNull(
-		if (torrent.paused) Choice("play", "Resume") { app.repo.act(pc, "torrents", "resume", obj("hash" to torrent.hash)) }
-		else Choice("pause", "Pause") { app.repo.act(pc, "torrents", "pause", obj("hash" to torrent.hash)) },
-		if (!torrent.finished) Choice("sort", if (torrent.sequential) "Sequential off" else "Sequential") {
+		if (torrent.paused) Choice("play", tr("Resume")) { app.repo.act(pc, "torrents", "resume", obj("hash" to torrent.hash)) }
+		else Choice("pause", tr("Pause")) { app.repo.act(pc, "torrents", "pause", obj("hash" to torrent.hash)) },
+		if (!torrent.finished) Choice("sort", if (torrent.sequential) tr("Sequential off") else tr("Sequential")) {
 			app.repo.act(pc, "torrents", "sequential", obj("hash" to torrent.hash, "on" to !torrent.sequential))
 		} else null,
-		Choice("folder_eye_outline", "Show") { app.repo.act(pc, "torrents", "reveal", obj("hash" to torrent.hash)) },
-		Choice("close", "Remove") { app.repo.act(pc, "torrents", "remove", obj("hash" to torrent.hash, "files" to false)) },
-		Choice("delete_outline", "Remove with files") { app.repo.act(pc, "torrents", "remove", obj("hash" to torrent.hash, "files" to true)) },
+		Choice("folder_eye_outline", tr("Show")) { app.repo.act(pc, "torrents", "reveal", obj("hash" to torrent.hash)) },
+		Choice("close", tr("Remove")) { app.repo.act(pc, "torrents", "remove", obj("hash" to torrent.hash, "files" to false)) },
+		Choice("delete_outline", tr("Remove with files")) { app.repo.act(pc, "torrents", "remove", obj("hash" to torrent.hash, "files" to true)) },
 	))
 	Progress(torrent.name, fraction, left, right, paused = torrent.paused, sub = {
 		if (torrent.seeding) {
-			Text("Seeding", color = Theme.colors.green, style = Theme.text(12f))
-			Muted("Ratio ${"%.1f".format(torrent.ratio)}")
+			Text(tr("Seeding"), color = Theme.colors.green, style = Theme.text(12f))
+			Muted(tr("Ratio %s", "%.1f".format(torrent.ratio)))
 			Muted("↑ ${Format.speed(torrent.up)}")
 		} else {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				Glyph("account_multiple_outline", 13f, Theme.colors.muted)
-				Muted("${torrent.seeds} seeds")
+				Muted(trn(torrent.seeds, "%d seed", "%d seeds"))
 			}
 			Muted("↓ ${Format.speed(torrent.down)}")
-			if (torrent.sequential) Muted("Sequential") else if (torrent.up > 0) Muted("↑ ${Format.speed(torrent.up)}")
+			if (torrent.sequential) Muted(tr("Sequential")) else if (torrent.up > 0) Muted("↑ ${Format.speed(torrent.up)}")
 		}
 		if (torrent.error.isNotEmpty()) Text(torrent.error, color = Theme.colors.red, style = Theme.text(12f), maxLines = 1)
 	}) {
@@ -229,46 +193,26 @@ private fun TorrentRow(app: App, nav: Nav, pc: String, torrent: Torrent) {
 	}
 }
 
-/** What the PCs sent to the phone: under way, then done (they open here). */
-@Composable
-private fun Phone(app: App, shell: Shell, running: List<Move>, done: List<Move>) {
-	if (running.isNotEmpty()) Card(tight = true) {
-		for (move in running) Progress(move.label, move.fraction, if (move.size > 0) Format.of(move.done, move.size) else "", move.from,
-			icon = move.kind.icon, iconColor = kindColor(move.kind)) {
-			Ctl("close") { FetchWorker.cancel(app, move.id) }
-		}
-	}
-	if (done.isNotEmpty()) {
-		Label("Finished")
-		Card(tight = true) {
-			for (move in done) ListRow(move.kind.icon, move.label, iconColor = kindColor(move.kind),
-				subtitle = { Sub(listOf(if (move.state == Move.FAILED) move.error.ifEmpty { "Failed" } else Format.size(move.size), move.from, Format.time(move.at)).filter { it.isNotEmpty() }.joinToString(" · ")) },
-				onClick = { if (move.uri.isNotEmpty()) shell.openUri(move.uri, move.label) })
-		}
-	}
-	if (running.isEmpty() && done.isEmpty()) Muted("Nothing came to the phone yet", Modifier.padding(8.dp))
-}
-
 /** `.float`: a magnet (shared, or from a link) to add on the PC. */
 @Composable
-private fun MagnetCard(app: App, pc: String, pcName: String, link: String, destination: String, modifier: Modifier) {
+fun MagnetCard(app: App, pc: String, pcName: String, link: String, destination: String, modifier: Modifier) {
 	Row(
 		modifier.padding(12.dp).fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface3).padding(14.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		Glyph("magnet", 22f, Theme.colors.primary)
 		Column(Modifier.weight(1f)) {
-			Text("Add torrent on $pcName", color = Theme.colors.fg, style = Theme.text(14f, 700))
+			Text(tr("Add torrent on %s", pcName), color = Theme.colors.fg, style = Theme.text(14f, 700))
 			Text(listOf(Format.torrentName(link), Format.short(destination, destination.substringBeforeLast("/Downloads", ""))).filter { it.isNotEmpty() }.joinToString(" · "),
 				color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
-		Btn("Add", { app.repo.addTorrent(pc, link) }, height = 36.dp, size = 13f, padding = 14.dp)
+		Btn(tr("Add"), { app.repo.addTorrent(pc, link) }, height = 36.dp, size = 13f, padding = 14.dp)
 	}
 }
 
 /** `+`: a magnet or torrent link typed or pasted. */
-private fun addTorrent(app: App, nav: Nav, pc: String) {
-	nav.ask = Asking("Add torrent", "", "Add", "Magnet or torrent link") { text ->
-		if (Format.isTorrent(text)) app.repo.addTorrent(pc, text) else app.repo.say("Not a magnet or torrent link")
+fun addTorrent(app: App, nav: Nav, pc: String) {
+	nav.ask = Asking(tr("Add torrent"), "", tr("Add"), tr("Magnet or torrent link")) { text ->
+		if (Format.isTorrent(text)) app.repo.addTorrent(pc, text) else app.repo.say(tr("Not a magnet or torrent link"))
 	}
 }

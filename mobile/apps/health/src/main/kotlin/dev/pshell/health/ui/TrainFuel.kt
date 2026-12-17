@@ -1,5 +1,7 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,15 +76,15 @@ fun FuelCard(app: App, nav: Nav, trainer: Trainer) {
 			)
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 				val left = t.kcal?.let { it - kcal }
-				MetricLine(Metric.kcal, if (left != null && left >= 0) k(left) else k(kcal), if (left != null && left >= 0) "kcal left" else "kcal")
-				MetricLine(Metric.protein, "${protein.toInt()}" + (t.protein?.let { " / $it g" } ?: " g"), "protein")
-				Text(if (t.trainingDay) "Training day" else "Rest day", color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				MetricLine(Metric.kcal, if (left != null && left >= 0) k(left) else k(kcal), if (left != null && left >= 0) tr("kcal left") else "kcal")
+				MetricLine(Metric.protein, "${protein.toInt()}" + (t.protein?.let { " / $it g" } ?: " g"), tr("protein"))
+				Text(if (t.trainingDay) tr("Training day") else tr("Rest day"), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
 	}
 	val summary = remember(trainer) { weekSummary(app, trainer) }
 	Panel(tight = true, modifier = Modifier.padding(top = 0.dp)) {
-		Line("chart_bar", "This week", summary, onClick = { nav.push(Page.FuelWeek) }) { Glyph("chevron_right", 19f, Theme.colors.muted) }
+		Line("chart_bar", tr("This week"), summary, onClick = { nav.push(Page.FuelWeek) }) { Glyph("chevron_right", 19f, Theme.colors.muted) }
 	}
 }
 
@@ -93,12 +95,12 @@ private fun weekSummary(app: App, trainer: Trainer): String {
 	val protein = tree.firstOrNull { it.key == "protein" }
 	val short = protein?.line?.substringAfter(" on ", "")?.split(", ", " and ")?.filter { it.isNotEmpty() }?.size ?: 0
 	return listOfNotNull(
-		energy?.lowercase()?.replaceFirstChar { it.uppercase() },
+		energy?.lowercase()?.replaceFirstChar { it.uppercase() }?.let { tr(it) },
 		when {
-			protein?.status == "LOW" -> "protein low"
-			short == 1 -> "protein short once"
-			short == 2 -> "protein short twice"
-			short > 2 -> "protein short $short times"
+			protein?.status == "LOW" -> tr("protein low")
+			short == 1 -> tr("protein short once")
+			short == 2 -> tr("protein short twice")
+			short > 2 -> tr("protein short %d times", short)
 			else -> null
 		},
 	).joinToString(" · ")
@@ -138,14 +140,14 @@ fun FuelTodayPage(app: App, nav: Nav) {
 	val kcal = totals["kcal"] ?: 0.0
 	val protein = totals["protein"] ?: 0.0
 	Screen {
-		SubHead("Today", nav)
+		SubHead(tr("Today"), nav)
 		Row(
 			Modifier.padding(bottom = 10.dp).clip(CircleShape).background(if (t.trainingDay) Theme.colors.primarySoft else Theme.colors.surface2).padding(horizontal = 12.dp, vertical = 6.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
 			Glyph(if (t.trainingDay) "dumbbell" else "sofa_outline", 15f, if (t.trainingDay) Theme.colors.primary else Theme.colors.muted)
 			Text(
-				if (t.trainingDay) "Training day · ${day.name.lowercase()}" else "Rest day",
+				if (t.trainingDay) tr("Training day · %s", tr(day.name).let { if (Lang.de) it else it.lowercase() }) else tr("Rest day"),
 				color = if (t.trainingDay) Theme.colors.primary else Theme.colors.muted, style = Theme.text(12.5f, 600),
 			)
 		}
@@ -157,7 +159,7 @@ fun FuelTodayPage(app: App, nav: Nav) {
 				RingArc(pct(kcal, t.kcal), Theme.colors.primary, Modifier.size(104.dp), 9f)
 				Column(horizontalAlignment = Alignment.CenterHorizontally) {
 					Text(k(kcal), color = Theme.colors.fg, style = Theme.text(22f, 700))
-					Text(t.kcal?.let { "of ${k(it.toDouble())} kcal" } ?: "kcal", color = Theme.colors.muted, style = Theme.text(11f))
+					Text(t.kcal?.let { tr("of %s kcal", k(it.toDouble())) } ?: "kcal", color = Theme.colors.muted, style = Theme.text(11f))
 				}
 			}
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -166,28 +168,28 @@ fun FuelTodayPage(app: App, nav: Nav) {
 					Text(Fuel.goalLabel(p.goal), color = Theme.colors.muted, style = Theme.text(13f))
 					Text(
 						when {
-							t.goal > 0 -> "+${t.goal} kcal over what you use"
-							t.goal < 0 -> "−${-t.goal} kcal under what you use"
-							else -> "What you use"
+							t.goal > 0 -> tr("+%d kcal over what you use", t.goal)
+							t.goal < 0 -> tr("−%d kcal under what you use", -t.goal)
+							else -> tr("What you use")
 						},
 						color = Theme.colors.fg, style = Theme.text(15f, 700),
 					)
 				}
 				Column {
-					Text(if (t.trainingDay) "Training today" else "No training today", color = Theme.colors.muted, style = Theme.text(13f))
+					Text(if (t.trainingDay) tr("Training today") else tr("No training today"), color = Theme.colors.muted, style = Theme.text(13f))
 					if (t.trainingDay) Text("+${t.training} kcal", color = Theme.colors.fg, style = Theme.text(15f, 700))
 				}
 			}
 		}
-		if (t.kcal == null) Muted("Weight, height and born in the profile give the target", Modifier.padding(6.dp))
+		if (t.kcal == null) Muted(tr("Weight, height and born in the profile give the target"), Modifier.padding(6.dp))
 		Gap(10)
 		Panel(tight = true, onClick = { nav.push(Page.Nutrients) }) {
-			MacroBar("Protein", protein, t.protein, "g")
-			MacroBar("Carbs", totals["carbs"] ?: 0.0, t.carbs, "g")
-			MacroBar("Fat", totals["fat"] ?: 0.0, t.fat, "g")
+			MacroBar(tr("Protein"), protein, t.protein, "g")
+			MacroBar(tr("Carbs"), totals["carbs"] ?: 0.0, t.carbs, "g")
+			MacroBar(tr("Fat"), totals["fat"] ?: 0.0, t.fat, "g")
 			val water = repo.waterToday()
 			val goal = t.water ?: repo.goal()
-			MacroBar("Water", water.toDouble(), goal, "l", Theme.colors.blue, "%.1f".format(Locale.ROOT, water / 1000.0), "%.1f".format(Locale.ROOT, goal / 1000.0))
+			MacroBar(tr("Water"), water.toDouble(), goal, "l", Theme.colors.blue, "%.1f".format(Locale.ROOT, water / 1000.0), "%.1f".format(Locale.ROOT, goal / 1000.0))
 		}
 		val (stillKcal, stillProtein) = Fuel.still(t, kcal, protein)
 		if (t.kcal != null && (stillKcal > 0 || stillProtein > 0)) {
@@ -195,8 +197,8 @@ fun FuelTodayPage(app: App, nav: Nav) {
 			Panel(tight = true) {
 				Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Glyph("silverware_fork_knife", 18f, Theme.colors.muted)
-					Text("Still to eat", color = Theme.colors.muted, style = Theme.text(13.5f))
-					Text("≈ ${k(stillKcal.toDouble())} kcal · $stillProtein g protein", color = Theme.colors.fg, style = Theme.text(13.5f, 700))
+					Text(tr("Still to eat"), color = Theme.colors.muted, style = Theme.text(13.5f))
+					Text(tr("≈ %s kcal · %d g protein", k(stillKcal.toDouble()), stillProtein), color = Theme.colors.fg, style = Theme.text(13.5f, 700))
 				}
 				if (usual.isNotEmpty()) Row(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					for (o in usual) {
@@ -205,10 +207,10 @@ fun FuelTodayPage(app: App, nav: Nav) {
 							Modifier.clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2).clickable {
 								val fields = (o.plain() as Map<String, Any?>).filterKeys { it in setOf("ref", "name", "grams", "portion", "factor", "nutrients") }
 								repo.train.apply(Put(TRAINING, "ate:${System.currentTimeMillis()}", fields))
-								repo.say("Logged · ${o["name"].str}")
+								repo.say(tr("Logged · %s", Food.label(o["name"].str, o["ref"].str.takeIf { it.isNotEmpty() }?.let { repo.food.get(it) })))
 							}.padding(horizontal = 12.dp, vertical = 8.dp),
 						) {
-							Text(o["name"].str, color = Theme.colors.fg, style = Theme.text(12.5f), maxLines = 1)
+							Text(Food.label(o["name"].str, o["ref"].str.takeIf { it.isNotEmpty() }?.let { repo.food.get(it) }), color = Theme.colors.fg, style = Theme.text(12.5f), maxLines = 1)
 							Text("${Math.round(n["kcal"].num ?: 0.0)} · ${Math.round(n["protein"].num ?: 0.0)} g", color = Theme.colors.muted, style = Theme.text(11f))
 						}
 					}
@@ -216,11 +218,11 @@ fun FuelTodayPage(app: App, nav: Nav) {
 			}
 		}
 		if (!day.rest) Panel(tight = true) {
-			Line("dumbbell", "Today's workout", "${day.name} · about ${day.minutes} min · eat 1–4 h before", onClick = { nav.tab = TabId.Plan; nav.pop() }) {
+			Line("dumbbell", tr("Today's workout"), tr("%s · about %d min · eat 1–4 h before", tr(day.name), day.minutes), onClick = { nav.tab = TabId.Plan; nav.pop() }) {
 				Glyph("chevron_right", 19f, Theme.colors.muted)
 			}
 		}
-		Panel(tight = true) { Line("chart_bar", "This week", "", onClick = { nav.push(Page.FuelWeek) }) { Glyph("chevron_right", 19f, Theme.colors.muted) } }
+		Panel(tight = true) { Line("chart_bar", tr("This week"), "", onClick = { nav.push(Page.FuelWeek) }) { Glyph("chevron_right", 19f, Theme.colors.muted) } }
 	}
 }
 
@@ -233,14 +235,14 @@ fun FuelWeekPage(app: App, nav: Nav) {
 	val week = remember(trainer) { Fuel.week(trainer, Food.days(repo.training.all())) }
 	val tree = remember(trainer) { tree(app, trainer) }
 	Screen {
-		SubHead("This week", nav)
+		SubHead(tr("This week"), nav)
 		Panel(tight = true) {
 			WeekBars(week, trainer)
 			Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				for (l in listOf("▬ target", "bar: kcal", "dot: protein", "top line: training day")) Text(l, color = Theme.colors.muted, style = Theme.text(11f))
+				for (l in listOf("▬ target", "bar: kcal", "dot: protein", "top line: training day")) Text(tr(l), color = Theme.colors.muted, style = Theme.text(11f))
 			}
 		}
-		Label("What it means")
+		Label(tr("What it means"))
 		Box(Modifier.fillMaxWidth()) {
 			Box(Modifier.matchParentSize().padding(start = 7.dp, top = 14.dp, bottom = 22.dp)) { Box(Modifier.width(2.dp).fillMaxHeight().background(Theme.colors.surface3)) }
 			Column(Modifier.padding(start = 18.dp)) {
@@ -258,7 +260,7 @@ fun FuelWeekPage(app: App, nav: Nav) {
 						) {
 							Row(verticalAlignment = Alignment.Top) {
 								Text(n.title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14f, 600))
-								if (n.status != null) Text(n.status, color = if (n.warn) Theme.colors.amber else Theme.colors.primary, style = Theme.text(11.5f, 700))
+								if (n.status != null) Text(tr(n.status), color = if (n.warn) Theme.colors.amber else Theme.colors.primary, style = Theme.text(11.5f, 700))
 							}
 							if (n.line.isNotEmpty()) Text(n.line, Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(13f))
 							if (n.means.isNotEmpty()) {
@@ -308,7 +310,7 @@ private fun WeekBars(week: List<FuelDay>, trainer: Trainer) {
 	}
 	Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
 		for (d in week) Text(
-			d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(2), Modifier.weight(1f),
+			d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale).take(2), Modifier.weight(1f),
 			color = if (d.date == trainer.today) Theme.colors.fg else Theme.colors.muted, style = Theme.text(10.5f), textAlign = TextAlign.Center,
 		)
 	}

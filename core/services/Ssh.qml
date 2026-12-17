@@ -79,7 +79,7 @@ Singleton {
 		try { parsed = JSON.parse(String(raw || "")); } catch (error) { parsed = {}; }
 		root.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
 		if (root.statusMessage === "" || root.statusMessage === "Loading SSH logins...")
-			root.statusMessage = root.entries.length > 0 ? "Ready" : "No saved SSH logins";
+			root.statusMessage = root.entries.length > 0 ? "Ready" : "";
 	}
 
 	function refresh(showLoading = true) {

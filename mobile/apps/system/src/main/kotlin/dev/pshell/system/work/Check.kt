@@ -1,5 +1,6 @@
 package dev.pshell.system.work
 
+import dev.pshell.lib.ui.tr
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -71,11 +72,11 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 		/** Today's picture of [provider] as the phone's wallpaper (home and lock screen); throws when there is none. */
 		suspend fun setOnPhone(app: App, pc: String, provider: String, fetch: Boolean = false) {
 			val (list, _) = Daily.of(app.repo.call(pc, "studio", "dailies", obj("fetch" to fetch), if (fetch) 200 else 30))
-			val daily = list.firstOrNull { it.provider == provider } ?: error("Nothing from ${Daily.name(provider)}")
+			val daily = list.firstOrNull { it.provider == provider } ?: error(tr("Nothing from %s", Daily.name(provider)))
 			val path = daily.picture.ifEmpty { daily.preview }
-			if (path.isEmpty()) error("Nothing from ${daily.name} today")
-			val bytes = app.core.blob(pc, path, 64 shl 20) ?: error("The picture could not be fetched")
-			val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("Not a picture")
+			if (path.isEmpty()) error(tr("Nothing from %s today", daily.name))
+			val bytes = app.core.blob(pc, path, 64 shl 20) ?: error(tr("The picture could not be fetched"))
+			val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error(tr("Not a picture"))
 			WallpaperManager.getInstance(app).setBitmap(bitmap)
 		}
 

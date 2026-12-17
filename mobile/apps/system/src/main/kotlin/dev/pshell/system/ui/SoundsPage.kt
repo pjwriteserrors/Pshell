@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +49,10 @@ fun SoundsPage(app: App, nav: Nav) {
 	val pc = repo.pc()?.takeIf { it.linked }
 	val sounds by repo.sounds.collectAsState()
 	Screen {
-		PageHead("Sounds", nav::pop)
+		dev.pshell.lib.ui.BackHeader(tr("Sounds"), nav::pop)
 		val state = sounds
 		if (pc == null || state == null) {
-			Empty("volume_high", if (pc == null) "No PC is connected" else "Asking ${pc.name}")
+			Empty("volume_high", if (pc == null) tr("No PC is connected") else tr("Asking %s", pc.name))
 			return@Screen
 		}
 		fun act(action: String, vararg args: Pair<String, Any?>) = repo.act(pc.id, "sounds", action, obj(*args))
@@ -82,7 +83,7 @@ fun SoundsPage(app: App, nav: Nav) {
 			}
 			// `.row3`
 			Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				Text("Quiet during do not disturb", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
+				Text(tr("Quiet during do not disturb"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
 				Switch(state.quietDnd) { on ->
 					repo.sounds.value = state.copy(quietDnd = on)
 					act("quietDnd", "on" to on)
@@ -92,13 +93,13 @@ fun SoundsPage(app: App, nav: Nav) {
 				Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { nav.push(Page.SingleSounds) }.padding(horizontal = 10.dp, vertical = 11.dp),
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 			) {
-				Text("Single sounds", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
+				Text(tr("Single sounds"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
 				Text("${state.on}", color = Theme.colors.muted, style = Theme.text(13f))
 				Chevron()
 			}
 		}
 		if (state.packs.isNotEmpty()) {
-			Label("Packs")
+			Label(tr("Packs"))
 			Card(tight = true) {
 				for (pack in state.packs) {
 					val on = pack.id == state.pack
@@ -128,12 +129,10 @@ fun SingleSoundsPage(app: App, nav: Nav) {
 	val pc = repo.pc()?.takeIf { it.linked }
 	val sounds by repo.sounds.collectAsState()
 	Screen {
-		PageHead("Single sounds", nav::pop) {
-			if (pc != null && sounds?.modified == true) IconBtn("restore") { repo.act(pc.id, "sounds", "reset") }
-		}
+		dev.pshell.lib.ui.BackHeader(tr("Single sounds"), nav::pop, action = if (pc != null && sounds?.modified == true) dev.pshell.lib.ui.HeaderAction("restore") { repo.act(pc.id, "sounds", "reset") } else null)
 		val state = sounds
 		if (pc == null || state == null) {
-			Empty("volume_high", if (pc == null) "No PC is connected" else "Asking ${pc.name}")
+			Empty("volume_high", if (pc == null) tr("No PC is connected") else tr("Asking %s", pc.name))
 			return@Screen
 		}
 		Card(tight = true) {

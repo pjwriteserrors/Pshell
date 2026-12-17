@@ -11,4 +11,6 @@
 	<string name="tile_lock">Lock PC</string>
 	<string name="tile_play">PC play / pause</string>
 	<string name="tile_unlock">Unlock PC</string>
+	<string name="tile_idea">New idea</string>
+	<string name="share_idea">Idea</string>
 </resources>

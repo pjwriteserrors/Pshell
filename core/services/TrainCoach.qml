@@ -9,8 +9,8 @@ import Quickshell.Io
 // daemon (scripts/phone/pshell_phone/features/train.py, topic "train"); this
 // shows it big on one screen (core/views/train/TrainCoach.qml) from the first
 // message to the end, starts the workout playlist in the music player when
-// the phone asks for it and pauses it at the end. Set done, +30 s, skip and
-// end go back to the phone (train.act). A new card the phone shows here
+// the phone asks for it and pauses it at the end. Set done, +30 s, skip,
+// pause, resume and end go back to the phone (train.act). A new card the phone shows here
 // (train.card) stays a few seconds (core/views/train/TrainCard.qml).
 Singleton {
 	id: root
@@ -18,8 +18,8 @@ Singleton {
 	readonly property bool enabled: Plugins.on("train-coach") && Phone.enabled
 
 	// { id, day, started, exercise, name, index, total, set, sets, reps, kg,
-	// hold, logged, rest_until, rest_total, hr, next, done_sets, total_sets,
-	// device, playlist_name?, playlist_path? }; null while no workout runs
+	// hold, logged, rest_until, rest_total, rest_held, paused, paused_since, hr,
+	// next, done_sets, total_sets, device, playlist_name?, playlist_path? }; null while no workout runs
 	property var session: null
 	property bool hidden: false
 	// the screen it opened on (its name)
@@ -33,6 +33,9 @@ Singleton {
 	property real now: Date.now()
 	readonly property bool resting: (root.session?.rest_until ?? 0) > root.now
 	readonly property int restLeft: root.resting ? Math.ceil((root.session.rest_until - root.now) / 1000) : 0
+	readonly property bool paused: root.session?.paused === true
+	readonly property int pausedSecs: root.paused ? Math.max(0, Math.floor((root.now - (root.session.paused_since ?? root.now)) / 1000)) : 0
+	readonly property int restHeld: root.paused ? Math.ceil((root.session.rest_held ?? 0) / 1000) : 0
 
 	Timer {
 		running: root.session !== null
@@ -102,7 +105,7 @@ Singleton {
 		root.musicName = name;
 	}
 
-	// done | more | skip | end, answered by the phone with a new state
+	// done | more | skip | end | pause | resume, answered by the phone with a new state
 	function act(action) {
 		if (root.session === null) return;
 		Phone.call("train", "act", { action: action });
@@ -147,6 +150,10 @@ Singleton {
 
 		function skip(): void {
 			root.act("skip");
+		}
+
+		function pause(): void {
+			root.act(root.paused ? "resume" : "pause");
 		}
 
 		function end(): void {

@@ -393,10 +393,10 @@ Drawer {
 			TextButton {
 				Layout.fillWidth: true
 				implicitHeight: 42
-				text: QtrackTimer.tracking ? "Pause the running timer first" : "Start timer"
+				text: "Start timer"
 				icon: "play"
 				variant: "filled"
-				enabled: QtrackTimer.canStart
+				visible: QtrackTimer.canStart
 				busy: QtrackTimer.actionRunning
 				onActivated: QtrackTimer.start()
 			}
@@ -423,6 +423,7 @@ Drawer {
 
 					ColumnLayout {
 						spacing: 0
+						visible: QtrackTimer.tracking || QtrackTimer.paused
 						SectionLabel { text: Words.of("timer.today", "Today") }
 						StyledText {
 							text: QtrackTimer.todayTotal

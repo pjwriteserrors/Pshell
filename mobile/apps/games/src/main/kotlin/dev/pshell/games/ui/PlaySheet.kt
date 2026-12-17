@@ -1,5 +1,6 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.ui.Theme
 import dev.pshell.lib.ui.Glyph
 import androidx.compose.material3.Text
@@ -31,6 +32,8 @@ import dev.pshell.lib.stream.PairRow
 import dev.pshell.lib.stream.StepRow
 import dev.pshell.lib.stream.Stream
 import dev.pshell.lib.ui.Btn
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.Segmented
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -40,7 +43,7 @@ import kotlinx.coroutines.launch
  * PC's desktop, where the game is (`:lib:stream`, as Remote does).
  */
 @Composable
-fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
+fun PlaySheet(app: App, shell: Shell, play: Play, onChange: (Play) -> Unit, onDismiss: () -> Unit) {
 	val repo = app.repo
 	val library by repo.library.collectAsState()
 	val game = library.game(play.key)
@@ -48,6 +51,9 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 		LaunchedEffect(Unit) { onDismiss() }
 		return
 	}
+	// the PC is picked here: a game on more than one PC waits for Start
+	val copies = library.copies(game)
+	val waiting = copies.size > 1 && !play.chosen
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val moonlight = remember { Moonlight.installed(context) }
@@ -68,7 +74,7 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 		when (outcome) {
 			is Launch.Result.Failed -> repo.say(outcome.message)
 			Launch.Result.Done -> scope.launch {
-				if (!play.stream) repo.say("${game.name} started on $name")
+				if (!play.stream) repo.say(tr("%1\$s started on %2\$s", game.name, name))
 				delay(if (play.stream) 400 else 1_200)
 				onDismiss()
 			}
@@ -76,18 +82,21 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 		}
 	}
 
-	LaunchedEffect(play) { react(launch.run(ops)) }
+	LaunchedEffect(play) { if (!waiting) react(launch.run(ops)) }
 
 	val controller = remember(play) { if (play.stream) controller() else null }
-	Sheet(onDismiss) {
-		SheetTitle(game.name)
+	KitSheet(onDismiss, game.name) {
+		if (copies.size > 1) Segmented(
+			copies.map { it.pc }, copies.indexOfFirst { it.key == game.key }.coerceAtLeast(0),
+			{ index -> if (waiting) onChange(Play(copies[index].key, play.stream)) }, Modifier.fillMaxWidth().padding(bottom = 6.dp),
+		)
 		if (play.stream) Row(
 			Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
 				.background(if (controller != null) Theme.colors.surface2 else Theme.colors.amber.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 10.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Glyph(if (controller != null) "controller_classic_outline" else "alert_circle_outline", 20f, if (controller != null) Theme.colors.primary else Theme.colors.amber)
-			Text(controller ?: "No controller connected", color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1)
+			Text(controller ?: tr("No controller connected"), color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1)
 		}
 		Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 18.dp)) {
 			for (step in steps) {
@@ -98,12 +107,12 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 					Launch.Phase.Failed -> Stream.Phase.Failed
 				}
 				when (step.kind) {
-					Launch.Kind.Awake -> StepRow("$name awake", phase, step.note)
-					Launch.Kind.Game -> StepRow("Game started", phase, step.note)
+					Launch.Kind.Awake -> StepRow(tr("%s awake", name), phase, step.note)
+					Launch.Kind.Game -> StepRow(tr("Game started"), phase, step.note)
 					Launch.Kind.Sunshine -> StepRow("Sunshine", phase, step.note)
 					Launch.Kind.Moonlight -> {
 						if (result == Launch.Result.Pair) {
-							StepRow("Paired", Stream.Phase.Todo, onClick = {
+							StepRow(tr("Paired"), Stream.Phase.Todo, onClick = {
 								stream.markPaired()
 								scope.launch { react(launch.connect(ops)) }
 							})
@@ -116,20 +125,21 @@ fun PlaySheet(app: App, shell: Shell, play: Play, onDismiss: () -> Unit) {
 								}
 							}, if (moonlight) ({ Moonlight.open(context)?.let(shell::start) }) else null)
 						}
-						StepRow(if (moonlight) "Opening Moonlight" else "Moonlight", phase, icon = "open_in_new")
+						StepRow(if (moonlight) tr("Opening Moonlight") else "Moonlight", phase, icon = "open_in_new")
 					}
 				}
 			}
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Btn("Cancel", onDismiss, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
+			Btn(tr("Cancel"), onDismiss, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
 			val failed = result as? Launch.Result.Failed
 			when {
+				waiting -> Btn(tr("Start"), { onChange(play.copy(chosen = true)) }, Modifier.weight(1f), icon = "play", height = 52.dp, size = 15f)
 				failed != null && (failed.kind == Launch.Kind.Awake || failed.kind == Launch.Kind.Game) ->
-					Btn("Again", { result = null; scope.launch { react(launch.run(ops)) } }, Modifier.weight(1f), height = 52.dp, size = 15f)
+					Btn(tr("Again"), { result = null; scope.launch { react(launch.run(ops)) } }, Modifier.weight(1f), height = 52.dp, size = 15f)
 				!play.stream -> {}
-				!moonlight -> Btn("Install Moonlight", { shell.start(Moonlight.install(context)) }, Modifier.weight(1f), icon = "download", height = 52.dp, size = 15f)
-				else -> Btn("Connect", { scope.launch { react(launch.connect(ops)) } }, Modifier.weight(1f), icon = "cast_connected", height = 52.dp, size = 15f,
+				!moonlight -> Btn(tr("Install Moonlight"), { shell.start(Moonlight.install(context)) }, Modifier.weight(1f), icon = "download", height = 52.dp, size = 15f)
+				else -> Btn(tr("Connect"), { scope.launch { react(launch.connect(ops)) } }, Modifier.weight(1f), icon = "cast_connected", height = 52.dp, size = 15f,
 					enabled = launch.phase(Launch.Kind.Game) == Launch.Phase.Done && !stream.opening && launch.phase(Launch.Kind.Sunshine) != Launch.Phase.Current)
 			}
 		}
@@ -141,9 +151,12 @@ private fun ops(app: App, shell: Shell, game: Game, stream: Stream, here: Boolea
 	private val repo = app.repo
 	private fun pc() = repo.pcOf(game.pc)
 
+	// signed in is enough: without the link pcore relays the start (Repo.start)
+	private fun ready() = pc()?.linked == true || repo.power.look(pc()?.id.orEmpty())?.session == true
+
 	override suspend fun awake(): Boolean {
 		repo.power.refresh()
-		return pc()?.linked == true
+		return ready()
 	}
 
 	override suspend fun wake(stream: Boolean): Boolean {
@@ -151,7 +164,7 @@ private fun ops(app: App, shell: Shell, game: Game, stream: Stream, here: Boolea
 		return sunshineOn(stream)
 	}
 
-	private suspend fun sunshineOn(wanted: Boolean): Boolean = stream.wake(wanted) { pc()?.linked == true }
+	private suspend fun sunshineOn(wanted: Boolean): Boolean = stream.wake(wanted) { ready() }
 
 	override suspend fun start(): Launch.Started = repo.start(game, here)
 

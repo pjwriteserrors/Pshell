@@ -281,7 +281,7 @@ ModalWindow {
 						readonly property var missing: row.plugin ? Plugins.missing(row.plugin.id) : []
 
 						width: list.width - 12
-						implicitHeight: row.modelData.header ? 38 : 46
+						implicitHeight: row.modelData.header ? 38 : 58
 
 						SectionLabel {
 							anchors.left: parent.left
@@ -326,8 +326,8 @@ ModalWindow {
 								}
 
 								ClippingRectangle {
-									Layout.preferredWidth: 44
-									Layout.preferredHeight: 30
+									Layout.preferredWidth: 72
+									Layout.preferredHeight: 46
 									radius: Theme.radius.small
 									color: Theme.layer3
 
@@ -336,7 +336,7 @@ ModalWindow {
 
 										anchors.fill: parent
 										source: row.plugin ? Plugins.preview(row.plugin.id) : ""
-										sourceSize.height: 60
+										sourceSize.height: 120
 										fillMode: Image.PreserveAspectCrop
 										verticalAlignment: Image.AlignTop
 										asynchronous: true
@@ -367,8 +367,10 @@ ModalWindow {
 								}
 
 								StyledText {
-									visible: !!row.modelData.folder
-									text: row.node ? root.count(row.node.children.reduce((all, child) => all.concat(root.plugins(child)), [])) : ""
+									readonly property var members: row.node ? root.plugins(row.node) : []
+
+									visible: !!row.modelData.folder && members.length > 1
+									text: root.count(members)
 									tabular: true
 									tone: Theme.textSubtle
 									font.pixelSize: Theme.size.small

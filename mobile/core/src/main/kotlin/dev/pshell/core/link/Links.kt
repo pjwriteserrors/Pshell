@@ -1,5 +1,8 @@
 package dev.pshell.core.link
 
+import dev.pshell.lib.ui.trn
+
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -285,11 +288,11 @@ class Links(private val app: App) {
 	}
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "Not connected"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is LinkError && error.code == "plugin-off" -> "Off on the PC"
-		error is LinkError && error.code == "unknown-action" -> "The PC does not know that yet"
-		else -> error.message ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("Not connected")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is LinkError && error.code == "plugin-off" -> tr("Off on the PC")
+		error is LinkError && error.code == "unknown-action" -> tr("The PC does not know that yet")
+		else -> error.message ?: tr("Failed")
 	}
 
 	private suspend fun attempt(link: PcLink, done: String, block: suspend (PcLink) -> Unit) {
@@ -305,20 +308,20 @@ class Links(private val app: App) {
 	}
 
 	fun clipboard(link: PcLink, text: String) = scope.launch {
-		if (text.isEmpty()) return@launch app.say("Clipboard is empty")
+		if (text.isEmpty()) return@launch app.say(tr("Clipboard is empty"))
 		held {
-			attempt(link, "Clipboard sent to ${link.peer.name}") {
+			attempt(link, tr("Clipboard sent to %s", link.peer.name)) {
 				it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text))))
 				dev.pshell.core.phone.ClipHistory.add(text, "")
 			}
 		}
 	}
 
-	fun find(link: PcLink) = scope.launch { held { attempt(link, "${link.peer.name} rings") { it.call("session", "find") } } }
+	fun find(link: PcLink) = scope.launch { held { attempt(link, tr("%s rings", link.peer.name)) { it.call("session", "find") } } }
 
-	fun pointer(link: PcLink) = scope.launch { held { attempt(link, "Pointer shown on ${link.peer.name}") { it.call("session", "pointer") } } }
+	fun pointer(link: PcLink) = scope.launch { held { attempt(link, tr("Pointer shown on %s", link.peer.name)) { it.call("session", "pointer") } } }
 
-	fun lock(link: PcLink) = scope.launch { held { attempt(link, "${link.peer.name} locked") { it.call("session", "lock") } } }
+	fun lock(link: PcLink) = scope.launch { held { attempt(link, tr("%s locked", link.peer.name)) { it.call("session", "lock") } } }
 
 	/**
 	 * Uploads files to the PC's downloads folder. Each file is opened right
@@ -327,12 +330,12 @@ class Links(private val app: App) {
 	 */
 	fun send(link: PcLink?, uris: List<Uri>) {
 		val files = uris.mapNotNull(::open)
-		if (files.isEmpty()) return app.say("No access to the file")
+		if (files.isEmpty()) return app.say(tr("No access to the file"))
 		scope.launch {
 			held {
-				val target = link ?: target() ?: return@held app.say("No PC reachable").also { files.forEach { runCatching { it.descriptor.close() } } }
-				val label = if (files.size == 1) files[0].name else "${files.size} files"
-				attempt(target, "$label sent to ${target.peer.name}") { pc ->
+				val target = link ?: target() ?: return@held app.say(tr("No PC reachable")).also { files.forEach { runCatching { it.descriptor.close() } } }
+				val label = if (files.size == 1) files[0].name else trn(files.size, "%d file", "%d files")
+				attempt(target, tr("%s sent to %s", label, target.peer.name)) { pc ->
 					for (file in files) pc.upload(file.name, file.body())
 				}
 				files.forEach { runCatching { it.descriptor.close() } }
@@ -342,10 +345,10 @@ class Links(private val app: App) {
 
 	/** A widget's or a share's text: to the preferred PC's clipboard. */
 	fun clipboardToPreferred(text: String) = scope.launch {
-		if (text.isEmpty()) return@launch app.say("Clipboard is empty")
+		if (text.isEmpty()) return@launch app.say(tr("Clipboard is empty"))
 		held {
-			val target = target() ?: return@held app.say("No PC reachable")
-			attempt(target, "Clipboard sent to ${target.peer.name}") {
+			val target = target() ?: return@held app.say(tr("No PC reachable"))
+			attempt(target, tr("Clipboard sent to %s", target.peer.name)) {
 				it.call("clipboard", "set", JsonObject(mapOf("text" to JsonPrimitive(text))))
 				dev.pshell.core.phone.ClipHistory.add(text, "")
 			}
@@ -355,8 +358,8 @@ class Links(private val app: App) {
 	/** A shared link: opens on the preferred PC (`handoff open`). */
 	fun openOnPreferred(url: String) = scope.launch {
 		held {
-			val target = target() ?: return@held app.say("No PC reachable")
-			attempt(target, "Opening on ${target.peer.name}") { it.call("handoff", "open", JsonObject(mapOf("url" to JsonPrimitive(url)))) }
+			val target = target() ?: return@held app.say(tr("No PC reachable"))
+			attempt(target, tr("Opening on %s", target.peer.name)) { it.call("handoff", "open", JsonObject(mapOf("url" to JsonPrimitive(url)))) }
 		}
 	}
 
@@ -391,7 +394,7 @@ class Links(private val app: App) {
 	}
 
 	companion object {
-		/** what the phone's own services follow on every PC besides [PcLink.TOPICS] (clipboard, media controls) */
-		val PHONE_TOPICS = listOf("clipboard", "media", "sound")
+		/** what the phone's own services follow on every PC besides [PcLink.TOPICS] (clipboard, media controls, where the user is) */
+		val PHONE_TOPICS = listOf("clipboard", "media", "sound", "notifications")
 	}
 }

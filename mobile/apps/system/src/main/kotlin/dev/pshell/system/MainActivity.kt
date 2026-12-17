@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.system.ui.Nav
+import dev.pshell.system.ui.Page
 import dev.pshell.system.ui.Root
 import dev.pshell.system.ui.Shell
 import dev.pshell.system.ui.TabId
@@ -57,8 +58,15 @@ class MainActivity : ComponentActivity(), Shell {
 		intent.getStringExtra(EXTRA_PC)?.takeIf { it.isNotEmpty() }?.let(app.repo::select)
 		when (intent.getStringExtra(EXTRA_TAB)) {
 			TAB_MONITOR -> nav.go(TabId.Monitor)
-			TAB_TASKS -> nav.go(TabId.Tasks)
-			TAB_UPDATES -> nav.go(TabId.Updates)
+			TAB_TASKS -> { nav.go(TabId.Tasks); nav.agents = intent.getStringExtra(EXTRA_VIEW) == TAB_AGENTS }
+			TAB_AGENTS -> { nav.go(TabId.Tasks); nav.agents = true }
+			TAB_ACCESS -> nav.go(TabId.Access)
+			TAB_LOOK -> nav.go(TabId.Look)
+			TAB_UPDATES -> { nav.go(TabId.Monitor); nav.push(Page.Updates) }
+			TAB_SOUNDS -> { nav.go(TabId.Look); nav.push(Page.Sounds) }
+			TAB_DAILY -> { nav.go(TabId.Look); nav.push(Page.Daily) }
+			TAB_SETTINGS -> { nav.go(TabId.Monitor); nav.push(Page.Settings) }
+			null -> if (intent.getStringExtra(EXTRA_VIEW) == TAB_AGENTS) { nav.go(TabId.Tasks); nav.agents = true }
 		}
 	}
 
@@ -100,6 +108,14 @@ class MainActivity : ComponentActivity(), Shell {
 		const val EXTRA_PC = "pc"
 		const val TAB_MONITOR = "monitor"
 		const val TAB_TASKS = "tasks"
+		/** with tab=tasks: `agents` shows the agents segment (Work's and netcore's links) */
+		const val EXTRA_VIEW = "view"
 		const val TAB_UPDATES = "updates"
+		const val TAB_AGENTS = "agents"
+		const val TAB_ACCESS = "access"
+		const val TAB_LOOK = "look"
+		const val TAB_SOUNDS = "sounds"
+		const val TAB_DAILY = "daily"
+		const val TAB_SETTINGS = "settings"
 	}
 }

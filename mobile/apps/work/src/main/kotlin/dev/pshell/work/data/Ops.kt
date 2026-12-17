@@ -1,5 +1,6 @@
 package dev.pshell.work.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -127,10 +128,10 @@ class Ops(private val tracker: Tracker) {
 	fun start(sessions: Collection<Session>, project: String, description: String, task: TaskRef?, now: Long, uid: String, by: String = ""): Changes {
 		val p = norm(project)
 		val d = norm(description)
-		if (p.isEmpty()) throw TrackerError("Project is required.")
-		if (d.isEmpty()) throw TrackerError("Description is required.")
+		if (p.isEmpty()) throw TrackerError(tr("Project is required."))
+		if (d.isEmpty()) throw TrackerError(tr("Description is required."))
 		val current = current(sessions)
-		if (current != null && current.state == "active") throw TrackerError("A timer is already running. Pause or stop it first.")
+		if (current != null && current.state == "active") throw TrackerError(tr("A timer is already running. Pause or stop it first."))
 		val changes = Changes()
 		if (current != null && current.state == "paused") {
 			val at = current.run.paused ?: now
@@ -149,24 +150,24 @@ class Ops(private val tracker: Tracker) {
 	}
 
 	fun pause(sessions: Collection<Session>, now: Long, at: Long? = null): Changes {
-		val current = current(sessions)?.takeIf { it.state == "active" } ?: throw TrackerError("No active timer to pause.")
+		val current = current(sessions)?.takeIf { it.state == "active" } ?: throw TrackerError(tr("No active timer to pause."))
 		val open = current.run.segs.indexOfLast { it.second == null }
-		if (open < 0) throw TrackerError("Tracker state is inconsistent: active session has no open segment.")
+		if (open < 0) throw TrackerError(tr("Tracker state is inconsistent: active session has no open segment."))
 		val end = if (at != null) max(current.run.segs[open].first, min(at, now)) else now
 		val segs = current.run.segs.toMutableList().also { it[open] = it[open].first to end }
 		return Changes().apply { update(current, current.copy(updated = end, run = current.run.copy(state = "paused", paused = end, segs = segs))) }
 	}
 
 	fun resume(sessions: Collection<Session>, now: Long): Changes {
-		val current = current(sessions)?.takeIf { it.state == "paused" } ?: throw TrackerError("No paused timer to resume.")
+		val current = current(sessions)?.takeIf { it.state == "paused" } ?: throw TrackerError(tr("No paused timer to resume."))
 		return Changes().apply { update(current, current.copy(updated = now, run = current.run.copy(state = "active", paused = null, segs = current.run.segs + (now to null)))) }
 	}
 
 	fun stop(sessions: Collection<Session>, now: Long): Changes {
-		val current = current(sessions) ?: throw TrackerError("No timer to stop.")
+		val current = current(sessions) ?: throw TrackerError(tr("No timer to stop."))
 		val run = if (current.state == "active") {
 			val open = current.run.segs.indexOfLast { it.second == null }
-			if (open < 0) throw TrackerError("Tracker state is inconsistent: active session has no open segment.")
+			if (open < 0) throw TrackerError(tr("Tracker state is inconsistent: active session has no open segment."))
 			current.run.copy(state = "stopped", stopped = now, paused = null, segs = current.run.segs.toMutableList().also { it[open] = it[open].first to now })
 		} else current.run.copy(state = "stopped", stopped = current.run.paused ?: now, paused = null)
 		return Changes().apply { update(current, current.copy(updated = now, run = run)) }
@@ -200,7 +201,7 @@ class Ops(private val tracker: Tracker) {
 	}
 
 	private fun notSent(entry: Entry) {
-		if (entry.syncedRanges > 0) throw TrackerError("This entry has already been synced to Teamwork. Change the Teamwork timelog there first.")
+		if (entry.syncedRanges > 0) throw TrackerError(tr("This entry has already been synced to Teamwork. Change the Teamwork timelog there first."))
 	}
 
 	fun check(day: String, entry: Entry, checked: Boolean, now: Long): Changes = Changes().apply {
@@ -211,13 +212,13 @@ class Ops(private val tracker: Tracker) {
 	fun toggle(day: String, entry: Entry, now: Long): Changes = check(day, entry, !entry.checked, now)
 
 	fun shift(day: String, entry: Entry, minutes: Int, edge: String, book: DayBook, now: Long): Changes {
-		if (minutes == 0) throw TrackerError("Shift minutes must not be 0.")
-		if (minutes % Rounding.STEP_MINUTES != 0) throw TrackerError("Shift minutes must be a multiple of ${Rounding.STEP_MINUTES}.")
-		if (edge !in listOf("start", "end", "both")) throw TrackerError("Time edge must be start, end or both.")
+		if (minutes == 0) throw TrackerError(tr("Shift minutes must not be 0."))
+		if (minutes % Rounding.STEP_MINUTES != 0) throw TrackerError(tr("Shift minutes must be a multiple of %d.", Rounding.STEP_MINUTES))
+		if (edge !in listOf("start", "end", "both")) throw TrackerError(tr("Time edge must be start, end or both."))
 		val ranges = entry.ranges
-		if (ranges.isEmpty()) throw TrackerError("Entry has no rounded time range to shift.")
-		if (edge != "end" && ranges.first().start + minutes * 60L >= ranges.first().end) throw TrackerError("Start time must stay before the end of its time range.")
-		if (edge != "start" && ranges.last().end + minutes * 60L <= ranges.last().start) throw TrackerError("End time must stay after the start of its time range.")
+		if (ranges.isEmpty()) throw TrackerError(tr("Entry has no rounded time range to shift."))
+		if (edge != "end" && ranges.first().start + minutes * 60L >= ranges.first().end) throw TrackerError(tr("Start time must stay before the end of its time range."))
+		if (edge != "start" && ranges.last().end + minutes * 60L <= ranges.last().start) throw TrackerError(tr("End time must stay after the start of its time range."))
 		var (start, end) = book.offsets[entry.key] ?: (0 to 0)
 		if (edge != "end") start += minutes
 		if (edge != "start") end += minutes
@@ -241,12 +242,12 @@ class Ops(private val tracker: Tracker) {
 
 	fun describe(day: String, entry: Entry, newDescription: String, sessions: Collection<Session>, book: DayBook, now: Long): Changes {
 		val next = norm(newDescription)
-		if (next.isEmpty()) throw TrackerError("New description is required.")
+		if (next.isEmpty()) throw TrackerError(tr("New description is required."))
 		notSent(entry)
 		val changes = Changes()
 		if (next == norm(entry.description)) return changes
 		val found = matching(day, entry, sessions, now)
-		if (found.isEmpty()) throw TrackerError("No matching sessions found for this day entry.")
+		if (found.isEmpty()) throw TrackerError(tr("No matching sessions found for this day entry."))
 		found.forEach { changes.update(it, it.copy(description = next, updated = now)) }
 		move(changes, day, book, entry.key, norm(entry.project) to next, now)
 		return changes
@@ -257,7 +258,7 @@ class Ops(private val tracker: Tracker) {
 		val (project, description) = entry.key
 		val newProject = if (task.projectName.isNotBlank() && task.taskName.isNotBlank()) norm("${task.projectName} / ${task.taskName}") else project
 		val found = matching(day, entry, sessions, now)
-		if (found.isEmpty()) throw TrackerError("No matching sessions found for this day entry.")
+		if (found.isEmpty()) throw TrackerError(tr("No matching sessions found for this day entry."))
 		val changes = Changes()
 		found.forEach {
 			changes.update(it, it.copy(project = newProject, task = task.taskId, taskProject = task.projectId, taskName = norm(task.taskName),
@@ -273,7 +274,7 @@ class Ops(private val tracker: Tracker) {
 	fun billable(day: String, entry: Entry, billable: Boolean, sessions: Collection<Session>, now: Long): Changes {
 		notSent(entry)
 		val found = matching(day, entry, sessions, now)
-		if (found.isEmpty()) throw TrackerError("No matching sessions found for this day entry.")
+		if (found.isEmpty()) throw TrackerError(tr("No matching sessions found for this day entry."))
 		return Changes().apply { found.forEach { update(it, it.copy(billable = billable, updated = now)) } }
 	}
 
@@ -283,9 +284,9 @@ class Ops(private val tracker: Tracker) {
 		val (project, description) = entry.key
 		val found = sessions.filter { it.project == project && it.description == description }
 		val touching = found.filter { s -> s.run.segs.any { (start, end) -> start < dayEnd && (end ?: now) > dayStart } }
-		if (touching.isEmpty()) throw TrackerError("No matching tracked time found to delete.")
+		if (touching.isEmpty()) throw TrackerError(tr("No matching tracked time found to delete."))
 		if (touching.all { s -> s.run.segs.filter { (start, end) -> start < dayEnd && (end ?: now) > dayStart }.all { it.second == null } })
-			throw TrackerError("Stop the matching timer before deleting it.")
+			throw TrackerError(tr("Stop the matching timer before deleting it."))
 		val changes = Changes()
 		for (session in touching) {
 			if (session.run.segs.none { (start, end) -> end != null && start < dayEnd && end > dayStart }) continue

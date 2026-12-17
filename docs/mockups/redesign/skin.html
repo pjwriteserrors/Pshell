@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skin – prototype</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --am: #ffc671; --pm: #a9a4ff; --sh: #5ec8f0; --star: #ffc671; --warn: #ffb36b; }
+.stage { display: flex; justify-content: center; align-items: flex-start; gap: 28px; padding: 10px 20px 60px; flex-wrap: wrap; }
+.demo { width: 220px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 20px; }
+.demo h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.demo button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.demo button:hover { background: var(--surface-3); }
+.demo button.on { background: var(--app-soft); color: var(--app); }
+.phone * { -webkit-tap-highlight-color: transparent; }
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+.view { animation: fade .15s; }
+.dock > div { cursor: pointer; }
+.slot-h { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; }
+.slot-h .ico { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; flex: none; }
+.slot-h h3 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.3px; flex: 1; }
+.slot-h .cnt { font-size: 13px; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }
+.slot-h .cnt.full { color: var(--app); }
+.step { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px; background: var(--surface-2); transition: background .15s; }
+.step + .step { margin-top: 6px; }
+.step .bt { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; flex: none; background: var(--surface-3); }
+.step .tx { flex: 1; min-width: 0; }
+.step .tt { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step .st { font-size: 12px; color: var(--muted); }
+.step .ck { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); display: grid; place-items: center; font-size: 18px; flex: none; color: transparent; transition: all .15s; }
+.step.done { background: var(--app-soft); }
+.step.done .ck { background: var(--app); color: var(--on-app); box-shadow: none; }
+.step.done .tt { color: var(--muted); }
+.step.skip { opacity: .55; }
+.step.skip .ck { color: var(--muted); }
+.step.drag-over { box-shadow: inset 0 2px 0 var(--app); }
+.step[draggable] { cursor: grab; }
+.stars { display: inline-flex; gap: 1px; color: var(--star); font-size: 15px; line-height: 1; }
+.stars .e { color: var(--surface-3); }
+.stars.edit .i { cursor: pointer; padding: 1px; }
+.rate { display: flex; align-items: center; gap: 8px; }
+.rate + .rate { margin-top: 8px; }
+.rate .k { flex: 1; font-size: 12.5px; }
+.ing { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 9px; font-size: 12px; font-weight: 650; background: var(--surface-3); }
+.ing.act { background: var(--app-soft); color: var(--app); }
+.ing.av { background: color-mix(in oklab, #ff6b7a 20%, transparent); color: #ff6b7a; }
+.ing .i { font-size: 13px; }
+.ing[data-a] { cursor: pointer; }
+.ing.bad { background: color-mix(in oklab, var(--warn) 18%, transparent); color: var(--warn); }
+.pt { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 23px; flex: none; background: var(--surface-2); }
+.warnc { display: flex; gap: 11px; align-items: center; padding: 12px 14px; border-radius: 18px; background: color-mix(in oklab, var(--warn) 13%, var(--surface)); }
+.warnc .i { color: var(--warn); font-size: 20px; flex: none; }
+.warnc .lnk { color: var(--app); font-weight: 700; font-size: 13px; flex: none; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal .h { font-size: 11px; color: var(--faint); font-weight: 650; padding-bottom: 2px; }
+.cal .d { aspect-ratio: .82; border-radius: 12px; display: flex; flex-direction: column; align-items: center; padding-top: 5px; gap: 3px; font-size: 13px; font-weight: 600; }
+.cal .d.o { color: var(--faint); }
+.cal .d.sh { background: color-mix(in oklab, var(--sh) 15%, transparent); }
+.cal .d.pl { box-shadow: inset 0 0 0 1.5px var(--sh); }
+.cal .d.pl.today { box-shadow: inset 0 0 0 2px var(--app), inset 0 0 0 4px color-mix(in oklab, var(--sh) 60%, transparent); }
+.cal .d.today { box-shadow: inset 0 0 0 2px var(--app); }
+.cal .d.sel { background: var(--app); color: var(--on-app); }
+.cal .dots { display: flex; gap: 3px; }
+.cal .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-3); }
+.cal .dots i.a { background: var(--am); }
+.cal .dots i.p { background: var(--pm); }
+.cal .d.sel .dots i { background: var(--on-app); opacity: .85; }
+.cal .d.sel .dots i:not(.a):not(.p) { opacity: .3; }
+.lg { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.lg span { display: inline-flex; align-items: center; gap: 5px; }
+.lg i.sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.use { display: flex; align-items: center; gap: 10px; }
+.use + .use { margin-top: 10px; }
+.use .nm { width: 100px; font-size: 13px; font-weight: 600; }
+.use .tr { flex: 1; height: 10px; border-radius: 5px; background: var(--surface-3); position: relative; }
+.use .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--app); }
+.use .v { width: 44px; text-align: right; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wk { display: grid; grid-template-columns: 1fr repeat(7, 28px); gap: 4px; align-items: center; }
+.wk .h { font-size: 11px; color: var(--faint); text-align: center; font-weight: 650; }
+.wk .h.td { color: var(--app); }
+.wk .n { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk .c { width: 28px; height: 28px; border-radius: 9px; background: var(--surface-2); }
+.wk .c.on { background: color-mix(in oklab, var(--app) 55%, var(--surface-3)); }
+.wk .c.on.ac { background: var(--app); }
+.wk .c.bad { box-shadow: inset 0 0 0 2px var(--warn); }
+.stp { display: flex; align-items: center; gap: 6px; }
+.stp div { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; }
+.stp b { width: 26px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.drag { color: var(--faint); font-size: 18px; }
+.daypick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.daypick div { height: 42px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface-2); color: var(--muted); }
+.daypick div.on { background: var(--app); color: var(--on-app); }
+.src { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 6px; border-radius: 20px; background: var(--surface-2); font-size: 12.5px; font-weight: 650; flex: 1; text-align: center; }
+.src .i { font-size: 26px; color: var(--app); }
+.chk { border-radius: 22px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); padding: 4px 14px; }
+.chk .r { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
+.chk .r + .r { border-top: 1px solid var(--line); }
+.chk .bd { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; flex: none; }
+.chk .ok { background: color-mix(in oklab, #7fd99a 18%, transparent); color: #7fd99a; }
+.chk .mid { background: color-mix(in oklab, var(--warn) 18%, transparent); color: var(--warn); }
+.chk .bad { background: color-mix(in oklab, #ff6b7a 18%, transparent); color: #ff6b7a; }
+.chk .h { font-size: 12px; color: var(--muted); font-weight: 600; }
+.chk .v { font-size: 15px; font-weight: 750; letter-spacing: -.2px; }
+.chk ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.chk ul li b { color: var(--fg); font-weight: 650; }
+.ai-b { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 8px; font-size: 11px; font-weight: 700; background: color-mix(in oklab, var(--pm) 20%, transparent); color: var(--pm); }
+.pao { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.pao .bar { flex: 1; height: 8px; }
+input[type=range].lvl { width: 100%; accent-color: var(--app); }
+.search-in { width: 100%; height: 44px; border-radius: 22px; border: 0; background: var(--surface-2); color: var(--fg); padding: 0 18px; font: inherit; font-size: 15px; outline: none; margin-top: 10px; }
+.timein { border: 0; background: var(--surface-2); color: var(--fg); font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px; color-scheme: dark; }
+[data-palette="paper"] .timein { color-scheme: light; }
+.spin { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--surface-3); border-top-color: var(--app); animation: sp .8s linear infinite; margin: 30px auto 14px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 20; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; animation: up .2s; }
+.toast .u { margin-left: auto; color: var(--app); font-weight: 750; }
+/* lock screen */
+.lock { background: radial-gradient(120% 70% at 30% 10%, #5a3550 0%, #24151f 55%, #120b10 100%); color: #fff; }
+.lock .clock { text-align: center; font-size: 84px; font-weight: 300; letter-spacing: -3px; margin-top: 40px; line-height: 1; }
+.lock .date { text-align: center; font-size: 15px; opacity: .8; margin-top: 8px; }
+.notif { margin: 0 12px 8px; border-radius: 26px; background: rgba(255,255,255,.14); backdrop-filter: blur(20px); padding: 14px 16px; animation: up .25s; }
+.notif .hd { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
+.notif .ai { width: 20px; height: 20px; border-radius: 50%; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 12px; }
+.notif .t { font-weight: 700; font-size: 15px; margin-top: 8px; }
+.notif .b { font-size: 13.5px; opacity: .85; margin-top: 2px; line-height: 1.35; }
+.notif .acts { display: flex; gap: 8px; margin-top: 12px; }
+.notif .acts div { flex: 1; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; background: rgba(255,255,255,.14); }
+.notif .acts div.p { background: var(--app); color: var(--on-app); }
+.unlock { text-align: center; font-size: 12.5px; opacity: .6; margin: 8px 0 26px; }
+/* home screen */
+.home { background: radial-gradient(130% 80% at 80% 0%, #6b3b55 0%, #2a1a26 50%, #150d13 100%); color: #fff; }
+.hw { border-radius: 26px; background: rgba(30,18,26,.72); backdrop-filter: blur(16px); padding: 14px 16px; margin: 0 16px 12px; }
+.hw .wl { font-size: 11.5px; font-weight: 650; opacity: .7; display: flex; align-items: center; gap: 5px; }
+.hw .wli { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.hw .wli + .wli { border-top: 1px solid rgba(255,255,255,.08); }
+.hw .wli .tt { flex: 1; font-size: 13.5px; font-weight: 640; }
+.hw .wli.done .tt { opacity: .5; }
+.hck { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); display: grid; place-items: center; font-size: 15px; color: transparent; flex: none; }
+.hck.on { background: var(--app); color: var(--on-app); box-shadow: none; }
+.pillbtn { height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 700; flex: 1; background: var(--app); color: var(--on-app); }
+.appgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 8px; padding: 6px 22px; }
+.appgrid > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; }
+.appgrid .ic { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 28px; background: rgba(255,255,255,.12); }
+.appgrid .ic.me { background: color-mix(in oklab, var(--app) 30%, #2a1420); color: var(--app); }
+.wkdots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 10.5px; margin-top: 8px; }
+.wkdots span { opacity: .55; }
+.wkdots i { aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.1); display: grid; place-items: center; font-style: normal; font-size: 12px; }
+.wkdots i.sh { background: color-mix(in oklab, var(--sh) 35%, transparent); color: var(--sh); }
+.wkdots i.pl { box-shadow: inset 0 0 0 1.5px var(--sh); }
+.wkdots i.td { box-shadow: inset 0 0 0 2px var(--app); }
+</style>
+</head>
+<body style="--app: #f4a7b9; --on-app: #3a0d1a">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="face_woman_shimmer_outline"></i></div>
+	<div><h1>Skin</h1><div class="sub">Prototype · click through like the app</div></div>
+	<a class="back" href="skin-widgets.html" style="margin-left:auto">Widget sizes</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="stage">
+	<div class="phone"><div class="screen" id="screen"></div></div>
+	<div class="demo" id="demo">
+		<h4>Screen</h4>
+		<button data-d="mode:lock"><i class="i" data-i="cellphone_lock"></i>Lock screen</button>
+		<button data-d="mode:home"><i class="i" data-i="view_grid_outline"></i>Home screen</button>
+		<button data-d="mode:app"><i class="i" data-i="face_woman_shimmer_outline"></i>App</button>
+		<h4>Send reminder</h4>
+		<button data-d="notif:am"><i class="i" data-i="weather_sunny"></i>Morning routine</button>
+		<button data-d="notif:pm"><i class="i" data-i="weather_night"></i>Evening routine</button>
+		<button data-d="notif:shower"><i class="i" data-i="shower_head"></i>Shower today?</button>
+		<button data-d="notif:rem"><i class="i" data-i="bell_ring_outline"></i>Own reminder</button>
+		<button data-d="notif:empty"><i class="i" data-i="cup_outline"></i>Almost empty</button>
+		<h4>Demo</h4>
+		<button data-d="reset"><i class="i" data-i="restore"></i>Reset data</button>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const wd = d => (d.getDay() + 6) % 7;
+const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], D1 = ["M", "T", "W", "T", "F", "S", "S"];
+const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const NOW = new Date(), TODAY = key(NOW);
+const SLOTS = { am: { n: "Morning", i: "weather_sunny", c: "--am" }, sh: { n: "Before shower", i: "shower_head", c: "--sh" }, pm: { n: "Evening", i: "weather_night", c: "--pm" } };
+const CATS = { face: "Face", body: "Body", hair: "Hair", spf: "SPF" };
+const daysTxt = d => d.length === 7 ? "every day" : d.length ? d.map(i => DN[i]).join(" · ") : "no days";
+const eur = v => v.toFixed(2).replace(".", ",") + " €";
+
+// ── seed ─────────────────────────────────────────────────────────────────
+const CANDIDATES = [
+	{ name: "BHA 2 % Liquid", brand: "Clear Lab", cat: "face", icon: "bottle_tonic_outline", price: 11.9, size: "118 ml", online: [4.5, 4.5, 4], ings: [["Salicylic acid", "act"], ["Green tea"], ["Butylene glycol"], ["Methylpropanediol"]], tags: ["exfoliant"], rec: 2, pao: 12 },
+	{ name: "Niacinamide 5 % Serum", brand: "Glow Mart", cat: "face", icon: "bottle_tonic_outline", price: 16.9, size: "30 ml", online: [3.5, 3.5, 2.5], ings: [["Niacinamide", "act"], ["Panthenol"], ["Glycerin"]], tags: [], rec: 14, pao: 12 },
+	{ name: "Brightening Night Cream", brand: "Glow Mart", cat: "face", icon: "lotion", price: 9.9, size: "50 ml", online: [1.5, 1, 3], ings: [["Hydroquinone"], ["Methylisothiazolinone"], ["Fragrance"], ["Glycerin"]], tags: [], rec: 7, pao: 12 },
+	{ name: "Peptide Eye Cream", brand: "Lumen Lab", cat: "face", icon: "lotion_outline", price: 24, size: "15 ml", online: [3.5, 4, 2.5], ings: [["Peptides", "act"], ["Caffeine", "act"], ["Shea butter"], ["Fragrance", "bad"]], tags: [], rec: 14, pao: 6 },
+	{ name: "Cica Balm", brand: "Barrier Co.", cat: "body", icon: "lotion", price: 9.5, size: "50 ml", online: [4, 4.5, 4.5], ings: [["Centella", "act"], ["Panthenol", "act"], ["Glycerin"]], tags: [], rec: 7, pao: 12 },
+];
+// local ingredient knowledge (in the app: a bundled INCI table, no AI)
+const ING = {
+	"Salicylic acid": { fx: ["Unclogs pores", "Exfoliates"], for: ["Blemishes", "Pores"], key: 1, preg: "caution" },
+	"Glycolic acid": { fx: ["Exfoliates", "Evens tone"], for: ["Even tone", "Anti-age"], key: 1, note: "Use SPF next day" },
+	"Retinal": { fx: ["Renews skin", "Smooths lines"], for: ["Anti-age", "Blemishes", "Even tone"], key: 1, preg: "avoid" },
+	"Niacinamide": { fx: ["Refines pores", "Evens tone", "Strengthens barrier"], for: ["Pores", "Even tone", "Blemishes", "Redness"], key: 1 },
+	"Azelaic acid": { fx: ["Calms blemishes", "Evens tone"], for: ["Blemishes", "Redness", "Even tone"], key: 1 },
+	"Ascorbic acid": { fx: ["Antioxidant", "Evens tone"], for: ["Even tone", "Anti-age"], key: 1 },
+	"Ferulic acid": { fx: ["Antioxidant"], for: ["Anti-age"] },
+	"Zinc PCA": { fx: ["Controls oil"], for: ["Blemishes", "Pores"] },
+	"Ceramides": { fx: ["Repairs barrier"], for: ["Dryness", "Redness"] },
+	"Hyaluronic acid": { fx: ["Hydrates"], for: ["Dryness"] },
+	"Glycerin": { fx: ["Hydrates"], for: ["Dryness"] },
+	"Squalane": { fx: ["Moisturises"], for: ["Dryness"] },
+	"Panthenol": { fx: ["Soothes"], for: ["Redness", "Dryness"] },
+	"Centella": { fx: ["Soothes", "Calms redness"], for: ["Redness"] },
+	"Bisabolol": { fx: ["Soothes"], for: ["Redness"] },
+	"Peptides": { fx: ["Firms"], for: ["Anti-age"], key: 1 },
+	"Caffeine": { fx: ["De-puffs"], for: [] },
+	"Shea butter": { fx: ["Nourishes"], for: ["Dryness"] },
+	"Petrolatum": { fx: ["Seals in moisture"], for: ["Dryness"] },
+	"UV filters": { fx: ["Sun protection"], for: ["Anti-age", "Even tone"], key: 1 },
+	"Argan oil": { fx: ["Nourishes"], for: ["Dryness"] },
+	"Sea salt": { fx: ["Exfoliates"], for: [] },
+	"Aloe vera": { fx: ["Soothes"], for: ["Redness"] },
+	"Green tea": { fx: ["Antioxidant"], for: [] },
+	"Fragrance": { flag: "caution", why: "Common cause of irritation" },
+	"Alcohol denat.": { flag: "caution", why: "Can dry out and irritate" },
+	"Hydroquinone": { flag: "avoid", why: "Not allowed in EU cosmetics", preg: "avoid" },
+	"Methylisothiazolinone": { flag: "avoid", why: "Banned in leave-on products in the EU, strong allergen" },
+};
+const CONCERNS = ["Blemishes", "Even tone", "Dryness", "Redness", "Anti-age", "Pores"], TYPES = ["Dry", "Normal", "Combination", "Oily"];
+function analyze(p) {
+	const sk = S.skin, notes = [], why = [];
+	let safety = "ok", score = 0;
+	const worse = l => { if (l === "avoid" || (l === "caution" && safety === "ok")) safety = l; };
+	for (const [n] of p.ings) {
+		if (sk.avoid.includes(n)) { score -= 3; why.push(`<b>${n}</b> is on your avoid list`); }
+		const g = ING[n]; if (!g) continue;
+		if (g.flag) { worse(g.flag); notes.push(`<b>${n}</b> · ${g.why}`); }
+		if (sk.preg && g.preg) { worse(g.preg); notes.push(`<b>${n}</b> · ${g.preg === "avoid" ? "not in pregnancy" : "ask your doctor in pregnancy"}`); }
+		if (g.note) notes.push(`<b>${n}</b> · ${g.note}`);
+	}
+	const fx = [...new Set(p.ings.flatMap(([n]) => (ING[n] && ING[n].fx) || []))].slice(0, 5);
+	const helps = sk.concerns.filter(c => p.ings.some(([n]) => ING[n] && (ING[n].for || []).includes(c)));
+	if (helps.length) { score += 2 * Math.min(2, helps.length); why.unshift(`Helps with <b>${helps.join(", ").toLowerCase()}</b>`); }
+	else why.unshift("None of your concerns");
+	const keys = p.ings.map(([n]) => n).filter(n => ING[n] && ING[n].key);
+	for (const k of keys) {
+		const leave = S.products.filter(o => o.id !== p.id && o.status === "mine" && !/cleanser|wash|micellar/i.test(o.name) && o.ings.some(([n]) => n === k)), dup = leave.find(o => o.ings[0][0] === k) || leave[0];
+		if (dup) { score -= 3; why.push(`<b>${k}</b> already in ${dup.name}`); }
+		const rated = S.products.find(o => o.id !== p.id && o.mine[0] && o.ings.some(([n]) => n === k));
+		if (rated && rated.mine[0] >= 4) { score += 1; why.push(`You gave ${rated.name} ${rated.mine[0]}★ for effect`); }
+		if (rated && rated.mine[0] <= 2) { score -= 1; why.push(`${k} did little for you in ${rated.name}`); }
+	}
+	const isEx = p.tags.includes("exfoliant"), isRet = p.tags.includes("retinoid");
+	if (isEx || isRet) { const o = S.products.find(x => x.id !== p.id && x.status === "mine" && x.tags.includes(isEx ? "retinoid" : "exfoliant")); if (o) why.push(`Not on the same evening as ${o.name}`); }
+	const fit = safety === "avoid" ? "no" : score >= 2 ? "yes" : score >= 0 ? "maybe" : "no";
+	return { safety, notes, fx, fit, why };
+}
+function checkCard(p) {
+	const a = analyze(p);
+	const S1 = { ok: ["ok", "shield_check_outline", "Safe"], caution: ["mid", "alert_outline", "Caution"], avoid: ["bad", "close_octagon_outline", "Avoid"] }[a.safety];
+	const F = { yes: ["ok", "thumb_up_outline", "Worth it"], maybe: ["mid", "scale_balance", "Maybe"], no: ["bad", "thumb_down_outline", "Skip"] }[a.fit];
+	return `<div class="chk">
+		<div class="r"><div class="bd ${S1[0]}"><i class="i" data-i="${S1[1]}"></i></div><div class="grow"><div class="h">Safety</div><div class="v">${S1[2]}</div>${a.notes.length ? `<ul>${a.notes.map(n => `<li>${n}</li>`).join("")}</ul>` : ""}</div></div>
+		<div class="r"><div class="bd ${F[0]}"><i class="i" data-i="${F[1]}"></i></div><div class="grow"><div class="h">For you</div><div class="v">${F[2]}</div><ul>${a.why.map(n => `<li>${n}</li>`).join("")}</ul></div></div>
+		${a.fx.length ? `<div class="r"><div class="bd" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="auto_fix"></i></div><div class="grow"><div class="h">Does</div><div class="row mt4" style="gap:5px;flex-wrap:wrap">${a.fx.map(f => `<span class="ing act">${f}</span>`).join("")}</div></div></div>` : ""}
+	</div>`;
+}
+const ingChips = p => p.ings.map(([n]) => { const g = ING[n], av = S.skin.avoid.includes(n); return `<span class="ing ${av ? "av" : g && g.flag ? "bad" : g && g.fx ? "act" : ""}" data-a="ing" data-n="${n}">${av ? `<i class="i" data-i="cancel"></i>` : ""}${n}</span>`; }).join("");
+// ingredients that may have caused a reaction: in these products, not in ones she tolerates well
+function culprits(ids) {
+	const good = new Set(S.products.filter(p => !ids.includes(p.id) && p.mine[2] >= 4).flatMap(p => p.ings.map(([n]) => n)));
+	const all = [...new Set(ids.flatMap(id => (prod(id) || { ings: [] }).ings.map(([n]) => n)))].filter(n => !S.skin.avoid.includes(n));
+	return all.filter(n => !good.has(n)).sort((a, b) => !!(ING[b] && ING[b].flag) - !!(ING[a] && ING[a].flag));
+}
+function seed() {
+	const P = (id, o) => Object.assign({ id, aiDone: true, status: "mine", mine: [0, 0, 0], left: 70, opened: key(addDays(NOW, -40)), tags: [], pao: 12 }, o);
+	const products = [
+		P("p1", { name: "Gentle Cleanser", brand: "Barrier Co.", cat: "face", icon: "water_outline", price: 12.95, size: "236 ml", online: [4, 4, 5], mine: [3, 5, 3], ings: [["Ceramides", "act"], ["Niacinamide", "act"], ["Hyaluronic acid"], ["Glycerin"]], rec: 14, left: 55 }),
+		P("p2", { name: "Niacinamide 10 %", brand: "Simple Labs", cat: "face", icon: "bottle_tonic_outline", price: 6.9, size: "30 ml", online: [4, 3.5, 5], mine: [3, 5, 3], ings: [["Niacinamide", "act"], ["Zinc PCA", "act"], ["Tamarind extract"]], rec: 7, opened: key(addDays(NOW, -300)), left: 35 }),
+		P("p3", { name: "Fluid SPF 50", brand: "Sunday Skin", cat: "spf", icon: "sun_wireless_outline", price: 19.95, size: "50 ml", online: [4.5, 4, 3.5], mine: [4, 3, 5], ings: [["UV filters", "act"], ["Vitamin E"], ["Alcohol denat.", "bad"]], rec: 7, left: 10 }),
+		P("p4", { name: "Retinal 0.05 %", brand: "Lumen Lab", cat: "face", icon: "flask_outline", price: 14.95, size: "30 ml", online: [4.5, 4.5, 4], mine: [5, 4, 5], ings: [["Retinal", "act"], ["Ceramides", "act"], ["Squalane"], ["Bisabolol"]], tags: ["retinoid"], rec: 3, opened: key(addDays(NOW, -42)), pao: 6, left: 60 }),
+		P("p5", { name: "Moisturising Cream", brand: "Barrier Co.", cat: "face", icon: "lotion", price: 15.5, size: "340 g", online: [4.5, 4, 4.5], mine: [4, 5, 5], ings: [["Ceramides", "act"], ["Hyaluronic acid", "act"], ["Petrolatum"]], rec: 14, left: 80 }),
+		P("p6", { name: "Glycolic Toner 7 %", brand: "Clear Lab", cat: "face", icon: "spray_bottle", price: 10.5, size: "240 ml", online: [4, 4, 4.5], mine: [4, 4, 3], ings: [["Glycolic acid", "act"], ["Aloe vera"], ["Ginseng"]], tags: ["exfoliant"], rec: 2, left: 45 }),
+		P("p7", { name: "Hair oil No. 7", brand: "Silk & Co.", cat: "hair", icon: "spray_bottle", price: 28, size: "30 ml", online: [4, 3.5, 2.5], mine: [4, 2, 5], ings: [["Argan oil", "act"], ["Squalane"], ["Fragrance", "bad"]], rec: 3, left: 70 }),
+		P("p8", { name: "Body scrub", brand: "Salt Studio", cat: "body", icon: "lotion_outline", price: 8.95, size: "200 g", online: [3.5, 3.5, 4], mine: [4, 4, 4], ings: [["Sea salt", "act"], ["Almond oil"], ["Shea butter"]], tags: [], rec: 2, left: 50 }),
+		P("p9", { name: "Azelaic Acid 10 %", brand: "Simple Labs", cat: "face", icon: "bottle_tonic_outline", price: 12.99, size: "30 ml", online: [4, 4.5, 4], ings: [["Azelaic acid", "act"], ["Squalane"], ["Glycerin"]], status: "wish", rec: 7, opened: null }),
+		P("p10", { name: "Vitamin C 15 %", brand: "Lumen Lab", cat: "face", icon: "flask_outline", price: 21.5, size: "30 ml", online: [4, 4, 3], ings: [["Ascorbic acid", "act"], ["Ferulic acid", "act"], ["Vitamin E"]], tags: ["vitc"], status: "wish", rec: 7, opened: null }),
+		P("p11", { name: "Lip mask", brand: "Barrier Co.", cat: "face", icon: "lotion_outline", price: 7.5, size: "20 g", online: [4, 4, 4.5], ings: [["Shea butter"], ["Lanolin"]], status: "wish", rec: 7, opened: null }),
+		P("p12", { name: "Micellar water", brand: "Simple Labs", cat: "face", icon: "water_outline", price: 4.95, size: "400 ml", online: [3.5, 3.5, 5], mine: [3, 5, 4], ings: [["Poloxamer"], ["Glycerin"]], status: "used", rec: 7, left: 0 }),
+	];
+	products.push(P("t1", { kind: "task", name: "Brush teeth", brand: "", cat: "task", icon: "tooth_outline", price: 0, size: "", online: [0, 0, 0], ings: [], rec: 14, opened: null }));
+	const routine = {
+		am: [{ p: "p1", d: [0, 1, 2, 3, 4, 5, 6] }, { p: "p2", d: [0, 1, 2, 3, 4, 5, 6] }, { p: "p3", d: [0, 1, 2, 3, 4, 5, 6] }],
+		sh: [{ p: "p7", d: [0, 1, 2, 3, 4, 5, 6] }, { p: "p8", d: [0, 4] }],
+		pm: [{ p: "p1", d: [0, 1, 2, 3, 4, 5, 6] }, { p: "p6", d: [0, 3] }, { p: "p4", d: [1, 3, 5] }, { p: "p5", d: [0, 1, 2, 3, 4, 5, 6] }, { p: "t1", d: [0, 1, 2, 3, 4, 5, 6] }],
+	};
+	// history: 60 days, deterministic
+	let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+	const log = {};
+	for (let i = 60; i >= 1; i--) {
+		const d = addDays(NOW, -i), k = key(d), w = wd(d), e = { am: {}, pm: {}, sh: {}, shower: rnd() < .42, why: {} };
+		const sch = sl => routine[sl].filter(x => x.d.includes(w)).map(x => x.p);
+		if (rnd() < .92) sch("am").forEach(p => e.am[p] = "d");
+		else if (rnd() < .5) { sch("am").forEach(p => e.am[p] = "s"); e.why.am = "Forgot"; }
+		const r = rnd();
+		if (r < .78) sch("pm").forEach(p => e.pm[p] = "d");
+		else if (r < .9) { sch("pm").forEach(p => e.pm[p] = (products.find(x => x.id === p).tags.length ? "s" : "d")); e.why.pm = "Skin irritated"; }
+		if (e.shower) sch("sh").forEach(p => e.sh[p] = rnd() < .85 ? "d" : "s");
+		log[k] = e;
+	}
+	const sun = addDays(NOW, (6 - wd(NOW)) || 7);
+	const rem = [{ id: "r1", name: "Hair mask", icon: "hair_dryer_outline", date: key(sun), time: "19:00", rep: "w1" }, { id: "r2", name: "Nails", icon: "hand_back_left_outline", date: key(addDays(NOW, 3)), time: "20:00", rep: "w2" }];
+	return { products, routine, log, rem, v3: 1, times: { am: "08:00", pm: "21:30", sh: "19:00" }, skin: { type: "Combination", concerns: ["Blemishes", "Even tone"], avoid: [], preg: false }, set: { rem: true, home: true, shq: true, plan: true }, plan: { per: 0, sport: [2] }, cand: 0, nid: 13 };
+}
+
+// ── state ────────────────────────────────────────────────────────────────
+const LS = "skin-proto-v1";
+let S; try { S = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
+if (!S || !S.products) S = seed();
+if (!S.skin) S.skin = { type: "Combination", concerns: ["Blemishes", "Even tone"], avoid: [], preg: false };
+if (!S.v3) { S = seed(); }
+if (!S.v2) { S.skin.avoid = []; S.v2 = 1; }
+if (!S.plan) { S.plan = { per: 0, sport: [2] }; S.set.plan = true; }
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+let U = { mode: "app", tab: "today", stack: [], sheet: null, prodSeg: "mine", cat: "all", q: null, rSlot: "pm", calM: new Date(NOW.getFullYear(), NOW.getMonth(), 1), calSel: TODAY, notifs: [], toast: null };
+const prod = id => S.products.find(p => p.id === id);
+const day = k => S.log[k] || (S.log[k] = { am: {}, pm: {}, sh: {}, shower: false, why: {} });
+const sched = (sl, k) => { const d = fromKey(k), w = wd(d); if (sl === "sh" && !(S.log[k] || {}).shower) return []; if (k < TODAY && S.log[k] && Object.keys(S.log[k][sl]).length) return Object.keys(S.log[k][sl]).filter(prod); return S.routine[sl].filter(e => e.d.includes(w) && prod(e.p) && prod(e.p).status === "mine").map(e => e.p); };
+const slotState = (sl, k) => { const ps = sched(sl, k), L = (S.log[k] || {})[sl] || {}; const done = ps.filter(p => L[p] === "d").length; return { ps, done, total: ps.length, full: ps.length > 0 && done === ps.length, any: ps.some(p => L[p]) }; };
+const avg = a => a.filter(Boolean).length ? a.filter(Boolean).reduce((x, y) => x + y, 0) / a.filter(Boolean).length : 0;
+const perWeek = id => { let n = 0; for (let i = 0; i < 28; i++) { const L = S.log[key(addDays(NOW, -i))]; if (L && ["am", "pm", "sh"].some(sl => L[sl][id] === "d")) n++; } return n / 4; };
+const recTxt = r => r >= 14 ? "2× daily" : r >= 7 ? "daily" : r + "× a week";
+const slotsOf = id => Object.keys(S.routine).filter(sl => S.routine[sl].some(e => e.p === id));
+function conflicts(routine) {
+	const out = [];
+	for (const sl of ["am", "pm"]) for (let w = 0; w < 7; w++) {
+		const ps = routine[sl].filter(e => e.d.includes(w)).map(e => prod(e.p)).filter(p => p && p.status === "mine");
+		const ret = ps.find(p => p.tags.includes("retinoid")), ex = ps.find(p => p.tags.includes("exfoliant")), vc = ps.find(p => p.tags.includes("vitc"));
+		if (ret && ex) out.push({ sl, w, a: ret, b: ex });
+		if (ret && vc) out.push({ sl, w, a: ret, b: vc });
+	}
+	return out;
+}
+function streak() {
+	let n = 0;
+	for (let i = 1; i < 400; i++) { const k = key(addDays(NOW, -i)); if (!S.log[k]) break; if (slotState("am", k).full && slotState("pm", k).full) n++; else break; }
+	if (slotState("am", TODAY).full && slotState("pm", TODAY).full) n++;
+	return n;
+}
+// shower plan: next 14 days, brute force over all 2^14 choices
+let planMemo = {};
+function showerPlan() {
+	if (!S.set.plan) return null;
+	const H = 14, hist = [];
+	for (let i = 1; i <= 56; i++) { const L = S.log[key(addDays(NOW, -i))]; hist.push(!!(L && L.shower)); }
+	const todayOn = !!(S.log[TODAY] && S.log[TODAY].shower);
+	const mk = JSON.stringify([S.plan, hist, todayOn]);
+	if (planMemo.k === mk) return planMemo.v;
+	const n28 = hist.slice(0, 28).filter(Boolean).length, autoPer = Math.min(7, Math.max(1, Math.round(n28 / 4)));
+	const per = S.plan.per || autoPer, I = 7 / per;
+	const W = [0, 0, 0, 0, 0, 0, 0], C = [0, 0, 0, 0, 0, 0, 0];
+	hist.forEach((on, i) => { const w = wd(addDays(NOW, -(i + 1))); C[w]++; if (on) W[w]++; });
+	const pref = W.map((x, i) => C[i] ? x / C[i] : 0);
+	let last = -Math.max(1, Math.round(I)); for (let i = 0; i < hist.length; i++) if (hist[i]) { last = -(i + 1); break; }
+	const wdT = Array.from({ length: H }, (_, t) => wd(addDays(NOW, t)));
+	let best = null, bc = Infinity;
+	for (let m = 0; m < 1 << H; m++) {
+		if (todayOn && !(m & 1)) continue;
+		let c = 0, prev = last, n7 = 0;
+		for (let t = 0; t < H; t++) {
+			const on = m >> t & 1, w = wdT[t];
+			if (S.plan.sport.includes(w) && !on) c += 40;
+			if (on) { const g = t - prev; c += (g - I) * (g - I) * (g < I ? 4 : 2) - pref[w] * 1.2; prev = t; if (t < 7) n7++; }
+			if (c >= bc) break;
+		}
+		if (H - prev > I) c += (H - prev - I) * (H - prev - I) * 2;
+		c += Math.abs(n7 - per) * 4;
+		if (c < bc) { bc = c; best = m; }
+	}
+	const days = new Set(); for (let t = 0; t < H; t++) if (best >> t & 1) days.add(key(addDays(NOW, t)));
+	const next = [...days].find(k => k > TODAY || (k === TODAY && !todayOn));
+	planMemo = { k: mk, v: { per, autoPer, days, next } };
+	return planMemo.v;
+}
+const planned = k => { const pl = showerPlan(); return !!(pl && pl.days.has(k)); };
+const nextTxt = k => { if (!k) return ""; const d = fromKey(k), diff = Math.round((d - fromKey(TODAY)) / 864e5); return diff === 0 ? "today" : diff === 1 ? "tomorrow" : DN[wd(d)]; };
+const dueSlot = () => { const h = NOW.getHours(); if (h < 12 && !slotState("am", TODAY).full) return "am"; if (day(TODAY).shower && !slotState("sh", TODAY).full && h < 21) return "sh"; return "pm"; };
+
+// ── bits ─────────────────────────────────────────────────────────────────
+const stars = (v, sz, edit) => { let h = `<span class="stars${edit ? " edit" : ""}" style="font-size:${sz || 15}px">`; for (let i = 1; i <= 5; i++) h += `<i class="i${v >= i - .5 ? "" : " e"}" data-i="${v >= i ? "star" : v >= i - .5 ? "star_half_full" : "star"}"${edit ? ` data-a="rate" data-k="${edit}" data-v="${i}"` : ""}></i>`; return h + "</span>"; };
+const ico = (p, big) => `<div class="${big ? "pt" : "bt"}" style="${p.tags.length ? "background:var(--app-soft);color:var(--app)" : p.cat === "spf" ? "background:color-mix(in oklab,var(--am) 18%,transparent);color:var(--am)" : p.cat === "hair" ? "background:color-mix(in oklab,var(--sh) 16%,transparent);color:var(--sh)" : ""}"><i class="i" data-i="${p.icon}"></i></div>`;
+const slotHead = (sl, right) => `<div class="slot-h"><div class="ico" style="background:color-mix(in oklab,var(${SLOTS[sl].c}) 20%,transparent);color:var(${SLOTS[sl].c})"><i class="i" data-i="${SLOTS[sl].i}"></i></div><h3>${SLOTS[sl].n}</h3>${right || ""}</div>`;
+const dock = () => `<div class="dock">${[["today", "calendar_today", "Today"], ["cal", "calendar_month_outline", "Calendar"], ["products", "lotion_outline", "Products"], ["routine", "format_list_checks", "Routine"]].map(([t, i, n]) => `<div class="${U.tab === t ? "on" : ""}" data-a="tab" data-t="${t}"><i class="i" data-i="${i}"></i><span>${n}</span></div>`).join("")}</div>`;
+const status = (dark) => `<div class="status"><span>${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>`;
+const sheetWrap = h => `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${h}</div>`;
+const title = (t, sub, right) => `<div class="row"><div class="grow"><div style="font-size:21px;font-weight:750;letter-spacing:-.5px">${t}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>${right || ""}</div>`;
+
+// ── views ────────────────────────────────────────────────────────────────
+const isTask = p => p && p.kind === "task";
+const REM_PRESETS = [["Hair mask", "hair_dryer_outline"], ["Face mask", "face_mask_outline"], ["Peeling", "spa_outline"], ["Nails", "hand_back_left_outline"], ["Self-tan", "sun_clock_outline"], ["Brows", "content_cut"]];
+const TASK_PRESETS = [["Brush teeth", "tooth_outline"], ["Floss", "tooth_outline"], ["Lip balm", "lotion_outline"], ["Face massage", "spa_outline"]];
+const REP = { once: "Once", w1: "Weekly", w2: "Every 2 weeks", m1: "Monthly" };
+function occurs(r, k) {
+	if (k < r.date) return false; if (k === r.date) return true; if (r.rep === "once") return false;
+	const a = fromKey(r.date), b = fromKey(k), dd = Math.round((b - a) / 864e5);
+	return r.rep === "w1" ? dd % 7 === 0 : r.rep === "w2" ? dd % 14 === 0 : a.getDate() === b.getDate();
+}
+const nextDate = r => { const t = fromKey(TODAY); return key(r.rep === "w1" ? addDays(t, 7) : r.rep === "w2" ? addDays(t, 14) : new Date(t.getFullYear(), t.getMonth() + 1, t.getDate())); };
+const whenTxt = k => { const dd = Math.round((fromKey(k) - fromKey(TODAY)) / 864e5); return dd < 0 ? "overdue" : dd === 0 ? "today" : dd === 1 ? "tomorrow" : dd < 7 ? DN[wd(fromKey(k))] : `${fromKey(k).getDate()} ${MN[fromKey(k).getMonth()].slice(0, 3)}`; };
+function vRems() {
+	const due = S.rem.filter(r => r.date <= TODAY).sort((a, b) => a.time.localeCompare(b.time)), done = day(TODAY).rem || [], up = S.rem.filter(r => r.date > TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+	let h = `<div class="slot-h"><div class="ico" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="bell_outline"></i></div><h3>Reminders</h3><span class="ib sm" style="width:32px;height:32px;font-size:18px" data-a="sheet" data-s="rem"><i class="i" data-i="plus"></i></span></div>`;
+	for (const n of done) h += `<div class="step done"><div class="bt"><i class="i" data-i="${n.icon}"></i></div><div class="tx"><div class="tt">${n.name}</div></div><div class="ck"><i class="i" data-i="check"></i></div></div>`;
+	for (const r of due) h += `<div class="step"><div data-a="sheet" data-s="rem" data-p="${r.id}" style="display:contents"><div class="bt" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="${r.icon}"></i></div><div class="tx"><div class="tt">${r.name}</div><div class="st">${r.date < TODAY ? "overdue · " : ""}${r.time}${r.rep !== "once" ? " · " + REP[r.rep].toLowerCase() : ""}</div></div></div><div class="ck" data-a="remdone" data-p="${r.id}"><i class="i" data-i="check"></i></div></div>`;
+	if (up.length) h += `<div class="row mt8" style="gap:6px;flex-wrap:wrap">${up.slice(0, 4).map(r => `<div class="chip line" data-a="sheet" data-s="rem" data-p="${r.id}"><i class="i" data-i="${r.icon}"></i>${r.name} · ${whenTxt(r.date)}</div>`).join("")}</div>`;
+	if (!due.length && !done.length && !up.length) h += `<div class="small muted" style="padding:4px">–</div>`;
+	return h;
+}
+function vToday() {
+	const d = day(TODAY), st = streak();
+	let h = `<div class="appbar"><div class="grow"></div><div class="ib sm" data-a="sheet" data-s="rem"><i class="i" data-i="bell_plus_outline"></i></div><div class="ib sm" data-a="sheet" data-s="settings"><i class="i" data-i="cog_outline"></i></div></div>
+	<div class="kicker">${DN[wd(NOW)]} · ${NOW.getDate()} ${MN[NOW.getMonth()].slice(0, 3)}</div><div class="large">Today</div>
+	<div class="row mt12" style="gap:8px"><div class="chip ${d.shower ? "on" : ""}" data-a="shower"><i class="i" data-i="shower_head"></i>Shower day</div>${(() => { const pl = showerPlan(); if (!pl || d.shower) return ""; return pl.next === TODAY ? `<div class="chip line" style="box-shadow:inset 0 0 0 1.5px var(--sh);color:var(--sh)" data-a="tab" data-t="cal"><i class="i" data-i="calendar_check_outline"></i>Planned</div>` : pl.next ? `<div class="chip line" data-a="tab" data-t="cal"><i class="i" data-i="calendar_arrow_right"></i>Next ${nextTxt(pl.next)}</div>` : ""; })()}${st ? `<div class="chip line"><i class="i" data-i="fire"></i>${st} ${st === 1 ? "day" : "days"}</div>` : ""}</div>`;
+	for (const sl of ["am", "sh", "pm"]) {
+		if (sl === "sh" && !d.shower) continue;
+		const ss = slotState(sl, TODAY);
+		h += slotHead(sl, `<span class="cnt ${ss.full ? "full" : ""}">${ss.done} / ${ss.total}</span>${ss.total && !ss.full ? `<span class="small appc b" style="margin-left:10px" data-a="sheet" data-s="notall" data-sl="${sl}">All…</span>` : ""}`);
+		if (!ss.total) h += `<div class="small muted" style="padding:4px 4px">Nothing planned</div>`;
+		for (const p of ss.ps) {
+			const P = prod(p), v = d[sl][p];
+			h += `<div class="step ${v === "d" ? "done" : v === "s" ? "skip" : ""}"><div ${isTask(P) ? "" : `data-a="open" data-p="${p}"`} style="display:contents">${ico(P)}<div class="tx"><div class="tt">${P.name}</div><div class="st">${v === "s" ? "skipped" + (d.why[sl] ? " · " + d.why[sl].toLowerCase() : "") : P.brand}</div></div></div><div class="ck" data-a="tick" data-sl="${sl}" data-p="${p}"><i class="i" data-i="${v === "s" ? "close" : "check"}"></i></div></div>`;
+		}
+	}
+	h += vRems();
+	const cf = conflicts(S.routine).filter(c => c.w === wd(NOW));
+	for (const c of cf) h += `<div class="warnc mt12"><i class="i" data-i="alert_outline"></i><div class="small grow"><b>${c.a.name}</b> and <b>${c.b.name}</b> tonight</div><span class="lnk" data-a="sheet" data-s="suggest">Fix</span></div>`;
+	return h;
+}
+
+function vProducts() {
+	const c = s => S.products.filter(p => p.status === s && !isTask(p)).length;
+	let list = U.q ? S.products.filter(p => !isTask(p)) : S.products.filter(p => !isTask(p) && p.status === U.prodSeg && (U.cat === "all" || p.cat === U.cat));
+	if (U.q) list = list.filter(p => (p.name + " " + p.brand + " " + p.ings.map(i => i[0]).join(" ")).toLowerCase().includes(U.q.toLowerCase()));
+	let h = `<div class="appbar"><div class="grow"></div><div class="ib sm" data-a="search"><i class="i" data-i="${U.q !== null ? "close" : "magnify"}"></i></div><div class="ib sm" data-a="sheet" data-s="add" data-src="scan"><i class="i" data-i="barcode_scan"></i></div></div>
+	<div class="large">Products</div>
+	${U.q !== null ? `<input class="search-in" id="q" placeholder="Name, brand, ingredient" value="${U.q}">` : ""}
+	<div class="seg mt12">${[["mine", "Mine"], ["wish", "Wishlist"], ["used", "Used up"]].map(([k, n]) => `<div class="${U.prodSeg === k ? "on" : ""}" data-a="pseg" data-k="${k}">${n} · ${c(k)}</div>`).join("")}</div>
+	<div class="chips mt12" style="gap:6px;overflow-x:auto;scrollbar-width:none">${[["all", "All"], ...Object.entries(CATS)].map(([k, n]) => `<div class="chip ${U.cat === k ? "on" : ""}" data-a="cat" data-k="${k}">${n}</div>`).join("")}</div>
+	<div class="list mt8">`;
+	for (const p of list) {
+		const exp = p.opened ? Math.round((fromKey(p.opened).getTime() + p.pao * 30.4 * 864e5 - NOW) / (30.4 * 864e5)) : null;
+		const pill = p.status !== "mine" ? "" : p.left <= 15 ? `<span class="pill warn">${p.left} %</span>` : exp !== null && exp <= 2 ? `<span class="pill bad">${exp <= 0 ? "expired" : exp + " mo left"}</span>` : "";
+		const r = p.status === "wish" ? avg(p.online) : avg(p.mine) || avg(p.online);
+		h += `<div class="li" data-a="open" data-p="${p.id}">${ico(p, 1)}<div class="tx"><div class="tt">${p.name}</div><div class="st">${p.brand}${p.status === "mine" ? " · " + (slotsOf(p.id).map(s => SLOTS[s].n.toLowerCase()).join(", ") || "not in routine") : " · " + eur(p.price)}</div><div class="mt4">${stars(r, 13)}</div></div><div class="end">${pill}</div></div>`;
+	}
+	if (!list.length) h += `<div class="small muted" style="padding:30px;text-align:center">Nothing here</div>`;
+	return h + `</div>`;
+}
+
+function vProduct(id) {
+	const p = prod(id); if (!p) return "";
+	const inR = slotsOf(id), pw = perWeek(id), recW = p.rec, myRec = Math.min(1, pw / Math.max(recW, 1));
+	const exp = p.opened ? (fromKey(p.opened).getTime() + p.pao * 30.4 * 864e5 - NOW) / (30.4 * 864e5) : null;
+	const ageFrac = p.opened ? Math.min(1, Math.max(0, 1 - exp / p.pao)) : 0;
+	const uses = Math.max(1, Math.round(28 * 0 + (p.rec >= 7 ? 60 : 25)));
+	let h = `<div class="appbar"><div class="ib sm" data-a="back"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm" data-a="sheet" data-s="pmenu" data-p="${id}"><i class="i" data-i="dots_vertical"></i></div></div>
+	<div class="hero glow mt4"><div class="row" style="align-items:flex-start"><div class="grow">
+		<div class="small muted">${p.brand} · ${p.size}</div>
+		<div style="font-size:25px;font-weight:780;letter-spacing:-.7px;margin-top:2px">${p.name}</div>
+		<div class="row mt8" style="gap:6px;flex-wrap:wrap"><span class="pill app">${CATS[p.cat]}</span>${inR.map(s => `<span class="pill app">${SLOTS[s].n}</span>`).join("")}<span class="pill">${eur(p.price)}</span></div>
+	</div><div class="shape sh-cookie" style="background:var(--app);color:var(--on-app);width:52px;height:52px;font-size:26px;display:grid;place-items:center;flex:none"><i class="i" data-i="${p.icon}"></i></div></div></div>
+	<div class="mt12">${checkCard(p)}</div>
+	<div class="grid2 mt12">
+		<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><span class="b small">Online</span><span class="ai-b"><i class="i" data-i="creation"></i>AI</span></div>
+			${p.aiDone ? `<div class="mt8" style="font-size:28px;font-weight:780">${avg(p.online).toFixed(1)}</div>
+			${["Quality", "Formula", "Price"].map((k, i) => `<div class="rate mt8"><span class="k">${k}</span>${stars(p.online[i], 12)}</div>`).join("")}` : U.aiBusy === p.id ? `<div class="spin" style="width:30px;height:30px;margin:26px auto"></div>` : `<div class="btn tonal sm block" style="margin-top:34px" data-a="airate" data-p="${p.id}">Rate</div>`}</div>
+		<div class="card" style="padding:12px;box-shadow:inset 0 0 0 2px var(--app-soft)"><div class="b small">Mine</div>
+			<div class="mt8 appc" style="font-size:28px;font-weight:780">${avg(p.mine) ? avg(p.mine).toFixed(1) : "–"}</div>
+			${["Effect", "Price", "Feel"].map((k, i) => `<div class="rate mt8"><span class="k">${k}</span>${stars(p.mine[i], 14, id + ":" + i)}</div>`).join("")}</div>
+	</div>`;
+	if (p.status === "wish") {
+		h += `<div class="row mt16" style="gap:8px"><div class="btn quiet" style="flex:1" data-a="status" data-p="${id}" data-v="del"><i class="i" data-i="delete_outline"></i>Remove</div><div class="btn" style="flex:1.3" data-a="status" data-p="${id}" data-v="mine"><i class="i" data-i="shopping_outline"></i>I bought it</div></div>`;
+	} else {
+		h += `<div class="sect"><h3>Use</h3></div><div class="card">
+			<div class="use"><span class="nm">Recommended</span><div class="tr"><i style="width:100%;background:color-mix(in oklab,var(--app) 30%,var(--surface-3))"></i></div><span class="v">${recW}× wk</span></div>
+			<div class="use"><span class="nm">You · 4 weeks</span><div class="tr"><i style="width:${Math.round(myRec * 100)}%"></i></div><span class="v">${(Math.round(pw * 10) / 10).toString().replace(".", ",")}×</span></div>
+			${p.opened ? `<div class="pao mt16"><i class="i muted" data-i="timer_sand"></i><span>Opened ${fromKey(p.opened).getDate()} ${MN[fromKey(p.opened).getMonth()].slice(0, 3)}</span><div class="bar"><i style="width:${Math.round(ageFrac * 100)}%;${exp < 2 ? "background:var(--warn)" : ""}"></i></div><span class="b">${exp <= 0 ? "expired" : Math.ceil(exp) + " mo"}</span></div>` : ""}
+			${p.status === "mine" ? `<div class="row mt16" style="gap:10px"><span class="small muted" style="width:40px">Left</span><input type="range" class="lvl" min="0" max="100" step="5" value="${p.left}" data-in="left" data-p="${id}"><span class="small b" style="width:40px;text-align:right">${p.left} %</span></div>` : ""}
+			<div class="row mt12 small muted" style="justify-content:space-between"><span>~${eur(p.price / uses)} per use</span><span>${recTxt(p.rec)}</span></div>
+		</div>`;
+		if (p.status === "mine") h += inR.length ? `<div class="row mt8" style="gap:8px">${inR.map(s => `<div class="chip" data-a="gotoR" data-sl="${s}"><i class="i" data-i="${SLOTS[s].i}"></i>${SLOTS[s].n} · ${daysTxt(S.routine[s].find(e => e.p === id).d).replace("every day", "daily")}</div>`).join("")}</div>`
+			: `<div class="btn tonal block mt8" data-a="sheet" data-s="toRoutine" data-p="${id}"><i class="i" data-i="plus"></i>Add to routine</div>`;
+	}
+	h += `<div class="sect"><h3>Ingredients</h3></div><div class="row" style="gap:6px;flex-wrap:wrap">${ingChips(p)}</div>`;
+	const cf = conflicts(S.routine).filter(c => c.a.id === id || c.b.id === id);
+	const mates = [...new Set(inR.flatMap(s => S.routine[s].map(e => e.p)))].filter(x => x !== id && prod(x).status === "mine" && !isTask(prod(x)));
+	if (mates.length) {
+		h += `<div class="sect"><h3>Goes with</h3></div><div class="list">`;
+		for (const m of mates) { const bad = cf.find(c => c.a.id === m || c.b.id === m); h += `<div class="li plain" data-a="open" data-p="${m}"><i class="i ${bad ? "" : "appc"}" data-i="${bad ? "alert_outline" : "check_circle"}" style="font-size:20px;${bad ? "color:var(--warn)" : ""}"></i><div class="tx"><div class="tt">${prod(m).name}</div>${bad ? `<div class="st">not on the same ${bad.sl === "pm" ? "evening" : "morning"} · ${DN[bad.w]}</div>` : ""}</div></div>`; }
+		h += `</div>`;
+	}
+	return h;
+}
+
+function vRoutine() {
+	const sl = U.rSlot, list = S.routine[sl].filter(e => prod(e.p) && prod(e.p).status === "mine"), cf = conflicts(S.routine).filter(c => c.sl === sl);
+	let h = `<div class="appbar"><div class="grow"></div><div class="ib sm" data-a="sheet" data-s="settings"><i class="i" data-i="bell_outline"></i></div></div>
+	<div class="large">Routine</div>
+	<div class="seg mt12">${["am", "pm", "sh"].map(s => `<div class="${sl === s ? "on" : ""}" data-a="rslot" data-sl="${s}">${s === "sh" ? "Shower" : SLOTS[s].n}</div>`).join("")}</div>
+	<div class="row mt12" style="gap:8px"><i class="i muted" data-i="${sl === "sh" ? "help_circle_outline" : "bell_outline"}"></i><span class="small muted grow">${sl === "sh" ? "Ask “Shower today?” at" : "Reminder at"}</span><input type="time" class="timein" value="${S.times[sl]}" data-in="time" data-sl="${sl}"></div>
+	${sl === "sh" && S.set.plan ? (() => { const pl = showerPlan(), ks = [...pl.days].filter(k => k >= TODAY && k < key(addDays(NOW, 7))); return `<div class="card flat mt8 row" style="gap:10px;padding:12px 14px" data-a="sheet" data-s="settings"><i class="i" data-i="calendar_check_outline" style="font-size:20px;color:var(--sh)"></i><div class="grow"><div class="b small">${ks.map(k => k === TODAY ? "Today" : DN[wd(fromKey(k))]).join(" · ") || "–"}</div><div class="tiny muted">${pl.per}× a week${S.plan.per ? "" : " · auto"}</div></div><i class="i muted" data-i="chevron_right"></i></div>`; })() : ""}
+	<div class="mt12" id="rlist">`;
+	list.forEach((e, i) => { const P = prod(e.p), bad = cf.some(c => c.a.id === e.p || c.b.id === e.p); h += `<div class="step" draggable="true" data-drag="${i}"><i class="i drag" data-i="drag_vertical"></i><div data-a="sheet" data-s="days" data-sl="${sl}" data-p="${e.p}" style="display:contents">${ico(P)}<div class="tx"><div class="tt">${P.name}</div><div class="st" style="${bad ? "color:var(--warn)" : ""}">${daysTxt(e.d)}</div></div><i class="i muted" data-i="chevron_right"></i></div></div>`; });
+	h += `</div><div class="step mt8" style="background:transparent;box-shadow:inset 0 0 0 1.5px dashed var(--line);border:1.5px dashed var(--line)" data-a="sheet" data-s="addTo" data-sl="${sl}"><div class="bt" style="background:var(--app-soft);color:var(--app)"><i class="i" data-i="plus"></i></div><div class="tx"><div class="tt">Add product</div></div></div>`;
+	if (list.length) {
+		h += `<div class="sect"><h3>Week</h3></div><div class="card"><div class="wk"><span></span>${D1.map((x, i) => `<span class="h ${i === wd(NOW) ? "td" : ""}">${x}</span>`).join("")}`;
+		for (const e of list) { const P = prod(e.p); h += `<span class="n">${P.name}</span>${[0, 1, 2, 3, 4, 5, 6].map(w => `<i class="c ${e.d.includes(w) ? "on" : ""} ${P.tags.length ? "ac" : ""} ${cf.some(c => c.w === w && (c.a.id === e.p || c.b.id === e.p)) ? "bad" : ""}" data-a="cell" data-sl="${sl}" data-p="${e.p}" data-w="${w}"></i>`).join("")}`; }
+		h += `</div></div>`;
+	}
+	for (const c of cf) h += `<div class="warnc mt8"><i class="i" data-i="alert_outline"></i><div class="small grow">${DN[c.w]}: <b>${c.a.name}</b> and <b>${c.b.name}</b> together</div><span class="lnk" data-a="sheet" data-s="suggest">Fix</span></div>`;
+	return h;
+}
+
+function vCal() {
+	const m = U.calM, first = new Date(m.getFullYear(), m.getMonth(), 1), off = wd(first), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+	let h = `<div class="appbar"><div class="ib sm" data-a="calm" data-v="-1"><i class="i" data-i="chevron_left"></i></div><div class="grow" style="text-align:center;font-weight:700">${MN[m.getMonth()]} ${m.getFullYear()}</div><div class="ib sm" data-a="calm" data-v="1"><i class="i" data-i="chevron_right"></i></div></div>
+	<div class="cal mt8">${D1.map(x => `<div class="h">${x}</div>`).join("")}`;
+	for (let i = 0; i < off; i++) h += `<div></div>`;
+	let sh = 0, amF = 0, pmF = 0, n = 0;
+	for (let d = 1; d <= dim; d++) {
+		const k = key(new Date(m.getFullYear(), m.getMonth(), d)), L = S.log[k], past = k <= TODAY;
+		const a = past && slotState("am", k).full, p = past && slotState("pm", k).full;
+		if (past && L) { n++; if (L.shower) sh++; if (a) amF++; if (p) pmF++; }
+		h += `<div class="d ${L && L.shower ? "sh" : ""} ${planned(k) && !(L && L.shower) ? "pl" : ""} ${k === TODAY ? "today" : ""} ${k === U.calSel ? "sel" : ""} ${past ? "" : "o"}" data-a="calsel" data-k="${k}">${d}<div class="dots">${past && L ? `<i class="${a ? "a" : ""}"></i><i class="${p ? "p" : ""}"></i>` : ""}</div></div>`;
+	}
+	h += `</div><div class="lg mt12"><span><i class="sw" style="background:var(--am)"></i>Morning</span><span><i class="sw" style="background:var(--pm)"></i>Evening</span><span><i class="sw" style="background:color-mix(in oklab,var(--sh) 50%,transparent)"></i>Shower</span>${S.set.plan ? `<span><i class="sw" style="box-shadow:inset 0 0 0 1.5px var(--sh)"></i>Planned</span>` : ""}</div>
+	<div class="grid3 mt16">
+		<div class="card" style="padding:12px"><div style="font-size:22px;font-weight:780;color:var(--sh)">${sh}×</div><div class="tiny muted">showered</div></div>
+		<div class="card" style="padding:12px"><div style="font-size:22px;font-weight:780;color:var(--am)">${n ? Math.round(amF / n * 100) : 0} %</div><div class="tiny muted">mornings</div></div>
+		<div class="card" style="padding:12px"><div style="font-size:22px;font-weight:780;color:var(--pm)">${n ? Math.round(pmF / n * 100) : 0} %</div><div class="tiny muted">evenings</div></div>
+	</div>`;
+	const k = U.calSel, dd = fromKey(k), L = S.log[k], future = k > TODAY;
+	h += `<div class="sect"><h3>${DN[wd(dd)]} ${dd.getDate()} ${MN[dd.getMonth()].slice(0, 3)}</h3>${future ? "" : `<a data-a="calshower" data-k="${k}">${L && L.shower ? "Shower ✓" : "+ Shower"}</a>`}</div><div class="list">`;
+	for (const sl of ["am", "sh", "pm"]) {
+		let ps;
+		if (future) { if (sl === "sh" && !planned(k)) continue; const w = wd(dd); ps = S.routine[sl].filter(e => e.d.includes(w) && prod(e.p).status === "mine").map(e => e.p); }
+		else { if (sl === "sh" && !(L && L.shower)) continue; ps = sched(sl, k); }
+		if (!ps.length) continue;
+		const used = future ? ps : ps.filter(p => L && L[sl][p] === "d"), skipped = future ? [] : ps.filter(p => !(L && L[sl][p] === "d"));
+		h += `<div class="li plain"><i class="i" data-i="${SLOTS[sl].i}" style="font-size:20px;color:var(${SLOTS[sl].c})"></i><div class="tx"><div class="tt" style="white-space:normal">${used.length ? used.map(p => prod(p).name).join(" · ") : "–"}</div>${skipped.length ? `<div class="st">${skipped.map(p => prod(p).name).join(", ")} ${L && L[sl][skipped[0]] === "s" ? "skipped" : "not used"}${L && L.why[sl] ? " · " + L.why[sl].toLowerCase() : ""}</div>` : future ? `<div class="st">planned</div>` : ""}</div></div>`;
+	}
+	const rs = k <= TODAY ? ((L && L.rem) || []) : S.rem.filter(r => occurs(r, k));
+	for (const r of rs) h += `<div class="li plain"><i class="i" data-i="${r.icon}" style="font-size:20px;color:var(--app)"></i><div class="tx"><div class="tt">${r.name}</div><div class="st">${k <= TODAY ? "done" : r.time}</div></div></div>`;
+	return h + `</div>`;
+}
+
+// ── sheets ───────────────────────────────────────────────────────────────
+function sheet() {
+	const s = U.sheet; if (!s) return "";
+	if (s.t === "notall") {
+		const ss = slotState(s.sl, TODAY), L = day(TODAY);
+		return sheetWrap(`${title(SLOTS[s.sl].n, `${DN[wd(NOW)]}, ${NOW.getDate()} ${MN[NOW.getMonth()].slice(0, 3)}`)}<div class="mt12">${ss.ps.map(p => { const v = L[s.sl][p]; return `<div class="step ${v === "d" ? "done" : v === "s" ? "skip" : ""}" data-a="cycle" data-sl="${s.sl}" data-p="${p}">${ico(prod(p))}<div class="tx"><div class="tt">${prod(p).name}</div></div><div class="ck"><i class="i" data-i="${v === "s" ? "close" : "check"}"></i></div></div>`; }).join("")}</div>
+		<div class="sect"><h3>Why not</h3></div><div class="row" style="flex-wrap:wrap;gap:6px">${["Skin irritated", "Forgot", "Ran out", "Not home", "Too tired"].map(w => `<div class="chip ${L.why[s.sl] === w ? "on" : ""}" data-a="why" data-sl="${s.sl}" data-v="${w}">${w}</div>`).join("")}</div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet" style="flex:1" data-a="allslot" data-sl="${s.sl}" data-v="d">All used</div><div class="btn" style="flex:1" data-a="notallsave" data-sl="${s.sl}"><i class="i" data-i="check"></i>Save</div></div>`);
+	}
+	if (s.t === "ing") {
+		const g = ING[s.n] || {}, av = S.skin.avoid.includes(s.n), inP = S.products.filter(p => p.status !== "used" && p.ings.some(([n]) => n === s.n));
+		return sheetWrap(`${title(s.n, g.fx ? g.fx.join(" · ") : ING[s.n] ? "" : "Unknown ingredient")}
+		${g.flag ? `<div class="warnc mt12"><i class="i" data-i="alert_outline"></i><div class="small">${g.why}</div></div>` : ""}
+		${inP.length ? `<div class="sect"><h3>In</h3></div><div class="row" style="flex-wrap:wrap;gap:6px">${inP.map(p => `<span class="pill">${p.name}</span>`).join("")}</div>` : ""}
+		<div class="row mt16" style="gap:8px">${av ? `<div class="btn quiet block" data-a="avtog" data-n="${s.n}"><i class="i" data-i="check"></i>Don't avoid</div>` : `<div class="btn block" style="background:#ff6b7a;color:#2a0a10" data-a="avtog" data-n="${s.n}"><i class="i" data-i="cancel"></i>Avoid</div>`}</div>`);
+	}
+	if (s.t === "culprit") {
+		const c = s.list;
+		return sheetWrap(`${title("Avoid an ingredient?", s.ps.map(id => prod(id).name).join(", "))}
+		<div class="list mt8">${c.map(n => { const on = S.skin.avoid.includes(n), g = ING[n]; return `<div class="li plain" data-a="avtog" data-n="${n}" data-stay="1"><div class="tx"><div class="tt">${n}</div>${g && g.flag ? `<div class="st" style="color:var(--warn)">${g.why}</div>` : ""}</div><div class="toggle ${on ? "on" : ""}" style="${on ? "background:#ff6b7a" : ""}"></div></div>`; }).join("")}</div>
+		<div class="row mt16"><div class="btn block" data-a="close">Done</div></div>`);
+	}
+	if (s.t === "settings") {
+		const T = (k, n) => `<div class="li plain" data-a="set" data-k="${k}"><div class="tx"><div class="tt">${n}</div></div><div class="toggle ${S.set[k] ? "on" : ""}"></div></div>`;
+		return sheetWrap(`${title("Reminders")}<div class="list mt8">${T("rem", "Routine reminders")}${T("home", "Only when home")}${T("shq", "Ask about shower")}</div>
+		<div class="sect"><h3>My skin</h3></div>
+		<div class="row" style="flex-wrap:wrap;gap:6px">${TYPES.map(t => `<div class="chip ${S.skin.type === t ? "on" : ""}" data-a="sktype" data-v="${t}">${t}</div>`).join("")}</div>
+		<div class="small b mt12">Concerns</div><div class="row mt8" style="flex-wrap:wrap;gap:6px">${CONCERNS.map(t => `<div class="chip ${S.skin.concerns.includes(t) ? "on" : ""}" data-a="skl" data-k="concerns" data-v="${t}">${t}</div>`).join("")}</div>
+		<div class="small b mt12">Avoid</div><div class="row mt8" style="flex-wrap:wrap;gap:6px">${S.skin.avoid.map(n => `<div class="chip" data-a="ing" data-n="${n}"><i class="i" data-i="cancel" style="color:#ff6b7a"></i>${n}</div>`).join("") || `<span class="small muted">–</span>`}</div>
+		<div class="row mt8" style="gap:6px"><input class="search-in" style="margin:0;height:38px;font-size:14px" id="avin" list="inglist" placeholder="Ingredient"><datalist id="inglist">${Object.keys(ING).map(n => `<option value="${n}">`).join("")}</datalist><div class="ib sm" data-a="avadd"><i class="i" data-i="plus"></i></div></div>
+		<div class="list mt8"><div class="li plain" data-a="skpreg"><div class="tx"><div class="tt">Pregnant or breastfeeding</div></div><div class="toggle ${S.skin.preg ? "on" : ""}"></div></div></div>
+		<div class="sect"><h3>Shower days</h3></div>
+		<div class="list">${T("plan", "Plan shower days")}${S.set.plan ? (() => { const pl = showerPlan(); return `<div class="li plain"><div class="tx"><div class="tt">Per week</div><div class="st">${S.plan.per ? "fixed" : "auto, from the last 4 weeks"}</div></div><div class="stp"><div data-a="per" data-v="-1"><i class="i" data-i="minus"></i></div><b>${pl.per}</b><div data-a="per" data-v="1"><i class="i" data-i="plus"></i></div></div></div>
+			<div class="li plain" data-a="perauto"><div class="tx"><div class="tt">Auto</div></div><div class="toggle ${S.plan.per ? "" : "on"}"></div></div>
+			<div style="padding:6px 10px 4px"><div class="small b">Sport days</div><div class="daypick mt8">${D1.map((x, i) => `<div class="${S.plan.sport.includes(i) ? "on" : ""}" data-a="sport" data-w="${i}">${x}</div>`).join("")}</div></div>`; })() : ""}</div>
+		<div class="list mt8">${["am", "pm", "sh"].map(sl => `<div class="li plain"><i class="i" data-i="${SLOTS[sl].i}" style="font-size:20px;color:var(${SLOTS[sl].c})"></i><div class="tx"><div class="tt">${SLOTS[sl].n}</div></div><input type="time" class="timein" value="${S.times[sl]}" data-in="time" data-sl="${sl}"></div>`).join("")}</div>`);
+	}
+	if (s.t === "add") {
+		if (s.step === "busy") return sheetWrap(`<div class="spin"></div><div style="text-align:center" class="b">Reading ${s.src === "scan" ? "barcode" : s.src === "link" ? "page" : "ingredients"}…</div><div style="height:30px"></div>`);
+		if (s.step === "found") {
+			const c = { ...CANDIDATES[S.cand % CANDIDATES.length], id: "tmp", mine: [0, 0, 0], status: "new" };
+			return sheetWrap(`${title("Add product")}
+			<div class="card flat mt12 row" style="gap:12px">${ico(c, 1)}<div class="grow"><div class="b">${c.name}</div><div class="small muted">${c.brand} · ${c.size} · ${eur(c.price)}</div></div></div>
+			<div class="mt12">${checkCard(c)}</div>
+			<div class="row mt12" style="gap:6px;flex-wrap:wrap">${ingChips(c)}</div>
+			${s.ai === "done" ? `<div class="card flat mt12" style="padding:12px 14px"><div class="row" style="justify-content:space-between"><span class="b small">Online rating</span><span class="ai-b"><i class="i" data-i="creation"></i>AI</span></div>${["Quality", "Formula", "Price"].map((k, i) => `<div class="rate mt8"><span class="k">${k}</span>${stars(c.online[i], 16)}</div>`).join("")}</div>`
+				: s.ai === "busy" ? `<div class="card flat mt12 row" style="gap:12px;padding:12px 14px"><div class="spin" style="width:22px;height:22px;border-width:3px;margin:0"></div><span class="small b">Online rating</span></div>`
+				: `<div class="btn quiet block mt12" data-a="aiadd"><i class="i" data-i="creation"></i>Online rating</div>`}
+			<div class="row mt12" style="gap:8px"><div class="btn quiet" style="flex:1" data-a="addc" data-v="wish"><i class="i" data-i="heart_outline"></i>Wishlist</div><div class="btn" style="flex:1" data-a="addc" data-v="mine"><i class="i" data-i="check"></i>I own it</div></div>
+			<div class="btn quiet sm block mt8" style="background:transparent" data-a="notforme">Not for me</div>`);
+		}
+		return sheetWrap(`${title("Add product")}<div class="row mt12" style="gap:8px;align-items:stretch">
+			<div class="src" data-a="addsrc" data-v="scan"><i class="i" data-i="barcode_scan"></i>Scan</div>
+			<div class="src" data-a="addsrc" data-v="link"><i class="i" data-i="link_variant"></i>Link</div>
+			<div class="src" data-a="addsrc" data-v="photo"><i class="i" data-i="camera_outline"></i>Ingredients photo</div></div><div style="height:16px"></div>`);
+	}
+	if (s.t === "pmenu") {
+		const p = prod(s.p), I = (v, i, n) => `<div class="li plain" data-a="status" data-p="${p.id}" data-v="${v}"><i class="i" data-i="${i}" style="font-size:21px"></i><div class="tx"><div class="tt">${n}</div></div></div>`;
+		return sheetWrap(`${title(p.name, p.brand)}<div class="list mt8">${p.status !== "mine" ? I("mine", "check", "Move to Mine") : ""}${p.status !== "wish" ? I("wish", "heart_outline", "Move to Wishlist") : ""}${p.status === "mine" ? I("used", "archive_outline", "Used up") : ""}${p.status === "mine" || p.status === "used" ? I("rebuy", "cart_outline", "On shopping list") : ""}${I("del", "delete_outline", "Delete")}</div>`);
+	}
+	if (s.t === "toRoutine") {
+		const p = prod(s.p);
+		return sheetWrap(`${title("Add to routine", p.name)}<div class="list mt8">${["am", "pm", "sh"].map(sl => `<div class="li plain" data-a="toR" data-p="${p.id}" data-sl="${sl}"><i class="i" data-i="${SLOTS[sl].i}" style="font-size:21px;color:var(${SLOTS[sl].c})"></i><div class="tx"><div class="tt">${SLOTS[sl].n}</div></div><i class="i muted" data-i="chevron_right"></i></div>`).join("")}</div>`);
+	}
+	if (s.t === "rem") {
+		if (!s.r) { const o = s.p && S.rem.find(r => r.id === s.p); s.r = o ? { ...o } : { id: null, name: "", icon: "bell_outline", date: TODAY, time: "20:00", rep: "once" }; }
+		const r = s.r;
+		return sheetWrap(`${title(r.id ? r.name : "Reminder")}
+		<div class="row mt12" style="flex-wrap:wrap;gap:6px">${REM_PRESETS.map(([n, i]) => `<div class="chip ${r.name === n ? "on" : ""}" data-a="rempre" data-v="${n}" data-i2="${i}"><i class="i" data-i="${i}"></i>${n}</div>`).join("")}</div>
+		<input class="search-in" id="remname" placeholder="Name" value="${r.name}" data-in="rem" data-f="name">
+		<div class="row mt12" style="gap:8px"><input type="date" class="timein grow" style="flex:1;padding:10px" value="${r.date}" data-in="rem" data-f="date"><input type="time" class="timein" style="padding:10px" value="${r.time}" data-in="rem" data-f="time"></div>
+		<div class="seg mt12">${Object.entries(REP).map(([k, n]) => `<div class="${r.rep === k ? "on" : ""}" data-a="remrep" data-v="${k}" style="padding:8px 6px;font-size:12.5px">${n}</div>`).join("")}</div>
+		<div class="row mt16" style="gap:8px">${r.id ? `<div class="btn quiet" style="flex:1" data-a="remdel"><i class="i" data-i="delete_outline"></i>Delete</div>` : ""}<div class="btn" style="flex:1.3" data-a="remsave"><i class="i" data-i="check"></i>Save</div></div>`);
+	}
+	if (s.t === "addTo") {
+		const have = S.routine[s.sl].map(e => e.p), ps = S.products.filter(p => p.status === "mine" && !isTask(p) && !have.includes(p.id));
+		const haveT = have.map(prod).filter(isTask).map(p => p.name);
+		return sheetWrap(`${title("Add to " + SLOTS[s.sl].n.toLowerCase())}
+		<div class="sect"><h3>Without product</h3></div>
+		<div class="row" style="flex-wrap:wrap;gap:6px">${TASK_PRESETS.filter(([n]) => !haveT.includes(n)).map(([n, i]) => `<div class="chip" data-a="addtask" data-sl="${s.sl}" data-v="${n}" data-i2="${i}"><i class="i" data-i="${i}"></i>${n}</div>`).join("")}</div>
+		<div class="row mt8" style="gap:6px"><input class="search-in" style="margin:0;height:38px;font-size:14px" id="taskin" placeholder="Other step"><div class="ib sm" data-a="addtask" data-sl="${s.sl}"><i class="i" data-i="plus"></i></div></div>
+		<div class="sect"><h3>Products</h3></div><div class="list">${ps.length ? ps.map(p => `<div class="li" data-a="toR" data-p="${p.id}" data-sl="${s.sl}">${ico(p, 1)}<div class="tx"><div class="tt">${p.name}</div><div class="st">${p.brand} · ${recTxt(p.rec)}</div></div><i class="i appc" data-i="plus" style="font-size:22px"></i></div>`).join("") : `<div class="small muted" style="padding:20px;text-align:center">All products are in it</div>`}</div>`);
+	}
+	if (s.t === "days") {
+		const e = S.routine[s.sl].find(x => x.p === s.p), p = prod(s.p);
+		return sheetWrap(`${title(p.name, SLOTS[s.sl].n + (isTask(p) ? "" : " · recommended " + recTxt(p.rec)))}
+		<div class="daypick mt16">${D1.map((x, i) => `<div class="${e.d.includes(i) ? "on" : ""}" data-a="cell" data-sl="${s.sl}" data-p="${s.p}" data-w="${i}">${x}</div>`).join("")}</div>
+		<div class="row mt12" style="gap:6px"><div class="chip" data-a="days" data-sl="${s.sl}" data-p="${s.p}" data-v="all">Every day</div><div class="chip" data-a="days" data-sl="${s.sl}" data-p="${s.p}" data-v="alt">Every other day</div></div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet" style="flex:1" data-a="rmR" data-sl="${s.sl}" data-p="${s.p}"><i class="i" data-i="minus_circle_outline"></i>Remove</div>${isTask(p) ? "" : `<div class="btn" style="flex:1" data-a="open" data-p="${s.p}">Product</div>`}</div>`);
+	}
+	if (s.t === "suggest") {
+		const plan = suggest(), ch = diff(plan);
+		return sheetWrap(`${title("Suggested routine", "Your " + S.products.filter(p => p.status === "mine").length + " products · " + (S.skin.concerns.join(", ").toLowerCase() || "no concerns set"))}
+		${["am", "pm", "sh"].map(sl => `${slotHead(sl)}<div class="small" style="line-height:1.5">${plan[sl].filter(e => prod(e.p).status === "mine").map(e => `<b>${prod(e.p).name}</b>${e.d.length < 7 ? ` <span class="muted">(${e.d.map(i => DN[i]).join("/")})</span>` : ""}`).join(" → ") || "–"}</div>`).join("")}
+		<div class="sect"><h3>Changes</h3></div>
+		<div class="list">${ch.length ? ch.map(c => `<div class="li plain"><i class="i ${c.add ? "appc" : ""}" data-i="${c.add ? "plus_circle_outline" : "swap_horizontal"}" style="font-size:20px;${c.add ? "" : "color:var(--pm)"}"></i><div class="tx"><div class="tt" style="white-space:normal">${c.t}</div>${c.s ? `<div class="st">${c.s}</div>` : ""}</div></div>`).join("") : `<div class="small muted" style="padding:8px 4px">Your routine already fits.</div>`}</div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet" style="flex:1" data-a="close">Keep mine</div>${ch.length ? `<div class="btn" style="flex:1" data-a="apply"><i class="i" data-i="check"></i>Use this</div>` : ""}</div>`);
+	}
+	return "";
+}
+function suggest() {
+	const r = JSON.parse(JSON.stringify(S.routine)), goals = S.skin.concerns;
+	// vitamin C belongs to the morning
+	for (const sl of ["pm"]) r[sl] = r[sl].filter(e => { const p = prod(e.p); if (p.tags.includes("vitc")) { if (!r.am.some(x => x.p === e.p)) r.am.splice(Math.max(0, r.am.length - 1), 0, { p: e.p, d: e.d }); return false; } return true; });
+	const ret = r.pm.find(e => prod(e.p).tags.includes("retinoid") && prod(e.p).status === "mine");
+	const R = ret ? ret.d : [];
+	for (const e of r.pm) {
+		const p = prod(e.p); if (!p.tags.includes("exfoliant") || p.status !== "mine") continue;
+		const free = [0, 1, 2, 3, 4, 5, 6].filter(w => !R.includes(w)), want = Math.min(p.rec, free.length), pick = [];
+		for (let i = 0; i < want; i++) pick.push(free[Math.round(i * free.length / want)]);
+		e.d = [...new Set(pick)].sort();
+	}
+	// only products she owns: one that helps a concern but is in no slot gets a place
+	const used = new Set(["am", "pm", "sh"].flatMap(sl => r[sl].map(e => e.p)));
+	for (const p of S.products.filter(p => p.status === "mine" && !used.has(p.id) && p.cat !== "body" && p.cat !== "hair")) {
+		if (!goals.some(c => p.ings.some(([n]) => ING[n] && (ING[n].for || []).includes(c)))) continue;
+		if (p.tags.includes("vitc") || p.cat === "spf") r.am.splice(Math.max(0, r.am.length - 1), 0, { p: p.id, d: [0, 1, 2, 3, 4, 5, 6] });
+		else r.pm.splice(1, 0, { p: p.id, d: p.tags.includes("exfoliant") ? [0, 1, 2, 3, 4, 5, 6].filter(w => !R.includes(w)).slice(0, p.rec) : p.rec >= 7 ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6].filter(w => !R.includes(w)) });
+	}
+	// SPF last in the morning
+	r.am.sort((a, b) => (prod(a.p).cat === "spf") - (prod(b.p).cat === "spf"));
+	return r;
+}
+function diff(plan) {
+	const out = [];
+	for (const sl of ["am", "pm", "sh"]) for (const e of plan[sl]) {
+		if (!prod(e.p) || prod(e.p).status !== "mine") continue;
+		const o = S.routine[sl].find(x => x.p === e.p);
+		if (!o) { out.push({ add: 1, t: `${prod(e.p).name} → ${SLOTS[sl].n.toLowerCase()}`, s: daysTxt(e.d) }); continue; }
+		if (o.d.join() !== e.d.join()) out.push({ t: `${prod(e.p).name}: ${daysTxt(o.d)} → ${daysTxt(e.d)}`, s: "not with " + (plan.pm.filter(x => prod(x.p).tags.includes("retinoid")).map(x => prod(x.p).name)[0] || "") });
+	}
+	for (const sl of ["pm"]) for (const e of S.routine[sl]) if (!plan[sl].some(x => x.p === e.p)) out.push({ t: `${prod(e.p).name} → morning` });
+	return out;
+}
+
+// ── screens ──────────────────────────────────────────────────────────────
+function lock() {
+	let h = `<div class="screen-in lock" style="position:absolute;inset:0;display:flex;flex-direction:column">${status()}<div class="clock">${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</div><div class="date">${DN[wd(NOW)].replace("Mon", "Monday").replace("Tue", "Tuesday").replace("Wed", "Wednesday").replace("Thu", "Thursday").replace("Fri", "Friday").replace("Sat", "Saturday").replace("Sun", "Sunday")}, ${NOW.getDate()} ${MN[NOW.getMonth()]}</div><div style="flex:1"></div>`;
+	for (const n of U.notifs) {
+		const hd = `<div class="hd"><span class="ai"><i class="i" data-i="face_woman_shimmer_outline"></i></span>Skin · now<span style="margin-left:auto" data-a="ndis" data-n="${n.id}"><i class="i" data-i="close"></i></span></div>`;
+		if (n.k === "am" || n.k === "pm") { const ss = slotState(n.k, TODAY); h += `<div class="notif">${hd}<div class="t" data-a="nopen">${SLOTS[n.k].n} routine</div><div class="b" data-a="nopen">${ss.ps.map(p => prod(p).name).join(" · ")}</div><div class="acts"><div class="p" data-a="nact" data-n="${n.id}" data-v="done">Done</div><div data-a="nact" data-n="${n.id}" data-v="notall">Not all</div><div data-a="nact" data-n="${n.id}" data-v="skip">Skip</div></div></div>`; }
+		if (n.k === "shower") h += `<div class="notif">${hd}<div class="t">${planned(TODAY) ? "Shower day today" : "Shower today?"}</div><div class="b">${S.routine.sh.filter(e => e.d.includes(wd(NOW))).map(e => prod(e.p).name).join(" and ")} go before it.</div><div class="acts"><div class="p" data-a="nact" data-n="${n.id}" data-v="shyes">Yes</div><div data-a="nact" data-n="${n.id}" data-v="shno">No</div></div></div>`;
+		if (n.k === "rem") { const r = S.rem.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]; if (r) h += `<div class="notif">${hd}<div class="t">${r.name}</div><div class="b">${r.time}${r.rep !== "once" ? " · " + REP[r.rep].toLowerCase() : ""}</div><div class="acts"><div class="p" data-a="nrem" data-n="${n.id}" data-p="${r.id}" data-v="done">Done</div><div data-a="nrem" data-n="${n.id}" data-p="${r.id}" data-v="hour">In 1 h</div><div data-a="nrem" data-n="${n.id}" data-p="${r.id}" data-v="tmr">Tomorrow</div></div></div>`; }
+		if (n.k === "empty") { const p = S.products.filter(p => p.status === "mine" && !isTask(p)).sort((a, b) => a.left - b.left)[0]; h += `<div class="notif">${hd}<div class="t">${p.name} is almost empty</div><div class="b">${p.left} % left</div><div class="acts"><div class="p" data-a="nact" data-n="${n.id}" data-v="rebuy" data-p="${p.id}">On shopping list</div><div data-a="ndis" data-n="${n.id}">Later</div></div></div>`; }
+	}
+	return h + `<div class="unlock" data-a="mode" data-v="home"><i class="i" data-i="chevron_up"></i><br>Tap to unlock</div></div>`;
+}
+function home() {
+	const sl = dueSlot(), ss = slotState(sl, TODAY), L = day(TODAY);
+	const r0 = S.set.plan ? -3 : -6, r1 = S.set.plan ? 3 : 0;
+	let wk = ""; for (let i = r0; i <= r1; i++) { const d = addDays(NOW, i), k = key(d); wk += `<i class="${S.log[k] && S.log[k].shower ? "sh" : ""} ${planned(k) && !(S.log[k] && S.log[k].shower) ? "pl" : ""} ${i === 0 ? "td" : ""}">${S.log[k] && S.log[k].shower ? `<b class="i" data-i="check"></b>` : ""}</i>`; }
+	let hd = ""; for (let i = r0; i <= r1; i++) hd += `<span>${D1[wd(addDays(NOW, i))]}</span>`;
+	return `<div class="screen-in home" style="position:absolute;inset:0;display:flex;flex-direction:column">${status()}
+	<div style="padding:30px 26px 20px"><div style="font-size:54px;font-weight:300;letter-spacing:-2px;line-height:1">${pad(NOW.getHours())}:${pad(NOW.getMinutes())}</div><div style="opacity:.75;margin-top:4px">${DN[wd(NOW)]}, ${NOW.getDate()} ${MN[NOW.getMonth()].slice(0, 3)}</div></div>
+	<div class="hw"><div class="row" style="justify-content:space-between"><span class="wl" data-a="mode" data-v="app"><i class="i" data-i="${SLOTS[sl].i}" style="color:var(${SLOTS[sl].c})"></i>${SLOTS[sl].n}</span><span class="wl">${ss.done} / ${ss.total}</span></div>
+		<div class="mt4">${ss.ps.map(p => `<div class="wli ${L[sl][p] === "d" ? "done" : ""}" data-a="tick" data-sl="${sl}" data-p="${p}"><span class="hck ${L[sl][p] === "d" ? "on" : ""}"><i class="i" data-i="check"></i></span><span class="tt">${prod(p).name}</span></div>`).join("") || `<div class="small" style="opacity:.6;padding:8px 0">Nothing planned</div>`}</div>
+		${ss.total && !ss.full ? `<div class="row mt8"><div class="pillbtn" data-a="allslot" data-sl="${sl}" data-v="d"><i class="i" data-i="check"></i>All done</div></div>` : ss.total ? `<div class="small mt8" style="opacity:.7;text-align:center">All done</div>` : ""}
+	</div>
+	<div class="hw"><div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="shower_head" style="color:var(--sh)"></i>Shower</span><span class="wl">${(() => { const pl = showerPlan(); return pl && pl.next ? "Next: " + nextTxt(pl.next) : Array.from({ length: 7 }, (_, i) => S.log[key(addDays(NOW, i - 6))]).filter(x => x && x.shower).length + "× in 7 days"; })()}</span></div>
+		<div class="wkdots">${hd}${wk}</div>
+		<div class="row mt8"><div class="pillbtn" style="background:${L.shower ? "rgba(255,255,255,.12)" : "var(--sh)"};color:${L.shower ? "#fff" : "#04202b"}" data-a="shower"><i class="i" data-i="shower_head"></i>${L.shower ? "Showered today ✓" : "Showered today"}</div></div>
+	</div>
+	<div style="flex:1"></div>
+	<div class="appgrid" style="margin-bottom:34px">
+		<div><div class="ic"><i class="i" data-i="phone"></i></div>Phone</div>
+		<div><div class="ic"><i class="i" data-i="message_outline"></i></div>Messages</div>
+		<div><div class="ic"><i class="i" data-i="camera_outline"></i></div>Camera</div>
+		<div data-a="mode" data-v="app"><div class="ic me"><i class="i" data-i="face_woman_shimmer_outline"></i></div>Skin</div>
+	</div></div>`;
+}
+
+function render() {
+	const sc = $("#screen"), top = sc.querySelector(".scroll") ? sc.querySelector(".scroll").scrollTop : 0;
+	let h;
+	if (U.mode === "lock") h = lock();
+	else if (U.mode === "home") h = home();
+	else {
+		const cur = U.stack[U.stack.length - 1];
+		const body = cur ? vProduct(cur) : U.tab === "today" ? vToday() : U.tab === "products" ? vProducts() : U.tab === "routine" ? vRoutine() : vCal();
+		const fab = cur ? "" : U.tab === "products" ? `<div class="fab" data-a="sheet" data-s="add"><i class="i" data-i="plus"></i>Add</div>` : U.tab === "routine" ? `<div class="fab" data-a="sheet" data-s="suggest"><i class="i" data-i="creation"></i>Suggest</div>` : "";
+		h = `${status()}<div class="scroll view" data-v="${cur || U.tab}">${body}<div style="height:120px"></div></div>${fab}${dock()}${sheet()}`;
+	}
+	if (U.toast) h += `<div class="toast"><i class="i" data-i="check_circle"></i>${U.toast.t}${U.toast.undo ? `<span class="u" data-a="undo">Undo</span>` : ""}</div>`;
+	const keep = sc.dataset.view === (U.mode + (U.stack.at(-1) || U.tab));
+	sc.innerHTML = h; sc.dataset.view = U.mode + (U.stack.at(-1) || U.tab);
+	const s = sc.querySelector(".scroll"); if (s && keep) { s.classList.remove("view"); s.scrollTop = top; }
+	const sh = sc.querySelector(".sheet"); if (sh && U.sheetSeen === U.sheet) { sh.style.animation = "none"; sc.querySelector(".scrim").style.animation = "none"; } U.sheetSeen = U.sheet;
+	glyph(sc);
+	const q = sc.querySelector("#q"); if (q) { q.oninput = () => { U.q = q.value; render(); const n = $("#q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }; if (U.focusQ) { q.focus(); U.focusQ = false; } }
+	document.querySelectorAll("#demo [data-d^=mode]").forEach(b => b.classList.toggle("on", b.dataset.d === "mode:" + U.mode));
+	save();
+}
+let tt; const toast = (t, undo) => { U.toast = { t, undo }; clearTimeout(tt); tt = setTimeout(() => { U.toast = null; render(); }, 3500); };
+let undoSnap = null; const snap = () => { undoSnap = JSON.stringify(S); };
+
+// ── actions ──────────────────────────────────────────────────────────────
+const A = {
+	tab: d => { U.tab = d.t; U.stack = []; U.sheet = null; },
+	open: d => { U.sheet = null; U.mode = "app"; U.stack.push(d.p); },
+	back: () => { U.stack.pop(); },
+	addtask: d => {
+		let n = d.v, ic = d.i2 || "checkbox_marked_circle_outline";
+		if (!n) { n = (document.getElementById("taskin").value || "").trim(); if (!n) return; }
+		let t = S.products.find(p => isTask(p) && p.name.toLowerCase() === n.toLowerCase());
+		if (!t) { t = { id: "t" + (S.nid++), kind: "task", name: n, brand: "", cat: "task", icon: ic, price: 0, size: "", online: [0, 0, 0], mine: [0, 0, 0], ings: [], tags: [], rec: 14, status: "mine", aiDone: true, left: 100, opened: null, pao: 12 }; S.products.push(t); }
+		S.routine[d.sl].push({ p: t.id, d: [0, 1, 2, 3, 4, 5, 6] }); U.sheet = null; toast(`${n} → ${SLOTS[d.sl].n.toLowerCase()}`);
+	},
+	rempre: d => { const r = U.sheet.r; r.name = d.v; r.icon = d.i2; },
+	remrep: d => { U.sheet.r.rep = d.v; },
+	remsave: () => { const r = U.sheet.r; r.name = (document.getElementById("remname").value || "").trim() || r.name; if (!r.name) return; if (!REM_PRESETS.some(([n]) => n === r.name) && r.icon === "bell_outline") r.icon = "bell_outline"; if (r.id) S.rem = S.rem.map(x => x.id === r.id ? r : x); else { r.id = "r" + (S.nid++); S.rem.push(r); } U.sheet = null; toast(`${r.name} · ${whenTxt(r.date)} ${r.time}`); },
+	remdel: () => { snap(); S.rem = S.rem.filter(x => x.id !== U.sheet.r.id); U.sheet = null; toast("Deleted", 1); },
+	remdone: d => { const r = S.rem.find(x => x.id === d.p); if (!r) return; const L = day(TODAY); (L.rem = L.rem || []).push({ name: r.name, icon: r.icon }); if (r.rep === "once") { S.rem = S.rem.filter(x => x !== r); toast(r.name + " done"); } else { r.date = nextDate(r); toast(`${r.name} done · next ${whenTxt(r.date)}`); } },
+	nrem: d => { U.notifs = U.notifs.filter(x => x.id !== +d.n); const r = S.rem.find(x => x.id === d.p); if (!r) return; if (d.v === "done") A.remdone(d); if (d.v === "tmr") r.date = key(addDays(NOW, 1)); if (d.v === "hour") { const t = new Date(NOW.getTime() + 36e5); r.date = key(t); r.time = pad(t.getHours()) + ":" + pad(t.getMinutes()); } },
+	close: () => { U.sheet = (U.sheet && U.sheet.prev) || null; },
+	ing: d => { U.sheet = { t: "ing", n: d.n, prev: U.sheet }; },
+	avtog: d => { const a = S.skin.avoid; S.skin.avoid = a.includes(d.n) ? a.filter(x => x !== d.n) : [...a, d.n]; if (!d.stay) U.sheet = (U.sheet && U.sheet.prev) || null; },
+	avadd: () => { const v = (document.getElementById("avin").value || "").trim(); if (v) { const n = Object.keys(ING).find(k => k.toLowerCase() === v.toLowerCase()) || v; if (!S.skin.avoid.includes(n)) S.skin.avoid.push(n); } },
+	notallsave: d => { const L = day(TODAY); U.sheet = null; if (L.why[d.sl] === "Skin irritated") { const ids = Object.keys(L[d.sl]); const c = culprits(ids); if (c.length) U.sheet = { t: "culprit", ps: ids, list: c }; } },
+	sheet: d => { U.sheet = { t: d.s, sl: d.sl, p: d.p, step: d.src ? "busy" : null, src: d.src, goals: [] }; if (d.src) A.addsrc({ v: d.src }, true); },
+	shower: () => { const L = day(TODAY); L.shower = !L.shower; if (!L.shower) L.sh = {}; },
+	tick: d => { const L = day(TODAY)[d.sl]; L[d.p] = L[d.p] === "d" ? undefined : "d"; if (!L[d.p]) delete L[d.p]; if (slotState(d.sl, TODAY).full) toast(SLOTS[d.sl].n + " done"); },
+	cycle: d => { const L = day(TODAY)[d.sl]; L[d.p] = L[d.p] === "d" ? "s" : L[d.p] === "s" ? undefined : "d"; if (!L[d.p]) delete L[d.p]; },
+	why: d => { const W = day(TODAY).why; W[d.sl] = W[d.sl] === d.v ? undefined : d.v; },
+	allslot: d => { const L = day(TODAY); slotState(d.sl, TODAY).ps.forEach(p => L[d.sl][p] = d.v); if (d.v === "d") { U.sheet = null; toast(SLOTS[d.sl].n + " done"); } },
+	set: d => { S.set[d.k] = !S.set[d.k]; },
+	per: d => { const pl = showerPlan(); S.plan.per = Math.min(7, Math.max(1, pl.per + +d.v)); },
+	perauto: () => { S.plan.per = S.plan.per ? 0 : showerPlan().per; },
+	sport: d => { const w = +d.w, a = S.plan.sport; S.plan.sport = a.includes(w) ? a.filter(x => x !== w) : [...a, w].sort(); },
+	pseg: d => { U.prodSeg = d.k; },
+	cat: d => { U.cat = d.k; },
+	search: () => { U.q = U.q === null ? "" : null; U.focusQ = true; },
+	rate: d => { const [id, i] = d.k.split(":"); const p = prod(id); p.mine[+i] = p.mine[+i] === +d.v ? 0 : +d.v; if (+i === 2 && p.mine[2] && p.mine[2] <= 2 && culprits([id]).length) U.sheet = { t: "culprit", ps: [id], list: culprits([id]) }; },
+	status: d => {
+		const p = prod(d.p); U.sheet = null; snap();
+		if (d.v === "del") { S.products = S.products.filter(x => x !== p); for (const sl in S.routine) S.routine[sl] = S.routine[sl].filter(e => e.p !== p.id); U.stack.pop(); toast("Deleted", 1); return; }
+		if (d.v === "rebuy") { toast("On shopping list"); return; }
+		if (d.v === "mine" && p.status === "wish") { p.opened = TODAY; p.left = 100; toast("Moved to Mine"); }
+		if (d.v === "used") { p.left = 0; for (const sl in S.routine) S.routine[sl] = S.routine[sl].filter(e => e.p !== p.id); toast("Used up · removed from routine", 1); }
+		if (d.v === "wish") toast("Moved to Wishlist", 1);
+		p.status = d.v;
+	},
+	toR: d => { const p = prod(d.p); const days = p.rec >= 7 ? [0, 1, 2, 3, 4, 5, 6] : [0, 2, 4, 6].slice(0, Math.max(1, p.rec)); if (!S.routine[d.sl].some(e => e.p === d.p)) { const arr = S.routine[d.sl]; const spf = arr.findIndex(e => prod(e.p).cat === "spf" || /cream/i.test(prod(e.p).name)); arr.splice(spf < 0 ? arr.length : spf, 0, { p: d.p, d: days }); } U.sheet = null; U.stack = []; U.tab = "routine"; U.rSlot = d.sl; toast(`${p.name} → ${SLOTS[d.sl].n.toLowerCase()}`); },
+	rmR: d => { snap(); S.routine[d.sl] = S.routine[d.sl].filter(e => e.p !== d.p); U.sheet = null; toast("Removed", 1); },
+	gotoR: d => { U.stack = []; U.tab = "routine"; U.rSlot = d.sl; },
+	cell: d => { const e = S.routine[d.sl].find(x => x.p === d.p), w = +d.w; e.d = e.d.includes(w) ? e.d.filter(x => x !== w) : [...e.d, w].sort(); },
+	days: d => { const e = S.routine[d.sl].find(x => x.p === d.p); e.d = d.v === "all" ? [0, 1, 2, 3, 4, 5, 6] : [0, 2, 4, 6]; },
+	rslot: d => { U.rSlot = d.sl; },
+	sktype: d => { S.skin.type = d.v; },
+	skl: d => { const a = S.skin[d.k]; S.skin[d.k] = a.includes(d.v) ? a.filter(x => x !== d.v) : [...a, d.v]; },
+	skpreg: () => { S.skin.preg = !S.skin.preg; },
+	aiadd: () => { U.sheet.ai = "busy"; const ref = U.sheet; setTimeout(() => { if (U.sheet === ref) { ref.ai = "done"; render(); } }, 1100); },
+	airate: d => { U.aiBusy = d.p; setTimeout(() => { const p = prod(d.p); if (p) p.aiDone = true; U.aiBusy = null; render(); }, 1100); },
+	apply: () => { snap(); S.routine = suggest(); U.sheet = null; toast("Routine updated", 1); },
+	calm: d => { U.calM = new Date(U.calM.getFullYear(), U.calM.getMonth() + +d.v, 1); },
+	calsel: d => { U.calSel = d.k; },
+	calshower: d => { const L = S.log[d.k] || day(d.k); L.shower = !L.shower; if (L.shower) S.routine.sh.filter(e => e.d.includes(wd(fromKey(d.k)))).forEach(e => L.sh[e.p] = "d"); else L.sh = {}; },
+	notforme: () => { S.cand++; U.sheet = null; },
+	addsrc: (d, inPlace) => { if (!inPlace) U.sheet = { ...U.sheet, step: "busy", src: d.v }; const ref = U.sheet; setTimeout(() => { if (U.sheet === ref) { U.sheet = { ...ref, step: "found" }; render(); } }, 700); },
+	addc: d => { const c = CANDIDATES[S.cand % CANDIDATES.length]; S.cand++; const id = "p" + (S.nid++); S.products.push({ ...JSON.parse(JSON.stringify(c)), id, aiDone: U.sheet && U.sheet.ai === "done", status: d.v, mine: [0, 0, 0], left: 100, opened: d.v === "mine" ? TODAY : null }); U.sheet = null; U.prodSeg = d.v; U.tab = "products"; U.stack = [id]; toast(d.v === "mine" ? "Added" : "On wishlist"); },
+	undo: () => { if (undoSnap) { S = JSON.parse(undoSnap); undoSnap = null; } U.toast = null; },
+	mode: d => { U.mode = d.v; U.sheet = null; },
+	nopen: () => { U.mode = "app"; U.tab = "today"; U.stack = []; },
+	ndis: d => { U.notifs = U.notifs.filter(n => n.id !== +d.n); },
+	nact: d => {
+		const n = U.notifs.find(x => x.id === +d.n); U.notifs = U.notifs.filter(x => x !== n); const L = day(TODAY);
+		if (d.v === "done") slotState(n.k, TODAY).ps.forEach(p => L[n.k][p] = "d");
+		if (d.v === "skip") slotState(n.k, TODAY).ps.forEach(p => L[n.k][p] = "s");
+		if (d.v === "notall") { U.mode = "app"; U.tab = "today"; U.stack = []; U.sheet = { t: "notall", sl: n.k }; }
+		if (d.v === "shyes") L.shower = true;
+		if (d.v === "shno") { L.shower = false; L.sh = {}; }
+		if (d.v === "rebuy") { /* goes to Todos */ }
+	},
+};
+$("#screen").addEventListener("click", ev => {
+	const el = ev.target.closest("[data-a]"); if (!el) return;
+	ev.stopPropagation(); const fn = A[el.dataset.a]; if (!fn) return;
+	fn({ ...el.dataset }); render();
+});
+$("#screen").addEventListener("input", ev => {
+	const el = ev.target;
+	if (el.dataset.in === "left") { prod(el.dataset.p).left = +el.value; el.nextElementSibling.textContent = el.value + " %"; save(); }
+	if (el.dataset.in === "rem" && U.sheet && U.sheet.r) { U.sheet.r[el.dataset.f] = el.value; }
+	if (el.dataset.in === "time") { S.times[el.dataset.sl] = el.value; save(); }
+});
+$("#screen").addEventListener("change", ev => { if (ev.target.dataset.in === "left") render(); });
+// drag to reorder in Routine
+let dragI = null;
+$("#screen").addEventListener("dragstart", ev => { const s = ev.target.closest("[data-drag]"); if (s) { dragI = +s.dataset.drag; ev.dataTransfer.effectAllowed = "move"; } });
+$("#screen").addEventListener("dragover", ev => { const s = ev.target.closest("[data-drag]"); if (s && dragI !== null) { ev.preventDefault(); document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); s.classList.add("drag-over"); } });
+$("#screen").addEventListener("drop", ev => {
+	const s = ev.target.closest("[data-drag]"); if (!s || dragI === null) return; ev.preventDefault();
+	const vis = S.routine[U.rSlot].filter(e => prod(e.p) && prod(e.p).status === "mine"), from = vis[dragI], to = vis[+s.dataset.drag], arr = S.routine[U.rSlot];
+	arr.splice(arr.indexOf(from), 1); arr.splice(arr.indexOf(to) + (dragI < +s.dataset.drag ? 1 : 0), 0, from); dragI = null; render();
+});
+$("#screen").addEventListener("dragend", () => { dragI = null; document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); });
+
+let nid = 1;
+$("#demo").addEventListener("click", ev => {
+	const b = ev.target.closest("[data-d]"); if (!b) return;
+	const [k, v] = b.dataset.d.split(":");
+	if (k === "mode") { U.mode = v; U.sheet = null; }
+	if (k === "notif") { U.notifs = U.notifs.filter(n => n.k !== v); U.notifs.unshift({ id: nid++, k: v }); U.mode = "lock"; }
+	if (k === "reset") { localStorage.removeItem(LS); S = seed(); U.stack = []; U.sheet = null; U.notifs = []; U.tab = "today"; U.mode = "app"; }
+	render();
+});
+glyph(document.getElementById("demo"));
+render();
+})();
+</script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

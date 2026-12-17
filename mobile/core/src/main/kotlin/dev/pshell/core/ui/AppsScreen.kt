@@ -1,5 +1,9 @@
 package dev.pshell.core.ui
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.Lang
+
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +45,11 @@ import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Chevron
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.EmptyState
 import dev.pshell.lib.ui.ListRow
 import dev.pshell.lib.ui.Sub
 import dev.pshell.lib.ui.Theme
@@ -74,40 +83,49 @@ private fun AppIcon(pkg: String, size: Int = 42) {
 }
 
 private fun mb(bytes: Long) = if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "${(bytes / 1_000_000).coerceAtLeast(1)} MB"
-private fun day(ms: Long) = SimpleDateFormat("d MMM", Locale.ENGLISH).format(Date(ms))
-private fun stamp(ms: Long) = SimpleDateFormat("d MMM HH:mm", Locale.ENGLISH).format(Date(ms))
-private fun build(a: StoreApp) = "Build ${a.version.ifEmpty { a.code.toString() }}"
+private fun day(ms: Long) = SimpleDateFormat("d MMM", Lang.locale).format(Date(ms))
+private fun stamp(ms: Long) = SimpleDateFormat("d MMM HH:mm", Lang.locale).format(Date(ms))
+private fun build(a: StoreApp) = tr("Build %s", a.version.ifEmpty { a.code.toString() })
 
-private enum class AppsPage { Detail, Settings, Installed }
+/** Installs, asking Android first once whether netcore may ([AllowSheet]). */
+private class Installer(private val app: App) {
+	var asking by mutableStateOf<List<StoreApp>?>(null)
+
+	fun install(list: List<StoreApp>) {
+		if (app.appStore.canInstall()) app.appStore.install(list) else asking = list
+	}
+
+	@Composable
+	fun Sheet() {
+		asking?.let { list -> AllowSheet(app, { asking = null }) { asking = null; app.appStore.install(list) } }
+	}
+}
 
 @Composable
-fun AppsScreen(app: App) {
+private fun rememberInstaller(app: App) = remember { Installer(app) }
+
+/** "Check now": Apps' header icon. */
+private suspend fun check(app: App) {
+	val store = app.appStore
+	if (store.refresh()) app.say(store.updates().size.let { if (it == 0) tr("Everything up to date") else trn(it, "%d update", "%d updates") })
+	else app.say(tr("The server does not answer"))
+}
+
+@Composable
+fun AppsScreen(app: App, onApp: (String) -> Unit, onInstalled: () -> Unit) {
 	val store = app.appStore
 	val apps by store.apps.collectAsState()
 	val installed by store.installed.collectAsState()
 	val jobs by store.jobs.collectAsState()
 	val scope = rememberCoroutineScope()
-	var page by rememberSaveable { mutableStateOf<AppsPage?>(null) }
-	var detail by rememberSaveable { mutableStateOf<String?>(null) }
-	var asking by remember { mutableStateOf<List<StoreApp>?>(null) }
+	val installer = rememberInstaller(app)
 	LaunchedEffect(Unit) { store.refresh() }
 
-	fun install(list: List<StoreApp>) {
-		if (store.canInstall()) store.install(list) else asking = list
-	}
-
-	var fromInstalled by rememberSaveable { mutableStateOf(false) }
-	when (page) {
-		AppsPage.Detail -> apps.firstOrNull { it.pkg == detail }?.let { a -> return AppDetail(app, a, ::install) { page = if (fromInstalled) AppsPage.Installed else null } }
-		AppsPage.Settings -> return AppSettings(app) { page = null }
-		AppsPage.Installed -> return InstalledList(app, { page = null }) { pkg -> detail = pkg; fromInstalled = true; page = AppsPage.Detail }
-		null -> {}
-	}
 	val updates = store.updates()
 	val missing = apps.filter { it.pkg !in installed }
 	val upToDate = apps.filter { a -> installed[a.pkg]?.let { !store.isNew(a, it) } == true }
 	Body(onRefresh = { scope.launch { store.refresh() } }) {
-		Head("Apps") { IconBtn("cog_outline") { page = AppsPage.Settings } }
+		PageHeader(tr("Apps"), actions = listOf(HeaderAction("sync") { scope.launch { check(app) } }))
 		val busy = jobs.isNotEmpty()
 		if (updates.isNotEmpty() || busy) Row(
 			Modifier.padding(bottom = 4.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.primarySoft).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -115,45 +133,45 @@ fun AppsScreen(app: App) {
 		) {
 			Column(Modifier.weight(1f)) {
 				val current = jobs.entries.firstOrNull { it.value !is AppJob.Waiting }
-				Text(if (busy) "Updating ${jobs.size} " + (if (jobs.size == 1) "app" else "apps") else "${updates.size} " + (if (updates.size == 1) "update" else "updates"),
+				Text(if (busy) trn(jobs.size, "Updating %d app", "Updating %d apps") else trn(updates.size, "%d update", "%d updates"),
 					color = Theme.colors.fg, style = Theme.text(15f, 700))
 				Text(when {
 					current != null -> (apps.firstOrNull { it.pkg == current.key }?.name ?: "") + " " + jobText(current.value)
 					else -> mb(updates.sumOf { it.size })
 				}, color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
-			if (busy) Btn("Stop", { store.stop() }, primary = false, height = 38.dp, size = 13f, padding = 14.dp)
-			else Btn("Update all", { install(updates) }, height = 38.dp, size = 13f, padding = 14.dp)
+			if (busy) Btn(tr("Stop"), { store.stop() }, primary = false, height = 38.dp, size = 13f, padding = 14.dp)
+			else Btn(tr("Update all"), { installer.install(updates) }, height = 38.dp, size = 13f, padding = 14.dp)
 		}
 		if (updates.isNotEmpty()) {
-			Label("Updates")
+			Label(tr("Updates"))
 			Card(tight = true) {
-				for (a in updates) StoreRow(a, "${build(a)} · ${mb(a.size)}", jobs[a.pkg], { detail = a.pkg; fromInstalled = false; page = AppsPage.Detail }) {
-					Btn("Update", { install(listOf(a)) }, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
+				for (a in updates) StoreRow(a, "${build(a)} · ${mb(a.size)}", jobs[a.pkg], { onApp(a.pkg) }) {
+					Btn(tr("Update"), { installer.install(listOf(a)) }, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
 				}
 			}
 		}
 		if (missing.isNotEmpty()) {
-			Label("Not installed")
+			Label(tr("Not installed"))
 			Card(tight = true) {
-				for (a in missing) StoreRow(a, mb(a.size), jobs[a.pkg], { detail = a.pkg; fromInstalled = false; page = AppsPage.Detail }) {
-					Btn("Install", { install(listOf(a)) }, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
+				for (a in missing) StoreRow(a, mb(a.size), jobs[a.pkg], { onApp(a.pkg) }) {
+					Btn(tr("Install"), { installer.install(listOf(a)) }, primary = false, height = 34.dp, size = 13f, padding = 14.dp)
 				}
 			}
 		}
 		if (upToDate.isNotEmpty()) Card(tight = true, modifier = Modifier.padding(top = 12.dp)) {
-			ListRow("check_circle_outline", "${upToDate.size} installed", subtitle = { Sub("Up to date") }, onClick = { page = AppsPage.Installed }) { Chevron() }
+			ListRow("check_circle_outline", tr("%d installed", upToDate.size), subtitle = { Sub(tr("Up to date")) }, onClick = onInstalled) { Chevron() }
 		}
-		if (apps.isEmpty()) Text("No apps on the server yet", Modifier.padding(top = 30.dp).fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(14f))
+		if (apps.isEmpty()) EmptyState("package_variant_closed", tr("No apps"))
 	}
-	asking?.let { list -> AllowSheet(app, { asking = null }) { asking = null; store.install(list) } }
+	installer.Sheet()
 }
 
 private fun jobText(job: AppJob) = when (job) {
-	AppJob.Waiting -> "waiting"
-	is AppJob.Confirm -> "waits for you"
+	AppJob.Waiting -> tr("waiting")
+	is AppJob.Confirm -> tr("waits for you")
 	is AppJob.Downloading -> "${(job.fill * 100).toInt()} %"
-	AppJob.Installing -> "installing"
+	AppJob.Installing -> tr("installing")
 }
 
 @Composable
@@ -169,30 +187,34 @@ private fun StoreRow(a: StoreApp, sub: String, job: AppJob?, onClick: () -> Unit
 		}
 		when (job) {
 			null -> end()
-			AppJob.Waiting -> Text("Waiting", color = Theme.colors.muted, style = Theme.text(12f))
+			AppJob.Waiting -> Text(tr("Waiting"), color = Theme.colors.muted, style = Theme.text(12f))
 			is AppJob.Downloading -> Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Bar(job.fill, Modifier.weight(1f))
 				Text("${(job.fill * 100).toInt()} %", color = Theme.colors.muted, style = Theme.text(11.5f))
 			}
-			AppJob.Installing -> Text("Installing…", color = Theme.colors.muted, style = Theme.text(12f))
+			AppJob.Installing -> Text(tr("Installing…"), color = Theme.colors.muted, style = Theme.text(12f))
 			is AppJob.Confirm -> {
 				val context = LocalContext.current
-				Btn("Confirm", { runCatching { context.startActivity(job.intent) } }, height = 34.dp, size = 13f, padding = 14.dp)
+				Btn(tr("Confirm"), { runCatching { context.startActivity(job.intent) } }, height = 34.dp, size = 13f, padding = 14.dp)
 			}
 		}
 	}
 }
 
 @Composable
-private fun AppDetail(app: App, a: StoreApp, install: (List<StoreApp>) -> Unit, onBack: () -> Unit) {
+fun AppDetail(app: App, pkg: String, onBack: () -> Unit) {
 	val store = app.appStore
+	val apps by store.apps.collectAsState()
 	val installed by store.installed.collectAsState()
 	val jobs by store.jobs.collectAsState()
+	val installer = rememberInstaller(app)
+	val a = apps.firstOrNull { it.pkg == pkg } ?: return Body(onRefresh = {}, dock = false) { BackHeader("", onBack) }
+	val install = installer::install
 	val mine = installed[a.pkg]
-	var auto by remember { mutableStateOf(store.autoFor(a.pkg)) }
-	BackHandler(onBack = onBack)
-	Body(onRefresh = {}) {
-		BackHead("", onBack)
+	var auto by remember(a.pkg) { mutableStateOf(store.autoFor(a.pkg)) }
+	installer.Sheet()
+	Body(onRefresh = {}, dock = false) {
+		BackHeader(a.name, onBack)
 		Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 			AppIcon(a.pkg, 64)
 			Column {
@@ -202,20 +224,20 @@ private fun AppDetail(app: App, a: StoreApp, install: (List<StoreApp>) -> Unit, 
 		}
 		val job = jobs[a.pkg]
 		Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			if (mine != null && a.pkg != app.packageName) Btn("Open", { store.open(a.pkg) }, Modifier.weight(1f), primary = false, height = 46.dp)
+			if (mine != null && a.pkg != app.packageName) Btn(tr("Open"), { store.open(a.pkg) }, Modifier.weight(1f), primary = false, height = 46.dp)
 			when {
 				job is AppJob.Confirm -> {
 					val context = LocalContext.current
-					Btn("Confirm", { runCatching { context.startActivity(job.intent) } }, Modifier.weight(1f), height = 46.dp)
+					Btn(tr("Confirm"), { runCatching { context.startActivity(job.intent) } }, Modifier.weight(1f), height = 46.dp)
 				}
 				job != null -> Btn(jobText(job).replaceFirstChar { it.uppercase() }, {}, Modifier.weight(1f), height = 46.dp, enabled = false)
-				mine == null -> Btn("Install", { install(listOf(a)) }, Modifier.weight(1f), height = 46.dp)
-				store.isNew(a, mine) -> Btn("Update", { install(listOf(a)) }, Modifier.weight(1f), height = 46.dp)
+				mine == null -> Btn(tr("Install"), { install(listOf(a)) }, Modifier.weight(1f), height = 46.dp)
+				store.isNew(a, mine) -> Btn(tr("Update"), { install(listOf(a)) }, Modifier.weight(1f), height = 46.dp)
 			}
 		}
 		val news = a.notes.filter { mine == null || it.first > mine.updated }.ifEmpty { a.notes.take(3) }.take(8)
 		if (news.isNotEmpty()) {
-			Label(if (mine != null && store.isNew(a, mine)) "What’s new" else "Latest changes")
+			Label(if (mine != null && store.isNew(a, mine)) tr("What’s new") else tr("Latest changes"))
 			Card {
 				for ((i, n) in news.withIndex()) {
 					if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Theme.colors.line, thickness = 1.dp)
@@ -225,13 +247,13 @@ private fun AppDetail(app: App, a: StoreApp, install: (List<StoreApp>) -> Unit, 
 			}
 		}
 		Card(tight = true) {
-			if (mine != null) Line("Installed", "Build ${mine.version.ifEmpty { mine.code.toString() }}")
-			Line("Size", mb(a.size))
+			if (mine != null) Line(tr("Installed"), tr("Build %s", mine.version.ifEmpty { mine.code.toString() }))
+			Line(tr("Size"), mb(a.size))
 			Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-				Text("Auto-update", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
-				Toggle(auto) { auto = it; store.setAutoFor(a.pkg, it) }
+				Text(tr("Auto-update"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
+				dev.pshell.lib.ui.KitToggle(auto, { auto = it; store.setAutoFor(a.pkg, it) })
 			}
-			if (mine != null && a.pkg != app.packageName) ListRow("delete_outline", "Uninstall", iconColor = Theme.colors.red, onClick = { store.uninstall(a.pkg) })
+			if (mine != null && a.pkg != app.packageName) ListRow("delete_outline", tr("Uninstall"), iconColor = Theme.colors.red, onClick = { store.uninstall(a.pkg) })
 		}
 	}
 }
@@ -245,85 +267,30 @@ private fun Line(title: String, value: String) {
 }
 
 @Composable
-private fun InstalledList(app: App, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun InstalledList(app: App, onBack: () -> Unit, onOpen: (String) -> Unit) {
 	val store = app.appStore
 	val apps by store.apps.collectAsState()
 	val installed by store.installed.collectAsState()
-	BackHandler(onBack = onBack)
-	Body(onRefresh = {}) {
-		BackHead("Installed", onBack)
+	Body(onRefresh = {}, dock = false) {
+		BackHeader(tr("Installed"), onBack)
 		Card(tight = true) {
-			for (a in apps.filter { x -> installed[x.pkg]?.let { !store.isNew(x, it) } == true }) StoreRow(a, "Build ${installed[a.pkg]?.version.orEmpty()}", null, { onOpen(a.pkg) }) { Chevron() }
-		}
-	}
-}
-
-@Composable
-private fun AppSettings(app: App, onBack: () -> Unit) {
-	val store = app.appStore
-	val checked by store.checked.collectAsState()
-	val scope = rememberCoroutineScope()
-	var auto by remember { mutableStateOf(store.auto) }
-	var wifi by remember { mutableStateOf(store.wifiOnly) }
-	var notify by remember { mutableStateOf(store.notifyAfter) }
-	val total by store.size.collectAsState()
-	BackHandler(onBack = onBack)
-	Body(onRefresh = {}) {
-		BackHead("Settings", onBack)
-		Card(tight = true) {
-			ListRow("update", "Auto-update") { Toggle(auto) { auto = it; store.auto = it } }
-			ListRow("wifi", "Only on Wi‑Fi") { Toggle(wifi) { wifi = it; store.wifiOnly = it } }
-			ListRow("bell_outline", "Notify after updates") { Toggle(notify) { notify = it; store.notifyAfter = it } }
-		}
-		Label("Widgets")
-		Card {
-			var alpha by remember { mutableStateOf(app.widgetAlpha) }
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				Glyph("opacity", 20f, Theme.colors.muted)
-				Text("Background", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
-				Text("${(alpha * 100).toInt()} %", color = Theme.colors.muted, style = Theme.text(13f))
-			}
-			androidx.compose.material3.Slider(
-				alpha, { alpha = it }, onValueChangeFinished = { app.widgetAlpha = alpha }, valueRange = 0f..1f, steps = 9,
-				colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary, inactiveTrackColor = Theme.colors.surface3),
-			)
-		}
-		Card(tight = true) {
-			ListRow("sync", "Check now", subtitle = { Sub(if (checked > 0) "Last ${stamp(checked)}" else "Never") }, onClick = {
-				scope.launch {
-					if (store.refresh()) app.say(store.updates().size.let { if (it == 0) "Everything up to date" else "$it " + if (it == 1) "update" else "updates" })
-					else app.say("The server does not answer")
-				}
-			})
-			if (total > 0) ListRow("package_variant_closed", "On the server", subtitle = { Sub(mb(total)) })
+			for (a in apps.filter { x -> installed[x.pkg]?.let { !store.isNew(x, it) } == true }) StoreRow(a, tr("Build %s", installed[a.pkg]?.version.orEmpty()), null, { onOpen(a.pkg) }) { Chevron() }
 		}
 	}
 }
 
 /** Android asks once whether netcore may install apps; after the settings the installs start. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AllowSheet(app: App, onClose: () -> Unit, onAllowed: () -> Unit) {
 	val context = LocalContext.current
-	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	var sent by remember { mutableStateOf(false) }
 	val foreground by app.foreground.collectAsState()
 	LaunchedEffect(foreground) { if (sent && foreground && app.appStore.canInstall()) onAllowed() }
-	ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = Theme.colors.surface) {
-		Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 30.dp)) {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-				Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) {
-					Glyph("cellphone_arrow_down", 26f)
-				}
-				Column {
-					Text("Install apps", color = Theme.colors.fg, style = Theme.text(20f, 700))
-					Text("Allow netcore in the next screen", Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
-				}
-			}
-			Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Btn("Cancel", onClose, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
-				Btn("Allow", { sent = true; context.startActivity(app.appStore.allowIntent()) }, Modifier.weight(1f), height = 52.dp, size = 15f)
-			}
+	KitSheet(onClose, tr("Install apps")) {
+		Text(tr("Allow netcore in the next screen"), color = Theme.colors.muted, style = Theme.text(13f))
+		Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Btn(tr("Cancel"), onClose, Modifier.weight(1f), primary = false)
+			Btn(tr("Allow"), { sent = true; context.startActivity(app.appStore.allowIntent()) }, Modifier.weight(1f))
 		}
 	}
 }

@@ -58,6 +58,7 @@ AREAS = {
     "vault": (USER, "/api/vault"),
     "chats": (USER, "sync"),
     "mind": (USER, "sync"),            # sealed on the phone (Mind app); not even the admin reads its records
+    "skin": (USER, "sync"),            # Skin app: products, routine, days, own reminders, skin profile
     "words": (USER, "sync"),
     "rhymes": (USER, "sync"),
     "music": (USER, "sync"),
@@ -72,9 +73,11 @@ AREAS = {
     "sessions": (USER, "/api/sessions"),
     "login_history": (USER, "/api/log"),
     "smarthome": (HOUSEHOLD, "/api/smarthome"),
+    "ai_requests": (HOUSEHOLD, "sync"),   # sync `ai`: Skin's product ratings and Kitchen's recipe imports, answered by Claude Code in the AI worker on the Pi (aiwork.py) or on a member's PC (skinai.py, kitchenai.py, nothing else)
     "plugs": (ADMIN, "/api/smarthome/devices"),
     "weather": (HOUSEHOLD, "pc"),
     "food": (HOUSEHOLD, "sync"),
+    "kitchen": (HOUSEHOLD, "sync"),       # Kitchen app: shop list, pantry, recipes, plan, receipts; /api/kitchen parses pages and asks for offers
     "apps": (HOUSEHOLD, "/api/apps"),
     "shared_calendars": (SHARED, "baikal"),
     "shared_expenses": (SHARED, "/api/expenses/groups"),
@@ -96,6 +99,7 @@ AREAS = {
 ROUTES = {
     "/login": PUBLIC, "/logout": PUBLIC, "/{tail}": PUBLIC,     # the portal's files
     "/api/health": PUBLIC, "/api/verify": PUBLIC,
+    "/api/ai-worker": PUBLIC,                 # the AI worker on the Pi: its service key, from the Pi only (aiwork.py)
     "POST /api/auth/login": PUBLIC, "GET /api/auth/next": PUBLIC,
     "/api/auth": USER, "/api/sessions": USER,
     "GET /api/log": USER,                     # own entries; an admin's: the security log
@@ -109,7 +113,7 @@ ROUTES = {
     "/api/devices": DEVICE, "/api/devices/self": DEVICE, "/api/devices/{id}/grants": SHARED,
     "/api/devices/{id}/grants/{user}": SHARED,
     "/api/power": DEVICE, "/api/canvas": DEVICE, "/api/canvas/scenes": USER,
-    "/api/peers": USER, "/api/sync": USER, "/api/vault": USER,
+    "/api/peers": USER, "/api/sync": USER, "/api/vault": USER, "/api/presence": USER,
     "/api/reminders": USER, "/api/watches": USER, "/api/browse": USER,
     "/api/apps": HOUSEHOLD,                   # the app store: every member installs, an admin publishes
     "/api/games": USER, "/api/words": USER, "/api/streams": USER, "/api/contacts": USER,
@@ -117,6 +121,7 @@ ROUTES = {
     "/api/calendar/backups": ADMIN,
     "/api/expenses": USER, "/api/expenses/groups": SHARED,
     "/api/smarthome": HOUSEHOLD,
+    "/api/kitchen": HOUSEHOLD,                # recipe pages, offers nearby
     "POST /api/smarthome/devices/{id}/power": ADMIN,      # plugs
     "PUT /api/smarthome/devices/{id}/schedule": ADMIN,    # plugs' auto-off
     "PUT /api/smarthome/printer": ADMIN,                  # the printer's address

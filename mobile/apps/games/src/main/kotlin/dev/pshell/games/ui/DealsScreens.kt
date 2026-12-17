@@ -1,5 +1,6 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,36 +42,43 @@ import dev.pshell.lib.ui.KitPill
 import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
-import dev.pshell.lib.ui.IconBtn
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.Segmented
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.ListRow
 import dev.pshell.lib.ui.Theme
 import kotlinx.coroutines.launch
 
-/** Screen 5: what is free now and soon (pcore, Epic and Steam). */
+/** Screen 5: the deals – what is free now and soon (pcore, Epic and Steam) | the wish list. */
 @Composable
-fun FreeScreen(app: App, shell: Shell) {
+fun DealsScreen(app: App, shell: Shell, nav: Nav) {
+	val repo = app.repo
+	var adding by remember { mutableStateOf(false) }
+	Body({ repo.refreshDeals() }) {
+		PageHeader(tr("Deals"), actions = if (nav.deal == 1) listOf(HeaderAction("plus") { adding = true }) else emptyList())
+		Segmented(listOf(tr("Free"), tr("Wishlist")), nav.deal, { nav.deal = it }, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp))
+		if (nav.deal == 0) FreeList(app, shell) else WishList(app, shell)
+	}
+	if (adding) AddWish(app) { adding = false }
+}
+
+@Composable
+private fun FreeList(app: App, shell: Shell) {
 	val repo = app.repo
 	val free by repo.free.collectAsState()
 	val soon by repo.soon.collectAsState()
-	var telling by remember { mutableStateOf(repo.prefs.getBoolean("tell-free", true)) }
 	val now = System.currentTimeMillis() / 1000
-	Body({ repo.refreshDeals() }) {
-		BigHead("Free") {
-			IconBtn(if (telling) "bell_outline" else "bell_off_outline") {
-				telling = !telling
-				repo.prefs.edit().putBoolean("tell-free", telling).apply()
-			}
-		}
-		if (free.isEmpty()) Quiet("Nothing free right now")
-		else {
-			FreeHero(app, free.first(), now) { shell.open(free.first().url) }
-			if (free.size > 1) Card(tight = true) { for (game in free.drop(1)) FreeRow(app, game, now) { shell.open(game.url) } }
-		}
-		if (soon.isNotEmpty()) {
-			Label("Next week")
-			Card(tight = true) { for (game in soon) FreeRow(app, game, now, null) }
-		}
+	if (free.isEmpty()) EmptyState("gift_outline", tr("Nothing free"))
+	else {
+		FreeHero(app, free.first(), now) { shell.open(free.first().url) }
+		if (free.size > 1) Card(tight = true) { for (game in free.drop(1)) FreeRow(app, game, now) { shell.open(game.url) } }
+	}
+	if (soon.isNotEmpty()) {
+		Label(tr("Next week"))
+		Card(tight = true) { for (game in soon) FreeRow(app, game, now, null) }
 	}
 }
 
@@ -81,13 +89,13 @@ private fun FreeHero(app: App, game: FreeGame, now: Long, onGet: () -> Unit) {
 		Picture(app, game.image, game.title, Modifier.fillMaxSize(), radius = 0.dp)
 		Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color(0xD9000000))))
 		val left = if (game.until > 0) Format.left(game.until, now) else ""
-		if (left.isNotEmpty()) KitPill("$left left", Tone.Ok, "timer_outline", Modifier.align(Alignment.TopStart).padding(14.dp))
+		if (left.isNotEmpty()) KitPill(tr("%s left", left), Tone.Ok, "timer_outline", Modifier.align(Alignment.TopStart).padding(14.dp))
 		Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			Column(Modifier.weight(1f)) {
 				StoreTag(game.store)
 				Text(game.title, Modifier.padding(top = 6.dp), color = androidx.compose.ui.graphics.Color.White, style = Theme.text(22f, 750, (-0.5).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
 			}
-			Btn("Get", onGet, height = 42.dp, size = 14f, padding = 18.dp)
+			Btn(tr("Get"), onGet, height = 42.dp, size = 14f, padding = 18.dp)
 		}
 	}
 }
@@ -102,14 +110,14 @@ private fun FreeRow(app: App, game: FreeGame, now: Long, onGet: (() -> Unit)?) {
 			Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				StoreTag(game.store)
 				val time = when {
-					onGet == null && game.from > 0 -> "from ${Format.moment(game.from, now)}"
-					game.until > 0 -> "until ${Format.moment(game.until, now)}"
+					onGet == null && game.from > 0 -> tr("from %s", Format.moment(game.from, now))
+					game.until > 0 -> tr("until %s", Format.moment(game.until, now))
 					else -> ""
 				}
 				if (time.isNotEmpty()) Text(time, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 			}
 		}
-		if (onGet != null) Btn("Get", onGet, height = 34.dp, size = 13f, padding = 14.dp)
+		if (onGet != null) Btn(tr("Get"), onGet, height = 34.dp, size = 13f, padding = 14.dp)
 	}
 }
 
@@ -122,41 +130,36 @@ private fun StoreTag(store: String) {
 	)
 }
 
-/** Screen 6: the wish list with the stores' prices; on sale first. */
+/** the wish list with the stores' prices; on sale first */
 @Composable
-fun WishlistScreen(app: App, shell: Shell) {
+private fun WishList(app: App, shell: Shell) {
 	val repo = app.repo
 	val wishes by repo.wishes.collectAsState()
 	val scope = rememberCoroutineScope()
-	var adding by remember { mutableStateOf(false) }
 	var open by remember { mutableStateOf<Wish?>(null) }
 	val sale = wishes.filter { it.onSale || it.atTarget }.sortedByDescending { it.discount }
 	val watching = wishes.filter { it !in sale }
-	Body({ repo.refreshDeals() }) {
-		BigHead("Wishlist") { IconBtn("plus") { adding = true } }
-		if (wishes.isEmpty()) Quiet("Nothing wished for")
-		sale.firstOrNull()?.takeIf { it.onSale }?.let { best ->
-			Hero(Modifier.padding(bottom = 12.dp), accent = Theme.colors.green, onClick = { open = best }) {
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-					Picture(app, best.image.ifEmpty { steamHeader(best) }, best.title, Modifier.size(96.dp, 64.dp), radius = 16.dp)
-					Column(Modifier.weight(1f)) {
-						BigNumber("−${best.discount} %", size = 32f, color = Theme.colors.green)
-						Text(best.title, color = Theme.colors.fg, style = Theme.text(14.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
-						Text(listOfNotNull(best.text.ifEmpty { null }, if (best.atTarget) "target reached" else null).joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
-					}
+	if (wishes.isEmpty()) EmptyState("heart_outline", tr("Wishlist empty"))
+	sale.firstOrNull()?.takeIf { it.onSale }?.let { best ->
+		Hero(Modifier.padding(bottom = 12.dp), accent = Theme.colors.green, onClick = { open = best }) {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+				Picture(app, best.image.ifEmpty { steamHeader(best) }, best.title, Modifier.size(96.dp, 64.dp), radius = 16.dp)
+				Column(Modifier.weight(1f)) {
+					BigNumber("−${best.discount} %", size = 32f, color = Theme.colors.green)
+					Text(best.title, color = Theme.colors.fg, style = Theme.text(14.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Text(listOfNotNull(best.text.ifEmpty { null }, if (best.atTarget) tr("target reached") else null).joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
 				}
 			}
 		}
-		if (sale.isNotEmpty()) {
-			Label("On sale")
-			Card(tight = true) { for (wish in sale) WishRow(app, wish) { open = wish } }
-		}
-		if (watching.isNotEmpty()) {
-			Label("Watching")
-			Card(tight = true) { for (wish in watching) WishRow(app, wish) { open = wish } }
-		}
 	}
-	if (adding) AddWish(app) { adding = false }
+	if (sale.isNotEmpty()) {
+		Label(tr("On sale"))
+		Card(tight = true) { for (wish in sale) WishRow(app, wish) { open = wish } }
+	}
+	if (watching.isNotEmpty()) {
+		Label(tr("Watching"))
+		Card(tight = true) { for (wish in watching) WishRow(app, wish) { open = wish } }
+	}
 	open?.let { wish ->
 		WishSheet(app, wish, onOpen = { shell.open(wish.url) }, onDismiss = { open = null }) { scope.launch { repo.unwish(wish) } }
 	}
@@ -178,9 +181,9 @@ private fun WishRow(app: App, wish: Wish, onClick: () -> Unit) {
 					color = Theme.colors.bg, style = Theme.text(11f, 800), maxLines = 1,
 				)
 				val note = when {
-					wish.atTarget -> "target reached"
-					wish.lowest -> "lowest so far"
-					wish.target != null -> "Target ${Format.target(wish.target)}"
+					wish.atTarget -> tr("target reached")
+					wish.lowest -> tr("lowest so far")
+					wish.target != null -> tr("Target %s", Format.target(wish.target))
 					else -> dev.pshell.games.data.Tells.store(wish.store)
 				}
 				Text(note, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
@@ -205,10 +208,9 @@ private fun AddWish(app: App, onDismiss: () -> Unit) {
 	val scope = rememberCoroutineScope()
 	var text by remember { mutableStateOf("") }
 	val request = Share.parse(text)
-	Sheet(onDismiss) {
-		SheetTitle("Add to wishlist")
-		Field(text, { text = it }, "Store link", Modifier.padding(top = 10.dp, bottom = 16.dp), icon = "link_variant")
-		Btn(request?.title ?: "Add", {
+	KitSheet(onDismiss, tr("Add to wishlist")) {
+		Field(text, { text = it }, tr("Store link"), Modifier.padding(bottom = 16.dp), icon = "link_variant")
+		Btn(request?.title ?: tr("Add"), {
 			val wanted = request ?: return@Btn
 			scope.launch { if (app.repo.wish(wanted) != null) onDismiss() }
 		}, Modifier.fillMaxWidth(), icon = "heart_outline", height = 52.dp, enabled = request != null)
@@ -220,18 +222,17 @@ private fun AddWish(app: App, onDismiss: () -> Unit) {
 private fun WishSheet(app: App, wish: Wish, onOpen: () -> Unit, onDismiss: () -> Unit, onRemove: () -> Unit) {
 	val scope = rememberCoroutineScope()
 	var target by remember(wish.id) { mutableStateOf(wish.target?.let { Format.target(it).removeSuffix(" €") }.orEmpty()) }
-	Sheet(onDismiss) {
-		SheetTitle(wish.title)
-		Row(Modifier.padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Field(target, { target = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(9) }, "Target €", Modifier.weight(1f), icon = "target",
+	KitSheet(onDismiss, wish.title) {
+		Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			Field(target, { target = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(9) }, tr("Target €"), Modifier.weight(1f), icon = "target",
 				keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
-			Btn("Set", {
+			Btn(tr("Set"), {
 				scope.launch { if (app.repo.target(wish, Format.cents(target))) onDismiss() }
 			}, height = 48.dp, padding = 16.dp, enabled = target.isEmpty() || Format.cents(target) != null)
 		}
 		Card(tight = true) {
-			if (wish.url.isNotEmpty()) ListRow("open_in_new", "Store page", onClick = { onOpen(); onDismiss() })
-			ListRow("delete_outline", "Remove", iconColor = Theme.colors.red, onClick = { onRemove(); onDismiss() })
+			if (wish.url.isNotEmpty()) ListRow("open_in_new", tr("Store page"), onClick = { onOpen(); onDismiss() })
+			ListRow("delete_outline", tr("Remove"), iconColor = Theme.colors.red, onClick = { onRemove(); onDismiss() })
 		}
 	}
 }

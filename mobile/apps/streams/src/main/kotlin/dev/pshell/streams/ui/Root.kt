@@ -1,5 +1,6 @@
 package dev.pshell.streams.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,12 +47,16 @@ interface Shell {
 	val inPip: Boolean
 }
 
-enum class TabId(val label: String, val icon: String) {
-	Tonight("Tonight", "television_play"),
-	Plan("Plan", "calendar_week"),
-	Explore("Explore", "compass_outline"),
-	Series("Series", "playlist_play"),
-	Channels("Channels", "rss"),
+enum class TabId(val icon: String) {
+	Tonight("television_play"),
+	Explore("compass_outline"),
+	Library("bookshelf");
+
+	val label: String get() = when (this) {
+		Tonight -> tr("Tonight")
+		Explore -> tr("Explore")
+		Library -> tr("Library")
+	}
 }
 
 /** A screen over the tabs. */
@@ -59,12 +64,18 @@ sealed interface Page {
 	data class Show(val series: String) : Page
 	data class Workshop(val series: String) : Page
 	data object Search : Page
+	data object Inbox : Page
+	data object Settings : Page
 	/** a video (from [at] seconds, else where it was left) or a channel live */
 	data class Play(val video: String = "", val source: String = "", val at: Double? = null) : Page
 }
 
 class Nav {
 	var tab by mutableStateOf(TabId.Tonight)
+	/** Tonight's segment: the week's plan instead of tonight */
+	var week by mutableStateOf(false)
+	/** Library's chip: channels instead of series */
+	var channels by mutableStateOf(false)
 	val pages = mutableStateListOf<Page>()
 
 	fun push(page: Page) {
@@ -91,9 +102,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -132,15 +143,15 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Show -> SeriesPage(app, nav, page.series)
 				is Page.Workshop -> WorkshopPage(app, nav, page.series)
 				Page.Search -> SearchPage(app, nav)
+				Page.Inbox -> InboxPage(app, nav)
+				Page.Settings -> StreamsSettings(app, nav)
 				else -> when (nav.tab) {
 					TabId.Tonight -> TonightScreen(app, nav)
-					TabId.Plan -> PlanScreen(app, nav)
 					TabId.Explore -> ExploreScreen(app, nav)
-					TabId.Series -> SeriesList(app, nav)
-					TabId.Channels -> ChannelsScreen(app, nav)
+					TabId.Library -> LibraryScreen(app, nav)
 				}
 			}
-			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+			Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}

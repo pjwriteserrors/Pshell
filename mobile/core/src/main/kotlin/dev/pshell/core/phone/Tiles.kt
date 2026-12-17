@@ -55,3 +55,20 @@ class UnlockTile : PcTile() {
 
 	override fun onClick() = open(Unlocks.intent(this, front?.id.orEmpty()), 2)
 }
+
+/** A new idea (netcore's Ideas): opens the sheet, no PC needed. */
+class IdeaTile : TileService() {
+	override fun onStartListening() {
+		qsTile?.apply {
+			state = Tile.STATE_INACTIVE
+			updateTile()
+		}
+	}
+
+	override fun onClick() {
+		val intent = Intent(this, dev.pshell.core.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+			.putExtra(dev.pshell.core.MainActivity.EXTRA_IDEA, "new")
+		if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 5, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+		else @Suppress("DEPRECATION") startActivityAndCollapse(intent)
+	}
+}

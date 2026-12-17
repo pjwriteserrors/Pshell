@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,19 +47,17 @@ fun UpdatesScreen(app: App, shell: Shell, nav: Nav) {
 	var expanded by remember(pc?.id) { mutableStateOf(false) }
 	var source by remember(pc?.id) { mutableStateOf(0) }
 	Screen {
-		Head("Updates") {
-			if (pc != null && pc.linked && updates?.running != true) IconBtn(if (updates?.checking == true) "timer_sand" else "refresh") { repo.act(pc.id, "updates", "check", done = "Checking on ${pc.name}") }
-		}
+		dev.pshell.lib.ui.BackHeader(tr("Updates"), nav::pop, action = if (pc != null && pc.linked && updates?.running != true) dev.pshell.lib.ui.HeaderAction(if (updates?.checking == true) "timer_sand" else "refresh") { repo.act(pc.id, "updates", "check", done = tr("Checking on %s", pc.name)) } else null)
 		PcChips(pcs, if (selected == Repo.SERVER) "" else selected, label = { one -> all[one.id]?.let { "${one.name} · ${it.count}" } ?: one.name }, onSelect = repo::select)
 		when {
-			pc == null -> Empty("update", "No PC")
+			pc == null -> Empty("update", tr("No PC"))
 			!pc.linked && updates == null -> Empty(pcIcon(pc), "${pc.name} · ${Repo.offline(pc)}")
-			updates == null -> Empty("update", "Asking ${pc.name}")
+			updates == null -> Empty("update", tr("Asking %s", pc.name))
 			else -> {
 				dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp)) {
-					dev.pshell.lib.ui.BigNumber("${updates.count}", unit = if (updates.count == 1) "update" else "updates", size = 52f)
+					dev.pshell.lib.ui.BigNumber("${updates.count}", unit = if (updates.count == 1) tr("update") else tr("updates"), size = 52f)
 					Text(
-						if (updates.checking) "Checking" else updates.lastCheck.takeIf { it > 0 }?.let { "Checked ${Format.clock(it)}" }.orEmpty(),
+						if (updates.checking) tr("Checking") else updates.lastCheck.takeIf { it > 0 }?.let { tr("Checked %s", Format.clock(it)) }.orEmpty(),
 						color = Theme.colors.muted, style = Theme.text(13f),
 					)
 					if (updates.count > 0) {
@@ -68,7 +67,7 @@ fun UpdatesScreen(app: App, shell: Shell, nav: Nav) {
 							if (updates.aur > 0) androidx.compose.foundation.layout.Box(Modifier.weight(updates.aur.toFloat()).fillMaxSize().background(Theme.colors.pink))
 						}
 						Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-							Text("Repo ${updates.repo}", color = Theme.colors.primary, style = Theme.text(12.5f, 600))
+							Text(tr("Repo %d", updates.repo), color = Theme.colors.primary, style = Theme.text(12.5f, 600))
 							Text("AUR ${updates.aur}", color = Theme.colors.pink, style = Theme.text(12.5f, 600))
 						}
 					}
@@ -78,34 +77,34 @@ fun UpdatesScreen(app: App, shell: Shell, nav: Nav) {
 				) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 						Glyph("newspaper_variant_outline", 17f, Theme.colors.amber)
-						Text("Arch news", color = Theme.colors.amber, style = Theme.text(12.5f, 700))
+						Text(tr("Arch news"), color = Theme.colors.amber, style = Theme.text(12.5f, 700))
 					}
 					for (item in updates.news) Text(
 						item.title, Modifier.padding(top = 6.dp).then(if (item.link.isNotEmpty()) Modifier.clickable { shell.openUrl(item.link) } else Modifier),
 						color = Theme.colors.fg, style = Theme.text(14f), maxLines = 3, overflow = TextOverflow.Ellipsis,
 					)
-					Row(Modifier.padding(top = 8.dp)) { Pill("Read") { repo.act(pc.id, "updates", "readNews") } }
+					Row(Modifier.padding(top = 8.dp)) { Pill(tr("Read")) { repo.act(pc.id, "updates", "readNews") } }
 				}
 				if (updates.running) Card {
-					Text("Updating", color = Theme.colors.fg, style = Theme.text(15f, 700))
+					Text(tr("Updating"), color = Theme.colors.fg, style = Theme.text(15f, 700))
 					Muted(updates.progressLabel, Modifier.padding(top = 2.dp, bottom = 10.dp))
 					Bar(updates.progress)
 				}
-				if (updates.rebootNeeded) AlertBox("restart", "Restart for the new kernel", "")
+				if (updates.rebootNeeded) AlertBox("restart", tr("Restart for the new kernel"), "")
 				if (updates.error.isNotEmpty()) AlertBox("alert_outline", updates.error, "", Theme.colors.red)
 				if (updates.result.isNotEmpty() && !updates.running) Muted(updates.result, Modifier.padding(start = 4.dp, bottom = 10.dp))
 				if (updates.packages.isEmpty()) {
-					if (!updates.running) Empty("check", "Up to date")
+					if (!updates.running) Empty("check", tr("Up to date"))
 				} else {
-					if (updates.repo > 0 && updates.aur > 0) dev.pshell.lib.ui.Segmented(listOf("All", "Repo", "AUR"), source, { source = it }, Modifier.padding(bottom = 10.dp).fillMaxWidth())
+					if (updates.repo > 0 && updates.aur > 0) dev.pshell.lib.ui.Segmented(listOf(tr("All"), tr("Repo"), "AUR"), source, { source = it }, Modifier.padding(bottom = 10.dp).fillMaxWidth())
 				}
 				if (updates.packages.isNotEmpty()) Card(tight = true) {
 					val filtered = updates.packages.filter { source == 0 || (source == 2) == it.aur }
 					val shown = if (expanded) filtered else filtered.take(6)
 					for (item in shown) Row(
 						Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = !updates.running) {
-							nav.choose(item.name, listOf(Choice("download", "Update ${item.name}", "${item.current} → ${item.next}") {
-								repo.act(pc.id, "updates", "update", obj("name" to item.name), "${item.name} updates on ${pc.name}")
+							nav.choose(item.name, listOf(Choice("download", tr("Update %s", item.name), "${item.current} → ${item.next}") {
+								repo.act(pc.id, "updates", "update", obj("name" to item.name), tr("%s updates on %s", item.name, pc.name))
 							}))
 						}.padding(horizontal = 12.dp, vertical = 10.dp),
 						verticalAlignment = Alignment.CenterVertically,
@@ -118,13 +117,13 @@ fun UpdatesScreen(app: App, shell: Shell, nav: Nav) {
 						else if (item.aur) StatePillAur() else Badge("repo")
 					}
 					if (!expanded && filtered.size > 6) Text(
-						"+ ${filtered.size - 6} more", Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { expanded = true }.padding(horizontal = 12.dp, vertical = 12.dp),
+						tr("+ %d more", filtered.size - 6), Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { expanded = true }.padding(horizontal = 12.dp, vertical = 12.dp),
 						color = Theme.colors.muted, style = Theme.text(14f),
 					)
 				}
 				if (updates.packages.isNotEmpty() && !updates.running && pc.linked) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					Btn("Update all", { repo.act(pc.id, "updates", "updateAll", done = "Updating on ${pc.name}") }, Modifier.weight(1f), icon = "download")
-					if (pc.on("phone-terminal")) Btn("Terminal", { nav.push(Page.Terminal(pc.id, "Update", "cmd=" + android.net.Uri.encode("yay -Syu"))) }, primary = false, icon = "console")
+					Btn(tr("Update all"), { repo.act(pc.id, "updates", "updateAll", done = tr("Updating on %s", pc.name)) }, Modifier.weight(1f), icon = "download")
+					if (pc.on("phone-terminal")) Btn(tr("Terminal"), { nav.push(Page.Terminal(pc.id, tr("Update"), "cmd=" + android.net.Uri.encode("yay -Syu"))) }, primary = false, icon = "console")
 				}
 			}
 		}

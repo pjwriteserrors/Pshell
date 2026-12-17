@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Kitchen</string>
+	<string name="widget_shop">Shop</string>
+	<string name="widget_tonight">Tonight</string>
+	<string name="channel_kitchen">Kitchen</string>
+</resources>

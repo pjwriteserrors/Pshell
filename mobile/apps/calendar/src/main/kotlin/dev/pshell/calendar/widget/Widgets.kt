@@ -1,5 +1,8 @@
 package dev.pshell.calendar.widget
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -254,7 +257,7 @@ private fun shown(parcel: Watch): String {
 	val name = parcel.name.trim()
 	if (name.isNotEmpty() && !Regex("^(Parcel|Paket)?\\s*[0-9 ]+$", RegexOption.IGNORE_CASE).matches(name)) return name
 	val tail = parcel.number.filter { it.isLetterOrDigit() }.takeLast(4).ifEmpty { name.filter { it.isDigit() }.takeLast(4) }
-	return listOf(parcel.carrierName.ifEmpty { "Parcel" }, if (tail.isNotEmpty()) "·$tail" else "").filter { it.isNotEmpty() }.joinToString(" ")
+	return listOf(parcel.carrierName.ifEmpty { tr("Parcel") }, if (tail.isNotEmpty()) "·$tail" else "").filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 /** `.stg`: the parcel's four steps; a muted "No update" pill when there are none */
@@ -262,7 +265,7 @@ private fun shown(parcel: Watch): String {
 private fun Stage(palette: Palette, parcel: Watch, track: Color) {
 	if (silent(parcel)) {
 		Row(GlanceModifier.fillMaxWidth()) {
-			Text("No update", GlanceModifier.background(provider(track)).cornerRadius(9.dp).padding(horizontal = 8.dp, vertical = 2.dp), style = style(palette.muted, 10.5f, bold = true), maxLines = 1)
+			Text(tr("No update"), GlanceModifier.background(provider(track)).cornerRadius(9.dp).padding(horizontal = 8.dp, vertical = 2.dp), style = style(palette.muted, 10.5f, bold = true), maxLines = 1)
 		}
 		return
 	}
@@ -351,7 +354,7 @@ class MonthWidget : GlanceAppWidget() {
 				Btn("plus", 32.dp, c.accent, c.onAccent, actionStartActivity(Widgets.open(context, "new/$day") { putExtra(MainActivity.EXTRA_NEW, day.toString()) }), round = false)
 			}
 			Row(GlanceModifier.fillMaxWidth().height(16.dp)) {
-				for ((i, name) in listOf("M", "T", "W", "T", "F", "S", "S").withIndex()) {
+				for ((i, name) in (if (Lang.de) listOf("M", "D", "M", "D", "F", "S", "S") else listOf("M", "T", "W", "T", "F", "S", "S")).withIndex()) {
 					Text(name, GlanceModifier.width(cell.dp), style = style(if (i == 6) palette.red else palette.muted, 10f, bold = true, align = TextAlign.Center))
 				}
 			}
@@ -383,7 +386,7 @@ class MonthWidget : GlanceAppWidget() {
 				}
 				Gap(12.dp)
 				Column(GlanceModifier.defaultWeight()) {
-					WText(next?.title ?: "Nothing left", ink, 14f, bold = true)
+					WText(next?.title ?: tr("Nothing left"), ink, 14f, bold = true)
 					val time = next?.let { if (size == WSize.S31) Say.time(it.start) + " · " + Say.until(it.start, now) else Say.time(it.start) }
 					if (time != null) WText(time, ink.copy(alpha = 0.7f), 11.5f)
 				}
@@ -408,13 +411,13 @@ class MonthWidget : GlanceAppWidget() {
 		WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 				val week = today.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())
-				WText(Say.monthYear(YearMonth.from(today)).substringBefore(' ') + " · week $week", c.accent, 11.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+				WText(tr("%s · week %d", Say.monthYear(YearMonth.from(today)).substringBefore(' '), week), c.accent, 11.5f, bold = true, modifier = GlanceModifier.defaultWeight())
 				Btn("plus", 28.dp, c.accentSoft, c.accent, actionStartActivity(Widgets.open(context, "new/$today") { putExtra(MainActivity.EXTRA_NEW, today.toString()) }))
 			}
 			Gap(6.dp)
 			WeekStrip(c, palette, repo, c.fg)
 			Fill()
-			if (next.isEmpty()) WText("Nothing this week", c.muted, 13f)
+			if (next.isEmpty()) WText(tr("Nothing this week"), c.muted, 13f)
 			for (event in next) EventRow(palette, event, c.fg, c.muted)
 		}
 	}
@@ -433,7 +436,7 @@ class MonthWidget : GlanceAppWidget() {
 		WSurface(c, WLook.Card, onClick = open, padding = 10.dp) {
 			Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
 				WText(Say.monthYear(month).substringBefore(' '), c.accent, 12f, bold = true, modifier = GlanceModifier.defaultWeight())
-				if (wide) WText("${events.count { YearMonth.from(it.start) == month }} events", c.muted, 11f)
+				if (wide) WText(trn(events.count { YearMonth.from(it.start) == month }, "%d event", "%d events"), c.muted, 11f)
 			}
 			for (week in weeks) Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
 				for ((i, day) in week.withIndex()) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
@@ -566,7 +569,7 @@ class TodayWidget : GlanceAppWidget() {
 				WSize.S11, WSize.S12 -> WSurface(c, WLook.Tone, onClick = open, padding = 4.dp) {
 					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 						WNumber("${events.size}", 28f, c.fg)
-						WText("left", c.muted, 11f)
+						WText(tr("left"), c.muted, 11f)
 					}
 				}
 				WSize.S21 -> WSurface(c, WLook.Ink, onClick = open, padding = 12.dp) {
@@ -574,8 +577,8 @@ class TodayWidget : GlanceAppWidget() {
 						Bar4(next?.let { Look.tone(palette, it) } ?: c.accent, 40.dp)
 						Gap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(next?.let { Say.until(it.start, now) } ?: "Today", c.accent, 11.5f, bold = true)
-							WText(next?.title ?: "Nothing left", ink, 14f, bold = true)
+							WText(next?.let { Say.until(it.start, now) } ?: tr("Today"), c.accent, 11.5f, bold = true)
+							WText(next?.title ?: tr("Nothing left"), ink, 14f, bold = true)
 						}
 					}
 				}
@@ -586,7 +589,7 @@ class TodayWidget : GlanceAppWidget() {
 							Gap(12.dp)
 						}
 						Column(GlanceModifier.defaultWeight()) {
-							WText(next?.title ?: "Nothing left today", ink, 14f, bold = true)
+							WText(next?.title ?: tr("Nothing left today"), ink, 14f, bold = true)
 							if (next != null) WText(listOf(Look.agendaLine(next).substringAfter(" · ", ""), Say.until(next.start, now)).filter { it.isNotEmpty() }.joinToString(" · "), sub, 11.5f)
 						}
 					}
@@ -596,8 +599,8 @@ class TodayWidget : GlanceAppWidget() {
 						Bar4(next?.let { Look.tone(palette, it) } ?: c.accent, 40.dp)
 						Gap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(next?.title ?: "Nothing left today", c.fg, 14f, bold = true)
-							WText(next?.let { Look.agendaLine(it) } ?: "${all.size} today", c.muted, 11.5f)
+							WText(next?.title ?: tr("Nothing left today"), c.fg, 14f, bold = true)
+							WText(next?.let { Look.agendaLine(it) } ?: tr("%d today", all.size), c.muted, 11.5f)
 						}
 						if (next != null) {
 							Gap(8.dp)
@@ -608,20 +611,20 @@ class TodayWidget : GlanceAppWidget() {
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
-					WLabel(next?.let { Say.until(it.start, now) } ?: "Today", c.accent, "calendar_today")
+					WLabel(next?.let { Say.until(it.start, now) } ?: tr("Today"), c.accent, "calendar_today")
 					Fill()
-					WText(next?.title ?: "Nothing left today", ink, 17f, bold = true, maxLines = 3)
+					WText(next?.title ?: tr("Nothing left today"), ink, 17f, bold = true, maxLines = 3)
 					Gap(4.dp)
-					WText(next?.let { Say.time(it.start) + if (timed.size > 1) " · +${timed.size - 1} more" else "" } ?: "${all.size} today", sub, 11.5f)
+					WText(next?.let { Say.time(it.start) + if (timed.size > 1) tr(" · +%d more", timed.size - 1) else "" } ?: tr("%d today", all.size), sub, 11.5f)
 				}
 				WSize.S32 -> WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						WLabel(Say.weekdayShort(today) + " " + today.dayOfMonth, c.muted, "calendar_today")
 						Fill()
-						WText("${events.size} left", c.muted, 11.5f)
+						WText(tr("%d left", events.size), c.muted, 11.5f)
 					}
 					Fill()
-					if (events.isEmpty()) WText("Nothing left today", c.muted, 13f)
+					if (events.isEmpty()) WText(tr("Nothing left today"), c.muted, 13f)
 					for (event in events.take(3)) EventRow(palette, event, c.fg, c.muted)
 				}
 				else -> {
@@ -646,7 +649,7 @@ class TodayWidget : GlanceAppWidget() {
 							}
 							Gap(14.dp)
 							Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-								if (shown.isEmpty()) WText("Nothing left today", sub, 13f)
+								if (shown.isEmpty()) WText(tr("Nothing left today"), sub, 13f)
 								shown.forEachIndexed { index, event ->
 									if (index == nowAt && index > 0) NowLine(palette)
 									EventRow(palette, event, ink, sub)
@@ -667,7 +670,7 @@ class TodayWidget : GlanceAppWidget() {
 								}
 							}
 							Fill()
-							if (shown.isEmpty()) WText("Nothing left today", sub, 13f)
+							if (shown.isEmpty()) WText(tr("Nothing left today"), sub, 13f)
 							shown.forEachIndexed { index, event ->
 								if (index == nowAt && index > 0) NowLine(palette)
 								EventRow(palette, event, ink, sub)
@@ -727,7 +730,7 @@ class WeatherWidget : GlanceAppWidget() {
 				Sky(null, open, 14.dp) {
 					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 						WGlyph("weather_cloudy", 24.dp, SKY_TEXT)
-						if (size != WSize.S11 && size != WSize.S12) WText("No weather yet", SKY_SUB, 12f)
+						if (size != WSize.S11 && size != WSize.S12) WText(tr("No weather yet"), SKY_SUB, 12f)
 					}
 				}
 				return@provideContent
@@ -882,8 +885,8 @@ class ParcelsWidget : GlanceAppWidget() {
 			val a = amber(palette)
 			val open = actionStartActivity(Widgets.open(context, "tracking") { putExtra(MainActivity.EXTRA_TAB, "tracking") })
 			fun whenOf(p: Watch): String = when {
-				p.state == "out" || p.expectedDay == today -> "Today"
-				p.state == "pickup" -> "Pick up"
+				p.state == "out" || p.expectedDay == today -> tr("Today")
+				p.state == "pickup" -> tr("Pick up")
 				p.expectedDay != null -> Say.weekdayShort(p.expectedDay!!)
 				silent(p) -> ""
 				else -> Parcels.stateText(p.state, p.stage)
@@ -901,7 +904,7 @@ class ParcelsWidget : GlanceAppWidget() {
 				}
 				WSize.S21 -> WSurface(c, WLook.Card, onClick = open, padding = 12.dp) {
 					Fill()
-					WText(first?.let { shown(it) } ?: "No parcels", c.fg, 13f, bold = true)
+					WText(first?.let { shown(it) } ?: tr("No parcels"), c.fg, 13f, bold = true)
 					if (first != null) {
 						WText(whenOf(first), a.accent, 11.5f, bold = true)
 						Gap(5.dp)
@@ -915,7 +918,7 @@ class ParcelsWidget : GlanceAppWidget() {
 						Gap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
 							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-								WText(first?.let { shown(it) } ?: "No parcels", c.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
+								WText(first?.let { shown(it) } ?: tr("No parcels"), c.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
 								if (first != null) WText(whenOf(first), a.accent, 11.5f, bold = true)
 							}
 							if (first != null) {
@@ -932,7 +935,7 @@ class ParcelsWidget : GlanceAppWidget() {
 						Tile(if (arriving) "truck_delivery_outline" else "package_variant_closed", 40.dp, a.accentSoft, a.accent)
 						Gap(12.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.let { shown(it) } ?: "No parcels", c.fg, 14f, bold = true)
+							WText(first?.let { shown(it) } ?: tr("No parcels"), c.fg, 14f, bold = true)
 							if (first != null) {
 								WText(line(first), c.muted, 11.5f)
 								Gap(4.dp)
@@ -943,15 +946,15 @@ class ParcelsWidget : GlanceAppWidget() {
 							Gap(12.dp)
 							Column(horizontalAlignment = Alignment.End) {
 								WNumber(whenOf(first), 20f, a.accent)
-								if (parcels.size > 1) WText("+${parcels.size - 1} more", c.muted, 11f)
+								if (parcels.size > 1) WText(tr("+%d more", parcels.size - 1), c.muted, 11f)
 							}
 						}
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
-					WLabel("Parcels · ${parcels.size}", c.secondary(WLook.Ink), "package_variant_closed")
+					WLabel(tr("Parcels · %d", parcels.size), c.secondary(WLook.Ink), "package_variant_closed")
 					Fill()
-					WText(first?.let { shown(it) } ?: "Nothing on its way", c.content(WLook.Ink), 16f, bold = true, maxLines = 2)
+					WText(first?.let { shown(it) } ?: tr("Nothing on its way"), c.content(WLook.Ink), 16f, bold = true, maxLines = 2)
 					if (first != null) {
 						WText(whenOf(first), a.accent, 12f, bold = true)
 						Gap(8.dp)
@@ -962,7 +965,7 @@ class ParcelsWidget : GlanceAppWidget() {
 					val rows = when (size) { WSize.S32 -> 2; WSize.S42 -> 3; else -> 5 }
 					WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							WLabel("Parcels", c.muted, "package_variant_closed")
+							WLabel(tr("Parcels"), c.muted, "package_variant_closed")
 							Fill()
 							WText("${parcels.size}", c.muted, 11.5f, bold = true)
 						}
@@ -971,7 +974,7 @@ class ParcelsWidget : GlanceAppWidget() {
 							Column(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
 								WGlyph("package_variant_closed", 30.dp, c.faint)
 								Gap(6.dp)
-								WText("Nothing on its way", c.muted, 13f)
+								WText(tr("Nothing on its way"), c.muted, 13f)
 							}
 						}
 						for ((index, parcel) in parcels.take(rows).withIndex()) {
@@ -984,7 +987,7 @@ class ParcelsWidget : GlanceAppWidget() {
 								Column(GlanceModifier.defaultWeight()) {
 									Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 										WText(shown(parcel), c.fg, 13f, bold = true, modifier = GlanceModifier.defaultWeight())
-										WText(whenOf(parcel), if (whenOf(parcel) == "Today") a.accent else c.muted, 11.5f, bold = whenOf(parcel) == "Today")
+										WText(whenOf(parcel), if (whenOf(parcel) == tr("Today")) a.accent else c.muted, 11.5f, bold = whenOf(parcel) == tr("Today"))
 									}
 									Gap(5.dp)
 									Stage(palette, parcel, track)
@@ -1015,7 +1018,7 @@ class ReminderWidget : GlanceAppWidget() {
 			val c = colors(palette)
 			val openToday = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
 			val hot = next != null && next.id in active
-			val title = next?.title ?: "Nothing to remember"
+			val title = next?.title ?: tr("Nothing to remember")
 			val whenText = next?.let { Look.reminderWhen(it) }.orEmpty()
 			when (size) {
 				WSize.S11, WSize.S12 -> WSurface(c, WLook.Solid, onClick = openToday, padding = 4.dp) {
@@ -1052,31 +1055,31 @@ class ReminderWidget : GlanceAppWidget() {
 						}
 						if (rest.isNotEmpty()) {
 							Gap(8.dp)
-							WText("+${rest.size} more", c.secondary(look), 11.5f, bold = true)
+							WText(tr("+%d more", rest.size), c.secondary(look), 11.5f, bold = true)
 						}
 					}
 				}
 				WSize.S22 -> WSurface(c, if (hot || next != null) WLook.Solid else WLook.Card, onClick = openToday, padding = 14.dp) {
 					val look = if (hot || next != null) WLook.Solid else WLook.Card
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WText(whenText.ifEmpty { "Reminders" }, c.secondary(look), 11.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(whenText.ifEmpty { tr("Reminders") }, c.secondary(look), 11.5f, bold = true, modifier = GlanceModifier.defaultWeight())
 						WGlyph("bell_ring_outline", 18.dp, c.content(look))
 					}
 					Fill()
 					WText(title, c.content(look), 17f, bold = true, maxLines = 3)
 					if (rest.isNotEmpty()) {
 						Gap(4.dp)
-						WText("+${rest.size} more", c.secondary(look), 11.5f)
+						WText(tr("+%d more", rest.size), c.secondary(look), 11.5f)
 					}
 				}
 				WSize.S32 -> WSurface(c, if (hot) WLook.Solid else WLook.Ink, onClick = openToday, padding = 14.dp) {
 					val look = if (hot) WLook.Solid else WLook.Ink
-					WLabel(whenText.ifEmpty { "Reminders" }, if (hot) c.secondary(look) else c.accent, "bell_ring_outline")
+					WLabel(whenText.ifEmpty { tr("Reminders") }, if (hot) c.secondary(look) else c.accent, "bell_ring_outline")
 					Fill()
 					WText(title, c.content(look), 17f, bold = true, maxLines = 2)
 					rest.firstOrNull()?.let {
 						Gap(6.dp)
-						WText("then · ${it.title} · ${Look.reminderWhen(it)}", c.secondary(look), 11.5f)
+						WText(tr("then · %s · %s", it.title, Look.reminderWhen(it)), c.secondary(look), 11.5f)
 					}
 				}
 				else -> WSurface(c, if (hot) WLook.Solid else WLook.Card, onClick = openToday, padding = 14.dp) {
@@ -1130,7 +1133,7 @@ class QuickWidget : GlanceAppWidget() {
 					Row(GlanceModifier.fillMaxSize().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
 						WGlyph("bell_plus_outline", 22.dp, c.onAccent)
 						Gap(10.dp)
-						WText("Remind me", c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(tr("Remind me"), c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
 						Btn("microphone", 36.dp, c.onAccent.copy(alpha = 0.14f), c.onAccent, speak)
 					}
 				}
@@ -1138,7 +1141,7 @@ class QuickWidget : GlanceAppWidget() {
 					Row(GlanceModifier.fillMaxSize().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
 						WGlyph("bell_plus_outline", 24.dp, c.accent)
 						Gap(14.dp)
-						WText("Remind me", c.fg, 16f, modifier = GlanceModifier.defaultWeight())
+						WText(tr("Remind me"), c.fg, 16f, modifier = GlanceModifier.defaultWeight())
 						Btn("microphone", 48.dp, c.accent, c.onAccent, speak)
 					}
 				}
@@ -1146,7 +1149,7 @@ class QuickWidget : GlanceAppWidget() {
 					Tile("bell_plus_outline", 40.dp, c.onAccent.copy(alpha = 0.14f), c.onAccent)
 					Fill()
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WText("Remind me", c.onAccent, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(tr("Remind me"), c.onAccent, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
 						Btn("microphone", 34.dp, c.onAccent.copy(alpha = 0.14f), c.onAccent, speak)
 					}
 				}
@@ -1181,7 +1184,7 @@ class QuickWidget : GlanceAppWidget() {
 		) {
 			WGlyph("bell_plus_outline", 20.dp, palette.muted)
 			Gap(10.dp)
-			WText("Remind me…", palette.muted, 14f, modifier = GlanceModifier.defaultWeight())
+			WText(tr("Remind me…"), palette.muted, 14f, modifier = GlanceModifier.defaultWeight())
 			Btn("microphone", 34.dp, c.accent, c.onAccent, speak)
 		}
 	}
@@ -1203,12 +1206,12 @@ class MeetingWidget : GlanceAppWidget() {
 			val join = meeting?.let { actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.join)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 			val openToday = actionStartActivity(Widgets.open(context, "today") { putExtra(MainActivity.EXTRA_TAB, "today") })
 			val minutes = meeting?.let { java.time.Duration.between(now, it.start).toMinutes() } ?: 0
-			val count = if (meeting == null) "–" else if (minutes <= 0) "now" else if (minutes < 100) "$minutes" else "${(minutes + 30) / 60}h"
-			val unit = if (meeting != null && minutes in 1..99) "min" else ""
+			val count = if (meeting == null) "–" else if (minutes <= 0) tr("now") else if (minutes < 100) "$minutes" else tr("%dh", (minutes + 30) / 60)
+			val unit = if (meeting != null && minutes in 1..99) tr("min") else ""
 			val fill = if (meeting == null) 0f else (1f - minutes.coerceIn(0, 60) / 60f)
 			val ink = c.content(WLook.Ink)
 			val sub = c.secondary(WLook.Ink)
-			val title = meeting?.title ?: "No meeting"
+			val title = meeting?.title ?: tr("No meeting")
 			val time = meeting?.let { Say.time(it.start) + " · " + Meetings.kindOf(it.join) }.orEmpty()
 			when (size) {
 				WSize.S11, WSize.S12 -> WSurface(c, if (meeting != null && minutes <= 5) WLook.Solid else WLook.Card, onClick = join ?: openToday, padding = 4.dp) {
@@ -1216,7 +1219,7 @@ class MeetingWidget : GlanceAppWidget() {
 					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 						WGlyph("video_outline", 20.dp, if (look == WLook.Solid) c.onAccent else c.accent)
 						Gap(3.dp)
-						WText(if (unit.isNotEmpty()) "${count}m" else count, c.content(look), 14f, bold = true)
+						WText(if (unit.isNotEmpty()) tr("%sm", count) else count, c.content(look), 14f, bold = true)
 					}
 				}
 				WSize.S21 -> WSurface(c, WLook.Ink, onClick = join ?: openToday, padding = 10.dp) {
@@ -1236,7 +1239,7 @@ class MeetingWidget : GlanceAppWidget() {
 						}
 						if (join != null) {
 							Gap(8.dp)
-							if (size == WSize.S41) PillButton("video_outline", "Join", 84.dp, c.accent, c.onAccent, join)
+							if (size == WSize.S41) PillButton("video_outline", tr("Join"), 84.dp, c.accent, c.onAccent, join)
 							else Btn("video_outline", 34.dp, c.accent, c.onAccent, join)
 						}
 					}
@@ -1261,14 +1264,14 @@ class MeetingWidget : GlanceAppWidget() {
 						}
 					}
 					Fill()
-					if (join != null) PillButton("video_outline", "Join", room(14.dp), c.accent, c.onAccent, join)
+					if (join != null) PillButton("video_outline", tr("Join"), room(14.dp), c.accent, c.onAccent, join)
 				}
 				else -> WSurface(c, WLook.Ink, onClick = openToday, padding = 16.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						Countdown(c, fill, count, unit, 84.dp, 8.dp, 28f, ink, sub)
 						Gap(14.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Next meeting", c.accent, 11.5f, bold = true)
+							WText(tr("Next meeting"), c.accent, 11.5f, bold = true)
 							WText(title, ink, 17f, bold = true)
 							if (meeting != null) WText(Say.time(meeting.start) + " – " + Say.time(meeting.end) + " · " + Meetings.kindOf(meeting.join), sub, 11.5f)
 						}
@@ -1276,7 +1279,7 @@ class MeetingWidget : GlanceAppWidget() {
 					Fill()
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						WText(meeting?.location?.takeIf { it.isNotEmpty() } ?: "", sub, 11.5f, modifier = GlanceModifier.defaultWeight())
-						if (join != null) PillButton("video_outline", "Join", 96.dp, c.accent, c.onAccent, join)
+						if (join != null) PillButton("video_outline", tr("Join"), 96.dp, c.accent, c.onAccent, join)
 					}
 				}
 			}

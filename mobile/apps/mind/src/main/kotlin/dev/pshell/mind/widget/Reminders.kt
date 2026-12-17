@@ -1,5 +1,6 @@
 package dev.pshell.mind.widget
 
+import dev.pshell.lib.ui.tr
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -43,10 +44,10 @@ class Reminders : BroadcastReceiver() {
 
 		private fun notify(context: Context) {
 			val manager = context.getSystemService(NotificationManager::class.java) ?: return
-			manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_checkin), NotificationManager.IMPORTANCE_DEFAULT))
+			manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Check-ins"), NotificationManager.IMPORTANCE_DEFAULT))
 			val notification = Notification.Builder(context, CHANNEL)
 				.setSmallIcon(R.drawable.ic_notification)
-				.setContentTitle("Time to check in")
+				.setContentTitle(tr("Time to check in"))
 				.setContentIntent(open(context, 1))
 				.setAutoCancel(true)
 				.setVisibility(Notification.VISIBILITY_PUBLIC)

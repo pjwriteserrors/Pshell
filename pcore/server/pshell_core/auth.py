@@ -549,6 +549,7 @@ async def middleware(request, handler):
     path = request.path
     public = (not path.startswith("/api/") or path.startswith(PUBLIC_API)
               or path == "/api/health" and request.method in ("GET", "HEAD")
+              or path.startswith("/api/ai-worker/") and "X-Service-Key" in request.headers
               or path == "/api/devices" and request.method == "POST" and "X-Service-Key" in request.headers)
     if who is None and not public:
         return error(401, "Sign in first", "auth")

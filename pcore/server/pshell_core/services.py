@@ -36,7 +36,10 @@ DEFAULTS = {
     "webserver": {"title": "Webserver", "icon": "globe", "port": 8083, "container": "webserver", "auth": "own"},
     "thedatabase": {"title": "thedatabase", "icon": "database", "port": 8090, "container": "thedatabase",
                     "auth": "own"},
+    "ai": {"title": "AI worker", "icon": "robot", "port": 8098, "health": "/api/health", "container": "pshell-ai",
+           "auth": "core", "caps": [], "shed": "stop", "description": "Claude for the apps"},
 }
+ADDED = ("ai",)        # defaults that came after a services.json was written: added to it once
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 TEXT = ("title", "icon", "health", "path", "container", "description")
@@ -142,9 +145,25 @@ class Services:
             print("services.json is broken; using the defaults until it is fixed", flush=True)
             data = json.loads(json.dumps(DEFAULTS))
         self.entries = data
+        self.add_new_defaults(data)
         for name, entry in self.entries.items():
             if entry.get("auth") == "core":
                 self.ensure_key(name)
+
+    def add_new_defaults(self, data):
+        """ADDED goes into services.json once (services-added.json remembers it), so a removed one stays away"""
+        seen_path = self.path.parent / "services-added.json"
+        try:
+            seen = set(json.loads(seen_path.read_text()))
+        except (OSError, ValueError, TypeError):
+            seen = set()
+        added = [name for name in ADDED if name not in seen and name not in data]
+        for name in added:
+            data[name] = json.loads(json.dumps(DEFAULTS[name]))
+        if added:
+            self.save()
+        if set(ADDED) - seen:
+            seen_path.write_text(json.dumps(sorted(seen | set(ADDED))))
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)

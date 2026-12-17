@@ -1017,5 +1017,16 @@ ModalWindow {
 				font.pixelSize: Theme.size.body
 			}
 		}
+
+		IconButton {
+			anchors.top: parent.top
+			anchors.right: parent.right
+			anchors.margins: Theme.gap.lg
+			visible: root.machine === null
+			icon: "close"
+			tip: "Close"
+			iconColor: "white"
+			onClicked: Popups.closeModal()
+		}
 	}
 }

@@ -1,5 +1,6 @@
 package dev.pshell.core.apps
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -226,7 +227,7 @@ class AppStore(private val context: Context) {
 		if ((installed.value[a.pkg]?.code ?: -1) >= a.code) return true
 		job(a.pkg, AppJob.Downloading(0f))
 		val file = download(a) ?: run {
-			if (inFront) app.say("${a.name}: download failed")
+			if (inFront) app.say(tr("%s: download failed", a.name))
 			return false
 		}
 		job(a.pkg, AppJob.Installing)
@@ -348,10 +349,10 @@ class AppStore(private val context: Context) {
 	private fun notifyUpdated(names: List<String>) {
 		if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("App updates"), NotificationManager.IMPORTANCE_LOW))
 		val open = PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Apps")
 			.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-		val text = "${names.size} " + (if (names.size == 1) "app" else "apps") + " updated · " + names.joinToString(", ")
+		val text = names.joinToString(", ").let { list -> if (names.size == 1) tr("%d app updated · %s", 1, list) else tr("%d apps updated · %s", names.size, list) }
 		manager.notify(NOTIFY_UPDATED, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome)
 			.setContentTitle(text).setContentIntent(open).setAutoCancel(true).build())
 	}
@@ -410,7 +411,7 @@ class InstallReceiver : BroadcastReceiver() {
 			}
 			PackageInstaller.STATUS_SUCCESS -> app.appStore.finished(id, true)
 			else -> {
-				if (status != PackageInstaller.STATUS_FAILURE_ABORTED) app.say("$name: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "not installed"))
+				if (status != PackageInstaller.STATUS_FAILURE_ABORTED) app.say("$name: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: tr("not installed")))
 				app.appStore.finished(id, false)
 			}
 		}
@@ -419,9 +420,9 @@ class InstallReceiver : BroadcastReceiver() {
 	private fun ask(context: Context, id: Int, name: String, confirm: Intent) {
 		if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(AppStore.CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
+		manager.createNotificationChannel(NotificationChannel(AppStore.CHANNEL, tr("App updates"), NotificationManager.IMPORTANCE_LOW))
 		val pending = PendingIntent.getActivity(context, id, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 		manager.notify(7400 + (id and 0xff), NotificationCompat.Builder(context, AppStore.CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome)
-			.setContentTitle("Update $name").setContentIntent(pending).setAutoCancel(true).build())
+			.setContentTitle(tr("Update %s", name)).setContentIntent(pending).setAutoCancel(true).build())
 	}
 }

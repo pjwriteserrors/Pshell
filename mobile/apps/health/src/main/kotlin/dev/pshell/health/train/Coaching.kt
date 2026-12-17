@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+
 /**
  * The running workout as the coaches outside the phone see it: the PC
  * (`train.coach`, scripts/phone/pshell_phone/features/train.py) and the
@@ -23,6 +25,9 @@ object Coaching {
 		val playlist: Boolean,
 		/** seconds the running rest was long (with +30 s), 0: the exercise's */
 		val restTotal: Int = 0,
+		val paused: Boolean = false,
+		/** ms the running pause is long (the rest's [restLeft] stands still in it) */
+		val pausedFor: Long = 0,
 	) {
 		val current: Step? get() = steps.getOrNull(index)
 
@@ -57,6 +62,8 @@ object Coaching {
 				"done_sets" to doneSets,
 				"total_sets" to totalSets,
 				"playlist" to playlist,
+				"paused" to paused.takeIf { it },
+				"paused_ms" to pausedFor.takeIf { paused },
 			).filterValues { it != null }
 		}
 
@@ -67,10 +74,11 @@ object Coaching {
 			val step = current ?: return null
 			val count = "${minOf(step.logged.size + 1, step.sets)}/${step.sets}"
 			val heart = hr?.takeIf { it > 0 }?.let { "$it bpm" } ?: day
+			if (paused) return WatchLine(false, tr("Paused · %1\$s %2\$s", short(step.name), count), heart, 0, 0)
 			if (restLeft > 0) {
 				val left = ((restLeft + 999) / 1000).toInt()
 				val total = maxOf(restLength(), left)
-				return WatchLine(true, "Rest · ${short(step.name)} $count", heart, total - left, total)
+				return WatchLine(true, tr("Rest · %1\$s %2\$s", short(step.name), count), heart, total - left, total)
 			}
 			return WatchLine(false, "${short(step.name)} $count · ${amount(reps, kg, step.hold)}", heart, 0, 0)
 		}
@@ -79,7 +87,7 @@ object Coaching {
 	/** What the watch's music screen gets: playing while the rest runs, its position and length in seconds. */
 	data class WatchLine(val playing: Boolean, val title: String, val artist: String, val position: Int, val duration: Int)
 
-	/** The watch's music buttons during a workout: play, pause and next are "set done"; previous and volume stay music. */
+	/** The watch's music buttons during a workout: play, pause and next are "set done" (in a pause: go on); previous and volume stay music. */
 	fun button(name: String): Boolean = name == "play" || name == "pause" || name == "next"
 
 	/** A press this soon after the last one is the same press (the watch repeats, a finger slips). */
@@ -105,7 +113,7 @@ object Coaching {
 
 	/** What the PC asked for (`train` event `action`). */
 	enum class Action(val key: String) {
-		DONE("done"), MORE("more"), SKIP("skip"), END("end");
+		DONE("done"), MORE("more"), SKIP("skip"), END("end"), PAUSE("pause"), RESUME("resume");
 
 		companion object {
 			fun of(key: String?): Action? = entries.firstOrNull { it.key == key }

@@ -1,5 +1,8 @@
 package dev.pshell.expenses.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,8 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -50,7 +52,7 @@ import java.time.YearMonth
 
 /** Mockup screen 1: your part of the month against the income, the groups, twelve months. */
 @Composable
-fun OverviewScreen(app: App, nav: Nav) {
+fun OverviewScreen(app: App, shell: Shell, nav: Nav) {
 	val repo = app.repo
 	val overview by repo.overview.collectAsState()
 	val scope = rememberCoroutineScope()
@@ -58,26 +60,12 @@ fun OverviewScreen(app: App, nav: Nav) {
 	var income by remember { mutableStateOf(false) }
 
 	Body(onRefresh = { repo.refresh() }) {
-		BigHead("Expenses") {
-			Box {
-				IconBtn("plus") { menu = true }
-				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text("New entry", color = Theme.colors.fg) }, {
-						menu = false
-						nav.push(Page.New())
-					}, enabled = overview.groups.any { it.writable })
-					DropdownMenuItem({ Text("New group", color = Theme.colors.fg) }, {
-						menu = false
-						nav.push(Page.Look(null))
-					})
-				}
-			}
-		}
+		dev.pshell.lib.ui.PageHeader(tr("Expenses"), Modifier.padding(bottom = 6.dp), actions = listOf(
+			dev.pshell.lib.ui.HeaderAction("plus") { menu = true },
+			dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) },
+		))
 		if (overview.groups.isEmpty()) {
-			if (overview.loaded) Card {
-				Text("No expenses yet", Modifier.padding(bottom = 12.dp), color = Theme.colors.fg, style = Theme.text(16f, 600))
-				Btn("New group", { nav.push(Page.Look(null)) }, icon = "plus")
-			}
+			if (overview.loaded) dev.pshell.lib.ui.EmptyState("wallet_outline", tr("No expenses yet"))
 			return@Body
 		}
 		Hero(overview) { income = true }
@@ -90,14 +78,27 @@ fun OverviewScreen(app: App, nav: Nav) {
 				}
 			}
 		}
+		overview.power?.takeIf { it.monthly != null || it.forecast != null }?.let { power ->
+			dev.pshell.lib.ui.KitCard(Modifier.padding(top = 12.dp)) {
+				dev.pshell.lib.ui.Label(tr("Electricity"), icon = "lightning_bolt")
+				power.monthly?.let { Text(Say.euro(it) + " " + tr("a month"), Modifier.padding(top = 4.dp), color = Theme.colors.fg, style = Theme.text(22f, 750, (-0.5).sp)) }
+				power.forecast?.let { Text(tr("Forecast %s", Say.euro(it)), Modifier.padding(top = 2.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
+			}
+		}
+		// the energy use itself lives in Smart Home
+		LinkRow("home_lightbulb_outline", tr("Energy use"), "Smart Home", Modifier.padding(top = 10.dp)) { shell.openApp("dev.pshell.smarthome", "tab", "energy") }
 		if (overview.months.isNotEmpty()) {
-			dev.pshell.lib.ui.Section("Twelve months")
+			dev.pshell.lib.ui.Section(tr("Twelve months"))
 			Card(modifier = Modifier) {
 				Months(overview.months, Calc.bars(overview.months))
 			}
 		}
 	}
-	if (income) AskNumber("Net income a month", overview.income, "€", { income = false }, allowEmpty = true) { value ->
+	if (menu) dev.pshell.lib.ui.KitSheet({ menu = false }) {
+		if (overview.groups.any { it.writable }) dev.pshell.lib.ui.SheetOption(tr("New entry"), false, { menu = false; nav.push(Page.New()) }, first = true)
+		dev.pshell.lib.ui.SheetOption(tr("New group"), false, { menu = false; nav.push(Page.Look(null)) }, first = overview.groups.none { it.writable })
+	}
+	if (income) AskNumber(tr("Net income a month"), overview.income, "€", { income = false }, allowEmpty = true) { value ->
 		scope.launch { repo.setIncome(value) }
 	}
 }
@@ -106,25 +107,25 @@ fun OverviewScreen(app: App, nav: Nav) {
 @Composable
 private fun Hero(overview: Overview, onIncome: () -> Unit) {
 	dev.pshell.lib.ui.Hero(onClick = onIncome) {
-		dev.pshell.lib.ui.Label("Your part · " + Say.monthName(YearMonth.now().toString()), icon = "wallet_outline")
+		dev.pshell.lib.ui.Label(tr("Your part · %s", Say.monthName(YearMonth.now().toString())), icon = "wallet_outline")
 		Row(Modifier.padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
 			dev.pshell.lib.ui.BigNumber(Say.euro(overview.part), size = 44f)
-			overview.income?.let { Text("  of " + Say.euro(it), Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(15f, 600)) }
+			overview.income?.let { Text("  " + tr("of %s", Say.euro(it)), Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(15f, 600)) }
 		}
 		val change = Calc.change(overview.months)
 		if (change != null && kotlin.math.abs(change) >= 0.005) dev.pshell.lib.ui.KitPill(
-			(if (change > 0) "+" else "−") + Say.euro(kotlin.math.abs(change)) + " vs last month",
+			tr("%s vs last month", (if (change > 0) "+" else "−") + Say.euro(kotlin.math.abs(change))),
 			if (change > 0) dev.pshell.lib.ui.Tone.Warn else dev.pshell.lib.ui.Tone.Ok,
 			if (change > 0) "trending_up" else "trending_down",
 		)
 		Stack(stackOf(Calc.stack(overview)), Modifier.padding(top = 14.dp, bottom = 8.dp))
 		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-			Legend("Spent", Say.euro(overview.part))
+			Legend(tr("Spent"), Say.euro(overview.part))
 			val left = overview.left
 			when {
-				left == null -> Legend("A year", Say.euro(overview.yearly))
-				left < 0 -> Legend("Short", Say.euro(-left))
-				else -> Legend("Left", Say.euro(left))
+				left == null -> Legend(tr("A year"), Say.euro(overview.yearly))
+				left < 0 -> Legend(tr("Short"), Say.euro(-left))
+				else -> Legend(tr("Left"), Say.euro(left))
 			}
 		}
 	}
@@ -150,15 +151,6 @@ private fun GroupTile(g: Group, index: Int, modifier: Modifier, onClick: () -> U
 	}
 }
 
-/** the screen's title, big, with its buttons */
-@Composable
-fun BigHead(title: String, trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.weight(1f))
-		trailing()
-	}
-}
-
 @Composable
 private fun Legend(key: String, value: String) {
 	Text(
@@ -174,10 +166,10 @@ private fun Legend(key: String, value: String) {
 @Composable
 private fun GroupLine(g: Group, index: Int, me: String, onClick: () -> Unit) {
 	val color = groupColor(g.color, Theme.colors, index)
-	val entries = if (g.items.size == 1) "1 entry" else "${g.items.size} entries"
+	val entries = trn(g.items.size, "%d entry", "%d entries")
 	val with = when {
-		!g.mine -> "${g.owner}'s" + if (g.access == "read") " · to read" else ""
-		g.shared -> "shared with " + g.members.joinToString(", ") { Say.initials(it.user) }
+		!g.mine -> if (g.access == "read") tr("%s's · to read", g.owner) else tr("%s's", g.owner)
+		g.shared -> tr("shared with %s", g.members.joinToString(", ") { Say.initials(it.user) })
 		else -> null
 	}
 	GroupRow(
@@ -194,11 +186,13 @@ fun DueScreen(app: App, nav: Nav) {
 	val today = LocalDate.now()
 	val notices = remember(overview, today) { Calc.notices(overview.groups, today) }
 	val (week, later) = remember(overview, today) { Calc.split(overview.upcoming, today) }
+	val debits by repo.debits.collectAsState()
+	LaunchedEffect(Unit) { repo.refreshDebits() }
 
-	Body(onRefresh = { repo.refresh() }) {
-		BigHead("Due")
+	Body(onRefresh = { repo.refresh(); repo.refreshDebits() }) {
+		dev.pshell.lib.ui.PageHeader(tr("Due"), Modifier.padding(bottom = 6.dp))
 		if (notices.isNotEmpty()) {
-			Label("Notice periods")
+			Label(tr("Notice periods"))
 			Card(tight = true) {
 				for (row in notices) {
 					val tone = when {
@@ -214,14 +208,19 @@ fun DueScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		if (week.isEmpty() && later.isEmpty() && notices.isEmpty() && overview.loaded) Quiet("Nothing due in the next weeks")
+		if (week.isEmpty() && later.isEmpty() && notices.isEmpty() && debits.isEmpty() && overview.loaded) dev.pshell.lib.ui.EmptyState("calendar_check_outline", tr("Nothing due"))
 		if (week.isNotEmpty()) {
-			Day("THIS WEEK")
+			Day(tr("THIS WEEK"))
 			Card(tight = true) { for (due in week) DueLine(overview, due) { nav.push(Page.Entry(due.group, due.item)) } }
 		}
 		if (later.isNotEmpty()) {
-			Day("LATER")
+			Day(tr("LATER"))
 			Card(tight = true) { for (due in later) DueLine(overview, due) { nav.push(Page.Entry(due.group, due.item)) } }
+		}
+		// what was debited this week before today (was "Debited this week" on Calendar's Today)
+		if (debits.isNotEmpty()) {
+			Day(tr("DEBITED THIS WEEK"))
+			Card(tight = true) { for (due in debits) DueLine(overview, due) { nav.push(Page.Entry(due.group, due.item)) } }
 		}
 	}
 }
@@ -238,7 +237,7 @@ private fun DueLine(overview: Overview, due: Due, onClick: () -> Unit) {
 	// a day timeline: the date as a column, the payment as the card beside it
 	Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
 		Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-			Text(due.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).uppercase(), color = Theme.colors.muted, style = Theme.text(10.5f, 700))
+			Text(due.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Lang.locale).uppercase(), color = Theme.colors.muted, style = Theme.text(10.5f, 700))
 			Text(due.date.dayOfMonth.toString(), color = Theme.colors.fg, style = Theme.text(20f, 750, (-0.4).sp))
 		}
 		Box(Modifier.weight(1f)) {

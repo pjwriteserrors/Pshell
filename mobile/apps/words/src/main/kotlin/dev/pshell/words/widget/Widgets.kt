@@ -1,5 +1,6 @@
 package dev.pshell.words.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -146,11 +147,11 @@ class DictionaryWidget : GlanceAppWidget() {
 			val last = app.repo.words.collectAsState().value.firstOrNull()
 			val size = WSize.current
 			if (size.rows == 1 || size == WSize.S11) {
-				Line(context, c, "book_open_variant", "Look up", "Look up a word", "dictionary", null)
+				Line(context, c, "book_open_variant", tr("Look up"), tr("Look up a word"), "dictionary", null)
 				return@provideContent
 			}
 			Panel(c.palette.surface) {
-				Head(if (size == WSize.S22) "Last word" else if (last != null) "Last looked up" else "Dictionary", c.muted, "book_open_variant", c.accent)
+				Head(if (size == WSize.S22) tr("Last word") else if (last != null) tr("Last looked up") else tr("Dictionary"), c.muted, "book_open_variant", c.accent)
 				Fill()
 				if (last != null) Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.word(context, last)))) {
 					SerifWord(last.word, if (size.wide) 34f else 26f, c.fg, inner(14.dp))
@@ -158,9 +159,9 @@ class DictionaryWidget : GlanceAppWidget() {
 						Spacer(GlanceModifier.height(2.dp))
 						WText(last.gloss, c.muted, 12.5f, maxLines = if (size.tall) 4 else 2)
 					}
-				} else WText("Look up a word", c.fg, 16f, bold = true)
+				} else WText(tr("Look up a word"), c.fg, 16f, bold = true)
 				Fill()
-				if (size == WSize.S22) SearchButtons(context, c, "magnify", "dictionary") else SearchLine(context, c, "magnify", "Look up", "dictionary")
+				if (size == WSize.S22) SearchButtons(context, c, "magnify", "dictionary") else SearchLine(context, c, "magnify", tr("Look up"), "dictionary")
 			}
 		}
 	}
@@ -177,12 +178,12 @@ class TranslateWidget : GlanceAppWidget() {
 			val last = app.repo.translations.collectAsState().value.firstOrNull()
 			val size = WSize.current
 			if (size.rows == 1 || size == WSize.S11) {
-				Line(context, c, "translate", "Translate", "Translate", "translate", direction)
+				Line(context, c, "translate", tr("Translate"), tr("Translate"), "translate", direction)
 				return@provideContent
 			}
 			Panel(c.palette.surface) {
 				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-					if (size == WSize.S22) WGlyph("translate", 18.dp, c.accent) else Head("Translate", c.muted, "translate", c.accent)
+					if (size == WSize.S22) WGlyph("translate", 18.dp, c.accent) else Head(tr("Translate"), c.muted, "translate", c.accent)
 					Spacer(GlanceModifier.defaultWeight())
 					Chip(direction, c.accentSoft.copy(alpha = 0.28f), c.accent, actionStartActivity(Widgets.open(context, "translate")))
 				}
@@ -190,9 +191,9 @@ class TranslateWidget : GlanceAppWidget() {
 				if (last != null) Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.text(context, last)))) {
 					if (size.wide) WText(last.text, c.muted, 12.5f, maxLines = 1)
 					WText(last.result, c.fg, if (size.wide) 20f else 16f, bold = true, maxLines = if (size.tall) 4 else if (size.wide) 2 else 3)
-				} else WText("Type or speak", c.fg, 16f, bold = true)
+				} else WText(tr("Type or speak"), c.fg, 16f, bold = true)
 				Fill()
-				if (size == WSize.S22) SearchButtons(context, c, "translate", "translate") else SearchLine(context, c, "translate", "Translate", "translate")
+				if (size == WSize.S22) SearchButtons(context, c, "translate", "translate") else SearchLine(context, c, "translate", tr("Translate"), "translate")
 			}
 		}
 	}

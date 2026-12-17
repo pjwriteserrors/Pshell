@@ -1,5 +1,9 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +52,6 @@ import dev.pshell.calendar.data.Source
 import dev.pshell.calendar.data.Text as Say
 import dev.pshell.calendar.data.Watch
 import dev.pshell.calendar.data.Weather
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -80,28 +83,27 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 	val contacts by repo.contacts.collectAsState()
 	val reminders by repo.reminders.collectAsState()
 	val active by repo.active.collectAsState()
-	val expenses by repo.expenses.collectAsState()
 	val hidden by repo.hidden.collectAsState()
 	var picked by remember { mutableStateOf<Reminder?>(null) }
 
 	Body(onRefresh = { repo.refreshAll() }) {
-		Title("Today", todayKicker()) {
-			IconBtn("magnify") {
+		dev.pshell.lib.ui.Kicker(todayKicker(), Modifier.padding(top = 6.dp))
+		PageHeader(tr("Today"), Modifier.padding(bottom = 10.dp), actions = listOf(
+			HeaderAction("magnify") {
 				nav.go(Tab.Calendar)
 				nav.view = View.Agenda
 				nav.searching = true
-			}
-		}
+			},
+			HeaderAction("cog_outline", warn = needPassword) { nav.push(Page.Settings) },
+		))
+		weather?.let { WeatherCard(it, now) { nav.weather = true } }
 		QuickAdd(repo)
-		if (needPassword) PasswordCard(repo)
 
 		val next = events.firstOrNull { !it.allDay && it.end.isAfter(now) && it.source != Source.Reminder }
 		if (next != null) UpNext(next, now, shell) { nav.push(Page.Details(next)) }
 
-		weather?.let { WeatherCard(it, now) }
-
 		if (events.isNotEmpty()) {
-			dev.pshell.lib.ui.Section("Timeline")
+			dev.pshell.lib.ui.Section(tr("Timeline"))
 			Card(tight = true) {
 				val gifts = watches.filter { it.gift }
 				var lined = false
@@ -119,33 +121,17 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 
 		val arriving = watches.filter { it.parcel && !it.done && (it.state == "out" || it.state == "pickup" || it.expectedDay?.let { day -> !day.isAfter(today.plusDays(1)) } == true) }
 		if (arriving.isNotEmpty()) {
-			Label("Arriving")
+			Label(tr("Arriving"))
 			Card(tight = true) {
 				for (parcel in arriving) ParcelRow(parcel, today, short = true) { nav.push(Page.Parcel(parcel.id)) }
 			}
 		}
 
-		val debited = remember(expenses, hidden, today) { if ("src:Expense" in hidden) emptyList() else dev.pshell.calendar.data.Expenses.thisWeek(expenses, today) }
-		if (debited.isNotEmpty()) {
-			Label("Debited this week")
-			Card(tight = true) {
-				for (day in debited) {
-					ListRow(
-						day.icon.ifEmpty { "currency_eur" }, day.name, iconColor = Theme.colors.cyan,
-						subtitle = { Sub(Say.relative(day.date, today).replaceFirstChar { it.uppercase() } + " · " + day.groupName) },
-						onClick = { nav.openExpense("${day.group}/${day.item}") },
-					) {
-						Text(dev.pshell.calendar.data.Expenses.euro(day.part), color = Theme.colors.fg, style = Theme.text(15f, 700))
-					}
-				}
-			}
-		}
-
 		val due = reminders.filter { r ->
-			r.open && (r.id in active || r.trigger != "time" || r.next?.let { dev.pshell.calendar.data.Times.ofEpoch(it).toLocalDate() <= today } == true)
+			r.open && Reminders.shown(r, hidden) && (r.id in active || r.trigger != "time" || r.next?.let { dev.pshell.calendar.data.Times.ofEpoch(it).toLocalDate() <= today } == true)
 		}.sortedWith(compareByDescending<Reminder> { it.id in active }.thenBy { it.next ?: Double.MAX_VALUE })
 		if (due.isNotEmpty()) {
-			Label("Reminders")
+			Label(tr("Reminders"))
 			Card(tight = true) {
 				for (reminder in due) {
 					ListRow(
@@ -155,12 +141,13 @@ fun TodayScreen(app: App, shell: Shell, nav: Nav) {
 							Sub(listOf(Look.reminderWhen(reminder, today), if (reminder.level.isEmpty() || reminder.level == "normal") "" else Levels.name(reminder.level))
 								.filter { it.isNotEmpty() }.joinToString(" · "))
 						}, onClick = { picked = reminder },
-					)
+					) { Reminders.app(reminder.source)?.let { SourceTag(it) } }
 				}
 			}
 		}
 	}
-	picked?.let { reminder -> ReminderActions(repo, reminder) { picked = null } }
+	picked?.let { reminder -> ReminderActions(repo, reminder, shell) { picked = null } }
+	weather?.let { w -> if (nav.weather) WeatherSheet(w, now) { nav.weather = false } }
 }
 
 /** `.quickadd`: a sentence → an event, or a reminder (a trigger, "remind me …") with its level */
@@ -201,7 +188,7 @@ private fun QuickAdd(repo: Repo) {
 		Glyph("plus", 20f, Theme.colors.muted)
 		Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
 			val style = Theme.text(14.5f)
-			if (text.isEmpty()) Text("Dentist Friday 3 pm", color = Theme.colors.muted, style = style)
+			if (text.isEmpty()) Text(tr("Dentist Friday 3 pm"), color = Theme.colors.muted, style = style)
 			BasicTextField(
 				text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = style.copy(color = Theme.colors.fg),
 				cursorBrush = SolidColor(Theme.colors.primary),
@@ -218,7 +205,7 @@ private fun QuickAdd(repo: Repo) {
 			else reminder.at?.let { Say.dayTime(dev.pshell.calendar.data.Times.ofEpoch(it), reminder.allDay) }.orEmpty()
 		Row(Modifier.padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			Glyph("bell_outline", 15f, Theme.colors.primary)
-			Text(listOf("Reminder", reminder.title, shown).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1,
+			Text(listOf(tr("Reminder"), reminder.title, shown).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1,
 				overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 		}
 		LevelRow(level, Modifier.padding(bottom = 14.dp)) { picked = it }
@@ -250,22 +237,10 @@ fun LevelRow(level: String, modifier: Modifier = Modifier, onPick: (String) -> U
 	}
 }
 
-/** core asks once for the Baikal password it keeps for the member's devices */
-@Composable
-private fun PasswordCard(repo: Repo) {
-	var password by remember { mutableStateOf("") }
-	val scope = rememberCoroutineScope()
-	Card {
-		Text("Baikal password", Modifier.padding(start = 4.dp, bottom = 10.dp), color = Theme.colors.fg, style = Theme.text(15f, 600))
-		Field(password, { password = it }, "Password", password = true, keyboard = KeyboardType.Password, onDone = { scope.launch { repo.givePassword(password) } })
-		Btn("Save", { scope.launch { repo.givePassword(password) } }, Modifier.padding(top = 10.dp), enabled = password.isNotEmpty())
-	}
-}
-
 /** `.wx` and `.hours`: now, the day's high and low, when the rain comes, every second hour */
 @Composable
-fun WeatherCard(weather: Weather, now: LocalDateTime) {
-	Card {
+fun WeatherCard(weather: Weather, now: LocalDateTime, onClick: () -> Unit) {
+	dev.pshell.lib.ui.KitCard(Modifier.padding(bottom = 12.dp), onClick = onClick) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 			Glyph(weather.icon, 46f, Theme.colors.amber)
 			Text(Weather.deg(weather.temp), color = Theme.colors.fg, style = Theme.text(44f, 750, (-1.6).sp))
@@ -275,7 +250,7 @@ fun WeatherCard(weather: Weather, now: LocalDateTime) {
 				val rain = weather.rainFrom(now, 18)
 				val parts = listOfNotNull(
 					today?.let { "${Weather.deg(it.max)} / ${Weather.deg(it.min)}" },
-					rain?.let { if (!it.at.isAfter(now)) "rain now" else "rain from ${Say.time(it.at)}" },
+					rain?.let { if (!it.at.isAfter(now)) tr("rain now") else tr("rain from %s", Say.time(it.at)) },
 				)
 				Text(parts.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
@@ -302,7 +277,7 @@ private fun TodayEvent(app: App, shell: Shell, nav: Nav, event: Event, now: Loca
 	}
 	EventRow(
 		time = if (event.allDay) "" else Say.time(event.start),
-		until = if (event.allDay) "all day" else if (event.end != event.start && event.end.toLocalDate() == event.start.toLocalDate()) Say.time(event.end) else "",
+		until = if (event.allDay) tr("all day") else if (event.end != event.start && event.end.toLocalDate() == event.start.toLocalDate()) Say.time(event.end) else "",
 		color = Look.tone(Theme.colors, event), title = event.title, now = running,
 		onClick = {
 			when (event.source) {
@@ -315,13 +290,13 @@ private fun TodayEvent(app: App, shell: Shell, nav: Nav, event: Event, now: Loca
 		details = {
 			if (event.join.isNotEmpty()) Detail("video_outline", Meetings.kindOf(event.join))
 			if (event.location.isNotBlank() && event.join.isEmpty()) Detail("map_marker_outline", event.location.substringBefore(',').take(28))
-			drive?.let { Detail("car_outline", "leave " + Say.time(event.start.minusMinutes(it.toLong()))) }
+			drive?.let { Detail("car_outline", tr("leave %s", Say.time(event.start.minusMinutes(it.toLong())))) }
 			there?.let { Detail(it.icon, Weather.deg(it.temp)) }
-			if (giftCount > 0) Detail("gift_outline", "$giftCount gift idea${if (giftCount == 1) "" else "s"}")
+			if (giftCount > 0) Detail("gift_outline", trn(giftCount, "%d gift idea", "%d gift ideas"))
 		},
 	) {
 		if (event.join.isNotEmpty() && event.end.isAfter(now)) {
-			Btn("Join", { shell.open(event.join) }, height = 32.dp, size = 12.5f, padding = 12.dp)
+			Btn(tr("Join"), { shell.open(event.join) }, height = 32.dp, size = 12.5f, padding = 12.dp)
 		}
 	}
 }
@@ -359,9 +334,9 @@ fun ParcelRow(parcel: Watch, today: LocalDate, short: Boolean = false, onClick: 
 
 /** A reminder's actions: done, later, at the PC */
 @Composable
-fun ReminderActions(repo: Repo, reminder: Reminder, onDismiss: () -> Unit) {
+fun ReminderActions(repo: Repo, reminder: Reminder, shell: Shell? = null, onDismiss: () -> Unit) {
 	val scope = rememberCoroutineScope()
-	Ask(reminder.title, "Done", {
+	Ask(reminder.title, tr("Done"), {
 		scope.launch { repo.ackReminder(reminder.id) }
 		onDismiss()
 	}, onDismiss, dismiss = null) {
@@ -371,18 +346,23 @@ fun ReminderActions(repo: Repo, reminder: Reminder, onDismiss: () -> Unit) {
 			scope.launch { repo.setReminderLevel(reminder.id, chosen) }
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("1 h", {
+			Btn(tr("1 h"), {
 				scope.launch { repo.snoozeReminder(reminder.id, 60) }
 				onDismiss()
 			}, primary = false, height = 40.dp, size = 14f, padding = 16.dp)
-			Btn("Tomorrow", {
+			Btn(tr("Tomorrow"), {
 				scope.launch { repo.snoozeReminder(reminder.id, minutesToTomorrow()) }
 				onDismiss()
 			}, primary = false, height = 40.dp, size = 14f, padding = 16.dp)
-			Btn("At PC", {
+			Btn(tr("At PC"), {
 				scope.launch { repo.reminderToPc(reminder.id) }
 				onDismiss()
 			}, primary = false, height = 40.dp, size = 14f, padding = 16.dp, icon = "monitor")
+		}
+		val from = Reminders.app(reminder.source)
+		if (from != null && shell != null) LinkRow(from.icon, reminder.title, from.label, Modifier.padding(top = 14.dp)) {
+			onDismiss()
+			shell.openApp(from.pkg, from.tab)
 		}
 	}
 }
@@ -399,13 +379,13 @@ private fun UpNext(event: Event, now: LocalDateTime, shell: Shell, onClick: () -
 	val minutes = java.time.Duration.between(now, event.start).toMinutes()
 	val running = !event.start.isAfter(now)
 	dev.pshell.lib.ui.Hero(Modifier.padding(bottom = 12.dp), onClick = onClick) {
-		dev.pshell.lib.ui.Label(if (running) "Now" else "Up next", icon = if (event.join.isNotEmpty()) "video_outline" else "clock_outline", color = Theme.colors.primary)
+		dev.pshell.lib.ui.Label(if (running) tr("Now") else tr("Up next"), icon = if (event.join.isNotEmpty()) "video_outline" else "clock_outline", color = Theme.colors.primary)
 		Text(event.title, Modifier.padding(top = 8.dp), color = Theme.colors.fg, style = Theme.text(20f, 750, (-0.5).sp), maxLines = 2)
 		Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
-			if (running) dev.pshell.lib.ui.BigNumber(Say.time(event.end), Modifier.weight(1f), unit = "until", size = 34f)
-			else if (minutes < 120) dev.pshell.lib.ui.BigNumber("$minutes", Modifier.weight(1f), unit = "min", size = 40f)
+			if (running) dev.pshell.lib.ui.BigNumber(Say.time(event.end), Modifier.weight(1f), unit = tr("until"), size = 34f)
+			else if (minutes < 120) dev.pshell.lib.ui.BigNumber("$minutes", Modifier.weight(1f), unit = tr("min"), size = 40f)
 			else dev.pshell.lib.ui.BigNumber(Say.time(event.start), Modifier.weight(1f), size = 34f)
-			if (event.join.isNotEmpty()) Btn("Join", { shell.open(event.join) }, icon = "video_outline", height = 42.dp)
+			if (event.join.isNotEmpty()) Btn(tr("Join"), { shell.open(event.join) }, icon = "video_outline", height = 42.dp)
 		}
 		val place = event.location.substringBefore(',').take(40)
 		if (place.isNotBlank() && event.join.isEmpty()) Text(place, Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)

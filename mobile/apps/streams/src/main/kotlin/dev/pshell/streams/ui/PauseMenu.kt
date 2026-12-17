@@ -1,5 +1,6 @@
 package dev.pshell.streams.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,8 +108,8 @@ fun PauseMenu(player: ExoPlayer, state: Paused, wide: Boolean, modifier: Modifie
 			// top: back, "Paused", the PC
 			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 				Round("chevron_down", 42, Color.White.copy(alpha = 0.12f), Color.White, state.onBack)
-				Text("Paused", Modifier.weight(1f), color = Color.White.copy(alpha = 0.7f), style = Theme.text(13f, 600))
-				if (state.onPc != null) Action("Play on PC", "monitor", Color.White.copy(alpha = 0.12f), Color.White, state.onPc)
+				Text(tr("Paused"), Modifier.weight(1f), color = Color.White.copy(alpha = 0.7f), style = Theme.text(13f, 600))
+				if (state.onPc != null) Action(tr("Play on PC"), "monitor", Color.White.copy(alpha = 0.12f), Color.White, state.onPc)
 			}
 			Spacer(Modifier.weight(1f))
 			// the title, big
@@ -127,7 +128,7 @@ fun PauseMenu(player: ExoPlayer, state: Paused, wide: Boolean, modifier: Modifie
 					Spacer(Modifier.weight(1f))
 					Chips(player, state)
 					Spacer(Modifier.width(10.dp))
-					Action("Stop", "stop", Theme.colors.red.copy(alpha = 0.2f), Theme.colors.red, state.onStop)
+					Action(tr("Stop"), "stop", Theme.colors.red.copy(alpha = 0.2f), Theme.colors.red, state.onStop)
 				}
 			} else {
 				Controls(player, state, Modifier.fillMaxWidth().padding(top = 18.dp))
@@ -135,8 +136,8 @@ fun PauseMenu(player: ExoPlayer, state: Paused, wide: Boolean, modifier: Modifie
 				Chips(player, state)
 				Spacer(Modifier.weight(0.5f))
 				Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-					Action("Stop", "stop", Theme.colors.red.copy(alpha = 0.2f), Theme.colors.red, state.onStop, Modifier.weight(1f))
-					if (state.onNext != null) Action("Next episode", "skip_next", Color.White.copy(alpha = 0.12f), Color.White, state.onNext, Modifier.weight(1f))
+					Action(tr("Stop"), "stop", Theme.colors.red.copy(alpha = 0.2f), Theme.colors.red, state.onStop, Modifier.weight(1f))
+					if (state.onNext != null) Action(tr("Next episode"), "skip_next", Color.White.copy(alpha = 0.12f), Color.White, state.onNext, Modifier.weight(1f))
 				}
 			}
 		}
@@ -161,15 +162,15 @@ private fun Controls(player: ExoPlayer, state: Paused, modifier: Modifier) {
 @Composable
 private fun Chips(player: ExoPlayer, state: Paused) {
 	Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		TrackChip(player, C.TRACK_TYPE_AUDIO, "Audio", "volume_high")
-		TrackChip(player, C.TRACK_TYPE_TEXT, "Subtitles", "subtitles_outline")
+		TrackChip(player, C.TRACK_TYPE_AUDIO, tr("Audio"), "volume_high")
+		TrackChip(player, C.TRACK_TYPE_TEXT, tr("Subtitles"), "subtitles_outline")
 		Chip(if (state.speed == 1f) "1×" else "${state.speed}×", "speedometer", state.speed != 1f, state.onSpeed)
-		TrackChip(player, C.TRACK_TYPE_VIDEO, "Quality", "high_definition_box")
+		TrackChip(player, C.TRACK_TYPE_VIDEO, tr("Quality"), "high_definition_box")
 		Chip(
 			when (state.sleep) {
-				0 -> "Sleep"
-				Playback.END -> "End of episode"
-				else -> "${state.sleep} min"
+				0 -> tr("Sleep")
+				Playback.END -> tr("End of episode")
+				else -> tr("%d min", state.sleep)
 			},
 			"sleep", state.sleep != 0, state.onSleep,
 		)
@@ -185,26 +186,26 @@ private fun TrackChip(player: ExoPlayer, type: Int, label: String, icon: String)
 	val chosen = groups.flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }.map { group.getTrackFormat(it) } }.firstOrNull()
 	val disabled = player.trackSelectionParameters.disabledTrackTypes.contains(type)
 	val shown = when {
-		type == C.TRACK_TYPE_TEXT && (disabled || chosen == null) -> "$label off"
-		type == C.TRACK_TYPE_VIDEO && player.trackSelectionParameters.overrides.keys.none { it.type == type } -> "Auto" + (chosen?.height?.takeIf { it > 0 }?.let { " · ${it}p" } ?: "")
+		type == C.TRACK_TYPE_TEXT && (disabled || chosen == null) -> tr("%s off", label)
+		type == C.TRACK_TYPE_VIDEO && player.trackSelectionParameters.overrides.keys.none { it.type == type } -> tr("Auto") + (chosen?.height?.takeIf { it > 0 }?.let { " · ${it}p" } ?: "")
 		chosen != null -> trackName(chosen, type).ifEmpty { label }
 		else -> label
 	}
 	Box {
 		Chip(shown, icon, false) { open = groups.isNotEmpty() || type == C.TRACK_TYPE_TEXT }
 		DropdownMenu(open, { open = false }, containerColor = Theme.colors.surface2) {
-			if (type == C.TRACK_TYPE_VIDEO) Item("Auto") {
+			if (type == C.TRACK_TYPE_VIDEO) Item(tr("Auto")) {
 				player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).build()
 				open = false
 			}
-			if (type == C.TRACK_TYPE_TEXT) Item("Off") {
+			if (type == C.TRACK_TYPE_TEXT) Item(tr("Off")) {
 				player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, true).build()
 				open = false
 			}
 			for (group in groups) for (index in 0 until group.length) {
 				if (!group.isTrackSupported(index)) continue
 				val format = group.getTrackFormat(index)
-				Item(trackName(format, type).ifEmpty { "Track ${index + 1}" }) {
+				Item(trackName(format, type).ifEmpty { tr("Track %d", index + 1) }) {
 					player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
 						.setTrackTypeDisabled(type, false)
 						.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index)).build()
@@ -218,7 +219,7 @@ private fun TrackChip(player: ExoPlayer, type: Int, label: String, icon: String)
 @OptIn(UnstableApi::class)
 private fun trackName(format: androidx.media3.common.Format, type: Int): String = when (type) {
 	C.TRACK_TYPE_VIDEO -> if (format.height > 0) "${format.height}p" else ""
-	else -> listOfNotNull(format.label, format.language?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH).ifEmpty { it } })
+	else -> listOfNotNull(format.label, format.language?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(dev.pshell.lib.ui.Lang.locale).ifEmpty { it } })
 		.distinct().joinToString(" · ")
 }
 

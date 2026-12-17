@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.app.Activity
 import android.os.Bundle
 import android.util.Base64
@@ -31,7 +32,7 @@ class UnlockActivity : Activity() {
 		val app = application as App
 		val link = Phone.pc(app, intent.getStringExtra("pc").orEmpty())
 		if (link == null) {
-			toast("Not connected")
+			toast(tr("Not connected"))
 			return finish()
 		}
 		val proof = intent.getStringExtra("proof")
@@ -40,11 +41,11 @@ class UnlockActivity : Activity() {
 			val message = try {
 				if (proof != null) {
 					val nonce = Base64.decode(intent.getStringExtra("nonce"), Base64.DEFAULT)
-					val signature = UnlockKey.sign(this@UnlockActivity, nonce, intent.getStringExtra("title") ?: "Allow on the PC?")
-					if (signature == null) "Not allowed" else {
+					val signature = UnlockKey.sign(this@UnlockActivity, nonce, intent.getStringExtra("title") ?: tr("Allow on the PC?"))
+					if (signature == null) tr("Not allowed") else {
 						link.call("unlock", "prove", json("id" to proof, "signature" to Base64.encodeToString(signature, Base64.NO_WRAP)))
 						Unlocks.settled(app, proof)
-						"Allowed"
+						tr("Allowed")
 					}
 				} else {
 					unlock(link)
@@ -54,7 +55,7 @@ class UnlockActivity : Activity() {
 			} catch (error: kotlinx.coroutines.CancellationException) {
 				throw error
 			} catch (error: Exception) {
-				"This phone has no fingerprint set up"
+				tr("This phone has no fingerprint set up")
 			}
 			withContext(Dispatchers.Main) { toast(message) }
 			finish()
@@ -71,16 +72,16 @@ class UnlockActivity : Activity() {
 		}
 		if (challenge == null) return enroll(link)
 		val nonce = Base64.decode(challenge["nonce"].str, Base64.DEFAULT)
-		val signature = UnlockKey.sign(this, nonce, "Unlock ${link.peer.name}") ?: return "Not unlocked"
+		val signature = UnlockKey.sign(this, nonce, tr("Unlock %s", link.peer.name)) ?: return tr("Not unlocked")
 		link.call("unlock", "answer", json("signature" to Base64.encodeToString(signature, Base64.NO_WRAP)))
-		return "Unlocked"
+		return tr("Unlocked")
 	}
 
 	/** The key (made now when there is none) to the PC, which asks on its screen. */
 	private suspend fun enroll(link: PcLink): String {
-		withContext(Dispatchers.Main) { toast("Confirm it on ${link.peer.name}") }
+		withContext(Dispatchers.Main) { toast(tr("Confirm it on %s", link.peer.name)) }
 		Unlocks.enroll(link)
-		return "Done. Lock ${link.peer.name} to try it."
+		return tr("Done. Lock %s to try it.", link.peer.name)
 	}
 
 	private fun toast(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()

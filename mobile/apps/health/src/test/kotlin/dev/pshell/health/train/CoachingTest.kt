@@ -86,4 +86,27 @@ class CoachingTest {
 		assertEquals(Coaching.Action.MORE, Coaching.Action.of("more"))
 		assertNull(Coaching.Action.of("dance"))
 	}
+
+	@Test
+	fun aPauseHoldsTheRestAndTellsTheCoaches() {
+		val v = Coaching.View("1", "Legs and core", 0, listOf(squat, rdl), 1, 10, 16.0, 52_000, 120, false, 90, paused = true, pausedFor = 30_000)
+		val p = v.payload()
+		assertEquals(true, p["paused"])
+		assertEquals(30_000L, p["paused_ms"])
+		assertEquals(52_000L, p["rest_ms"])
+		val line = v.watchLine()!!
+		assertFalse(line.playing)
+		assertEquals("Paused · Romanian deadlift 3/4", line.title)
+		assertFalse("paused" in view().payload())
+		assertEquals(Coaching.Action.PAUSE, Coaching.Action.of("pause"))
+		assertEquals(Coaching.Action.RESUME, Coaching.Action.of("resume"))
+	}
+
+	@Test
+	fun theTimeTrainedLeavesThePausesOut() {
+		val start = 1_796_900_000_000L
+		assertEquals(45, activeMinutes(start, TestData.fields(mapOf("end" to start + 60 * 60_000L, "paused_ms" to 15 * 60_000L))))
+		assertEquals(60, activeMinutes(start, TestData.fields(mapOf("end" to start + 60 * 60_000L))))
+		assertEquals(0, activeMinutes(start, TestData.fields(emptyMap())))
+	}
 }

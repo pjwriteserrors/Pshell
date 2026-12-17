@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -143,7 +144,7 @@ class Store(private val context: Context, val core: Core) {
 		block()
 		true
 	} catch (error: ApiError) {
-		message.value = if (error.status == 0) "Server not reachable" else error.message
+		message.value = if (error.status == 0) tr("Server not reachable") else error.message
 		false
 	}
 
@@ -160,7 +161,7 @@ class Store(private val context: Context, val core: Core) {
 			links.lock(link)
 			return@launch
 		}
-		if (act { core.call("POST", "/api/power/${pc.id}/command", JsonObject(mapOf("action" to JsonPrimitive("lock")))) }) message.value = "${pc.name} locked"
+		if (act { core.call("POST", "/api/power/${pc.id}/command", JsonObject(mapOf("action" to JsonPrimitive("lock")))) }) message.value = tr("%s locked", pc.name)
 	}
 
 	// ── events while the app is in front ───────────────────────────────────
@@ -245,6 +246,7 @@ class Store(private val context: Context, val core: Core) {
 			}
 			"service", "services" -> scope.launch { quiet { services.value = Service.list(core.call("GET", "/api/services")) } }
 			"pressure" -> guard.value = json["level"].str
+			"sync" -> if (json["col"].str == "ideas") App.instance.ideas.sync()
 			"login" -> scope.launch { quiet { lastLogin.value = LogEntry.list(core.call("GET", "/api/log?kind=login&limit=1")).firstOrNull() } }
 		}
 	}

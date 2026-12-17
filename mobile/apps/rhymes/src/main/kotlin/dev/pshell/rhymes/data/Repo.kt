@@ -1,5 +1,6 @@
 package dev.pshell.rhymes.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.core.get
@@ -291,7 +292,7 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 		try {
 			nas.upload(file, path)
 		} catch (error: Exception) {
-			message.value = "The take stays here until the NAS is reachable"
+			message.value = tr("The take stays here until the NAS is reachable")
 			prefs.edit().putStringSet("uploads", (prefs.getStringSet("uploads", emptySet()).orEmpty() + "$id|${file.path}")).apply()
 			return
 		}
@@ -336,7 +337,7 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 			times(song.id, answer["times"].list.map { it.num })
 			true
 		} catch (error: LinkError) {
-			message.value = error.message.orEmpty().ifEmpty { "The PC could not time the lines" }
+			message.value = error.message.orEmpty().ifEmpty { tr("The PC could not time the lines") }
 			false
 		}
 	}
@@ -348,7 +349,7 @@ class Repo(private val context: Context, val core: CoreConnection, val records: 
 			core.call(linked.id, TOPIC, "mixdown", json(mapOf("song" to helperId(song))) as JsonObject, 600)
 			true
 		} catch (error: LinkError) {
-			message.value = error.message.orEmpty().ifEmpty { "The PC could not mix it down" }
+			message.value = error.message.orEmpty().ifEmpty { tr("The PC could not mix it down") }
 			false
 		}
 	}

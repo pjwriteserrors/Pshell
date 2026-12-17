@@ -90,6 +90,11 @@ Moonlight (ShortcutTrampoline, AppName "Desktop") ◀── `:lib:stream` hand-o
   `AppName "Desktop"` (the game is on the desktop). Not paired yet: the PIN Moonlight shows (pcore `pair`)
   or *Paired* when it was paired already (Remote or Moonlight itself). *On PC* stops after the start.
   Without Moonlight: *Install Moonlight*.
+  Without the link (the PC signed in, its phone daemon not up yet) the start goes through pcore:
+  `command {action: game, game, stream}` to the PC's shell, then pcore's power look is asked until
+  its `games` has the game (or `game_error` says why not), up to 2 min (`Repo.startThroughCore`);
+  the PC counts as awake once it is linked or signed in. The desktop's library plays another PC's
+  games the same way (docs/games.md "Another PC's games").
 - **Stats** (screen 4): today and the week (Monday to Sunday, every PC's sessions), a bar a day (today
   amber), most played; the chip turns to last week.
 - **Free** (screen 5): pcore's free games now (Get opens the store) and coming; the bell switches the

@@ -1,5 +1,6 @@
 package dev.pshell.nas.work
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ContentUris
@@ -146,7 +147,7 @@ class CameraWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
 	private fun notification(index: Int, total: Int, name: String) = NotificationCompat.Builder(app, Uploads.CHANNEL)
 		.setSmallIcon(R.drawable.ic_notification)
-		.setContentTitle("Camera backup · ${index + 1} / $total")
+		.setContentTitle(tr("Camera backup · %1\$d / %2\$d", index + 1, total))
 		.setContentText(name)
 		.setProgress(total.coerceAtLeast(1), index, false)
 		.setOngoing(true).setOnlyAlertOnce(true).setSilent(true)

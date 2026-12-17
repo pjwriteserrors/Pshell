@@ -1,5 +1,6 @@
 package dev.pshell.nas.ui
 
+import dev.pshell.lib.ui.tr
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -95,7 +96,7 @@ fun ShareSheet(app: App, uris: List<Uri>, onClose: (saved: Boolean) -> Unit) {
 				FolderPicker(app, folder, onPick = { picked -> chosen = picked; folder = picked; browsing = false }, onBack = { browsing = false })
 				return@Column
 			}
-			Text("Save " + Format.things(list.map { Kinds.of(it.name) }), color = Theme.colors.fg, style = Theme.text(20f, 700))
+			Text(tr("Save %s", Format.things(list.map { Kinds.of(it.name) })), color = Theme.colors.fg, style = Theme.text(20f, 700))
 			// .thumbs
 			Row(Modifier.padding(top = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				val shown = if (list.size > 5) list.take(4) else list.take(5)
@@ -118,24 +119,24 @@ fun ShareSheet(app: App, uris: List<Uri>, onClose: (saved: Boolean) -> Unit) {
 				}
 				if (last != null && last !in seen) {
 					seen += last
-					Dest("history", Plan.shown(last, byDate, newest), "Last used", folder == last) { folder = last }
+					Dest("history", Plan.shown(last, byDate, newest), tr("Last used"), folder == last) { folder = last }
 				}
 				for (favorite in favorites.filter { it.dir && it.path !in seen }.take(3)) {
 					seen += favorite.path
 					Dest("folder_star_outline", Paths.display(favorite.path), null, folder == favorite.path) { folder = favorite.path }
 				}
 				if (folder !in seen) Dest("folder_outline", Plan.shown(folder, byDate, newest), null, true) {}
-				Dest("file_tree_outline", "Browse…", null, false, chevron = true) { browsing = true }
+				Dest("file_tree_outline", tr("Browse…"), null, false, chevron = true) { browsing = true }
 			}
 			// .opts
 			FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-				ToggleChip("By date", "calendar_month", byDate) { byDate = !byDate }
-				ToggleChip(if (rename.isEmpty()) "Rename" else rename, "pencil_outline", rename.isNotEmpty()) { renaming = true }
-				if (deletable) ToggleChip("Delete originals", "delete_outline", deleting) { deleting = !deleting }
-				ToggleChip("New folder", "folder_plus_outline") { naming = true }
+				ToggleChip(tr("By date"), "calendar_month", byDate) { byDate = !byDate }
+				ToggleChip(if (rename.isEmpty()) tr("Rename") else rename, "pencil_outline", rename.isNotEmpty()) { renaming = true }
+				if (deletable) ToggleChip(tr("Delete originals"), "delete_outline", deleting) { deleting = !deleting }
+				ToggleChip(tr("New folder"), "folder_plus_outline") { naming = true }
 			}
 			val size = list.sumOf { it.size.coerceAtLeast(0) }
-			Btn(if (size > 0) "Save · ${Format.size(size)}" else "Save", {
+			Btn(if (size > 0) tr("Save · %s", Format.size(size)) else tr("Save"), {
 				val chosenFiles = files ?: return@Btn
 				saving = true
 				scope.launch {
@@ -153,8 +154,8 @@ fun ShareSheet(app: App, uris: List<Uri>, onClose: (saved: Boolean) -> Unit) {
 		}
 	}
 
-	if (renaming) NameDialog("Rename", rename, "Rename", { renaming = false }) { name -> rename = name; renaming = false }
-	if (naming) NameDialog("New folder", "", "Create", { naming = false }) { name ->
+	if (renaming) NameDialog(tr("Rename"), rename, tr("Rename"), { renaming = false }) { name -> rename = name; renaming = false }
+	if (naming) NameDialog(tr("New folder"), "", tr("Create"), { naming = false }) { name ->
 		naming = false
 		val path = Paths.join(folder, name)
 		scope.launch {
@@ -195,6 +196,6 @@ private fun FolderPicker(app: App, start: String, onPick: (String) -> Unit, onBa
 				EntryRow(folder, Format.items(folder.items, folder.folders), { path = folder.path })
 			}
 		}
-		Btn("Choose", { onPick(path) }, Modifier.fillMaxWidth().padding(top = 12.dp), height = 52.dp, size = 15f)
+		Btn(tr("Choose"), { onPick(path) }, Modifier.fillMaxWidth().padding(top = 12.dp), height = 52.dp, size = 15f)
 	}
 }

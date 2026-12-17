@@ -52,7 +52,7 @@ Item {
 	readonly property real bigCell: Math.round(Math.max(104, Math.min(root.cell, (flick.height - root.headH - 34 - root.smallH * 0.7) / 1.5 / 1.22)))
 	readonly property real grow: 1.22
 	readonly property real bigH: root.headH + root.bigCell * root.grow * 1.5 + 34
-	readonly property real railW: root.width >= 1300 ? 240 : 0
+	readonly property real railW: root.width >= 1300 && (Games.library.length > 0 || root.rows.some(row => row.own)) ? 240 : 0
 
 	readonly property var byId: {
 		const map = {};
@@ -63,7 +63,8 @@ Item {
 
 	readonly property var rows: {
 		const out = [];
-		for (const shelf of Games.shelves)
+		// the user's shelves hold games of this PC: another PC's library has the genres only
+		for (const shelf of (Games.remote ? [] : Games.shelves))
 			out.push({ key: `own:${shelf.id}`, own: true, shelfId: shelf.id, name: shelf.name, icon: "bookmark_multiple_outline", games: shelf.games.filter(id => root.byId[id]) });
 		const genres = {};
 		for (const game of root.list)
@@ -207,6 +208,7 @@ Item {
 	}
 
 	function newShelf(gameIds) {
+		if (Games.remote) return "";
 		const id = Games.newShelf("New shelf", gameIds, Games.shelves.length > 0 ? Games.shelves[Games.shelves.length - 1].id : "");
 		Sounds.play("toggleOn");
 		Qt.callLater(() => root.startRename(id));
@@ -275,6 +277,7 @@ Item {
 	readonly property bool dragLeaves: root.dragging && root.dragFrom.startsWith("own:") && root.dropRow === "" && !root.dropNew && !root.dragCopy
 
 	function beginDrag(game, rowKey, card, scene) {
+		if (Games.remote) return;
 		const local = card.mapFromItem(null, scene.x, scene.y);
 		root.grabOffset = Qt.point(local.x, local.y);
 		root.dragW = card.width;
@@ -936,9 +939,9 @@ Item {
 			const out = [];
 			for (const row of root.rows.filter(each => each.own))
 				out.push(row);
-			out.push({ key: "new", name: "New shelf", icon: "plus", games: [] });
+			if (!Games.remote) out.push({ key: "new", name: "New shelf", icon: "plus", games: [] });
 			const rest = root.rows.filter(each => !each.own);
-			if (rest.length > 0) out.push({ key: "line" });
+			if (rest.length > 0 && out.length > 0) out.push({ key: "line" });
 			for (const row of rest)
 				out.push(row);
 			return out;

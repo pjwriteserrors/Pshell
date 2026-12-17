@@ -1,5 +1,7 @@
 package dev.pshell.chat.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -136,7 +138,7 @@ object Names {
 	/** "5.6 of 9.0 GB · 38 MB/s · 1 min" */
 	fun pull(pull: Pull): String {
 		if (pull.total <= 0) return pull.status
-		val parts = mutableListOf(String.format(Locale.ROOT, "%.1f of %s", pull.completed / 1073741824.0, bytes(pull.total)))
+		val parts = mutableListOf(tr("%.1f of %s", pull.completed / 1073741824.0, bytes(pull.total)))
 		if (pull.speed > 0) parts += speed(pull.speed)
 		if (pull.eta > 0) parts += duration(pull.eta)
 		return parts.joinToString(" · ")
@@ -147,15 +149,15 @@ object Names {
 		if (at <= 0) return ""
 		val seconds = (now - at) / 1000
 		return when {
-			seconds < 60 -> "now"
+			seconds < 60 -> tr("now")
 			seconds < 3600 -> "${seconds / 60} min"
 			seconds < 86_400 -> "${seconds / 3600} h"
-			seconds < 6 * 86_400 -> java.time.Instant.ofEpochMilli(at).atZone(zone).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH)
-			else -> java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(at).atZone(zone))
+			seconds < 6 * 86_400 -> java.time.Instant.ofEpochMilli(at).atZone(zone).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Lang.locale)
+			else -> java.time.format.DateTimeFormatter.ofPattern("d MMM", Lang.locale).format(java.time.Instant.ofEpochMilli(at).atZone(zone))
 		}
 	}
 
 	/** "last used Nov 2" */
 	fun lastUsed(at: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
-		if (at <= 0) "" else "last used " + java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(at).atZone(zone))
+		if (at <= 0) "" else tr("last used %s", java.time.format.DateTimeFormatter.ofPattern("MMM d", Lang.locale).format(java.time.Instant.ofEpochMilli(at).atZone(zone)))
 }

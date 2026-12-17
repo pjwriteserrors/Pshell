@@ -1,5 +1,6 @@
 package dev.pshell.health.watch
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -59,7 +60,7 @@ object Duties {
 		z.events.musicOpen = { open -> main.post { if (open) music() } }
 		z.events.button = { name -> main.post { button(name) } }
 		z.events.http = { id, url -> weather(id, url) }
-		if (app.prefs.weather.value) location()?.let { (lat, lon) -> z.weatherLocation(lat, lon, "Here") }
+		if (app.prefs.weather.value) location()?.let { (lat, lon) -> z.weatherLocation(lat, lon, tr("Here")) }
 		Forward.forwarded.clear()
 		app.repo.watchReady()
 	}
@@ -69,7 +70,7 @@ object Duties {
 		val z = Link.zepp ?: return
 		if (!app.prefs.calls.value) return
 		when (state) {
-			TelephonyManager.EXTRA_STATE_RINGING -> z.call(name(number).ifEmpty { number.ifEmpty { "Call" } }, number, true)
+			TelephonyManager.EXTRA_STATE_RINGING -> z.call(name(number).ifEmpty { number.ifEmpty { tr("Call") } }, number, true)
 			else -> z.call("", "", false)
 		}
 	}
@@ -176,10 +177,10 @@ object Duties {
 	fun ring() {
 		stopRinging()
 		val manager = app.getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(FIND, "Find my phone", NotificationManager.IMPORTANCE_HIGH))
+		manager.createNotificationChannel(NotificationChannel(FIND, tr("Find my phone"), NotificationManager.IMPORTANCE_HIGH))
 		val stop = PendingIntent.getBroadcast(app, 1, Intent(app, Actions::class.java).setAction(Actions.STOP_RING), PendingIntent.FLAG_IMMUTABLE)
-		manager.notify(FIND_ID, Notification.Builder(app, FIND).setSmallIcon(R.drawable.ic_notification).setContentTitle("Your watch is looking for this phone")
-			.setOngoing(true).setCategory(Notification.CATEGORY_ALARM).setDeleteIntent(stop).addAction(Notification.Action.Builder(null, "Found", stop).build()).build())
+		manager.notify(FIND_ID, Notification.Builder(app, FIND).setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Your watch is looking for this phone"))
+			.setOngoing(true).setCategory(Notification.CATEGORY_ALARM).setDeleteIntent(stop).addAction(Notification.Action.Builder(null, tr("Found"), stop).build()).build())
 		val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
 		ringing = RingtoneManager.getRingtone(app, uri)?.apply {
 			audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()

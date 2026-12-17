@@ -1,7 +1,10 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.Names
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
+import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import java.time.Instant
 import java.time.LocalDate
@@ -17,6 +20,9 @@ object Nutrients {
 	val MACROS = listOf("kcal", "protein", "carbs", "sugar", "fat", "sat", "fibre", "salt", "water")
 	val MICROS = listOf("vit_c", "vit_d", "b12", "calcium", "iron", "magnesium", "potassium", "zinc")
 	val KEYS = MACROS + MICROS
+
+	/** a product's facts worth keeping: kcal, protein, carbs and fat all there */
+	fun whole(n: Map<String, Double>): Boolean = listOf("kcal", "protein", "carbs", "fat").all { it in n }
 	val UNITS = mapOf("kcal" to "kcal", "water" to "ml", "vit_d" to "µg", "b12" to "µg") +
 		listOf("protein", "carbs", "sugar", "fat", "sat", "fibre", "salt").associateWith { "g" } +
 		listOf("vit_c", "calcium", "iron", "magnesium", "potassium", "zinc").associateWith { "mg" }
@@ -53,10 +59,19 @@ data class Ingredient(
 	val piece: Double? = null,
 	val grade: String = "",
 	val by: String = "",
+	/** what one piece is called ("Toast", "Riegel"); empty: "piece" */
+	val pieceName: String = "",
+	/** where [per100] came from when not Open Food Facts: "label" (Claude read the pack), "est" (Claude's estimate) */
+	val facts: String = "",
+	/** the translations of the name (`i18n`, only for showing) */
+	val i18n: Names = Names.None,
 ) {
+	val label: String get() = i18n.of(name)
+
 	fun fields(): Map<String, Any?> = mapOf(
 		"name" to name, "brand" to brand.ifEmpty { null }, "barcode" to barcode.ifEmpty { null }, "per100" to per100, "unit" to unit,
-		"piece" to piece, "grade" to grade.ifEmpty { null }, "by" to by.ifEmpty { null },
+		"piece" to piece, "piece_name" to pieceName.ifEmpty { null }, "grade" to grade.ifEmpty { null }, "by" to by.ifEmpty { null },
+		"facts" to facts.ifEmpty { null },
 	).filterValues { it != null }
 
 	companion object {
@@ -64,13 +79,14 @@ data class Ingredient(
 
 		fun of(id: String, o: Fields): Ingredient = Ingredient(
 			id, o["name"].str, o["brand"].str, o["barcode"].str, Nutrients.clean(o["per100"].numbers()), o["unit"].str.ifEmpty { "g" },
-			o["piece"].dbl(0.0).takeIf { it > 0 }, o["grade"].str, o["by"].str,
+			o["piece"].dbl(0.0).takeIf { it > 0 }, o["grade"].str, o["by"].str, o["piece_name"].str, o["facts"].str, Names.of(o["i18n"]),
 		)
 	}
 }
 
-data class DishPart(val ref: String, val name: String, val grams: Double) {
-	fun fields(): Map<String, Any?> = mapOf("ref" to ref.ifEmpty { null }, "name" to name, "grams" to grams).filterValues { it != null }
+/** A dish's ingredient: always its grams; [pieces] when it was given in pieces (shown so, counted by the grams). */
+data class DishPart(val ref: String, val name: String, val grams: Double, val pieces: Double? = null) {
+	fun fields(): Map<String, Any?> = mapOf("ref" to ref.ifEmpty { null }, "name" to name, "grams" to grams, "pieces" to pieces).filterValues { it != null }
 }
 
 /** `dish:<uuid>` in `food`: nutrients per serving. */
@@ -83,7 +99,11 @@ data class Dish(
 	val nutrients: Map<String, Double>,
 	val from: String,
 	val by: String = "",
+	val i18n: Names = Names.None,
 ) {
+	val label: String get() = i18n.of(name)
+	fun partLabel(p: DishPart): String = i18n.of(p.name)
+
 	fun fields(): Map<String, Any?> = mapOf(
 		"name" to name, "ingredients" to ingredients.map { it.fields() }, "servings" to servings, "portions" to portions.map { it.fields() },
 		"nutrients" to nutrients, "from" to from, "by" to by.ifEmpty { null },
@@ -92,9 +112,9 @@ data class Dish(
 	companion object {
 		fun of(id: String, o: Fields): Dish = Dish(
 			id, o["name"].str,
-			o["ingredients"].list.map { DishPart(it["ref"].str, it["name"].str, it["grams"].dbl()) },
+			o["ingredients"].list.map { DishPart(it["ref"].str, it["name"].str, it["grams"].dbl(), it["pieces"].num?.takeIf { p -> p > 0 }) },
 			o["servings"].dbl(1.0).takeIf { it > 0 } ?: 1.0, Portion.list(o["portions"]), Nutrients.clean(o["nutrients"].numbers()),
-			o["from"].str.ifEmpty { "built" }, o["by"].str,
+			o["from"].str.ifEmpty { "built" }, o["by"].str, Names.of(o["i18n"]),
 		)
 	}
 }
@@ -108,6 +128,9 @@ data class Totals(val nutrients: Map<String, Double>, val known: Map<String, Int
 }
 
 object Food {
+	/** a food's name in the language in use: [name] as stored in an entry, by the translations of its saved dish or ingredient [food] */
+	fun label(name: String, food: Fields?): String = Names.of(food?.get("i18n")).of(name)
+
 	/**
 	 * A dish per serving from its ingredients (per100 by ref; a part without one
 	 * may carry its own `nutrients` per 100 g). A nutrient counts when the
@@ -139,14 +162,17 @@ object Food {
 	/** An ingredient eaten: grams, or pieces when it comes in pieces. */
 	fun eat(ingredient: Ingredient, grams: Double? = null, pieces: Double? = null): Map<String, Any?> {
 		val g = grams ?: ((pieces ?: 1.0) * (ingredient.piece ?: 100.0))
-		return mapOf("ref" to ingredient.id, "name" to ingredient.name, "grams" to g.round1(), "nutrients" to Nutrients.scale(ingredient.per100, g))
+		return mapOf(
+			"ref" to ingredient.id, "name" to ingredient.name, "grams" to g.round1(), "nutrients" to Nutrients.scale(ingredient.per100, g),
+			"pieces" to pieces?.takeIf { grams == null && ingredient.piece != null }, "piece_name" to ingredient.pieceName.ifEmpty { null }?.takeIf { grams == null },
+		).filterValues { it != null }
 	}
 
 	/** A dish eaten: a serving times the portion's factor. */
 	fun eat(dish: Dish, portion: Portion? = null, servings: Double = 1.0): Map<String, Any?> {
 		val factor = (portion?.factor ?: 1.0) * servings
 		return mapOf(
-			"ref" to dish.id, "name" to dish.name, "portion" to (portion?.name ?: if (servings == 1.0) "serving" else "$servings servings"),
+			"ref" to dish.id, "name" to dish.name, "portion" to (portion?.name ?: if (servings == 1.0) tr("serving") else tr("%s servings", servings.toString())),
 			"factor" to factor, "nutrients" to Nutrients.times(dish.nutrients, factor),
 		)
 	}
@@ -156,6 +182,10 @@ object Food {
 		mapOf("name" to name, "grams" to grams, "nutrients" to Nutrients.clean(nutrients)).filterValues { it != null }
 
 	fun dayOf(id: String, zone: ZoneId): LocalDate? = id.removePrefix("ate:").toLongOrNull()?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+
+	/** A day's `ate:` records, by time. */
+	fun eaten(training: Map<String, Fields>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, Fields>> =
+		training.filterKeys { it.startsWith("ate:") && dayOf(it, zone) == day }.toList().sortedBy { it.first.removePrefix("ate:").toLongOrNull() ?: 0L }
 
 	/** The totals of a day from the `ate:` records. */
 	fun totals(training: Map<String, Fields>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Totals {

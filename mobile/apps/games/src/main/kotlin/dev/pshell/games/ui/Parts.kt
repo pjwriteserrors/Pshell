@@ -1,5 +1,6 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -102,21 +103,9 @@ fun Picture(app: App, url: String, key: String, modifier: Modifier, radius: Dp =
 @Composable
 fun RunningTag(modifier: Modifier = Modifier) {
 	Text(
-		"RUNNING", modifier.padding(6.dp).clip(RoundedCornerShape(5.dp)).background(Theme.colors.green).padding(horizontal = 6.dp, vertical = 1.dp),
+		tr("RUNNING"), modifier.padding(6.dp).clip(RoundedCornerShape(5.dp)).background(Theme.colors.green).padding(horizontal = 6.dp, vertical = 1.dp),
 		color = Color.White, style = Theme.text(9.5f, 700),
 	)
-}
-
-/** `.chip` that can be on (`.pcsw .chip.on`, `.flt .chip.on`) */
-@Composable
-fun Pill(text: String, on: Boolean, icon: String? = null, onClick: () -> Unit) {
-	Row(
-		Modifier.height(34.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Theme.colors.primary else Theme.colors.surface2).clickable(onClick = onClick).padding(horizontal = 13.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-	) {
-		if (icon != null) Glyph(icon, 16f, if (on) Theme.colors.onPrimary else Theme.colors.fg)
-		Text(text, color = if (on) Theme.colors.onPrimary else Theme.colors.fg, style = Theme.text(13.5f, 550), maxLines = 1)
-	}
 }
 
 /** `.body`: a scrolling column with the mockup's padding, pulled down to refresh. */
@@ -133,49 +122,6 @@ fun Body(onRefresh: suspend () -> Unit, content: @Composable ColumnScope.() -> U
 		}
 	}, Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = DockSpace + 16.dp)), content = content)
-	}
-}
-
-/** A page's head: back, a title, what is at the end. */
-@Composable
-fun PageHead(title: String, onBack: () -> Unit, size: Float = 21f, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		IconBtn("chevron_left", onBack)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(size, 700, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		trailing()
-	}
-}
-
-/** Empty space with one quiet word. */
-@Composable
-fun Quiet(text: String) {
-	Text(text, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f))
-}
-
-/** A sheet from below in the app's colours (`.sheet`). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	ModalBottomSheet(
-		onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Theme.colors.surface,
-		shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-	) {
-		Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 30.dp).navigationBarsPadding(), content = content)
-	}
-}
-
-/** `.sheet h3` */
-@Composable
-fun SheetTitle(text: String) {
-	Text(text, Modifier.padding(bottom = 6.dp), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-/** `.large` with what sits at its end (search, add) */
-@Composable
-fun BigHead(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		LargeTitle(title, Modifier.weight(1f))
-		trailing()
 	}
 }
 

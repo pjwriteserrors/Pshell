@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structure – Kit + netcore</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+h2.s { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 10px 0 6px; }
+p.s { color: var(--muted); font-size: 13.5px; margin-bottom: 20px; }
+[data-a] { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.view { animation: fade .15s; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+
+/* ── the shared kit ───────────────────────────────────────── */
+/* page header: big title left, max 2 icon buttons inline */
+.ph { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; }
+.ph .large { flex: 1; margin: 0 2px; }
+.ib { position: relative; }
+.ib .wd { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px var(--surface-2); }
+/* back header: ‹ + title, at most one icon right */
+.bh { display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 4px 0 6px; }
+.bh .t { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: -.4px; }
+/* group label above a list */
+.gl { font-size: 13px; font-weight: 650; color: var(--muted); margin: 20px 10px 8px; }
+.gl:first-child { margin-top: 6px; }
+/* empty state: icon + 1–3 words, centred */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 46px 0; color: var(--muted); }
+.empty .i { font-size: 44px; opacity: .45; }
+.empty b { font-size: 15px; font-weight: 650; }
+/* setting row ends */
+.val { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.wdot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex: none; }
+.steps { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; gap: 2px; }
+.steps > div { font-size: 12.5px; font-weight: 650; color: var(--muted); padding: 6px 10px; border-radius: 999px; }
+.steps > .on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.opt { display: flex; align-items: center; gap: 12px; padding: 13px 6px; font-size: 15px; font-weight: 600; }
+.opt + .opt { box-shadow: 0 -1px 0 var(--line); }
+.opt .i { font-size: 22px; color: var(--faint); }
+.opt.on .i { color: var(--app); }
+.sh-t { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin: 0 2px 12px; }
+.inp { width: 100%; height: 50px; border: 0; border-radius: 18px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 15px; padding: 0 16px; outline: none; }
+.inp:focus { box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 20; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; animation: up .2s; }
+.toast.low { bottom: 24px; }
+.slider { width: 100%; accent-color: var(--app); margin-top: 10px; }
+
+/* ── kit page ─────────────────────────────────────────────── */
+.kitgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 34px 26px; align-items: start; }
+.kn { font-size: 13px; font-weight: 650; margin: 0 0 12px 8px; }
+.kn span { color: var(--muted); font-weight: 500; }
+.kscr { width: 354px; height: var(--h, 320px); background: var(--bg); border-radius: 30px; position: relative; overflow: hidden; box-shadow: 0 0 0 9px #000, 0 20px 50px rgba(0,0,0,.35); margin: 9px; display: flex; flex-direction: column; }
+.kscr .scroll { padding: 4px 16px 20px; }
+.kspec { margin: 16px 8px 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; max-width: 354px; }
+.kspec b { color: var(--fg); font-weight: 600; }
+.wide { grid-column: 1 / -1; display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+
+/* ── netcore stage ────────────────────────────────────────── */
+.stage { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+.demo { width: 230px; display: flex; flex-direction: column; gap: 8px; }
+.demo h4 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.demo button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.demo button:hover { background: var(--surface-3); }
+.demo button.on { background: var(--app-soft); color: var(--app); }
+.notes { width: 340px; background: var(--surface); border-radius: 22px; padding: 18px 20px; box-shadow: inset 0 1px 0 var(--hi); }
+.notes h4 { font-size: 14px; font-weight: 700; color: var(--app); margin-bottom: 10px; }
+.notes ul { list-style: none; display: grid; gap: 9px; }
+.notes li { font-size: 13.5px; line-height: 1.45; padding-left: 16px; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 2px; background: var(--app); opacity: .7; }
+.notes li b { font-weight: 650; }
+.notes + .notes { margin-top: 14px; }
+
+/* netcore parts */
+.pc { background: var(--surface); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.pc.on { background: linear-gradient(165deg, color-mix(in oklab, var(--green) 16%, var(--surface)) 0%, var(--surface) 70%); }
+.pc .nm { font-size: 16px; font-weight: 700; letter-spacing: -.3px; margin-top: 10px; }
+.pc .glyph { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); }
+.pc.on .glyph { background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); }
+.pc .acts { display: flex; gap: 6px; margin-top: 12px; }
+.pc .acts > div { width: 36px; height: 36px; border-radius: 13px; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; }
+.pc .acts > div.wake { width: auto; padding: 0 12px; gap: 6px; display: flex; align-items: center; font-size: 13px; font-weight: 650; background: var(--app-soft); color: var(--app); }
+.ideacard { background: linear-gradient(160deg, color-mix(in oklab, var(--amber) 18%, var(--surface)) 0%, var(--surface) 70%); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.quick { display: flex; align-items: center; gap: 8px; height: 46px; border-radius: 23px; background: var(--surface-2); padding: 0 6px 0 16px; color: var(--muted); font-size: 15px; }
+.appg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; }
+.ap { text-align: center; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap > div { width: 58px; height: 58px; margin: 0 auto 6px; }
+.tile { width: 100%; height: 100%; border-radius: 34%; display: grid; place-items: center; font-size: 26px; color: var(--a); background: color-mix(in oklab, var(--a) 20%, #15110f); }
+.mi { width: 42px; height: 42px; flex: none; }
+.gauge { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.svc { display: flex; align-items: center; gap: 10px; padding: 11px 4px; font-size: 14.5px; }
+.svc + .svc { border-top: 1px solid var(--line); }
+.stat { background: var(--surface); border-radius: 18px; padding: 12px; text-align: center; }
+.stat .n { font-size: 22px; font-weight: 750; letter-spacing: -.5px; }
+.stat .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.qa { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qa > div { background: var(--surface-2); border-radius: 18px; padding: 12px 4px; text-align: center; font-size: 12px; color: var(--muted); }
+.qa > div .i { font-size: 22px; color: var(--fg); display: block; margin: 0 auto 6px; }
+.fp { width: 96px; height: 96px; display: grid; place-items: center; font-size: 48px; background: var(--app-soft); color: var(--app); margin: 8px auto 16px; }
+.word { padding: 11px 0; text-align: center; font-weight: 650; background: var(--surface-2); border-radius: 14px; }
+.scan { position: absolute; inset: 0; z-index: 12; background: #050505; display: flex; flex-direction: column; animation: fade .15s; }
+.scan .frame { width: 230px; height: 230px; margin: 120px auto 0; border-radius: 34px; box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 0 0 2000px rgba(0,0,0,.35); }
+.sbar { display: flex; align-items: center; gap: 8px; height: 50px; border-radius: 25px; background: var(--surface-2); padding: 0 8px 0 6px; margin: 10px 0 6px; }
+.sbar input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 15px; outline: none; }
+.rh { font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .3px; text-transform: uppercase; margin: 16px 8px 8px; }
+.prog { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; margin-top: 6px; width: 90px; }
+.prog i { display: block; height: 100%; background: var(--app); }
+</style>
+</head>
+<body style="--app: var(--primary); --on-app: var(--on-primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="shape_outline"></i></div>
+	<div><h1>Structure · Kit + netcore</h1><div class="sub">One kit for every app · netcore with Home, Network, Vault, Apps</div></div>
+	<a class="back" href="netcore.html" style="margin-left:auto">netcore look</a><a class="back" href="netcore-ideas.html">netcore Ideas</a><a class="back" href="language.html">Language</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<h2 class="s">Kit</h2>
+<p class="s">Each part exists once and every app uses it. All boxes are live.</p>
+
+<div class="kitgrid">
+	<div><div class="kn">Page header <span>· first tab of every app</span></div>
+		<div class="kscr" id="k-head" style="--h:300px"></div>
+		<div class="kspec"><b>Big title left, max 2 icons right</b>, inline with the title. Cog only on the first tab and only for settings. Search, recognize, add: header icon or FAB, never a tab.</div></div>
+
+	<div><div class="kn">Back header <span>· every page below a tab</span></div>
+		<div class="kscr" id="k-back" style="--h:300px"></div>
+		<div class="kspec"><b>‹ + title</b>, at most one icon right (here: clear). The dock hides on pages below a tab.</div></div>
+
+	<div><div class="kn">Chip &amp; pill</div>
+		<div class="kscr" id="k-chip" style="--h:300px"></div>
+		<div class="kspec"><b>Chips filter</b> (one row under the header, never under the dock). <b>Pills show state</b> and are not tappable.</div></div>
+
+	<div><div class="kn">Sheet</div>
+		<div class="kscr" id="k-sheet" style="--h:300px"></div>
+		<div class="kspec"><b>One sheet</b>: grab bar, title, content, tap outside closes. Used for pickers, confirms and quick edits.</div></div>
+
+	<div><div class="kn">Empty state</div>
+		<div class="kscr" id="k-empty" style="--h:300px"></div>
+		<div class="kspec"><b>Icon + 1–3 words</b>, centred. Same component everywhere, no sentence below it.</div></div>
+
+	<div><div class="kn">Setting row <span>· incl. warning dot</span></div>
+		<div class="kscr" id="k-rows" style="--h:470px"></div>
+		<div class="kspec"><b>Icon · label · end</b>: toggle, value, steps, chevron. A config error is <b>one row with a warning dot</b> in settings, never in content. Language is always the last row.</div></div>
+
+	<div class="wide">
+		<div><div class="kn">Settings page example <span>· Kitchen</span></div>
+			<div class="phone"><div class="screen" id="k-app" style="--app:#ffa45c;--on-app:#2a1405;--app-soft:color-mix(in oklab,#ffa45c 16%,transparent);--app-line:color-mix(in oklab,#ffa45c 30%,transparent)"></div></div></div>
+		<div class="notes" style="margin-top:30px">
+			<h4>Settings convention</h4>
+			<ul>
+				<li><b>Cog</b> in the header of the first tab (Cook) opens the app's one settings page.</li>
+				<li>Cook's filter chips sit <b>under the header</b>, not under the dock.</li>
+				<li>"No marktguru key" leaves the content: it is the <b>marktguru key</b> row with a warning dot; the cog carries the dot too.</li>
+				<li><b>Language</b> is the last row; "netcore" follows netcore's language.</li>
+				<li>Shop and Pantry are only here so the dock works.</li>
+			</ul>
+		</div>
+	</div>
+</div>
+
+<h2 class="s" style="margin-top:56px">netcore</h2>
+<p class="s">Home, Network, Vault, Apps · Settings from Home's cog · This phone from Network.</p>
+
+<div class="stage">
+	<div class="phone"><div class="screen" id="nc"></div></div>
+	<div class="demo" id="demo">
+		<h4>Go to</h4>
+		<button data-d="tab:home"><i class="i" data-i="home_variant"></i>Home</button>
+		<button data-d="tab:network"><i class="i" data-i="lan"></i>Network</button>
+		<button data-d="tab:vault"><i class="i" data-i="shield_lock_outline"></i>Vault</button>
+		<button data-d="tab:apps"><i class="i" data-i="apps"></i>Apps</button>
+		<button data-d="page:settings"><i class="i" data-i="cog_outline"></i>Settings</button>
+		<button data-d="page:phone"><i class="i" data-i="cellphone"></i>This phone</button>
+		<button data-d="page:search"><i class="i" data-i="magnify"></i>Search</button>
+		<h4>Simulate</h4>
+		<button data-d="req" id="dReq"><i class="i" data-i="shield_lock_outline"></i>Vault request</button>
+		<button data-d="err" id="dErr"><i class="i" data-i="alert_circle_outline"></i>Server password wrong</button>
+		<button data-d="reset"><i class="i" data-i="restore"></i>Reset</button>
+	</div>
+	<div>
+		<div class="notes">
+			<h4>What changed</h4>
+			<ul>
+				<li><b>4 tabs</b>: Devices + Server become <b>Network</b> (server, services, devices, sessions).</li>
+				<li>App store summary left Server; <b>Apps</b> is the only store. "Check now" is Apps' header icon.</li>
+				<li><b>This phone</b> is the first device on Network, one tap away instead of three levels deep.</li>
+				<li>Apps' settings (auto-update, widgets) and <b>Language</b> move into the one netcore <b>Settings</b> page; Sign out moves there from the Devices menu.</li>
+				<li>Pair is Network's header icon, no FAB. Vault requests show on Home only while there are some.</li>
+			</ul>
+		</div>
+		<div class="notes">
+			<h4>Decisions</h4>
+			<ul>
+				<li>Home's header is the kit header ("Home" + search + cog); the greeting and avatar go.</li>
+				<li>PCs on Home are action cards; Network lists them for share, rename, remove. Both open the same PC sheet.</li>
+				<li>The Ideas card stays on Home as in netcore Ideas.</li>
+				<li>Muted apps, clipboard and security use neutral or empty content.</li>
+			</ul>
+		</div>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const status = () => `<div class="status"><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>`;
+
+// ── the kit: every app builds its screens from these ───────────────────
+const K = {
+	head: (title, btns = []) => `<div class="ph"><div class="large">${esc(title)}</div>${btns.slice(0, 2).map(b => `<div class="ib sm" data-a="${b.a}"><i class="i" data-i="${b.i}"></i>${b.dot ? `<span class="wd"></span>` : ""}</div>`).join("")}</div>`,
+	back: (title, right) => `<div class="bh"><div class="ib sm ghost" data-a="back"><i class="i" data-i="arrow_left"></i></div><div class="t">${esc(title)}</div>${right ? `<div class="ib sm" data-a="${right.a}"><i class="i" data-i="${right.i}"></i></div>` : ""}</div>`,
+	chip: (label, on, a, k) => `<div class="chip ${on ? "on" : ""}" data-a="${a}" data-k="${esc(k)}">${label}</div>`,
+	pill: (label, kind = "") => `<span class="pill ${kind}">${esc(label)}</span>`,
+	sheet: inner => `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${inner}</div>`,
+	empty: (icon, title) => `<div class="empty"><i class="i" data-i="${icon}"></i><b>${esc(title)}</b></div>`,
+	toggle: on => `<div class="toggle ${on ? "on" : ""}"></div>`,
+	row: o => {
+		let end = "";
+		if (o.warn) end += `<span class="wdot"></span>`;
+		if (o.v !== undefined) end += `<span class="val">${esc(o.v)}</span>`;
+		if (o.toggle !== undefined) end += K.toggle(o.toggle);
+		if (o.right) end += o.right;
+		if (o.nav) end += `<i class="i faint" data-i="chevron_right"></i>`;
+		const attrs = o.a ? ` data-a="${o.a}"${o.k !== undefined ? ` data-k="${esc(o.k)}"` : ""}` : "";
+		return `<div class="li plain"${attrs}>${o.icon || `<div class="ic"${o.red ? ' style="color:var(--red)"' : ""}><i class="i" data-i="${o.i}"></i></div>`}<div class="tx"><div class="tt"${o.red ? ' style="color:var(--red)"' : ""}>${esc(o.t)}</div>${o.sub ? `<div class="st">${esc(o.sub)}</div>` : ""}</div>${end}</div>`;
+	},
+	group: (label, rows) => `${label ? `<div class="gl">${esc(label)}</div>` : ""}<div class="list">${rows.join("")}</div>`,
+	steps: (vals, cur, a) => `<div class="steps">${vals.map(v => `<div class="${v === cur ? "on" : ""}" data-a="${a}" data-k="${v}">${v} %</div>`).join("")}</div>`,
+	opts: (list, cur, a) => list.map(v => `<div class="opt ${v === cur ? "on" : ""}" data-a="${a}" data-k="${esc(v)}"><span class="grow">${esc(v)}</span><i class="i" data-i="${v === cur ? "radiobox_marked" : "radiobox_blank"}"></i></div>`).join(""),
+	toast: (t, low) => t ? `<div class="toast ${low ? "low" : ""}">${esc(t)}</div>` : "",
+};
+
+// app icons: the shipped launcher icon where it exists, else an accent tile
+const ACC = { netcore: "#ff9971", remote: "#86b1ff", streams: "#ff7a7a", calendar: "#7ec8ff", music: "#ef99dc", rhymes: "#f2b880", nas: "#6cc4b8", files: "#ffc671", messages: "#8fa8ff", work: "#c8d86a", smarthome: "#ffd166", expenses: "#46c9a6", system: "#29dee6", health: "#9be36b", games: "#8b7bff", words: "#a0b4c8", chat: "#e8b98a", mind: "#c4a7ff", kitchen: "#ffa45c", skin: "#f4a7b9" };
+const GLY = { kitchen: "chef_hat", skin: "face_woman_shimmer_outline" };
+const aicon = id => (window.appIcon && window.APPICONS && window.APPICONS[id]) ? window.appIcon(id) : `<div class="tile" style="--a:${ACC[id] || "#ff9971"}"><i class="i" data-i="${GLY[id] || "apps"}"></i></div>`;
+
+// ── tiny controller per box ─────────────────────────────────────────────
+const CTL = {};
+const draw = id => { const c = CTL[id]; c.el.innerHTML = c.view(); glyph(c.el); if (c.after) c.after(); };
+const mount = (id, c) => { c.el = document.getElementById(id); c.el.dataset.ctl = id; CTL[id] = c; c.id = id; draw(id); };
+const toastIn = (c, t) => { c.S.toast = t; clearTimeout(c.tt); c.tt = setTimeout(() => { c.S.toast = null; draw(c.id); }, 2200); };
+document.addEventListener("click", e => {
+	const a = e.target.closest("[data-a]"); if (!a) return;
+	const root = a.closest("[data-ctl]"); if (!root) return;
+	const c = CTL[root.dataset.ctl], fn = c.A[a.dataset.a]; if (!fn) return;
+	e.stopPropagation(); fn({ ...a.dataset }); draw(c.id);
+});
+document.addEventListener("input", e => {
+	const t = e.target; if (!t.dataset.in) return;
+	const root = t.closest("[data-ctl]"); if (!root) return;
+	const c = CTL[root.dataset.ctl]; if (!c.I || !c.I[t.dataset.in]) return;
+	const pos = t.selectionStart, redraw = c.I[t.dataset.in](t.value);
+	if (redraw) { draw(c.id); const n = c.el.querySelector(`[data-in="${t.dataset.in}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }
+});
+const focusIn = (c, name) => setTimeout(() => { const n = c.el.querySelector(`[data-in="${name}"]`); if (n) n.focus(); }, 30);
+
+// ── Kit 1: page header ──────────────────────────────────────────────────
+mount("k-head", {
+	S: { search: false, page: null, q: "" },
+	view() { const S = this.S;
+		if (S.page) return `<div class="scroll view">${K.back("Settings")}${K.group("", [K.row({ i: "update", t: "Auto-update", toggle: true }), K.row({ i: "translate", t: "Language", v: "English", nav: true })])}</div>`;
+		return `<div class="scroll view">${K.head("Network", [{ i: S.search ? "close" : "magnify", a: "search" }, { i: "cog_outline", a: "cog" }])}
+			${S.search ? `<div class="sbar"><i class="i muted" data-i="magnify" style="font-size:20px;margin-left:8px"></i><input data-in="q" placeholder="Search" value="${esc(S.q)}"></div>` : ""}
+			<div class="list mt8">${["cogi", "iseeu"].filter(n => n.includes(S.q.toLowerCase())).map(n => K.row({ i: n === "cogi" ? "monitor" : "laptop", t: n, sub: n === "cogi" ? "Awake · unlocked" : "Asleep" })).join("") || K.empty("magnify", "Nothing found")}</div></div>`; },
+	A: { search() { this.S.search = !this.S.search; this.S.q = ""; if (this.S.search) focusIn(this, "q"); }, cog() { this.S.page = "settings"; }, back() { this.S.page = null; } },
+	I: { q(v) { CTL["k-head"].S.q = v; return true; } },
+});
+for (const k in CTL["k-head"].A) CTL["k-head"].A[k] = CTL["k-head"].A[k].bind(CTL["k-head"]);
+
+// helper so A methods can use `this`
+const bindA = id => { const c = CTL[id]; for (const k in c.A) c.A[k] = c.A[k].bind(c); if (c.I) for (const k in c.I) c.I[k] = c.I[k].bind(c); };
+
+// ── Kit 2: back header (+ sheet + empty state) ─────────────────────────
+mount("k-back", {
+	S: { page: false, clips: ["192.168.178.22:8097", "Dentist Friday 3 pm", "11.02 lb"], sheet: false },
+	view() { const S = this.S;
+		if (!S.page) return `<div class="scroll view">${K.head("This phone")}${K.group("Clipboard", [K.row({ i: "content_paste", t: "PC → phone", toggle: true }), K.row({ i: "history", t: "History", v: String(S.clips.length), nav: true, a: "open" })])}</div>`;
+		return `<div class="scroll view">${K.back("Clipboard", S.clips.length ? { i: "delete_sweep_outline", a: "clear" } : null)}
+			${S.clips.length ? `<div class="list">${S.clips.map(c => K.row({ i: "content_paste", t: c, sub: "cogi" })).join("")}</div>` : K.empty("clipboard_text_outline", "No clips")}</div>
+			${S.sheet ? K.sheet(`<div class="sh-t">Clear history?</div><div class="row mt12" style="gap:10px"><div class="btn quiet" style="flex:1" data-a="close">Cancel</div><div class="btn" style="flex:1" data-a="doclear">Clear</div></div>`) : ""}`; },
+	A: { open() { this.S.page = true; }, back() { this.S.page = false; }, clear() { this.S.sheet = true; }, close() { this.S.sheet = false; }, doclear() { this.S.clips = []; this.S.sheet = false; } },
+});
+bindA("k-back");
+
+// ── Kit 3: chips & pills ────────────────────────────────────────────────
+const SERVICES = [
+	{ n: "AI worker", m: "14 MB", s: "running" }, { n: "Baikal", m: "186 MB", s: "running" }, { n: "Home Assistant", m: "1.1 GB", s: "running" },
+	{ n: "NAS", m: "1.6 GB", s: "full" }, { n: "thedatabase", m: "65 MB", s: "running" },
+];
+const svcPill = s => s === "full" ? K.pill("full", "warn") : K.pill("running", "ok");
+mount("k-chip", {
+	S: { f: "All" },
+	view() { const f = this.S.f, list = SERVICES.filter(s => f === "All" || (f === "Running" ? s.s === "running" : s.s === "full"));
+		const cnt = k => SERVICES.filter(s => k === "All" || (k === "Running" ? s.s === "running" : s.s === "full")).length;
+		return `<div class="scroll view">${K.head("Services")}<div class="chips">${["All", "Running", "Full"].map(k => K.chip(`${k} <span style="opacity:.6">${cnt(k)}</span>`, f === k, "f", k)).join("")}</div>
+			<div class="card mt8" style="padding:4px 14px">${list.map(s => `<div class="svc"><span class="grow">${s.n}</span><span class="small muted">${s.m}</span>${svcPill(s.s)}</div>`).join("")}</div></div>`; },
+	A: { f(d) { this.S.f = d.k; } },
+});
+bindA("k-chip");
+
+// ── Kit 4: sheet ────────────────────────────────────────────────────────
+mount("k-sheet", {
+	S: { v: "Ask", open: false },
+	view() { const S = this.S;
+		return `<div class="scroll view">${K.head("This phone")}${K.group("Links and unlock", [K.row({ i: "open_in_new", t: "Open at once", toggle: true }), K.row({ i: "youtube", t: "Videos in", v: S.v, nav: true, a: "open" })])}</div>
+			${S.open ? K.sheet(`<div class="sh-t">Videos in</div>${K.opts(["Ask", "Streams"], S.v, "pick")}`) : ""}`; },
+	A: { open() { this.S.open = true; }, close() { this.S.open = false; }, pick(d) { this.S.v = d.k; this.S.open = false; } },
+});
+bindA("k-sheet");
+
+// ── Kit 5: empty state ──────────────────────────────────────────────────
+const EMPTIES = { Updates: ["check_circle_outline", "Up to date"], Requests: ["shield_check_outline", "No requests"], Clips: ["clipboard_text_outline", "No clips"] };
+mount("k-empty", {
+	S: { k: "Updates" },
+	view() { const [i, t] = EMPTIES[this.S.k];
+		return `<div class="scroll view">${K.head("Empty")}<div class="chips">${Object.keys(EMPTIES).map(k => K.chip(k, this.S.k === k, "k", k)).join("")}</div>${K.empty(i, t)}</div>`; },
+	A: { k(d) { this.S.k = d.k; } },
+});
+bindA("k-empty");
+
+// ── Kit 6: setting rows ─────────────────────────────────────────────────
+mount("k-rows", {
+	S: { on: true, step: "5", pwErr: true, sheet: null, lang: "netcore", signedOut: false, toast: null },
+	view() { const S = this.S;
+		let sh = "";
+		if (S.sheet === "pw") sh = K.sheet(`<div class="sh-t">Server password</div><input class="inp" type="password" data-in="pw" placeholder="Password"><div class="btn block mt16" data-a="savepw">Save</div>`);
+		if (S.sheet === "lang") sh = K.sheet(`<div class="sh-t">Language</div>${K.opts(["netcore", "English", "Deutsch"], S.lang, "lang")}`);
+		return `<div class="scroll view">${K.back("Settings")}
+			${K.group("", [
+				K.row({ i: "bell_outline", t: "On the PC", toggle: S.on, a: "tog" }),
+				K.row({ i: "volume_high", t: "Volume keys", right: K.steps(["2", "5", "10"], S.step, "step") }),
+				K.row({ i: "bell_off_outline", t: "Muted apps", v: "1", nav: true, a: "nav" }),
+				K.row({ i: "server_network", t: "Server", v: S.pwErr ? "Password" : "Connected", warn: S.pwErr, nav: true, a: "pw" }),
+				K.row({ i: "logout", t: "Sign out", red: true, a: "out" }),
+				K.row({ i: "translate", t: "Language", v: S.lang, nav: true, a: "langs" }),
+			])}</div>${sh}${K.toast(S.toast, true)}`; },
+	A: {
+		tog() { this.S.on = !this.S.on; }, step(d) { this.S.step = d.k; }, nav() { toastIn(this, "Opens the Muted apps page"); },
+		pw() { this.S.sheet = "pw"; focusIn(this, "pw"); }, savepw() { this.S.pwErr = false; this.S.sheet = null; },
+		out() { toastIn(this, "Signed out"); }, langs() { this.S.sheet = "lang"; }, lang(d) { this.S.lang = d.k; this.S.sheet = null; }, close() { this.S.sheet = null; },
+	},
+});
+bindA("k-rows");
+
+// ── Kit 7: settings page example – Kitchen ─────────────────────────────
+const RECIPES = [
+	{ t: "Protein Brownie Bites", s: "18 min · 66 kcal · 5 missing", miss: 5 },
+	{ t: "Pineapple Pizza Bake", s: "40 min · 6 missing", miss: 6 },
+	{ t: "High Protein Honey Butter Chicken Alfredo Pasta", s: "40 min · 640 kcal · 11 missing", miss: 11 },
+];
+const SHOP = [["Chicken broth", "100 g"], ["Yogurt", ""], ["Peanut butter", ""], ["Unsalted butter", "50 g"], ["Light cream cheese", "100 g"], ["Chicken breast", "600 g"], ["Black pepper", "1"], ["Parsley", "50 g"], ["Fettuccine", "250 g"]];
+const kitSeed = () => ({ tab: "cook", page: null, f: "All", search: false, q: "", set: { health: true, pantry: true, low: true, plan: false }, zip: "33098", key: "", lang: "netcore", sheet: null, pf: "Fridge", shop: SHOP.map(x => x.slice()) });
+mount("k-app", {
+	S: kitSeed(),
+	view() { const S = this.S, err = !S.key;
+		let h = status();
+		if (S.page === "settings") {
+			h += `<div class="scroll view">${K.back("Settings")}
+				${K.group("Cooking", [
+					K.row({ i: "heart_pulse", t: "Log cooked meals in Health", toggle: S.set.health, a: "set", k: "health" }),
+					K.row({ i: "fridge_outline", t: "Take cooked amounts from the pantry", toggle: S.set.pantry, a: "set", k: "pantry" }),
+					K.row({ i: "fridge_alert_outline", t: "Under ¼ pack → Shop", toggle: S.set.low, a: "set", k: "low" }),
+					K.row({ i: "calendar_week", t: "Planned recipes: missing → Shop", toggle: S.set.plan, a: "set", k: "plan" }),
+				])}
+				${K.group("Offers nearby", [
+					K.row({ i: "map_marker_outline", t: "Postcode", v: S.zip || "–", nav: true, a: "sheet", k: "zip" }),
+					K.row({ i: "key_variant", t: "marktguru key", v: err ? "Missing" : "Set", warn: err, nav: true, a: "sheet", k: "key" }),
+				])}
+				${K.group("", [K.row({ i: "translate", t: "Language", v: S.lang, nav: true, a: "sheet", k: "lang" })])}
+			</div>`;
+		} else if (S.tab === "cook") {
+			const list = RECIPES.filter(r => (S.f !== "Can cook now" || r.miss === 0) && r.t.toLowerCase().includes(S.q.toLowerCase()));
+			h += `<div class="scroll view">${K.head("Cook", [{ i: S.search ? "close" : "magnify", a: "search" }, { i: "cog_outline", a: "cog", dot: err }])}
+				${S.search ? `<div class="sbar"><i class="i muted" data-i="magnify" style="font-size:20px;margin-left:8px"></i><input data-in="q" placeholder="Search recipes" value="${esc(S.q)}"></div>` : ""}
+				<div class="chips" style="overflow-x:auto;scrollbar-width:none">${["All", "Fits today", "Can cook now", "Health"].map(k => K.chip(k, S.f === k, "f", k)).join("")}</div>
+				${list.length ? `<div class="list mt8">${list.map(r => K.row({ icon: `<div class="cover" style="width:46px;height:46px;--c1:#c98a4a;--c2:#3a2414"></div>`, t: r.t, sub: r.s })).join("")}</div>` : K.empty("chef_hat", "Nothing fits")}
+			</div>`;
+		} else if (S.tab === "shop") {
+			h += `<div class="scroll view">${K.head("Shop")}<div class="sect" style="margin-top:6px"><h3>${S.shop.length} left</h3></div>
+				${S.shop.length ? `<div class="list">${S.shop.map(([n, a], ix) => K.row({ i: "cart_outline", t: n, v: a, right: `<i class="i faint" data-i="check" data-a="got" data-k="${ix}" style="font-size:22px;padding:6px"></i>` })).join("")}</div>` : K.empty("cart_outline", "All done")}</div>`;
+		} else {
+			h += `<div class="scroll view">${K.head("Pantry")}<div class="chips">${["Fridge", "Cupboard", "Freezer", "Use up"].map(k => K.chip(k, S.pf === k, "pf", k)).join("")}</div>${K.empty("fridge_outline", "Empty")}</div>`;
+		}
+		if (!S.page) h += `<div class="dock">${[["cook", "chef_hat", "Cook"], ["shop", "cart_outline", "Shop"], ["pantry", "fridge_outline", "Pantry"]].map(([t, i, n]) => `<div class="${S.tab === t ? "on" : ""}" data-a="tab" data-k="${t}"><i class="i" data-i="${i}"></i><span>${n}</span></div>`).join("")}</div>`;
+		if (S.sheet === "zip") h += K.sheet(`<div class="sh-t">Postcode</div><input class="inp" inputmode="numeric" data-in="zip" value="${esc(S.zip)}"><div class="btn block mt16" data-a="save">Save</div>`);
+		if (S.sheet === "key") h += K.sheet(`<div class="sh-t">marktguru key</div><input class="inp" data-in="key" placeholder="Key" value="${esc(S.key)}"><div class="btn block mt16" data-a="save">Save</div>`);
+		if (S.sheet === "lang") h += K.sheet(`<div class="sh-t">Language</div>${K.opts(["netcore", "English", "Deutsch"], S.lang, "lang")}`);
+		return h; },
+	A: {
+		tab(d) { this.S.tab = d.k; }, cog() { this.S.page = "settings"; }, back() { this.S.page = null; },
+		search() { this.S.search = !this.S.search; this.S.q = ""; if (this.S.search) focusIn(this, "q"); },
+		f(d) { this.S.f = d.k; }, pf(d) { this.S.pf = d.k; }, got(d) { this.S.shop.splice(+d.k, 1); },
+		set(d) { this.S.set[d.k] = !this.S.set[d.k]; },
+		sheet(d) { this.S.sheet = d.k; this.draft = d.k === "zip" ? this.S.zip : this.S.key; if (d.k !== "lang") focusIn(this, d.k); },
+		save() { if (this.S.sheet === "zip") this.S.zip = (this.draft || "").replace(/\D/g, "").slice(0, 5); else this.S.key = (this.draft || "").trim(); this.S.sheet = null; },
+		lang(d) { this.S.lang = d.k; this.S.sheet = null; }, close() { this.S.sheet = null; },
+	},
+	I: { zip(v) { this.draft = v; }, key(v) { this.draft = v; }, q(v) { this.S.q = v; return true; } },
+});
+bindA("k-app");
+
+// ── netcore ─────────────────────────────────────────────────────────────
+const APPS = [["remote", "Remote"], ["streams", "Streams"], ["calendar", "Calendar"], ["music", "Music"], ["rhymes", "Rhymes"], ["nas", "NAS"], ["files", "Files"], ["messages", "Messages"], ["work", "Work"], ["smarthome", "Smart Home"], ["expenses", "Expenses"], ["system", "System"], ["health", "Health"], ["games", "Games"], ["words", "Words"], ["chat", "Chat"], ["mind", "Mind"], ["kitchen", "Kitchen"]];
+const NAME = Object.fromEntries([["netcore", "netcore"], ["skin", "Skin"], ...APPS]);
+const ME = "PJ's A55";
+const ncSeed = () => ({
+	tab: "home", stack: [], sheet: null, toast: null, q: "",
+	set: { auto: true, wifi: true, notify: false, bg: 80, lang: "English", err: false },
+	ph: { notif: true, muted: ["Galaxy Store"], clip: true, media: true, step: "5", open: true, video: "Ask", fp: ["cogi"] },
+	pcs: { cogi: { k: "monitor", st: "Awake · unlocked", on: true }, iseeu: { k: "laptop", st: "Asleep", on: false } },
+	sessions: [{ n: ME, me: true }, { n: "cogi" }],
+	vault: [{ n: ME, by: "This device" }, { n: "cogi", by: "Approved by " + ME }],
+	req: null,
+	installed: ["netcore", ...APPS.map(a => a[0])],
+	skin: { st: "none", p: 0 },
+});
+const PHONE_APPS = ["Galaxy Store", "Samsung Members", "Google Play Store", "Galaxy Wearable"];
+const nc = {
+	S: ncSeed(),
+	page() { return this.S.stack[this.S.stack.length - 1]; },
+	go(p) { this.S.stack.push(p); this.S.sheet = null; },
+	view() {
+		const S = this.S, p = this.page();
+		let h = status();
+		if (!p) h += this["v_" + S.tab]() + this.dock();
+		else { const [name, arg] = p.split(":"); h += this["p_" + name](arg); }
+		h += this.sheet();
+		h += K.toast(S.toast, !!p);
+		return h;
+	},
+	dock() {
+		return `<div class="dock">${[["home", "home_variant", "Home"], ["network", "lan", "Network"], ["vault", "shield_lock_outline", "Vault"], ["apps", "apps", "Apps"]].map(([t, i, n]) =>
+			`<div class="${this.S.tab === t ? "on" : ""}" data-a="tab" data-k="${t}" style="position:relative"><i class="i" data-i="${i}"></i><span>${n}</span>${t === "vault" && this.S.req && this.S.tab !== "vault" ? `<span class="dot" style="position:absolute;top:10px;right:10px;background:var(--red)"></span>` : ""}</div>`).join("")}</div>`;
+	},
+	pcCard(id) { const pc = this.S.pcs[id];
+		return `<div class="pc ${pc.on ? "on" : ""}" data-a="pc" data-k="${id}">
+			<div class="row"><div class="glyph"><i class="i" data-i="${pc.k}"></i></div><div class="grow"></div><span class="dot" style="background:${pc.on ? "var(--green)" : "var(--faint)"}"></span></div>
+			<div class="nm">${id}</div><div class="small muted">${pc.st}</div>
+			<div class="acts">${pc.on ? `<div data-a="act" data-k="Clipboard sent to ${id}"><i class="i" data-i="content_paste"></i></div><div data-a="act" data-k="Pick files for ${id}"><i class="i" data-i="file_send_outline"></i></div><div data-a="lock" data-k="${id}"><i class="i" data-i="lock_outline"></i></div>`
+				: pc.st === "Waking" ? `<div class="wake" style="opacity:.6"><i class="i" data-i="power" style="font-size:17px"></i>Waking</div>` : `<div class="wake" data-a="wake" data-k="${id}"><i class="i" data-i="power" style="font-size:17px"></i>Wake</div>`}</div></div>`; },
+	v_home() { const S = this;
+		const s = this.S;
+		return `<div class="scroll view">${K.head("Home", [{ i: "magnify", a: "search" }, { i: "cog_outline", a: "settings", dot: s.set.err }])}
+			<div class="row" style="gap:6px;margin:0 2px 4px"><span class="pill ok"><i class="i" data-i="home_outline"></i>Home</span><span class="pill"><i class="i" data-i="sync"></i>All in sync</span></div>
+			${s.req ? `<div class="card tint mt12" style="padding:14px;display:flex;align-items:center;gap:12px">
+				<div class="sh-cookie" style="width:44px;height:44px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:22px;flex:none"><i class="i" data-i="shield_lock_outline"></i></div>
+				<div class="grow"><div class="b" style="font-size:14.5px">${esc(s.req)}</div><div class="small muted">wants into the vault</div></div><div class="btn sm" data-a="review">Review</div></div>` : ""}
+			<div class="grid2 mt12">${this.pcCard("cogi")}${this.pcCard("iseeu")}</div>
+			<div class="ideacard mt12">
+				<div class="row" data-a="ideas"><i class="i" data-i="lightbulb_on_outline" style="font-size:20px;color:var(--amber)"></i><div class="b grow" style="font-size:15px">Ideas</div><span class="small muted b">4</span><i class="i muted" data-i="chevron_right"></i></div>
+				<div class="quick mt12" data-a="ideas"><span class="grow">New idea…</span><div class="ib sm" style="background:var(--surface-3)"><i class="i" data-i="microphone"></i></div></div>
+			</div>
+			<div class="sect"><h3>Apps</h3><a data-a="tab" data-k="apps">Store</a></div>
+			<div class="appg">${s.installed.filter(a => a !== "netcore").map(a => `<div class="ap" data-a="launch" data-k="${a}"><div>${aicon(a)}</div>${esc(NAME[a])}</div>`).join("")}</div>
+		</div>`; },
+	v_network() { const s = this.S;
+		const devRow = (id) => { const pc = s.pcs[id]; return K.row({ icon: `<div class="ic" style="${pc.on ? "color:var(--green)" : ""}"><i class="i" data-i="${pc.k}"></i></div>`, t: id, sub: pc.st, nav: true, a: "pc", k: id }); };
+		return `<div class="scroll view">${K.head("Network", [{ i: "qrcode_scan", a: "pair" }])}
+			<div class="hero glow" style="padding:16px 18px">
+				<div class="row"><div class="grow"><div class="small muted">Server</div><div style="font-size:20px;font-weight:750;letter-spacing:-.4px;margin-top:2px">Load 0.15</div></div>${K.pill("All good", "ok")}</div>
+				<div class="row mt16" style="justify-content:space-between">
+					<div class="gauge"><div class="ring" style="--p:25;--w:7px;width:62px;height:62px;--rbg:color-mix(in oklab,var(--app) 10%,var(--surface))"><b class="num" style="font-size:14px">25%</b></div><span class="tiny muted">CPU</span></div>
+					<div class="gauge"><div class="ring" style="--p:38;--w:7px;width:62px;height:62px;--rc:var(--amber);--rbg:color-mix(in oklab,var(--app) 8%,var(--surface))"><b class="num" style="font-size:14px">38°</b></div><span class="tiny muted">Temperature</span></div>
+					<div class="gauge"><div class="ring" style="--p:25;--w:7px;width:62px;height:62px;--rc:var(--blue);--rbg:var(--surface)"><b class="num" style="font-size:12px">1.9</b></div><span class="tiny muted">of 7.6 GB</span></div>
+					<div class="gauge"><div class="ring" style="--p:22;--w:7px;width:62px;height:62px;--rc:var(--cyan);--rbg:var(--surface)"><b class="num" style="font-size:14px">22%</b></div><span class="tiny muted">SSD</span></div>
+				</div>
+			</div>
+			<div class="gl">Services</div>
+			<div class="card" style="padding:4px 14px">${SERVICES.map(x => `<div class="svc"><span class="grow">${x.n}</span><span class="small muted">${x.m}</span>${svcPill(x.s)}</div>`).join("")}</div>
+			<div class="list mt8">${K.row({ i: "history", t: "Security", nav: true, a: "go", k: "security" })}</div>
+			${K.group("Devices", [K.row({ icon: `<div class="ic app"><i class="i" data-i="cellphone"></i></div>`, t: "This phone", sub: ME, nav: true, a: "go", k: "phone" }), devRow("cogi"), devRow("iseeu")])}
+			${K.group("Sessions", s.sessions.map(x => K.row({ i: "account_outline", t: x.n, sub: x.me ? "This device" : "Active now", a: "session", k: x.n })))}
+		</div>`; },
+	v_vault() { const s = this.S;
+		return `<div class="scroll view">${K.head("Vault")}
+			<div class="hero glow"><div class="row"><div class="sh-cookie" style="width:48px;height:48px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:24px;flex:none"><i class="i" data-i="shield_lock_outline"></i></div>
+				<div class="grow"><div style="font-size:18px;font-weight:700">Encrypted</div><div class="small muted">Key 1 · since Dec 8</div></div></div></div>
+			<div class="grid3 mt12" style="gap:8px"><div class="stat"><div class="n">2</div><div class="l">Entries</div></div><div class="stat"><div class="n">${s.vault.length}</div><div class="l">Devices</div></div><div class="stat"><div class="n">${s.req ? 1 : 0}</div><div class="l">${s.req ? "Request" : "Requests"}</div></div></div>
+			${s.req ? K.group("Requests", [K.row({ icon: `<div class="ic" style="color:var(--amber)"><i class="i" data-i="cellphone"></i></div>`, t: s.req, sub: "2 min ago", right: `<div class="btn sm" data-a="review">Review</div>` })]) : ""}
+			${K.group("Devices in the vault", s.vault.map(v => K.row({ i: v.n === "cogi" ? "monitor" : "cellphone", t: v.n, sub: v.by })))}
+			<div class="list mt12">${K.row({ i: "key_variant", t: "Recovery key", nav: true, a: "go", k: "recovery" })}</div>
+		</div>`; },
+	v_apps() { const s = this.S, n = s.installed.length;
+		const skin = s.skin.st;
+		const skinEnd = skin === "none" ? `<div class="btn sm quiet" data-a="install">Install</div>` : skin === "wait" ? `<span class="val">Waiting</span>` : `<div><div class="val">${s.skin.p} %</div><div class="prog"><i style="width:${s.skin.p}%"></i></div></div>`;
+		return `<div class="scroll view">${K.head("Apps", [{ i: "sync", a: "check" }])}
+			${skin !== "done" ? K.group("Not installed", [K.row({ icon: `<div class="mi">${aicon("skin")}</div>`, t: "Skin", sub: "87 MB", right: skinEnd })]) : ""}
+			<div class="list mt12">${K.row({ i: "check_circle_outline", t: `${n} installed`, sub: "Up to date", nav: true, a: "go", k: "installed" })}</div>
+		</div>`; },
+
+	// pages
+	p_settings() { const s = this.S.set;
+		return `<div class="scroll view">${K.back("Settings")}
+			${K.group("App store", [K.row({ i: "update", t: "Auto-update", toggle: s.auto, a: "set", k: "auto" }), K.row({ i: "wifi", t: "Only on Wi‑Fi", toggle: s.wifi, a: "set", k: "wifi" }), K.row({ i: "bell_outline", t: "Notify after updates", toggle: s.notify, a: "set", k: "notify" })])}
+			<div class="gl">Widgets</div>
+			<div class="card" style="padding:14px 16px"><div class="row" style="gap:12px"><i class="i muted" data-i="opacity" style="font-size:20px"></i><div class="grow b" style="font-size:15px">Background</div><span class="small muted" id="bgv">${s.bg} %</span></div><input class="slider" type="range" min="0" max="100" step="5" value="${s.bg}" data-in="bg"></div>
+			${K.group("Account", [K.row({ i: "server_network", t: "Server", v: s.err ? "Password" : "192.168.178.22:8097", warn: s.err, nav: true, a: "sheet", k: "server" }), K.row({ i: "logout", t: "Sign out", red: true, a: "sheet", k: "signout" })])}
+			${K.group("", [K.row({ i: "translate", t: "Language", v: s.lang, nav: true, a: "sheet", k: "lang" })])}
+		</div>`; },
+	p_phone() { const p = this.S.ph;
+		return `<div class="scroll view">${K.back("This phone")}
+			${K.group("Notifications", [K.row({ i: "bell_outline", t: "On the PC", toggle: p.notif, a: "ph", k: "notif" }), K.row({ i: "bell_off_outline", t: "Muted apps", v: String(p.muted.length), nav: true, a: "go", k: "muted" })])}
+			${K.group("Clipboard", [K.row({ i: "content_paste", t: "PC → phone", toggle: p.clip, a: "ph", k: "clip" }), K.row({ i: "history", t: "History", v: "0", nav: true, a: "go", k: "clips" })])}
+			${K.group("Media", [K.row({ i: "play_box_outline", t: "PC player on the phone", toggle: p.media, a: "ph", k: "media" }), K.row({ i: "volume_high", t: "Volume keys", right: K.steps(["2", "5", "10"], p.step, "step") })])}
+			${K.group("Links and unlock", [K.row({ i: "open_in_new", t: "Open at once", toggle: p.open, a: "ph", k: "open" }), K.row({ i: "youtube", t: "Videos in", v: p.video, nav: true, a: "sheet", k: "video" }), K.row({ i: "fingerprint", t: "Fingerprint", v: p.fp.join(", ") || "–", nav: true, a: "sheet", k: "fp" })])}
+		</div>`; },
+	p_muted() { const p = this.S.ph;
+		return `<div class="scroll view">${K.back("Muted apps")}
+			<div class="list">${PHONE_APPS.map(n => K.row({ i: "cellphone", t: n, toggle: p.muted.includes(n), a: "mute", k: n })).join("")}</div></div>`; },
+	p_clips() { return `<div class="scroll view">${K.back("Clipboard")}${K.empty("clipboard_text_outline", "No clips")}</div>`; },
+	p_security() { return `<div class="scroll view">${K.back("Security")}${K.empty("shield_check_outline", "No sign-ins")}</div>`; },
+	p_recovery() {
+		return `<div class="scroll view">${K.back("Recovery key")}
+			<div class="list">${K.row({ i: "check_circle_outline", t: "In the vault", right: `<i class="i" data-i="check" style="color:var(--green);font-size:22px"></i>` })}</div>
+			<input class="inp mt16" data-in="rk" placeholder="Recovery key"><div class="btn block mt12" data-a="recover">Recover</div></div>`; },
+	p_installed() { const s = this.S;
+		return `<div class="scroll view">${K.back("Installed")}<div class="list">${s.installed.map(a => K.row({ icon: `<div class="mi">${aicon(a)}</div>`, t: NAME[a], sub: "Up to date", nav: true, a: "go", k: "app:" + a })).join("")}</div></div>`; },
+	p_app(id) { const self = id === "netcore";
+		return `<div class="scroll view">${K.back(NAME[id])}
+			<div class="row mt8" style="gap:14px"><div style="width:64px;height:64px">${aicon(id)}</div><div class="grow"><div style="font-size:20px;font-weight:750;letter-spacing:-.4px">${esc(NAME[id])}</div><div class="small muted">Up to date</div></div></div>
+			${self ? "" : `<div class="btn quiet block mt16" data-a="launch" data-k="${id}">Open</div>`}
+			<div class="list mt16">${K.row({ i: "update", t: "Auto-update", toggle: !(this.S.noAuto || []).includes(id), a: "appauto", k: id })}${self ? "" : K.row({ i: "delete_outline", t: "Uninstall", red: true, a: "sheet", k: "uninstall:" + id })}</div></div>`; },
+	p_review() { const s = this.S;
+		return `<div class="scroll view"><div class="bh"><div class="ib sm ghost" data-a="back"><i class="i" data-i="close"></i></div></div>
+			<div class="fp sh-cookie"><i class="i" data-i="shield_lock_outline"></i></div>
+			<div style="text-align:center"><div style="font-size:26px;font-weight:750;letter-spacing:-.7px">${esc(s.req || "")}</div><div class="muted mt4">wants into the vault</div></div>
+			<div class="grid3 mt20" style="gap:8px">${["amber", "orbit", "cedar", "plume", "lunar", "gravel"].map(w => `<div class="word mono">${w}</div>`).join("")}</div>
+			<div class="row mt12 small muted" style="justify-content:center">New device · 2 min ago</div></div>
+			<div style="position:absolute;left:20px;right:20px;bottom:30px;display:flex;gap:10px;z-index:6"><div class="btn quiet" style="flex:1" data-a="deny">Deny</div><div class="btn" style="flex:1.4" data-a="allow"><i class="i" data-i="fingerprint"></i>Allow</div></div>`; },
+	p_pair() { return `<div class="scan"><div class="bh" style="padding:0 14px;color:#fff;margin-top:36px"><div class="ib sm" data-a="back" style="background:rgba(255,255,255,.14);color:#fff"><i class="i" data-i="close"></i></div><div class="t">Pair</div></div><div class="frame" data-a="paired"></div></div>`; },
+	p_search() { const q = this.S.q.trim().toLowerCase();
+		const hit = t => q && t.toLowerCase().includes(q);
+		const apps = this.S.installed.filter(a => hit(NAME[a]));
+		const IDX = [
+			["Auto-update", "Settings", "settings"], ["Only on Wi‑Fi", "Settings", "settings"], ["Widget background", "Settings", "settings"], ["Language", "Settings", "settings"], ["Sign out", "Settings", "settings"], ["Server", "Settings", "settings"],
+			["Notifications on the PC", "This phone", "phone"], ["Muted apps", "This phone", "muted"], ["Clipboard", "This phone", "clips"], ["Volume keys", "This phone", "phone"], ["Videos in", "This phone", "phone"], ["Fingerprint", "This phone", "phone"],
+			["Recovery key", "Vault", "recovery"], ["Security", "Network", "security"],
+		].filter(x => hit(x[0]));
+		const devs = Object.keys(this.S.pcs).filter(hit);
+		const any = apps.length || IDX.length || devs.length;
+		return `<div class="scroll view">
+			<div class="sbar"><div class="ib sm ghost" data-a="back"><i class="i" data-i="arrow_left"></i></div><input data-in="q" placeholder="Search" value="${esc(this.S.q)}">${this.S.q ? `<div class="ib sm ghost" data-a="clearq"><i class="i" data-i="close"></i></div>` : ""}</div>
+			${devs.length ? `<div class="rh">Devices</div><div class="list">${devs.map(d => K.row({ i: this.S.pcs[d].k, t: d, sub: this.S.pcs[d].st, a: "pc", k: d })).join("")}</div>` : ""}
+			${apps.length ? `<div class="rh">Apps</div><div class="list">${apps.map(a => K.row({ icon: `<div class="mi">${aicon(a)}</div>`, t: NAME[a], a: "launch", k: a })).join("")}</div>` : ""}
+			${IDX.length ? `<div class="rh">Settings</div><div class="list">${IDX.map(x => K.row({ i: "cog_outline", t: x[0], sub: x[1], nav: true, a: "jump", k: x[2] })).join("")}</div>` : ""}
+			${q && !any ? K.empty("magnify", "Nothing found") : ""}
+		</div>`; },
+
+	sheet() { const sh = this.S.sheet, s = this.S; if (!sh) return "";
+		const [t, arg] = sh.split(":");
+		if (t === "lang") return K.sheet(`<div class="sh-t">Language</div>${K.opts(["English", "Deutsch"], s.set.lang, "lang")}`);
+		if (t === "video") return K.sheet(`<div class="sh-t">Videos in</div>${K.opts(["Ask", "Streams"], s.ph.video, "video")}`);
+		if (t === "fp") return K.sheet(`<div class="sh-t">Fingerprint unlock</div><div class="list" style="background:var(--surface-2)">${Object.keys(s.pcs).map(id => { const on = s.ph.fp.includes(id);
+			return K.row({ i: s.pcs[id].k, t: id, sub: on ? "Set up" : "Not set up", right: `<div class="btn sm ${on ? "quiet" : ""}" data-a="fpset" data-k="${id}">${on ? "Remove" : "Set up"}</div>` }); }).join("")}</div>`);
+		if (t === "server") return K.sheet(`<div class="sh-t">Server</div><input class="inp" value="192.168.178.22:8097" readonly><input class="inp mt8" type="password" data-in="pw" placeholder="Password"><div class="btn block mt16" data-a="savepw">Save</div>`);
+		if (t === "signout") return K.sheet(`<div class="sh-t">Sign out?</div><div class="row mt12" style="gap:10px"><div class="btn quiet" style="flex:1" data-a="close">Cancel</div><div class="btn" style="flex:1" data-a="signout">Sign out</div></div>`);
+		if (t === "uninstall") return K.sheet(`<div class="sh-t">Uninstall ${esc(NAME[arg])}?</div><div class="row mt12" style="gap:10px"><div class="btn quiet" style="flex:1" data-a="close">Cancel</div><div class="btn" style="flex:1" data-a="uninstall" data-k="${arg}">Uninstall</div></div>`);
+		if (t === "session") { const x = s.sessions.find(y => y.n === arg); if (!x) return "";
+			return K.sheet(`<div class="sh-t">${x.me ? "Sign out?" : "End session?"}</div><div class="small muted" style="margin:-6px 2px 8px">${esc(x.n)}</div><div class="row mt12" style="gap:10px"><div class="btn quiet" style="flex:1" data-a="close">Cancel</div><div class="btn" style="flex:1" data-a="${x.me ? "signout" : "endsess"}" data-k="${esc(x.n)}">${x.me ? "Sign out" : "End"}</div></div>`); }
+		if (t === "pc") { const pc = s.pcs[arg];
+			const acts = pc.on ? [["content_paste", "Clipboard", "act", `Clipboard sent to ${arg}`], ["file_send_outline", "Send", "act", `Pick files for ${arg}`], ["crosshairs_gps", "Find", "act", `${arg} shows the pointer`], ["lock_outline", "Lock", "lock", arg]]
+				: [["power", "Wake", "wake", arg]];
+			return K.sheet(`<div class="row" style="margin-bottom:14px"><div style="width:48px;height:48px;border-radius:16px;background:var(--surface-2);display:grid;place-items:center;font-size:24px;${pc.on ? "color:var(--green)" : ""}"><i class="i" data-i="${pc.k}"></i></div><div class="grow"><div style="font-size:20px;font-weight:750;letter-spacing:-.4px">${arg}</div><div class="small muted">${pc.st}</div></div></div>
+				<div class="qa" style="grid-template-columns:repeat(${acts.length},1fr)">${acts.map(([i, n, a, k]) => `<div data-a="${a}" data-k="${esc(k)}"><i class="i" data-i="${i}"></i>${n}</div>`).join("")}</div>
+				<div class="list mt12" style="background:var(--surface-2)">${K.row({ i: "share_variant_outline", t: "Share", nav: true, a: "act", k: `Share ${arg}: see netcore look` })}${K.row({ i: "pencil_outline", t: "Rename", a: "act", k: "Rename" })}${K.row({ i: "delete_outline", t: "Remove", red: true, a: "act", k: `${arg} stays (demo)` })}</div>`); }
+		return "";
+	},
+	A: {
+		tab(d) { this.S.tab = d.k; this.S.stack = []; this.S.sheet = null; },
+		go(d) { this.go(d.k); },
+		back() { this.S.stack.pop(); this.S.sheet = null; },
+		settings() { this.go("settings"); },
+		search() { this.S.q = ""; this.go("search"); focusIn(this, "q"); },
+		clearq() { this.S.q = ""; focusIn(this, "q"); },
+		jump(d) { this.S.stack = [d.k]; },
+		pair() { this.go("pair"); },
+		paired() { this.S.stack.pop(); toastIn(this, "Point the camera at the PC's code"); },
+		check() { toastIn(this, "Everything up to date"); },
+		ideas() { location.href = "netcore-ideas.html"; },
+		launch(d) { toastIn(this, `Opens ${NAME[d.k]}`); },
+		act(d) { this.S.sheet = null; toastIn(this, d.k); },
+		pc(d) { this.S.sheet = "pc:" + d.k; },
+		lock(d) { const pc = this.S.pcs[d.k]; pc.st = "Awake · locked"; this.S.sheet = null; toastIn(this, `${d.k} locked`); },
+		wake(d) { const pc = this.S.pcs[d.k]; pc.st = "Waking"; this.S.sheet = null;
+			setTimeout(() => { pc.st = "Awake · locked"; pc.on = true; draw("nc"); }, 2500); },
+		session(d) { this.S.sheet = "session:" + d.k; },
+		endsess(d) { this.S.sessions = this.S.sessions.filter(x => x.n !== d.k); this.S.sheet = null; },
+		signout() { this.S.sheet = null; toastIn(this, "Signed out (demo)"); },
+		sheet(d) { this.S.sheet = d.k; if (d.k === "server") focusIn(this, "pw"); },
+		close() { this.S.sheet = null; },
+		set(d) { this.S.set[d.k] = !this.S.set[d.k]; },
+		ph(d) { this.S.ph[d.k] = !this.S.ph[d.k]; },
+		step(d) { this.S.ph.step = d.k; },
+		mute(d) { const m = this.S.ph.muted, i = m.indexOf(d.k); if (i < 0) m.push(d.k); else m.splice(i, 1); },
+		lang(d) { this.S.set.lang = d.k; this.S.sheet = null; },
+		video(d) { this.S.ph.video = d.k; this.S.sheet = null; },
+		fpset(d) { const f = this.S.ph.fp, i = f.indexOf(d.k); if (i < 0) f.push(d.k); else f.splice(i, 1); },
+		savepw() { this.S.set.err = false; this.S.sheet = null; syncDemo(); },
+		recover() { toastIn(this, "Recovery key checked"); },
+		review() { this.go("review"); },
+		deny() { this.S.req = null; this.S.stack = []; syncDemo(); toastIn(this, "Denied"); },
+		allow() { this.S.vault.push({ n: this.S.req, by: "Approved by " + ME }); this.S.req = null; this.S.stack = []; this.S.tab = "vault"; syncDemo(); },
+		install() { const k = this.S.skin; k.st = "wait"; k.p = 0;
+			setTimeout(() => { k.st = "load"; const step = () => { k.p += 20; if (k.p >= 100) { k.st = "done"; this.S.installed.push("skin"); toastIn(this, "Skin installed"); } else setTimeout(step, 450); draw("nc"); }; draw("nc"); setTimeout(step, 450); }, 900); },
+		appauto(d) { const l = this.S.noAuto = this.S.noAuto || []; const i = l.indexOf(d.k); if (i < 0) l.push(d.k); else l.splice(i, 1); },
+		uninstall(d) { this.S.installed = this.S.installed.filter(a => a !== d.k); if (d.k === "skin") this.S.skin = { st: "none", p: 0 }; this.S.sheet = null; this.S.stack.pop(); toastIn(this, `${NAME[d.k]} uninstalled`); },
+	},
+	I: {
+		q(v) { this.S.q = v; return true; },
+		bg(v) { this.S.set.bg = +v; const n = document.getElementById("bgv"); if (n) n.textContent = v + " %"; },
+		pw() {}, rk() {},
+	},
+};
+mount("nc", nc);
+bindA("nc");
+
+// demo panel
+const syncDemo = () => { document.getElementById("dReq").classList.toggle("on", !!nc.S.req); document.getElementById("dErr").classList.toggle("on", nc.S.set.err); };
+document.getElementById("demo").addEventListener("click", e => {
+	const b = e.target.closest("[data-d]"); if (!b) return;
+	const [k, v] = b.dataset.d.split(":"), S = nc.S;
+	S.sheet = null;
+	if (k === "tab") { S.tab = v; S.stack = []; }
+	if (k === "page") { S.stack = [v]; if (v === "search") { S.q = ""; focusIn(nc, "q"); } }
+	if (k === "req") { S.req = S.req ? null : "Tablet"; if (S.stack[0] === "review" && !S.req) S.stack = []; }
+	if (k === "err") S.set.err = !S.set.err;
+	if (k === "reset") nc.S = ncSeed();
+	syncDemo(); draw("nc");
+});
+syncDemo();
+})();
+</script>
+</body>
+</html>

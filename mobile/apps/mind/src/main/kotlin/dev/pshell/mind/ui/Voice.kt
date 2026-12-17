@@ -1,5 +1,6 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -127,15 +128,15 @@ class Dictation(private val context: Context, private val onText: (String) -> Un
 fun rememberDictation(onText: (String) -> Unit): Dictation {
 	val context = LocalContext.current
 	val latest by rememberUpdatedState(onText)
-	val dictation = remember { Dictation(context, { latest(it) }, { App.instance.repo.say("No speech recognition on this phone") }) }
+	val dictation = remember { Dictation(context, { latest(it) }, { App.instance.repo.say(tr("No speech recognition on this phone")) }) }
 	DisposableEffect(Unit) { onDispose { dictation.destroy() } }
 	return dictation
 }
 
 @Composable
-fun VoiceScreen(app: App, shell: Shell, nav: Nav, page: Page.Voice) {
+fun VoiceScreen(app: App, shell: Shell, nav: Nav, id: String?) {
 	val entries by app.repo.entries.collectAsState()
-	val old = remember { entries.firstOrNull { it.id == page.id } as? Voice }
+	val old = remember { entries.firstOrNull { it.id == id } as? Voice }
 	val at = remember { old?.at ?: System.currentTimeMillis() }
 	var text by remember { mutableStateOf(old?.text ?: "") }
 	var seconds by remember { mutableIntStateOf(old?.seconds ?: 0) }
@@ -156,12 +157,13 @@ fun VoiceScreen(app: App, shell: Shell, nav: Nav, page: Page.Voice) {
 		dictation.stop()
 		if (text.isNotBlank()) {
 			app.repo.save(Voice(old?.id ?: newId("vo"), at, seconds, text.trim()))
-			app.repo.say("Saved")
+			app.repo.say(tr("Saved"))
 		}
 		nav.pop()
 	}
 	Body {
-		SubHead("Voice note", "close", { dictation.stop(); nav.pop() })
+		SubHead(if (old != null) tr("Voice") else tr("New"), "close", { dictation.stop(); nav.pop() })
+		if (old == null) KindChips(Kind.Voice, nav)
 		Text("%d:%02d".format(seconds / 60, seconds % 60), Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 16.dp), color = Theme.colors.fg,
 			style = Theme.text(46f, 300, (-1).sp), textAlign = TextAlign.Center)
 		Row(Modifier.fillMaxWidth().height(60.dp).padding(bottom = 0.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {

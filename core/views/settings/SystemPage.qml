@@ -145,6 +145,9 @@ SettingsPage {
 							font.pixelSize: entry.app ? Theme.size.small : Theme.size.label
 							selectByMouse: true
 							clip: true
+							id: startInput
+							onTextChanged: if (!startInput.activeFocus) startInput.cursorPosition = 0
+							onActiveFocusChanged: if (!startInput.activeFocus) startInput.cursorPosition = 0
 							onEditingFinished: {
 								if (!entry.modelData || text === root.commandOf(entry.modelData)) return;
 								const list = root.startup.slice();
@@ -276,6 +279,7 @@ SettingsPage {
 					Layout.fillWidth: true
 					implicitHeight: 36
 					visible: !envRow.unset
+					clearable: false
 					text: String(envRow.modelData.args[0] ?? "")
 					placeholder: Quickshell.env(envRow.modelData.name) ? `now: ${Quickshell.env(envRow.modelData.name)}` : "value"
 					input.font.family: Theme.monoFamily
@@ -285,19 +289,22 @@ SettingsPage {
 				StyledText {
 					Layout.fillWidth: true
 					visible: envRow.unset
-					text: "taken away – programs do not see it"
+					text: "unset"
 					tone: Theme.danger
 					font.pixelSize: Theme.size.small
 				}
 
-				Chip {
-					text: envRow.unset ? "Give it a value" : "Take away"
-					icon: envRow.unset ? "plus" : "minus"
+				IconButton {
+					icon: envRow.unset ? "plus" : "minus_circle_outline"
+					tip: envRow.unset ? "Give a value" : "Unset for programs"
+					implicitWidth: 30
+					implicitHeight: 30
 					onClicked: envCard.write(envCard.vars.map((v, i) => i === envRow.index ? Nodes.make(v.name, [envRow.unset ? "" : null]) : v), `${envRow.modelData.name} ${envRow.unset ? "set" : "taken away"}`)
 				}
 
 				IconButton {
 					icon: "delete_outline"
+					tip: "Delete"
 					iconColor: Theme.danger
 					implicitWidth: 30
 					implicitHeight: 30

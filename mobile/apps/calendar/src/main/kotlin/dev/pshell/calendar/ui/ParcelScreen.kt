@@ -1,5 +1,6 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,6 @@ import dev.pshell.calendar.data.Place
 import dev.pshell.calendar.data.Text as Say
 import dev.pshell.calendar.data.Times
 import dev.pshell.calendar.data.Watch
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -71,10 +71,10 @@ fun ParcelScreen(app: App, shell: Shell, nav: Nav, id: String) {
 			Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text("Rename", color = Theme.colors.fg) }, { menu = false; renaming = true })
-					DropdownMenuItem({ Text("Check now", color = Theme.colors.fg) }, { menu = false; scope.launch { repo.checkWatch(parcel.id) } })
-					if (parcel.url.isNotEmpty()) DropdownMenuItem({ Text("Carrier page", color = Theme.colors.fg) }, { menu = false; shell.open(parcel.url) })
-					DropdownMenuItem({ Text("Remove", color = Theme.colors.red) }, { menu = false; removing = true })
+					DropdownMenuItem({ Text(tr("Rename"), color = Theme.colors.fg) }, { menu = false; renaming = true })
+					DropdownMenuItem({ Text(tr("Check now"), color = Theme.colors.fg) }, { menu = false; scope.launch { repo.checkWatch(parcel.id) } })
+					if (parcel.url.isNotEmpty()) DropdownMenuItem({ Text(tr("Carrier page"), color = Theme.colors.fg) }, { menu = false; shell.open(parcel.url) })
+					DropdownMenuItem({ Text(tr("Remove"), color = Theme.colors.red) }, { menu = false; removing = true })
 				}
 			}
 		}
@@ -94,36 +94,36 @@ fun ParcelScreen(app: App, shell: Shell, nav: Nav, id: String) {
 		if (parcel.text.isNotBlank() && parcel.events.isEmpty()) Kv("package_variant_closed", parcel.text)
 
 		Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			if (waiting) Btn("Route", { shell.route(where) }, Modifier.weight(1f), primary = false, icon = "navigation_variant_outline", height = 42.dp, size = 13.5f)
+			if (waiting) Btn(tr("Route"), { shell.route(where) }, Modifier.weight(1f), primary = false, icon = "navigation_variant_outline", height = 42.dp, size = 13.5f)
 			if (!parcel.done && (parcel.state == "pickup" || parcel.state == "out")) {
-				Btn(if (parcel.state == "pickup") "Picked up" else "Received", { scope.launch { repo.pickedUp(parcel.id) } }, Modifier.weight(1f), icon = "check", height = 42.dp, size = 13.5f)
+				Btn(if (parcel.state == "pickup") tr("Picked up") else tr("Received"), { scope.launch { repo.pickedUp(parcel.id) } }, Modifier.weight(1f), icon = "check", height = 42.dp, size = 13.5f)
 			} else if (parcel.state == "manual" && parcel.url.isNotEmpty()) {
-				Btn("Carrier page", { shell.open(parcel.url) }, Modifier.weight(1f), primary = false, icon = "open_in_new", height = 42.dp, size = 13.5f)
+				Btn(tr("Carrier page"), { shell.open(parcel.url) }, Modifier.weight(1f), primary = false, icon = "open_in_new", height = 42.dp, size = 13.5f)
 			}
 		}
 	}
 	if (renaming) {
 		var label by remember { mutableStateOf(parcel.label.ifEmpty { parcel.title }) }
-		Ask("Name", "Save", {
+		Ask(tr("Name"), tr("Save"), {
 			scope.launch { repo.changeWatch(parcel.id, mapOf("label" to JsonPrimitive(label.trim()))) }
 			renaming = false
 		}, { renaming = false }) {
-			Field(label, { label = it }, "Name", background = Theme.colors.surface2)
+			Field(label, { label = it }, tr("Name"), background = Theme.colors.surface2)
 		}
 	}
-	if (removing) Ask("Remove ${parcel.name}?", "Remove", {
+	if (removing) Ask(tr("Remove %s?", parcel.name), tr("Remove"), {
 		removing = false
 		scope.launch { if (repo.deleteWatch(parcel.id)) nav.pop() }
 	}, { removing = false })
 }
 
-/** "At the pickup point", "Out for delivery today", "Delivered Dec 5", "Expected Thu" */
+/** tr("At the pickup point"), tr("Out for delivery today"), "Delivered Dec 5", "Expected Thu" */
 private fun whenText(parcel: Watch, today: LocalDate): String = when {
-	parcel.done -> "Delivered" + (parcel.delivered?.let { " " + Say.short(Times.ofEpoch(it).toLocalDate()) } ?: "")
-	parcel.state == "pickup" -> "At the pickup point"
-	parcel.state == "out" -> "Out for delivery today"
-	parcel.state == "problem" -> parcel.text.ifBlank { "Problem" }
-	parcel.expectedDay != null -> "Expected " + Say.relative(parcel.expectedDay!!, today)
+	parcel.done -> parcel.delivered?.let { tr("Delivered %s", Say.short(Times.ofEpoch(it).toLocalDate())) } ?: tr("Delivered")
+	parcel.state == "pickup" -> tr("At the pickup point")
+	parcel.state == "out" -> tr("Out for delivery today")
+	parcel.state == "problem" -> parcel.text.ifBlank { tr("Problem") }
+	parcel.expectedDay != null -> tr("Expected %s", Say.relative(parcel.expectedDay!!, today))
 	else -> Parcels.stateText(parcel.state, parcel.stage).replaceFirstChar { it.uppercase() }
 }
 
@@ -150,7 +150,7 @@ private fun Steps(parcel: Watch) {
 			})
 		}
 	}
-	if (!parcel.done) steps += Step(if (parcel.state == "pickup") "Picked up" else "Delivered", "", 2)
+	if (!parcel.done) steps += Step(if (parcel.state == "pickup") tr("Picked up") else tr("Delivered"), "", 2)
 	Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
 		for ((i, step) in steps.withIndex()) {
 			Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

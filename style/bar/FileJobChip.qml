@@ -9,23 +9,12 @@ import qs.style.widgets
 BarButton {
 	id: root
 
-	// a job shows once it ran a moment; quick ones never flicker by
-	readonly property var jobs: Files.activeJobs.filter(job => Number(job.elapsed) > 1.2 && !["rename", "mkdir", "newfile", "batchrename", "link"].includes(job.kind))
-	readonly property bool wanted: Files.enabled && root.jobs.length > 0
+	// off while the bar shows several activities in one chip
+	property bool allowed: true
+	readonly property var jobs: BarActivity.jobs
+	readonly property bool wanted: root.allowed && root.jobs.length > 0
 	readonly property var first: root.jobs[0] ?? null
-	readonly property real ratio: {
-		let done = 0;
-		let total = 0;
-		for (const job of root.jobs) {
-			if (job.bytesTotal > 0) {
-				done += job.bytes;
-				total += job.bytesTotal;
-			}
-		}
-		if (total > 0) return done / total;
-		const job = root.first;
-		return job && job.filesTotal > 0 ? job.files / job.filesTotal : -1;
-	}
+	readonly property real ratio: BarActivity.jobRatio
 	readonly property bool paused: root.jobs.length > 0 && root.jobs.every(job => job.paused)
 	readonly property bool asking: root.jobs.some(job => job.state === "conflict")
 	readonly property string label: {

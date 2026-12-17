@@ -23,6 +23,7 @@ import os
 import secrets
 import sys
 import threading
+import time
 import urllib.parse
 
 # Drawn on the CPU: a GL context of this process took the GPU down
@@ -203,7 +204,9 @@ class Page:
 
     def on_crash(self, _view, _reason):
         self.ready = False
-        self.view.reload()
+        if self.app.web_crashed():
+            return
+        GLib.timeout_add(1000, lambda: (self.view.reload(), False)[1])
 
     def on_close(self, _window):
         if self.kind == "scratch":
@@ -233,6 +236,7 @@ class Editor(Gtk.Application):
         self.warm_timer = 0
         self.quitting = False
         self.prose = None
+        self.crashes = []
         self.connect("command-line", self.on_command_line)
         # GTK 4 sends no "destroy" for a window closed by itself
         self.connect("window-removed", self.on_window_removed)
@@ -267,6 +271,21 @@ class Editor(Gtk.Application):
         if self.main is None:
             self.main = Page(self, "main")
         return self.main
+
+    def web_crashed(self):
+        """True when the web process keeps dying: this process goes, the next `pe` starts afresh.
+
+        After WebKit is updated on disk the running UI process no longer fits the
+        new web process, which aborts on every start; reloading only loops."""
+        now = time.monotonic()
+        self.crashes = [each for each in self.crashes if now - each < 30] + [now]
+        if len(self.crashes) < 3:
+            return False
+        self.quitting = True
+        tools.write_status(None)
+        tools.write_runtime("editor-prose.json", {"prose": False})
+        GLib.idle_add(lambda: (self.quit(), False)[1])
+        return True
 
     def on_window_removed(self, _app, window):
         if self.main is not None and window is self.main.window:

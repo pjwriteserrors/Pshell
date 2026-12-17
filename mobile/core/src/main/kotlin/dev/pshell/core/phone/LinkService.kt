@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -33,6 +34,7 @@ class LinkService : Service() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private lateinit var media: MediaControls
 	private lateinit var status: PhoneStatus
+	private lateinit var quiet: Quiet
 	private lateinit var presence: Presence
 	private var network: ConnectivityManager.NetworkCallback? = null
 	private var started = false
@@ -54,10 +56,10 @@ class LinkService : Service() {
 		app.links.hold()
 		scope.launch {
 			// with PCs: which one is linked; without (a member who has none, e.g. EV): only the server
-			combine(app.links.views, app.links.peers, app.core.base) { views, peers, base ->
+			combine(app.links.views, app.links.peers, app.core.base, dev.pshell.lib.ui.Lang.changes) { views, peers, base, _ ->
 				when {
-					peers.isEmpty() -> if (base != null) "Connected to the server" else "Server not reached"
-					else -> peers.firstOrNull { views[it.device]?.linked == true }?.name?.let { "Connected to $it" } ?: "Looking for the PC"
+					peers.isEmpty() -> if (base != null) tr("Connected to the server") else tr("Server not reached")
+					else -> peers.firstOrNull { views[it.device]?.linked == true }?.name?.let { tr("Connected to %s", it) } ?: tr("Looking for the PC")
 				}
 			}.distinctUntilChanged().collect { title -> manager.notify(Channels.ID_LINK, notification(title)) }
 		}
@@ -72,6 +74,7 @@ class LinkService : Service() {
 		Unlocks.watch(app, scope)
 		// core counts the phone online while this socket is open
 		presence = Presence(app, scope).also { it.start() }
+		quiet = Quiet(app, scope, status.use, presence.where, presence.open).also { it.start() }
 		// a network that comes back: the PCs and core at once, not at the next retry
 		val connectivity = getSystemService(ConnectivityManager::class.java)
 		network = object : ConnectivityManager.NetworkCallback() {
@@ -91,6 +94,7 @@ class LinkService : Service() {
 		if (!started) return super.onDestroy()
 		network?.let { callback -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) } }
 		media.stop()
+		quiet.stop()
 		status.stop()
 		presence.stop()
 		scope.cancel()

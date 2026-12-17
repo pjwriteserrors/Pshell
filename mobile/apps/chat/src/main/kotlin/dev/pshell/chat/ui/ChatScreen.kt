@@ -1,5 +1,6 @@
 package dev.pshell.chat.ui
 
+import dev.pshell.lib.ui.tr
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,7 +55,6 @@ import dev.pshell.chat.data.Attachment
 import dev.pshell.chat.data.Message
 import dev.pshell.chat.data.Names
 import dev.pshell.chat.data.Repo
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.IconBtn
 import dev.pshell.lib.ui.Theme
@@ -83,7 +83,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 	val focus = remember { FocusRequester() }
 	val list = rememberLazyListState()
 	val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-		for (uri in uris) runCatching { pending += Attach.read(context, uri) }.onFailure { repo.say("${Attach.name(context, uri)}: ${it.message ?: "could not be read"}") }
+		for (uri in uris) runCatching { pending += Attach.read(context, uri) }.onFailure { repo.say("${Attach.name(context, uri)}: ${it.message ?: tr("could not be read")}") }
 	}
 	LaunchedEffect(nav.shared, nav.sharedText) {
 		if (nav.shared.isNotEmpty() || nav.sharedText.isNotEmpty()) {
@@ -103,11 +103,11 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 		Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			IconBtn("chevron_left") { nav.pop() }
 			Row(
-				Modifier.weight(1f).heightIn(min = 40.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { nav.push(Page.Picker(PickFor.Chat, id)) }.padding(horizontal = 14.dp, vertical = 10.dp),
+				Modifier.weight(1f).heightIn(min = 40.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { nav.picking = Picking(PickFor.Chat, id) }.padding(horizontal = 14.dp, vertical = 10.dp),
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
 				Box(Modifier.size(8.dp).clip(CircleShape).background(if (reachable) Theme.colors.green else Theme.colors.faint))
-				Text(ref?.let { Names.model(it, tools) } ?: "Pick a model", Modifier.weight(1f, fill = false), color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(ref?.let { Names.model(it, tools) } ?: tr("Pick a model"), Modifier.weight(1f, fill = false), color = Theme.colors.fg, style = Theme.text(13.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				if (ref != null && ref.pc.isNotEmpty()) Text("· ${ref.pc}", color = Theme.colors.muted, style = Theme.text(13.5f, 500), maxLines = 1)
 				Spacer(Modifier.weight(1f))
 				Glyph("chevron_down", 16f, Theme.colors.muted)
@@ -115,7 +115,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 			Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text("Delete chat", color = Theme.colors.fg, style = Theme.text(14f)) }, enabled = chat != null, onClick = {
+					DropdownMenuItem({ Text(tr("Delete chat"), color = Theme.colors.fg, style = Theme.text(14f)) }, enabled = chat != null, onClick = {
 						menu = false
 						deleting = true
 					})
@@ -126,7 +126,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 			Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(12.dp, 8.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Text("${repo.pcOf(ref.pc)?.name ?: ref.pc} is off", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
+			Text(tr("%s is off", repo.pcOf(ref.pc)?.name ?: ref.pc), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
 			WakeButton { repo.wake(ref.pc) }
 		}
 		LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -162,7 +162,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 				text = ""
 			} else RoundIcon("paperclip", 36.dp, 19f) { picker.launch(arrayOf("image/*", "text/*", "application/json", "application/xml")) }
 			Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-				if (text.isEmpty()) Text(if (editing != null) "Edit message" else "Message", color = Theme.colors.faint, style = Theme.text(14f))
+				if (text.isEmpty()) Text(if (editing != null) tr("Edit message") else tr("Message"), color = Theme.colors.faint, style = Theme.text(14f))
 				BasicTextField(
 					text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), maxLines = 6,
 					textStyle = Theme.text(14f).copy(color = Theme.colors.fg), cursorBrush = SolidColor(Theme.colors.primary),
@@ -183,7 +183,7 @@ fun ChatScreen(app: App, shell: Shell, nav: Nav, id: String) {
 			}
 		}
 	}
-	if (deleting && chat != null) Ask("Delete “${chat.title}”?", "Delete", onConfirm = {
+	if (deleting && chat != null) dev.pshell.lib.ui.ConfirmSheet(tr("Delete “%s”?", chat.title), tr("Delete"), onConfirm = {
 		deleting = false
 		repo.delete(chat)
 		nav.pop()
@@ -231,9 +231,9 @@ private fun AiMessage(
 				Glyph("brain", 13f, Theme.colors.muted)
 				Text(
 					when {
-						thinkingNow -> "Thinking"
-						thought > 0 -> "Thought for $thought s"
-						else -> "Thought"
+						thinkingNow -> tr("Thinking")
+						thought > 0 -> tr("Thought for %d s", thought)
+						else -> tr("Thought")
 					},
 					color = Theme.colors.muted, style = Theme.text(12f),
 				)

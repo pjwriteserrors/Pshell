@@ -1,5 +1,8 @@
 package dev.pshell.smarthome.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
@@ -17,7 +20,7 @@ import kotlin.math.roundToInt
 data class VacuumInfo(val name: String, val vacuum: String, val slug: String, val entities: DevEntities, val notes: List<VacNote> = emptyList()) {
 	companion object {
 		fun of(json: JsonElement?) = VacuumInfo(
-			json["node"]["view"]["name"].str.ifEmpty { "Robot" }, json["vacuum"].str, json["slug"].str, DevEntities.of(json["entities"]),
+			json["node"]["view"]["name"].str.ifEmpty { tr("Robot") }, json["vacuum"].str, json["slug"].str, DevEntities.of(json["entities"]),
 			VacNote.list(json["notes"]),
 		)
 	}
@@ -171,7 +174,7 @@ object Vacuum {
 		"installed" to "In", "no_warning" to "OK", "not_installed" to "Missing", "low_water" to "Low", "full" to "Full", "enabled" to "On", "disabled" to "Off",
 	)
 
-	fun word(value: String?): String = value?.let { WORDS[it] ?: sentenceCase(it) }.orEmpty()
+	fun word(value: String?): String = value?.let { WORDS[it]?.let { word -> tr(word) } ?: sentenceCase(it) }.orEmpty()
 
 	val MODE_ICON = mapOf("sweeping" to "fan", "mopping" to "water_outline", "sweeping_and_mopping" to "broom", "mopping_after_sweeping" to "sync")
 
@@ -206,35 +209,35 @@ object Vacuum {
 	}
 
 	fun phaseWord(phase: String) = when (phase) {
-		"offline" -> "offline"
-		"docked" -> "docked"
-		"cleaning" -> "cleaning"
-		"mapping" -> "mapping"
-		"paused" -> "paused"
-		"returning" -> "going home"
-		"washing" -> "washing mop"
-		"drying" -> "drying mop"
-		"emptying" -> "emptying"
-		"error" -> "needs help"
-		"remote" -> "driven"
-		else -> "waiting"
+		"offline" -> tr("offline")
+		"docked" -> tr("docked")
+		"cleaning" -> tr("cleaning")
+		"mapping" -> tr("mapping")
+		"paused" -> tr("paused")
+		"returning" -> tr("going home")
+		"washing" -> tr("washing mop")
+		"drying" -> tr("drying mop")
+		"emptying" -> tr("emptying")
+		"error" -> tr("needs help")
+		"remote" -> tr("driven")
+		else -> tr("waiting")
 	}
 
 	fun busy(phase: String) = phase == "cleaning" || phase == "mapping" || phase == "returning" || phase == "paused"
 
 	/** the main button: what it does, its icon and label */
 	fun mainAction(phase: String, tool: VacTool, rooms: Int, zone: Boolean, pin: Boolean): Triple<VacAction, String, String> = when (phase) {
-		"cleaning", "mapping", "returning" -> Triple(VacAction.Stop, "stop", "Stop")
-		"paused" -> Triple(VacAction.Resume, "play", "Resume")
-		"washing" -> Triple(VacAction.WashStop, "stop", "Stop")
-		"drying" -> Triple(VacAction.DryStop, "stop", "Stop")
-		"emptying" -> Triple(VacAction.Stop, "stop", "Stop")
-		"error" -> Triple(VacAction.Clear, "check", "Clear")
+		"cleaning", "mapping", "returning" -> Triple(VacAction.Stop, "stop", tr("Stop"))
+		"paused" -> Triple(VacAction.Resume, "play", tr("Resume"))
+		"washing" -> Triple(VacAction.WashStop, "stop", tr("Stop"))
+		"drying" -> Triple(VacAction.DryStop, "stop", tr("Stop"))
+		"emptying" -> Triple(VacAction.Stop, "stop", tr("Stop"))
+		"error" -> Triple(VacAction.Clear, "check", tr("Clear"))
 		else -> when {
-			tool == VacTool.Zone && zone -> Triple(VacAction.Start, "play", "Zone")
-			tool == VacTool.Point && pin -> Triple(VacAction.Start, "map_marker", "Go here")
-			tool == VacTool.Rooms && rooms > 0 -> Triple(VacAction.Start, "play", if (rooms == 1) "1 room" else "$rooms rooms")
-			else -> Triple(VacAction.Start, "play", "All")
+			tool == VacTool.Zone && zone -> Triple(VacAction.Start, "play", tr("Zone"))
+			tool == VacTool.Point && pin -> Triple(VacAction.Start, "map_marker", tr("Go here"))
+			tool == VacTool.Rooms && rooms > 0 -> Triple(VacAction.Start, "play", trn(rooms, "%d room", "%d rooms"))
+			else -> Triple(VacAction.Start, "play", tr("All"))
 		}
 	}
 
@@ -300,7 +303,7 @@ object Vacuum {
 	/** `Yesterday · 42 m² · 38 min` */
 	fun runLine(run: VacHistory, now: Long = System.currentTimeMillis()): String {
 		val day = dayWord(run.at, now)
-		if (!run.done) return "$day · not finished"
+		if (!run.done) return tr("%s · not finished", day)
 		return "$day · ${run.area.roundToInt()} m² · ${run.minutes.roundToInt()} min"
 	}
 
@@ -309,10 +312,10 @@ object Vacuum {
 		val day = (at + zone.getOffset(at)) / 86_400_000L
 		val today = (now + zone.getOffset(now)) / 86_400_000L
 		return when (today - day) {
-			0L -> "Today"
-			1L -> "Yesterday"
-			in 2..6 -> java.text.SimpleDateFormat("EEEE", java.util.Locale.ENGLISH).format(java.util.Date(at))
-			else -> java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH).format(java.util.Date(at))
+			0L -> tr("Today")
+			1L -> tr("Yesterday")
+			in 2..6 -> java.text.SimpleDateFormat("EEEE", Lang.locale).format(java.util.Date(at))
+			else -> java.text.SimpleDateFormat("d MMM", Lang.locale).format(java.util.Date(at))
 		}
 	}
 

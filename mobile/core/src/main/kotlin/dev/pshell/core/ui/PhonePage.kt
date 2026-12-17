@@ -90,73 +90,6 @@ import kotlinx.coroutines.withContext
 // Devices › this phone (docs/mockups/netcore-phone-pc.html): what the phone
 // does with the PCs, the muted apps, the clipboard history, the fingerprint.
 
-/** `.head` with a back button */
-@Composable
-fun BackHead(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		IconBtn("arrow_left", onBack)
-		Text(title, Modifier.weight(1f).padding(start = 6.dp), color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		trailing()
-	}
-}
-
-/** `.sw` */
-@Composable
-fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
-	Box(Modifier.size(44.dp, 26.dp).clip(CircleShape).background(if (on) Theme.colors.primary else Theme.colors.surface3).clickable { onChange(!on) }) {
-		Box(Modifier.offset(x = if (on) 22.dp else 4.dp, y = 4.dp).size(18.dp).clip(CircleShape).background(if (on) Theme.colors.onPrimary else Theme.colors.muted))
-	}
-}
-
-/** `.steps` */
-@Composable
-fun Steps(options: List<String>, selected: String?, labels: (String) -> String = { it }, onPick: (String) -> Unit) {
-	Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-		for (option in options) {
-			val on = option == selected
-			Box(
-				Modifier.height(30.dp).widthIn(min = 44.dp).clip(CircleShape).background(if (on) Theme.colors.primarySoft else Theme.colors.surface2)
-					.clickable { onPick(option) }.padding(horizontal = 10.dp),
-				contentAlignment = Alignment.Center,
-			) {
-				Text(labels(option), color = if (on) Theme.colors.primary else Theme.colors.muted, style = Theme.text(12.5f, if (on) 600 else 400), maxLines = 1)
-			}
-		}
-	}
-}
-
-/** `.li` with an `.ic.sm` (the dense settings rows) */
-@Composable
-private fun SettingRow(icon: String, title: String, onClick: (() -> Unit)? = null, end: @Composable RowScope.() -> Unit) {
-	Row(
-		Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp, vertical = 6.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-	) {
-		Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) { Glyph(icon, 19f) }
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		end()
-	}
-}
-
-/** `.li .val`: a value and a chevron */
-@Composable
-private fun Value(text: String) {
-	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		if (text.isNotEmpty()) Text(text, Modifier.widthIn(max = 140.dp), color = Theme.colors.muted, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Glyph("chevron_right", 18f, Theme.colors.faint)
-	}
-}
-
-@Composable
-private fun DenseLabel(text: String) {
-	Text(text, Modifier.padding(start = 4.dp, end = 4.dp, top = 9.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f, 600, 0.3.sp))
-}
-
-@Composable
-private fun DenseCard(content: @Composable ColumnScope.() -> Unit) {
-	Column(Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
-}
-
 @Composable
 private fun Page(content: @Composable ColumnScope.() -> Unit) {
 	Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), content = content)
@@ -230,78 +163,38 @@ fun PhoneScreen(app: App, onBack: () -> Unit, onMuted: () -> Unit, onClipboard: 
 	val players = remember { videoApps(context) }
 
 	Page {
-		BackHead(name, onBack)
+		BackHeader(tr("This phone"), onBack)
 		val granted = remember(resumed) { permissions.map { it.granted(context) } }
 		FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			permissions.forEachIndexed { index, permission ->
-				PermissionChip(permission.label, granted[index]) { open(context, permission.settings(context)) }
+				PermissionChip(tr(permission.label), granted[index]) { open(context, permission.settings(context)) }
 			}
 		}
-		DenseLabel("Notifications")
-		DenseCard {
-			SettingRow("bell_outline", "On the PC") { Toggle(notifications) { PhoneSettings.notifications.value = it } }
-			SettingRow("bell_off_outline", "Muted apps", onMuted) { Value("${muted.size}") }
+		SettingsGroup(label = tr("Notifications")) {
+			SettingToggle("bell_outline", tr("On the PC"), notifications, { PhoneSettings.notifications.value = it })
+			SettingRow("bell_off_outline", tr("Muted apps"), value = "${muted.size}", nav = true, onClick = onMuted)
 		}
-		DenseLabel("Clipboard")
-		DenseCard {
-			SettingRow("content_paste", "PC → phone") { Toggle(clipboard) { PhoneSettings.clipboardToPhone.value = it } }
-			SettingRow("history", "History", onClipboard) { Value("${history.size}") }
+		SettingsGroup(label = tr("Clipboard")) {
+			SettingToggle("content_paste", tr("PC → phone"), clipboard, { PhoneSettings.clipboardToPhone.value = it })
+			SettingRow("history", tr("History"), value = "${history.size}", nav = true, onClick = onClipboard)
 		}
-		DenseLabel("Media")
-		DenseCard {
-			SettingRow("play_box_outline", "PC player on the phone") { Toggle(media) { PhoneSettings.mediaControls.value = it } }
-			SettingRow("volume_high", "Volume keys") {
-				Steps(PhoneSettings.steps.map(Int::toString), step.toString(), { "$it %" }) { PhoneSettings.volumeStep.value = it.toInt() }
+		SettingsGroup(label = tr("Media")) {
+			SettingToggle("play_box_outline", tr("PC player on the phone"), media, { PhoneSettings.mediaControls.value = it })
+			SettingRow("volume_high", tr("Volume keys")) {
+				SettingSteps(PhoneSettings.steps.map { "$it %" }, PhoneSettings.steps.indexOf(step), { PhoneSettings.volumeStep.value = PhoneSettings.steps[it] })
 			}
 		}
-		DenseLabel("Links and unlock")
-		DenseCard {
-			SettingRow("open_in_new", "Open at once") { Toggle(openLinks) { PhoneSettings.openLinks.value = it } }
-			SettingRow("youtube", "Videos in", { picking = true }) { Value(players.firstOrNull { it.first == video }?.second ?: "Ask") }
+		SettingsGroup(label = tr("Links and unlock")) {
+			SettingToggle("open_in_new", tr("Open at once"), openLinks, { PhoneSettings.openLinks.value = it })
+			SettingRow("youtube", tr("Videos in"), value = players.firstOrNull { it.first == video }?.second ?: tr("Ask"), nav = true, onClick = { picking = true })
 			val names = peers.filter { it.device in unlock }.joinToString(", ") { it.name }
-			SettingRow("fingerprint", "Fingerprint", { fingerprint = true }) { Value(names) }
+			SettingRow("fingerprint", tr("Fingerprint"), value = names.ifEmpty { "–" }, nav = true, onClick = { fingerprint = true })
 		}
 	}
 
-	if (picking) VideoSheet(players, video, { PhoneSettings.videoApp.value = it }) { picking = false }
+	if (picking) PickSheet(tr("Videos in"), listOf("") + players.map { it.first }, video.takeIf { v -> players.any { it.first == v } } ?: "",
+		{ pkg -> if (pkg.isEmpty()) tr("Ask") else players.firstOrNull { it.first == pkg }?.second ?: pkg }, { PhoneSettings.videoApp.value = it }) { picking = false }
 	if (fingerprint) FingerprintSheet(app) { fingerprint = false }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PhoneSheet(title: String, meta: String?, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-	ModalBottomSheet(
-		onDismissRequest = onClose, sheetState = sheet, containerColor = Theme.colors.surface,
-		shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), scrimColor = Color.Black.copy(alpha = 0.5f),
-		dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 18.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.line)) },
-	) {
-		Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 30.dp)) {
-			Text(title, color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp))
-			if (meta != null) Text(meta, Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
-			Column(Modifier.padding(top = 12.dp), content = content)
-		}
-	}
-}
-
-@Composable
-private fun VideoSheet(players: List<Pair<String, String>>, chosen: String, onPick: (String) -> Unit, onClose: () -> Unit) {
-	PhoneSheet("Videos in", null, onClose) {
-		Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-			for ((pkg, label) in listOf("" to "Ask") + players) {
-				Row(
-					Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
-						onPick(pkg)
-						onClose()
-					}.padding(horizontal = 4.dp, vertical = 12.dp),
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					Text(label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-					if (pkg == chosen || (pkg.isEmpty() && players.none { it.first == chosen })) Glyph("check", 20f, Theme.colors.primary)
-				}
-			}
-		}
-	}
 }
 
 /** Per PC: whether it holds this phone's unlock key, and Set up / Remove. */
@@ -328,7 +221,7 @@ private fun FingerprintSheet(app: App, onClose: () -> Unit) {
 				app.links.held {
 					if (!link.awaitLinked(10_000)) throw dev.pshell.lib.link.LinkError("offline", "")
 					if (setUp) {
-						app.say("Confirm it on ${link.peer.name}")
+						app.say(tr("Confirm it on %s", link.peer.name))
 						Unlocks.enroll(link)
 					} else Unlocks.remove(link)
 				}
@@ -342,7 +235,7 @@ private fun FingerprintSheet(app: App, onClose: () -> Unit) {
 		}
 	}
 
-	PhoneSheet("Fingerprint unlock", "Lock screen and sudo", onClose) {
+	KitSheet(onClose, tr("Fingerprint unlock")) {
 		for (peer in pcs) {
 			val on = peer.device in unlock
 			val link = app.links.link(peer.device)
@@ -351,11 +244,11 @@ private fun FingerprintSheet(app: App, onClose: () -> Unit) {
 					Text(peer.name, color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						Dot(if (on) DotState.On else DotState.Off)
-						Text(if (on) "Set up" else "Not set up", color = Theme.colors.muted, style = Theme.text(12.5f))
+						Text(if (on) tr("Set up") else tr("Not set up"), color = Theme.colors.muted, style = Theme.text(12.5f))
 					}
 				}
 				Btn(
-					if (on) "Remove" else "Set up", { link?.let { act(it, !on) } }, primary = !on,
+					if (on) tr("Remove") else tr("Set up"), { link?.let { act(it, !on) } }, primary = !on,
 					height = 36.dp, size = 13f, padding = 14.dp, enabled = link != null && peer.device !in busy,
 				)
 			}
@@ -389,10 +282,11 @@ fun MutedAppsScreen(app: App, onBack: () -> Unit) {
 		(seen + unseen).entries.sortedWith(compareByDescending<Map.Entry<String, PhoneSettings.Seen>> { it.value.count }.thenBy { it.value.name.lowercase() })
 	}
 	Page {
-		BackHead("Muted apps", onBack)
-		Field(query, { query = it }, "Search apps", Modifier.padding(bottom = 14.dp), icon = "magnify")
+		BackHeader(tr("Muted apps"), onBack)
+		Field(query, { query = it }, tr("Search apps"), Modifier.padding(bottom = 14.dp), icon = "magnify")
 		val shown = rows.filter { query.isBlank() || it.value.name.contains(query.trim(), ignoreCase = true) || it.key.contains(query.trim(), ignoreCase = true) }
-		if (shown.isNotEmpty()) Card(tight = true) {
+		if (shown.isEmpty()) EmptyState("bell_off_outline", tr("No apps"))
+		else Card(tight = true) {
 			for ((pkg, item) in shown) {
 				Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					AppIcon(pkg)
@@ -400,7 +294,7 @@ fun MutedAppsScreen(app: App, onBack: () -> Unit) {
 						Text(item.name, color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 						Sub("${item.count}")
 					}
-					Toggle(pkg in muted) { MutedApps.set(pkg, it) }
+					KitToggle(pkg in muted, { MutedApps.set(pkg, it) })
 				}
 			}
 		}
@@ -446,10 +340,11 @@ fun ClipboardScreen(app: App, onBack: () -> Unit) {
 	rememberMinute()
 
 	Page {
-		BackHead("Clipboard", onBack) { IconBtn("delete_sweep_outline") { clearing = true } }
-		Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
+		BackHeader(tr("Clipboard"), onBack, action = if (clips.isEmpty()) null else HeaderAction("delete_sweep_outline") { clearing = true })
+		Field(query, { query = it }, tr("Search"), Modifier.padding(bottom = 14.dp), icon = "magnify")
 		val shown = clips.filter { ClipHistory.matches(it.text, query) }
-		if (shown.isNotEmpty()) Card(tight = true) {
+		if (shown.isEmpty()) EmptyState("clipboard_text_outline", tr("No clips"))
+		else Card(tight = true) {
 			for (clip in shown) {
 				Column(
 					Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).combinedClickable(
@@ -471,14 +366,14 @@ fun ClipboardScreen(app: App, onBack: () -> Unit) {
 					)
 					Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 						Glyph(if (clip.from.isEmpty()) "cellphone" else "monitor", 13f, Theme.colors.muted)
-						Text(listOf(clip.from.ifEmpty { "This phone" }, Format.clock(clip.at / 1000.0)).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+						Text(listOf(clip.from.ifEmpty { tr("This phone") }, Format.clock(clip.at / 1000.0)).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 					}
 				}
 			}
 		}
 	}
 
-	if (clearing) Ask("Clear history?", "Clear", onConfirm = {
+	if (clearing) ConfirmSheet(tr("Clear history?"), tr("Clear"), onConfirm = {
 		clearing = false
 		ClipHistory.clear()
 		remote.forEach { ClipHistory.hide("${it.pc}:${it.id}") }

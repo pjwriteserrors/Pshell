@@ -1,5 +1,6 @@
 package dev.pshell.nas.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.os.Build
 import dev.pshell.lib.core.Secrets
@@ -107,7 +108,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 			problem.value = ""
 			return@withLock address
 		}
-		problem.value = "NAS not reachable"
+		problem.value = tr("NAS not reachable")
 		null
 	}
 
@@ -128,7 +129,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 		val answer = try {
 			runBlocking { core.call("", "nas", "token", json("fresh" to fresh), timeoutSeconds = 20) }
 		} catch (error: LinkError) {
-			problem.value = "No NAS access"
+			problem.value = tr("No NAS access")
 			return false
 		} catch (error: Exception) {
 			return false
@@ -143,7 +144,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 	private fun route(chain: Interceptor.Chain): Response {
 		val request = chain.request()
 		if (request.url.host != HOST) return chain.proceed(request)
-		val address = base.value ?: runBlocking { resolve() } ?: throw IOException(problem.value.ifEmpty { "NAS not reachable" })
+		val address = base.value ?: runBlocking { resolve() } ?: throw IOException(problem.value.ifEmpty { tr("NAS not reachable") })
 		val target = address.toHttpUrl()
 		val url = request.url.newBuilder().scheme(target.scheme).host(target.host).port(target.port).build()
 		fun send(bearer: String?): Response = try {
@@ -182,7 +183,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 	private fun answer(response: Response): JsonElement {
 		val text = response.body.string()
 		val parsed = if (text.isBlank()) JsonNull else parseJson(text)
-		if (!response.isSuccessful) throw NasError(response.code, parsed["code"].str, parsed["error"].str.ifEmpty { if (response.code == 401) "No NAS access" else "HTTP ${response.code}" })
+		if (!response.isSuccessful) throw NasError(response.code, parsed["code"].str, parsed["error"].str.ifEmpty { if (response.code == 401) tr("No NAS access") else "HTTP ${response.code}" })
 		return parsed
 	}
 
@@ -246,7 +247,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 	suspend fun upload(open: () -> InputStream, size: Long, path: String, mtime: Long? = null, conflict: String = "rename", progress: (Long) -> Unit = {}): Entry {
 		val start = send("POST", "/api/upload", json("path" to path, "size" to size, "mtime" to mtime?.let { it / 1000.0 }, "conflict" to conflict))
 		val id = start["id"].str
-		if (id.isEmpty()) throw IOException("The NAS started no upload")
+		if (id.isEmpty()) throw IOException(tr("The NAS started no upload"))
 		var offset = start["offset"].long
 		progress(offset)
 		val buffer = ByteArray(CHUNK)
@@ -255,7 +256,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 			while (offset < size) {
 				currentCoroutineContext().ensureActive()
 				val read = withContext(Dispatchers.IO) { fill(input, buffer) }
-				if (read <= 0) throw IOException("The file is shorter than it said")
+				if (read <= 0) throw IOException(tr("The file is shorter than it said"))
 				val request = Request.Builder().url(url("/api/upload/$id")).header("Upload-Offset", offset.toString()).header("X-Pshell", "1")
 					.put(buffer.toRequestBody(OCTETS, 0, read)).build()
 				val next = runInterruptible(Dispatchers.IO) {
@@ -286,7 +287,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 		while (left > 0) {
 			val skipped = input.skip(left)
 			if (skipped <= 0) {
-				if (input.read() < 0) throw IOException("The file is shorter than the NAS has of it")
+				if (input.read() < 0) throw IOException(tr("The file is shorter than the NAS has of it"))
 				left -= 1
 			} else left -= skipped
 		}
@@ -329,7 +330,7 @@ class Nas(private val context: Context, private val core: CoreConnection) {
 				}
 			}
 		}
-		if (!partial.renameTo(target)) throw IOException("Could not keep ${target.name}")
+		if (!partial.renameTo(target)) throw IOException(tr("Could not keep %s", target.name))
 		target
 	}
 

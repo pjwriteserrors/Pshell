@@ -9,7 +9,10 @@ import qs.core.services
 
 // notifications: what pops up on the PC also reaches the phone, with its
 // buttons and its reply field; by default only while nobody sits at the PC
-// (locked, or idle for a minute). The phone can also ask the PC something
+// (core/services/Presence.qml). `away` and `watch` (the watch gets
+// notifications now) are the link's word for a phone that cannot reach
+// pshell-core; with core the phone follows core's `presence`.
+// The phone can also ask the PC something
 // (`ask`): a notification here with choices and a text field, answered back.
 Topic {
 	id: topic
@@ -18,21 +21,16 @@ Topic {
 
 	// "away" | "always" | "off"
 	property string mode: "away"
-	readonly property bool away: Session.locked || idle.isIdle
+	readonly property bool away: !Presence.atPc
+	readonly property bool watch: Presence.watch
+	// core hears of the mode with where the user is (a PC that mirrors always lets the phone ring)
+	onModeChanged: Presence.mirror = topic.mode
 	// mirror id → the toast it stands for
 	property var live: ({})
 	property int lastToast: Notifs.nextToastId
 	property int asked: 0
 
-	data: topic.wanted ? ({ mode: topic.mode, away: topic.away }) : null
-
-	IdleMonitor {
-		id: idle
-
-		enabled: topic.allowed
-		timeout: 60
-		respectInhibitors: false
-	}
+	data: topic.wanted ? ({ mode: topic.mode, away: topic.away, watch: topic.watch }) : null
 
 	function localPath(value) {
 		const text = String(value || "");

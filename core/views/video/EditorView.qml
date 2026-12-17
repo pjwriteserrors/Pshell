@@ -613,6 +613,7 @@ Item {
 	}
 
 	component BarKey: Clickable {
+		tipShown: false
 		id: key
 
 		property string icon: ""

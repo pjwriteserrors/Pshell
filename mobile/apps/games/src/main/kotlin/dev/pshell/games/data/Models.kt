@@ -132,6 +132,14 @@ data class Library(val pcs: List<GamePc>, val games: List<Game>) {
 
 	fun game(key: String) = games.firstOrNull { it.key == key }
 
+	/** every PC's games, one per name: the copy on [preferred], else the one played last */
+	fun merged(preferred: String?): List<Game> = games.filter { !it.hidden }.groupBy { it.name.lowercase() }.values
+		.map { copies -> copies.firstOrNull { it.pc.equals(preferred, ignoreCase = true) } ?: copies.maxBy { it.last } }
+		.sortedWith(compareByDescending<Game> { it.last }.thenBy { it.name.lowercase() })
+
+	/** the same game on every PC that has it ([game] included), by PC name */
+	fun copies(game: Game): List<Game> = games.filter { !it.hidden && it.name.equals(game.name, ignoreCase = true) }.sortedBy { it.pc.lowercase() }
+
 	fun pc(name: String) = pcs.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
 	companion object {

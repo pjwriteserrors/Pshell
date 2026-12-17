@@ -159,6 +159,21 @@ Topic {
 			const entry = Printer.job(String(args.id || ""));
 			if (!entry) throw new Error("That job is gone");
 			if (Printer.printing) throw new Error("The printer is busy");
+			if (!Printer.hasAce) {
+				// one spool, no ACE: as PrintPage does, the loaded spool from layer 1
+				if (!Filament.online || Filament.loaded === "") {
+					Printer.start(entry.id, []);
+					return {};
+				}
+				const segments = [{ spool: Filament.loaded, from: 1, then: [] }];
+				const curve = Filament.curveOf(entry);
+				if (!curve) {
+					Filament.start(entry, segments, []);
+					return {};
+				}
+				Filament.forecast(curve, segments, (data, error) => Filament.start(entry, segments, error ? [] : (data?.swaps ?? [])));
+				return {};
+			}
 			const tools = (entry.meta?.filaments ?? []).map(filament => filament.tool);
 			const mapping = (args.mapping ?? []).map(pick => ({ tool: Number(pick.tool), slot: Number(pick.slot) }));
 			if (tools.length === 0 || !tools.every(tool => mapping.some(pick => pick.tool === tool && Printer.slot(pick.slot) !== null)))

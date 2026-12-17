@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,8 +42,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pshell.core.phone.Asks
-import dev.pshell.core.ui.Steps
-import dev.pshell.core.ui.Toggle
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -109,12 +108,12 @@ private fun Form(ask: Asks.Ask, onClose: () -> Unit, onAnswer: (String, Map<Stri
 				Spacer(Modifier.weight(1f))
 				if (ask.pc.isNotEmpty()) Chip(ask.pc, "monitor")
 			}
-			Text(ask.title.ifEmpty { "Question from the PC" }, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp), color = Theme.colors.fg, style = Theme.text(24f, 700, (-0.4).sp))
+			Text(ask.title.ifEmpty { tr("Question from the PC") }, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp), color = Theme.colors.fg, style = Theme.text(24f, 700, (-0.4).sp))
 			if (ask.body.isNotEmpty()) Text(ask.body, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp), color = Theme.colors.muted, style = Theme.text(13.5f))
 			else Spacer(Modifier.height(12.dp))
 			for (field in ask.fields) FormField(field, values)
 		}
-		val actions = ask.actions.ifEmpty { listOf(dev.pshell.core.phone.json("id" to "ok", "label" to "Send")) }
+		val actions = ask.actions.ifEmpty { listOf(dev.pshell.core.phone.json("id" to "ok", "label" to tr("Send"))) }
 		Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			// the first is the main one: filled, at the end
 			for (action in actions.drop(1).take(2)) {
@@ -140,13 +139,13 @@ private fun FormField(field: JsonElement, values: SnapshotStateMap<String, Strin
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				Text(label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
-				Toggle(values[id] == "true") { values[id] = it.toString() }
+				dev.pshell.lib.ui.KitToggle(values[id] == "true", { values[id] = it.toString() })
 			}
 			return@Column
 		}
 		Text(label, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f))
 		if (options.isNotEmpty()) {
-			Row(Modifier.horizontalScroll(rememberScrollState())) { Steps(options, values[id]) { values[id] = it } }
+			Row(Modifier.horizontalScroll(rememberScrollState())) { dev.pshell.lib.ui.SettingSteps(options, options.indexOf(values[id]), { values[id] = options[it] }) }
 			return@Column
 		}
 		val area = type == "area"

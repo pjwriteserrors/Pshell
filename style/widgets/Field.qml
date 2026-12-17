@@ -88,6 +88,9 @@ Rectangle {
 		selectByMouse: true
 		clip: true
 
+		// unfocused, a long value shows its start instead of its tail
+		onTextChanged: if (!input.activeFocus) input.cursorPosition = 0
+		onActiveFocusChanged: if (!input.activeFocus) input.cursorPosition = 0
 		onTextEdited: root.edited(text)
 		onAccepted: root.accepted()
 		Keys.onEscapePressed: event => {

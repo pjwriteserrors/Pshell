@@ -11,7 +11,8 @@ import qs.style.widgets
 // The workout on the PC, readable from across the room (TrainCoach service): the
 // exercise and its sets on the left, the rest countdown and the heart rate
 // on the right, the next exercise and the playlist below.
-// Space/Enter set done, + 30 s more rest, S skip the rest, Esc hide.
+// Space/Enter set done (in a pause: go on), + 30 s more rest, S skip the
+// rest, P pause / go on, Esc hide.
 PanelWindow {
 	id: root
 
@@ -19,6 +20,7 @@ PanelWindow {
 	readonly property var s: TrainCoach.session ?? ({})
 	readonly property bool resting: TrainCoach.resting
 	readonly property int secs: TrainCoach.restLeft
+	readonly property bool paused: TrainCoach.paused
 	readonly property real zoom: Math.max(0.6, Math.min(width / 1600, height / 900))
 	readonly property bool focusedHere: String(Popups.focusedScreen()?.name ?? "") === String(root.modelData.name)
 
@@ -54,7 +56,10 @@ PanelWindow {
 			case Qt.Key_Space:
 			case Qt.Key_Return:
 			case Qt.Key_Enter:
-				TrainCoach.act("done");
+				TrainCoach.act(root.paused ? "resume" : "done");
+				break;
+			case Qt.Key_P:
+				TrainCoach.act(root.paused ? "resume" : "pause");
 				break;
 			case Qt.Key_Plus:
 				TrainCoach.act("more");
@@ -314,7 +319,8 @@ PanelWindow {
 						anchors.fill: parent
 						thickness: 22 * root.zoom
 						animated: false
-						value: root.resting ? root.secs / Math.max(1, root.s.rest_total ?? 1) : 0
+						value: root.paused ? 1 : root.resting ? root.secs / Math.max(1, root.s.rest_total ?? 1) : 0
+						color: root.paused ? Theme.warning : Theme.primary
 					}
 
 					ColumnLayout {
@@ -323,7 +329,8 @@ PanelWindow {
 
 						StyledText {
 							Layout.alignment: Qt.AlignHCenter
-							text: root.resting ? root.clock(root.secs) : `${Math.min((root.s.logged ?? []).length + 1, root.s.sets ?? 0)}`
+							text: root.paused ? root.clock(TrainCoach.pausedSecs) : root.resting ? root.clock(root.secs) : `${Math.min((root.s.logged ?? []).length + 1, root.s.sets ?? 0)}`
+							tone: root.paused ? Theme.warning : Theme.text
 							font.pixelSize: dial.width * 0.3
 							font.weight: Font.Light
 							font.letterSpacing: -4 * root.zoom
@@ -332,7 +339,7 @@ PanelWindow {
 
 						StyledText {
 							Layout.alignment: Qt.AlignHCenter
-							text: root.resting ? "Rest" : `Set of ${root.s.sets ?? 0}`
+							text: root.paused ? (TrainCoach.restHeld > 0 ? `Paused · rest ${root.clock(TrainCoach.restHeld)} left` : "Paused") : root.resting ? "Rest" : `Set of ${root.s.sets ?? 0}`
 							tone: Theme.textMuted
 							font.pixelSize: 28 * root.zoom
 						}
@@ -347,9 +354,11 @@ PanelWindow {
 
 					Repeater {
 						model: [
-							{ label: "+30 s", action: "more", wide: false, show: root.resting },
-							{ label: "Skip", action: "skip", wide: false, show: root.resting },
-							{ label: "Set done", action: "done", wide: true, show: true }
+							{ label: "+30 s", action: "more", wide: false, show: !root.paused && root.resting },
+							{ label: "Skip", action: "skip", wide: false, show: !root.paused && root.resting },
+							{ icon: "pause", action: "pause", wide: false, narrow: true, show: !root.paused },
+							{ label: "Set done", action: "done", wide: true, show: !root.paused },
+							{ label: "Resume", icon: "play", action: "resume", wide: true, show: root.paused }
 						]
 
 						delegate: Rectangle {
@@ -358,19 +367,31 @@ PanelWindow {
 							required property var modelData
 
 							visible: button.modelData.show
-							Layout.preferredWidth: (button.modelData.wide ? 300 : 170) * root.zoom
+							Layout.preferredWidth: (button.modelData.wide ? 300 : button.modelData.narrow ? 84 : 170) * root.zoom
 							Layout.preferredHeight: 84 * root.zoom
 							radius: height / 2
 							color: button.modelData.wide ? Theme.primary : Theme.layer3
 							opacity: area.pressed ? 0.8 : 1
 
-							StyledText {
+							RowLayout {
 								anchors.centerIn: parent
-								text: button.modelData.label
-								tone: button.modelData.wide ? Theme.onPrimary : Theme.text
-								surface: button.color
-								font.pixelSize: 30 * root.zoom
-								font.weight: Font.DemiBold
+								spacing: 10 * root.zoom
+
+								Glyph {
+									visible: !!button.modelData.icon
+									icon: button.modelData.icon ?? ""
+									size: 34 * root.zoom
+									color: button.modelData.wide ? Theme.onPrimary : Theme.text
+								}
+
+								StyledText {
+									visible: !!button.modelData.label
+									text: button.modelData.label ?? ""
+									tone: button.modelData.wide ? Theme.onPrimary : Theme.text
+									surface: button.color
+									font.pixelSize: 30 * root.zoom
+									font.weight: Font.DemiBold
+								}
 							}
 
 							MouseArea {

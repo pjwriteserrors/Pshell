@@ -1,5 +1,6 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,7 +53,7 @@ fun MoodPicker(mood: Int, size: Int = 52, onPick: (Int) -> Unit) {
 				horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp),
 			) {
 				Face(m, size.dp, alpha = if (on) 1f else 0.45f)
-				Text(MOODS[m - 1], color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(12f, if (on) 600 else 400))
+				Text(tr(MOODS[m - 1]), color = if (on) Theme.colors.fg else Theme.colors.muted, style = Theme.text(12f, if (on) 600 else 400))
 			}
 		}
 	}
@@ -74,14 +75,14 @@ fun Picks(all: List<String>, picked: MutableList<String>, icon: ((String) -> Str
 	var adding by remember { mutableStateOf(false) }
 	var text by remember { mutableStateOf("") }
 	FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-		for (item in all) Pick(item, item in picked, icon?.invoke(item)) { if (item in picked) picked.remove(item) else picked.add(item) }
+		for (item in all) Pick(tr(item), item in picked, icon?.invoke(item)) { if (item in picked) picked.remove(item) else picked.add(item) }
 		Pick("", adding, "plus") { adding = !adding }
 	}
 	if (adding) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Tile(Modifier.weight(1f), radius = 999.dp, padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
 			Area(text, { text = it }, "", single = true)
 		}
-		Btn("Add", {
+		Btn(tr("Add"), {
 			val value = text.trim()
 			if (value.isNotEmpty()) {
 				onAdd(value)
@@ -106,32 +107,32 @@ fun CheckInScreen(app: App, nav: Nav, page: Page.CheckIn) {
 	val tags = remember { mutableStateListOf<String>() }
 	var note by remember { mutableStateOf("") }
 	BackHandler(step == 2) { step = 1 }
-	val title = "${slot.name} check-in"
+	val title = checkInTitle(slot)
 	Body {
 		if (step == 1) {
 			SubHead(title, "close", { nav.pop() }) { Text("1/2", Modifier.padding(end = 6.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
-			Text("How are you?", Modifier.padding(start = 4.dp, top = 14.dp, bottom = 18.dp), color = Theme.colors.fg, style = Theme.text(24f, 700))
+			Text(tr("How are you?"), Modifier.padding(start = 4.dp, top = 14.dp, bottom = 18.dp), color = Theme.colors.fg, style = Theme.text(24f, 700))
 			MoodPicker(mood) { mood = it }
 			Box(Modifier.padding(top = 20.dp)) {
 				Card(modifier = Modifier) {
-					Scale("lightning_bolt", "Energy", energy) { energy = it }
+					Scale("lightning_bolt", tr("Energy"), energy) { energy = it }
 					HorizontalDivider(color = Theme.colors.line, thickness = 1.dp)
-					Scale("weather_partly_cloudy", "Anxiety", anxiety) { anxiety = it }
+					Scale("weather_partly_cloudy", tr("Anxiety"), anxiety) { anxiety = it }
 					HorizontalDivider(color = Theme.colors.line, thickness = 1.dp)
-					Scale("thermometer", "Stress", stress) { stress = it }
+					Scale("thermometer", tr("Stress"), stress) { stress = it }
 				}
 			}
-			Btn("Next", { step = 2 }, Modifier.fillMaxWidth().padding(top = 6.dp), height = 52.dp, size = 15f)
+			Btn(tr("Next"), { step = 2 }, Modifier.fillMaxWidth().padding(top = 6.dp), height = 52.dp, size = 15f)
 		} else {
 			SubHead(title, "arrow_left", { step = 1 }) { Text("2/2", Modifier.padding(end = 6.dp), color = Theme.colors.muted, style = Theme.text(13f)) }
-			Label("Feelings")
+			Label(tr("Feelings"))
 			Picks((FEELINGS + prefs.feelings).distinct(), feelings) { app.repo.savePrefs(prefs.copy(feelings = (prefs.feelings + it).distinct())) }
-			Label("What played a part")
+			Label(tr("What played a part"))
 			Picks((TAGS.map { it.first } + prefs.tags).distinct(), tags, ::tagIcon) { app.repo.savePrefs(prefs.copy(tags = (prefs.tags + it).distinct())) }
-			Tile(Modifier.padding(top = 16.dp, bottom = 16.dp), radius = 18.dp) { Area(note, { note = it }, "Note", minHeight = 50.dp, size = 14f) }
-			Btn("Save", {
+			Tile(Modifier.padding(top = 16.dp, bottom = 16.dp), radius = 18.dp) { Area(note, { note = it }, tr("Note"), minHeight = 50.dp, size = 14f) }
+			Btn(tr("Save"), {
 				app.repo.save(CheckIn(newId("ci"), System.currentTimeMillis(), slot, mood, energy, anxiety, stress, feelings.toList(), tags.toList(), note.trim()))
-				app.repo.say("Saved")
+				app.repo.say(tr("Saved"))
 				nav.pop()
 			}, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
 		}

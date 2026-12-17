@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -73,16 +74,15 @@ fun LightScreen(app: App, nav: Nav) {
 	val scenes by repo.scenes.collectAsState()
 	Box(Modifier.fillMaxSize()) {
 		Body(onRefresh = { repo.refresh() }) {
-			Head("Light") { if (!nav.scenes) IconBtn("lightbulb_off_outline") { repo.launch { repo.allLightsOff() } } }
-			Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				Pill("Lights", !nav.scenes) { nav.scenes = false }
-				Pill("Scenes", nav.scenes) { nav.scenes = true }
+			dev.pshell.lib.ui.PageHeader(tr("Light"), actions = listOf(
+				if (nav.scenes) dev.pshell.lib.ui.HeaderAction("plus") { nav.draft = null; nav.push(Page.SceneEdit("")) }
+				else dev.pshell.lib.ui.HeaderAction("lightbulb_off_outline") { repo.launch { repo.allLightsOff() } },
+			))
+			dev.pshell.lib.ui.ChipRow(Modifier.padding(bottom = 12.dp)) {
+				dev.pshell.lib.ui.KitChip(tr("Lights"), on = !nav.scenes) { nav.scenes = false }
+				dev.pshell.lib.ui.KitChip(tr("Scenes"), on = nav.scenes) { nav.scenes = true }
 			}
 			if (nav.scenes) SceneList(app, nav) else Lights(app, nav, scenes.scenes, scenes.active)
-		}
-		if (nav.scenes) Fab("Scene", "plus", Modifier.align(Alignment.BottomEnd)) {
-			nav.draft = null
-			nav.push(Page.SceneEdit(""))
 		}
 	}
 }
@@ -115,7 +115,7 @@ private fun Lights(app: App, nav: Nav, scenes: List<Scene>, active: Set<String>)
 	}
 	SceneBar(app, scenes, active)
 	if (home.strips.isNotEmpty()) {
-		Label("LED strips")
+		Label(tr("LED strips"))
 		Grid(home.strips) { node, modifier ->
 			val look = stripLook(node, strips[node.id], details[node.id]?.effects.orEmpty(), palette)
 			LightTile(
@@ -129,7 +129,7 @@ private fun Lights(app: App, nav: Nav, scenes: List<Scene>, active: Set<String>)
 		Label("PC")
 		Grid(lighting, wide = { true }) { item, modifier -> PcTile(app, nav, item, modifier) }
 	}
-	if (home.loaded && home.strips.isEmpty() && lighting.isEmpty()) Quiet("No lights")
+	if (home.loaded && home.strips.isEmpty() && lighting.isEmpty()) Quiet(tr("No lights"))
 }
 
 @Composable
@@ -139,7 +139,7 @@ private fun PcTile(app: App, nav: Nav, pc: PcState, modifier: Modifier) {
 	val look = pcLook(lighting, Theme.colors)
 	val scope = rememberCoroutineScope()
 	LightTile(
-		"PC lighting · ${pc.name}", "monitor", look.value, look.colours, look.on, look.brightness, modifier, height = 84.dp, valueIcon = look.valueIcon,
+		tr("PC lighting · %s", pc.name), "monitor", look.value, look.colours, look.on, look.brightness, modifier, height = 84.dp, valueIcon = look.valueIcon,
 		onMore = { nav.push(Page.PcLighting(pc.id)) },
 		onToggle = {
 			val now = lighting ?: return@LightTile
@@ -159,11 +159,11 @@ private fun SceneList(app: App, nav: Nav) {
 	val gamesVersion by repo.games.version.collectAsState()
 	LaunchedEffect(Unit) { repo.pullLibraries() }
 	val names = remember(version, gamesVersion) {
-		(Libraries.series(repo.series.all()) + Libraries.games(repo.games.all())).associate { it.key to it.name } + ("live" to "Live streams")
+		(Libraries.series(repo.series.all()) + Libraries.games(repo.games.all())).associate { it.key to it.name } + ("live" to tr("Live streams"))
 	}
 	val all = home.strips.size + repo.lightingPcs().size
 	if (scenes.scenes.isEmpty()) {
-		Quiet("No scenes")
+		Quiet(tr("No scenes"))
 		return
 	}
 	Card(tight = true) {
@@ -199,7 +199,7 @@ fun StripScreen(app: App, nav: Nav, id: String) {
 	val home by repo.home.collectAsState()
 	val strips by repo.strips.collectAsState()
 	val details by repo.details.collectAsState()
-	val node = home.node(id) ?: run { Body { PageHead("Strip", nav::pop); Quiet("Gone") }; return }
+	val node = home.node(id) ?: run { Body { dev.pshell.lib.ui.BackHeader(tr("Strip"), nav::pop); Quiet(tr("Gone")) }; return }
 	val state = strips[id]
 	val detail = details[id]
 	val palette = Theme.colors
@@ -215,9 +215,9 @@ fun StripScreen(app: App, nav: Nav, id: String) {
 	val main = state?.main
 	val look = stripLook(node, state, detail?.effects.orEmpty(), palette)
 	Body {
-		PageHead(node.name, nav::pop) { IconBtn("cog_outline") { nav.push(Page.StripSetup(id)) } }
+		dev.pshell.lib.ui.BackHeader(node.name, nav::pop, action = dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.StripSetup(id)) })
 		LightTile(
-			"${pct(state?.bri ?: 0)}", null, if (look.on) "${look.value.substringAfter(" · ")} · tap to turn off" else "Off",
+			"${pct(state?.bri ?: 0)}", null, if (look.on) tr("%s · tap to turn off", look.value.substringAfter(" · ")) else tr("Off"),
 			look.colours, look.on, look.brightness, Modifier.padding(bottom = 12.dp), height = 70.dp, dragHint = true,
 			onToggle = { repo.toggleStrip(id) },
 		) { fraction, _ -> repo.stripBrightness(id, fraction) }
@@ -237,7 +237,7 @@ fun StripScreen(app: App, nav: Nav, id: String) {
 				}
 			}
 			if (detail != null) {
-				Sec("Most used", "history")
+				Sec(tr("Most used"), "history")
 				val top = Effects.mostUsed(detail.effects, detail.used, main?.fx)
 				Grid(top) { fx, modifier ->
 					val on = fx == main?.fx
@@ -250,16 +250,16 @@ fun StripScreen(app: App, nav: Nav, id: String) {
 					}
 				}
 				Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-					Pill("All effects · ${detail.effects.count { it != "RSVD" && it != "-" }}") { nav.push(Page.Effects(id, 0)) }
-					Pill("Palettes") { nav.push(Page.Effects(id, 1)) }
-					Pill("Presets") { nav.push(Page.Effects(id, 2)) }
+					Pill(tr("All effects · %d", detail.effects.count { it != "RSVD" && it != "-" })) { nav.push(Page.Effects(id, 0)) }
+					Pill(tr("Palettes")) { nav.push(Page.Effects(id, 1)) }
+					Pill(tr("Presets")) { nav.push(Page.Effects(id, 2)) }
 				}
 			}
-			KvSlider("Speed", (main?.sx ?: 128) / 255f, "${((main?.sx ?: 128) * 100 / 255.0).roundToInt()}") { repo.setSegment(id, mapOf("sx" to (it * 255).roundToInt())) }
-			KvSlider("Intensity", (main?.ix ?: 128) / 255f, "${((main?.ix ?: 128) * 100 / 255.0).roundToInt()}") { repo.setSegment(id, mapOf("ix" to (it * 255).roundToInt())) }
+			KvSlider(tr("Speed"), (main?.sx ?: 128) / 255f, "${((main?.sx ?: 128) * 100 / 255.0).roundToInt()}") { repo.setSegment(id, mapOf("sx" to (it * 255).roundToInt())) }
+			KvSlider(tr("Intensity"), (main?.ix ?: 128) / 255f, "${((main?.ix ?: 128) * 100 / 255.0).roundToInt()}") { repo.setSegment(id, mapOf("ix" to (it * 255).roundToInt())) }
 		}
 		if (detail != null && detail.sources.isNotEmpty()) {
-			Label("Follows")
+			Label(tr("Follows"))
 			val sorted = detail.sources.sortedByDescending { detail.links.follows(it) }
 			val shown = if (moreFollows) sorted else sorted.take(3)
 			Mini {
@@ -268,13 +268,13 @@ fun StripScreen(app: App, nav: Nav, id: String) {
 						Switch(detail.links.follows(source), 0.75f) { on -> repo.launch { repo.setLinks(id, followBody(detail.links, source, on)) } }
 					}
 				}
-				if (!moreFollows && sorted.size > 3) MiniRow("${sorted.size - 3} more", icon = "plus", muted = true, onClick = { moreFollows = true })
+				if (!moreFollows && sorted.size > 3) MiniRow(tr("%d more", sorted.size - 3), icon = "plus", muted = true, onClick = { moreFollows = true })
 			}
 		}
 	}
 	if (picking) {
 		val col = (main?.col.orEmpty() + List(3) { Rgb.Black }).take(3)
-		ColourSheet("Colour ${slot + 1}", col[slot].takeIf { !it.black } ?: Rgb.White, quickColours(palette), { picking = false }) { rgb ->
+		ColourSheet(tr("Colour %d", slot + 1), col[slot].takeIf { !it.black } ?: Rgb.White, quickColours(palette), { picking = false }) { rgb ->
 			setSlot(app, id, (repo.strip(id)?.main?.col.orEmpty() + List(3) { Rgb.Black }).take(3), slot, rgb)
 		}
 	}
@@ -328,29 +328,28 @@ fun StripSetupScreen(app: App, nav: Nav, id: String) {
 		}
 	}
 	Body {
-		PageHead("${node?.name ?: "Strip"} · setup", nav::pop)
+		dev.pshell.lib.ui.BackHeader(tr("%s · setup", node?.name ?: tr("Strip")), nav::pop)
 		ColourCheck(app, id, config?.get("order")?.num?.toInt()) { order -> save(jsonOf("order" to order)) }
-		Grp("Strip")
+		Grp(tr("Strip"))
 		Mini {
-			MiniRow("LEDs", config["count"].num?.toInt()?.toString() ?: "–", first = true, onClick = { edit = "count" })
-			MiniRow("Colour order", ColorOrder.name(config["order"].num?.toInt()), onClick = { edit = "order" })
-			MiniRow("Max power", config["maxpwr"].num?.toInt()?.let { if (it == 0) "Off" else "$it mA" } ?: "–", onClick = { edit = "maxpwr" })
-			MiniRow("Transition", config["transition"].num?.let { "%.1f s".format(it / 10) } ?: "–", onClick = { edit = "transition" })
-			MiniRow("On at power-up") { Switch(config["boot_on"].bool, 0.75f) { save(jsonOf("boot_on" to it)) } }
-			MiniRow("Segments", "${strips[id]?.segs?.size ?: 1}")
+			MiniRow(tr("LEDs"), config["count"].num?.toInt()?.toString() ?: "–", first = true, onClick = { edit = "count" })
+			MiniRow(tr("Colour order"), ColorOrder.name(config["order"].num?.toInt()), onClick = { edit = "order" })
+			MiniRow(tr("Max power"), config["maxpwr"].num?.toInt()?.let { if (it == 0) tr("Off") else "$it mA" } ?: "–", onClick = { edit = "maxpwr" })
+			MiniRow(tr("Transition"), config["transition"].num?.let { "%.1f s".format(it / 10) } ?: "–", onClick = { edit = "transition" })
+			MiniRow(tr("On at power-up")) { Switch(config["boot_on"].bool, 0.75f) { save(jsonOf("boot_on" to it)) } }
+			MiniRow(tr("Segments"), "${strips[id]?.segs?.size ?: 1}")
 		}
-		Grp("Device")
+		Grp(tr("Device"))
 		Mini {
-			MiniRow("Name", config["name"].str.ifEmpty { node?.name ?: "" }, first = true, onClick = { edit = "name" })
-			MiniRow("Address", node?.host ?: "")
-			MiniRow("Identify", onClick = { scope.launch { repo.stripAction(id, "identify") } }) { Glyph("crosshairs_gps", 18f, Theme.colors.muted) }
-			MiniRow("Restart", onClick = { scope.launch { if (repo.stripAction(id, "restart")) repo.say("Restarting") } }) { Glyph("refresh", 18f, Theme.colors.muted) }
+			MiniRow(tr("Name"), config["name"].str.ifEmpty { node?.name ?: "" }, first = true, onClick = { edit = "name" })
+			MiniRow(tr("Address"), node?.host ?: "")
+			MiniRow(tr("Identify"), onClick = { scope.launch { repo.stripAction(id, "identify") } }) { Glyph("crosshairs_gps", 18f, Theme.colors.muted) }
+			MiniRow(tr("Restart"), onClick = { scope.launch { if (repo.stripAction(id, "restart")) repo.say(tr("Restarting")) } }) { Glyph("refresh", 18f, Theme.colors.muted) }
 		}
 	}
 	edit?.let { key ->
 		if (key == "order") {
-			Sheet({ edit = null }) {
-				SheetTitle("Colour order")
+			dev.pshell.lib.ui.KitSheet({ edit = null }, tr("Colour order")) {
 				ColorOrder.NAMES.forEachIndexed { code, name ->
 					ListRow("palette_outline", name, onClick = { edit = null; save(jsonOf("order" to code)) }) {
 						if (config["order"].num?.toInt() == code) Glyph("check", 20f, Theme.colors.primary)
@@ -359,14 +358,14 @@ fun StripSetupScreen(app: App, nav: Nav, id: String) {
 			}
 			return@let
 		}
-		val title = mapOf("count" to "LEDs", "maxpwr" to "Max power (mA)", "transition" to "Transition (s)", "name" to "Name")[key] ?: key
+		val title = mapOf("count" to tr("LEDs"), "maxpwr" to tr("Max power (mA)"), "transition" to tr("Transition (s)"), "name" to tr("Name"))[key] ?: key
 		val current = when (key) {
 			"transition" -> config[key].num?.let { "%.1f".format(it / 10) } ?: ""
 			"name" -> config["name"].str
 			else -> config[key].num?.toInt()?.toString() ?: ""
 		}
 		var text by remember(key) { mutableStateOf(current) }
-		Ask(title, "Save", {
+		dev.pshell.lib.ui.ConfirmSheet(title, tr("Save"), {
 			edit = null
 			val value: Any? = when (key) {
 				"name" -> text.trim().takeIf { it.isNotEmpty() }
@@ -399,11 +398,11 @@ private fun ColourCheck(app: App, id: String, order: Int?, onOrder: (Int) -> Uni
 	}
 	DisposableEffect(Unit) { onDispose { if (step >= 0) restore() } }
 	Card {
-		Text("Check colours", color = Theme.colors.fg, style = Theme.text(15f, 700))
+		Text(tr("Check colours"), color = Theme.colors.fg, style = Theme.text(15f, 700))
 		if (step < 0) {
 			Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-				Text(result ?: "Colour order ${ColorOrder.name(order)}", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f))
-				Btn("Start", {
+				Text(result ?: tr("Colour order %s", ColorOrder.name(order)), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f))
+				Btn(tr("Start"), {
 					if (order == null) return@Btn
 					before.value = repo.strip(id)?.let { StripBackup.of(it) }
 					seen = emptyMap()
@@ -415,7 +414,7 @@ private fun ColourCheck(app: App, id: String, order: Int?, onOrder: (Int) -> Uni
 			return@Card
 		}
 		val showing = ColorOrder.STEPS[step]
-		Text("The strip shows ${names[showing]}. Which colour do you see?", Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
+		Text(tr("The strip shows %s. Which colour do you see?", names[showing]?.let { tr(it) }), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
 		Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
 			for ((answer, colour) in listOf('R' to Color(0xFFFF2A2A), 'G' to Color(0xFF2AFF4A), 'B' to Color(0xFF3F5CFF), 'Y' to Color(0xFFFFE02A))) {
 				Dot(colour, 46.dp, seen[showing] == answer) {
@@ -429,16 +428,16 @@ private fun ColourCheck(app: App, id: String, order: Int?, onOrder: (Int) -> Uni
 						restore()
 						val derived = order?.let { ColorOrder.derive(it, next) }
 						result = when {
-							derived == null -> "The colour order cannot fix this"
-							derived == order -> "Colours are right"
-							else -> "Colour order ${ColorOrder.name(derived)}".also { onOrder(derived) }
+							derived == null -> tr("The colour order cannot fix this")
+							derived == order -> tr("Colours are right")
+							else -> tr("Colour order %s", ColorOrder.name(derived)).also { onOrder(derived) }
 						}
 					}
 				}
 			}
 		}
 		val preview = order?.let { o -> if (seen.size == 3) ColorOrder.derive(o, seen) else null }
-		Text("Step ${step + 1} of 3" + (preview?.let { " · colour order becomes ${ColorOrder.name(it)}" } ?: ""),
+		Text(tr("Step %d of 3", step + 1) + (preview?.let { tr(" · colour order becomes %s", ColorOrder.name(it)) } ?: ""),
 			Modifier.fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(12f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 	}
 }
@@ -473,25 +472,25 @@ fun EffectsScreen(app: App, nav: Nav, id: String, tab: Int) {
 		onDispose { repo.unwatch(id) }
 	}
 	Body {
-		PageHead(listOf("Effect", "Palette", "Presets")[which], nav::pop) { if (which == 2) IconBtn("plus") { naming = true } }
-		if (which != 2) Field(query, { query = it }, if (which == 0) "Search ${detail?.effects?.size ?: ""} effects" else "Search palettes", icon = "magnify")
+		dev.pshell.lib.ui.BackHeader(listOf(tr("Effect"), tr("Palette"), tr("Presets"))[which], nav::pop, action = if (which == 2) dev.pshell.lib.ui.HeaderAction("plus") { naming = true } else null)
+		if (which != 2) Field(query, { query = it }, if (which == 0) tr("Search %s effects", detail?.effects?.size ?: "") else tr("Search palettes"), icon = "magnify")
 		Gap(10.dp)
-		Segmented(listOf("Effects", "Palettes", "Presets"), which, Modifier.padding(bottom = 10.dp)) { which = it }
+		Segmented(listOf(tr("Effects"), tr("Palettes"), tr("Presets")), which, Modifier.padding(bottom = 10.dp)) { which = it }
 		if (detail == null) return@Body
 		Card(tight = true) {
 			when (which) {
 				0 -> for (fx in Effects.search(detail.effects, query)) EffectRow(Effects.name(detail.effects[fx]), fx == main?.fx) { repo.setSegment(id, mapOf("fx" to fx)) }
 				1 -> for (pal in Effects.search(detail.palettes, query)) EffectRow(detail.palettes[pal], pal == main?.pal) { repo.setSegment(id, mapOf("pal" to pal)) }
-				else -> if (detail.presets.isEmpty()) Quiet("No presets") else for (preset in detail.presets) EffectRow(preset.name, strips[id]?.ps == preset.id) { repo.setStrip(id, jsonOf("ps" to preset.id)) }
+				else -> if (detail.presets.isEmpty()) Quiet(tr("No presets")) else for (preset in detail.presets) EffectRow(preset.name, strips[id]?.ps == preset.id) { repo.setStrip(id, jsonOf("ps" to preset.id)) }
 			}
 		}
 	}
 	if (naming) {
 		var name by remember { mutableStateOf("") }
-		Ask("Save as preset", "Save", {
+		dev.pshell.lib.ui.ConfirmSheet(tr("Save as preset"), tr("Save"), {
 			naming = false
 			if (name.isNotBlank()) repo.launch { repo.savePreset(id, name.trim()) }
-		}, { naming = false }) { Field(name, { name = it }, "Name") }
+		}, { naming = false }) { Field(name, { name = it }, tr("Name")) }
 	}
 }
 
@@ -523,29 +522,29 @@ fun PcLightingScreen(app: App, nav: Nav, pc: String) {
 	val lighting by remember(current) { if (current.isEmpty()) flowOf(null) else repo.lighting(current) }.collectAsState(null)
 	val scope = rememberCoroutineScope()
 	Body {
-		PageHead("PC lighting", nav::pop) { IconBtn("refresh") { scope.launch { repo.pcCall(current, "lighting", "scan") } } }
+		dev.pshell.lib.ui.BackHeader(tr("PC lighting"), nav::pop, action = dev.pshell.lib.ui.HeaderAction("refresh") { scope.launch { repo.pcCall(current, "lighting", "scan") } })
 		if (choices.size > 1) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (choice in choices) Pill(choice.name, choice.id == current, if (choice.kind == "laptop") "laptop" else "monitor") { current = choice.id }
 		}
 		val now = lighting
 		if (now == null) {
-			Quiet(if (choices.none { it.id == current }) "Not reachable" else "…")
+			Quiet(if (choices.none { it.id == current }) tr("Not reachable") else "…")
 			return@Body
 		}
 		if (!now.enabled) {
-			Quiet("Off on the PC")
+			Quiet(tr("Off on the PC"))
 			return@Body
 		}
 		for (device in now.devices) LightingDevice(device, Theme.colors) { mode -> scope.launch { repo.pcCall(current, "lighting", "mode", jsonOf("id" to device.id, "mode" to mode)) } }
-		if (now.devices.isEmpty()) Quiet(if (now.scanning) "Searching" else "No devices")
-		Label("Live")
+		if (now.devices.isEmpty()) Quiet(if (now.scanning) tr("Searching") else tr("No devices"))
+		Label(tr("Live"))
 		Card {
-			Text("Screen", color = Theme.colors.muted, style = Theme.text(12.5f))
+			Text(tr("Screen"), color = Theme.colors.muted, style = Theme.text(12.5f))
 			Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				for (output in now.outputs) Pill(output, output == now.output) { scope.launch { repo.pcCall(current, "lighting", "output", jsonOf("name" to output)) } }
 			}
 			KvSlider("FPS", (now.fps - 5) / 55f, "${now.fps}") { scope.launch { repo.pcCall(current, "lighting", "fps", jsonOf("fps" to (5 + it * 55).roundToInt())) } }
-			KvSlider("Smoothing", now.smoothing.toFloat(), "%.1f".format(now.smoothing)) { scope.launch { repo.pcCall(current, "lighting", "smoothing", jsonOf("value" to (it * 10).roundToInt() / 10.0)) } }
+			KvSlider(tr("Smoothing"), now.smoothing.toFloat(), "%.1f".format(now.smoothing)) { scope.launch { repo.pcCall(current, "lighting", "smoothing", jsonOf("value" to (it * 10).roundToInt() / 10.0)) } }
 		}
 	}
 }
@@ -559,13 +558,13 @@ private fun LightingDevice(device: dev.pshell.smarthome.data.RgbDevice, palette:
 			}
 			Column(Modifier.weight(1f)) {
 				Text(device.name, color = Theme.colors.fg, style = Theme.text(15f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (!device.present) Sub("Not found")
+				if (!device.present) Sub(tr("Not found"))
 			}
 		}
 		if (device.mode != "off") Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
 			for (c in listOf(palette.primary, palette.pink, palette.blue, palette.cyan)) Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c))
 		}
 		val modes = listOf("wallpaper", "live", "off")
-		Segmented(modes.map { MODE_NAMES.getValue(it) }, modes.indexOf(device.mode).coerceAtLeast(0), Modifier.padding(top = 10.dp), icons = modes.map { MODE_ICONS.getValue(it) }) { onMode(modes[it]) }
+		Segmented(modes.map { tr(MODE_NAMES.getValue(it)) }, modes.indexOf(device.mode).coerceAtLeast(0), Modifier.padding(top = 10.dp), icons = modes.map { MODE_ICONS.getValue(it) }) { onMode(modes[it]) }
 	}
 }

@@ -1,5 +1,8 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.Lang
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -141,6 +144,11 @@ fun CardArt(card: Card, color: Color, modifier: Modifier = Modifier) {
 		}
 		return
 	}
+	if (exercise.category == "stretching" || exercise.id.startsWith("PS_")) {
+		val guide = remember(card.id) { dev.pshell.health.train.Form.guide(exercise) }
+		FormFigure(guide, exercise.equipment, modifier.aspectRatio(100f / 70f), color)
+		return
+	}
 	val marks = remember(card.id) { synchronized(marksCache) { marksCache.getOrPut(card.id) { Moves.marks(exercise) } } }
 	val prop = Theme.colors.surface3
 	val faint = Theme.colors.faint
@@ -228,7 +236,7 @@ fun TradingCard(
 		) {
 			Column(Modifier.fillMaxSize().padding(horizontal = (10 * k).dp, vertical = (8 * k).dp).alpha(if (locked) 0.3f else 1f)) {
 				Row(Modifier.fillMaxWidth()) {
-					Text(if (locked) "" else card.rarity.label.uppercase(), Modifier.weight(1f), color = c, style = Theme.text(9.5f * k, 700, (0.8f * k).sp), maxLines = 1, overflow = TextOverflow.Clip)
+					Text(if (locked) "" else tr(card.rarity.label).uppercase(), Modifier.weight(1f), color = c, style = Theme.text(9.5f * k, 700, (0.8f * k).sp), maxLines = 1, overflow = TextOverflow.Clip)
 					Text(card.numberText, color = if (locked) Theme.colors.muted else c, style = Theme.text(9.5f * k, 700), maxLines = 1)
 				}
 				Box(Modifier.padding(top = (6 * k).dp).fillMaxWidth().height((96 * k).dp).clip(RoundedCornerShape((10 * k).dp)).background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -250,18 +258,18 @@ fun TradingCard(
 }
 
 fun subOf(card: Card): String = when (card.kind) {
-	CardKind.EXERCISE -> "${card.group?.label ?: ""} · level ${card.level}"
-	CardKind.SET -> "${card.group?.label ?: ""} · set"
-	CardKind.ACHIEVEMENT -> "Achievement"
+	CardKind.EXERCISE -> tr("%s · level %d", card.group?.label?.let { tr(it) } ?: "", card.level)
+	CardKind.SET -> tr("%s · set", card.group?.label?.let { tr(it) } ?: "")
+	CardKind.ACHIEVEMENT -> tr("Achievement")
 }
 
 fun frameText(card: Card, album: Album): String = when (card.kind) {
 	CardKind.EXERCISE -> {
 		val n = album.sets(card.id)
 		val f = album.frame(card.id)
-		(if (f != null) "${f.label} · " else "") + "$n set${if (n == 1) "" else "s"}"
+		(if (f != null) "${tr(f.label)} · " else "") + trn(n, "%d set", "%d sets")
 	}
-	else -> "1 of 1"
+	else -> tr("1 of 1")
 }
 
 // ── Album ──────────────────────────────────────────────────────────────────
@@ -276,14 +284,14 @@ fun AlbumTab(app: App, nav: Nav, trainer: Trainer) {
 	val pending = album.pending
 	Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
 		Text("${album.ownedCount}", color = Theme.colors.fg, style = Theme.text(30f, 700, (-1).sp))
-		Text(" of ${album.total}", Modifier.padding(bottom = 5.dp), color = Theme.colors.muted, style = Theme.text(14f))
+		Text(tr(" of %d", album.total), Modifier.padding(bottom = 5.dp), color = Theme.colors.muted, style = Theme.text(14f))
 	}
 	RarityRings(album) { nav.push(CardsPage.Rarities) }
 	if (pending.isNotEmpty()) NewCardsRow(pending.size) { nav.push(CardsPage.Reveal(pending.map { it.id })) }
 	val selected = nav.train.albumGroup
 	ChipRow {
-		for (g in Group.entries) Pill(g.label, selected == g.key) { nav.train.albumGroup = g.key }
-		Pill("Achievements", selected == ACHIEVEMENTS) { nav.train.albumGroup = ACHIEVEMENTS }
+		for (g in Group.entries) Pill(tr(g.label), selected == g.key) { nav.train.albumGroup = g.key }
+		Pill(tr("Achievements"), selected == ACHIEVEMENTS) { nav.train.albumGroup = ACHIEVEMENTS }
 	}
 	val group = Group.of(selected)
 	val cards = remember(trainer, selected) {
@@ -297,7 +305,7 @@ fun AlbumTab(app: App, nav: Nav, trainer: Trainer) {
 	if (group != null) for (set in catalog.sets.filter { it.group == group }) {
 		val n = album.progress(set)
 		Row(Modifier.padding(bottom = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Text(set.name, Modifier.width(130.dp), color = Theme.colors.fg, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(tr(set.name), Modifier.width(130.dp), color = Theme.colors.fg, style = Theme.text(12.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Theme.colors.surface3)) {
 				Box(Modifier.fillMaxWidth(n.toFloat() / set.members.size).height(6.dp).clip(CircleShape).background(if (n == set.members.size) Theme.colors.green else Theme.colors.primary))
 			}
@@ -309,7 +317,7 @@ fun AlbumTab(app: App, nav: Nav, trainer: Trainer) {
 	Gap(4)
 	CardGrid(shown, album, effects = trainer.profile.features.effects) { nav.push(CardsPage.Detail(it.id)) }
 	if (!all && cards.size > shown.size) Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-		Pill("All ${cards.size}") { all = true }
+		Pill(tr("All %d", cards.size)) { all = true }
 	}
 }
 
@@ -345,8 +353,8 @@ fun NewCardsRow(count: Int, onOpen: () -> Unit) {
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		Glyph("cards_outline", 22f, Rarity.EPIC.color())
-		Text(if (count == 1) "New card" else "$count new cards", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 700))
-		ActionPill("Open", onOpen)
+		Text(trn(count, "%d new card", "%d new cards"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 700))
+		ActionPill(tr("Open"), onOpen)
 	}
 }
 
@@ -366,29 +374,29 @@ fun CardDetailPage(app: App, nav: Nav, id: String) {
 		}
 		Panel(tight = true) {
 			if (card.kind == CardKind.EXERCISE) {
-				Line("stairs_up", "${card.group?.label} · level ${card.level}", card.rarity.label)
+				Line("stairs_up", tr("%s · level %d", tr(card.group?.label ?: ""), card.level), tr(card.rarity.label))
 				val n = album.sets(id)
 				val next = Frame.next(n)
-				Line("check_circle", "$n clean set${if (n == 1) "" else "s"}", listOfNotNull(album.frame(id)?.label, next?.let { "${it.sets - n} to ${it.label}" }).joinToString(" · "))
+				Line("check_circle", trn(n, "%d clean set", "%d clean sets"), listOfNotNull(album.frame(id)?.label?.let { tr(it) }, next?.let { tr("%d to %s", it.sets - n, tr(it.label)) }).joinToString(" · "))
 				val records = album.records[id].orEmpty()
-				if (records.isNotEmpty()) Line("trophy_outline", "${records.size} record${if (records.size == 1) "" else "s"} ✦", records.last().toString())
-				for (set in album.catalog.setsOf(id)) Line("cards_outline", set.name, "${album.progress(set)} of ${set.members.size}")
+				if (records.isNotEmpty()) Line("trophy_outline", trn(records.size, "%d record", "%d records") + " ✦", records.last().toString())
+				for (set in album.catalog.setsOf(id)) Line("cards_outline", tr(set.name), tr("%d of %d", album.progress(set), set.members.size))
 				val ladder = Ladders.ladderOf(id)
 				val group = card.group
-				if (group != null) Line("swap_horizontal", ladder?.name ?: group.label, "Variants", onClick = { nav.push(Page.Levels(ladder?.key, group.key)) }) {
+				if (group != null) Line("swap_horizontal", ladder?.name ?: tr(group.label), tr("Variants"), onClick = { nav.push(Page.Levels(ladder?.key, group.key)) }) {
 					Glyph("chevron_right", 18f, Theme.colors.muted)
 				}
 			} else {
-				Line(card.icon ?: "trophy", card.about, if (owned) card.rarity.label else "Locked")
+				Line(card.icon ?: "trophy", tr(card.about), if (owned) tr(card.rarity.label) else tr("Locked"))
 				if (card.kind == CardKind.SET) {
 					val set = album.catalog.sets.firstOrNull { it.bonus == id }
-					if (set != null) Line("cards_outline", set.name, "${album.progress(set)} of ${set.members.size}")
+					if (set != null) Line("cards_outline", tr(set.name), tr("%d of %d", album.progress(set), set.members.size))
 				}
 			}
 		}
 		val how = card.exercise?.how.orEmpty()
 		if (how.isNotEmpty()) {
-			Label("How to")
+			Label(tr("How to"))
 			Panel { Text(how, color = Theme.colors.fg, style = Theme.text(13.5f), lineHeight = 20.sp) }
 		}
 	}
@@ -402,7 +410,7 @@ fun RaritiesPage(app: App, nav: Nav) {
 	val trainer = remember(version) { app.repo.train.trainer() }
 	val album = trainer.album
 	Screen {
-		SubHead("Rarities", nav)
+		SubHead(tr("Rarities"), nav)
 		for (r in Rarity.entries) {
 			val (have, total) = album.count(r)
 			val sample = remember(trainer, r) { album.catalog.cards.filter { it.rarity == r }.let { list -> list.firstOrNull { album.has(it.id) } ?: list.firstOrNull() } }
@@ -412,19 +420,19 @@ fun RaritiesPage(app: App, nav: Nav) {
 			) {
 				if (sample != null) TradingCard(sample, album, Modifier.width(64.dp), CardSize.SMALL, effects = trainer.profile.features.effects) { nav.push(CardsPage.Detail(sample.id)) }
 				Column(Modifier.weight(1f)) {
-					Text(r.label, color = r.color(), style = Theme.text(16f, 700))
-					Text(r.levels?.let { "Level ${it.first}–${it.last}" } ?: "Achievements", color = Theme.colors.muted, style = Theme.text(12.5f))
+					Text(tr(r.label), color = r.color(), style = Theme.text(16f, 700))
+					Text(r.levels?.let { tr("Level %d–%d", it.first, it.last) } ?: tr("Achievements"), color = Theme.colors.muted, style = Theme.text(12.5f))
 				}
 				Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
 					RingArc(if (total == 0) 0f else max(have.toFloat() / total, if (have > 0) 0.04f else 0f), r.color(), Modifier.size(52.dp), 5f)
 					Text("$have", color = Theme.colors.fg, style = Theme.text(13f, 700))
 				}
-				Text("of $total", Modifier.width(48.dp), color = Theme.colors.muted, style = Theme.text(12f))
+				Text(tr("of %d", total), Modifier.width(48.dp), color = Theme.colors.muted, style = Theme.text(12f))
 			}
 		}
 		Panel(tight = true) {
-			Line(null, "✦ Foil", "After a record")
-			for (f in Frame.entries) Line(null, f.label, "${f.sets} clean sets") {
+			Line(null, tr("✦ Foil"), tr("After a record"))
+			for (f in Frame.entries) Line(null, tr(f.label), tr("%d clean sets", f.sets)) {
 				Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).border(2.5.dp, f.color(), RoundedCornerShape(4.dp)))
 			}
 		}
@@ -441,11 +449,11 @@ fun UnlocksPage(app: App, nav: Nav) {
 	val options = remember(trainer) { trainer.unlockOptions() }
 	val ready = trainer.levels.unlocks
 	Screen {
-		SubHead("Unlocks", nav) {
-			Text("$ready ready", color = Rarity.EPIC.color(), style = Theme.text(13f, 600))
+		SubHead(tr("Unlocks"), nav) {
+			Text(tr("%d ready", ready), color = Rarity.EPIC.color(), style = Theme.text(13f, 600))
 		}
 		if (ready <= 0 || options.isEmpty()) {
-			Empty("cards_outline", if (ready <= 0) "No unlocks ready" else "Every variant is yours")
+			Empty("cards_outline", if (ready <= 0) tr("No unlocks ready") else tr("Every variant is yours"))
 			return@Screen
 		}
 		for (row in options.chunked(3)) Row(Modifier.padding(bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -458,7 +466,7 @@ fun UnlocksPage(app: App, nav: Nav) {
 					nav.pop()
 					nav.push(CardsPage.Reveal(listOf(card.id) + (ids - card.id)))
 				}
-				Text(card.group?.label ?: "", Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
+				Text(tr(card.group?.label ?: ""), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1)
 			}
 			repeat(3 - row.size) { Box(Modifier.weight(1f)) }
 		}
@@ -568,7 +576,7 @@ fun RevealPage(app: App, nav: Nav, ids: List<String>) {
 		}
 		Column(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 56.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 			Text(
-				"${card.rarity.label} unlocked" + if (cards.size > 1) " · ${index + 1} of ${cards.size}" else "",
+				tr("%s unlocked", tr(card.rarity.label)) + if (cards.size > 1) " · " + tr("%d of %d", index + 1, cards.size) else "",
 				Modifier.padding(bottom = 16.dp), color = if (effects) c else Theme.colors.muted, style = Theme.text(12f, 700, 3.sp),
 			)
 			val width = if (big) 230.dp else 200.dp
@@ -590,16 +598,17 @@ fun RevealPage(app: App, nav: Nav, ids: List<String>) {
 			setLine(card, album)?.let { Text(it, color = Theme.colors.fg, style = Theme.text(13.5f, 700), textAlign = TextAlign.Center) }
 			Box(Modifier.weight(1f))
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				if (features.coachPc) Btn("Show on the PC", {
+				if (features.coachPc) Btn(tr("Show on the PC"), {
 					val shown = payload(card, album)
-					repo.scope.launch { if (!PcCoach.showCard(app.core, shown)) repo.say("No PC to show it") }
+					repo.scope.launch { if (!PcCoach.showCard(app.core, shown)) repo.say(tr("No PC to show it")) }
 				}, Modifier.weight(1f), primary = false, height = 52.dp, padding = 8.dp)
 				val last = index >= cards.lastIndex
-				Btn(if (last) "To the album" else "Next", {
+				Btn(if (last) tr("To the album") else tr("Next"), {
 					if (!last) index++
 					else {
 						train.apply(train.trainer().seen(ids))
-						nav.go(TabId.Album)
+						progressSeg = "cards"
+						nav.go(TabId.Progress)
 						card.group?.let { nav.train.albumGroup = it.key } ?: run { if (card.kind == CardKind.ACHIEVEMENT) nav.train.albumGroup = ACHIEVEMENTS }
 					}
 				}, Modifier.weight(1f), height = 52.dp, padding = 8.dp)
@@ -622,9 +631,9 @@ private fun CardBack(rarity: Rarity, modifier: Modifier) {
 private fun reason(card: Card, album: Album, trainer: Trainer): String {
 	val owned = album.stored[card.id]
 	return when (owned?.how) {
-		"done" -> if (owned.at > 0 && dayOfMs(owned.at) == trainer.today) "First clean set today" else "First clean set"
-		"unlock" -> "Unlocked"
-		"booster" -> "Sunday booster"
+		"done" -> if (owned.at > 0 && dayOfMs(owned.at) == trainer.today) tr("First clean set today") else tr("First clean set")
+		"unlock" -> tr("Unlocked")
+		"booster" -> tr("Sunday booster")
 		else -> card.about.ifEmpty { subOf(card) }
 	}
 }
@@ -632,12 +641,12 @@ private fun reason(card: Card, album: Album, trainer: Trainer): String {
 private fun setLine(card: Card, album: Album): String? {
 	val set = album.catalog.setsOf(card.id).maxByOrNull { album.progress(it) } ?: return null
 	val n = album.progress(set)
-	return "${set.name} $n of ${set.members.size}" + if (n == set.members.size) " complete · bonus card" else ""
+	return if (n == set.members.size) tr("%s %d of %d complete · bonus card", tr(set.name), n, set.members.size) else tr("%s %d of %d", tr(set.name), n, set.members.size)
 }
 
 // ── the week ───────────────────────────────────────────────────────────────
 
-private fun hours(minutes: Int): String = if (minutes >= 60) "${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}" else "$minutes min"
+private fun hours(minutes: Int): String = if (minutes >= 60) "${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}" else tr("%d min", minutes)
 
 /** Sunday: the week in review, what changes next week (Adjust / Looks good), the booster. */
 @Composable
@@ -659,34 +668,34 @@ fun WeekPage(app: App, nav: Nav) {
 	val skip = remember { mutableStateListOf<String>() }
 	Screen {
 		Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) { dev.pshell.lib.ui.IconBtn("arrow_left") { nav.pop() } }
-		Text("Your week", Modifier.padding(top = 4.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.4).sp))
+		Text(tr("Your week"), Modifier.padding(top = 4.dp, bottom = 2.dp), color = Theme.colors.fg, style = Theme.text(22f, 700, (-0.4).sp))
 		val parts = listOfNotNull(
-			if (week.planned > 0) "${week.sessions} of ${week.planned} sessions" else "${week.sessions} session${if (week.sessions == 1) "" else "s"}",
+			if (week.planned > 0) tr("%d of %d sessions", week.sessions, week.planned) else trn(week.sessions, "%d session", "%d sessions"),
 			week.minutes.takeIf { it > 0 }?.let(::hours),
-			streak.takeIf { features.streak && it > 0 }?.let { "$it week${if (it == 1) "" else "s"} in a row" },
+			streak.takeIf { features.streak && it > 0 }?.let { trn(it, "%d week in a row", "%d weeks in a row") },
 		)
 		Text(parts.joinToString(" · "), Modifier.padding(bottom = 14.dp), color = Theme.colors.muted, style = Theme.text(13f))
 		val tiles = listOfNotNull(
-			week.change?.let { (if (it > 0) "+$it %" else if (it < 0) "−${-it} %" else "±0 %") to "volume" },
-			"${week.records}" to "record${if (week.records == 1) "" else "s"}",
-			resting?.let { "$it" to "avg rest HR" },
+			week.change?.let { (if (it > 0) "+$it %" else if (it < 0) "−${-it} %" else "±0 %") to tr("volume") },
+			"${week.records}" to if (week.records == 1) tr("record") else tr("records"),
+			resting?.let { "$it" to tr("avg rest HR") },
 		)
 		Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			for ((value, label) in tiles) Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface).padding(horizontal = 12.dp, vertical = 11.dp)) {
 				Text(value, color = Theme.colors.green, style = Theme.text(17f, 700), maxLines = 1)
-				Text(label, color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(tr(label), color = Theme.colors.muted, style = Theme.text(11.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 			repeat(3 - tiles.size) { Box(Modifier.weight(1f)) }
 		}
-		Label("Next week")
+		Label(tr("Next week"))
 		Panel(tight = true) {
 			val rows = proposals(review.added, false) + proposals(recent, true)
-			if (rows.isEmpty()) ChangeRow("check", Theme.colors.green, "No changes", "")
+			if (rows.isEmpty()) ChangeRow("check", Theme.colors.green, tr("No changes"), "")
 			for (row in rows) {
 				val off = row.change.id in skip
 				ChangeRow(
 					row.icon, if (off) Theme.colors.faint else row.color, row.what, row.why,
-					if (!adjust || !row.first) null else if (row.applied) "Undo" else if (off) "Keep" else "Skip",
+					if (!adjust || !row.first) null else if (row.applied) tr("Undo") else if (off) tr("Keep") else tr("Skip"),
 				) {
 					if (row.applied) train.apply(train.trainer().undo(row.change.id))
 					else if (off) skip.remove(row.change.id) else skip.add(row.change.id)
@@ -694,8 +703,8 @@ fun WeekPage(app: App, nav: Nav) {
 			}
 		}
 		Row(Modifier.padding(top = 2.dp, bottom = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Btn(if (adjust) "Done" else "Adjust", { adjust = !adjust }, Modifier.weight(1f), primary = false, height = 48.dp)
-			Btn("Looks good", {
+			Btn(if (adjust) tr("Done") else tr("Adjust"), { adjust = !adjust }, Modifier.weight(1f), primary = false, height = 48.dp)
+			Btn(tr("Looks good"), {
 				train.apply(train.trainer().accept(review, skip.toSet()))
 				nav.pop()
 			}, Modifier.weight(1f), height = 48.dp)
@@ -716,10 +725,10 @@ fun WeekPage(app: App, nav: Nav) {
 			) {
 				CardBack(Rarity.LEGENDARY, Modifier.width(46.dp))
 				Column(Modifier.weight(1f)) {
-					Text("Sunday booster", color = Theme.colors.fg, style = Theme.text(15f, 700))
-					Text("3 cards · week of ${monday.dayOfMonth} ${monday.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)}", color = Theme.colors.muted, style = Theme.text(12f))
+					Text(tr("Sunday booster"), color = Theme.colors.fg, style = Theme.text(15f, 700))
+					Text(tr("3 cards · week of %d %s", monday.dayOfMonth, monday.month.getDisplayName(java.time.format.TextStyle.SHORT, Lang.locale)), color = Theme.colors.muted, style = Theme.text(12f))
 				}
-				ActionPill("Open") {
+				ActionPill(tr("Open")) {
 					val (cards, puts) = train.trainer().openBooster(monday)
 					if (cards.isNotEmpty()) {
 						train.apply(puts)
@@ -748,7 +757,7 @@ private fun proposals(changes: List<Change>, applied: Boolean): List<Proposal> =
 private fun iconOf(key: String, what: String): Pair<String, Color> = when {
 	key.startsWith("progress:") -> "arrow_up_bold" to Color(0xFF84D487)
 	"→" in what -> "swap_horizontal" to Color(0xFFFFC671)
-	what.startsWith("One more") -> "plus" to Color(0xFF86B1FF)
+	(what.startsWith("One more") || what.startsWith("Ein Satz mehr")) -> "plus" to Color(0xFF86B1FF)
 	key == "block" -> "calendar_today" to Color(0xFF86B1FF)
 	else -> "swap_horizontal" to Color(0xFFFFC671)
 }

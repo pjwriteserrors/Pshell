@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily life apps – target structure</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { max-width: 1400px; margin: 0 auto; }
+/* each app unit brings its own accent; soft/line tints are recomputed here */
+.unit { --app: var(--a); --on-app: var(--oa); --app-soft: color-mix(in oklab, var(--app) 16%, transparent); --app-line: color-mix(in oklab, var(--app) 30%, transparent); display: flex; gap: 22px; align-items: flex-start; transition: filter .3s; }
+[data-palette="paper"] .unit { --app: color-mix(in oklab, var(--a) 62%, #000); --on-app: #fff; }
+.unit.flash .phone { box-shadow: 0 0 0 3px var(--app), 0 30px 80px rgba(0,0,0,.45); }
+.unit[hidden] { display: none; }
+.phones { gap: 44px 40px; }
+.notes { width: 250px; padding-top: 30px; }
+.notes h4 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; letter-spacing: -.2px; }
+.notes h4 .m { width: 34px; height: 34px; border-radius: 11px; overflow: hidden; }
+.notes .tabs { font-size: 12.5px; color: var(--muted); margin: 8px 0 14px; line-height: 1.5; }
+.notes .tabs b { color: var(--app); font-weight: 650; }
+.notes ul { list-style: none; display: grid; gap: 9px; }
+.notes li { font-size: 13px; line-height: 1.45; padding-left: 15px; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 1px; top: 7px; width: 6px; height: 6px; border-radius: 2px; background: var(--app); opacity: .75; }
+.notes li em { color: var(--muted); font-style: normal; }
+
+/* app switcher above the frames */
+.switch { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 22px; position: sticky; top: 0; z-index: 20; padding: 10px 0; background: var(--page); }
+.switch button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 8px; border-radius: 14px; background: var(--surface); font-size: 14px; font-weight: 650; color: var(--fg); }
+.switch button.all { padding: 0 16px; }
+.switch button .m { width: 28px; height: 28px; border-radius: 9px; overflow: hidden; }
+.switch button.on { background: var(--fg); color: var(--bg); }
+
+/* who owns what */
+.own { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 34px; }
+.own .card { padding: 16px 18px; --app: var(--a); }
+[data-palette="paper"] .own .card { --app: color-mix(in oklab, var(--a) 62%, #000); }
+.own .k { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.own .o { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; margin-top: 8px; color: var(--app); }
+.own .o .m { width: 30px; height: 30px; border-radius: 10px; overflow: hidden; }
+.own .l { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+.own .l b { color: var(--fg); font-weight: 600; }
+
+/* prototype behaviour */
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.scroll.page { padding-bottom: 40px; }
+.view { animation: fade .15s; }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+.dock > div { cursor: pointer; }
+.toast { position: absolute; left: 18px; right: 18px; bottom: 96px; z-index: 30; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; animation: up .2s; }
+.toast .u { margin-left: auto; color: var(--app); font-weight: 750; }
+[data-palette="paper"] .toast .u { color: color-mix(in oklab, var(--app) 55%, #fff); }
+
+/* shared parts: page header, back header, empty state, setting row, link row */
+.hd { display: flex; align-items: center; gap: 8px; margin: 10px 2px 8px; min-height: 42px; }
+.hd .large { margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kicker + .hd { margin-top: 2px; }
+.bh { display: flex; align-items: center; gap: 6px; min-height: 52px; margin: 2px -6px 6px; }
+.bh .t { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 46px 0; color: var(--faint); }
+.empty .i { font-size: 40px; }
+.empty b { font-size: 14.5px; font-weight: 650; color: var(--muted); }
+.sg { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 20px 8px 8px; }
+.sg:first-child { margin-top: 6px; }
+.li .end .i { font-size: 18px; margin-left: 2px; }
+.wdot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex: none; box-shadow: 0 0 0 4px color-mix(in oklab, var(--amber) 22%, transparent); }
+.li.lang .tt { font-weight: 620; }
+.danger .tt, .danger .ic { color: var(--red); }
+.lk { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--surface); margin-top: 10px; font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--t) 22%, transparent); }
+.lk .lki { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in oklab, var(--t) 18%, transparent); color: var(--t); font-size: 18px; flex: none; }
+.lk .lkt { color: var(--t); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 1px; white-space: nowrap; }
+.lk .lkt .i { font-size: 17px; }
+[data-palette="paper"] .lk { --t: color-mix(in oklab, var(--tt) 62%, #000) !important; }
+.src { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: color-mix(in oklab, var(--t, var(--app)) 18%, transparent); color: var(--t, var(--app)); flex: none; }
+.src .i { font-size: 13px; }
+.chips { overflow-x: auto; scrollbar-width: none; margin: 6px -18px 8px; padding: 0 18px; }
+.chips::-webkit-scrollbar { display: none; }
+.in { width: 100%; height: 50px; border-radius: 18px; background: var(--surface-2); border: 0; outline: none; color: var(--fg); font: inherit; font-size: 15.5px; padding: 0 16px; }
+.in::placeholder { color: var(--faint); }
+textarea.in { height: 150px; padding: 14px 16px; resize: none; line-height: 1.45; }
+.in:focus { box-shadow: inset 0 0 0 2px var(--app-line); }
+.ttl { font-size: 20px; font-weight: 750; letter-spacing: -.4px; margin: 2px 4px 14px; }
+
+/* calendar */
+.c-ev { --ec: #7ec8ff; } .c-home { --ec: var(--green); } .c-pi { --ec: var(--violet); }
+.wxc { background: linear-gradient(160deg, #2c4d78 0%, #1b2c44 60%, var(--surface) 100%); }
+[data-palette="paper"] .wxc { background: linear-gradient(160deg, #9cc6ee 0%, #d6e7f6 60%, var(--surface) 100%); }
+.tl { position: relative; padding-left: 50px; }
+.tl .h { position: absolute; left: -50px; top: 11px; width: 38px; text-align: right; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.tl .ev { position: relative; border-radius: 18px; padding: 10px 12px 10px 16px; background: color-mix(in oklab, var(--ec) 16%, var(--surface)); margin-bottom: 8px; }
+.tl .ev::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--ec); }
+.tl .ev .t { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl .ev .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.now { position: relative; height: 0; margin: 4px 0 14px; }
+.now::before { content: ""; position: absolute; left: -10px; right: 0; top: 0; height: 2px; background: var(--red); border-radius: 1px; }
+.now::after { content: ""; position: absolute; left: -14px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.now span { position: absolute; left: -50px; top: -7px; width: 38px; text-align: right; font-size: 11.5px; font-weight: 700; color: var(--red); }
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0 -6px; }
+.mgrid .wd { text-align: center; font-size: 11px; font-weight: 600; color: var(--faint); padding-bottom: 6px; }
+.md { height: 56px; padding: 4px 2px; border-top: 1px solid var(--line); overflow: hidden; }
+.md .n { font-size: 12.5px; font-weight: 600; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; margin: 0 auto 3px; font-variant-numeric: tabular-nums; }
+.md.out .n { color: var(--faint); }
+.md.sel .n { background: var(--app); color: var(--on-app); }
+.md.today:not(.sel) .n { box-shadow: inset 0 0 0 1.5px var(--app); color: var(--app); }
+.md .e { height: 4px; border-radius: 2px; margin: 2px 6px 0; background: var(--ec); }
+.days .d { display: grid; grid-template-columns: 42px 24px 30px 1fr 30px; align-items: center; gap: 8px; padding: 9px 2px; font-size: 14px; }
+.days .d + .d { border-top: 1px solid var(--line); }
+.range { height: 6px; border-radius: 3px; background: var(--surface-3); position: relative; }
+.range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7ec8ff, #ffc671); }
+.hours { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; gap: 4px; }
+.hours div { padding: 10px 0; border-radius: 16px; font-size: 12px; color: var(--muted); }
+.hours div b { display: block; font-size: 15px; color: var(--fg); margin-top: 6px; }
+.hours div .i { font-size: 20px; margin-top: 6px; color: var(--blue); }
+.av-s { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none; }
+
+/* kitchen */
+.rc { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 22px; padding: 10px; margin-bottom: 10px; box-shadow: inset 0 1px 0 var(--hi); }
+.rc .cover { width: 72px; height: 72px; }
+.rc .tt { font-size: 14.5px; font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rc .st { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.swr { position: relative; overflow: hidden; }
+.swr .del { position: absolute; inset: 0; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; font-size: 22px; border-radius: 20px; }
+.swr .li { position: relative; background: var(--surface); touch-action: pan-y; transition: transform .18s; }
+.swr .li.drag { transition: none; }
+.ck { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--faint); display: grid; place-items: center; font-size: 16px; flex: none; }
+.ck.on { background: var(--app); box-shadow: none; color: var(--on-app); }
+.li.done .tt { text-decoration: line-through; color: var(--faint); }
+.qty { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cam { height: 230px; border-radius: 24px; background: repeating-linear-gradient(45deg, var(--surface-2) 0 14px, var(--surface-3) 14px 28px); display: grid; place-items: center; color: var(--faint); font-size: 40px; }
+
+/* health */
+.ph { aspect-ratio: 3/4; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; color: var(--faint); font-size: 24px; }
+.cardx { aspect-ratio: 5/7; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; color: var(--faint); font-size: 22px; }
+.cardx.got { background: linear-gradient(150deg, color-mix(in oklab, var(--app) 45%, var(--surface)), var(--surface)); color: var(--app); }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+.wk div { font-size: 11px; color: var(--muted); font-weight: 600; }
+.wk div i { display: block; width: 30px; height: 30px; margin: 6px auto 0; border-radius: 50%; background: var(--surface-2); }
+.wk div i.d { background: var(--app); }
+.wk div i.t { box-shadow: inset 0 0 0 2px var(--app); }
+.macro { display: grid; grid-template-columns: 62px 1fr 56px; align-items: center; gap: 10px; font-size: 13px; padding: 6px 0; }
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 90px; }
+.bars i { flex: 1; border-radius: 6px 6px 3px 3px; background: var(--app); opacity: .85; }
+
+/* expenses */
+.gt { background: var(--surface); border-radius: 22px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.gt .g { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: color-mix(in oklab, var(--gc) 20%, transparent); color: var(--gc); }
+.gt .n { font-size: 14.5px; font-weight: 650; margin-top: 10px; }
+.gt .v { font-size: 20px; font-weight: 750; letter-spacing: -.4px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.dd { width: 46px; flex: none; text-align: center; }
+.dd b { display: block; font-size: 18px; font-weight: 750; line-height: 1; }
+.dd span { font-size: 11px; color: var(--muted); font-weight: 650; text-transform: uppercase; }
+
+/* mind */
+.scale { display: flex; gap: 8px; margin-top: 10px; }
+.scale div { flex: 1; height: 44px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--muted); }
+.scale div.on { background: var(--app); color: var(--on-app); }
+.px { display: grid; grid-template-columns: repeat(26, 1fr); gap: 2px; }
+.px i { aspect-ratio: 1; border-radius: 2px; background: var(--surface-3); }
+.moods { display: flex; justify-content: space-between; }
+.moods div { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; }
+.moods div i { display: block; width: 32px; height: 32px; border-radius: 50%; margin: 6px auto 0; }
+
+/* skin */
+.slot { background: var(--surface); border-radius: 24px; padding: 14px 14px 8px; box-shadow: inset 0 1px 0 var(--hi); margin-bottom: 10px; }
+.slot .sh { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.slot .sh .i { font-size: 19px; color: var(--app); }
+.slot .sh span { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.step { display: flex; align-items: center; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 550; }
+.step:first-of-type { border-top: 0; }
+.step.done span { color: var(--faint); text-decoration: line-through; }
+.dl { display: flex; gap: 3px; margin-left: auto; }
+.dl i { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; font-style: normal; font-weight: 700; display: grid; place-items: center; background: var(--surface-2); color: var(--faint); }
+.dl i.on { background: var(--app-soft); color: var(--app); }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="view_grid_outline"></i></div>
+	<div><h1>Daily life apps – target structure</h1><div class="sub">Calendar, Kitchen, Health, Expenses, Mind, Skin · each feature in one app, the others link to it</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="own" id="own"></div>
+<div class="switch" id="switch"></div>
+<div class="phones" id="phones"></div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script>
+"use strict";
+const G = window.GLYPHS || {};
+const ic = (n, st) => `<i class="i"${st ? ` style="${st}"` : ""}>${String.fromCodePoint(parseInt(G[n] || G.help_circle_outline || "f0625", 16))}</i>`;
+const ORDER = ["calendar", "kitchen", "health", "expenses", "mind", "skin"];
+const ACC = { calendar: ["#7ec8ff", "#06192a"], kitchen: ["#ffa45c", "#2a1300"], health: ["#9be36b", "#0f1f06"], expenses: ["#46c9a6", "#06271e"], mind: ["#c4a7ff", "#1d1233"], skin: ["#f4a7b9", "#3a0d1a"], smarthome: ["#ffd166", "#2a1f00"], work: ["#c8d86a", "#1d2205"], system: ["#29dee6", "#002325"] };
+const NAME = { calendar: "Calendar", kitchen: "Kitchen", health: "Health", expenses: "Expenses", mind: "Mind", skin: "Skin", smarthome: "Smart Home", work: "Work", system: "System" };
+
+const GLY = { kitchen: "chef_hat", skin: "face_woman_shimmer_outline" };
+const mark = a => (window.APPICONS || {})[a] ? `<span class="m" data-app="${a}"></span>` : `<span class="m" style="display:grid;place-items:center;background:color-mix(in oklab, ${ACC[a][0]} 22%, #15110f);color:${ACC[a][0]};font-size:17px">${ic(GLY[a])}</span>`;
+// ── shared parts ─────────────────────────────────────────────────────────
+const hdr = (t, btns = [], kick = "") => `${kick ? `<div class="kicker">${kick}</div>` : ""}<div class="hd"><div class="large">${t}</div>${btns.map(([i, a]) => `<div class="ib sm" data-a="${a}">${ic(i)}</div>`).join("")}</div>`;
+const back = (t, right = "") => `<div class="bh"><div class="ib sm ghost" data-a="back">${ic("chevron_left")}</div><div class="t grow ell">${t}</div>${right}</div>`;
+const empty = (i, t) => `<div class="empty">${ic(i)}<b>${t}</b></div>`;
+const sect = (t, r = "") => `<div class="sect"><h3>${t}</h3>${r ? `<span>${r}</span>` : ""}</div>`;
+const chips = (st, key, opts) => `<div class="chips">${opts.map(([v, l, i]) => `<div class="chip${st[key] === v ? " on" : ""}" data-a="set:${key}:${v}">${i ? ic(i) : ""}${l}</div>`).join("")}</div>`;
+const seg = (st, key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${st[key] === v ? "on" : ""}" data-a="set:${key}:${v}">${l}</button>`).join("")}</div>`;
+const li = (o) => `<div class="li${o.cls ? " " + o.cls : ""}"${o.a ? ` data-a="${o.a}"` : ""}>${o.pre || ""}${o.i ? `<div class="ic${o.ia ? " app" : ""}${o.round ? " round" : ""}">${ic(o.i)}</div>` : ""}<div class="tx"><div class="tt">${o.t}</div>${o.s ? `<div class="st">${o.s}</div>` : ""}</div>${o.end !== undefined ? `<div class="end">${o.end}</div>` : ""}</div>`;
+const list = rows => `<div class="list">${rows.join("")}</div>`;
+// one setting row: value with chevron, a toggle, or a warning dot
+const srow = (st, i, l, v = "", o = {}) => {
+	const right = o.tg ? `<div class="toggle${st.tg[o.tg] ? " on" : ""}"></div>` : `${o.warn ? '<span class="wdot"></span>' : ""}<div class="end">${v}${ic("chevron_right")}</div>`;
+	return `<div class="li plain${o.cls ? " " + o.cls : ""}" data-a="${o.tg ? "tg:" + o.tg : o.a || "toast:" + l}"><div class="ic">${ic(i)}</div><div class="tx"><div class="tt">${l}</div>${o.s ? `<div class="st">${o.s}</div>` : ""}</div>${right}</div>`;
+};
+const sgroup = (t, rows) => `<div class="sg">${t}</div>${list(rows)}`;
+const lang = st => sgroup("Language", [srow(st, "translate", "Language", "Like netcore", { a: "sheet:lang", cls: "lang" })]);
+// the one link row into the app that owns a feature
+const link = (to, i, t, tab, page) => `<div class="lk" data-a="go:${to}:${tab || ""}:${page || ""}" style="--t:${ACC[to][0]};--tt:${ACC[to][0]}"><span class="lki">${ic(i)}</span><span class="grow">${t}</span><span class="lkt">${NAME[to]}${ic("chevron_right")}</span></div>`;
+const srcp = (to, i) => `<span class="src" style="--t:${ACC[to][0]}">${i ? ic(i) : ""}${NAME[to]}</span>`;
+const langSheet = st => `<div class="ttl">Language</div>${list(["Like netcore", "English", "Deutsch"].map(l => li({ t: l, a: `set:lang:${l}`, end: st.lang === l ? ic("check", "color:var(--app);font-size:20px") : "" })))}`;
+
+// ── apps ────────────────────────────────────────────────────────────────
+const A = {};
+
+// Calendar ─────────────────────────────────────────────────────────────────
+const EV17 = [["18:00", "Kumo Reservieren @ev", "c-ev", "Shared · ev"], ["19:00", "Raspberry Pi - Official Power Supply …", "c-pi", "Reminder"], ["19:00", "raspberry pi usb stick und ssd ports tauschen", "c-pi", "Reminder"]];
+const REM = [["07:00", "Alarm", "alarm", "system", "Weekdays"], ["14:00", "Focus block ends", "briefcase_outline", "work", "Today"], ["20:00", "Evening check-in", "head_heart_outline", "mind", "Daily"], ["21:30", "Evening routine", "lotion_outline", "skin", "Daily"]];
+A.calendar = {
+	tabs: [["today", "calendar_today", "Today"], ["cal", "calendar_month", "Calendar"], ["people", "account_multiple_outline", "People"], ["track", "package_variant_closed", "Tracking"]],
+	init: { view: "Month", sel: 17, trk: "parcels", tg: { contacts: true, r_skin: true, r_mind: true, r_work: true, r_system: true, units: true } },
+	views: {
+		today: st => hdr("Today", [["magnify", "toast:Search"], ["cog_outline", "page:settings"]], "Thursday, December 17") +
+			`<div class="card wxc" data-a="sheet:weather"><div class="row"><div class="grow"><div class="lbl">${ic("map_marker_outline")}Paderborn</div><div class="row mt8" style="gap:12px"><div class="big">9°</div><div><div class="b" style="font-size:15px">Rain</div><div class="small muted">10° / 7°</div></div></div></div>${ic("weather_rainy", "font-size:54px;color:#86b1ff")}</div><div class="pill mt12" style="background:rgba(134,177,255,.18);color:#86b1ff">${ic("umbrella_outline")}Rain from 09:00</div></div>` +
+			`<div class="search mt12" data-a="sheet:add">${ic("plus")}<span style="color:var(--faint)">Dentist Friday 3 pm</span><div class="grow"></div><div class="ib sm ghost">${ic("microphone")}</div></div>` +
+			sect("Timeline", "3 events") +
+			`<div class="tl"><div class="now"><span>9:41</span></div>${EV17.map(([h, t, c, s], n) => `<div class="ev ${c}" data-a="page:event:${n}"><div class="h">${h}</div><div class="t">${t}</div><div class="s">${s}</div></div>`).join("")}</div>` +
+			sect("Reminders", "from all apps") +
+			list(REM.map(([h, t, i, from], n) => li({ i, t, s: `${h} · ${REM[n][4]}`, end: srcp(from), a: `sheet:rem:${n}` }))),
+		cal: st => {
+			let g = ["M", "T", "W", "T", "F", "S", "S"].map(d => `<div class="wd">${d}</div>`).join("");
+			for (let k = 0; k < 35; k++) {
+				const d = k, out = d < 1 || d > 31, n = d < 1 ? 30 : d > 31 ? d - 31 : d;
+				const bars = !out && d === 17 ? `<div class="e c-ev"></div><div class="e c-pi"></div>` : "";
+				g += `<div class="md${out ? " out" : ""}${d === 17 ? " today" : ""}${d === +st.sel ? " sel" : ""}"${out ? "" : ` data-a="set:sel:${d}"`}><div class="n">${n}</div>${bars}</div>`;
+			}
+			const evs = +st.sel === 17 ? list(EV17.map(([h, t, c], n) => li({ pre: `<div class="${c}" style="width:4px;height:36px;border-radius:2px;background:var(--ec)"></div>`, t, s: h, a: `page:event:${n}` }))) : empty("calendar_blank_outline", "No events");
+			const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+			let body;
+			if (st.view === "Month") body = `<div class="mgrid">${g}</div><div class="row mt12" style="margin:12px 4px 8px"><div class="b" style="font-size:15px">${wd[+st.sel % 7]} ${st.sel}</div></div>${evs}`;
+			else if (st.view === "Week") body = list(wd.map((w, n) => li({ t: `${w} ${14 + n}`, s: n === 3 ? "3 events" : "–", cls: n === 3 ? "" : "", a: `set:sel:${14 + n}`, end: n === 3 ? `<span class="pill app">Today</span>` : "" })));
+			else if (st.view === "Day") body = `<div class="b mt8" style="margin:6px 4px 10px">${wd[+st.sel % 7]} ${st.sel}</div>${evs}`;
+			else body = `<div class="sg">Today · Thu 17</div>${list(EV17.map(([h, t, c], n) => li({ pre: `<div class="${c}" style="width:4px;height:36px;border-radius:2px;background:var(--ec)"></div>`, t, s: h, a: `page:event:${n}` })))}`;
+			return hdr("December", [["calendar_today", "set:sel:17"], ["plus", "sheet:add"]]) + `<div style="margin:6px 0 14px">${seg(st, "view", [["Day", "Day"], ["Week", "Week"], ["Month", "Month"], ["Agenda", "Agenda"]])}</div>` + body;
+		},
+		people: st => hdr("People", [["account_plus_outline", "toast:New contact"]]) +
+			`<div class="search">${ic("magnify")}Search contacts</div><div class="mt12"></div>` +
+			list([["ADAC Pannenhilfe", "AP", "#4f6a8a"], ["Auskunft 11833", "A", "#6a5a8a"], ["congstar Service", "cS", "#5a7a5a"]].map(([n, a, c], k) => li({ pre: `<div class="av-s" style="background:${c};color:#fff">${a}</div>`, t: n, a: `sheet:person:${k}` }))),
+		track: st => {
+			const body = { parcels: empty("package_variant_closed", "No parcels"), prices: list([li({ i: "tag_outline", ia: true, t: "Price watch", s: "Alert below target", end: ic("chevron_right"), a: "toast:Price watch" })]), pages: empty("web", "No pages"), gifts: empty("gift_outline", "No gift ideas") }[st.trk];
+			return hdr("Tracking", [["barcode_scan", "toast:Scan"], ["plus", "sheet:track"]]) + chips(st, "trk", [["parcels", "Parcels"], ["prices", "Prices · 1"], ["pages", "Pages"], ["gifts", "Gifts"]]) + `<div class="mt8">${body}</div>`;
+		},
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Accounts", [srow(st, "calendar_month", "Baikal", "Password", { warn: true, a: "sheet:baikal" }), srow(st, "account_multiple_outline", "Phone contacts", "", { tg: "contacts" })]) +
+			sgroup("Weather", [srow(st, "map_marker_outline", "Location", "Paderborn"), srow(st, "thermometer", "Celsius", "", { tg: "units" })]) +
+			sgroup("Reminders from", [srow(st, "alarm", "System alarms", "", { tg: "r_system" }), srow(st, "briefcase_outline", "Work", "", { tg: "r_work" }), srow(st, "head_heart_outline", "Mind", "", { tg: "r_mind" }), srow(st, "lotion_outline", "Skin", "", { tg: "r_skin" })]) +
+			lang(st),
+		event: (st, n) => { const [h, t, c, s] = EV17[+n]; return back("", `<div class="ib sm ghost" data-a="toast:Edit">${ic("pencil_outline")}</div><div class="ib sm ghost" data-a="toast:Deleted">${ic("delete_outline")}</div>`) +
+			`<div class="${c}"><span class="pill" style="background:color-mix(in oklab,var(--ec) 20%,transparent);color:var(--ec)"><span class="dot" style="background:var(--ec)"></span>${s}</span></div><div class="large" style="font-size:28px;margin-top:12px">${t}</div><div class="muted" style="margin:4px 2px 16px;font-size:15px">Today · ${h}</div>` +
+			list([li({ i: "bell_outline", t: "10 min before", end: ic("chevron_right"), a: "toast:Reminder" }), li({ i: "map_marker_outline", t: "Add place", end: ic("chevron_right"), a: "toast:Place" })]); },
+	},
+	sheets: {
+		weather: st => `<div class="row" style="margin:0 4px 12px"><div class="grow"><div class="lbl small muted">${ic("map_marker_outline", "font-size:15px")} Paderborn</div><div class="row" style="gap:10px;margin-top:4px"><div class="big">9°</div><div><div class="b">Rain</div><div class="small muted">10° / 7°</div></div></div></div>${ic("weather_rainy", "font-size:48px;color:#86b1ff")}</div>` +
+			`<div class="card flat"><div class="hours">${[["Now", "weather_rainy", "9°"], ["12", "weather_rainy", "10°"], ["15", "weather_cloudy", "10°"], ["18", "weather_rainy", "9°"], ["21", "weather_rainy", "8°"], ["00", "weather_cloudy", "7°"]].map(([h, i, t]) => `<div>${h}<br>${ic(i)}<b>${t}</b></div>`).join("")}</div></div>` +
+			`<div class="card flat mt8 days" style="padding:4px 12px">${[["Today", "weather_rainy", 7, 10], ["Fri", "weather_cloudy", 4, 8], ["Sat", "weather_partly_cloudy", 2, 6], ["Sun", "weather_cloudy", 1, 5], ["Mon", "weather_rainy", 3, 7], ["Tue", "weather_rainy", 5, 8], ["Wed", "weather_cloudy", 6, 9]].map(([d, i, lo, hi], k) => `<div class="d">${k ? `<span>${d}</span>` : `<b>${d}</b>`}${ic(i, "color:" + (i.includes("rain") ? "#86b1ff" : "var(--muted)"))}<span class="muted num">${lo}°</span><div class="range"><i style="left:${lo * 8}%;right:${100 - hi * 9}%"></i></div><span class="num">${hi}°</span></div>`).join("")}</div>`,
+		add: st => `<div class="row" style="gap:8px">${seg(st, "kind", [["Event", "Event"], ["Reminder", "Reminder"]])}<div class="grow"></div><div class="ib sm">${ic("microphone")}</div></div>` +
+			`<input class="in mt16" placeholder="Dentist Friday 3 pm"><div class="row mt12" style="gap:6px;flex-wrap:wrap"><span class="chip on">${ic("clock_outline")}Fri 15:00</span><span class="chip">${ic("bell_outline")}10 min before</span></div><div class="btn block mt20" data-a="done:Added">${ic("check")}Add</div>`,
+		rem: (st, n) => { const [h, t, i, from, rep] = REM[+n]; return `<div class="row" style="gap:12px;margin:0 4px"><div class="ic" style="width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:24px;background:var(--app-soft);color:var(--app)">${ic(i)}</div><div class="grow"><div class="ttl" style="margin:0">${t}</div><div class="muted small">${h} · ${rep}</div></div></div>` +
+			`<div class="row mt16" style="gap:8px"><div class="btn quiet sm" data-a="done:Snoozed">${ic("alarm")}Snooze</div><div class="btn quiet sm" data-a="done:Off for today">Off today</div></div>` + link(from, i, t, from === "skin" ? "routine" : "today", ""); },
+		person: (st, n) => { const nm = ["ADAC Pannenhilfe", "Auskunft 11833", "congstar Service"][+n]; return `<div class="ttl" style="font-size:24px">${nm}</div><div class="grid3">${[["phone_outline", "Call"], ["message_text_outline", "Message"], ["pencil_outline", "Edit"]].map(([i, l]) => `<div class="card flat" style="text-align:center;padding:14px 6px" data-a="done:${l}">${ic(i, "font-size:24px;color:var(--app)")}<div class="small b mt8">${l}</div></div>`).join("")}</div>`; },
+		track: st => `<div class="ttl">Track</div>${seg(st, "trkk", [["p", "Parcel"], ["pr", "Price"], ["pg", "Page"], ["g", "Gift"]])}<input class="in mt12" placeholder="Number or link"><div class="btn block mt16" data-a="done:Added">${ic("plus")}Add</div>`,
+		baikal: st => `<div class="ttl">Baikal</div><input class="in" placeholder="User" value="pj"><input class="in mt8" type="password" placeholder="Password"><div class="btn block mt16" data-a="done:Saved">Save</div>`,
+		lang: langSheet,
+	},
+	notes: ["<b>4 tabs</b>: Weather left the dock – it is the Today card, tap → sheet with hours and 7 days, no map.", "<b>Reminders from every app</b> land on Today (alarms from System, Work focus, Mind check-in, Skin routine) with a source tag; tap → that app.", "<em>Debited this week</em> is gone – money lives in Expenses (Due › Debits).", "The Baikal password prompt moved to Settings as one row with a warning dot.", "Cog on Today opens the one settings page; Language last."],
+};
+
+// Kitchen ─────────────────────────────────────────────────────────────────
+const RECIPES = [["Protein Brownie Bites", "18 min", "66 kcal", 5, ["fits", "health"], "#6b4a33", "#2b1c12"], ["Pineapple Pizza Bake", "40 min", "", 6, [], "#b8762e", "#3a2410"], ["High Protein Honey Butter Chicken Alfredo Pasta", "40 min", "640 kcal", 11, ["health"], "#c79a52", "#3b2a14"]];
+const SHOP0 = [["Chicken broth", "100 g"], ["Yogurt", ""], ["Peanut butter", ""], ["Unsalted butter", "50 g"], ["Light cream cheese", "100 g"], ["Chicken breast", "600 g"], ["Black pepper", "1"], ["Parsley", "50 g"], ["Fettuccine", "250 g"]];
+const PANTRY = { fridge: [["Greek yogurt", 120, 500, "g", "2 days"], ["Butter", 140, 250, "g"], ["Parmesan", 90, 150, "g", "5 days"], ["Milk", 300, 1000, "ml", "Tomorrow"]], cupboard: [["Pasta", 1000, 1000, "g"], ["Rice", 600, 1000, "g"], ["Oats", 300, 500, "g"], ["Olive oil", 150, 750, "ml"], ["Red lentils", 400, 500, "g"], ["Peanut butter", 300, 350, "g"]], freezer: [["Frozen berries", 500, 750, "g"], ["Salmon", 2, 2, "pcs"]] };
+A.kitchen = {
+	tabs: [["cook", "chef_hat", "Cook"], ["shop", "cart_outline", "Shop"], ["pantry", "fridge_outline", "Pantry"]],
+	init: { cf: "all", pl: "fridge", shop: SHOP0.map(([n, q]) => ({ n, q, done: false })), tg: { pantryAuto: true } },
+	views: {
+		cook: st => {
+			const rs = RECIPES.map((r, k) => [r, k]).filter(([r]) => st.cf === "all" || (st.cf === "now" ? r[3] === 0 : r[4].includes(st.cf)));
+			return hdr("Cook", [["magnify", "toast:Search recipes"], ["cog_outline", "page:settings"]]) +
+				chips(st, "cf", [["all", "All"], ["fits", "Fits today"], ["now", "Can cook now"], ["health", "Health"]]) +
+				link("health", "heart_pulse", "Nutrition today", "food") +
+				`<div class="mt12">${rs.length ? rs.map(([[t, tm, kc, miss, , c1, c2], k]) => `<div class="rc" data-a="page:recipe:${k}"><div class="cover" style="--c1:${c1};--c2:${c2}"></div><div class="grow"><div class="tt">${t}</div><div class="st">${[tm, kc, miss + " missing"].filter(Boolean).join(" · ")}</div></div></div>`).join("") : empty("chef_hat", "Nothing ready")}</div>`;
+		},
+		shop: st => {
+			const left = st.shop.filter(x => !x.done).length;
+			const row = (x, k) => `<div class="swr" data-sw="${k}"><div class="del">${ic("delete_outline")}</div>${li({ pre: `<div class="ck${x.done ? " on" : ""}" data-a="fn:tick:${k}">${x.done ? ic("check") : ""}</div>`, t: x.n, end: `<span class="qty">${x.q}</span>`, cls: x.done ? "done" : "" })}</div>`;
+			const open = st.shop.map((x, k) => [x, k]).filter(([x]) => !x.done), done = st.shop.map((x, k) => [x, k]).filter(([x]) => x.done);
+			return hdr("Shop", [["receipt", "sheet:receipt"], ["plus", "sheet:item"]]) +
+				sect("To buy", `${left} left`) + (st.shop.length ? `<div class="list">${open.map(([x, k]) => row(x, k)).join("")}${done.map(([x, k]) => row(x, k)).join("")}</div>` : empty("cart_outline", "All bought")) +
+				sect("On sale") + `<div class="list">${empty("tag_outline", "No offers")}</div>`;
+		},
+		pantry: st => {
+			const items = st.pl === "use" ? Object.values(PANTRY).flat().filter(x => x[4]) : PANTRY[st.pl];
+			return hdr("Pantry", [["barcode_scan", "toast:Scan"], ["plus", "sheet:item"]]) +
+				chips(st, "pl", [["fridge", "Fridge", "fridge_outline"], ["cupboard", "Cupboard", "cupboard_outline"], ["freezer", "Freezer", "snowflake"], ["use", "Use up", "clock_outline"]]) +
+				`<div class="mt8">${list(items.map(([n, have, full, u, soon]) => li({ t: n, s: `<div class="bar mt4" style="height:5px;width:120px"><i style="width:${Math.min(100, have / full * 100)}%"></i></div>`, end: soon ? `<span class="pill warn">${soon}</span>` : `<span class="qty">${have} ${u}</span>`, a: `sheet:stock:${n}` })))}</div>`;
+		},
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Household", [srow(st, "account_multiple_outline", "Members", "You, ev"), srow(st, "fridge_outline", "Pantry from receipts", "", { tg: "pantryAuto" })]) +
+			sgroup("Offers", [srow(st, "tag_outline", "marktguru key", "Missing", { warn: true, a: "sheet:key" }), srow(st, "storefront_outline", "Stores", "3")]) +
+			sgroup("Receipts", [srow(st, "wallet_outline", "Save to", "Expenses")]) +
+			lang(st),
+		recipe: (st, k) => { const [t, tm, kc, miss, , c1, c2] = RECIPES[+k]; return back("") +
+			`<div class="cover" style="height:180px;border-radius:26px;--c1:${c1};--c2:${c2}"></div><div class="large" style="font-size:26px;margin-top:14px">${t}</div>` +
+			`<div class="row mt8" style="flex-wrap:wrap;gap:6px"><span class="pill">${ic("clock_outline")}${tm}</span>${kc ? `<span class="pill">${ic("fire")}${kc}</span>` : ""}<span class="pill warn">${miss} missing</span></div>` +
+			`<div class="btn block mt20" data-a="toast:${miss} added to Shop">${ic("cart_outline")}Add ${miss} missing to Shop</div><div class="btn block quiet mt8" data-a="toast:Cooking">${ic("chef_hat")}Cook</div>` +
+			link("health", "silverware_fork_knife", "Log as eaten", "food"); },
+	},
+	sheets: {
+		receipt: st => `<div class="ttl">Receipt</div><div class="cam">${ic("camera_outline")}</div><div class="btn block mt16" data-a="fn:toExpenses">${ic("wallet_outline")}Save to Expenses</div>`,
+		item: st => `<div class="ttl">Add</div><input class="in" placeholder="Item"><div class="row mt12" style="gap:6px;flex-wrap:wrap">${["Milk", "Eggs", "Bananas", "Coffee beans"].map(n => `<span class="chip">${n}</span>`).join("")}</div><div class="btn block mt16" data-a="done:Added">${ic("plus")}Add</div>`,
+		stock: (st, n) => `<div class="ttl">${n}</div><div class="row" style="gap:8px"><div class="btn quiet sm grow" data-a="done:${n} used up">Used up</div><div class="btn tonal sm grow" data-a="done:${n} added to Shop">${ic("cart_outline")}To Shop</div></div>`,
+		key: st => `<div class="ttl">marktguru key</div><input class="in" placeholder="Key"><div class="btn block mt16" data-a="done:Saved">Save</div>`,
+		lang: langSheet,
+	},
+	fn: {
+		tick: (st, k) => { st.shop[+k].done = !st.shop[+k].done; },
+		toExpenses: st => { st.sheet = null; return { t: "Saved to Expenses", u: "Open", a: "go:expenses:receipts:" }; },
+	},
+	notes: ["<b>3 tabs</b>: Cook, Shop, Pantry. <em>Spent</em> left – receipts go to Expenses (receipt icon in Shop → Save to Expenses).", "Cook's filter chips sit under the header, not under the dock.", "<em>Left today</em> nutrition belongs to Health: one link row on Cook.", "Shop: one list, swipe a row left to delete (no trash icons); <b>On sale</b> is a section of Shop.", "<em>Use up</em> is a Pantry chip; the missing marktguru key is a settings row with a warning dot."],
+};
+
+// Health ──────────────────────────────────────────────────────────────────
+A.health = {
+	tabs: [["plan", "calendar_today", "Plan"], ["food", "silverware_fork_knife", "Food"], ["progress", "chart_line", "Progress"], ["watch", "watch", "Watch"]],
+	init: { water: 3, pg: "body", wt: "today", tg: { phoneN: true, pcN: true, breaks: true, keep: true } },
+	views: {
+		plan: st => hdr("Plan", [["cog_outline", "page:settings"]], "Thursday") +
+			`<div class="hero glow"><div class="lbl small muted">Today's workout</div><div style="font-size:24px;font-weight:750;letter-spacing:-.5px;margin-top:4px">Upper body</div><div class="small muted mt4">6 exercises · about 35 min</div><div class="btn mt16" data-a="page:workout">${ic("play")}Start</div></div>` +
+			`<div class="card mt12"><div class="lbl">This week</div><div class="wk mt8">${["M", "T", "W", "T", "F", "S", "S"].map((d, k) => `<div>${d}<i class="${k === 1 ? "d" : k === 3 ? "t" : ""}"></i></div>`).join("")}</div></div>` +
+			`<div class="card mt12"><div class="row"><div class="grow"><div class="lbl">${ic("cup_water")}Water</div><div class="mid mt4">${st.water} <span class="muted" style="font-size:15px">of 8 glasses</span></div></div><div class="btn tonal sm" data-a="fn:water">${ic("plus")}Glass</div></div><div class="bar mt12"><i style="width:${st.water / 8 * 100}%"></i></div></div>` +
+			link("mind", "head_heart_outline", "Mood & headaches", "today"),
+		food: st => hdr("Food", [["barcode_scan", "sheet:addfood"], ["plus", "sheet:addfood"]]) +
+			`<div class="card"><div class="row" style="gap:16px"><div class="ring" style="--p:58;width:96px;height:96px"><div style="text-align:center"><b style="font-size:20px">1,180</b><div class="tiny muted">kcal left</div></div></div><div class="grow">${[["Protein", 62, "84 g"], ["Carbs", 48, "130 g"], ["Fat", 40, "38 g"]].map(([n, p, v]) => `<div class="macro" style="grid-template-columns:52px 1fr 42px"><span class="muted">${n}</span><div class="bar" style="height:6px"><i style="width:${p}%"></i></div><span class="num small">${v}</span></div>`).join("")}</div></div></div>` +
+			sect("Eaten", "3") + list([["weather_sunny", "Breakfast", "420 kcal"], ["silverware_fork_knife", "Lunch", "610 kcal"], ["food_apple_outline", "Snack", "66 kcal"]].map(([i, t, k]) => li({ i, t, end: k, a: "toast:" + t }))) +
+			link("kitchen", "chef_hat", "Recipes & pantry", "cook"),
+		progress: st => {
+			const b = { body: `<div class="card"><div class="lbl">${ic("scale_bathroom")}Weight · 90 days</div><svg viewBox="0 0 300 70" class="mt12" width="100%" height="70"><path d="M5 22 C50 26 80 30 120 34 S200 44 240 46 S280 52 295 50" fill="none" stroke="var(--app)" stroke-width="3" stroke-linecap="round"/></svg></div>` + sect("Level per muscle") + list([["Chest", 3, 60], ["Back", 4, 35], ["Legs", 2, 80], ["Core", 3, 20]].map(([m, l, p]) => li({ i: "arm_flex_outline", ia: true, t: m, s: `<div class="bar mt4" style="height:5px;width:140px"><i style="width:${p}%"></i></div>`, end: `level ${l}` }))),
+				photos: `<div class="grid3">${Array.from({ length: 6 }, (_, k) => `<div class="ph" data-a="toast:Photo">${ic("image_outline")}</div>`).join("")}</div><div class="btn block tonal mt12" data-a="toast:Compare">${ic("compare")}Compare</div>`,
+				cards: `<div class="row" style="margin:4px 4px 10px"><b class="grow">Collection</b><span class="small muted">3 of 12</span></div><div class="grid3">${Array.from({ length: 12 }, (_, k) => `<div class="cardx${k < 3 ? " got" : ""}">${ic(k < 3 ? "star_four_points_outline" : "lock_outline")}</div>`).join("")}</div>` }[st.pg];
+			return hdr("Progress", [["camera_outline", "toast:Take photos"]]) + chips(st, "pg", [["body", "Body"], ["photos", "Photos"], ["cards", "Cards"]]) + `<div class="mt8">${b}</div>`;
+		},
+		watch: st => {
+			const b = { today: `<div class="grid2"><div class="card"><div class="lbl">${ic("shoe_print")}Steps</div><div class="mid mt8">5,420</div></div><div class="card"><div class="lbl">${ic("heart_outline")}Resting</div><div class="mid mt8">58 <small class="muted" style="font-size:13px">bpm</small></div></div><div class="card"><div class="lbl">${ic("lightning_bolt")}PAI</div><div class="mid mt8">64</div></div><div class="card"><div class="lbl">${ic("head_heart_outline")}Stress</div><div class="mid mt8">31</div></div></div>`,
+				sleep: `<div class="card"><div class="lbl">${ic("sleep")}Last night</div><div class="mid mt8">7 h 12</div><div class="bars mt12">${[50, 70, 40, 85, 60, 75, 65].map(h => `<i style="height:${h}%"></i>`).join("")}</div></div>`,
+				body: `<div class="grid2"><div class="card"><div class="lbl">SpO₂</div><div class="mid mt8">97 %</div></div><div class="card"><div class="lbl">VO₂max</div><div class="mid mt8">44</div></div></div>`,
+				insights: list([li({ i: "sleep", ia: true, t: "Sleep", s: "avg 7 h 05 · 7 days" }), li({ i: "heart_outline", ia: true, t: "Resting HR", s: "avg 59 · 7 days" })]) }[st.wt];
+			return hdr("Watch", [["sync", "toast:Synced"]]) + `<div style="margin:6px 0 14px">${seg(st, "wt", [["today", "Today"], ["sleep", "Sleep"], ["body", "Body"], ["insights", "Insights"]])}</div>` + b;
+		},
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Profile", [srow(st, "account_outline", "Profile", "")]) +
+			sgroup("Training", [srow(st, "calendar_today", "Days a week", "3"), srow(st, "timer_outline", "Minutes per session", "35"), srow(st, "dumbbell", "Equipment", "Dumbbells")]) +
+			sgroup("Watch", [srow(st, "watch", "Device", "Connected"), srow(st, "watch_variant", "Faces", ""), srow(st, "link_variant", "Keep connected", "", { tg: "keep" }), srow(st, "alarm", "Alarms", "Calendar", { a: "go:calendar:today:" })]) +
+			sgroup("Notifications", [srow(st, "cellphone", "Phone notifications", "", { tg: "phoneN" }), srow(st, "monitor", "PC notifications", "", { tg: "pcN" }), srow(st, "cup_water", "Water & breaks", "", { tg: "breaks" })]) +
+			lang(st),
+		workout: st => back("Upper body") + list([["Push-ups", "3 × 10"], ["Rows", "3 × 10"], ["Shoulder press", "3 × 8"], ["Curls", "3 × 12"], ["Plank", "3 × 40 s"], ["Stretch", "5 min"]].map(([t, s], k) => li({ pre: `<div class="ic app" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:700">${k + 1}</div>`, t, s }))) + `<div class="btn block mt16" data-a="toast:Workout started">${ic("play")}Start</div>`,
+	},
+	sheets: {
+		addfood: st => `<div class="ttl">Add food</div><div class="search">${ic("magnify")}Search food</div>` +
+			`<div class="row mt12" style="gap:8px"><div class="btn quiet sm grow" data-a="toast:Scan">${ic("barcode_scan")}Barcode</div><div class="btn quiet sm grow" data-a="toast:Photo">${ic("camera_outline")}Label</div></div>` +
+			`<div class="sg">From Kitchen</div>` + list([li({ i: "chef_hat", t: "Protein Brownie Bites", s: "Recipe · 66 kcal", end: srcp("kitchen"), a: "done:Logged" }), li({ i: "fridge_outline", t: "Greek yogurt", s: "Pantry", end: srcp("kitchen"), a: "done:Logged" })]),
+		lang: langSheet,
+	},
+	fn: { water: st => { st.water = st.water >= 8 ? 0 : st.water + 1; } },
+	notes: ["<b>4 tabs</b>: Plan, Food, Progress, Watch. <em>Album</em> is a Progress chip (Cards).", "Watch keeps Today, Sleep, Body, Insights as a segment; <em>Device</em> moved to Settings.", "<b>One Settings page</b> with groups Profile, Training, Watch, Notifications – instead of 6 settings-like pages.", "Food owns the totals; foods, recipes and barcodes come from Kitchen (one Open Food Facts lookup).", "Mood and headaches moved to Mind (one link row on Plan); watch alarms live in Calendar.", "No help sentences."],
+};
+
+// Expenses ────────────────────────────────────────────────────────────────
+const GROUPS = [["Flat", "home_outline", "#46c9a6", "720 €", [["Rent", "600 €"], ["Electricity", "79 €"], ["Internet", "41 €"]]], ["Subscriptions", "television_classic", "#86b1ff", "38 €", [["Music", "11 €"], ["Video", "14 €"], ["Cloud storage", "3 €"], ["Phone", "10 €"]]], ["Car", "car_outline", "#ffc671", "102 €", [["Insurance", "62 €"], ["Tax", "40 €"]]]];
+A.expenses = {
+	tabs: [["overview", "wallet_outline", "Overview"], ["due", "calendar_clock", "Due"], ["receipts", "receipt", "Receipts"]],
+	init: { rf: "all", ev: "Month", tg: { dueRem: true, notice: true } },
+	views: {
+		overview: st => hdr("Expenses", [["plus", "sheet:new"], ["cog_outline", "page:settings"]]) +
+			`<div class="hero glow"><div class="lbl small muted">December · your part</div><div class="big mt8">860 €</div><div class="small muted mt8">3 groups · 9 entries</div></div>` +
+			sect("Groups") + `<div class="grid2">${GROUPS.map(([n, i, c, v, it], k) => `<div class="gt" style="--gc:${c}" data-a="page:group:${k}"><div class="g">${ic(i)}</div><div class="n">${n}</div><div class="v">${v}</div><div class="small muted">${it.length} entries</div></div>`).join("")}<div class="gt" data-a="sheet:new" style="display:grid;place-items:center;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line);background:none">${ic("plus", "font-size:26px")}</div></div>` +
+			`<div class="card mt12"><div class="row"><div class="grow"><div class="lbl">${ic("lightning_bolt")}Electricity</div><div class="mid mt4">79 € <span class="muted" style="font-size:14px">a month</span></div><div class="small muted mt4">Forecast 59 €</div></div></div></div>` +
+			link("smarthome", "home_lightbulb_outline", "Energy use", "", ""),
+		due: st => hdr("Due") + sect("This week") +
+			list([["18", "Fri", "Insurance", "62 €"], ["21", "Mon", "Phone", "10 €"]].map(([d, w, t, v]) => li({ pre: `<div class="dd"><b>${d}</b><span>${w}</span></div>`, t, s: "Car · Subscriptions".split(" · ")[t === "Phone" ? 1 : 0], end: v, a: "toast:" + t }))) +
+			sect("Later") + list([li({ pre: `<div class="dd"><b>1</b><span>Jan</span></div>`, t: "Rent", s: "Flat", end: "600 €" }), li({ pre: `<div class="dd"><b>3</b><span>Jan</span></div>`, t: "Electricity", s: "Flat", end: "79 €" })]) +
+			sect("Debits", "this week") + list([li({ i: "bank_outline", ia: true, t: "Internet", s: "Debited Tue 15", end: "41 €" }), li({ i: "bank_outline", ia: true, t: "Music", s: "Debited Mon 14", end: "11 €" })]),
+		receipts: st => {
+			const R = [["Groceries", "Tue 15", "23.40 €", "kitchen"], ["Groceries", "Sat 12", "41.85 €", "kitchen"], ["Groceries", "Tue 8", "17.10 €", "kitchen"], ["Pharmacy", "Mon 7", "8.95 €", ""]];
+			const rs = R.filter(r => st.rf === "all" || (st.rf === "kitchen" ? r[3] : !r[3]));
+			return hdr("Receipts", [["camera_outline", "toast:Scan receipt"]]) + chips(st, "rf", [["all", "All"], ["kitchen", "Kitchen"], ["other", "Other"]]) +
+				`<div class="card mt8"><div class="lbl">December</div><div class="mid mt4">91.30 €</div></div><div class="mt12"></div>` +
+				list(rs.map(([t, d, v, s]) => li({ i: s ? "cart_outline" : "receipt", ia: true, t, s: d + (s ? ` · ${NAME.kitchen}` : ""), end: v, a: "toast:" + t })));
+		},
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Money", [srow(st, "cash_multiple", "Net income a month", "Not set")]) +
+			sgroup("Reminders", [srow(st, "bell_outline", "Due payments", "", { tg: "dueRem" }), srow(st, "calendar_clock", "Notice periods", "", { tg: "notice" })]) +
+			sgroup("Sources", [srow(st, "cart_outline", "Kitchen receipts", "Groceries"), srow(st, "bank_outline", "Debits", "Calendar")]) +
+			lang(st),
+		group: (st, k) => { const [n, i, c, v, it] = GROUPS[+k]; return back(n, `<div class="ib sm ghost" data-a="toast:Members">${ic("account_multiple_outline")}</div>`) +
+			`<div class="card tint" style="--app:${c}"><div class="lbl">A month</div><div class="big mt8">${v}</div></div><div class="mt12"></div>` + list(it.map(([t, a]) => li({ t, s: "monthly", end: a, a: "toast:" + t }))); },
+	},
+	sheets: {
+		new: st => `<div class="ttl">New entry</div><input class="in" placeholder="Name"><input class="in mt8" placeholder="Amount €" inputmode="decimal"><div class="mt12">${seg(st, "ev", [["Month", "A month"], ["Year", "A year"], ["Once", "Once"]])}</div><div class="row mt12" style="gap:6px">${GROUPS.map(([n], k) => `<span class="chip${k ? "" : " on"}">${n}</span>`).join("")}</div><div class="btn block mt16" data-a="done:Saved">Save</div>`,
+		lang: langSheet,
+	},
+	notes: ["<b>The one place for money.</b> 3 tabs: Overview, Due, <b>Receipts</b> (new).", "Receipts: Kitchen's <em>Save to Expenses</em> lands here, chip Kitchen / Other.", "Due gets a <b>Debits</b> section – the <em>Debited this week</em> that used to sit on Calendar's Today.", "Electricity payment and forecast stay here; the energy use itself is one link row to Smart Home.", "Cog on Overview, Language last."],
+};
+
+// Mind ────────────────────────────────────────────────────────────────────
+const JR = [["Today", [["emoticon_outline", "Morning check-in", "Mood 4 of 5", "checkin"], ["head_alert_outline", "Headache", "Strength 2", "headache"]]], ["Yesterday", [["emoticon_outline", "Evening check-in", "Mood 3 of 5", "checkin"], ["book_open_page_variant", "Journal", "140 words", "entry"], ["note_text_outline", "Note", "2 lines", "note"]]], ["Tue 15", [["hand_heart_outline", "Gratitude", "3 things", "entry"], ["microphone", "Voice", "1:12", "entry"]]]];
+A.mind = {
+	tabs: [["today", "emoticon_outline", "Today"], ["journal", "book_open_page_variant", "Journal"], ["insights", "chart_timeline_variant", "Insights"]],
+	init: { jf: "all", ins: "30", ed: "Journal", mood: 4, energy: 3, anx: 2, stress: 2, ha: false, hs: "Light", tg: { lock: true, share: false } },
+	views: {
+		today: st => hdr("Today", [["cog_outline", "page:settings"]], "Thursday, December 17") +
+			`<div class="hero glow"><div class="lbl small muted">Evening</div><div style="font-size:22px;font-weight:750;letter-spacing:-.4px;margin-top:4px">How are you?</div><div class="btn mt16" data-a="page:checkin">${ic("emoticon_outline")}Check in</div></div>` +
+			`<div class="grid2 mt12"><div class="card" data-a="page:editor"><div class="lbl">${ic("pencil_outline")}Write</div><div class="b mt8">Entry</div></div><div class="card" data-a="sheet:headache"><div class="lbl">${ic("head_alert_outline")}Headache</div><div class="b mt8">Log</div></div></div>` +
+			`<div class="card mt12"><div class="lbl">This week</div><div class="moods mt8">${[["M", 4], ["T", 3], ["W", 4], ["T", 0], ["F", -1], ["S", -1], ["S", -1]].map(([d, m]) => `<div>${d}<i style="background:${m > 0 ? `color-mix(in oklab, var(--app) ${m * 22}%, var(--surface-2))` : "var(--surface-2)"};${m === 0 ? "box-shadow:inset 0 0 0 2px var(--app)" : ""}"></i></div>`).join("")}</div></div>`,
+		journal: st => {
+			const keep = t => st.jf === "all" || st.jf === t;
+			const groups = JR.map(([d, rows]) => [d, rows.filter(r => keep(r[3]))]).filter(([, r]) => r.length);
+			return hdr("Journal", [["magnify", "toast:Search"], ["plus", "page:editor"]]) +
+				chips(st, "jf", [["all", "All"], ["checkin", "Check-ins"], ["entry", "Entries"], ["note", "Notes"], ["headache", "Headaches"]]) +
+				(groups.length ? groups.map(([d, rows]) => `<div class="sg">${d}</div>` + list(rows.map(([i, t, s, k]) => li({ i, ia: true, t, s, a: k === "headache" ? "sheet:headache" : k === "checkin" ? "page:checkin" : "page:editor" })))).join("") : empty("book_open_page_variant", "No entries"));
+		},
+		insights: st => {
+			let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+			const n = st.ins === "30" ? 30 : st.ins === "90" ? 90 : 364;
+			const px = Array.from({ length: n }, () => { const m = Math.floor(rnd() * 5); return `<i style="background:color-mix(in oklab, var(--app) ${15 + m * 20}%, var(--surface-2))"></i>`; }).join("");
+			return hdr("Insights") + `<div style="margin:6px 0 14px">${seg(st, "ins", [["30", "30 days"], ["90", "90 days"], ["year", "Year"]])}</div>` +
+				`<div class="card"><div class="lbl">Mood</div><div class="px mt12">${px}</div></div>` +
+				sect("Patterns") + list([["sleep", "Sleep", "3.9 against 3.4"], ["shoe_print", "Steps", "3.8 against 3.5"], ["dumbbell", "Training", "4.0 against 3.5"], ["head_alert_outline", "Headache days", "2 of 30"]].map(([i, t, s]) => li({ i, ia: true, t, s, end: ic("chevron_right"), a: "toast:" + t })));
+		},
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Privacy", [srow(st, "lock_outline", "App lock", "", { tg: "lock" }), srow(st, "timer_outline", "Lock after", "Immediately"), srow(st, "key_variant", "Recovery key", "")]) +
+			sgroup("Reminders", [srow(st, "bell_outline", "Check-in reminders", "Calendar", { a: "go:calendar:today:" })]) +
+			sgroup("Data", [srow(st, "link_variant", "Sources", "Health"), srow(st, "heart_pulse", "Mood to Health", "", { tg: "share" }), srow(st, "database_export_outline", "Export", ""), srow(st, "delete_outline", "Delete everything", "", { cls: "danger" })]) +
+			lang(st),
+		checkin: st => back("Check-in", `<div class="btn sm" data-a="pop:Saved">Save</div>`) +
+			[["mood", "Mood"], ["energy", "Energy"], ["anx", "Anxiety"], ["stress", "Stress"]].map(([k, l]) => `<div class="b mt16" style="margin-left:4px">${l}</div><div class="scale">${[1, 2, 3, 4, 5].map(v => `<div class="${+st[k] === v ? "on" : ""}" data-a="set:${k}:${v}">${v}</div>`).join("")}</div>`).join("") +
+			`<div class="list mt20">${srow(st, "head_alert_outline", "Headache", "", { tg: "ha" })}</div>` +
+			(st.tg.ha ? `<div class="mt12">${seg(st, "hs", [["Light", "Light"], ["Medium", "Medium"], ["Strong", "Strong"]])}</div>` : ""),
+		editor: st => {
+			const body = {
+				Journal: `<textarea class="in" placeholder="Write"></textarea>`,
+				Gratitude: [1, 2, 3].map(n => `<input class="in${n > 1 ? " mt8" : ""}" placeholder="${n}.">`).join(""),
+				Thought: ["Situation", "Thought", "For", "Against", "Balanced thought"].map((p, k) => `<input class="in${k ? " mt8" : ""}" placeholder="${p}">`).join(""),
+				Voice: `<div style="display:grid;place-items:center;padding:30px 0"><div class="sh-cookie" style="width:110px;height:110px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:44px" data-a="toast:Recording">${ic("microphone")}</div><div class="mid mt16">0:00</div></div>`,
+				Note: `<input class="in" placeholder="Title"><textarea class="in mt8" placeholder="Note"></textarea>`,
+			}[st.ed];
+			return back("New", `<div class="btn sm" data-a="pop:Saved">Save</div>`) + chips(st, "ed", [["Journal", "Journal", "book_open_page_variant"], ["Gratitude", "Gratitude", "hand_heart_outline"], ["Thought", "Thought", "thought_bubble_outline"], ["Voice", "Voice", "microphone"], ["Note", "Note", "note_text_outline"]]) + `<div class="mt12">${body}</div>`;
+		},
+	},
+	sheets: {
+		headache: st => `<div class="ttl">Headache</div>${seg(st, "hs", [["Light", "Light"], ["Medium", "Medium"], ["Strong", "Strong"]])}<div class="sg">Where</div><div class="row" style="gap:6px;flex-wrap:wrap">${["Forehead", "Temples", "Back of head", "One side"].map((w, k) => `<span class="chip${st.where === w ? " on" : ""}" data-a="set:where:${w}">${w}</span>`).join("")}</div><div class="btn block mt20" data-a="done:Headache logged">Save</div>`,
+		lang: langSheet,
+	},
+	notes: ["<b>Owns mood, headaches and notes</b>: Headache moved in from Health, Notes from Work.", "4 entry editors (Journal, Gratitude, Thought, Voice) + Note are <b>one editor</b> with a type chip row.", "Journal filters are chips: Check-ins, Entries, Notes, Headaches.", "Check-in reminders are delivered by Calendar (one settings row links there).", "Dock labels translated with the app language; Language last in Settings."],
+};
+
+// Skin ────────────────────────────────────────────────────────────────────
+const SLOTS = [["am", "Morning", "weather_sunny", "08:00", ["Cleanser", "Vitamin C serum", "Moisturiser", "Sunscreen SPF 50"]], ["sh", "Before shower", "shower_head", "19:00", ["Cleansing oil"]], ["pm", "Evening", "weather_night", "21:30", ["Cleanser", "Retinal", "Moisturiser"]]];
+const PRODUCTS = { mine: [["Cleanser", "Face · Opened Nov 3"], ["Vitamin C serum", "Face · 2 mo left"], ["Moisturiser", "Face"], ["Sunscreen SPF 50", "SPF"], ["Retinal", "Face · evenings"], ["Cleansing oil", "Body"]], wish: [["Body lotion", "Body"]], used: [["Toner", "Face · Used up"]] };
+A.skin = {
+	tabs: [["today", "calendar_today", "Today"], ["products", "lotion_outline", "Products"], ["routine", "format_list_checks", "Routine"]],
+	init: { shw: "yes", pf: "mine", done: {}, tg: { ask: true, plan: true, sport: true, remind: true } },
+	views: {
+		today: st => hdr("Today", [["cog_outline", "page:settings"]], "Thursday, December 17") +
+			`<div class="card row" style="margin-bottom:10px"><div class="grow b">${ic("shower_head", "color:var(--app);font-size:20px;margin-right:6px")}Shower today?</div><span class="chip${st.shw === "yes" ? " on" : ""}" data-a="set:shw:yes">Yes</span><span class="chip${st.shw === "no" ? " on" : ""}" data-a="set:shw:no">No</span></div>` +
+			SLOTS.filter(s => s[0] !== "sh" || st.shw === "yes").map(([k, l, i, t, steps]) => `<div class="slot"><div class="sh">${ic(i)}${l}<span>${t}</span></div>${steps.map((p, n) => { const id = k + n, d = st.done[id]; return `<div class="step${d ? " done" : ""}" data-a="fn:chk:${id}"><div class="ck${d ? " on" : ""}">${d ? ic("check") : ""}</div><span>${p}</span></div>`; }).join("")}</div>`).join(""),
+		products: st => hdr("Products", [["barcode_scan", "toast:Scan"], ["plus", "toast:Add product"]]) +
+			chips(st, "pf", [["mine", "Mine"], ["wish", "Wishlist"], ["used", "Used up"]]) +
+			`<div class="mt8">${PRODUCTS[st.pf].length ? list(PRODUCTS[st.pf].map(([t, s]) => li({ i: "lotion_outline", ia: true, t, s, end: ic("chevron_right"), a: `page:product:${t}` }))) : empty("lotion_outline", "No products")}</div>`,
+		routine: st => hdr("Routine", [["auto_fix", "toast:Suggest"]]) +
+			SLOTS.map(([k, l, i, t, steps]) => `<div class="slot"><div class="sh">${ic(i)}${l}<span>${t}</span></div>${steps.map((p, n) => `<div class="step"><span>${p}</span><div class="dl">${["M", "T", "W", "T", "F", "S", "S"].map((d, j) => `<i class="${p === "Retinal" ? (j % 2 ? "" : "on") : "on"}">${d}</i>`).join("")}</div></div>`).join("")}</div>`).join("") +
+			link("calendar", "calendar_month", "Reminders & shower days", "today"),
+	},
+	pages: {
+		settings: st => back("Settings") +
+			sgroup("Times", SLOTS.map(([k, l, i, t]) => srow(st, i, l, t))) +
+			sgroup("Shower", [srow(st, "shower_head", "Ask about shower", "", { tg: "ask" }), srow(st, "calendar_month", "Plan shower days", "", { tg: "plan" }), srow(st, "counter", "Per week", "Auto")]) +
+			sgroup("Routine", [srow(st, "bell_outline", "Routine reminders", "", { tg: "remind" }), srow(st, "dumbbell", "Training days from Health", "", { tg: "sport" }), srow(st, "face_woman_shimmer_outline", "My skin", "")]) +
+			lang(st),
+		product: (st, t) => back(t, `<div class="ib sm ghost" data-a="toast:Edit">${ic("pencil_outline")}</div>`) +
+			`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ok">${ic("check")}Safe</span><span class="pill">Face</span></div>` +
+			sect("Ingredients", "") + `<div class="card small muted" style="line-height:1.6">Aqua, Glycerin, Niacinamide, Panthenol, …</div>` +
+			`<div class="btn block mt16" data-a="toast:Added to routine">${ic("format_list_checks")}Add to routine</div>`,
+	},
+	sheets: { lang: langSheet },
+	fn: { chk: (st, id) => { st.done[id] = !st.done[id]; } },
+	notes: ["<b>3 tabs</b>: Today, Products, Routine. Its own <em>Calendar</em> tab is gone – shower days and routine reminders show in Calendar (link row on Routine).", "Products filter by chips Mine / Wishlist / Used up.", "One cog for settings; no bell or card entry into settings.", "Training days still come from Health (one setting)."],
+};
+
+// ── who owns what ───────────────────────────────────────────────────────
+const OWN = [["Food items, recipes, barcodes", "kitchen", "<b>Health</b> Food adds from Kitchen; one Open Food Facts lookup"], ["Nutrition totals", "health", "<b>Kitchen</b> Cook: one link row"], ["Money", "expenses", "<b>Kitchen</b> receipts and <b>Calendar</b> debits land here"], ["Mood, headaches, notes", "mind", "<b>Health</b> Plan: one link row · Notes from Work"], ["Reminders & alarms", "calendar", "<b>Skin</b>, <b>Mind</b>, Work, System send theirs here"], ["Routine & products", "skin", "<b>Calendar</b> shows its reminders and shower days"]];
+document.getElementById("own").innerHTML = OWN.map(([k, a, l]) => `<div class="card" style="--a:${ACC[a][0]}"><div class="k">${k}</div><div class="o">${mark(a)}${NAME[a]}</div><div class="l">${l}</div></div>`).join("");
+
+// ── engine ─────────────────────────────────────────────────────────────
+const S = {};
+const status = `<div class="status"><span>9:41</span><span>${ic("wifi")}${ic("battery_80")}</span></div>`;
+const prevKey = {};
+function render(app) {
+	const d = A[app], st = S[app], scr = document.getElementById("s-" + app);
+	const top = st.stack[st.stack.length - 1];
+	const key = top ? top.id + ":" + top.arg : st.tab;
+	const old = scr.querySelector(".scroll"), keep = old && prevKey[app] === key ? old.scrollTop : 0;
+	const body = top ? d.pages[top.id](st, top.arg) : d.views[st.tab](st);
+	const dock = top ? "" : `<div class="dock">${d.tabs.map(([id, i, l]) => `<div class="${st.tab === id ? "on" : ""}" data-a="tab:${id}">${ic(i)}<span>${l}</span></div>`).join("")}</div>`;
+	const sheet = st.sheet ? `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${d.sheets[st.sheet.id](st, st.sheet.arg)}</div>` : "";
+	const toast = st.toast ? `<div class="toast">${st.toast.t}${st.toast.u ? `<span class="u" data-a="${st.toast.a}">${st.toast.u}</span>` : ""}</div>` : "";
+	scr.innerHTML = status + `<div class="scroll${top ? " page" : ""}${prevKey[app] === key ? "" : " view"}">${body}</div>` + dock + sheet + toast;
+	scr.querySelector(".scroll").scrollTop = keep;
+	prevKey[app] = key;
+	swipes(app, scr);
+}
+let timers = {};
+function toast(app, t, u, a) {
+	S[app].toast = { t, u, a };
+	clearTimeout(timers[app]);
+	timers[app] = setTimeout(() => { S[app].toast = null; render(app); }, u ? 4000 : 1800);
+}
+function go(app, tab, page) {
+	const st = S[app];
+	if (tab) st.tab = tab;
+	st.stack = page ? [{ id: page }] : [];
+	st.sheet = null;
+	render(app);
+	if (filter !== "all" && filter !== app) setFilter(app);
+	const u = document.getElementById("u-" + app);
+	u.scrollIntoView({ behavior: "smooth", block: "center" });
+	u.classList.add("flash");
+	setTimeout(() => u.classList.remove("flash"), 1200);
+}
+function act(app, a) {
+	const st = S[app], d = A[app], [v, x, y, z] = a.split(":");
+	switch (v) {
+		case "tab": st.tab = x; st.stack = []; st.sheet = null; break;
+		case "page": st.stack.push({ id: x, arg: y }); st.sheet = null; break;
+		case "back": st.stack.pop(); break;
+		case "pop": st.stack.pop(); toast(app, x); break;
+		case "sheet": st.sheet = { id: x, arg: y }; break;
+		case "close": st.sheet = null; break;
+		case "done": st.sheet = null; toast(app, x); break;
+		case "set": st[x] = y; if (x === "lang") st.sheet = null; break;
+		case "tg": st.tg[x] = !st.tg[x]; break;
+		case "toast": toast(app, x); break;
+		case "fn": { const r = d.fn[x](st, y); if (r) toast(app, r.t, r.u, r.a); break; }
+		case "go":
+			if (!A[x]) { toast(app, "Opens " + NAME[x]); break; }
+			st.sheet = null; st.toast = null; render(app);
+			if (x !== app) return go(x, y, z);
+			st.tab = y || st.tab; st.stack = z ? [{ id: z }] : []; break;
+	}
+	render(app);
+}
+// Shop rows: swipe left to delete
+function swipes(app, scr) {
+	for (const w of scr.querySelectorAll("[data-sw]")) {
+		const row = w.querySelector(".li");
+		let x0 = null, dx = 0;
+		row.addEventListener("pointerdown", e => { if (e.target.closest("[data-a]")) return; x0 = e.clientX; dx = 0; row.classList.add("drag"); row.setPointerCapture(e.pointerId); });
+		row.addEventListener("pointermove", e => { if (x0 === null) return; dx = Math.min(0, e.clientX - x0); row.style.transform = `translateX(${dx}px)`; });
+		const end = () => {
+			if (x0 === null) return; x0 = null; row.classList.remove("drag");
+			if (dx < -90) { const k = +w.dataset.sw, n = S[app].shop[k].n; S[app].shop.splice(k, 1); toast(app, n + " removed"); render(app); }
+			else row.style.transform = "";
+		};
+		row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+	}
+}
+
+// ── page: switcher + phone units ───────────────────────────────────────
+let filter = "all";
+const phones = document.getElementById("phones");
+for (const app of ORDER) {
+	const d = A[app];
+	S[app] = Object.assign({ tab: d.tabs[0][0], stack: [], sheet: null, toast: null, lang: "Like netcore" }, JSON.parse(JSON.stringify(d.init)));
+	phones.insertAdjacentHTML("beforeend", `<div class="unit" id="u-${app}" style="--a:${ACC[app][0]};--oa:${ACC[app][1]}">
+		<div class="phone"><div class="screen" id="s-${app}"></div></div>
+		<div class="notes"><h4>${mark(app)}${NAME[app]}</h4><div class="tabs">${d.tabs.map(t => `<b>${t[2]}</b>`).join(" · ")}</div><ul>${d.notes.map(n => `<li>${n}</li>`).join("")}</ul></div>
+	</div>`);
+	document.getElementById("s-" + app).addEventListener("click", e => {
+		const el = e.target.closest("[data-a]");
+		if (el) act(app, el.dataset.a);
+	});
+	render(app);
+}
+const sw = document.getElementById("switch");
+sw.innerHTML = `<button class="all on" data-f="all">All</button>` + ORDER.map(a => `<button data-f="${a}">${mark(a)}${NAME[a]}</button>`).join("");
+function setFilter(f) {
+	filter = f;
+	for (const b of sw.children) b.classList.toggle("on", b.dataset.f === f);
+	for (const a of ORDER) document.getElementById("u-" + a).hidden = f !== "all" && f !== a;
+}
+sw.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setFilter(b.dataset.f); });
+</script>
+<script src="kit.js"></script>
+</body>
+</html>

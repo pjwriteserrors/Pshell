@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Health · dumbbells and plates</title>
+<style>
+:root{--bg:#110E0C;--fg:#F5EDE7;--surface:#1b1714;--surface-2:#241f1b;--surface-3:#2e2823;--muted:#a99f97;--faint:#6f6660;--primary:#FF9971;--on-primary:#1d0f08;--primary-soft:rgba(255,153,113,.16);--green:#84D487;--amber:#FFC671}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0807;color:var(--fg);font:15px system-ui,sans-serif;display:flex;gap:40px;justify-content:center;padding:30px}
+.side{width:320px;color:var(--muted);font-size:13px;line-height:1.5}
+.side h1{color:var(--fg);font-size:18px}
+.side table{width:100%;border-collapse:collapse;margin-top:8px}.side td{padding:4px 2px;border-bottom:1px solid #222}.side td.r{text-align:right;color:var(--fg)}
+.phone{width:380px;height:800px;background:var(--bg);border-radius:44px;border:8px solid #000;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;padding:46px 20px 22px;overflow:auto}
+.title{font-size:24px;font-weight:700;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pill{border:0;border-radius:999px;height:34px;padding:0 13px;background:var(--surface-2);color:var(--fg);font:inherit;font-size:13.5px;cursor:pointer}
+.pill.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.seg{display:flex;background:var(--surface-2);border-radius:999px;padding:3px;margin-top:10px}
+.seg button{flex:1;border:0;border-radius:999px;height:32px;background:none;color:var(--muted);font:inherit;font-size:13.5px;cursor:pointer}
+.seg button.on{background:var(--surface-3);color:var(--fg);font-weight:600}
+.panel{background:var(--surface);border-radius:20px;padding:6px 12px;margin-top:10px}
+.line{display:flex;align-items:center;gap:8px;height:48px}
+.line+.line{border-top:1px solid var(--surface-2)}
+.line .n{flex:1;font-size:14px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:30px;height:30px;border-radius:50%;border:0;background:var(--surface-2);color:var(--fg);font-size:17px;cursor:pointer}
+.step input{width:44px;background:none;border:0;color:var(--fg);font:inherit;font-weight:650;text-align:center;outline:none}
+.u{color:var(--muted);font-size:12px;min-width:16px}
+.x{background:none;border:0;color:var(--faint);font-size:16px;cursor:pointer;width:24px}
+.add{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0 10px}
+.add button{border:1px dashed var(--surface-3);background:none;color:var(--muted);border-radius:999px;height:30px;padding:0 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.range{color:var(--muted);font-size:12.5px;padding:2px 2px 0}
+.range b{color:var(--fg);font-weight:600}
+.btn{border:0;border-radius:999px;height:50px;width:100%;margin-top:22px;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:650;cursor:pointer}
+.hidden{display:none!important}
+</style></head><body>
+<div class="side">
+<h1>Dumbbells and plates</h1>
+<p>Clickable. Plates are shared by the dumbbells and the barbell.</p>
+<p style="color:var(--fg);margin-top:18px">What the plan would set (60 kg, level 1)</p>
+<table id="plan"></table>
+</div>
+<div class="phone"><div class="screen">
+ <div class="title">‹ Profile</div>
+ <div class="label">Equipment</div>
+ <div class="chips" id="kit"></div>
+
+ <div id="db">
+  <div class="label">Dumbbells</div>
+  <div class="seg"><button id="segAdj" onclick="setMode('adj')">Plates</button><button id="segFix" onclick="setMode('fix')">Fixed pairs</button></div>
+  <div class="panel" id="adj">
+   <div class="line"><span class="n">Handle</span><div class="step"><button onclick="bump('handle',-0.5)">−</button><input id="handle" inputmode="decimal" oninput="val('handle',this.value)"><span class="u">kg</span><button onclick="bump('handle',0.5)">+</button></div></div>
+  </div>
+  <div class="panel hidden" id="fix"></div>
+  <div class="range" id="dbRange"></div>
+ </div>
+
+ <div id="bb">
+  <div class="label">Barbell</div>
+  <div class="panel">
+   <div class="line"><span class="n">Bar</span><div class="step"><button onclick="bump('bar',-2.5)">−</button><input id="bar" inputmode="decimal" oninput="val('bar',this.value)"><span class="u">kg</span><button onclick="bump('bar',2.5)">+</button></div></div>
+  </div>
+  <div class="range" id="bbRange"></div>
+ </div>
+
+ <div id="pl">
+  <div class="label">Plates</div>
+  <div class="panel" id="plates"></div>
+ </div>
+
+ <button class="btn">Save</button>
+</div></div>
+<script>
+const KIT=['Dumbbells','Bench','Pull-up bar','Bands','Kettlebell','Barbell','Gym','Ball','Foam roller','Dip bars'];
+const SIZES=[0.5,1,1.25,2,2.5,5,10,15,20];
+let s={on:new Set(['Dumbbells','Bands','Barbell']),mode:'adj',handle:2,bar:10,plates:{2.5:8},pairs:[2.5]};
+const f=n=>(Math.round(n*100)/100).toString().replace('.',',');
+function kit(){document.getElementById('kit').innerHTML=KIT.map(k=>`<button class="pill ${s.on.has(k)?'on':''}" onclick="tog('${k}')">${k}</button>`).join('')}
+function tog(k){s.on.has(k)?s.on.delete(k):s.on.add(k);render()}
+function setMode(m){s.mode=m;render()}
+function bump(k,d){s[k]=Math.max(0,Math.round((s[k]+d)*100)/100);render()}
+function val(k,v){const n=parseFloat(v.replace(',','.'));if(!isNaN(n))s[k]=n;calc()}
+function plate(kg,d){s.plates[kg]=Math.max(0,(s.plates[kg]||0)+d);if(!s.plates[kg])delete s.plates[kg];render()}
+function addPlate(kg){s.plates[kg]=s.plates[kg]||2;render()}
+function addPair(kg){if(!s.pairs.includes(kg))s.pairs.push(kg);s.pairs.sort((a,b)=>a-b);render()}
+function delPair(kg){s.pairs=s.pairs.filter(x=>x!==kg);render()}
+// every load one side can take with `per` of each plate, both sides alike
+function loads(base,sides){ // sides: how many plates of a size one implement may use = floor(count/sides)
+  let set=new Set([0]);
+  for(const [kg,c] of Object.entries(s.plates)){const max=Math.floor(c/sides)*1;const next=new Set();for(const v of set)for(let i=0;i<=max;i++)next.add(Math.round((v+i*2*kg)*100)/100);set=next}
+  return [...set].map(v=>Math.round((base+v)*100)/100).sort((a,b)=>a-b);
+}
+function dbWeights(){return s.mode==='fix'?s.pairs.slice():loads(s.handle,4)} // a pair: 4 plates per step
+function bbWeights(){return loads(s.bar,2)}
+function nearest(list,kg){return list.reduce((a,b)=>Math.abs(b-kg)<Math.abs(a-kg)||(Math.abs(b-kg)===Math.abs(a-kg)&&b<a)?b:a,list[0])}
+function short(l){return l.length>7?l.slice(0,3).map(f).join(' · ')+' … '+f(l[l.length-1]):l.map(f).join(' · ')}
+function calc(){
+  const db=dbWeights(),bb=bbWeights();
+  document.getElementById('dbRange').innerHTML=db.length?`<b>${short(db)}</b> kg each`:'';
+  document.getElementById('bbRange').innerHTML=`<b>${short(bb)}</b> kg`;
+  const rows=[['Dumbbell Shoulder Press',6,'db'],['Bent Over Two-Dumbbell Row',5.5,'db'],['Dumbbell Bicep Curl',2.1,'db'],['Side Lateral Raise',1.1,'db'],['Barbell Shrug',3.3+0,'bbs'],['Barbell Squat',16.5,'bb']];
+  document.getElementById('plan').innerHTML='<tr><td></td><td class="r" style="color:var(--muted)">now</td><td class="r" style="color:var(--muted)">new</td></tr>'+rows.map(([n,kg,t])=>{
+    const old=t==='db'?Math.min(Math.max(1,Math.round(kg/2))*2,2.5):Math.max(1,Math.round(kg/2.5))*2.5;
+    const total=t==='db'?kg:Math.max(s.bar,kg+s.bar);
+    const neu=t==='db'?(s.on.has('Dumbbells')&&db.length?nearest(db,kg):'–'):(s.on.has('Barbell')?nearest(bb,total):'–');
+    return `<tr><td>${n}</td><td class="r" style="color:var(--muted)">${f(old)}</td><td class="r">${typeof neu==='number'?f(neu):neu}</td></tr>`}).join('');
+}
+function render(){
+  kit();
+  const D=s.on.has('Dumbbells'),B=s.on.has('Barbell');
+  document.getElementById('db').classList.toggle('hidden',!D);
+  document.getElementById('bb').classList.toggle('hidden',!B);
+  document.getElementById('pl').classList.toggle('hidden',!(B||(D&&s.mode==='adj')));
+  document.getElementById('segAdj').classList.toggle('on',s.mode==='adj');
+  document.getElementById('segFix').classList.toggle('on',s.mode==='fix');
+  document.getElementById('adj').classList.toggle('hidden',s.mode!=='adj');
+  document.getElementById('fix').classList.toggle('hidden',s.mode!=='fix');
+  document.getElementById('handle').value=f(s.handle);
+  document.getElementById('bar').value=f(s.bar);
+  const sizes=Object.keys(s.plates).map(Number).sort((a,b)=>b-a);
+  document.getElementById('plates').innerHTML=sizes.map(kg=>`<div class="line"><span class="n">${f(kg)} kg</span><div class="step"><button onclick="plate(${kg},-1)">−</button><input value="${s.plates[kg]}" readonly><span class="u">×</span><button onclick="plate(${kg},1)">+</button></div></div>`).join('')+
+    `<div class="add">${SIZES.filter(k=>!s.plates[k]).map(k=>`<button onclick="addPlate(${k})">+ ${f(k)} kg</button>`).join('')}</div>`;
+  document.getElementById('fix').innerHTML=s.pairs.map(kg=>`<div class="line"><span class="n">${f(kg)} kg</span><span class="u">pair</span><button class="x" onclick="delPair(${kg})">✕</button></div>`).join('')+
+    `<div class="add">${[1,2,2.5,4,5,6,8,10,12.5,15,20].filter(k=>!s.pairs.includes(k)).map(k=>`<button onclick="addPair(${k})">+ ${f(k)} kg</button>`).join('')}</div>`;
+  calc();
+}
+render();
+</script>
+</body></html>

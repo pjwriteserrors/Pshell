@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>netcore – Ideas prototype</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { --idea: var(--amber); }
+.stage { display: flex; justify-content: center; align-items: flex-start; gap: 28px; padding: 10px 20px 60px; flex-wrap: wrap; }
+.demo { width: 220px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 20px; }
+.demo h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.demo button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.demo button:hover { background: var(--surface-3); }
+.demo button.on { background: var(--app-soft); color: var(--app); }
+.phone * { -webkit-tap-highlight-color: transparent; }
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.sheet { max-height: 90%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+.view { animation: fade .15s; }
+.dock > div { cursor: pointer; }
+.hello { display: flex; align-items: center; gap: 12px; padding: 4px 2px 0; }
+.ava { width: 46px; height: 46px; display: grid; place-items: center; font-weight: 750; font-size: 18px; background: linear-gradient(135deg, var(--primary), var(--pink)); color: var(--on-primary); flex: none; }
+.pc { background: var(--surface); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.pc.on { background: linear-gradient(165deg, color-mix(in oklab, var(--green) 16%, var(--surface)) 0%, var(--surface) 70%); }
+.pc .nm { font-size: 16px; font-weight: 700; letter-spacing: -.3px; margin-top: 10px; }
+.pc .glyph { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); }
+.pc.on .glyph { background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); }
+/* ideas */
+.ideacard { background: linear-gradient(160deg, color-mix(in oklab, var(--idea) 18%, var(--surface)) 0%, var(--surface) 70%); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.quick { display: flex; align-items: center; gap: 8px; height: 50px; border-radius: 25px; background: var(--surface-2); padding: 0 6px 0 16px; color: var(--muted); font-size: 15px; }
+.quick .i { font-size: 20px; }
+.cat { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: color-mix(in oklab, var(--c) 18%, transparent); color: var(--c); white-space: nowrap; }
+.cdot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
+.idea { display: flex; gap: 12px; padding: 12px; border-radius: 20px; align-items: flex-start; }
+.idea + .idea { box-shadow: 0 -1px 0 var(--line); border-radius: 0 0 20px 20px; }
+.idea .ic { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; flex: none; background: color-mix(in oklab, var(--c) 16%, transparent); color: var(--c); }
+.idea .tt { font-size: 15px; font-weight: 640; line-height: 1.3; }
+.idea .st { font-size: 12.5px; color: var(--muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.idea.done .tt { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.mk { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--app); }
+.mk.wait { color: var(--muted); }
+.mk .i { font-size: 14px; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--app); animation: sp .8s linear infinite; display: inline-block; flex: none; }
+.spin.lg { width: 34px; height: 34px; border-width: 3.5px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.body-tx { font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
+.ta { width: 100%; border: 0; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 15px; line-height: 1.45; border-radius: 18px; padding: 12px 16px; outline: none; resize: none; }
+.ta.title { font-size: 20px; font-weight: 700; letter-spacing: -.3px; background: transparent; padding: 4px 2px; border-radius: 0; }
+.ta:focus { box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.ta.title:focus { box-shadow: none; }
+.att { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 16px; background: var(--surface-2); font-size: 13px; }
+.att .th { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-3); font-size: 18px; flex: none; }
+.mock { border-radius: 24px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.thumb { height: 150px; border-radius: 18px; background: var(--page); overflow: hidden; position: relative; display: flex; justify-content: center; padding-top: 14px; }
+.thumb .mini { position: static; width: 120px; height: 220px; border-radius: 18px; background: var(--bg); box-shadow: 0 0 0 4px #000, 0 10px 30px rgba(0,0,0,.4); padding: 12px 10px; display: block; backdrop-filter: none; }
+.vers { display: flex; gap: 6px; flex-wrap: wrap; }
+.vers div { height: 30px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.vers div.on { background: var(--app); color: var(--on-app); }
+.note { font-size: 12.5px; color: var(--muted); padding: 8px 12px; border-left: 2px solid var(--app-line); margin-top: 8px; }
+/* webview */
+.web { position: absolute; inset: 0; z-index: 12; background: var(--bg); display: flex; flex-direction: column; animation: up .2s; }
+.web .bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px 8px; }
+.web .url { flex: 1; min-width: 0; height: 34px; border-radius: 17px; background: var(--surface-2); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; color: var(--muted); }
+.web .url span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web .pg { flex: 1; overflow-y: auto; scrollbar-width: none; background: #eae6e1; color: #1d1915; padding: 18px 16px 120px; font-size: 13px; }
+.web .pg h2 { font-size: 18px; letter-spacing: -.3px; }
+.web .pg .box { background: #fff; border-radius: 16px; padding: 12px; margin-top: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.web .pg .row2 { display: flex; align-items: center; gap: 10px; }
+.web .pg .pbar { height: 8px; border-radius: 4px; background: #e4ddd4; overflow: hidden; flex: 1; }
+.web .pg .pbar i { display: block; height: 100%; background: #d4622f; }
+.web .pg .btnx { display: inline-flex; height: 34px; padding: 0 14px; border-radius: 17px; align-items: center; background: #d4622f; color: #fff; font-weight: 700; cursor: pointer; }
+.web .pg .btnx.q { background: #efe9e2; color: #1d1915; }
+.web .foot { position: absolute; left: 14px; right: 14px; bottom: 18px; display: flex; gap: 8px; }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 20; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; animation: up .2s; }
+.toast .u { margin-left: auto; color: var(--app); font-weight: 750; }
+/* lock screen */
+.lock { background: radial-gradient(120% 70% at 30% 10%, #5a3a2a 0%, #24170f 55%, #120b07 100%); color: #fff; }
+.lock .clock { text-align: center; font-size: 84px; font-weight: 300; letter-spacing: -3px; margin-top: 40px; line-height: 1; }
+.lock .date { text-align: center; font-size: 15px; opacity: .8; margin-top: 8px; }
+.notif { margin: 0 12px 8px; border-radius: 26px; background: rgba(255,255,255,.14); backdrop-filter: blur(20px); padding: 14px 16px; animation: up .25s; }
+.notif .hd { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
+.notif .ai { width: 20px; height: 20px; border-radius: 50%; background: var(--app); color: var(--on-app); display: grid; place-items: center; font-size: 12px; }
+.notif .t { font-weight: 700; font-size: 15px; margin-top: 8px; }
+.notif .b { font-size: 13.5px; opacity: .85; margin-top: 2px; line-height: 1.35; }
+.notif .acts { display: flex; gap: 8px; margin-top: 12px; }
+.notif .acts div { flex: 1; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; background: rgba(255,255,255,.14); }
+.notif .acts div.p { background: var(--app); color: var(--on-app); }
+.inl { width: 100%; height: 40px; border: 0; border-radius: 20px; background: rgba(255,255,255,.14); color: #fff; font: inherit; padding: 0 16px; outline: none; margin-top: 10px; }
+.inl::placeholder { color: rgba(255,255,255,.6); }
+.swatch { width: 30px; height: 30px; border-radius: 50%; background: var(--c); flex: none; }
+.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }
+.cin { flex: 1; height: 44px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 15px; padding: 0 16px; outline: none; }
+</style>
+</head>
+<body style="--app: var(--primary); --on-app: var(--on-primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="lightbulb_on_outline"></i></div>
+	<div><h1>netcore · Ideas</h1><div class="sub">Prototype · click through like the app</div></div>
+	<a class="back" href="netcore.html" style="margin-left:auto">netcore</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="stage">
+	<div class="phone"><div class="screen" id="screen"></div></div>
+	<div class="demo" id="demo">
+		<h4>Screen</h4>
+		<button data-d="mode:lock"><i class="i" data-i="cellphone_lock"></i>Lock screen</button>
+		<button data-d="mode:app"><i class="i" data-i="hexagon_multiple_outline"></i>App</button>
+		<h4>From outside</h4>
+		<button data-d="share"><i class="i" data-i="share_variant_outline"></i>Share a link to netcore</button>
+		<button data-d="tile"><i class="i" data-i="lightbulb_outline"></i>Quick settings tile</button>
+		<h4>Builder</h4>
+		<button data-d="cogi" id="cogiBtn"><i class="i" data-i="monitor"></i>cogi online</button>
+		<button data-d="finish"><i class="i" data-i="fast_forward"></i>Finish running mockups</button>
+		<h4>Demo</h4>
+		<button data-d="reset"><i class="i" data-i="restore"></i>Reset data</button>
+	</div>
+</div>
+
+<script src="icons.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const NOW = Date.now(), H = 3600e3, D = 24 * H;
+const ago = t => { const s = (Date.now() - t) / 1000; if (s < 60) return "now"; if (s < 3600) return Math.floor(s / 60) + " min"; if (s < 86400) return Math.floor(s / 3600) + " h"; const d = Math.floor(s / 86400); return d === 1 ? "yesterday" : d + " days"; };
+const PALETTE = ["#ff9971", "#86b1ff", "#84d487", "#ffc671", "#ef99dc", "#29dee6", "#b69cff", "#ff7a7a"];
+const CORE = "192.168.178.22:8097";
+
+// ── seed ─────────────────────────────────────────────────────────────────
+const seed = () => ({
+	nid: 10,
+	cats: [
+		{ id: "shell", n: "Shell", c: "#ff9971", i: "monitor_dashboard" },
+		{ id: "phone", n: "netcore & apps", c: "#86b1ff", i: "cellphone" },
+		{ id: "server", n: "Server", c: "#29dee6", i: "server_network" },
+		{ id: "proj", n: "Projects", c: "#b69cff", i: "folder_outline" },
+	],
+	ideas: [
+		{ id: "i1", title: "Print progress in the bar", text: "Small ring next to the clock while the Kobra prints, click opens the printer view.", cat: "shell", at: NOW - 2 * H, done: false, todo: false,
+			mock: { state: "ready", by: "cogi", versions: [{ v: 1, at: NOW - 100 * 60, note: "" }] } },
+		{ id: "i2", title: "Washer done → lock screen card", text: "When the washer finishes, a card on the phone with time since done.", cat: "phone", at: NOW - 26 * H, done: false, todo: true, mock: null },
+		{ id: "i3", title: "Backup status page", text: "Last NAS backup, size and age per share in the web UI.", cat: "server", at: NOW - 3 * D, done: false, todo: false,
+			mock: { state: "ready", by: "pi", versions: [{ v: 1, at: NOW - 3 * D + H, note: "" }, { v: 2, at: NOW - 2 * D, note: "Shares as a list, not tiles" }] } },
+		{ id: "i4", title: "Desk lamp follows focus timer", text: "", cat: "proj", at: NOW - 6 * D, done: false, todo: false, mock: null },
+		{ id: "i5", title: "Clipboard history on the phone", text: "", cat: "phone", at: NOW - 12 * D, done: true, todo: true, mock: null },
+	],
+});
+const LS = "pshell-netcore-ideas-v1";
+let S; try { S = JSON.parse(localStorage.getItem(LS)) || seed(); } catch (e) { S = seed(); }
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+// queued or working mockups don't survive a reload of the prototype
+S.ideas.forEach(i => { if (i.mock && i.mock.state !== "ready") { if (i.mock.versions.length) i.mock.state = "ready"; else i.mock = null; } });
+
+const U = { mode: "app", view: "home", stack: [], cat: "all", seg: "open", sheet: null, toast: null, notifs: [], ver: null, cogi: true, q: null };
+const idea = id => S.ideas.find(i => i.id === id);
+const catOf = id => S.cats.find(c => c.id === id) || { id: "", n: "Inbox", c: "#ab9f96", i: "tray" };
+const cur = () => U.stack[U.stack.length - 1];
+
+// ── mockup runner (pcore `ai` collection, `iq:` request) ────────────────
+const timers = {};
+function requestMock(i, note) {
+	if (!i.mock) i.mock = { state: "queued", by: null, versions: [] };
+	i.mock.state = "queued"; i.mock.by = null; i.mock.pending = note || "";
+	const ref = i.id;
+	clearTimeout(timers[ref]);
+	timers[ref] = setTimeout(() => { const x = idea(ref); if (!x || !x.mock || x.mock.state !== "queued") return; x.mock.state = "work"; x.mock.by = U.cogi ? "cogi" : "pi"; render();
+		timers[ref] = setTimeout(() => finishMock(ref), x.mock.by === "cogi" ? 5000 : 7000); }, 1200);
+}
+function finishMock(id) {
+	const x = idea(id); if (!x || !x.mock || x.mock.state === "ready") return;
+	if (!x.mock.by) x.mock.by = U.cogi ? "cogi" : "pi";
+	const v = x.mock.versions.length + 1;
+	x.mock.versions.push({ v, at: Date.now(), note: x.mock.pending || "" });
+	x.mock.state = "ready"; delete x.mock.pending; clearTimeout(timers[id]);
+	U.notifs = U.notifs.filter(n => n.id !== id); U.notifs.unshift({ id, v });
+	if (U.mode === "app" && !(cur() === id && U.view === "idea")) U.toast = { t: `Mockup ready · ${x.title}`, act: "open", id };
+	save(); render();
+}
+
+// ── parts ────────────────────────────────────────────────────────────────
+const status = (dark) => `<div class="status"${dark ? ' style="color:#fff"' : ""}><span>9:41</span><span><i class="i" data-i="wifi"></i><i class="i" data-i="battery_80"></i></span></div>`;
+const dock = () => `<div class="dock">${[["home", "home_variant", "Home"], ["devices", "devices", "Devices"], ["vault", "shield_lock_outline", "Vault"], ["server", "server_network", "Server"], ["apps", "apps", "Apps"]].map(([t, i, n]) => `<div class="${t === "home" ? "on" : ""}" data-a="dock" data-t="${t}"><i class="i" data-i="${i}"></i><span>${n}</span></div>`).join("")}</div>`;
+const sheetWrap = h => `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${h}</div>`;
+const mkBadge = i => {
+	if (!i.mock) return "";
+	if (i.mock.state === "queued") return `<span class="mk wait"><span class="spin"></span>Waiting</span>`;
+	if (i.mock.state === "work") return `<span class="mk wait"><span class="spin"></span>${i.mock.by}</span>`;
+	return `<span class="mk"><i class="i" data-i="cellphone_screenshot"></i>v${i.mock.versions.length}</span>`;
+};
+const ideaRow = i => { const c = catOf(i.cat); return `<div class="idea ${i.done ? "done" : ""}" style="--c:${c.c}" data-a="open" data-id="${i.id}">
+	<div class="ic"><i class="i" data-i="${i.done ? "check" : c.i}"></i></div>
+	<div class="grow"><div class="tt">${esc(i.title)}</div>${i.text ? `<div class="st">${esc(i.text)}</div>` : ""}
+	<div class="row mt8" style="gap:8px"><span class="cat">${esc(c.n)}</span>${i.todo ? `<span class="mk wait"><i class="i" data-i="checkbox_marked_circle_outline"></i>Todo</span>` : ""}${mkBadge(i)}<span class="grow"></span><span class="tiny faint">${ago(i.at)}</span></div></div></div>`; };
+
+// tiny preview of the generated page
+const miniPreview = i => { const c = catOf(i.cat); return `<div class="thumb"><div class="mini">
+	<div style="height:7px;width:46px;border-radius:4px;background:var(--fg);opacity:.8"></div>
+	<div style="height:5px;width:70px;border-radius:3px;background:var(--muted);opacity:.5;margin-top:6px"></div>
+	<div style="height:54px;border-radius:12px;margin-top:10px;background:linear-gradient(150deg, color-mix(in oklab, ${c.c} 40%, var(--surface)), var(--surface))"></div>
+	<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><div style="height:34px;border-radius:9px;background:var(--surface)"></div><div style="height:34px;border-radius:9px;background:var(--surface)"></div></div>
+	<div style="height:22px;border-radius:9px;background:var(--surface);margin-top:6px"></div><div style="height:22px;border-radius:9px;background:var(--surface);margin-top:5px"></div>
+	<div style="height:20px;width:60px;border-radius:10px;background:${c.c};margin:10px 0 0 auto"></div></div></div>`; };
+
+// ── views ────────────────────────────────────────────────────────────────
+function vHome() {
+	const open = S.ideas.filter(i => !i.done).sort((a, b) => b.at - a.at);
+	const running = S.ideas.filter(i => i.mock && i.mock.state !== "ready").length;
+	return `<div class="scroll view">
+		<div class="hello"><div class="ava sh-cookie">L</div><div class="grow"><div style="font-size:13px" class="muted">Good evening</div><div style="font-size:21px;font-weight:750;letter-spacing:-.5px">Lu</div></div>
+		<div class="ib sm"><i class="i" data-i="magnify"></i></div><div class="ib sm"><i class="i" data-i="bell_outline"></i></div></div>
+		<div class="row mt12" style="gap:6px"><span class="pill ok"><i class="i" data-i="home_outline"></i>Home</span><span class="pill"><i class="i" data-i="sync"></i>All in sync</span><span class="pill"><i class="i" data-i="server_network"></i>pi · 41 °C</span></div>
+		<div class="grid2 mt16">
+			<div class="pc ${U.cogi ? "on" : ""}"><div class="row"><div class="glyph"><i class="i" data-i="monitor"></i></div><div class="grow"></div><span class="dot" style="background:${U.cogi ? "var(--green)" : "var(--faint)"}"></span></div><div class="nm">cogi</div><div class="small muted">${U.cogi ? "Unlocked · 2 h" : "Off"}</div></div>
+			<div class="pc"><div class="row"><div class="glyph"><i class="i" data-i="laptop"></i></div><div class="grow"></div><span class="dot" style="background:var(--faint)"></span></div><div class="nm">iseeu</div><div class="small muted">Asleep · 9 h</div></div>
+		</div>
+		<div class="ideacard mt12">
+			<div class="row" data-a="list"><i class="i" data-i="lightbulb_on_outline" style="font-size:20px;color:var(--idea)"></i><div class="b grow" style="font-size:15px">Ideas</div>${running ? `<span class="mk wait"><span class="spin"></span>${running}</span>` : ""}<span class="small muted b">${open.length}</span><i class="i muted" data-i="chevron_right"></i></div>
+			<div class="quick mt12" data-a="new"><span class="grow">New idea…</span><div class="ib sm" style="background:var(--surface-3)" data-a="new" data-voice="1"><i class="i" data-i="microphone"></i></div></div>
+			${open.slice(0, 2).map(i => { const c = catOf(i.cat); return `<div class="row mt12" style="gap:10px" data-a="open" data-id="${i.id}"><span class="cdot" style="--c:${c.c}"></span><div class="grow ell" style="font-size:14px;font-weight:600">${esc(i.title)}</div>${mkBadge(i)}</div>`; }).join("")}
+		</div>
+		<div class="sect"><h3>Apps</h3><a>Store</a></div>
+		<div class="row" style="gap:10px;opacity:.55"><div style="flex:1;height:60px;border-radius:22px;background:var(--surface)"></div><div style="flex:1;height:60px;border-radius:22px;background:var(--surface)"></div><div style="flex:1;height:60px;border-radius:22px;background:var(--surface)"></div><div style="flex:1;height:60px;border-radius:22px;background:var(--surface)"></div></div>
+	</div>${dock()}`;
+}
+
+function vList() {
+	const q = (U.q || "").toLowerCase();
+	let list = S.ideas.filter(i => (U.seg === "done") === i.done).filter(i => U.cat === "all" || i.cat === U.cat);
+	if (q) list = list.filter(i => (i.title + " " + i.text).toLowerCase().includes(q));
+	list.sort((a, b) => b.at - a.at);
+	const cnt = id => S.ideas.filter(i => !i.done && (id === "all" || i.cat === id)).length;
+	return `<div class="scroll view">
+		<div class="appbar"><div class="ib sm" data-a="back"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm" data-a="search"><i class="i" data-i="${U.q !== null ? "close" : "magnify"}"></i></div><div class="ib sm" data-a="sheet" data-s="cats"><i class="i" data-i="tag_outline"></i></div></div>
+		${U.q !== null ? `<input class="cin" style="width:100%;margin-top:4px" id="qin" placeholder="Search ideas" value="${esc(U.q)}">` : `<div class="large">Ideas</div>`}
+		<div class="seg mt12">${[["open", "Open"], ["done", "Done"]].map(([k, n]) => `<div class="${U.seg === k ? "on" : ""}" data-a="seg" data-k="${k}">${n} · ${S.ideas.filter(i => (k === "done") === i.done).length}</div>`).join("")}</div>
+		<div class="chips mt12" style="overflow-x:auto;scrollbar-width:none">${[{ id: "all", n: "All", c: "" }, ...S.cats].map(c => `<div class="chip ${U.cat === c.id ? "on" : ""}" data-a="cat" data-k="${c.id}">${c.c ? `<span class="cdot" style="--c:${U.cat === c.id ? "var(--on-app)" : c.c}"></span>` : ""}${esc(c.n)}${U.seg === "open" ? ` <span style="opacity:.6">${cnt(c.id)}</span>` : ""}</div>`).join("")}</div>
+		${list.length ? `<div class="list mt12">${list.map(ideaRow).join("")}</div>` : `<div class="muted" style="text-align:center;margin-top:60px"><i class="i" data-i="lightbulb_outline" style="font-size:40px;opacity:.5"></i><div class="mt8">${q ? "Nothing found" : "No ideas"}</div></div>`}
+	</div><div class="fab" data-a="new"><i class="i" data-i="plus"></i>Idea</div>${dock()}`;
+}
+
+function vIdea(id) {
+	const i = idea(id); if (!i) { U.stack.pop(); return vList(); }
+	const c = catOf(i.cat), m = i.mock;
+	let mock;
+	if (!m) mock = `<div class="btn tonal block" data-a="mock" data-id="${i.id}"><i class="i" data-i="creation"></i>Create mockup</div>`;
+	else if (m.state !== "ready" && !m.versions.length) mock = `<div class="mock row" style="gap:14px;padding:18px"><span class="spin lg"></span><div class="grow"><div class="b">${m.state === "queued" ? "Waiting for a builder" : `Claude on ${m.by}`}</div><div class="small muted">${m.state === "queued" ? "cogi or pi" : "Writing the mockup…"}</div></div></div>`;
+	else {
+		const vs = m.versions, sel = vs.find(v => v.v === U.ver) || vs[vs.length - 1];
+		mock = `<div class="mock">
+			<div data-a="view" data-id="${i.id}" data-v="${sel.v}">${miniPreview(i)}</div>
+			<div class="row mt12" style="gap:8px"><div class="vers grow">${vs.map(v => `<div class="${v === sel ? "on" : ""}" data-a="ver" data-v="${v.v}">v${v.v}</div>`).join("")}${m.state !== "ready" ? `<div style="gap:6px;display:flex;align-items:center"><span class="spin"></span>v${vs.length + 1}</div>` : ""}</div><span class="tiny faint">${m.by} · ${ago(sel.at)}</span></div>
+			${sel.note ? `<div class="note">${esc(sel.note)}</div>` : ""}
+			<div class="row mt12" style="gap:8px"><div class="btn quiet sm" style="flex:1" data-a="sheet" data-s="revise" data-id="${i.id}"><i class="i" data-i="pencil_outline"></i>Revise</div><div class="btn sm" style="flex:1" data-a="view" data-id="${i.id}" data-v="${sel.v}"><i class="i" data-i="open_in_new"></i>Open</div></div>
+		</div>`;
+	}
+	return `<div class="scroll view">
+		<div class="appbar"><div class="ib sm" data-a="back"><i class="i" data-i="arrow_left"></i></div><div class="grow"></div><div class="ib sm" data-a="edit" data-id="${i.id}"><i class="i" data-i="pencil_outline"></i></div><div class="ib sm" data-a="sheet" data-s="menu" data-id="${i.id}"><i class="i" data-i="dots_vertical"></i></div></div>
+		<div class="row mt8" style="gap:8px"><span class="cat" style="--c:${c.c}" data-a="sheet" data-s="pickcat" data-id="${i.id}">${esc(c.n)} <i class="i" data-i="menu_down" style="font-size:14px"></i></span><span class="tiny faint">${ago(i.at)}</span>${i.done ? `<span class="pill ok" style="height:22px">Done</span>` : ""}</div>
+		<div style="font-size:26px;font-weight:750;letter-spacing:-.7px;line-height:1.15;margin:10px 2px 8px">${esc(i.title)}</div>
+		${i.text ? `<div class="body-tx">${esc(i.text)}</div>` : `<div class="muted" data-a="edit" data-id="${i.id}">Add details…</div>`}
+		${i.link ? `<div class="att mt12"><div class="th"><i class="i" data-i="link_variant"></i></div><div class="grow ell">${esc(i.link)}</div></div>` : ""}
+		<div class="sect"><h3>Mockup</h3></div>
+		${mock}
+		<div class="sect"><h3>Next</h3></div>
+		<div class="list">
+			<div class="li plain" data-a="todo" data-id="${i.id}"><div class="ic app"><i class="i" data-i="checkbox_marked_circle_outline"></i></div><div class="tx"><div class="tt">${i.todo ? "In Todos" : "Add to Todos"}</div>${i.todo ? `<div class="st">Tasks.md · ${esc(c.n)}</div>` : ""}</div>${i.todo ? `<i class="i appc" data-i="check"></i>` : ""}</div>
+			<div class="li plain" data-a="done" data-id="${i.id}"><div class="ic app"><i class="i" data-i="${i.done ? "restore" : "check_all"}"></i></div><div class="tx"><div class="tt">${i.done ? "Reopen" : "Mark done"}</div></div></div>
+		</div>
+	</div>`;
+}
+
+function vWeb() {
+	const w = U.web, i = idea(w.id), c = catOf(i.cat), vs = i.mock.versions;
+	const accent = { shell: "#d4622f", phone: "#3b6fd1", server: "#138f96", proj: "#6f55d6" }[i.cat] || "#d4622f";
+	return `<div class="web">${status()}
+		<div class="bar"><div class="ib sm" data-a="webclose"><i class="i" data-i="close"></i></div><div class="url"><i class="i" data-i="lock_outline" style="font-size:14px"></i><span>${CORE}/ideas/${i.id}/v${w.v}.html</span></div><div class="ib sm" data-a="browser"><i class="i" data-i="open_in_new"></i></div></div>
+		<div class="row" style="gap:6px;padding:0 14px 10px">${vs.map(v => `<div class="chip ${v.v === w.v ? "on" : ""}" style="height:30px" data-a="webv" data-v="${v.v}">v${v.v}</div>`).join("")}</div>
+		<div class="pg" style="--x:${accent}">
+			<div style="font-size:11px;color:#6f665e;text-transform:uppercase;font-weight:700;letter-spacing:.4px">${esc(c.n)} · v${w.v}</div>
+			<h2 style="margin-top:4px">${esc(i.title)}</h2>
+			<div class="box"><div class="row2"><div style="width:36px;height:36px;border-radius:12px;background:${accent};opacity:.85"></div><div style="flex:1"><b>Preview</b><div style="color:#6f665e;font-size:12px">${esc(i.text || i.title)}</div></div></div></div>
+			<div class="box"><div class="row2"><span style="flex:none;width:70px">State</span><div class="pbar"><i style="width:${30 + w.v * 22}%;background:${accent}"></i></div><b>${30 + w.v * 22} %</b></div>
+			<div class="row2" style="margin-top:10px"><span style="flex:none;width:70px">Next</span><span style="color:#6f665e">${w.v > 1 ? "as a list" : "as tiles"}</span></div></div>
+			<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div class="box" style="margin:0;height:70px"></div><div class="box" style="margin:0;height:70px"></div></div>
+			<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><span class="btnx q">Cancel</span><span class="btnx" style="background:${accent}">Apply</span></div>
+		</div>
+		<div class="foot"><div class="btn quiet" style="flex:1" data-a="sheet" data-s="revise" data-id="${i.id}"><i class="i" data-i="pencil_outline"></i>Revise</div><div class="btn" style="flex:1" data-a="approve" data-id="${i.id}"><i class="i" data-i="thumb_up_outline"></i>Good</div></div>
+	</div>`;
+}
+
+function vLock() {
+	return `${status(true)}
+		<div class="clock">9:41</div><div class="date">Thursday, 17 December</div>
+		<div style="flex:1"></div>
+		${U.notifs.map(n => { const i = idea(n.id); if (!i) return ""; return `<div class="notif"><div class="hd"><span class="ai"><i class="i" data-i="hexagon_multiple_outline"></i></span>netcore · Ideas<span style="margin-left:auto">now</span></div>
+			<div class="t">Mockup ready</div><div class="b">${esc(i.title)} · v${n.v}</div>
+			<div class="acts"><div data-a="nrevise" data-id="${n.id}">Revise</div><div class="p" data-a="nopen" data-id="${n.id}">Open</div></div>
+			${U.nrev === n.id ? `<input class="inl" id="nrin" placeholder="What should change?"><div class="acts"><div class="p" data-a="nsend" data-id="${n.id}">Send</div></div>` : ""}</div>`; }).join("")}
+		<div style="text-align:center;font-size:12.5px;opacity:.6;margin:8px 0 26px" data-a="unlock">Swipe up to open</div>`;
+}
+
+// ── sheets ───────────────────────────────────────────────────────────────
+function sheet() {
+	const s = U.sheet; if (!s) return "";
+	if (s.t === "new") {
+		const d = s.d;
+		return sheetWrap(`
+			<textarea class="ta title" id="nt" rows="1" placeholder="${s.voice ? "Listening…" : "Idea"}">${esc(d.title)}</textarea>
+			<textarea class="ta mt8" id="nx" rows="3" placeholder="Details">${esc(d.text)}</textarea>
+			${d.link ? `<div class="att mt8"><div class="th"><i class="i" data-i="link_variant"></i></div><div class="grow ell">${esc(d.link)}</div><i class="i muted" data-i="close" data-a="nolink"></i></div>` : ""}
+			<div class="chips mt12" style="flex-wrap:wrap">${S.cats.map(c => `<div class="chip ${d.cat === c.id ? "on" : ""}" data-a="ncat" data-k="${c.id}"><span class="cdot" style="--c:${d.cat === c.id ? "var(--on-app)" : c.c}"></span>${esc(c.n)}</div>`).join("")}</div>
+			<div class="li plain mt8" style="padding:6px 2px" data-a="nmock"><div class="ic app"><i class="i" data-i="creation"></i></div><div class="tx"><div class="tt">Create mockup</div></div><div class="toggle ${d.mock ? "on" : ""}"></div></div>
+			<div class="row mt12" style="gap:8px"><div class="ib ${s.voice ? "app" : ""}" data-a="voice"><i class="i" data-i="microphone"></i></div><div class="ib" data-a="nphoto"><i class="i" data-i="image_outline"></i></div><div class="grow"></div><div class="btn" data-a="nsave"><i class="i" data-i="check"></i>Save</div></div>`);
+	}
+	if (s.t === "edit") {
+		const i = idea(s.id);
+		return sheetWrap(`<textarea class="ta title" id="et" rows="2">${esc(i.title)}</textarea><textarea class="ta mt8" id="ex" rows="6" placeholder="Details">${esc(i.text)}</textarea>
+			<div class="row mt16"><div class="btn block" data-a="esave" data-id="${i.id}">Save</div></div>`);
+	}
+	if (s.t === "revise") {
+		const i = idea(s.id);
+		return sheetWrap(`<div class="b" style="font-size:18px">Revise v${i.mock.versions.length}</div>
+			<textarea class="ta mt12" id="rv" rows="4" placeholder="What should change?"></textarea>
+			<div class="chips mt12" style="flex-wrap:wrap">${["Simpler", "More compact", "Dark and light", "Add a widget"].map(x => `<div class="chip line" data-a="rchip" data-v="${x}">${x}</div>`).join("")}</div>
+			<div class="row mt16" style="gap:8px"><div class="ib" data-a="rvoice"><i class="i" data-i="microphone"></i></div><div class="btn grow" data-a="rsend" data-id="${i.id}"><i class="i" data-i="send"></i>New version</div></div>`);
+	}
+	if (s.t === "pickcat") {
+		const i = idea(s.id);
+		return sheetWrap(`<div class="list">${S.cats.map(c => `<div class="li plain" data-a="setcat" data-id="${i.id}" data-k="${c.id}"><span class="cdot" style="--c:${c.c};width:14px;height:14px"></span><div class="tx"><div class="tt">${esc(c.n)}</div></div>${i.cat === c.id ? `<i class="i appc" data-i="check"></i>` : ""}</div>`).join("")}</div>`);
+	}
+	if (s.t === "menu") {
+		const i = idea(s.id);
+		return sheetWrap(`<div class="list">
+			<div class="li plain" data-a="sheet" data-s="pickcat" data-id="${i.id}"><div class="ic"><i class="i" data-i="tag_outline"></i></div><div class="tx"><div class="tt">Category</div></div></div>
+			${i.mock && i.mock.versions.length ? `<div class="li plain" data-a="browser"><div class="ic"><i class="i" data-i="monitor"></i></div><div class="tx"><div class="tt">Open on cogi</div></div></div>` : ""}
+			<div class="li plain" data-a="del" data-id="${i.id}"><div class="ic" style="color:var(--red)"><i class="i" data-i="delete_outline"></i></div><div class="tx"><div class="tt" style="color:var(--red)">Delete</div></div></div></div>`);
+	}
+	if (s.t === "cats") {
+		return sheetWrap(`<div class="b" style="font-size:18px;margin-bottom:12px">Categories</div>
+			<div class="list">${S.cats.map(c => `<div class="li plain"><span class="cdot" style="--c:${c.c};width:14px;height:14px"></span><div class="tx"><div class="tt">${esc(c.n)}</div><div class="st">${S.ideas.filter(i => i.cat === c.id).length} ideas</div></div><i class="i muted" data-i="delete_outline" data-a="catdel" data-k="${c.id}"></i></div>`).join("")}</div>
+			<div class="row mt16" style="gap:10px"><input class="cin" id="cn" placeholder="New category"></div>
+			<div class="row mt12" style="gap:10px">${PALETTE.map(p => `<span class="swatch ${s.c === p ? "on" : ""}" style="--c:${p}" data-a="sw" data-v="${p}"></span>`).join("")}</div>
+			<div class="row mt16"><div class="btn block" data-a="catadd"><i class="i" data-i="plus"></i>Add</div></div>`);
+	}
+	return "";
+}
+
+// ── render ───────────────────────────────────────────────────────────────
+function render() {
+	const scr = $("#screen");
+	if (U.mode === "lock") { scr.innerHTML = vLock(); scr.className = "screen lock"; glyph(scr); syncDemo(); return; }
+	let h = status();
+	const v = cur();
+	if (U.view === "home") h += vHome();
+	else if (U.view === "list") h += vList();
+	else if (U.view === "idea") h += vIdea(v);
+	if (U.web) h += vWeb();
+	h += sheet();
+	if (U.toast) h += `<div class="toast">${esc(U.toast.t)}${U.toast.act ? `<span class="u" data-a="${U.toast.act}" data-id="${U.toast.id || ""}">${U.toast.act === "undo" ? "Undo" : "Open"}</span>` : ""}</div>`;
+	scr.className = "screen"; scr.innerHTML = h; glyph(scr); syncDemo();
+	const f = scr.querySelector("#nt, #rv, #et, #qin"); if (f && U.focus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); U.focus = false; }
+	save();
+}
+let toastT;
+const toast = (t, act, id) => { U.toast = { t, act, id }; clearTimeout(toastT); toastT = setTimeout(() => { U.toast = null; render(); }, 3500); };
+const syncDemo = () => { const b = $("#cogiBtn"); b.classList.toggle("on", U.cogi); b.lastChild.textContent = U.cogi ? "cogi online" : "cogi off"; };
+let undo = null;
+const val = id => { const e = document.getElementById(id); return e ? e.value : ""; };
+
+const A = {
+	dock: d => { U.view = "home"; U.stack = []; if (d.t !== "home") toast("Not part of this prototype"); },
+	list: () => { U.view = "list"; },
+	back: () => { if (U.view === "idea") { U.stack.pop(); U.view = U.from || "list"; U.ver = null; } else { U.view = "home"; U.q = null; } },
+	open: d => { U.from = U.view === "home" ? "home" : "list"; U.view = "idea"; U.stack = [d.id]; U.ver = null; U.toast = null; },
+	seg: d => { U.seg = d.k; },
+	cat: d => { U.cat = d.k; },
+	search: () => { U.q = U.q === null ? "" : null; U.focus = true; },
+	new: d => { U.sheet = { t: "new", voice: !!d.voice, d: { title: "", text: "", cat: U.view === "list" && U.cat !== "all" ? U.cat : "", mock: false, link: "" } }; U.focus = !d.voice; if (d.voice) fakeVoice(); },
+	voice: () => { U.sheet.d.title = val("nt"); U.sheet.d.text = val("nx"); U.sheet.voice = true; fakeVoice(); },
+	ncat: d => { keepNew(); U.sheet.d.cat = U.sheet.d.cat === d.k ? "" : d.k; },
+	nmock: () => { keepNew(); U.sheet.d.mock = !U.sheet.d.mock; },
+	nphoto: () => { keepNew(); toast("Photo picker"); },
+	nolink: () => { keepNew(); U.sheet.d.link = ""; },
+	nsave: () => {
+		keepNew(); const d = U.sheet.d; if (!d.title.trim()) { U.focus = true; return; }
+		const i = { id: "i" + (S.nid++), title: d.title.trim(), text: d.text.trim(), cat: d.cat, at: Date.now(), done: false, todo: false, mock: null, link: d.link };
+		S.ideas.unshift(i); U.sheet = null;
+		if (d.mock) requestMock(i);
+		toast(d.mock ? "Saved · mockup requested" : "Saved");
+	},
+	edit: d => { U.sheet = { t: "edit", id: d.id }; U.focus = true; },
+	esave: d => { const i = idea(d.id); i.title = val("et").trim() || i.title; i.text = val("ex").trim(); U.sheet = null; },
+	mock: d => { requestMock(idea(d.id)); },
+	ver: d => { U.ver = +d.v; },
+	view: d => { U.web = { id: d.id, v: +d.v }; },
+	webv: d => { U.web.v = +d.v; },
+	webclose: () => { U.web = null; },
+	browser: () => { U.sheet = null; toast("Opened on cogi"); },
+	approve: d => { const i = idea(d.id); U.web = null; if (!i.todo) { i.todo = true; toast("Added to Todos with the mockup"); } else toast("Saved"); },
+	rchip: d => { const e = document.getElementById("rv"); e.value = (e.value ? e.value.trim() + ". " : "") + d.v; },
+	rvoice: () => { const e = document.getElementById("rv"); e.value = "Make the ring smaller and show the time left"; },
+	rsend: d => { const note = val("rv").trim(); if (!note) { U.focus = true; return; } const i = idea(d.id); U.sheet = null; U.web = null; requestMock(i, note); toast(`v${i.mock.versions.length + 1} requested`); },
+	pickcat: () => {},
+	setcat: d => { idea(d.id).cat = d.k; U.sheet = null; },
+	todo: d => { const i = idea(d.id); i.todo = !i.todo; toast(i.todo ? "Added to Todos" : "Removed from Todos"); },
+	done: d => { const i = idea(d.id); i.done = !i.done; if (i.done) { U.stack.pop(); U.view = U.from || "list"; toast("Done", "undo"); undo = i.id; } },
+	undo: () => { const i = idea(undo); if (i) i.done = false; U.toast = null; },
+	del: d => { S.ideas = S.ideas.filter(i => i.id !== d.id); U.sheet = null; U.stack.pop(); U.view = U.from || "list"; toast("Deleted"); },
+	sheet: d => { U.sheet = { t: d.s, id: d.id, c: PALETTE[S.cats.length % PALETTE.length] }; if (d.s === "revise") U.focus = true; },
+	close: () => { U.sheet = null; },
+	sw: d => { const n = val("cn"); U.sheet.c = d.v; U.keepCn = n; },
+	catadd: () => { const n = val("cn").trim(); if (!n) return; S.cats.push({ id: "c" + (S.nid++), n, c: U.sheet.c, i: "lightbulb_outline" }); U.sheet.c = PALETTE[S.cats.length % PALETTE.length]; },
+	catdel: d => { S.ideas.forEach(i => { if (i.cat === d.k) i.cat = ""; }); S.cats = S.cats.filter(c => c.id !== d.k); if (U.cat === d.k) U.cat = "all"; },
+	open_: () => {},
+	nopen: d => { U.mode = "app"; U.notifs = U.notifs.filter(n => n.id !== d.id); const i = idea(d.id); U.from = "home"; U.view = "idea"; U.stack = [d.id]; U.web = { id: d.id, v: i.mock.versions.length }; },
+	nrevise: d => { U.nrev = U.nrev === d.id ? null : d.id; },
+	nsend: d => { const note = val("nrin").trim(); if (!note) return; U.notifs = U.notifs.filter(n => n.id !== d.id); U.nrev = null; requestMock(idea(d.id), note); },
+	unlock: () => { U.mode = "app"; },
+};
+A.open_ = A.open;
+// toast "Open" uses data-a="open"
+function keepNew() { if (U.sheet && U.sheet.t === "new") { U.sheet.d.title = val("nt"); U.sheet.d.text = val("nx"); } }
+let voiceT;
+function fakeVoice() {
+	clearTimeout(voiceT);
+	const words = "Show the filament left on the printer card in the bar".split(" ");
+	let n = 0; const ref = U.sheet;
+	const step = () => { if (U.sheet !== ref) return; n++; ref.d.title = words.slice(0, n).join(" "); if (n >= words.length) { ref.voice = false; if (!ref.d.cat) ref.d.cat = "shell"; } render(); if (n < words.length) voiceT = setTimeout(step, 160); };
+	voiceT = setTimeout(step, 400);
+}
+
+$("#screen").addEventListener("click", ev => {
+	const el = ev.target.closest("[data-a]"); if (!el) return;
+	ev.stopPropagation(); const fn = A[el.dataset.a]; if (!fn) return;
+	fn({ ...el.dataset }); render();
+});
+$("#screen").addEventListener("input", ev => { if (ev.target.id === "qin") { U.q = ev.target.value; const pos = ev.target.selectionStart; render(); const q = $("#qin"); q.focus(); q.setSelectionRange(pos, pos); } });
+
+$("#demo").addEventListener("click", ev => {
+	const b = ev.target.closest("[data-d]"); if (!b) return;
+	const [k, v] = b.dataset.d.split(":");
+	if (k === "mode") { U.mode = v; U.sheet = null; }
+	if (k === "share" || k === "tile") { U.mode = "app"; U.web = null; U.sheet = { t: "new", voice: false, d: { title: k === "share" ? "Ambient light from the TV picture" : "", text: "", cat: "", mock: false, link: k === "share" ? "github.com/hyperion-project/hyperion.ng" : "" } }; U.focus = true; }
+	if (k === "cogi") { U.cogi = !U.cogi; }
+	if (k === "finish") S.ideas.filter(i => i.mock && i.mock.state !== "ready").forEach(i => finishMock(i.id));
+	if (k === "reset") { localStorage.removeItem(LS); S = seed(); Object.assign(U, { view: "home", stack: [], sheet: null, notifs: [], web: null, toast: null, mode: "app", cat: "all", seg: "open", q: null }); }
+	render();
+});
+glyph(document.getElementById("demo"));
+render();
+})();
+</script>
+</body>
+</html>

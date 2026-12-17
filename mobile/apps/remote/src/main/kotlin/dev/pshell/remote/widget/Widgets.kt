@@ -1,5 +1,6 @@
 package dev.pshell.remote.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -208,9 +209,9 @@ private fun MediaContent(colors: WColors, playing: WidgetCache.Playing?, art: Bi
 	val look = if (art != null) WLook.Art else WLook.Ink
 	val fg = colors.content(look)
 	val muted = colors.secondary(look)
-	val title = playing?.title ?: "Nothing plays"
+	val title = playing?.title ?: tr("Nothing plays")
 	val artist = playing?.artist.orEmpty()
-	val pc = playing?.pc?.ifEmpty { null } ?: "PC"
+	val pc = playing?.pc?.ifEmpty { null } ?: tr("PC")
 	val sub = listOf(artist, pc).filter { it.isNotEmpty() }.joinToString(" · ")
 	val isPlaying = playing?.playing == true
 	when (WSize.current) {
@@ -361,7 +362,7 @@ private fun CommandsContent(colors: WColors, picked: List<Tile>, more: List<Tile
 		WSize.S22 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 10.dp) { Keys(all.take(4), 2, false, 24.dp) }
 		WSize.S32 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 10.dp) { Keys(all.take(6), 3, false, 24.dp) }
 		else -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 12.dp) {
-			Box(GlanceModifier.clickable(open)) { Head("view_dashboard_outline", pc ?: "Commands", colors.muted) }
+			Box(GlanceModifier.clickable(open)) { Head("view_dashboard_outline", pc ?: tr("Commands"), colors.muted) }
 			Gap(8.dp)
 			Keys(all.take(10), 5, true, 20.dp)
 		}
@@ -432,16 +433,16 @@ private fun PcContent(colors: WColors, pc: WidgetCache.PcLook?, all: List<Widget
 			HGap(10.dp)
 			Column(GlanceModifier.defaultWeight()) {
 				WText(one.name, colors.fg, 14.5f, bold = true)
-				WText(if (one.awake) "Awake" else "Asleep", if (one.awake) colors.green else colors.muted, 12f, bold = one.awake)
+				WText(if (one.awake) tr("Awake") else tr("Asleep"), if (one.awake) colors.green else colors.muted, 12f, bold = one.awake)
 			}
 			PowerKey(one, 36.dp)
 		}
 	}
 	if (pc == null) {
-		Line(colors, WLook.Card, open, "No PC", lead = { Tile("monitor", colors.faint) })
+		Line(colors, WLook.Card, open, tr("No PC"), lead = { Tile("monitor", colors.faint) })
 		return
 	}
-	val state = if (awake) "Awake" else "Asleep"
+	val state = if (awake) tr("Awake") else tr("Asleep")
 	val stateColor = if (awake) colors.green else null
 	when (WSize.current) {
 		WSize.S11, WSize.S12 -> Single(if (awake) colors.accent else colors.green.copy(alpha = 0.22f).compositeOver(colors.palette.surface), WShape.Round, if (pc.steer) power(pc) else open) {
@@ -458,7 +459,7 @@ private fun PcContent(colors: WColors, pc: WidgetCache.PcLook?, all: List<Widget
 						HGap(8.dp)
 						Column(GlanceModifier.defaultWeight()) {
 							WText(one.name, colors.fg, 14f, bold = true)
-							WText(if (one.awake) "Awake" else "Asleep", if (one.awake) colors.green else colors.muted, 11.5f, bold = one.awake)
+							WText(if (one.awake) tr("Awake") else tr("Asleep"), if (one.awake) colors.green else colors.muted, 11.5f, bold = one.awake)
 						}
 						PowerKey(one, 36.dp)
 					}
@@ -476,11 +477,11 @@ private fun PcContent(colors: WColors, pc: WidgetCache.PcLook?, all: List<Widget
 				Fill()
 				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 					if (wide && pc.steer) {
-						if (awake) WideKey("lock_outline", "Lock", colors.accent, colors.onAccent, power(pc))
-						else WideKey("power", "Wake", colors.green, colors.palette.bg, power(pc))
+						if (awake) WideKey("lock_outline", tr("Lock"), colors.accent, colors.onAccent, power(pc))
+						else WideKey("power", tr("Wake"), colors.green, colors.palette.bg, power(pc))
 					} else PowerKey(pc)
 					Spacer(GlanceModifier.defaultWeight())
-					if (others.isNotEmpty()) WText(if (wide) others.joinToString(" · ") { "${it.name} ${if (it.awake) "awake" else "asleep"}" } else "+${others.size}", colors.secondary(look), 12f)
+					if (others.isNotEmpty()) WText(if (wide) others.joinToString(" · ") { "${it.name} ${if (it.awake) tr("awake") else tr("asleep")}" } else "+${others.size}", colors.secondary(look), 12f)
 				}
 			}
 		}
@@ -542,11 +543,11 @@ private fun TrackpadContent(colors: WColors, pc: String?, context: Context) {
 				Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 					WGlyph("gesture_tap", 22.dp, on)
 					HGap(8.dp)
-					WText("Trackpad", on, 15f, bold = true)
+					WText(tr("Trackpad"), on, 15f, bold = true)
 				}
 			}
 		}
-		WSize.S31 -> Line(colors, WLook.Solid, pad, "Trackpad", pc, lead = { Tile("gesture_tap", on) }, end = { Key("keyboard_outline", on, colors.accent, keyboard) })
+		WSize.S31 -> Line(colors, WLook.Solid, pad, tr("Trackpad"), pc, lead = { Tile("gesture_tap", on) }, end = { Key("keyboard_outline", on, colors.accent, keyboard) })
 		WSize.S41 -> WSurface(colors, WLook.Card, WShape.Rounded, padding = 8.dp) {
 			Row(GlanceModifier.fillMaxSize()) {
 				for ((index, entry) in listOf(Triple("gesture_tap", "touchpad", true), Triple("keyboard_outline", "keyboard", false), Triple("play_pause", "media", false), Triple("music", "media", false)).withIndex()) {
@@ -562,7 +563,7 @@ private fun TrackpadContent(colors: WColors, pc: String?, context: Context) {
 				Fill()
 				Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WGlyph("gesture_tap", 44.dp, on) }
 				Fill()
-				Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WText("Trackpad", on, 15f, bold = true) }
+				Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { WText(tr("Trackpad"), on, 15f, bold = true) }
 			}
 		}
 		else -> WSurface(colors, WLook.Solid, WShape.Rounded, null, pad, 14.dp) {
@@ -572,7 +573,7 @@ private fun TrackpadContent(colors: WColors, pc: String?, context: Context) {
 				Row(verticalAlignment = Alignment.CenterVertically) {
 					WGlyph("gesture_tap", 40.dp, on)
 					HGap(10.dp)
-					WText("Trackpad", on, 18f, bold = true)
+					WText(tr("Trackpad"), on, 18f, bold = true)
 				}
 				Fill()
 				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

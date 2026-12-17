@@ -49,16 +49,10 @@ Drawer {
 		anchors.right: parent.right
 		spacing: 14
 
-		RowLayout {
-			Layout.fillWidth: true
-			spacing: 10
-
-			StyledText {
-				Layout.fillWidth: true
-				text: root.levelsPage ? "Levels" : "Reminders"
-				font.pixelSize: Theme.size.heading
-				font.weight: Font.Bold
-			}
+		PanelHeader {
+			icon: "bell_outline"
+			title: root.levelsPage ? "Levels" : "Reminders"
+			onCloseRequested: Popups.close()
 
 			Glyph {
 				visible: Reminders.enabled && !Reminders.online
@@ -68,9 +62,10 @@ Drawer {
 			}
 
 			IconButton {
-				implicitWidth: 32
-				implicitHeight: 32
+				implicitWidth: 30
+				implicitHeight: 30
 				icon: root.levelsPage ? "arrow_left" : "tune"
+				tip: root.levelsPage ? "Back" : "Levels"
 				onClicked: root.levelsPage = !root.levelsPage
 			}
 		}
@@ -138,6 +133,7 @@ Drawer {
 					implicitWidth: 30
 					implicitHeight: 30
 					icon: "check"
+					tip: "Done"
 					onClicked: Reminders.done(alertRow.modelData.uid)
 				}
 			}
@@ -174,6 +170,7 @@ Drawer {
 					implicitWidth: 30
 					implicitHeight: 30
 					icon: "check"
+					tip: "Done"
 					onClicked: Reminders.done(row.modelData.uid)
 				}
 
@@ -182,6 +179,7 @@ Drawer {
 					implicitWidth: 30
 					implicitHeight: 30
 					icon: "delete_outline"
+					tip: "Delete"
 					onClicked: Reminders.remove(row.modelData.id)
 				}
 			}
@@ -189,7 +187,8 @@ Drawer {
 
 		EmptyState {
 			Layout.fillWidth: true
-			Layout.preferredHeight: 120
+			Layout.topMargin: 34
+			Layout.bottomMargin: 34
 			visible: !root.levelsPage && Reminders.alerts.length === 0 && root.ahead.length === 0
 			icon: "bell_outline"
 			title: "Nothing ahead"

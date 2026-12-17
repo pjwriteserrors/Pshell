@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -100,9 +101,9 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 			if (setup == null || setup?.fam !in w.programs.fams) setup = w.setupNow()
 			failed = null
 		} catch (error: ApiError) {
-			failed = if (error.status == 0) "Offline" else error.message?.ifEmpty { null } ?: "Failed"
+			failed = if (error.status == 0) tr("Offline") else error.message?.ifEmpty { null } ?: tr("Failed")
 		} catch (error: LinkError) {
-			failed = "Offline"
+			failed = tr("Offline")
 		}
 	}
 	LaunchedEffect(id) { load() }
@@ -133,19 +134,19 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 	val w = info
 	val s = setup
 	Body(onRefresh = { load() }) {
-		PageHead(w?.name ?: "Washing machine", nav::pop) {
+		PageHead(w?.name ?: tr("Washing machine"), nav::pop) {
 			if (w != null && !w.state.working) {
 				val tone = when (w.state) {
 					WasherState.Ready, WasherState.Done -> Theme.colors.green
 					WasherState.Error -> Theme.colors.red
 					else -> Theme.colors.muted
 				}
-				dev.pshell.lib.ui.Chip(w.state.label, w.state.icon, tone)
+				dev.pshell.lib.ui.Chip(tr(w.state.label), w.state.icon, tone)
 			}
 		}
 		when {
 			w == null || s == null -> Quiet(failed ?: "")
-			w.state.working -> Running(w, now) { if (repo.washerStop(id)) repo.say("Stopped") }
+			w.state.working -> Running(w, now) { if (repo.washerStop(id)) repo.say(tr("Stopped")) }
 			else -> Setup(
 				w, s, now, starting != 0L && now - starting < 10_000,
 				onSetup = { setup = it },
@@ -163,7 +164,7 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 					scope.launch {
 						if (repo.washerStart(id, body)) {
 							val name = w.programs.nameOf(s.program(w.programs))
-							repo.say(if (s.delay > 0) "$name starts ${Washer.clock(System.currentTimeMillis() + s.delay * 60_000L)}" else "$name started")
+							repo.say(if (s.delay > 0) tr("%1\$s starts %2\$s", name, Washer.clock(System.currentTimeMillis() + s.delay * 60_000L)) else tr("%s started", name))
 						} else starting = 0
 					}
 				},
@@ -184,11 +185,11 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 			setup = Washer.pick(s, family, w.programs, w.runs, w.temps)
 			sheet = null
 		}
-		WasherSheet.Temp -> ChoiceSheet("Temperature", w.temps, s.temp, { Washer.tempLabel(it) }, { sheet = null }) {
+		WasherSheet.Temp -> ChoiceSheet(tr("Temperature"), w.temps, s.temp, { Washer.tempLabel(it) }, { sheet = null }) {
 			setup = s.copy(temp = it)
 			sheet = null
 		}
-		WasherSheet.Spin -> ChoiceSheet("Spin", w.spins, s.spin, { if (it == "0") "Off" else it }, { sheet = null }) {
+		WasherSheet.Spin -> ChoiceSheet(tr("Spin"), w.spins, s.spin, { if (it == "0") tr("Off") else it }, { sheet = null }) {
 			setup = s.copy(spin = it)
 			sheet = null
 		}
@@ -207,8 +208,8 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 	naming?.let { preset ->
 		var name by remember(preset.id) { mutableStateOf(preset.name) }
 		val fresh = w != null && w.presets.none { it.id == preset.id }
-		Ask(
-			if (fresh) "Save preset" else "Rename", "Save", enabled = name.isNotBlank(),
+		dev.pshell.lib.ui.Ask(
+			if (fresh) tr("Save preset") else tr("Rename"), tr("Save"), enabled = name.isNotBlank(),
 			onConfirm = {
 				val list = w?.presets.orEmpty()
 				val made = preset.copy(name = name.trim().take(40))
@@ -221,7 +222,7 @@ fun WasherScreen(app: App, nav: Nav, id: String) {
 				}
 			},
 			onDismiss = { naming = null },
-		) { Field(name, { name = it }, "Name") }
+		) { Field(name, { name = it }, tr("Name")) }
 	}
 }
 
@@ -236,7 +237,7 @@ private fun Setup(
 	val matching = s.matching(programs, w.presets)
 	val family = programs.fams[s.fam]
 
-	Sec("My presets", "star_outline")
+	Sec(tr("My presets"), "star_outline")
 	FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 		for (preset in w.presets) PresetPill(
 			preset, preset.id == matching?.id, s.matching(programs, listOf(preset)) == null,
@@ -248,17 +249,17 @@ private fun Setup(
 		Pill("", icon = "plus") { onSave(newPreset(w, s)) }
 	}
 
-	Sec("Programs", "washing_machine")
+	Sec(tr("Programs"), "washing_machine")
 	FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-		for (fam in Washer.favourites(programs, w.runs, s.fam)) Pill(fam.name, fam.id == s.fam) { onSetup(Washer.pick(s, fam, programs, w.runs, w.temps)) }
-		Pill("All · ${programs.fams.size}") { onSheet(WasherSheet.Programs) }
+		for (fam in Washer.favourites(programs, w.runs, s.fam)) Pill(fam.label, fam.id == s.fam) { onSetup(Washer.pick(s, fam, programs, w.runs, w.temps)) }
+		Pill(tr("All · %d", programs.fams.size)) { onSheet(WasherSheet.Programs) }
 	}
 
 	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(12.dp)) {
 		Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Pick(
-				matching?.name ?: family?.let { it.name + if (s.len.isEmpty()) "" else " " + washerLen(s.len) } ?: "–",
-				listOfNotNull(family?.let { Washer.catLabel(it.cat) }, if (matching != null) "my preset" else null).joinToString(" · "),
+				matching?.name ?: family?.let { it.label + if (s.len.isEmpty()) "" else " " + washerLen(s.len) } ?: "–",
+				listOfNotNull(family?.let { Washer.catLabel(it.cat) }, if (matching != null) tr("my preset") else null).joinToString(" · "),
 				Modifier.weight(1f),
 			) { onSheet(WasherSheet.Programs) }
 			Box(
@@ -271,26 +272,26 @@ private fun Setup(
 			onSetup(s.copy(len = family.lens[it]))
 		}
 		Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Pick(Washer.tempLabel(s.temp), "Temperature", Modifier.weight(1f)) { onSheet(WasherSheet.Temp) }
-			Pick(if (s.spin == "0") "Off" else s.spin, "Spin", Modifier.weight(1f)) { onSheet(WasherSheet.Spin) }
+			Pick(Washer.tempLabel(s.temp), tr("Temperature"), Modifier.weight(1f)) { onSheet(WasherSheet.Temp) }
+			Pick(if (s.spin == "0") tr("Off") else s.spin, tr("Spin"), Modifier.weight(1f)) { onSheet(WasherSheet.Spin) }
 		}
 		FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Pill("Prewash", s.prewash > 0) { onSetup(s.copy(prewash = 1 - s.prewash)) }
-			Pill(if (s.rinse > 1) "Extra rinse ×${s.rinse}" else "Extra rinse", s.rinse > 0) { onSetup(s.copy(rinse = (s.rinse + 1) % 4)) }
-			if (programs.steamOk(s.fam, s.len)) Pill("Steam", s.steam) { onSetup(s.copy(steam = !s.steam)) }
-			Pill("Anti-crease", s.anticrease > 0) { onSetup(s.copy(anticrease = 1 - s.anticrease)) }
-			Pill("Hygiene+", s.hygiene > 0) { onSetup(s.copy(hygiene = 1 - s.hygiene)) }
-			Pill("Good night", s.goodnight > 0) { onSetup(s.copy(goodnight = 1 - s.goodnight)) }
-			Pill("Soil: ${Washer.SOILS[s.soil - 1].lowercase()}", s.soil != 1) { onSetup(s.copy(soil = s.soil % 3 + 1)) }
-			Pill("Water: ${if (s.acquaplus > 0) "plus" else "auto"}", s.acquaplus > 0) { onSetup(s.copy(acquaplus = 1 - s.acquaplus)) }
+			Pill(tr("Prewash"), s.prewash > 0) { onSetup(s.copy(prewash = 1 - s.prewash)) }
+			Pill(if (s.rinse > 1) tr("Extra rinse ×%d", s.rinse) else tr("Extra rinse"), s.rinse > 0) { onSetup(s.copy(rinse = (s.rinse + 1) % 4)) }
+			if (programs.steamOk(s.fam, s.len)) Pill(tr("Steam"), s.steam) { onSetup(s.copy(steam = !s.steam)) }
+			Pill(tr("Anti-crease"), s.anticrease > 0) { onSetup(s.copy(anticrease = 1 - s.anticrease)) }
+			Pill(tr("Hygiene+"), s.hygiene > 0) { onSetup(s.copy(hygiene = 1 - s.hygiene)) }
+			Pill(tr("Good night"), s.goodnight > 0) { onSetup(s.copy(goodnight = 1 - s.goodnight)) }
+			Pill(tr("Soil: %s", listOf(tr("light"), tr("normal"), tr("heavy"))[s.soil - 1]), s.soil != 1) { onSetup(s.copy(soil = s.soil % 3 + 1)) }
+			Pill(tr("Water: %s", if (s.acquaplus > 0) tr("plus") else tr("auto")), s.acquaplus > 0) { onSetup(s.copy(acquaplus = 1 - s.acquaplus)) }
 		}
 		val total = Washer.plan(s, programs, w.runs).sum()
 		val ends = now + (s.delay + total) * 60_000L
 		Text(
 			listOfNotNull(
 				(if (Washer.isKnown(s, programs, w.runs)) "" else "≈ ") + Washer.minutes(total),
-				if (s.delay > 0) "starts ${Washer.clock(now + s.delay * 60_000L)}" else null,
-				"ends ${Washer.clock(ends)}",
+				if (s.delay > 0) tr("starts %s", Washer.clock(now + s.delay * 60_000L)) else null,
+				tr("ends %s", Washer.clock(ends)),
 			).joinToString(" · "),
 			Modifier.padding(start = 2.dp, top = 10.dp), color = Theme.colors.muted, style = Theme.text(12f),
 		)
@@ -298,23 +299,23 @@ private fun Setup(
 
 	Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Btn(
-			if (waiting) "Starting" else if (w.state == WasherState.Done) "Again" else "Start", onStart, Modifier.weight(1f),
+			if (waiting) tr("Starting") else if (w.state == WasherState.Done) tr("Again") else tr("Start"), onStart, Modifier.weight(1f),
 			icon = if (w.locked) "lock_outline" else "play", height = 50.dp, enabled = !w.locked && !waiting && s.program(programs) != null,
 		)
 		Btn(
-			if (s.delay > 0) "Ends ${Washer.clock(now + (s.delay + Washer.plan(s, programs, w.runs).sum()) * 60_000L)}" else "Ends at",
+			if (s.delay > 0) tr("Ends %s", Washer.clock(now + (s.delay + Washer.plan(s, programs, w.runs).sum()) * 60_000L)) else tr("Ends at"),
 			{ onSheet(WasherSheet.Ends) }, primary = false, icon = "clock_outline", height = 50.dp,
 		)
 	}
 
-	Grp("More")
+	Grp(tr("More"))
 	Mini {
-		MiniRow("Last runs", w.runs.firstOrNull()?.let { Washer.runLine(it, programs) } ?: "None", first = true, onClick = { onSheet(WasherSheet.Runs) })
-		if (w.entities.has("input_boolean.notifications")) MiniRow("Done alert") {
+		MiniRow(tr("Last runs"), w.runs.firstOrNull()?.let { Washer.runLine(it, programs) } ?: tr("None"), first = true, onClick = { onSheet(WasherSheet.Runs) })
+		if (w.entities.has("input_boolean.notifications")) MiniRow(tr("Done alert")) {
 			Switch(w.entities.on("input_boolean.notifications"), 0.75f, onAlert)
 		}
-		w.remote?.let { MiniRow("Remote start", if (it) "On" else "Off") }
-		MiniRow("Drum clean · check-up · settings", onClick = { onSheet(WasherSheet.Device) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
+		w.remote?.let { MiniRow(tr("Remote start"), if (it) tr("On") else tr("Off")) }
+		MiniRow(tr("Drum clean · check-up · settings"), onClick = { onSheet(WasherSheet.Device) }) { Glyph("chevron_right", 18f, Theme.colors.faint) }
 	}
 }
 
@@ -348,9 +349,9 @@ private fun PresetPill(
 			Text(preset.name, color = if (on) Theme.colors.primary else Theme.colors.fg, style = Theme.text(12.5f, if (on) 600 else 400), maxLines = 1)
 		}
 		DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-			MenuItem("Rename", "pencil_outline") { menu = false; onRename() }
-			if (differs) MenuItem("Use current settings", "content_save_outline") { menu = false; onUpdate() }
-			MenuItem("Delete", "trash_can_outline") { menu = false; onDelete() }
+			MenuItem(tr("Rename"), "pencil_outline") { menu = false; onRename() }
+			if (differs) MenuItem(tr("Use current settings"), "content_save_outline") { menu = false; onUpdate() }
+			MenuItem(tr("Delete"), "trash_can_outline") { menu = false; onDelete() }
 		}
 	}
 }
@@ -379,12 +380,12 @@ private fun ColumnScope.Running(w: WasherInfo, now: Long, onStop: suspend () -> 
 		Column(horizontalAlignment = Alignment.CenterHorizontally) {
 			when (state) {
 				WasherState.Scheduled -> {
-					Text(startAt?.let { Washer.clock(it) } ?: "Later", color = Theme.colors.fg, style = Theme.text(32f, 700, (-1).sp))
-					Text("starts" + (endAt?.let { " · ends ${Washer.clock(it)}" } ?: ""), color = Theme.colors.muted, style = Theme.text(12f))
+					Text(startAt?.let { Washer.clock(it) } ?: tr("Later"), color = Theme.colors.fg, style = Theme.text(32f, 700, (-1).sp))
+					Text(tr("starts") + (endAt?.let { tr(" · ends %s", Washer.clock(it)) } ?: ""), color = Theme.colors.muted, style = Theme.text(12f))
 				}
 				else -> {
 					Text(Washer.minutes(left), color = Theme.colors.fg, style = Theme.text(32f, 700, (-1).sp))
-					Text(if (state == WasherState.Paused) "paused" else "ends ${Washer.clock(now + left * 60_000L)}", color = Theme.colors.muted, style = Theme.text(12f))
+					Text(if (state == WasherState.Paused) tr("paused") else tr("ends %s", Washer.clock(now + left * 60_000L)), color = Theme.colors.muted, style = Theme.text(12f))
 				}
 			}
 		}
@@ -399,7 +400,7 @@ private fun ColumnScope.Running(w: WasherInfo, now: Long, onStop: suspend () -> 
 					Modifier.padding(bottom = 5.dp).fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
 						.background(if (done) Theme.colors.green else if (current) Theme.colors.primary else Theme.colors.surface3),
 				)
-				Text(label, color = if (current) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11f, if (current) 600 else 400))
+				Text(tr(label), color = if (current) Theme.colors.fg else Theme.colors.muted, style = Theme.text(11f, if (current) 600 else 400))
 			}
 		}
 	}
@@ -407,7 +408,7 @@ private fun ColumnScope.Running(w: WasherInfo, now: Long, onStop: suspend () -> 
 	val now2 = w.setupNow()
 	Mini {
 		MiniRow(
-			listOf(program.ifEmpty { "Program" }, Washer.tempLabel(w.entities.st(w.role("temp"))), w.entities.st(w.role("spin"))?.let { if (it == "0") "No spin" else it })
+			listOf(program.ifEmpty { tr("Program") }, Washer.tempLabel(w.entities.st(w.role("temp"))), w.entities.st(w.role("spin"))?.let { if (it == "0") tr("No spin") else it })
 				.filterNotNull().joinToString(" · "),
 			Washer.optionWords(now2.copy(steam = false)).joinToString(", ").lowercase().replaceFirstChar { it.uppercaseChar() }.ifEmpty { null },
 			first = true,
@@ -415,11 +416,11 @@ private fun ColumnScope.Running(w: WasherInfo, now: Long, onStop: suspend () -> 
 		val water = w.meter("l", "L")
 		val power = w.meter("kWh", "wh")
 		if (water != null || power != null) MiniRow(
-			listOfNotNull(water?.let { "Water" }, power?.let { "power" }).joinToString(" · ").replaceFirstChar { it.uppercaseChar() },
+			listOfNotNull(water?.let { tr("Water") }, power?.let { "power" }).joinToString(" · ").replaceFirstChar { it.uppercaseChar() },
 			listOfNotNull(water?.let { "${it.s} l" }, power?.let { "${it.s} ${it.unit}" }).joinToString(" · "),
 		)
 	}
-	HoldToAct("Hold to stop", "stop", Modifier.fillMaxWidth()) { scope.launch { onStop() } }
+	HoldToAct(tr("Hold to stop"), "stop", Modifier.fillMaxWidth()) { scope.launch { onStop() } }
 }
 
 private fun parseTime(text: String?): Long? = text?.takeIf { it.length >= 16 }?.let {
@@ -462,11 +463,10 @@ internal fun HoldToAct(text: String, icon: String?, modifier: Modifier = Modifie
 @Composable
 private fun ProgramsSheet(w: WasherInfo, current: String, onDismiss: () -> Unit, onPick: (WasherFamily) -> Unit) {
 	var query by remember { mutableStateOf("") }
-	Sheet(onDismiss) {
-		SheetTitle("Programs")
-		Field(query, { query = it }, "Search", icon = "magnify")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Programs")) {
+		Field(query, { query = it }, tr("Search"), icon = "magnify")
 		val groups = Washer.search(w.programs, query)
-		if (groups.isEmpty()) Quiet("Nothing")
+		if (groups.isEmpty()) Quiet(tr("Nothing"))
 		for ((cat, fams) in groups) {
 			Grp(Washer.catLabel(cat))
 			for (fam in fams) {
@@ -480,7 +480,7 @@ private fun ProgramsSheet(w: WasherInfo, current: String, onDismiss: () -> Unit,
 					Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) {
 						Glyph(fam.icon, 19f, if (fam.id == current) Theme.colors.primary else Theme.colors.fg)
 					}
-					Text(fam.name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Text(fam.label, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					if (fam.steam) Glyph("weather_fog", 15f, Theme.colors.muted)
 					Text(meta, color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1)
 				}
@@ -491,8 +491,7 @@ private fun ProgramsSheet(w: WasherInfo, current: String, onDismiss: () -> Unit,
 
 @Composable
 private fun ChoiceSheet(title: String, options: List<String>, selected: String, label: (String) -> String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-	Sheet(onDismiss) {
-		SheetTitle(title)
+	dev.pshell.lib.ui.KitSheet(onDismiss, title) {
 		Segmented(options.map(label), options.indexOf(selected), Modifier.padding(bottom = 8.dp)) { onPick(options[it]) }
 	}
 }
@@ -503,11 +502,10 @@ private fun EndsSheet(w: WasherInfo, s: WasherSetup, onDismiss: () -> Unit, onDe
 	val now = remember { System.currentTimeMillis() }
 	val total = Washer.plan(s, w.programs, w.runs).sum()
 	val steps = delay.roundToInt() / 30 * 30
-	Sheet(onDismiss) {
-		SheetTitle("Ends at")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Ends at")) {
 		Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Text(Washer.clock(now + (steps + total) * 60_000L), color = Theme.colors.fg, style = Theme.text(34f, 700, (-1).sp))
-			Text(if (steps > 0) "starts ${Washer.clock(now + steps * 60_000L)}" else "starts now", Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(13f))
+			Text(if (steps > 0) tr("starts %s", Washer.clock(now + steps * 60_000L)) else tr("starts now"), Modifier.padding(bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(13f))
 		}
 		Slider(
 			delay, { delay = it }, valueRange = 0f..1410f, steps = 46,
@@ -516,30 +514,29 @@ private fun EndsSheet(w: WasherInfo, s: WasherSetup, onDismiss: () -> Unit, onDe
 				activeTickColor = Theme.colors.primary.copy(alpha = 0f), inactiveTickColor = Theme.colors.surface3.copy(alpha = 0f)),
 		)
 		Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Now", { onDelay(0); onDismiss() }, Modifier.weight(1f), primary = false)
-			Btn("Done", { onDelay(steps); onDismiss() }, Modifier.weight(1f))
+			Btn(tr("Now"), { onDelay(0); onDismiss() }, Modifier.weight(1f), primary = false)
+			Btn(tr("Done"), { onDelay(steps); onDismiss() }, Modifier.weight(1f))
 		}
 	}
 }
 
 @Composable
 private fun RunsSheet(w: WasherInfo, onDismiss: () -> Unit) {
-	Sheet(onDismiss) {
-		SheetTitle("Last runs")
-		if (w.runs.isEmpty()) Quiet("None")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Last runs")) {
+		if (w.runs.isEmpty()) Quiet(tr("None"))
 		val most = (w.runs.maxOfOrNull { it.minutes } ?: 1).coerceAtLeast(1)
 		val colours = listOf(Theme.colors.primary, Theme.colors.blue, Theme.colors.green)
 		for (run in w.runs) {
 			Column(Modifier.padding(vertical = 6.dp)) {
 				Row(verticalAlignment = Alignment.CenterVertically) {
 					Text(
-						java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(run.start * 1000)),
+						java.text.SimpleDateFormat(tr("EEE d MMM, HH:mm"), dev.pshell.lib.ui.Lang.locale).format(java.util.Date(run.start * 1000)),
 						Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(11.5f),
 					)
 					Text(Washer.minutes(run.minutes), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
 				Text(
-					listOfNotNull(w.programs.nameOf(run.program).ifEmpty { "Run" }, run.temp?.let { Washer.tempLabel(it) }, run.spin?.let { "$it rpm" }).joinToString(" · "),
+					listOfNotNull(w.programs.nameOf(run.program).ifEmpty { tr("Run") }, run.temp?.let { Washer.tempLabel(it) }, run.spin?.let { "$it rpm" }).joinToString(" · "),
 					color = Theme.colors.fg, style = Theme.text(14f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis,
 				)
 				Row(Modifier.padding(top = 5.dp).fillMaxWidth(run.minutes.toFloat() / most).height(6.dp).clip(RoundedCornerShape(3.dp))) {
@@ -556,15 +553,14 @@ private fun DeviceSheet(
 	onCall: (service: String, entity: Pair<String, DevEntity>, data: kotlinx.serialization.json.JsonObject, state: String) -> Unit,
 ) {
 	var choosing by remember { mutableStateOf<Pair<String, DevEntity>?>(null) }
-	Sheet(onDismiss) {
-		SheetTitle("Device")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Device")) {
 		val care = listOfNotNull(w.programs.fams["quick_drum_cleaner"] ?: w.programs.fams["autoclean"] ?: w.programs.fams["autocare"], w.programs.fams["checkup"])
 		if (care.isNotEmpty()) Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			for (fam in care) Btn(fam.name, { onPick(fam) }, Modifier.weight(1f), primary = false, icon = fam.icon)
+			for (fam in care) Btn(fam.label, { onPick(fam) }, Modifier.weight(1f), primary = false, icon = fam.icon)
 		}
 		val rows = w.settings
 		if (rows.isNotEmpty()) {
-			Grp("Settings")
+			Grp(tr("Settings"))
 			Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface2).padding(horizontal = 12.dp, vertical = 2.dp)) {
 				rows.forEachIndexed { index, row ->
 					val (key, entity) = row
@@ -578,7 +574,7 @@ private fun DeviceSheet(
 						"select" -> MiniRow(label, sentenceCase(entity.s.orEmpty()), first = index == 0, muted = !entity.live, onClick = { choosing = row })
 						"number" -> MiniRow(label, entity.s.orEmpty() + entity.unit.let { if (it.isEmpty()) "" else " $it" }, first = index == 0, muted = !entity.live, onClick = { choosing = row })
 						"button" -> MiniRow(label, first = index == 0, muted = !entity.live) {
-							Pill("Press") { onCall("button.press", row, jsonOf(), entity.s.orEmpty()) }
+							Pill(tr("Press")) { onCall("button.press", row, jsonOf(), entity.s.orEmpty()) }
 						}
 					}
 				}
@@ -603,8 +599,7 @@ private fun DeviceSheet(
 /** a list of options to pick one (long lists of a select) */
 @Composable
 internal fun ChoiceList(title: String, options: List<String>, selected: String?, onDismiss: () -> Unit, label: (String) -> String = ::sentenceCase, onPick: (String) -> Unit) {
-	Sheet(onDismiss) {
-		SheetTitle(title)
+	dev.pshell.lib.ui.KitSheet(onDismiss, title) {
 		for (option in options) Row(
 			Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (option == selected) Theme.colors.primarySoft else Theme.colors.surface)
 				.clickable { onPick(option) }.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -624,15 +619,14 @@ internal fun NumberSheet(title: String, entity: DevEntity, onDismiss: () -> Unit
 	val step = (entity.a["step"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() } ?: 1.0).toFloat().coerceAtLeast(0.01f)
 	var value by remember { mutableFloatStateOf((entity.number ?: min.toDouble()).toFloat().coerceIn(min, max)) }
 	val snapped = (Math.round((value - min) / step) * step + min).coerceIn(min, max)
-	Sheet(onDismiss) {
-		SheetTitle(title)
+	dev.pshell.lib.ui.KitSheet(onDismiss, title) {
 		Text(formatNumber(snapped.toDouble()) + entity.unit.let { if (it.isEmpty()) "" else " $it" }, color = Theme.colors.fg, style = Theme.text(28f, 700), textAlign = TextAlign.Start)
 		val count = ((max - min) / step).roundToInt() - 1
 		Slider(
 			value, { value = it }, valueRange = min..max, steps = if (count in 1..60) count else 0,
 			colors = SliderDefaults.colors(thumbColor = Theme.colors.primary, activeTrackColor = Theme.colors.primary, inactiveTrackColor = Theme.colors.surface3),
 		)
-		Btn("Set", { onSet(snapped.toDouble()) }, Modifier.fillMaxWidth().padding(top = 8.dp))
+		Btn(tr("Set"), { onSet(snapped.toDouble()) }, Modifier.fillMaxWidth().padding(top = 8.dp))
 	}
 }
 

@@ -53,6 +53,10 @@ export default function vacuumPage(route, app, known) {
 	let node = known || null;
 	let map = null;
 	let mapVersion = null;
+	// while the robot drives the map comes every few seconds even when Home Assistant's camera state lags
+	const followTimer = setInterval(() => {
+		if (!gone && !mapTimer && !document.hidden && ["cleaning", "mapping", "returning"].includes(phase())) loadMap();
+	}, 3000);
 	let mapTimer = 0;
 	let gone = false;
 	const ui = { tool: "rooms", rooms: [], zone: null, zoneRep: 1, pin: null, remote: false };
@@ -1587,6 +1591,7 @@ export default function vacuumPage(route, app, known) {
 			resize.disconnect();
 			clearTimeout(mapTimer);
 			clearInterval(joyTimer);
+			clearInterval(followTimer);
 		}
 	};
 	return view;

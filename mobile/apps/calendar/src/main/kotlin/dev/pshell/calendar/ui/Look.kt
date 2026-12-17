@@ -1,5 +1,6 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.ui.graphics.Color
 import dev.pshell.calendar.data.Event
 import dev.pshell.calendar.data.Meetings
@@ -31,7 +32,7 @@ object Look {
 
 	/** the agenda widget's second line: "10:00 · Teams", "14:00 · Hafenstraße 12", "All day" */
 	fun agendaLine(event: Event): String {
-		val time = if (event.allDay) "All day" else Text.time(event.start)
+		val time = if (event.allDay) tr("All day") else Text.time(event.start)
 		val extra = when {
 			event.join.isNotEmpty() -> Meetings.kindOf(event.join)
 			event.location.isNotEmpty() -> event.location
@@ -44,16 +45,16 @@ object Look {
 	fun reminderWhen(reminder: Reminder, today: LocalDate = LocalDate.now()): String {
 		Reminder.triggerText(reminder.trigger).takeIf { it.isNotEmpty() }?.let { return it }
 		val at = reminder.next?.let(Times::ofEpoch) ?: return ""
-		return if (at.toLocalDate() == today) (if (reminder.allDay) "Today" else Text.time(at))
+		return if (at.toLocalDate() == today) (if (reminder.allDay) tr("Today") else Text.time(at))
 		else Text.dayTime(at, reminder.allDay, today).replaceFirstChar { it.uppercase() }
 	}
 
 	fun sourceName(event: Event) = when (event.source) {
 		Source.Microsoft -> "Microsoft 365"
-		Source.Birthday -> "Birthdays"
-		Source.Parcel -> "Parcels"
-		Source.Reminder -> "Reminders"
-		Source.Expense -> "Expenses"
-		Source.Baikal -> event.calendarName.ifEmpty { "Calendar" } + " · Baikal"
+		Source.Birthday -> tr("Birthdays")
+		Source.Parcel -> tr("Parcels")
+		Source.Reminder -> tr("Reminders")
+		Source.Expense -> tr("Expenses")
+		Source.Baikal -> event.calendarName.ifEmpty { tr("Calendar") } + " · Baikal"
 	}
 }

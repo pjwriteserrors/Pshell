@@ -1,5 +1,6 @@
 package dev.pshell.music
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,13 +17,13 @@ import dev.pshell.music.ui.Root
 import dev.pshell.music.ui.Shell
 import dev.pshell.music.ui.Tab
 
-/** Music (docs/mockups/music-app.html): Library, Recognize, Offline. */
+/** Music (docs/mockups/redesign/structure-media.html): Listen, Library; Recognize from the ear. */
 class MainActivity : ComponentActivity(), Shell {
 	private val app get() = application as App
 	private val nav = Nav()
 
 	private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-		if (granted) app.recognizer.start() else app.repo.message.value = "Recognizing needs the microphone"
+		if (granted) app.recognizer.start() else app.repo.message.value = tr("Recognizing needs the microphone")
 	}
 	private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -58,7 +59,8 @@ class MainActivity : ComponentActivity(), Shell {
 			}
 			"recognize" -> {
 				nav.sheet = null
-				nav.go(Tab.Recognize)
+				nav.go(Tab.Listen)
+				nav.push(Page.Recognize)
 				recognize()
 			}
 		}

@@ -68,6 +68,21 @@ the phone. Reuse existing services and data instead of building a parallel
 island, and wire up the obvious links as part of the feature, not as a later
 extra.
 
+### One home per feature
+
+Every feature lives in exactly one place (one app on the phone, one view in
+the shell); others show at most a link to it. Before building a feature, look
+for anything similar that already exists anywhere (other apps, netcore, the
+shell). If something does, do not build a second copy: propose to the user
+where the feature belongs best, and whether to merge or move.
+
+This works both ways: a new feature can be the better home for something that
+already lives elsewhere. Example: when a documents app is built, propose to
+move the receipts out of Expenses into it (Expenses then links to them),
+the same way Kitchen's receipts were folded into Expenses. Say what would
+move, from where, and what stays behind as a link, and let the user decide
+before moving it.
+
 ## After changing a feature: the phone app too
 
 With every feature, new or changed, decide whether it belongs on the phone

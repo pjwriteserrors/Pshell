@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
@@ -29,7 +32,16 @@ object Quick {
 	}
 
 	/** the quick picks, `.chips3` */
-	enum class Pick(val label: String) { Hour("In 1 h"), Tonight("Tonight"), Tomorrow("Tomorrow 9:00"), Other("Pick…") }
+	enum class Pick {
+		Hour, Tonight, Tomorrow, Other;
+
+		val label: String get() = when (this) {
+			Hour -> tr("In 1 h")
+			Tonight -> tr("Tonight")
+			Tomorrow -> tr("Tomorrow 9:00")
+			Other -> tr("Pick…")
+		}
+	}
 
 	fun at(pick: Pick, now: LocalDateTime = LocalDateTime.now()): LocalDateTime? = when (pick) {
 		Pick.Hour -> now.plusHours(1).truncatedTo(ChronoUnit.MINUTES)

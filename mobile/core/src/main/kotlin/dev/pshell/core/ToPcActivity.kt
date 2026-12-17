@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -66,9 +67,9 @@ class ShareActivity : ComponentActivity() {
 		if (savedInstanceState == null && intent != null) {
 			if (intent.component?.className?.endsWith(".ContinueOnPc") == true) {
 				val page = Handoff.page(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(), intent.getStringExtra(Intent.EXTRA_SUBJECT))
-				if (page == null) app.say("No link") else {
+				if (page == null) app.say(tr("No link")) else {
 					Handoff.park(app, page)
-					app.say("Waits on the PC")
+					app.say(tr("Waits on the PC"))
 				}
 				return finish()
 			}

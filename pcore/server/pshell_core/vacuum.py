@@ -8,7 +8,9 @@ page in the portal: everything its device has, the map and the commands.
 - `GET /api/smarthome/nodes/{id}/vacuum/map`: the map from the map data
   camera (a PNG that carries a ValetudoMap in a zTXt chunk), made small:
   walls and rooms as runs of pixels, robot, charger, path, obstacles. Kept
-  until the camera's state (its time) changes.
+  until the camera's state (its time) changes; while the robot drives at
+  most LIVE_AGE seconds, so the map stays live even when Home Assistant
+  writes the camera's state late.
 - `POST /api/smarthome/nodes/{id}/vacuum/call` `{service, entity?, data?}`:
   one service of a short list, on an entity of this device only.
 - notes: Home Assistant's notifications of this vacuum (dreame_vacuum makes
@@ -24,6 +26,7 @@ import asyncio
 import json
 import re
 import struct
+import time
 import zlib
 
 import aiohttp
@@ -51,6 +54,8 @@ SKIP = {"access_token", "entity_picture", "friendly_name", "icon", "supported_fe
         "cleaning_history_picture", "recovery_map_picture", "recovery_map_file", "wifi_map_picture",
         "obstacle_picture", "furnitures", "rooms", "obstacles", "shortcuts"}
 MAP_TIMEOUT = 15
+LIVE_AGE = 3          # s a map is kept while the robot drives
+DRIVING = {"cleaning", "returning"}
 NOTE_PREFIX = "dreame_vacuum_"
 
 
@@ -115,18 +120,21 @@ def notes_of(hass, device_id):
         else:
             mine = note["title"] in names or alone
         if mine:
-            out.append(note_view(note, macs))
+            view = note_view(note, macs)
+            if view["kind"] != "cleanup_completed":   # a finished run: the page's "Last run" says it
+                out.append(view)
     return sorted(out, key=lambda n: (n["at"] is None, n["at"] or ""))
 
 
 def note_kind(key, macs):
-    """dreame_vacuum_<mac>_clean_sensor → clean_sensor"""
+    """dreame_vacuum_<mac>_clean_sensor → clean_sensor, …_cleanup_completed_1795366145 → cleanup_completed"""
     rest = key[len(NOTE_PREFIX):]
     parts = rest.split("_")
     for at in range(len(parts)):
         if any(mac and hex_only("".join(parts[:at + 1])) == mac for mac in macs):
-            return "_".join(parts[at + 1:]) or rest
-    return rest
+            rest = "_".join(parts[at + 1:]) or rest
+            break
+    return re.sub(r"(_\d+)+$", "", rest)
 
 
 def plain(markdown):
@@ -235,19 +243,23 @@ class Maps:
 
     def __init__(self, home):
         self.home = home
-        self.cache = {}            # camera entity → (version, map)
+        self.cache = {}            # camera entity → (version, map, made at)
         self.locks = {}
 
-    async def get(self, camera, main_camera):
+    async def get(self, camera, main_camera, live=False):
         hass = self.home.hass
         version = (hass.states.get(camera) or {}).get("state")
+
+        def fresh(held):
+            return held and held[0] == version and (not live or time.monotonic() - held[2] < LIVE_AGE)
+
         held = self.cache.get(camera)
-        if held and held[0] == version:
+        if fresh(held):
             return held[1]
         lock = self.locks.setdefault(camera, asyncio.Lock())
         async with lock:
             held = self.cache.get(camera)
-            if held and held[0] == version:
+            if fresh(held):
                 return held[1]
             png = await self.fetch(camera)
             data = valetudo(png)
@@ -255,7 +267,7 @@ class Maps:
                 raise Refused(502, "The map camera sent no map data", "no_map")
             attributes = (hass.states.get(main_camera) or {}).get("attributes") or {}
             made = small_map(data, attributes) | {"version": version}
-            self.cache[camera] = (version, made)
+            self.cache[camera] = (version, made, time.monotonic())
             return made
 
     async def fetch(self, camera):
@@ -301,7 +313,8 @@ async def get_map(request):
     camera = next((e for e in entities if e == f"camera.{slug}_map_data"), None)
     if camera is None or (home.hass.entities.get(camera) or {}).get("disabled_by"):
         raise Refused(404, "The map data camera is off in Home Assistant", "no_map")
-    return {"map": await home.maps.get(camera, f"camera.{slug}_map")}
+    live = (home.hass.states.get(vacuum) or {}).get("state") in DRIVING
+    return {"map": await home.maps.get(camera, f"camera.{slug}_map", live)}
 
 
 def clean(value, depth=0):

@@ -1,5 +1,6 @@
 package dev.pshell.nas.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -208,7 +209,7 @@ class Repo(private val context: Context, val core: CoreConnection, val nas: Nas,
 /** A thumbnail of the NAS to a file (for widgets, which cannot load pictures themselves). */
 suspend fun Nas.downloadThumb(path: String, target: File, size: Int = 1024): File = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
 	client.newCall(okhttp3.Request.Builder().url(thumbUrl(path, size)).build()).execute().use { response ->
-		if (!response.isSuccessful) throw NasError(response.code, "", "No thumbnail")
+		if (!response.isSuccessful) throw NasError(response.code, "", tr("No thumbnail"))
 		target.parentFile?.mkdirs()
 		val temp = File(target.parentFile, target.name + ".tmp")
 		response.body.byteStream().use { input -> temp.outputStream().use { input.copyTo(it) } }

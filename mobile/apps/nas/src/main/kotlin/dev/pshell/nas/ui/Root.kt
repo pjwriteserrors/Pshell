@@ -1,5 +1,6 @@
 package dev.pshell.nas.ui
 
+import dev.pshell.lib.ui.tr
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -68,7 +69,6 @@ interface Shell {
 
 enum class Tab(val label: String, val icon: String) {
 	Photos("Photos", "image_multiple_outline"),
-	Files("Files", "folder_outline"),
 	Activity("Activity", "progress_upload"),
 	Storage("Storage", "harddisk"),
 }
@@ -80,14 +80,13 @@ sealed interface Page {
 	data class Photos(val title: String, val photos: List<Photo>) : Page
 	data object Dupes : Page
 	data object Shares : Page
-	data object Offline : Page
 	data object Trash : Page
+	data object Settings : Page
 }
 
-/** Where the app is: the tab, the folder of Files and the pages over them. */
+/** Where the app is: the tab and the pages over it. */
 class Nav {
 	var tab by mutableStateOf(Tab.Photos)
-	var folder by mutableStateOf("/")
 	val pages = mutableStateListOf<Page>()
 
 	/** the Photos tab as it was, also while a page covers it */
@@ -121,9 +120,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -151,7 +150,6 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		snackbar.showSnackbar(text)
 	}
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.pages.isEmpty() && nav.tab == Tab.Files && nav.folder != "/") { nav.folder = dev.pshell.nas.data.Paths.parent(nav.folder) }
 	BackHandler(nav.pages.isEmpty() && nav.tab != Tab.Photos) { nav.go(Tab.Photos) }
 	val page = nav.pages.lastOrNull()
 
@@ -165,10 +163,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Photos -> PhotoGridPage(app, nav, page)
 				Page.Dupes -> DupesPage(app, nav)
 				Page.Shares -> SharesPage(app, shell, nav)
-				Page.Offline -> OfflinePage(app, nav)
 				Page.Trash -> TrashPage(app, nav)
+				Page.Settings -> SettingsScreen(app, shell, nav)
 				else -> when (nav.tab) {
-					Tab.Files -> FilesScreen(app, shell, nav)
 					Tab.Photos -> PhotosScreen(app, nav)
 					Tab.Activity -> ActivityScreen(app, shell, nav)
 					Tab.Storage -> StorageScreen(app, nav)
@@ -178,7 +175,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+		dev.pshell.lib.ui.Dock(Tab.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(Tab.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 	}
 }
 
@@ -199,21 +196,22 @@ fun Body(onRefresh: suspend () -> Unit, bottom: Int = 120, content: @Composable 
 	}
 }
 
-/** a tab's head: icons on the right, then the large title */
+/** a tab's head: the kit's page header */
 @Composable
-fun TabHead(title: String, trailing: @Composable () -> Unit = {}) {
-	Column {
-		Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { trailing() }
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.padding(bottom = 12.dp))
+fun TabHead(title: String, actions: List<dev.pshell.lib.ui.HeaderAction> = emptyList()) = dev.pshell.lib.ui.PageHeader(title, actions = actions)
+
+/** A page's head: the kit's back header. */
+@Composable
+fun PageHead(title: String, onBack: () -> Unit, action: dev.pshell.lib.ui.HeaderAction? = null) = dev.pshell.lib.ui.BackHeader(title, onBack, action = action)
+
+/** Open the Files app at a NAS folder (Files is the one browser). */
+fun openInFiles(context: android.content.Context, path: String = "/") {
+	val intent = context.packageManager.getLaunchIntentForPackage(FILES_APP)?.apply {
+		putExtra("location", "nas")
+		putExtra("path", path)
+		addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
 	}
+	if (intent != null) context.startActivity(intent)
 }
 
-/** A page's head: back, the title, what is at the end. */
-@Composable
-fun PageHead(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn("chevron_left", onBack)
-		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(20f, 700), maxLines = 1)
-		trailing()
-	}
-}
+const val FILES_APP = "dev.pshell.files"

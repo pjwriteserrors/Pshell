@@ -7,7 +7,7 @@
     daemon.py install                      the venv with automerge and pynacl (~/.local/share/pshell/sync-venv)
 
 With `--col training` it also answers the Health app's food requests with
-Claude Code when this PC has it (foodai.py).
+Claude Code when this PC has it (foodai.py, skinai.py, kitchenai.py, ideaai.py).
 
 pcore and the device token come from nas.json (the NAS's pairing, as for
 scripts/nas/core.py): the home address first, then the VPN. A round runs
@@ -115,6 +115,12 @@ class Remote:
     def push(self, col, records, changes):
         return self.call("POST", *self.scoped(col, f"/api/sync/{col}", {"records": records, "changes": changes}))
 
+    def idea_html(self, rid, v):
+        return self.call("GET", f"/api/ideas/{urllib.parse.quote(rid)}/v{int(v)}")
+
+    def idea_store(self, rid, html, by):
+        return self.call("POST", f"/api/ideas/{urllib.parse.quote(rid)}/mockups", {"html": html, "by": by})
+
     def document(self, col, did):
         return self.call("GET", *self.scoped(col, f"/api/sync/{col}/docs/{urllib.parse.quote(did)}"))
 
@@ -167,6 +173,28 @@ class Daemon:
         if worker and "training" in self.engines:
             import foodai
             self.foodai = foodai.FoodAi(self.remote, self.engines["training"].clock, log=log, written=self.food_written)
+        # … and rates the Skin app's products of every member (skinai.py: that one kind only, no tools)
+        self.skinai = None
+        if worker and "ai" in self.engines:
+            import skinai
+            self.skinai = skinai.SkinAi(self.remote, self.engines["ai"].clock, log=log, written=self.ai_written)
+        # … and turns Kitchen's links, videos and photos into recipes (kitchenai.py: that one kind only, no tools)
+        self.kitchenai = None
+        if worker and "ai" in self.engines:
+            import kitchenai
+            self.kitchenai = kitchenai.KitchenAi(self.remote, self.engines["ai"].clock, log=log, written=self.ai_written)
+        # … and writes the mockups of the member's ideas (ideaai.py: only the request's fields, no tools)
+        self.ideaai = None
+        if worker and "ideas" in self.engines:
+            import ideaai
+            self.ideaai = ideaai.IdeaAi(self.remote, self.engines["ideas"].clock, log=log, written=self.ideas_written)
+        # … and translates the household's food names into English and German (foodlang.py: only the field `i18n`)
+        self.foodlang = None
+        if worker and ("food" in self.engines or "kitchen" in self.engines):
+            import foodlang
+            self.foodlang = foodlang.FoodLang(self.remote, None, log=log, written=self.lang_written,
+                                              fresh=lambda col: self.engines[col].store.records(col))
+            self.foodlang.clocks = {col: self.engines[col].clock for col in foodlang.PREFIXES if col in self.engines}
         self.status = {"pid": os.getpid(), "collections": {}, "online": False, "error": "" if self.remote else "no token in nas.json",
                        "started": time.time()}
         # the saved identities ↔ the vault (identities_vault.py), not a collection of its own
@@ -192,6 +220,14 @@ class Daemon:
                 log(col, json.dumps(result))
             if col == "training" and self.foodai and result["online"]:
                 self.foodai.poke(engine.store.records(col))
+            if col == "ai" and self.skinai and result["online"]:
+                self.skinai.poke(engine.store.records(col))
+            if col == "ai" and self.kitchenai and result["online"]:
+                self.kitchenai.poke(engine.store.records(col))
+            if col == "ideas" and self.ideaai and result["online"]:
+                self.ideaai.poke(engine.store.records(col))
+            if col in ("food", "kitchen") and self.foodlang and result["online"]:
+                self.foodlang.poke(col, engine.store.records(col))
         except Exception as error:  # noqa: BLE001 – one collection must not stop the others
             log(col, "error:", repr(error))
             entry = {"last": time.time(), "online": False, "error": str(error)}
@@ -218,6 +254,21 @@ class Daemon:
         """foodai.py wrote a request (from its thread): fetch it back soon."""
         if self.loop:
             self.loop.call_soon_threadsafe(self.soon, ["training"], 0.3)
+
+    def ai_written(self):
+        """skinai.py or kitchenai.py wrote a request (from its thread): fetch it back soon."""
+        if self.loop:
+            self.loop.call_soon_threadsafe(self.soon, ["ai"], 0.3)
+
+    def ideas_written(self):
+        """ideaai.py wrote an idea (from its thread): fetch it back soon."""
+        if self.loop:
+            self.loop.call_soon_threadsafe(self.soon, ["ideas"], 0.3)
+
+    def lang_written(self, col):
+        """foodlang.py wrote `i18n` (from its thread): fetch it back soon."""
+        if self.loop:
+            self.loop.call_soon_threadsafe(self.soon, [col], 0.3)
 
     def soon(self, cols, delay=1.5):
         """A round for each of `cols` once nothing changed for `delay` s."""
@@ -445,6 +496,9 @@ def main():
         print(json.dumps({"running": True}))
         return
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    # the PC that answers the household's AI requests also writes the mockups of its member's ideas
+    if "ai" in args.col and "ideas" not in args.col:
+        args.col.append("ideas")
     log("start", args.col)
     asyncio.run(Daemon(args.col, worker=True).main())
 

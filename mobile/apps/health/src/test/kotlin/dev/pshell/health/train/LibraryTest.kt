@@ -15,7 +15,7 @@ class LibraryTest {
 		assertTrue(lib.exercises.size >= 800)
 		val bench = lib["Barbell_Bench_Press_-_Medium_Grip"]!!
 		assertEquals(Group.CHEST, bench.group)
-		assertTrue(bench.how.isNotEmpty() && bench.how.length <= 300)
+		assertTrue(bench.how.lines().size >= 3)
 	}
 
 	@Test

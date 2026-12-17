@@ -1,5 +1,6 @@
 package dev.pshell.messages.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,16 +43,15 @@ fun AssistScreen(app: App, nav: Nav, chat: String, summary: Boolean) {
 	val scope = rememberCoroutineScope()
 	var prompt by remember { mutableStateOf(repo.drafts.value[chat]?.text.orEmpty()) }
 	var whole by remember { mutableStateOf(repo.prefs.getBoolean("assist-whole", true)) }
-	var fast by remember { mutableStateOf(repo.prefs.getBoolean("assist-fast", false)) }
 	var help by remember { mutableStateOf<Help?>(null) }
 	var busy by remember { mutableStateOf(false) }
 
 	fun run() {
 		if (busy) return
 		busy = true
-		repo.prefs.edit().putBoolean("assist-whole", whole).putBoolean("assist-fast", fast).apply()
+		repo.prefs.edit().putBoolean("assist-whole", whole).apply()
 		scope.launch {
-			val answer = if (summary) repo.summarize(chat, fast) else repo.assist(chat, prompt, whole, fast)
+			val answer = if (summary) repo.summarize(chat, false) else repo.assist(chat, prompt, whole, false)
 			if (answer != null) help = answer
 			busy = false
 		}
@@ -61,22 +61,18 @@ fun AssistScreen(app: App, nav: Nav, chat: String, summary: Boolean) {
 	Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
 		Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			IconBtn("close") { nav.pop() }
-			Text(if (summary) "Summary" else "Draft reply", color = Theme.colors.fg, style = Theme.text(22f, 700))
+			Text(if (summary) tr("Summary") else tr("Draft reply"), color = Theme.colors.fg, style = Theme.text(22f, 700))
 		}
 		if (!summary) {
 			Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2).padding(horizontal = 14.dp, vertical = 12.dp)) {
-				Text(if (whole) "What should it say?" else "What you wrote", Modifier.padding(bottom = 4.dp), color = Theme.colors.muted, style = Theme.text(11.5f))
+				Text(if (whole) tr("What should it say?") else tr("What you wrote"), Modifier.padding(bottom = 4.dp), color = Theme.colors.muted, style = Theme.text(11.5f))
 				BasicTextField(prompt, { prompt = it }, Modifier.fillMaxWidth().heightIn(min = 20.dp), textStyle = Theme.text(14f).copy(color = Theme.colors.fg),
 					cursorBrush = SolidColor(Theme.colors.primary))
 			}
 		}
-		Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			if (!summary) {
-				Pill("Whole mail", on = whole) { whole = true }
-				Pill("Only greeting and closing", on = !whole) { whole = false }
-			}
-			Pill("Fast", on = fast) { fast = true }
-			Pill("Good", on = !fast) { fast = false }
+		if (!summary) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			Pill(tr("Whole mail"), on = whole) { whole = true }
+			Pill(tr("Only greeting and closing"), on = !whole) { whole = false }
 		}
 		val shown = help
 		if (shown != null || busy) Column(
@@ -84,18 +80,18 @@ fun AssistScreen(app: App, nav: Nav, chat: String, summary: Boolean) {
 		) {
 			Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				Glyph("creation", 13f, Theme.colors.primary)
-				val label = shown?.let { listOf(it.model, if (it.isDefault) "default" else "").filter { part -> part.isNotEmpty() }.joinToString(" · ") }.orEmpty()
+				val label = shown?.let { listOf(it.model, if (it.isDefault) tr("default") else "").filter { part -> part.isNotEmpty() }.joinToString(" · ") }.orEmpty()
 				Text(if (busy) "…" else label, color = Theme.colors.primary, style = Theme.text(11.5f, 700))
 			}
 			if (shown != null) Text(shown.text, color = if (busy) Theme.colors.muted else Theme.colors.fg, style = Theme.text(14f).copy(lineHeight = 1.55.em))
 		}
 		if (summary) {
-			Btn("Again", { run() }, Modifier.fillMaxWidth(), primary = false, icon = "reply", enabled = !busy)
+			Btn(tr("Again"), { run() }, Modifier.fillMaxWidth(), primary = false, icon = "reply", enabled = !busy)
 		} else if (shown == null) {
-			Btn("Write", { run() }, Modifier.fillMaxWidth(), icon = "creation", enabled = !busy && prompt.isNotBlank())
+			Btn(tr("Write"), { run() }, Modifier.fillMaxWidth(), icon = "creation", enabled = !busy && prompt.isNotBlank())
 		} else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Again", { run() }, Modifier.weight(1f), primary = false, icon = "reply", enabled = !busy)
-			Btn("Use", {
+			Btn(tr("Again"), { run() }, Modifier.weight(1f), primary = false, icon = "reply", enabled = !busy)
+			Btn(tr("Use"), {
 				nav.taken = chat to shown.text
 				nav.pop()
 			}, Modifier.weight(1f), icon = "check_circle_outline", enabled = !busy)

@@ -1,5 +1,8 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +50,6 @@ import dev.pshell.calendar.data.MonthGrid
 import dev.pshell.calendar.data.Repo
 import dev.pshell.calendar.data.Source
 import dev.pshell.calendar.data.Text as Say
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
@@ -98,7 +100,7 @@ fun CalendarScreen(app: App, shell: Shell, nav: Nav) {
 					View.Month -> Say.month(shown, today)
 					View.Day -> Say.day(nav.day)
 					View.Week -> Say.month(YearMonth.from(nav.day), today)
-					View.Agenda -> "Agenda"
+					View.Agenda -> tr("Agenda")
 				}
 				Text(title, color = Theme.colors.fg, style = Theme.text(24f, 700, (-0.4).sp), maxLines = 1)
 				Spacer(Modifier.weight(1f))
@@ -155,7 +157,7 @@ fun CalendarScreen(app: App, shell: Shell, nav: Nav) {
 		}
 		if (nav.view != View.Agenda || !nav.searching) Fab("plus") { nav.push(Page.Edit(null, nav.day)) }
 	}
-	if (menu) Calendars(repo, shell) { menu = false }
+	if (menu) Calendars(repo) { menu = false }
 }
 
 private fun monthsBetween(a: YearMonth, b: YearMonth) = ((b.year - a.year) * 12 + (b.monthValue - a.monthValue))
@@ -172,7 +174,7 @@ fun MonthView(month: YearMonth, events: List<Event>, today: LocalDate, selected:
 	val weeks = remember(month, events, rows) { MonthGrid.layout(month, events, rows) }
 	Column(Modifier.fillMaxWidth()) {
 		Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-			for ((i, name) in listOf("M", "T", "W", "T", "F", "S", "S").withIndex()) {
+			for ((i, name) in (if (Lang.de) listOf("M", "D", "M", "D", "F", "S", "S") else listOf("M", "T", "W", "T", "F", "S", "S")).withIndex()) {
 				Text(name, Modifier.weight(1f), color = if (i == 6) Theme.colors.red else Theme.colors.muted, style = Theme.text(11f), textAlign = TextAlign.Center)
 			}
 		}
@@ -238,7 +240,7 @@ private fun DayLine(day: LocalDate, events: List<Event>, nav: Nav) {
 	Column(Modifier.padding(top = 8.dp)) {
 		Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			Text(Say.dayNumber(day), color = Theme.colors.fg, style = Theme.text(13f, 600))
-			Text("${events.size} event${if (events.size == 1) "" else "s"}", color = Theme.colors.muted, style = Theme.text(12f))
+			Text(trn(events.size, "%d event", "%d events"), color = Theme.colors.muted, style = Theme.text(12f))
 		}
 		for (event in events) CalendarRow(event, nav)
 	}
@@ -251,7 +253,7 @@ private fun DayLabel(day: LocalDate, count: Int, today: LocalDate, onClick: () -
 		verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp),
 	) {
 		Text(Say.dayNumber(day), color = if (day == today) Theme.colors.primary else Theme.colors.fg, style = Theme.text(13f, 600))
-		if (count > 0) Text("$count event${if (count == 1) "" else "s"}", color = Theme.colors.muted, style = Theme.text(12f))
+		if (count > 0) Text(trn(count, "%d event", "%d events"), color = Theme.colors.muted, style = Theme.text(12f))
 	}
 }
 
@@ -259,7 +261,7 @@ private fun DayLabel(day: LocalDate, count: Int, today: LocalDate, onClick: () -
 private fun CalendarRow(event: Event, nav: Nav, showEnd: Boolean = false) {
 	EventRow(
 		time = if (event.allDay) "" else Say.time(event.start),
-		until = if (event.allDay) "all day" else if (showEnd && event.end != event.start) Say.time(event.end) else "",
+		until = if (event.allDay) tr("all day") else if (showEnd && event.end != event.start) Say.time(event.end) else "",
 		color = Look.tone(Theme.colors, event), title = event.title,
 		onClick = {
 			when (event.source) {
@@ -280,7 +282,7 @@ private fun Agenda(repo: Repo, nav: Nav, today: LocalDate, changes: Int) {
 	LaunchedEffect(Unit) {
 		for (i in 0L..2L) YearMonth.from(today).plusMonths(i).let { if (!repo.hasMonth(it)) repo.ensureMonth(it) }
 	}
-	if (nav.searching) Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
+	if (nav.searching) Field(query, { query = it }, tr("Search"), Modifier.padding(bottom = 14.dp), icon = "magnify")
 	val words = query.trim().lowercase()
 	val events = remember(changes, words) {
 		if (words.isEmpty()) repo.eventsIn(today, today.plusDays(60))
@@ -304,47 +306,20 @@ private fun Agenda(repo: Repo, nav: Nav, today: LocalDate, changes: Int) {
 
 /** `menu`: which calendars and sources show */
 @Composable
-private fun Calendars(repo: Repo, shell: Shell, onDismiss: () -> Unit) {
+private fun Calendars(repo: Repo, onDismiss: () -> Unit) {
 	val hidden by repo.hidden.collectAsState()
 	val calendars by repo.calendars.collectAsState()
-	val phone by repo.phoneCalendar.collectAsState()
-	val phoneContacts by repo.phoneContacts.collectAsState()
-	val scope = androidx.compose.runtime.rememberCoroutineScope()
-	var moving by remember { mutableStateOf<List<dev.pshell.calendar.data.ContactForm>?>(null) }
-	moving?.let { forms ->
-		if (forms.isEmpty()) Ask("Move phone contacts to Baikal", "Done", { moving = null }, { moving = null }, dismiss = null) {
-			Text("Nothing to move", color = Theme.colors.muted, style = Theme.text(13.5f))
-		} else Ask("Move ${forms.size} phone contact${if (forms.size == 1) "" else "s"} to Baikal?", "Move", {
-			moving = null
-			scope.launch {
-				val done = repo.moveToBaikal(forms)
-				if (done > 0) repo.message.value = "$done moved to Baikal"
-			}
-		}, { moving = null })
-		return
-	}
-	Ask("Calendars", "Done", onDismiss, onDismiss, dismiss = null) {
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Calendars")) {
 		Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			for (calendar in calendars) {
 				val main = calendar.href == dev.pshell.calendar.data.CalendarInfo.main(calendars)?.href
 				Toggle(calendar.name, Look.tone(Theme.colors, if (main) dev.pshell.calendar.data.Tone.Main else dev.pshell.calendar.data.Tone.Other, calendar.color), "cal:" + calendar.href !in hidden) { repo.toggle("cal:" + calendar.href) }
 			}
 			Toggle("Microsoft 365", Theme.colors.blue, "src:Microsoft" !in hidden) { repo.toggle("src:Microsoft") }
-			Toggle("Birthdays", Theme.colors.pink, "src:Birthday" !in hidden) { repo.toggle("src:Birthday") }
-			Toggle("Parcels", Theme.colors.amber, "src:Parcel" !in hidden) { repo.toggle("src:Parcel") }
-			Toggle("Reminders", Theme.colors.green, "src:Reminder" !in hidden) { repo.toggle("src:Reminder") }
-			Toggle("Expenses", Theme.colors.cyan, "src:Expense" !in hidden) { repo.toggle("src:Expense") }
-			Toggle("Show in phone calendar", null, phone) {
-				if (phone) repo.setPhoneCalendar(false) else shell.calendarAccess { granted -> if (granted) repo.setPhoneCalendar(true) }
-			}
-			Toggle("Sync contacts to phone", null, phoneContacts) {
-				if (phoneContacts) repo.setPhoneContacts(false) else shell.contactsAccess { granted -> if (granted) repo.setPhoneContacts(true) }
-			}
-			Row(
-				Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-					shell.contactsAccess { granted -> if (granted) scope.launch { moving = repo.phoneOnly() } }
-				}.padding(vertical = 12.dp),
-			) { Text("Move phone contacts to Baikal", color = Theme.colors.fg, style = Theme.text(14.5f)) }
+			Toggle(tr("Birthdays"), Theme.colors.pink, "src:Birthday" !in hidden) { repo.toggle("src:Birthday") }
+			Toggle(tr("Parcels"), Theme.colors.amber, "src:Parcel" !in hidden) { repo.toggle("src:Parcel") }
+			Toggle(tr("Reminders"), Theme.colors.green, "src:Reminder" !in hidden) { repo.toggle("src:Reminder") }
+			Toggle(tr("Expenses"), Theme.colors.cyan, "src:Expense" !in hidden) { repo.toggle("src:Expense") }
 		}
 	}
 }

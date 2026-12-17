@@ -191,3 +191,23 @@ fun GroupHead(name: String, count: Int) {
 
 @Composable
 fun Spaced(width: Int) = Box(Modifier.width(width.dp))
+
+/** `.lnk`: one row to the app that owns a feature (Notes → Mind, Agents → System) */
+@Composable
+fun LinkRow(icon: String, title: String, to: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+	Row(
+		modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface).clickable(onClick = onClick)
+			.padding(horizontal = 14.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) { Glyph(icon, 19f, Theme.colors.muted) }
+		Text(title, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(to, color = Theme.colors.muted, style = Theme.text(12.5f, 600), maxLines = 1)
+		Glyph("chevron_right", 18f, Theme.colors.faint)
+	}
+}
+
+/** opens [intent] (another pshell app), or says it is not installed */
+fun openOther(context: android.content.Context, intent: android.content.Intent?, say: (String) -> Unit) {
+	if (intent == null || runCatching { context.startActivity(intent) }.isFailure) say(dev.pshell.lib.ui.tr("Not installed"))
+}

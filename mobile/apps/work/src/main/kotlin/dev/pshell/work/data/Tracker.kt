@@ -1,5 +1,6 @@
 package dev.pshell.work.data
 
+import dev.pshell.lib.ui.tr
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
@@ -212,7 +213,7 @@ sealed interface Op {
 }
 
 data class Plan(val ops: List<Op>, val errors: List<String>) {
-	val error get() = if (errors.isEmpty()) "" else "Teamwork sync incomplete: " + errors.joinToString(" | ")
+	val error get() = if (errors.isEmpty()) "" else tr("Teamwork sync incomplete: %s", errors.joinToString(" | "))
 	val sends get() = ops.filter { it !is Op.Skip }
 }
 
@@ -465,7 +466,7 @@ class Tracker(val zone: ZoneOffset = ZoneOffset.systemDefault().rules.getOffset(
 			if (entry.ranges.none { it.end > it.start }) continue
 			val task = entry.taskId
 			if (task == null || entry.projectId == null) {
-				errors += "Entry ${entry.number} has no Teamwork task/project mapping."
+				errors += tr("Entry %d has no Teamwork task/project mapping.", entry.number)
 				continue
 			}
 			val existing = book.synced

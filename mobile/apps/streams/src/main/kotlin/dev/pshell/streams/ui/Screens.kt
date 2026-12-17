@@ -1,5 +1,7 @@
 package dev.pshell.streams.ui
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
@@ -43,8 +45,22 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.BackHeader
 import dev.pshell.lib.ui.Btn
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.HeaderAction
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.Segmented
+import dev.pshell.lib.ui.SettingRow
+import dev.pshell.lib.ui.SettingToggle
+import dev.pshell.lib.ui.SettingsGroup
+import dev.pshell.lib.ui.SettingsPage
+import dev.pshell.lib.ui.Tone
+import androidx.compose.foundation.layout.ColumnScope
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.Glyph
@@ -69,11 +85,22 @@ fun TonightScreen(app: App, nav: Nav) {
 	val snapshot by repo.snapshot.collectAsState()
 	val images = app.images
 	Body({ repo.refresh() }) {
-		BigHead("Tonight") { IconBtn("magnify") { nav.push(Page.Search) } }
+		PageHeader(tr("Tonight"), actions = listOf(HeaderAction("cog_outline") { nav.push(Page.Settings) }))
+		Segmented(listOf(tr("Tonight"), tr("Week")), if (nav.week) 1 else 0, { nav.week = it == 1 }, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp))
+		if (nav.week) {
+			WeekContent(app, nav)
+			return@Body
+		}
+		val inbox = snapshot.maybe.size
+		if (inbox > 0) {
+			SettingsGroup(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+				SettingRow("inbox", tr("Inbox"), nav = true, onClick = { nav.push(Page.Inbox) }) { KitPill("$inbox", Tone.Accent) }
+			}
+		}
 		if (snapshot.live.isNotEmpty()) {
 			Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				LiveDot()
-				Text("Live now", color = Theme.colors.muted, style = Theme.text(12f, 600))
+				Text(tr("Live now"), color = Theme.colors.muted, style = Theme.text(12f, 600))
 			}
 			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 				for (live in snapshot.live) {
@@ -82,7 +109,10 @@ fun TonightScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		val begun = Continue.of(snapshot)
+		val list = Tonight.of(snapshot, Format.today())
+		// no item twice: what is on tonight's list shows its progress there
+		val onList = list.map { it.id }.toSet()
+		val begun = Continue.of(snapshot).filter { it.video !in onList }
 		// `.hero`: what to go on with, big, in its own picture
 		begun.firstOrNull()?.let { first ->
 			Column(
@@ -91,7 +121,7 @@ fun TonightScreen(app: App, nav: Nav) {
 				Thumb(first.picture, first.video, images, Modifier.fillMaxWidth().aspectRatio(16f / 9f), 0.dp, Format.clock(first.progress.dur), progress = first.progress.fraction)
 				Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					Column(Modifier.weight(1f)) {
-						dev.pshell.lib.ui.Kicker("Continue")
+						dev.pshell.lib.ui.Kicker(tr("Continue"))
 						Text(first.title, Modifier.padding(top = 2.dp), color = Theme.colors.fg, style = Theme.text(18f, 750, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
 						Small(Format.left(first.progress, first.progress.dur))
 					}
@@ -102,7 +132,7 @@ fun TonightScreen(app: App, nav: Nav) {
 			}
 		}
 		if (begun.size > 1) {
-			Label("Also begun")
+			Label(tr("Also begun"))
 			Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 				for (item in begun.drop(1)) {
 					Column(Modifier.width(190.dp).clickable { nav.push(Page.Play(video = item.video)) }) {
@@ -113,47 +143,45 @@ fun TonightScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		val list = Tonight.of(snapshot, Format.today())
 		if (list.isNotEmpty()) {
-			Label("Tonight's list")
+			Label(tr("Tonight's list"))
 			Card(tight = true) {
 				list.forEachIndexed { index, item ->
 					var menu by remember { mutableStateOf(false) }
 					val episode = snapshot.episodeById[item.id]?.second
 					Box {
 						VideoRow(
-							"${item.seriesName} · ${episode?.let(Format::episode) ?: "Ep. ${item.n}"}", episode?.picture ?: pictureOf(item.id, ""), item.id, images,
+							"${item.seriesName} · ${episode?.let(Format::episode) ?: tr("Ep. %d", item.n)}", episode?.picture ?: pictureOf(item.id, ""), item.id, images,
 							duration = Format.clock(episode?.duration?.takeIf { it > 0 } ?: item.seconds), number = "${index + 1}",
 							progress = snapshot.progress[item.id]?.fraction ?: 0.0,
 							onClick = { nav.push(Page.Play(video = item.id)) }, onLongClick = { menu = true },
-							sub = { Small(listOfNotNull(snapshot.seriesById[item.series]?.channelName?.takeIf { it.isNotEmpty() }, if (item.recap > 0) "recap ${Format.clock(item.recap)}" else null).joinToString(" · ")) },
+							sub = { Small(listOfNotNull(snapshot.seriesById[item.series]?.channelName?.takeIf { it.isNotEmpty() }, if (item.recap > 0) tr("recap %s", Format.clock(item.recap)) else null).joinToString(" · ")) },
 						)
 						DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
 							val ids = list.map { it.id }
-							if (index > 0) DropdownMenuItem({ Text("Move up", color = Theme.colors.fg) }, { menu = false; repo.tonightOrder(Tonight.move(ids, index, index - 1)) })
-							if (index < ids.lastIndex) DropdownMenuItem({ Text("Move down", color = Theme.colors.fg) }, { menu = false; repo.tonightOrder(Tonight.move(ids, index, index + 1)) })
-							DropdownMenuItem({ Text("Watched", color = Theme.colors.fg) }, { menu = false; repo.mark(item.id, true) })
+							if (index > 0) DropdownMenuItem({ Text(tr("Move up"), color = Theme.colors.fg) }, { menu = false; repo.tonightOrder(Tonight.move(ids, index, index - 1)) })
+							if (index < ids.lastIndex) DropdownMenuItem({ Text(tr("Move down"), color = Theme.colors.fg) }, { menu = false; repo.tonightOrder(Tonight.move(ids, index, index + 1)) })
+							DropdownMenuItem({ Text(tr("Watched"), color = Theme.colors.fg) }, { menu = false; repo.mark(item.id, true) })
 						}
 					}
 				}
 			}
 		}
-		if (snapshot.series.isEmpty() && snapshot.live.isEmpty()) Quiet("Nothing from the PC yet")
+		if (snapshot.series.isEmpty() && snapshot.live.isEmpty()) EmptyState("television_play", tr("Nothing yet"))
 	}
 }
 
-// ── 2. Plan ─────────────────────────────────────────────────────────────────
+// ── 2. Tonight › Week ───────────────────────────────────────────────────────
 @Composable
-fun PlanScreen(app: App, nav: Nav) {
+private fun ColumnScope.WeekContent(app: App, nav: Nav) {
 	val repo = app.repo
 	val snapshot by repo.snapshot.collectAsState()
 	val zone = ZoneId.systemDefault()
 	val now = Instant.now()
 	val days = Week.of(snapshot.plan, now, zone)
 	var selected by rememberSaveable { mutableStateOf(Week.initial(days)) }
-	Body({ repo.refresh() }) {
-		BigHead("This week")
-		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+	run {
+		Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 			days.forEachIndexed { index, day ->
 				val on = index == selected
 				Column(
@@ -166,13 +194,13 @@ fun PlanScreen(app: App, nav: Nav) {
 			}
 		}
 		val day = days.getOrNull(selected)
-		if (day == null || day.slots.isEmpty()) Quiet("Nothing this day")
+		if (day == null || day.slots.isEmpty()) EmptyState("calendar_blank_outline", tr("Nothing planned"))
 		else Card(tight = true) {
 			for (slot in day.slots) SlotRow(app, slot)
 		}
 		val fresh = Week.newEpisodes(snapshot.series, now, zone)
 		if (fresh.isNotEmpty()) {
-			Label("New episodes")
+			Label(tr("New episodes"))
 			Card(tight = true) {
 				for ((series, episode) in fresh.take(12)) {
 					VideoRow("${series.name} · ${Format.episode(episode)}", episode.picture, episode.id, app.images, duration = Format.clock(episode.duration),
@@ -209,10 +237,10 @@ private fun SlotRow(app: App, slot: Slot) {
 					}
 					slot.past -> {
 						Small(listOf(slot.category.ifEmpty { slot.title }, if (slot.ends > slot.starts) Format.span(slot.ends - slot.starts) else "").filter { it.isNotEmpty() }.joinToString(" · "))
-						if (slot.missed) SmallPill("Missed", amber = true)
+						if (slot.missed) SmallPill(tr("Missed"), amber = true)
 					}
-					slot.sure -> Small(listOf("Announced", slot.title.ifEmpty { slot.category }).filter { it.isNotEmpty() }.joinToString(" · "))
-					else -> Small("Usually around now")
+					slot.sure -> Small(listOf(tr("Announced"), slot.title.ifEmpty { slot.category }).filter { it.isNotEmpty() }.joinToString(" · "))
+					else -> Small(tr("Usually around now"))
 				}
 			}
 		}
@@ -230,22 +258,27 @@ private fun SlotRow(app: App, slot: Slot) {
 fun ExploreScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val snapshot by repo.snapshot.collectAsState()
-	var withoutPlaylists by rememberSaveable { mutableStateOf(repo.prefs.getBoolean("explore-without-playlists", false)) }
+	// All · Channels (your channels together) · Series (suggestions) · No playlists
+	var filter by rememberSaveable { mutableStateOf(if (repo.prefs.getBoolean("explore-without-playlists", false)) "noPlaylists" else "all") }
 	val decided = remember { mutableStateListOf<String>() }
 	Body({ repo.refresh() }) {
-		BigHead("Explore") {
-			Box(Modifier.size(38.dp).clip(CircleShape).background(if (withoutPlaylists) Theme.colors.primarySoft else Theme.colors.surface2).clickable {
-				withoutPlaylists = !withoutPlaylists
-				repo.prefs.edit().putBoolean("explore-without-playlists", withoutPlaylists).apply()
-			}, contentAlignment = Alignment.Center) { Glyph("filter_variant", 19f, if (withoutPlaylists) Theme.colors.primary else Theme.colors.fg) }
+		PageHeader(tr("Explore"), actions = listOf(HeaderAction("magnify") { nav.push(Page.Search) }))
+		ChipRow(Modifier.padding(bottom = 8.dp)) {
+			for ((key, label) in listOf("all" to tr("All"), "channels" to tr("Channels"), "series" to tr("Series"), "noPlaylists" to tr("No playlists"))) {
+				KitChip(label, on = filter == key) {
+					filter = key
+					repo.prefs.edit().putBoolean("explore-without-playlists", key == "noPlaylists").apply()
+				}
+			}
 		}
-		val shown = snapshot.explore.filter { it.key !in decided && !(withoutPlaylists && it.playlist && it.why.size <= 1) }
-		if (shown.isEmpty() && snapshot.together.isEmpty()) Quiet("No suggestions")
+		val shown = if (filter == "channels") emptyList() else snapshot.explore.filter { it.key !in decided && !(filter == "noPlaylists" && it.playlist && it.why.size <= 1) }
+		val together = if (filter == "series") emptyList() else snapshot.together
+		if (shown.isEmpty() && together.isEmpty()) EmptyState("compass_outline", tr("No suggestions"))
 		for (item in shown) SuggestionCard(app, item, onFollow = { decided += item.key; repo.follow(item) }, onDismiss = { decided += item.key; repo.dismiss(item) })
-		if (snapshot.together.isNotEmpty()) {
-			Label("Your channels together")
+		if (together.isNotEmpty()) {
+			Label(tr("Your channels together"))
 			Card(tight = true) {
-				for (video in snapshot.together.take(8)) {
+				for (video in together.take(8)) {
 					VideoRow(video.title, video.picture, video.id, app.images, duration = Format.clock(video.duration), progress = snapshot.progress[video.id]?.fraction ?: 0.0,
 						onClick = { nav.push(Page.Play(video = video.id)) }, sub = { Small(listOf(video.with, Format.day(video.published)).filter { it.isNotEmpty() }.joinToString(" · ")) })
 				}
@@ -271,8 +304,8 @@ private fun SuggestionCard(app: App, item: Suggestion, onFollow: () -> Unit, onD
 			}
 			Column(Modifier.weight(1f)) {
 				Text(item.name, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
-				val fresh = if (item.newest > now - 3 * 86400) " · new ${Format.day(item.newest)}" else ""
-				Text("${item.sourceName} · ${item.count} videos$fresh", Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				val fresh = if (item.newest > now - 3 * 86400) tr("new %s", Format.day(item.newest)) else null
+				Text(listOfNotNull(item.sourceName, trn(item.count, "%d video", "%d videos"), fresh).joinToString(" · "), Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
 		if (item.why.isNotEmpty()) {
@@ -281,23 +314,49 @@ private fun SuggestionCard(app: App, item: Suggestion, onFollow: () -> Unit, onD
 			}
 		}
 		Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Not now", onDismiss, Modifier.weight(1f), primary = false, height = 36.dp, size = 13f)
-			Btn("Follow", onFollow, Modifier.weight(1f), icon = "plus", height = 36.dp, size = 13f)
+			Btn(tr("Not now"), onDismiss, Modifier.weight(1f), primary = false, height = 36.dp, size = 13f)
+			Btn(tr("Follow"), onFollow, Modifier.weight(1f), icon = "plus", height = 36.dp, size = 13f)
 		}
 	}
 }
 
-// ── 7. Channels ─────────────────────────────────────────────────────────────
+// ── 3. Library: Series | Channels ──────────────────────────────────────────
 @Composable
-fun ChannelsScreen(app: App, nav: Nav) {
+fun LibraryScreen(app: App, nav: Nav) {
+	val repo = app.repo
+	var adding by remember { mutableStateOf(false) }
+	Body({ repo.refresh() }) {
+		val actions = listOf(HeaderAction("magnify") { nav.push(Page.Search) }) + if (nav.channels) listOf(HeaderAction("plus") { adding = true }) else emptyList()
+		PageHeader(tr("Library"), actions = actions)
+		ChipRow(Modifier.padding(bottom = 8.dp)) {
+			KitChip(tr("Series"), on = !nav.channels) { nav.channels = false }
+			KitChip(tr("Channels"), on = nav.channels) { nav.channels = true }
+		}
+		if (nav.channels) ChannelsContent(app, nav) else SeriesContent(app, nav)
+	}
+	if (adding) {
+		var input by remember { mutableStateOf("") }
+		fun add() {
+			adding = false
+			if (input.isNotBlank()) {
+				repo.addChannel(input.trim())
+				repo.message.value = tr("The PC adds it")
+			}
+		}
+		ConfirmSheet(tr("Add a channel"), tr("Add"), onConfirm = ::add, onDismiss = { adding = false }) {
+			Field(input, { input = it }, tr("YouTube or Twitch address"), onDone = ::add)
+		}
+	}
+}
+
+@Composable
+private fun ColumnScope.ChannelsContent(app: App, nav: Nav) {
 	val repo = app.repo
 	val snapshot by repo.snapshot.collectAsState()
 	var only by rememberSaveable { mutableStateOf("") }
-	var adding by remember { mutableStateOf(false) }
-	Body({ repo.refresh() }) {
-		BigHead("Channels") { IconBtn("plus") { adding = true } }
+	run {
 		Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Tab("All", only == "") { only = "" }
+			Tab(tr("All"), only == "") { only = "" }
 			for (channel in snapshot.channels.filter { it.group.isEmpty() || snapshot.channels.first { other -> other.group == it.group }.id == it.id }) {
 				var menu by remember { mutableStateOf(false) }
 				Box {
@@ -311,8 +370,8 @@ fun ChannelsScreen(app: App, nav: Nav) {
 						if (channel.favorite) Glyph("star", 13f, Theme.colors.amber)
 					}
 					DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-						DropdownMenuItem({ Text(if (channel.favorite) "Not a favourite" else "Favourite", color = Theme.colors.fg) }, { menu = false; repo.favorite(channel, !channel.favorite) })
-						for ((how, label) in listOf("all" to "Every video", "live" to "Live only", "silent" to "Silent")) {
+						DropdownMenuItem({ Text(if (channel.favorite) tr("Not a favourite") else tr("Favourite"), color = Theme.colors.fg) }, { menu = false; repo.favorite(channel, !channel.favorite) })
+						for ((how, label) in listOf("all" to tr("Every video"), "live" to tr("Live only"), "silent" to tr("Silent"))) {
 							DropdownMenuItem({ Text(label, color = if (channel.notify == how) Theme.colors.primary else Theme.colors.fg) }, { menu = false; repo.notify(channel, how) })
 						}
 					}
@@ -331,15 +390,9 @@ fun ChannelsScreen(app: App, nav: Nav) {
 				val progress = snapshot.progress[video.id]
 				VideoRow(video.title, video.picture, video.id, app.images, duration = Format.clock(video.duration), progress = progress?.fraction ?: 0.0, muted = progress?.watched == true,
 					onClick = { nav.push(Page.Play(video = video.id)) },
-					sub = { Small(listOfNotNull(snapshot.channelById[video.source]?.name, Format.day(video.published), if (video.wasLive) "was live" else null).joinToString(" · ")) })
+					sub = { Small(listOfNotNull(snapshot.channelById[video.source]?.name, Format.day(video.published), if (video.wasLive) tr("was live") else null).joinToString(" · ")) })
 			}
-			if (feed.isEmpty() && snapshot.live.none { members == null || it.source in members }) Quiet("Nothing new")
-		}
-	}
-	if (adding) {
-		var input by remember { mutableStateOf("") }
-		Ask("Add a channel", "Add", { adding = false; if (input.isNotBlank()) { repo.addChannel(input.trim()); repo.message.value = "The PC adds it" } }, { adding = false }, enabled = input.isNotBlank()) {
-			Field(input, { input = it }, "YouTube or Twitch address", onDone = { adding = false; if (input.isNotBlank()) repo.addChannel(input.trim()) })
+			if (feed.isEmpty() && snapshot.live.none { members == null || it.source in members }) EmptyState("rss", tr("Nothing new"))
 		}
 	}
 }
@@ -350,8 +403,8 @@ fun SearchPage(app: App, nav: Nav) {
 	val snapshot by app.repo.snapshot.collectAsState()
 	var query by rememberSaveable { mutableStateOf("") }
 	Body({ app.repo.refresh() }) {
-		PageHead("Search", nav::pop)
-		Field(query, { query = it }, "Series, episodes, videos", icon = "magnify")
+		BackHeader(tr("Search"), nav::pop)
+		Field(query, { query = it }, tr("Series, episodes, videos"), icon = "magnify")
 		val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
 		if (words.isEmpty()) return@Body
 		fun hit(text: String) = words.all { text.lowercase().contains(it) }
@@ -369,6 +422,34 @@ fun SearchPage(app: App, nav: Nav) {
 		for (video in snapshot.feed.filter { hit(it.title) && it.id !in ids }.take(30)) {
 			VideoRow(video.title, video.picture, video.id, app.images, duration = Format.clock(video.duration), onClick = { nav.push(Page.Play(video = video.id)) },
 				sub = { Small(listOfNotNull(snapshot.channelById[video.source]?.name, Format.day(video.published)).joinToString(" · ")) })
+		}
+	}
+}
+
+// ── the inbox: episodes waiting for "does it belong?" ──────────────────────
+@Composable
+fun InboxPage(app: App, nav: Nav) {
+	val repo = app.repo
+	val snapshot by repo.snapshot.collectAsState()
+	val decided = remember { mutableStateListOf<String>() }
+	val waiting = snapshot.maybe.filter { it.video !in decided }
+	Body({ repo.refresh() }, bottom = 24) {
+		BackHeader(tr("Inbox"), nav::pop)
+		if (waiting.isEmpty()) EmptyState("inbox", tr("All done"))
+		for (maybe in waiting.take(8)) MaybeCard(app, maybe, withSeries = true, onAnswer = { belongs -> decided += maybe.video; repo.teach(maybe, belongs) })
+	}
+}
+
+// ── settings ────────────────────────────────────────────────────────────────
+@Composable
+fun StreamsSettings(app: App, nav: Nav) {
+	val snapshot by app.repo.snapshot.collectAsState()
+	val settings = snapshot.settings
+	SettingsPage(nav::pop) {
+		SettingsGroup {
+			SettingToggle("debug_step_over", tr("Skip sponsors"), settings.sponsorBlock, { app.repo.setting("sponsorBlock", it) })
+			SettingToggle("skip_next", tr("Next episode automatically"), settings.autoNext, { app.repo.setting("autoNext", it) })
+			SettingToggle("volume_off", tr("Trim silence"), settings.trimSilence, { app.repo.setting("trimSilence", it) })
 		}
 	}
 }

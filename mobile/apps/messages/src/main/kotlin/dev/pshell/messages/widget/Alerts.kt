@@ -3,6 +3,7 @@ package dev.pshell.messages.widget
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
+import dev.pshell.lib.ui.tr
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -34,7 +35,7 @@ object Alerts {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_mail), NotificationManager.IMPORTANCE_HIGH))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Mail"), NotificationManager.IMPORTANCE_HIGH))
 	}
 
 	private fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -72,7 +73,7 @@ object Alerts {
 				.setWhen(chat.date * 1000)
 				.setShowWhen(true)
 				.setContentIntent(open)
-				.addAction(Notification.Action.Builder(null, "Mark read", read).build())
+				.addAction(Notification.Action.Builder(null, tr("Mark read"), read).build())
 				.setAutoCancel(true)
 				.build())
 		}

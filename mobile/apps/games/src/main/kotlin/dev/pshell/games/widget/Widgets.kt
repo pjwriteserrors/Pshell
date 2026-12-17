@@ -1,5 +1,7 @@
 package dev.pshell.games.widget
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -139,7 +141,7 @@ class ContinueWidget : GlanceAppWidget() {
 			val fg = c.content(look)
 			val muted = c.secondary(look)
 			val now = System.currentTimeMillis() / 1000
-			val name = game?.name ?: "Nothing played yet"
+			val name = game?.name ?: tr("Nothing played yet")
 			val ago = game?.let { Format.ago(it.last, now) }.orEmpty()
 			val line = game?.let { "${Format.ago(it.last, now)} · ${Format.playtime(it.playtime)}" }.orEmpty()
 			val white = Color.White
@@ -165,7 +167,7 @@ class ContinueWidget : GlanceAppWidget() {
 				else -> {
 					val size = WSize.current
 					WSurface(c, look, WShape.Rounded, cover, play, if (size == WSize.S22) 14.dp else 16.dp) {
-						val label = if (size == WSize.S22) "Continue" else "Continue · ${game?.pc.orEmpty()}".trimEnd(' ', '·')
+						val label = if (size == WSize.S22) tr("Continue") else tr("Continue · %s", game?.pc.orEmpty()).trimEnd(' ', '·')
 						// on cover art the top is the game's logo: the label goes down to the name, on the dark part
 						if (cover == null) Head("history", label, muted)
 						Fill()
@@ -181,13 +183,13 @@ class ContinueWidget : GlanceAppWidget() {
 							Gap(10.dp)
 							Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 								if (size == WSize.S32) {
-									WideKey("play", "Play", white, ink, play)
+									WideKey("play", tr("Play"), white, ink, play)
 									HGap(8.dp)
 									Key("monitor", white.copy(alpha = 0.18f), fg, onPc, 40.dp)
 								} else {
-									WideKey("cast_connected", "Play here", white, ink, play)
+									WideKey("cast_connected", tr("Play here"), white, ink, play)
 									HGap(8.dp)
-									WideKey("monitor", "On PC", white.copy(alpha = 0.18f), fg, onPc)
+									WideKey("monitor", tr("On PC"), white.copy(alpha = 0.18f), fg, onPc)
 								}
 							}
 						}
@@ -230,7 +232,7 @@ class WeekWidget : GlanceAppWidget() {
 			when (WSize.current) {
 				WSize.S11, WSize.S12 -> Single(c.accent, WShape.Round, open) { WNumber(total.substringBefore(' '), 15f, c.onAccent) }
 				WSize.S21 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 12.dp) {
-					Head("chart_bar", "Week", c.muted)
+					Head("chart_bar", tr("Week"), c.muted)
 					Fill()
 					Hero(total, 24f, c.fg, 12.dp)
 				}
@@ -241,7 +243,7 @@ class WeekWidget : GlanceAppWidget() {
 							HGap(12.dp)
 						} else HGap(6.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText("This week", c.muted, 12f)
+							WText(tr("This week"), c.muted, 12f)
 							WNumber(total, 22f, c.fg)
 						}
 						Chart(if (WSize.current == WSize.S41) 120.dp else 58.dp, 40.dp, GlanceModifier.width(if (WSize.current == WSize.S41) 120.dp else 58.dp))
@@ -250,8 +252,8 @@ class WeekWidget : GlanceAppWidget() {
 				else -> {
 					val size = WSize.current
 					WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
-						Head("chart_bar", "This week", c.muted) {
-							if (size == WSize.S42) week.most.firstOrNull()?.let { WText("Most: ${it.game.name} · ${Format.duration(it.seconds)}", c.muted, 12f) }
+						Head("chart_bar", tr("This week"), c.muted) {
+							if (size == WSize.S42) week.most.firstOrNull()?.let { WText(tr("Most: %1\$s · %2\$s", it.game.name, Format.duration(it.seconds)), c.muted, 12f) }
 							else if (size == WSize.S32 && changeText.isNotEmpty()) WText(changeText, c.muted, 12f)
 						}
 						Fill()
@@ -259,7 +261,7 @@ class WeekWidget : GlanceAppWidget() {
 							Hero(total, 32f, c.fg, share = if (size == WSize.S42) 0.5f else 1f)
 							if (size == WSize.S42 && changeText.isNotEmpty()) {
 								HGap(10.dp)
-								WText("$changeText vs last week", c.muted, 12f)
+								WText(tr("%s vs last week", changeText), c.muted, 12f)
 							}
 						}
 						Fill()
@@ -284,34 +286,34 @@ class FreeWidget : GlanceAppWidget() {
 			val now = System.currentTimeMillis() / 1000
 			val open = actionStartActivity(Widgets.open(context, "free") { putExtra(MainActivity.EXTRA_TAB, "free") })
 			val first: FreeGame? = free.firstOrNull()
-			fun left(game: FreeGame) = Format.left(game.until, now).let { if (it.isEmpty()) game.store else "$it left" }
+			fun left(game: FreeGame) = Format.left(game.until, now).let { if (it.isEmpty()) game.store else tr("%s left", it) }
 			val ink = c.content(WLook.Ink)
 			val inkMuted = c.secondary(WLook.Ink)
-			val count = if (free.size == 1) "1 game" else "${free.size} games"
+			val count = trn(free.size, "%d game", "%d games")
 			when (WSize.current) {
 				WSize.S11, WSize.S12 -> Single(c.accent, WShape.Cookie, open) {
 					if (free.isEmpty()) WGlyph("gift_outline", 26.dp, c.onAccent) else WNumber("${free.size}", 20f, c.onAccent)
 				}
 				WSize.S21 -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 12.dp) {
-					Head("gift_outline", "Free", inkMuted)
+					Head("gift_outline", tr("Free"), inkMuted)
 					Fill()
-					Hero(if (free.isEmpty()) "None" else count, 22f, ink, 12.dp)
+					Hero(if (free.isEmpty()) tr("None") else count, 22f, ink, 12.dp)
 				}
-				WSize.S31 -> Line(c, WLook.Ink, open, first?.title ?: "Nothing free", first?.let(::left), lead = { Tile("gift_outline", c.accent) })
-				WSize.S41 -> Line(c, WLook.Ink, open, first?.title ?: "Nothing free", first?.let { "${it.store} · ${left(it)}" }, lead = { Tile("gift_outline", c.accent) },
+				WSize.S31 -> Line(c, WLook.Ink, open, first?.title ?: tr("Nothing free"), first?.let(::left), lead = { Tile("gift_outline", c.accent) })
+				WSize.S41 -> Line(c, WLook.Ink, open, first?.title ?: tr("Nothing free"), first?.let { "${it.store} · ${left(it)}" }, lead = { Tile("gift_outline", c.accent) },
 					end = { if (free.size > 1) WText("+${free.size - 1}", c.accent, 15f, bold = true) })
 				WSize.S22, WSize.S32 -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 14.dp) {
-					Head("gift_outline", "Free now", inkMuted)
+					Head("gift_outline", tr("Free now"), inkMuted)
 					Fill()
 					Hero("${free.size}", 44f, ink, share = 0.5f)
 					Fill()
-					WText(first?.title ?: "Nothing free", ink, 13.5f, bold = true)
+					WText(first?.title ?: tr("Nothing free"), ink, 13.5f, bold = true)
 					if (first != null) WText(left(first), c.accent, 12f, bold = true)
 				}
 				else -> WSurface(c, WLook.Ink, WShape.Rounded, null, open, 14.dp) {
-					Head("gift_outline", "Free now", inkMuted)
+					Head("gift_outline", tr("Free now"), inkMuted)
 					Fill()
-					if (free.isEmpty()) WText("Nothing free right now", inkMuted, 13.5f)
+					if (free.isEmpty()) WText(tr("Nothing free right now"), inkMuted, 13.5f)
 					for ((index, game) in free.take(3).withIndex()) {
 						if (index > 0) Gap(8.dp)
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -345,15 +347,15 @@ class SaleWidget : GlanceAppWidget() {
 			val size = WSize.current
 			if (first == null && size != WSize.S11 && size != WSize.S12) {
 				// nothing on sale: a calm empty state with the wishlist's size, no dash
-				val watching = if (wishes.isEmpty()) "Wishlist empty" else "${wishes.size} on your wishlist"
+				val watching = if (wishes.isEmpty()) tr("Wishlist empty") else tr("%d on your wishlist", wishes.size)
 				val tall = size == WSize.S22 || size == WSize.S32 || size == WSize.S42 || size == WSize.S43 || size == WSize.S44
 				WSurface(c, WLook.Card, WShape.Rounded, null, open, if (tall) 14.dp else 10.dp) {
 					if (tall) {
-						Head("tag_outline", "On sale", c.muted)
+						Head("tag_outline", tr("On sale"), c.muted)
 						Fill()
 						Tile("tag_heart_outline", c.green, 44.dp)
 						Gap(8.dp)
-						WText("Nothing on sale", c.fg, 15f, bold = true)
+						WText(tr("Nothing on sale"), c.fg, 15f, bold = true)
 						WText(watching, c.muted, 12f)
 						Fill()
 					} else Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -361,8 +363,8 @@ class SaleWidget : GlanceAppWidget() {
 						Tile("tag_heart_outline", c.green, 42.dp)
 						HGap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(if (size == WSize.S21) "No sales" else "Nothing on sale", c.fg, 14f, bold = true)
-							WText(if (size == WSize.S21) "${wishes.size} wished" else watching, c.muted, 11.5f)
+							WText(if (size == WSize.S21) tr("No sales") else tr("Nothing on sale"), c.fg, 14f, bold = true)
+							WText(if (size == WSize.S21) tr("%d wished", wishes.size) else watching, c.muted, 11.5f)
 						}
 					}
 				}
@@ -373,7 +375,7 @@ class SaleWidget : GlanceAppWidget() {
 					if (first != null) WNumber(percent, 14f, c.palette.bg) else WGlyph("tag_outline", 24.dp, c.muted)
 				}
 				WSize.S21 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 12.dp) {
-					WText("On sale", c.muted, 12f, bold = true)
+					WText(tr("On sale"), c.muted, 12f, bold = true)
 					Fill()
 					Hero(percent, 24f, c.green, 12.dp)
 				}
@@ -383,30 +385,30 @@ class SaleWidget : GlanceAppWidget() {
 						WNumber(percent, 24f, c.green)
 						HGap(12.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.title ?: "Nothing on sale", c.fg, 14.5f, bold = true)
-							if (first != null) WText(if (WSize.current == WSize.S41 && first.atTarget) "${first.text} · at your target" else first.text, c.muted, 12f)
+							WText(first?.title ?: tr("Nothing on sale"), c.fg, 14.5f, bold = true)
+							if (first != null) WText(if (WSize.current == WSize.S41 && first.atTarget) tr("%s · at your target", first.text) else first.text, c.muted, 12f)
 						}
 						if (WSize.current == WSize.S41 && best.size > 1) WText("+${best.size - 1}", c.accent, 14f, bold = true)
 					}
 				}
 				WSize.S22, WSize.S32 -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
-					Head("tag_outline", "On sale", c.muted) { if (WSize.current == WSize.S32 && best.size > 1) WText("${best.size}", c.muted, 12f) }
+					Head("tag_outline", tr("On sale"), c.muted) { if (WSize.current == WSize.S32 && best.size > 1) WText("${best.size}", c.muted, 12f) }
 					Fill()
 					Hero(percent, 44f, c.green)
 					Fill()
-					WText(first?.title ?: "Nothing on sale", c.fg, 13.5f, bold = true)
+					WText(first?.title ?: tr("Nothing on sale"), c.fg, 13.5f, bold = true)
 					if (first != null) WText(first.text, c.muted, 12f)
 				}
 				else -> WSurface(c, WLook.Card, WShape.Rounded, null, open, 14.dp) {
-					Head("tag_outline", "On sale · ${best.size}", c.muted)
+					Head("tag_outline", tr("On sale · %d", best.size), c.muted)
 					Fill()
-					if (best.isEmpty()) WText("Nothing on sale", c.muted, 13.5f)
+					if (best.isEmpty()) WText(tr("Nothing on sale"), c.muted, 13.5f)
 					for ((index, wish) in best.take(3).withIndex()) {
 						if (index > 0) Gap(6.dp)
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 							WText("−${wish.discount}%", c.green, 14f, bold = true, modifier = GlanceModifier.width(54.dp))
 							WText(wish.title, c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
-							WText(if (wish.atTarget) "target" else wish.text, if (wish.atTarget) c.accent else c.muted, 12.5f, bold = wish.atTarget)
+							WText(if (wish.atTarget) tr("target") else wish.text, if (wish.atTarget) c.accent else c.muted, 12.5f, bold = wish.atTarget)
 						}
 					}
 					Fill()

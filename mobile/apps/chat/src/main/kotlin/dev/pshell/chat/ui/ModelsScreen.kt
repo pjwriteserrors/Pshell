@@ -1,5 +1,6 @@
 package dev.pshell.chat.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,25 +24,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.pshell.chat.App
 import dev.pshell.chat.data.Names
-import dev.pshell.chat.data.Ref
-import dev.pshell.lib.ui.Ask
-import dev.pshell.lib.ui.Label
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.ConfirmSheet
 import dev.pshell.lib.ui.Bar
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Glyph
-import dev.pshell.lib.ui.CardLook
-import dev.pshell.lib.ui.KitCard
 import dev.pshell.lib.ui.KitPill
-import dev.pshell.lib.ui.LargeTitle
 import dev.pshell.lib.ui.Tone
+import dev.pshell.lib.ui.SettingRow
+import dev.pshell.lib.ui.SettingsGroup
+import dev.pshell.lib.ui.SettingsPage
 import dev.pshell.lib.ui.Theme
 
-/** Screen 4: the default for other apps, and each PC's models: install, remove, space. */
+/** Settings › Models: each PC's models: install, remove, space. */
 @Composable
 fun ModelsScreen(app: App, nav: Nav) {
 	val repo = app.repo
 	val pcs by repo.pcs.collectAsState()
-	val setting by repo.setting.collectAsState()
 	val pulls by repo.pulls.collectAsState()
 	val tools = remember(pcs) { repo.tools() }
 	var picked by rememberSaveable { mutableStateOf("") }
@@ -51,29 +50,8 @@ fun ModelsScreen(app: App, nav: Nav) {
 	val known = pcs.filter { it.linked || it.models != null }
 	val pc = known.firstOrNull { it.state.id == picked } ?: known.firstOrNull { it.linked } ?: known.firstOrNull()
 
-	fun where(ref: Ref) = if (ref.isCli) Names.toolLabel(ref.provider) else ref.pc
-
 	Body {
-		LargeTitle("Models")
-		KitCard(Modifier.padding(top = 10.dp, bottom = 14.dp).fillMaxWidth(), look = CardLook.Tint, padding = 8.dp) {
-			Label("Default for other apps", Modifier.padding(start = 8.dp, top = 6.dp, bottom = 2.dp), icon = "star_four_points_outline")
-			val first = setting.default
-			ModelRow(
-				first?.let { Names.model(it, tools) } ?: "Choose a model", onClick = { nav.push(Page.Picker(PickFor.Default)) },
-				lead = { Glyph("star", 20f, Theme.colors.primary) }, end = { Glyph("chevron_right", 20f, Theme.colors.faint) },
-			) { if (first != null) Small(where(first)) }
-			val second = setting.fallback
-			ModelRow(
-				second?.let { Names.model(it, tools) } ?: "Fallback", onClick = { nav.push(Page.Picker(PickFor.Fallback)) },
-				lead = { Glyph("star_outline", 20f, Theme.colors.muted) }, end = { Glyph("chevron_right", 20f, Theme.colors.faint) },
-			) {
-				if (second != null) Small(where(second) + (first?.takeIf { !it.isCli && it.pc.isNotEmpty() }?.let { " · when ${it.pc} is off" } ?: ""))
-			}
-			Text("Used by", Modifier.padding(start = 8.dp, top = 8.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f, 600))
-			Opt(Modifier.padding(start = 6.dp, bottom = 6.dp)) {
-				for ((label, icon) in USERS) Pill(label, icon = icon)
-			}
-		}
+		BackHeader(tr("Models"), nav::pop)
 		if (known.isNotEmpty()) Opt(Modifier.padding(bottom = 10.dp)) {
 			for (each in known) Pill(each.name, on = each == pc, icon = each.icon) { picked = each.state.id }
 		}
@@ -87,20 +65,20 @@ fun ModelsScreen(app: App, nav: Nav) {
 				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
 					Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
 						Glyph("harddisk", 13f, Theme.colors.muted)
-						Text("Models · ${Names.gigabytes(models.used)}", color = Theme.colors.muted, style = Theme.text(12f))
+						Text(tr("Models · %s", Names.gigabytes(models.used)), color = Theme.colors.muted, style = Theme.text(12f))
 					}
-					Text("${Names.gigabytes(models.free)} free", color = Theme.colors.muted, style = Theme.text(12f))
+					Text(tr("%s free", Names.gigabytes(models.free)), color = Theme.colors.muted, style = Theme.text(12f))
 				}
 				val total = (models.used + models.free).coerceAtLeast(1)
 				Bar(models.used.toFloat() / total, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp).height(8.dp))
 			}
 		}
 		if (pc.linked) {
-			SearchField(install, { install = it }, "Install a model, e.g. gemma2:9b", icon = "download") {
+			SearchField(install, { install = it }, tr("Install a model, e.g. gemma2:9b"), icon = "download") {
 				repo.pull(pc.state.id, install)
 				install = ""
 			}
-			if (models != null && !models.ollama) Small("Ollama is not running on ${pc.name}")
+			if (models != null && !models.ollama) Small(tr("Ollama is not running on %s", pc.name))
 		}
 		for (pull in pulls[pc.state.id].orEmpty()) {
 			Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(14.dp, 12.dp)) {
@@ -119,7 +97,7 @@ fun ModelsScreen(app: App, nav: Nav) {
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Glyph("broom", 20f, Theme.colors.amber)
-			Text("${stale.size} unused for 3 months · ${Names.gigabytes(stale.sumOf { it.size })} to free", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13.5f, 600))
+			Text(tr("%1\$d unused for 3 months · %2\$s to free", stale.size, Names.gigabytes(stale.sumOf { it.size })), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13.5f, 600))
 		}
 		val list = models?.models.orEmpty().sortedWith(compareByDescending<dev.pshell.chat.data.LocalModel> { it.loaded }.thenByDescending { it.used }.thenBy { it.name })
 		if (list.isNotEmpty()) Card(tight = true) {
@@ -127,19 +105,42 @@ fun ModelsScreen(app: App, nav: Nav) {
 				Names.pretty(model.name),
 				end = { if (pc.linked) RoundIcon("delete_outline", 34.dp, 20f) { removing = model.name } },
 			) {
-				Small(listOf(Names.bytes(model.size), if (model.loaded) "used now" else Names.lastUsed(model.used)).filter { it.isNotEmpty() }.joinToString(" · "))
-				if (model in stale) KitPill("Unused", Tone.Warn)
+				Small(listOf(Names.bytes(model.size), if (model.loaded) tr("used now") else Names.lastUsed(model.used)).filter { it.isNotEmpty() }.joinToString(" · "))
+				if (model in stale) KitPill(tr("Unused"), Tone.Warn)
 			}
 		}
-		if (removing.isNotEmpty()) Ask("Remove ${Names.pretty(removing)}?", "Remove", onConfirm = {
+		if (removing.isNotEmpty()) ConfirmSheet(tr("Remove %s?", Names.pretty(removing)), tr("Remove"), onConfirm = {
 			repo.remove(pc.state.id, removing)
 			removing = ""
 		}, onDismiss = { removing = "" })
 	}
 }
 
-/** the apps that ask the default model (docs/mobile-apps.md › KI-Chat) */
-private val USERS = listOf("Ask AI" to "creation", "Todo categories" to "format_list_checks", "Mail assistant" to "email_outline", "Stream recaps" to "television_play")
-
 /** a model not used for this long is offered for removal */
 private const val UNUSED_MS = 90L * 24 * 3600 * 1000
+
+/** The cog: the models other apps use, the PCs' models, Language. */
+@Composable
+fun SettingsScreen(app: App, nav: Nav) {
+	val repo = app.repo
+	val pcs by repo.pcs.collectAsState()
+	val setting by repo.setting.collectAsState()
+	val tools = remember(pcs) { repo.tools() }
+	LaunchedEffect(Unit) { repo.refreshModels() }
+	val names = pcs.filter { it.linked || it.models != null }.joinToString(" · ") { it.name }
+	SettingsPage(nav::pop) {
+		SettingsGroup(label = tr("For other apps")) {
+			SettingRow(
+				"star_four_points_outline", tr("Default model"), value = setting.default?.let { Names.model(it, tools) } ?: tr("Choose"),
+				warn = setting.default == null, nav = true, onClick = { nav.picking = Picking(PickFor.Default) },
+			)
+			SettingRow(
+				"restore", tr("Fallback"), value = setting.fallback?.let { Names.model(it, tools) } ?: tr("None"),
+				nav = true, onClick = { nav.picking = Picking(PickFor.Fallback) },
+			)
+		}
+		SettingsGroup(label = tr("Models")) {
+			SettingRow("brain", tr("Models on PCs"), value = names.ifEmpty { null }, nav = true, onClick = { nav.push(Page.Models) })
+		}
+	}
+}

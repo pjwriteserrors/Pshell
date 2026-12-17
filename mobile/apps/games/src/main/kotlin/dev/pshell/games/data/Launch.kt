@@ -1,5 +1,7 @@
 package dev.pshell.games.data
 
+import dev.pshell.lib.ui.tr
+
 /**
  * Playing a game of a PC, step by step (docs/games-app.md "Play here"):
  * the PC awake (woken through pcore when it sleeps, with Sunshine when it is
@@ -57,24 +59,24 @@ class Launch(val pcName: String, val stream: Boolean, private val changed: (List
 	suspend fun run(ops: Ops): Result {
 		if (ops.awake()) set(Kind.Awake, Phase.Done)
 		else {
-			set(Kind.Awake, Phase.Current, "waking")
+			set(Kind.Awake, Phase.Current, tr("waking"))
 			if (!ops.wake(stream)) {
-				set(Kind.Awake, Phase.Failed, "did not wake")
-				return Result.Failed(Kind.Awake, "$pcName did not wake")
+				set(Kind.Awake, Phase.Failed, tr("did not wake"))
+				return Result.Failed(Kind.Awake, tr("%s did not wake", pcName))
 			}
-			set(Kind.Awake, Phase.Done, "woken")
+			set(Kind.Awake, Phase.Done, tr("woken"))
 		}
-		set(Kind.Game, Phase.Current, "starting")
+		set(Kind.Game, Phase.Current, tr("starting"))
 		val started = try {
 			ops.start()
 		} catch (error: kotlinx.coroutines.CancellationException) {
 			throw error
 		} catch (error: Exception) {
-			val message = error.message?.takeIf { it.isNotBlank() } ?: "The game did not start"
+			val message = error.message?.takeIf { it.isNotBlank() } ?: tr("The game did not start")
 			set(Kind.Game, Phase.Failed)
 			return Result.Failed(Kind.Game, message)
 		}
-		set(Kind.Game, Phase.Done, if (started.gamemode) "game mode on" else started.via)
+		set(Kind.Game, Phase.Done, if (started.gamemode) tr("game mode on") else started.via)
 		if (!stream) return Result.Done
 		return connect(ops)
 	}
@@ -82,10 +84,10 @@ class Launch(val pcName: String, val stream: Boolean, private val changed: (List
 	/** Sunshine and Moonlight (again, after pairing or a Moonlight that did not open). */
 	suspend fun connect(ops: Ops): Result {
 		if (phase(Kind.Sunshine) != Phase.Done) {
-			set(Kind.Sunshine, Phase.Current, "starting")
+			set(Kind.Sunshine, Phase.Current, tr("starting"))
 			if (!ops.sunshine()) {
-				set(Kind.Sunshine, Phase.Failed, "not running")
-				return Result.Failed(Kind.Sunshine, "Sunshine is not running")
+				set(Kind.Sunshine, Phase.Failed, tr("not running"))
+				return Result.Failed(Kind.Sunshine, tr("Sunshine is not running"))
 			}
 			set(Kind.Sunshine, Phase.Done)
 		}
@@ -93,7 +95,7 @@ class Launch(val pcName: String, val stream: Boolean, private val changed: (List
 		set(Kind.Moonlight, Phase.Current)
 		if (!ops.open()) {
 			set(Kind.Moonlight, Phase.Failed)
-			return Result.Failed(Kind.Moonlight, "Moonlight did not open")
+			return Result.Failed(Kind.Moonlight, tr("Moonlight did not open"))
 		}
 		set(Kind.Moonlight, Phase.Done)
 		return Result.Done

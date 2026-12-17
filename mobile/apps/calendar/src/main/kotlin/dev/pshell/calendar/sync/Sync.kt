@@ -1,5 +1,6 @@
 package dev.pshell.calendar.sync
 
+import dev.pshell.lib.ui.tr
 import android.accounts.Account
 import android.app.Service
 import android.content.AbstractThreadedSyncAdapter
@@ -74,7 +75,7 @@ class Sync(private val app: App, private val provider: ContentProviderClient, pr
 
 	suspend fun run() {
 		app.core.connect()
-		withTimeoutOrNull(15_000) { app.core.where.first { it.base != null } } ?: throw ApiError(0, "offline", "Server not reachable")
+		withTimeoutOrNull(15_000) { app.core.where.first { it.base != null } } ?: throw ApiError(0, "offline", tr("Server not reachable"))
 		val answer = api.call("GET", "/api/calendar/calendars")
 		if (answer["need"].str == "password") return
 		val all = CalendarInfo.list(answer)

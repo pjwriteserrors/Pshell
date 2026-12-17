@@ -1,5 +1,6 @@
 package dev.pshell.calendar.alarm
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -93,7 +94,7 @@ class AlarmActivity : ComponentActivity() {
 					}
 				}
 				Text(
-					reminder?.title ?: "Reminder", Modifier.padding(top = 4.dp), color = colors.fg,
+					reminder?.title ?: tr("Reminder"), Modifier.padding(top = 4.dp), color = colors.fg,
 					style = Theme.text(30f, 700, (-0.6).sp), textAlign = TextAlign.Center, maxLines = 4,
 				)
 				if (occurrence > 0 && (reminder == null || reminder.trigger == "time")) {
@@ -113,7 +114,7 @@ class AlarmActivity : ComponentActivity() {
 						close()
 					}, Modifier.weight(1f), primary = false, icon = if (snooze == Snooze.Pc) "monitor" else "alarm_snooze", height = 52.dp)
 				}
-				Btn("Done", {
+				Btn(tr("Done"), {
 					Alarms.ack(id, occurrence.takeIf { it > 0 })
 					close()
 				}, Modifier.fillMaxWidth().padding(top = 2.dp), icon = "check", height = 64.dp, size = 17f)

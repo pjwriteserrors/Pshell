@@ -1,5 +1,6 @@
 package dev.pshell.chat.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,9 +40,6 @@ import androidx.compose.ui.unit.dp
 import dev.pshell.chat.App
 import dev.pshell.chat.data.Repo
 import dev.pshell.lib.ui.AppAccent
-import dev.pshell.lib.ui.Dock
-import dev.pshell.lib.ui.DockItem
-import dev.pshell.lib.ui.DockSpace
 import dev.pshell.lib.ui.PshellTheme
 import dev.pshell.lib.ui.Theme
 
@@ -51,22 +49,20 @@ interface Shell {
 	fun copy(text: String)
 }
 
-enum class TabId(val label: String, val icon: String) {
-	Chats("Chats", "chat_outline"),
-	Models("Models", "brain"),
-}
-
 /** What a model is picked for. */
 enum class PickFor { Chat, Default, Fallback }
 
-/** A screen over the tabs. */
+/** A screen over the home screen. */
 sealed interface Page {
 	data class Chat(val id: String) : Page
-	data class Picker(val mode: PickFor, val chat: String = "") : Page
+	data object Settings : Page
+	data object Models : Page
 }
 
+/** the model picker sheet: what it picks for, and the chat */
+data class Picking(val mode: PickFor, val chat: String = "")
+
 class Nav {
-	var tab by mutableStateOf(TabId.Chats)
 	val pages = mutableStateListOf<Page>()
 
 	/** bumped to bring the keyboard to the chat's field (the widget, + Chat) */
@@ -84,14 +80,18 @@ class Nav {
 		if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
 	}
 
-	fun go(tab: TabId) {
-		this.tab = tab
+	/** the open model picker sheet */
+	var picking by mutableStateOf<Picking?>(null)
+
+	fun go(page: Page?) {
 		pages.clear()
+		picking = null
+		if (page != null) pages += page
 	}
 
 	fun open(chat: String, focus: Boolean = false) {
-		tab = TabId.Chats
 		pages.clear()
+		picking = null
 		pages += Page.Chat(chat)
 		if (focus) this.focus += 1
 	}
@@ -116,23 +116,20 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		snackbar.showSnackbar(text)
 	}
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Chats) { nav.go(TabId.Chats) }
 	val page = nav.pages.lastOrNull()
 	Column(Modifier.fillMaxSize()) {
 		Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
 			when (page) {
 				is Page.Chat -> ChatScreen(app, shell, nav, page.id)
-				is Page.Picker -> PickerScreen(app, nav, page)
-				null -> when (nav.tab) {
-					TabId.Chats -> ChatsScreen(app, nav)
-					TabId.Models -> ModelsScreen(app, nav)
-				}
+				Page.Settings -> SettingsScreen(app, nav)
+				Page.Models -> ModelsScreen(app, nav)
+				null -> ChatsScreen(app, nav)
 			}
-			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
-			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) DockSpace else 8.dp)) {
+			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page == null) 88.dp else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
 		if (page != null) Box(Modifier.navigationBarsPadding().imePadding())
 	}
+	nav.picking?.let { PickerSheet(app, nav, it) }
 }

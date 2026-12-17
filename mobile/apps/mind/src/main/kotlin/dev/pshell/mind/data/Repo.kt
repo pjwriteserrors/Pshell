@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Environment
 import android.provider.MediaStore
+import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
+import dev.pshell.lib.core.long
 import dev.pshell.lib.core.parseJson
 import dev.pshell.lib.core.str
 import dev.pshell.lib.link.CoreConnection
@@ -49,6 +51,11 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	val mindPrefs = MutableStateFlow(MindPrefs())
 	val facts = MutableStateFlow<Map<LocalDate, DayFacts>>(emptyMap())
 	val message = MutableStateFlow<String?>(null)
+	/** the headaches of `health` (Mind logs them, Health reads them) */
+	val headaches = MutableStateFlow<List<Headache>>(emptyList())
+	/** the notes of `notes` (the PCs' desktop notes; moved over from Work) */
+	val notes = MutableStateFlow<List<Note>>(emptyList())
+	val noteRecords = dev.pshell.mind.notes.Records(File(context.filesDir, "notes"), dev.pshell.mind.notes.CoreRemote(core.api, "notes") { ready() }, node, "notes")
 
 	private var key: ByteArray? = null
 	private var seed: ByteArray? = null
@@ -57,6 +64,8 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	init {
 		scope.launch { records.version.debounce(60).collect { decrypt() } }
+		scope.launch { sources.healthRecords.version.debounce(60).collect { headaches.value = Headache.all(sources.healthRecords.all()) } }
+		scope.launch { noteRecords.version.debounce(60).collect { recomputeNotes() } }
 	}
 
 	fun say(text: String) {
@@ -224,6 +233,10 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	suspend fun refresh() {
 		runCatching { records.flush() }
 		runCatching { records.pull() }
+		runCatching { sources.healthRecords.flush() }
+		runCatching { sources.healthRecords.pull() }
+		runCatching { noteRecords.flush() }
+		runCatching { noteRecords.pull() }
 		if (state.value == KeyState.Open && System.currentTimeMillis() - sourcesAt > 10 * 60_000) {
 			sourcesAt = System.currentTimeMillis()
 			sources.pull(mindPrefs.value)
@@ -236,6 +249,63 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	private fun recomputeFacts() {
 		if (state.value != KeyState.Open) return
 		facts.value = runCatching { sources.facts(mindPrefs.value) }.getOrDefault(emptyMap())
+	}
+
+	// ── headaches (`health` › `h:<ms>`, the fields Health writes) ─────────
+	fun logHeadache(strength: Int, where: List<String>, taken: List<String>) {
+		val now = System.currentTimeMillis()
+		val today = LocalDate.now(ZoneId.systemDefault()).toString()
+		val ml = sources.healthRecords.all().filter { (id, f) -> id.startsWith("day:") && f["date"].str == today }.values.sumOf { it["ml"].long }.toInt()
+		val screen = sources.screenRecords.all().values.filter { it["day"].str == today }.sumOf { it["seconds"].long }
+		sources.healthRecords.put("h:$now", mapOf(
+			"id" to "h:$now", "at" to now, "date" to today, "device" to (android.os.Build.MODEL ?: "Phone"), "strength" to strength, "where" to where, "taken" to taken,
+			"ml" to ml.takeIf { it > 0 }, "screen" to screen.takeIf { it > 0 }, "sinceMove" to null, "hPa" to null, "change3h" to null,
+		))
+		scope.launch { runCatching { sources.healthRecords.flush() } }
+	}
+
+	fun editHeadache(h: Headache, strength: Int, where: List<String>, taken: List<String>) {
+		sources.healthRecords.put(h.id, mapOf("strength" to strength, "where" to where, "taken" to taken))
+		scope.launch { runCatching { sources.healthRecords.flush() } }
+	}
+
+	fun deleteHeadache(h: Headache) {
+		sources.healthRecords.delete(h.id)
+		scope.launch { runCatching { sources.healthRecords.flush() } }
+	}
+
+	// ── notes (`notes`, the text as an Automerge document as on the PCs) ──
+	private suspend fun recomputeNotes() {
+		val all = noteRecords.all().filter { !it.value["_deleted"].bool }
+		for ((id, fields) in all) if (fields["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
+		notes.value = all.map { (id, f) -> Note(id, f["title"].str, noteRecords.text(id) ?: "", f["pinned"].str != "false", f["order"].long) }
+			.sortedWith(compareBy({ !it.pinned }, { it.order }, { it.id }))
+	}
+
+	fun newNoteId(): String = "${System.currentTimeMillis()}-${SecureRandom().nextInt(100_000)}"
+
+	/** A note's title and body as typed; a new one goes to the end, on the PCs' desktop like the ones made there. */
+	suspend fun saveNote(id: String, title: String, body: String) {
+		val old = noteRecords.get(id)
+		if (old == null) {
+			if (title.isBlank() && body.isBlank()) return
+			val order = (noteRecords.all().values.maxOfOrNull { it["order"].long } ?: -1) + 1
+			noteRecords.put(id, mapOf("title" to title.trim(), "pinned" to true, "order" to order, "_text" to true), send = false)
+		} else if (old["title"].str != title.trim()) noteRecords.put(id, mapOf("title" to title.trim()), send = false)
+		if (old != null && old["_text"].bool && !noteRecords.hasDoc(id)) runCatching { noteRecords.ensureText(id) }
+		// the body only onto its document (one made here anew would double it when they meet)
+		if (old == null || !old["_text"].bool || noteRecords.hasDoc(id)) {
+			if ((noteRecords.text(id) ?: "") != body || old == null) noteRecords.setText(id, body)
+			if (old != null && !old["_text"].bool) noteRecords.put(id, mapOf("_text" to true), send = false)
+		}
+		runCatching { noteRecords.flush() }
+		recomputeNotes()
+	}
+
+	suspend fun deleteNote(id: String) {
+		if (noteRecords.get(id) == null) return
+		noteRecords.delete(id)
+		recomputeNotes()
 	}
 
 	// ── settings kept on this phone ───────────────────────────────────────

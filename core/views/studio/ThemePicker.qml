@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import QtMultimedia
 // its Video by name: the shell's Video service is called the same
 import QtMultimedia as Multimedia
@@ -716,7 +717,8 @@ ModalWindow {
 				y: 9
 				visible: thumb.label !== ""
 				text: thumb.label
-				tone: thumb.missing ? Theme.textSubtle : Qt.rgba(1, 1, 1, 0.9)
+				font.pixelSize: Theme.size.small
+				tone: thumb.missing ? Theme.textMuted : "white"
 				surface: thumb.missing ? Theme.layer2 : "transparent"
 			}
 
@@ -763,7 +765,7 @@ ModalWindow {
 				tone: "white"
 				surface: "transparent"
 				elide: Text.ElideRight
-				font.pixelSize: Theme.size.small
+				font.pixelSize: Theme.size.label
 				font.weight: Font.DemiBold
 			}
 
@@ -2006,6 +2008,32 @@ ModalWindow {
 										hoverEnabled: true
 										cursorShape: card.available ? Qt.PointingHandCursor : Qt.ArrowCursor
 										onClicked: root.selectedColorSpace = card.modelData
+									}
+
+									Loader {
+										active: cardMouse.containsMouse
+										sourceComponent: Controls.ToolTip {
+											parent: card
+											visible: true
+											delay: 500
+											text: card.modelData.charAt(0).toUpperCase() + card.modelData.slice(1)
+											y: card.height + 6
+											x: Math.round((card.width - width) / 2)
+											padding: 0
+											leftPadding: 12
+											rightPadding: 12
+											topPadding: 6
+											bottomPadding: 6
+											background: Rectangle {
+												radius: height / 2
+												color: Theme.layer3
+											}
+											contentItem: StyledText {
+												text: card.modelData.charAt(0).toUpperCase() + card.modelData.slice(1)
+												font.pixelSize: Theme.size.small
+												font.weight: Font.Medium
+											}
+										}
 									}
 								}
 							}

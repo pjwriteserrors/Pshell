@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -55,7 +56,7 @@ object Unlocks {
 		val manager = app.getSystemService(NotificationManager::class.java)
 		// a request of the PC: sudo, or whatever asked through the PAM helper
 		app.links.handle("phone.unlock", "prove") { link, request ->
-			if (!UnlockKey.exists) throw LinkError("not-enrolled", "This phone has no key")
+			if (!UnlockKey.exists) throw LinkError("not-enrolled", tr("This phone has no key"))
 			val front = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 			val tap = intent(app, link.id, request)
 			val opened = front && runCatching { app.startActivity(tap) }.isSuccess
@@ -63,8 +64,8 @@ object Unlocks {
 				val code = request["id"].str.hashCode()
 				val pending = PendingIntent.getActivity(app, code, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 				manager.notify("prove", code, Channels.builder(app, Channels.ASK)
-					.setContentTitle(request["title"].str.ifEmpty { "Allow on the PC?" })
-					.setContentText(request["body"].str.ifEmpty { "Tap and put your finger on the sensor." })
+					.setContentTitle(request["title"].str.ifEmpty { tr("Allow on the PC?") })
+					.setContentText(request["body"].str.ifEmpty { tr("Tap and put your finger on the sensor.") })
 					.setContentIntent(pending)
 					// the request is urgent: it shows over whatever is on the screen
 					.setFullScreenIntent(pending, true)
@@ -91,8 +92,8 @@ object Unlocks {
 				if (front == null || view?.locked != true || !UnlockKey.exists || front.on("phone-unlock") != true) return@collect manager.cancel("unlock", LOCKED)
 				val tap = PendingIntent.getActivity(app, LOCKED, intent(app, front.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 				manager.notify("unlock", LOCKED, Channels.builder(app, Channels.ASK)
-					.setContentTitle("${front.peer.name} is locked")
-					.setContentText("Tap and put your finger on the sensor to unlock it")
+					.setContentTitle(tr("%s is locked", front.peer.name))
+					.setContentText(tr("Tap and put your finger on the sensor to unlock it"))
 					.setContentIntent(tap)
 					.setOngoing(true)
 					.setOnlyAlertOnce(true)
@@ -180,7 +181,7 @@ object UnlockKey {
 		continuation.invokeOnCancellation { cancel.cancel() }
 		val prompt = BiometricPrompt.Builder(context)
 			.setTitle(title)
-			.setNegativeButton("Cancel", context.mainExecutor) { _, _ -> if (continuation.isActive) continuation.resume(null) }
+			.setNegativeButton(tr("Cancel"), context.mainExecutor) { _, _ -> if (continuation.isActive) continuation.resume(null) }
 			.build()
 		prompt.authenticate(BiometricPrompt.CryptoObject(signature), cancel, context.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
 			override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {

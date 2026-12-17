@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="app_name">Printer</string>
+	<string name="widget_filament">Filament</string>
+	<string name="channel_printer">Printer</string>
+	<string name="channel_swap">Spool swap</string>
+</resources>

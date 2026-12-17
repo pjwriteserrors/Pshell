@@ -1,7 +1,9 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
+import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -21,6 +23,24 @@ data class Features(val values: Map<String, Boolean> = emptyMap()) {
 	val coachPc get() = this["coach_pc"]
 	/** off unless switched on (the mockup's default) */
 	val playlist get() = values["playlist"] ?: false
+	/** warm-up and cool-down with every workout, extra sessions (docs/health-stretching.md) */
+	val stretch get() = this["stretch"]
+	val warmup get() = this["warmup"] && stretch
+	val cooldown get() = this["cooldown"] && stretch
+}
+
+/** A booked stretching session: every rest day, fixed weekdays (0 = Monday) or n per week. */
+data class Extra(val id: Int, val `when`: String, val days: List<Int>, val per: Int, val focus: String, val minutes: Int, val time: String) {
+	fun fields(): Map<String, Any?> = mapOf("id" to id, "when" to `when`, "days" to days, "per" to per, "focus" to focus, "min" to minutes, "time" to time.ifEmpty { null }).filterValues { it != null }
+
+	companion object {
+		val FOCUS = listOf("auto" to "Auto", "full" to "Full body", "hips" to "Hips & legs", "back" to "Back & neck", "chest" to "Chest & shoulders", "wind" to "Wind-down")
+
+		fun of(o: Fields): Extra = Extra(
+			o["id"].int(), o["when"].str.ifEmpty { "rest" }, o["days"].list.mapNotNull { it.num?.toInt() }.filter { it in 0..6 },
+			o["per"].int(1).coerceIn(1, 6), o["focus"].str.ifEmpty { "auto" }, o["min"].int(15).coerceIn(5, 60), o["time"].str,
+		)
+	}
 }
 
 /** Optional cycle mode: the first day of the last period and the usual length. */
@@ -43,6 +63,17 @@ data class Profile(
 	val experience: String = "beginner",
 	val cycle: Cycle? = null,
 	val features: Features = Features(),
+	/** training days picked by hand (mon..sun); empty: [days] and the engine's own days */
+	val weekdays: List<String> = emptyList(),
+	/** muscle groups built up more (legs, glutes, arms, chest, back, shoulders, core); empty = full body */
+	val focus: List<String> = emptyList(),
+	/** what to correct: "lordosis" (arched lower back), "head" (forward head) */
+	val posture: List<String> = emptyList(),
+	val extras: List<Extra> = emptyList(),
+	/** stretching minutes a week */
+	val stretchGoal: Int = 50,
+	/** handles, bar and plates, or fixed pairs */
+	val weights: Weights = Weights(),
 ) {
 	val have: Set<String> get() = Equipment.ids(equipment)
 
@@ -71,6 +102,12 @@ data class Profile(
 				experience = record["experience"].str.ifEmpty { "beginner" },
 				cycle = cycle,
 				features = Features(f),
+				weekdays = record["weekdays"].strings().filter { it in WEEKDAYS }.distinct().sortedBy { WEEKDAYS.indexOf(it) }.take(6),
+				focus = record["focus"].strings().filter { it in PlanEngine.FOCUS }.distinct(),
+				posture = record["posture"].strings().filter { it == "lordosis" || it == "head" }.distinct(),
+				extras = record["stretch"].obj()["extras"].list.map { Extra.of(it.obj()) },
+				stretchGoal = record["stretch"].obj()["goal"].int(50).coerceIn(10, 300),
+				weights = Weights.of(record["weights"].obj()),
 			)
 		}
 	}
@@ -97,18 +134,21 @@ data class PlanExercise(
 	val rest: Int = 90,
 	val hold: Boolean = false,
 	val ladder: String? = null,
+	/** why it is there or changed: "posture", "focus" (+1 set or added), "less" (−1 set for a focus elsewhere) */
+	val tag: String? = null,
 ) {
 	val target: Target get() = Target(sets, reps, kg)
 
 	fun fields(): Map<String, Any?> = mapOf(
 		"id" to id, "sets" to sets, "reps" to reps, "kg" to kg, "group" to group?.key, "rest" to rest,
-		"hold" to hold.takeIf { it }, "ladder" to ladder,
+		"hold" to hold.takeIf { it }, "ladder" to ladder, "tag" to tag,
 	).filterValues { it != null }
 
 	companion object {
 		fun of(o: Fields, library: Library?): PlanExercise = PlanExercise(
 			o["id"].str, o["sets"].int(3), o["reps"].int(10), o["kg"].dbl(),
 			Group.of(o["group"].str) ?: library?.get(o["id"].str)?.group, o["rest"].int(90), o["hold"].flag(false), o["ladder"].str.ifEmpty { null },
+			o["tag"].str.ifEmpty { null },
 		)
 	}
 }
@@ -286,10 +326,34 @@ object StartWeights {
 			else -> 0.8
 		}
 		share *= 0.55 + 0.07 * (level - 1).coerceIn(0, 9)
+		options(exercise, profile)?.let { return Weights.nearest(it, body * share) }
 		var kg = (body * share / step).roundToInt().coerceAtLeast(1) * step
-		val id = if (exercise.equipment == "kettlebells") Equipment.KETTLEBELL else Equipment.DUMBBELLS
-		Equipment.heaviest(profile.equipment, id)?.takeIf { exercise.equipment in setOf("dumbbell", "kettlebells") }?.let { kg = minOf(kg, it) }
+		if (exercise.equipment == "barbell") kg = maxOf(kg, BAR)
+		cap(exercise, profile)?.let { kg = minOf(kg, it) }
 		return kg
+	}
+
+	/** a bar without its weight in the profile */
+	const val BAR = 10.0
+
+	/** the loads the weights at home allow (dumbbells per hand, the bar with plates); null when the profile does not say */
+	fun options(exercise: Exercise, profile: Profile): List<Double>? = when (exercise.equipment) {
+		"dumbbell" -> profile.weights.dumbbell()
+		"barbell" -> profile.weights.barbell()
+		else -> emptyList()
+	}.ifEmpty { null }
+
+	/** the heaviest dumbbell or kettlebell of an old profile ("dumbbells:24") */
+	fun cap(exercise: Exercise, profile: Profile): Double? {
+		if (exercise.equipment !in setOf("dumbbell", "kettlebells")) return null
+		if (exercise.equipment == "dumbbell" && profile.weights.dumbbell().isNotEmpty()) return null
+		return Equipment.heaviest(profile.equipment, if (exercise.equipment == "kettlebells") Equipment.KETTLEBELL else Equipment.DUMBBELLS)
+	}
+
+	/** [kg] as the weights at home can make it */
+	fun fit(exercise: Exercise?, profile: Profile, kg: Double): Double {
+		if (exercise == null || kg <= 0) return kg
+		return options(exercise, profile)?.let { Weights.nearest(it, kg) } ?: kg
 	}
 }
 
@@ -323,6 +387,64 @@ object PlanEngine {
 			Triple("mon", "Push", PUSH), Triple("tue", "Pull", PULL), Triple("wed", "Legs and core", LEGS),
 			Triple("thu", "Push", PUSH), Triple("fri", "Pull", PULL), Triple("sat", "Legs and core", LEGS),
 		)
+	}
+
+	/** The focus keys and the groups and patterns each builds up. */
+	val FOCUS = listOf("legs", "glutes", "arms", "chest", "back", "shoulders", "core")
+	private val FOCUS_GROUPS = mapOf(
+		"legs" to setOf(Group.LEGS), "glutes" to setOf(Group.GLUTES), "arms" to setOf(Group.BICEPS, Group.TRICEPS), "chest" to setOf(Group.CHEST),
+		"back" to setOf(Group.BACK), "shoulders" to setOf(Group.SHOULDERS), "core" to setOf(Group.CORE),
+	)
+	private val FOCUS_PATTERNS = mapOf(
+		"legs" to listOf(Pattern.LUNGE, Pattern.SQUAT, Pattern.HINGE, Pattern.CALF), "glutes" to listOf(Pattern.GLUTE, Pattern.HINGE, Pattern.LUNGE),
+		"arms" to listOf(Pattern.BICEPS, Pattern.TRICEPS), "chest" to listOf(Pattern.FLY, Pattern.PUSH_H), "back" to listOf(Pattern.PULL_H, Pattern.PULL_V),
+		"shoulders" to listOf(Pattern.RAISE, Pattern.PUSH_V, Pattern.REAR), "core" to listOf(Pattern.CORE),
+	)
+	private val COMPOUND = setOf(Pattern.PUSH_H, Pattern.PUSH_V, Pattern.PULL_V, Pattern.PULL_H, Pattern.SQUAT, Pattern.HINGE, Pattern.LUNGE, Pattern.GLUTE)
+
+	fun focusGroups(focus: List<String>): Set<Group> = focus.flatMap { FOCUS_GROUPS[it].orEmpty() }.toSet()
+
+	/** The big groups a day loads (its compound patterns). */
+	private fun loads(patterns: List<Pattern>): Set<Group> = patterns.filter { it in COMPOUND }.map { GROUP_OF.getValue(it) }.toSet()
+
+	/**
+	 * The week: [split] on the engine's days, or on the days picked by hand in
+	 * the order with the least overlap of big groups on back-to-back days
+	 * (Sunday → Monday counts too).
+	 */
+	fun schedule(profile: Profile, levels: Levels): List<Triple<String, String, List<Pattern>>> {
+		val picked = profile.weekdays
+		if (picked.isEmpty()) return split(profile.days, levels)
+		val days = picked.sortedBy { WEEKDAYS.indexOf(it) }
+		val templates = split(days.size, levels).map { it.second to it.third }
+		fun perms(list: List<Int>): List<List<Int>> = if (list.size <= 1) listOf(list) else list.flatMap { x -> perms(list - x).map { listOf(x) + it } }
+		val idx = days.map { WEEKDAYS.indexOf(it) }
+		var best = templates.indices.toList()
+		var score = Int.MAX_VALUE
+		for (p in perms(templates.indices.toList())) {
+			var s = 0
+			for (i in p.indices) {
+				val j = (i + 1) % p.size
+				if (p.size > 1 && Math.floorMod(idx[j] - idx[i], 7) == 1) s += 10 * (loads(templates[p[i]].second) intersect loads(templates[p[j]].second)).size
+			}
+			s += p.withIndex().count { (i, v) -> i != v }
+			if (s < score) { score = s; best = p }
+		}
+		return days.mapIndexed { i, d -> Triple(d, templates[best[i]].first, templates[best[i]].second) }
+	}
+
+	/** +1 set (max 5) on the focus groups, −1 (min 2) on the isolation exercises of the others. */
+	private fun focusSets(list: List<PlanExercise>, focus: Set<Group>, library: Library): List<PlanExercise> {
+		if (focus.isEmpty()) return list
+		return list.map { e ->
+			val compound = library[e.id]?.compound ?: false
+			when {
+				e.tag == "focus" -> e
+				e.group in focus -> e.copy(sets = (e.sets + 1).coerceAtMost(5), tag = "focus")
+				!compound && e.sets > 2 -> e.copy(sets = e.sets - 1, tag = "less")
+				else -> e
+			}
+		}
 	}
 
 	/** Sets, reps and rest for the goal. */
@@ -371,25 +493,46 @@ object PlanEngine {
 		library: Library,
 		start: LocalDate,
 		version: Int = 1,
-		why: String = "New block",
+		why: String = tr("New block"),
 		old: Plan? = null,
 		extra: Set<Group> = emptySet(),
 		weeks: Int = 4,
 	): Plan {
 		val count = (profile.minutes / 7.0).roundToInt().coerceIn(3, 8)
 		val reached = old?.split?.values?.flatMap { it.exercises }?.associateBy { it.id }.orEmpty()
-		val days = split(profile.days, levels).associate { (weekday, name, patterns) ->
+		val week = schedule(profile, levels)
+		val focus = profile.focus
+		val focusGroups = focusGroups(focus)
+		// each focus group gets one more exercise on up to two days that already train it
+		val extraOn = HashMap<String, MutableList<Pattern>>()
+		for (f in focus) {
+			val pats = FOCUS_PATTERNS.getValue(f)
+			val hits = week.filter { (_, _, p) -> p.any { GROUP_OF.getValue(it) in FOCUS_GROUPS.getValue(f) } }.ifEmpty { week }
+			// at most two added exercises a day, so a session with many focus groups stays a session
+			hits.filter { (extraOn[it.first]?.size ?: 0) < 2 }.ifEmpty { hits }.take(2).forEachIndexed { n, (d, _, p) ->
+				val list = extraOn.getOrPut(d) { ArrayList() }
+				(pats.firstOrNull { it !in p && it !in list } ?: pats[n % pats.size]).takeIf { it !in list && list.size < 2 }?.let { list += it }
+			}
+		}
+		val days = week.associate { (weekday, name, base) ->
+			// the glutes slot stays when the lower back is to be corrected, even past the time limit
+			val glutes = Posture.LORDOSIS in profile.posture && base.indexOf(Pattern.GLUTE) >= count
+			val patterns = base.filter { !glutes || it != Pattern.GLUTE }.take(count) + (if (glutes) listOf(Pattern.GLUTE) else emptyList()) +
+				base.drop(count).filter { it != Pattern.GLUTE || !glutes } + extraOn[weekday].orEmpty()
+			val limit = count + (if (glutes) 1 else 0) + (extraOn[weekday]?.size ?: 0)
 			val taken = HashSet<String>()
 			val list = ArrayList<PlanExercise>()
 			for (pattern in patterns) {
-				if (list.size >= count) break
+				if (list.size >= limit) break
 				val (rung, ladder) = pick(pattern, profile, levels, library, taken) ?: continue
-				val made = exercise(rung, ladder, profile, levels, library, extra) ?: continue
+				var made = exercise(rung, ladder, profile, levels, library, extra) ?: continue
 				val before = reached[made.id]
-				list += if (before != null) made.copy(kg = maxOf(made.kg, before.kg), reps = if (made.hold) maxOf(made.reps, before.reps) else made.reps) else made
+				if (before != null) made = made.copy(kg = StartWeights.fit(library[made.id], profile, maxOf(made.kg, before.kg)), reps = if (made.hold) maxOf(made.reps, before.reps) else made.reps)
+				if (pattern in extraOn[weekday].orEmpty() && pattern !in base) made = made.copy(tag = "focus")
+				list += made
 				taken += rung.id
 			}
-			weekday to PlanDay(name, list)
+			weekday to PlanDay(name, Posture.apply(focusSets(list, focusGroups, library), profile, library, patterns, weekday))
 		}
 		return Plan(start.toString(), weeks, days, why, version)
 	}
@@ -414,7 +557,7 @@ object Progression {
 			val last = ordered.mapNotNull { s -> s["exercises"].list.map { it.obj() }.lastOrNull { it["id"].str == e.id } }.takeLast(2)
 			if (last.size < 2 || !last.all { cleanSession(it, e.target) }) continue
 			val next = next(e, library, profile) ?: continue
-			val why = "All sets clean twice"
+			val why = tr("All sets clean twice")
 			out += Step(e.id, e, next, why)
 		}
 		return out
@@ -424,13 +567,14 @@ object Progression {
 		val exercise = library[e.id]
 		val step = exercise?.let(StartWeights::step) ?: 0.0
 		if (e.hold) return e.copy(reps = (e.reps + 10).coerceAtMost(120)).takeIf { it.reps != e.reps }
-		if (e.kg > 0 && step > 0) {
-			val cap = exercise?.let {
-				Equipment.heaviest(profile.equipment, if (it.equipment == "kettlebells") Equipment.KETTLEBELL else Equipment.DUMBBELLS)
-					?.takeIf { _ -> it.equipment in setOf("dumbbell", "kettlebells") }
+		if (e.kg > 0 && step > 0 && exercise != null) {
+			val options = StartWeights.options(exercise, profile)
+			if (options != null) Weights.heavier(options, e.kg)?.let { return e.copy(kg = it) }
+			else {
+				val cap = StartWeights.cap(exercise, profile)
+				val kg = e.kg + step
+				if (cap == null || kg <= cap) return e.copy(kg = kg)
 			}
-			val kg = e.kg + step
-			if (cap == null || kg <= cap) return e.copy(kg = kg)
 		}
 		return e.copy(reps = (e.reps + 2).coerceAtMost(20)).takeIf { it.reps != e.reps }
 	}

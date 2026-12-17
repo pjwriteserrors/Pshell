@@ -72,6 +72,13 @@ def units():
             continue
         raise AssertionError(bad)
     assert foodai.parse('{"name": "X", "nutrients": {"kcal": -5, "protein": "12"}}')["nutrients"] == {"protein": 12}
+    # both languages: the prompts ask for them; a complete i18n is kept, a partial one dropped
+    assert "i18n" in foodai.prompt() and "every ingredient name" in foodai.prompt() and "i18n" in foodai.prompt(foodai.FACTS_PROMPT)
+    both = {"en": {"Toast": "Toast", "Bread": "Bread", "Butter": "Butter"}, "de": {"Toast": "Toast", "Bread": "Brot", "Butter": "Butter"}}
+    base = '{"name": "Toast", "ingredients": [{"name": "Bread", "grams": 40}, {"name": "Butter", "grams": 10}], "nutrients": {"kcal": 172}, "i18n": %s}'
+    assert foodai.parse(base % json.dumps(both))["i18n"] == both
+    assert "i18n" not in foodai.parse(base % json.dumps({"en": both["en"], "de": {"Toast": "Toast"}}))
+    assert "i18n" not in foodai.parse(base % '"x"') and "i18n" not in result
     now = 10000
     records = {"aq:a": ({"state": "waiting"}, {}), "aq:b": ({"state": "working", "claimed": now - 700}, {}),
                "aq:c": ({"state": "working", "claimed": now - 10}, {}), "aq:d": ({"state": "done"}, {}),
@@ -79,8 +86,46 @@ def units():
     assert foodai.waiting(records, now) == ["aq:a", "aq:b"]
     assert foodai.waiting(records, now, {"aq:a": now + 1}) == ["aq:b"]
     assert all(key in foodai.prompt() for key in foodai.NUTRIENTS)
+    facts()
     found = {a.col: a for a in adapters.for_collections(["training", "food"], state="/tmp/x")}
     assert found["food"].scope == "household" and found["training"].scope == "user"
+
+
+def facts():
+    """a scanned product without values: the label read, or an estimate from the name"""
+    class Stub(foodai.FoodAi):
+        def __init__(self):
+            self.sent = []
+
+        def model(self):
+            return "sonnet"
+
+        def ai(self, command, request=None, timeout=30):
+            self.sent.append(request)
+            return {"text": '{"name": "Granatapfel", "nutrients": {"kcal": 83, "protein": 1.7, "carbs": 18.7, "fat": 1.2}}'}
+
+    stub = Stub()
+    got = stub.answer({"kind": "facts", "text": "Granatapfel · barcode 8717428075801", "photo": "/9j/AA"})
+    assert got["nutrients"] == {"kcal": 83, "protein": 1.7, "carbs": 18.7, "fat": 1.2} and got["name"] == "Granatapfel", got
+    system, user = stub.sent[0]["messages"]
+    assert "per 100 g" in system["content"] and "nutrition table" in user["content"] and user["images"] == ["/9j/AA"], user
+    stub.answer({"kind": "facts", "text": "Granatapfel"})
+    user = stub.sent[1]["messages"][1]
+    assert user["content"].startswith("Estimate") and "images" not in user, user
+    # the phone's text goes along as data; half a label is no answer
+    stub.answer({"kind": "facts", "text": "X", "photo": "/9j/AA", "ocr": "Energie 1506 kJ / 360 kcal"})
+    assert "360 kcal" in stub.sent[2]["messages"][1]["content"]
+    half = Stub()
+    half.ai = lambda command, request=None, timeout=30: {"text": '{"name": "X", "nutrients": {"kcal": 360}}'}
+    try:
+        half.answer({"kind": "facts", "text": "X", "photo": "/9j/AA"})
+        raise AssertionError("half a label taken")
+    except foodai.Failed as error:
+        assert str(error) == "Could not read the label"
+    stub.sent.pop()
+    # a food request keeps its own prompt
+    stub.answer({"text": "Toast"})
+    assert "per 100 g" not in stub.sent[2]["messages"][0]["content"]
 
 
 async def device(admin, name, kind="pc"):

@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.isNull
@@ -34,14 +37,14 @@ data class ExpenseDay(
 	val title: String
 		get() = when (kind) {
 			Kind.Due -> "$name · ${Expenses.euro(part)}"
-			Kind.Notice -> "Last day to cancel $name"
-			Kind.Term -> if (renew > 0) "$name renews" else "$name ends"
+			Kind.Notice -> tr("Last day to cancel %s", name)
+			Kind.Term -> if (renew > 0) tr("%s renews", name) else tr("%s ends", name)
 		}
 
 	fun event(): Event = Event(
 		id = "expense:${kind.name.lowercase()}:$item:$date", source = Source.Expense, title = title,
 		start = date.atStartOfDay(), end = date.plusDays(1).atStartOfDay(), allDay = true, tone = Tone.Expense,
-		notes = groupName, calendarName = "Expenses", readOnly = true, ref = "$group/$item",
+		notes = groupName, calendarName = tr("Expenses"), readOnly = true, ref = "$group/$item",
 	)
 }
 
@@ -76,6 +79,6 @@ object Expenses {
 
 	fun euro(value: Double): String {
 		val cents = Math.round(value * 100)
-		return if (value >= 100 || cents % 100 == 0L) "%,d €".format(Locale.ENGLISH, Math.round(value)) else "%,.2f €".format(Locale.ENGLISH, cents / 100.0)
+		return if (value >= 100 || cents % 100 == 0L) "%,d €".format(Lang.locale, Math.round(value)) else "%,.2f €".format(Lang.locale, cents / 100.0)
 	}
 }

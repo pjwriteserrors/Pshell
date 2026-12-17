@@ -18,17 +18,24 @@ FocusScope {
 	property bool shown: false
 	readonly property bool mini: root.height < 230
 	readonly property bool canSide: !root.mini && root.width >= 860
-	readonly property bool side: root.canSide && Music.pane !== ""
+	// the stored queue pane stays closed while the queue is empty, until the user picks a pane
+	property bool paneTouched: false
+	readonly property string pane: !root.paneTouched && Music.pane === "queue" && Music.queue.length === 0 ? "" : Music.pane
+	readonly property bool side: root.canSide && root.pane !== ""
 	// narrow: the pane asked for lies over the player for a while
 	property string sheet: ""
 
 	function openPane(name) {
-		if (root.canSide) Music.showPane(name);
+		if (root.canSide) {
+			const hidden = root.pane === "" && Music.pane !== "";
+			root.paneTouched = true;
+			if (!(hidden && Music.pane === name)) Music.showPane(name);
+		}
 		else root.sheet = root.sheet === name ? "" : name;
 	}
 
 	function paneShown(name) {
-		return root.canSide ? Music.pane === name : root.sheet === name;
+		return root.canSide ? root.pane === name : root.sheet === name;
 	}
 	readonly property bool audiobook: Music.duration > 1200 || Music.chapters.length > 1
 
@@ -495,7 +502,7 @@ FocusScope {
 				width: parent.width
 				text: {
 					const t = Music.song;
-					if (!Music.current) return Music.queue.length === 0 ? "Open a song in Files, or drop some here" : "";
+					if (!Music.current) return "";
 					const artist = Music.artistOf(Music.path);
 					return [artist, t?.album].filter(x => x).join(" · ");
 				}
@@ -588,6 +595,7 @@ FocusScope {
 					width: 40
 					height: 40
 					icon: "shuffle"
+					tip: "Shuffle"
 					checked: Music.shuffled
 					onClicked: Music.toggleShuffle()
 				}
@@ -598,6 +606,7 @@ FocusScope {
 					width: 42
 					height: 42
 					icon: "rewind_30"
+					tip: "Back 30 s"
 					onClicked: Music.seekBy(-30)
 				}
 
@@ -606,6 +615,7 @@ FocusScope {
 					width: keys.step
 					height: keys.step
 					icon: "skip_previous"
+					tip: "Previous"
 					iconSize: keys.step * 0.58
 					enabled: Music.queue.length > 0
 					onClicked: Music.previous()
@@ -622,6 +632,7 @@ FocusScope {
 					width: keys.step
 					height: keys.step
 					icon: "skip_next"
+					tip: "Next"
 					iconSize: keys.step * 0.58
 					enabled: Music.queue.length > 1 || Music.repeatMode !== "off"
 					onClicked: Music.next()
@@ -633,6 +644,7 @@ FocusScope {
 					width: 42
 					height: 42
 					icon: "fast_forward_30"
+					tip: "Forward 30 s"
 					onClicked: Music.seekBy(30)
 				}
 
@@ -642,6 +654,7 @@ FocusScope {
 					height: 40
 					icon: Music.repeatMode === "one" ? "repeat_once" : (Music.repeatMode === "all" ? "repeat" : "repeat_off")
 					checked: Music.repeatMode !== "off"
+					tip: Music.repeatMode === "one" ? "Repeat one" : (Music.repeatMode === "all" ? "Repeat all" : "Repeat off")
 					onClicked: Music.cycleRepeat()
 				}
 			}
@@ -710,7 +723,7 @@ FocusScope {
 						icon: "repeat_variant"
 						active: Music.loopA >= 0
 						text: Music.looping ? "A–B" : (Music.loopA >= 0 ? "A…" : "")
-						tip: "Loop a stretch – click at its start, again at its end, again to stop (B)"
+						tip: "Loop A–B (click start, end, stop)"
 						onClicked: Music.cycleLoop()
 						onRightClicked: Music.clearLoop()
 					}
@@ -902,7 +915,7 @@ FocusScope {
 
 		PaneHost {
 			anchors.fill: parent
-			which: root.side ? Music.pane : ""
+			which: root.side ? root.pane : ""
 		}
 	}
 
@@ -965,6 +978,7 @@ FocusScope {
 			width: 36
 			height: 36
 			icon: "close"
+			tip: "Close"
 			onClicked: root.sheet = ""
 		}
 	}
@@ -1123,6 +1137,7 @@ FocusScope {
 				width: 36
 				height: 36
 				icon: "skip_previous"
+				tip: "Previous"
 				// a voice message: back and on mean nothing
 				visible: Music.voicePath === "" || Music.path !== Music.voicePath
 				onClicked: Music.previous()
@@ -1139,6 +1154,7 @@ FocusScope {
 				width: 36
 				height: 36
 				icon: "skip_next"
+				tip: "Next"
 				visible: Music.voicePath === "" || Music.path !== Music.voicePath
 				onClicked: Music.next()
 			}
@@ -1148,6 +1164,7 @@ FocusScope {
 				width: 32
 				height: 32
 				icon: "arrow_expand"
+				tip: "Full window"
 				onClicked: Music.toggleMini(root.width, root.height)
 			}
 		}
@@ -1230,6 +1247,7 @@ FocusScope {
 		color: play.accent
 		tint: Theme.onPrimary
 		sound: ""
+		tip: Music.playing ? "Pause" : "Play"
 		enabled: Music.queue.length > 0 || Music.current
 		opacity: enabled ? 1 : 0.4
 		onClicked: Music.toggle()
@@ -1253,7 +1271,6 @@ FocusScope {
 
 		property string icon: ""
 		property string text: ""
-		property string tip: ""
 		property bool active: false
 
 		acceptedButtons: Qt.LeftButton | Qt.RightButton

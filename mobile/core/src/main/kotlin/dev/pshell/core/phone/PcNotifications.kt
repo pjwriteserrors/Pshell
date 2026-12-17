@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -87,7 +88,7 @@ object PcNotifications {
 			}).build())
 		}
 		if (data["reply"].bool) {
-			val label = data["placeholder"].str.ifEmpty { "Reply" }
+			val label = data["placeholder"].str.ifEmpty { tr("Reply") }
 			builder.addAction(
 				Notification.Action.Builder(null, label, Channels.action(app, Actions.PC_REPLY, place * 16 + 8) { fill() })
 					.addRemoteInput(RemoteInput.Builder("text").setLabel(label).build())

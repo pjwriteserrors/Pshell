@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +55,7 @@ fun PcScreen(app: App, shell: Shell, nav: Nav) {
 	val remote = app.remote
 	val pc by remote.pc.collectAsState()
 	val where by app.core.where.collectAsState()
-	val media by remember { remote.topic("media") }.collectAsState(null)
+	val scope = rememberCoroutineScope()
 	var powerSheet by remember { mutableStateOf(false) }
 	// a picture of the PC's screen now and then while this tab is open
 	var preview by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -72,7 +73,15 @@ fun PcScreen(app: App, shell: Shell, nav: Nav) {
 		}
 	}
 	Body {
-		PcSwitch(app)
+		PcTitle(app, listOfNotNull(
+			dev.pshell.lib.ui.HeaderAction("power") { powerSheet = true }.takeIf { pc?.steer == true && pc?.awake == true },
+			dev.pshell.lib.ui.HeaderAction("cog_outline") { nav.push(Page.Settings) },
+		))
+		if (pc != null && !pc!!.awake) {
+			dev.pshell.lib.ui.EmptyState("power_sleep", if (pc!!.power?.waking == true) tr("Waking") else tr("Asleep"))
+			if (pc!!.steer && pc!!.power?.waking != true) Btn(tr("Wake"), { scope.launch { remote.wake(pc!!.id) } }, Modifier.fillMaxWidth(), icon = "power")
+			return@Body
+		}
 		// the screen first: the PC's picture with its state and the stream button on it
 		Box(
 			Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(30.dp))
@@ -80,35 +89,25 @@ fun PcScreen(app: App, shell: Shell, nav: Nav) {
 		) {
 			preview?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
 			Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x33000000), Color(0x00000000), Color(0xB3000000)))))
-			Row(Modifier.align(Alignment.TopStart).padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Glyph(pcIcon(pc), 22f, Color.White)
-				Column(Modifier.weight(1f)) {
-					Text(pc?.name ?: "No PC", color = Color.White, style = Theme.text(20f, 750, (-0.4).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-						Dot(when {
-							pc?.linked == true -> DotState.On
-							pc?.awake == true || pc?.power?.waking == true -> DotState.Warn
-							else -> DotState.Off
-						})
-						Text(status(pc, where.vpn), color = Color(0xCCFFFFFF), style = Theme.text(12.5f), maxLines = 1)
-					}
-				}
-				if (pc?.steer == true) Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { powerSheet = true }, contentAlignment = Alignment.Center) {
-					Glyph("power", 20f, Color.White)
-				}
+			Row(Modifier.align(Alignment.TopStart).padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				Dot(when {
+					pc?.linked == true -> DotState.On
+					pc?.awake == true || pc?.power?.waking == true -> DotState.Warn
+					else -> DotState.Off
+				})
+				Text(status(pc, where.vpn), color = Color(0xCCFFFFFF), style = Theme.text(12.5f), maxLines = 1)
 			}
-			Btn("Stream", { nav.streaming = true }, Modifier.align(Alignment.BottomStart).padding(16.dp), icon = "cast_connected", height = 48.dp, size = 15f, enabled = pc != null)
+			Btn(tr("Stream"), { nav.streaming = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), icon = "cast_connected", height = 48.dp, size = 15f, enabled = pc != null)
 		}
 		Spacer(Modifier.height(12.dp))
 		val tiles = listOf(
-			Triple("Trackpad", "gesture_tap", Theme.colors.blue) to { nav.typing = false; nav.go(Tab.Touchpad) },
-			Triple("Keyboard", "keyboard_outline", Theme.colors.amber) to { nav.typing = true; nav.go(Tab.Touchpad) },
-			Triple("Media", "music", Theme.colors.pink) to { nav.go(Tab.Media) },
-			Triple("Commands", "view_dashboard_outline", Theme.colors.green) to { nav.go(Tab.Commands) },
-			Triple("Present", "presentation", Theme.colors.red) to { nav.push(Page.Present) },
+			Triple(tr("Trackpad"), "gesture_tap", Theme.colors.blue) to { nav.typing = false; nav.go(Tab.Touchpad) },
+			Triple(tr("Keyboard"), "keyboard_outline", Theme.colors.amber) to { nav.typing = true; nav.go(Tab.Touchpad) },
+			Triple(tr("Present"), "presentation", Theme.colors.red) to { nav.push(Page.Present) },
+			Triple(tr("Windows"), "application_outline", Theme.colors.green) to { nav.push(Page.Windows) },
 		)
 		Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-			for (row in tiles.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 				for ((look, open) in row) {
 					val (label, icon, color) = look
 					Column(
@@ -119,74 +118,46 @@ fun PcScreen(app: App, shell: Shell, nav: Nav) {
 						Text(label, color = Theme.colors.fg, style = Theme.text(13.5f, 650), maxLines = 1)
 					}
 				}
-				repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
 			}
-		}
-		Media.of(media)?.takeIf { it.has }?.let { playing ->
-			Card(modifier = Modifier.padding(top = 12.dp).clickable { nav.go(Tab.Media) }) { MiniPlayer(app, playing) }
 		}
 	}
 	if (powerSheet && pc != null) PowerSheet(app, pc!!) { powerSheet = false }
 }
 
 private fun status(pc: Pc?, vpn: Boolean): String {
-	pc ?: return "Not paired with a PC"
+	pc ?: return tr("Not paired with a PC")
 	val parts = mutableListOf<String>()
 	when {
-		pc.power?.waking == true -> parts += "Waking"
-		pc.awake -> parts += "Awake"
-		else -> parts += "Asleep"
+		pc.power?.waking == true -> parts += tr("Waking")
+		pc.awake -> parts += tr("Awake")
+		else -> parts += tr("Asleep")
 	}
-	pc.link?.locked?.let { parts += if (it) "locked" else "unlocked" }
+	pc.link?.locked?.let { parts += if (it) tr("locked") else tr("unlocked") }
 	if (pc.linked) parts += if (vpn) "VPN" else "LAN"
 	return parts.joinToString(" · ")
-}
-
-/** `.mini-player` */
-@Composable
-fun MiniPlayer(app: App, media: Media) {
-	val remote = app.remote
-	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-		BlobImage(app, media.art, Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Art)) {}
-		Column(Modifier.weight(1f)) {
-			Text(media.title.ifEmpty { media.player }, color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-			Text(listOf(media.artist, media.player).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		}
-		Round(if (media.playing) "pause" else "play", 40, 26f) { remote.fire("media", "playPause") }
-		Round("skip_next", 40, 26f, enabled = media.canNext) { remote.fire("media", "next") }
-	}
 }
 
 /** the album art while there is none: `.art` */
 val Art = Brush.linearGradient(listOf(Color(0xFF8A4F9E), Color(0xFF2B1A3A)))
 
-/** Waking, locking, sleeping and switching off the PC in front. */
+/** Restarting and switching off the PC in front (Lock and Sleep are Commands). */
 @Composable
 private fun PowerSheet(app: App, pc: Pc, onDismiss: () -> Unit) {
 	val remote = app.remote
 	val scope = rememberCoroutineScope()
 	var asking by remember { mutableStateOf<String?>(null) }
-	fun done(block: suspend () -> Unit) {
-		scope.launch {
-			block()
-			onDismiss()
-		}
+	val action = asking
+	if (action != null) {
+		dev.pshell.lib.ui.ConfirmSheet(
+			if (action == "reboot") tr("Restart %s?", pc.name) else tr("Shut down %s?", pc.name),
+			if (action == "reboot") tr("Restart") else tr("Shut down"),
+			onConfirm = { scope.launch { remote.powerCommand(pc.id, action) }; onDismiss() },
+			onDismiss = onDismiss,
+		)
+		return
 	}
-	Sheet(onDismiss) {
-		SheetTitle(pc.name)
-		if (!pc.awake) ListRow("power_plug", "Wake", onClick = { done { remote.wake(pc.id) } })
-		if (pc.awake) {
-			ListRow("lock_outline", "Lock", onClick = {
-				done { if (pc.linked) remote.attempt("session", "lock") else remote.powerCommand(pc.id, "lock") }
-			})
-			if (pc.linked) ListRow("sleep", "Sleep", onClick = { done { remote.attempt("session", "suspend") } })
-			ListRow("restart", "Restart", onClick = { asking = "reboot" })
-			ListRow("power", "Shut down", iconColor = Theme.colors.red, onClick = { asking = "shutdown" })
-		}
-		asking?.let { action ->
-			Btn(if (action == "reboot") "Restart ${pc.name}" else "Shut down ${pc.name}", {
-				done { remote.powerCommand(pc.id, action) }
-			}, Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp))
-		}
+	dev.pshell.lib.ui.KitSheet(onDismiss, pc.name) {
+		ListRow("restart", tr("Restart"), onClick = { asking = "reboot" })
+		ListRow("power", tr("Shut down"), iconColor = Theme.colors.red, onClick = { asking = "shutdown" })
 	}
 }

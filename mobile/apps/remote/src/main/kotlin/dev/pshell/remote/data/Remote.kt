@@ -1,5 +1,6 @@
 package dev.pshell.remote.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.link.CoreConnection
@@ -114,11 +115,11 @@ class Remote(context: Context, val core: CoreConnection) {
 	}
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "${pc.value?.name ?: "The PC"} is not connected"
-		error is LinkError && error.code == "plugin-off" -> "Off on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
+		error is LinkError && error.code == "offline" -> tr("%s is not connected", pc.value?.name ?: tr("The PC"))
+		error is LinkError && error.code == "plugin-off" -> tr("Off on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
 		error is ApiError && error.status == 0 -> "pcore is not reachable"
-		else -> error.message ?: "Failed"
+		else -> error.message ?: tr("Failed")
 	}
 
 	// ── pcore ──────────────────────────────────────────────────────────────

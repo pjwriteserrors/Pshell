@@ -1,9 +1,13 @@
 package dev.pshell.expenses.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import dev.pshell.lib.core.ApiError
+import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
+import dev.pshell.lib.core.list
+import dev.pshell.lib.core.long
 import dev.pshell.lib.core.parseJson
 import dev.pshell.lib.core.str
 import dev.pshell.lib.link.CoreConnection
@@ -46,8 +50,27 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	val live = MutableStateFlow(false)
 	val loading = MutableStateFlow(false)
 
+	/** Kitchen's receipts (read from the household's `kitchen` collection) */
+	val receipts = MutableStateFlow(runCatching { Receipt.list(readFile("receipts")) }.getOrDefault(emptyList()))
+
+	/** what was debited this week before today (`/api/expenses/due`) */
+	val debits = MutableStateFlow<List<Due>>(emptyList())
+
 	/** the level of the reminders' source `expenses` (quiet: no notifications) */
 	val level = MutableStateFlow(prefs.getString("level", "normal") ?: "normal")
+
+	private fun readFile(name: String): JsonElement? =
+		runCatching { File(context.filesDir, "cache/$name.json").takeIf { it.exists() }?.readText()?.let(::parseJson) }.getOrNull()?.takeUnless { it is JsonNull }
+
+	private fun writeFile(name: String, json: JsonElement) {
+		runCatching {
+			val target = File(context.filesDir, "cache/$name.json")
+			target.parentFile?.mkdirs()
+			val temp = File(target.parentFile, target.name + ".tmp")
+			temp.writeText(json.toString())
+			temp.renameTo(target)
+		}
+	}
 
 	private fun read(): JsonElement? = runCatching { file.takeIf { it.exists() }?.readText()?.let(::parseJson) }.getOrNull()?.takeUnless { it is JsonNull }
 
@@ -72,9 +95,9 @@ class Repo(private val context: Context, val core: CoreConnection) {
 		block()
 	} catch (error: ApiError) {
 		say(when (error.status) {
-			0 -> "Server not reachable"
-			401 -> "Sign in to netcore"
-			else -> error.message ?: "Failed"
+			0 -> tr("Server not reachable")
+			401 -> tr("Sign in to netcore")
+			else -> error.message ?: tr("Failed")
 		})
 		null
 	}
@@ -98,7 +121,7 @@ class Repo(private val context: Context, val core: CoreConnection) {
 			}
 			true
 		} catch (error: ApiError) {
-			if (error.status != 0 && error.status != 401 && overview.value.loaded) say(error.message ?: "Failed")
+			if (error.status != 0 && error.status != 401 && overview.value.loaded) say(error.message ?: tr("Failed"))
 			false
 		} finally {
 			loading.value = false
@@ -106,6 +129,40 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	}
 
 	fun refreshSoon() = scope.launch { refresh() }
+
+	/** this week's debits before today; empty on a Monday */
+	suspend fun refreshDebits() {
+		val today = java.time.LocalDate.now()
+		val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+		if (!monday.isBefore(today)) {
+			debits.value = emptyList()
+			return
+		}
+		runCatching { call("GET", "/api/expenses/due?from=$monday&to=${today.minusDays(1)}") }.getOrNull()?.let { json ->
+			debits.value = json["due"].list.mapNotNull(Due::of).filter { it.date.isBefore(today) }.sortedByDescending { it.date }
+		}
+	}
+
+	/** Kitchen's receipts: the `bon:` records of the household's kitchen collection */
+	suspend fun refreshReceipts() {
+		val records = HashMap<String, JsonObject>()
+		var cursor = 0L
+		var pages = 0
+		try {
+			while (pages < 40) {
+				val page = call("GET", "/api/sync/kitchen?since=$cursor&limit=500&scope=household")
+				Receipt.merge(records, page)
+				cursor = page["cursor"].long.takeIf { it > 0 } ?: cursor
+				pages += 1
+				if (!page["more"].bool) break
+			}
+		} catch (error: ApiError) {
+			return
+		}
+		val list = Receipt.fromSync(records)
+		receipts.value = list
+		writeFile("receipts", Receipt.save(list))
+	}
 
 	// ── groups ─────────────────────────────────────────────────────────────
 	/** a new group; its id */
@@ -127,6 +184,14 @@ class Repo(private val context: Context, val core: CoreConnection) {
 	suspend fun share(id: String, members: Map<String, String>, split: Map<String, Double>): Boolean = done {
 		call("PUT", "/api/expenses/groups/${enc(id)}/members", jsonOf("members" to members, "split" to split.filterValues { it > 0 }))
 	}
+
+	/** the level of the reminders' source `expenses` (quiet, normal, important) */
+	suspend fun setLevel(value: String): Boolean = act {
+		call("PUT", "/api/reminders/levels", jsonOf("expenses" to value))
+		level.value = value
+		prefs.edit().putString("level", value).apply()
+		true
+	} ?: false
 
 	suspend fun setIncome(amount: Double?): Boolean = done { call("PUT", "/api/expenses/income", jsonOf("amount" to amount)) }
 

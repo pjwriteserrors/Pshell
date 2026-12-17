@@ -1,5 +1,6 @@
 package dev.pshell.music.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -105,7 +106,7 @@ object Widgets {
 			val song = app.songOf(shown)
 			val title = app.title(shown)
 			val sub = when (shown) {
-				is Shown.Phone -> listOf(shown.now.artist.ifEmpty { song?.artist.orEmpty() }, "This phone").filter { it.isNotEmpty() }.joinToString(" · ")
+				is Shown.Phone -> listOf(shown.now.artist.ifEmpty { song?.artist.orEmpty() }, tr("This phone")).filter { it.isNotEmpty() }.joinToString(" · ")
 				is Shown.Pc -> listOf(shown.play.artist, shown.play.name).filter { it.isNotEmpty() }.joinToString(" · ")
 				Shown.Nothing -> ""
 			}
@@ -118,7 +119,7 @@ object Widgets {
 				}.getOrNull()
 			}
 			val (artist, device) = when (shown) {
-				is Shown.Phone -> shown.now.artist.ifEmpty { song?.artist.orEmpty() } to "Phone"
+				is Shown.Phone -> shown.now.artist.ifEmpty { song?.artist.orEmpty() } to ""
 				is Shown.Pc -> shown.play.artist to shown.play.name
 				Shown.Nothing -> "" to ""
 			}
@@ -285,26 +286,26 @@ private fun IdlePlayer(colors: WColors, size: WSize, inner: DpSize, open: androi
 			RoundTile("music", 44.dp, colors.accentSoft, colors.accent)
 			Spacer(GlanceModifier.width(10.dp))
 			Column(GlanceModifier.defaultWeight()) {
-				WText(if (size == WSize.S21) "Music" else "Nothing playing", fg, 14.5f, bold = true)
-				if (size != WSize.S21) WText("Music", dim, 11.5f)
+				WText(if (size == WSize.S21) tr("Music") else tr("Nothing playing"), fg, 14.5f, bold = true)
+				if (size != WSize.S21) WText(tr("Music"), dim, 11.5f)
 			}
-			if (size == WSize.S41) Pill("Listen", "play", colors.accent, colors.onAccent, 104.dp, onClick = open)
+			if (size == WSize.S41) Pill(tr("Listen"), "play", colors.accent, colors.onAccent, 104.dp, onClick = open)
 		}
 		WSize.S22 -> Column(GlanceModifier.fillMaxSize()) {
-			WLabel("Music", dim, "music")
+			WLabel(tr("Music"), dim, "music")
 			Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-				WText("Nothing", fg, 17f, bold = true)
-				WText("playing", fg, 17f, bold = true)
+				WText(tr("Nothing"), fg, 17f, bold = true)
+				WText(tr("playing"), fg, 17f, bold = true)
 			}
-			Pill("Listen", "play", colors.accent, colors.onAccent, inner.width, 38.dp, onClick = open)
+			Pill(tr("Listen"), "play", colors.accent, colors.onAccent, inner.width, 38.dp, onClick = open)
 		}
 		else -> Column(GlanceModifier.fillMaxSize()) {
-			WLabel("Music", dim, "music")
+			WLabel(tr("Music"), dim, "music")
 			Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-				WText("Nothing playing", fg, if (size == WSize.S32) 18f else 22f, bold = true)
+				WText(tr("Nothing playing"), fg, if (size == WSize.S32) 18f else 22f, bold = true)
 			}
 			Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-				Pill("Listen", "play", colors.accent, colors.onAccent, if (size == WSize.S32) 112.dp else 132.dp, 44.dp, onClick = open)
+				Pill(tr("Listen"), "play", colors.accent, colors.onAccent, if (size == WSize.S32) 112.dp else 132.dp, 44.dp, onClick = open)
 				Spacer(GlanceModifier.defaultWeight())
 				RoundTile("ear_hearing", 44.dp, colors.accentSoft, colors.accent, recognize)
 			}
@@ -332,7 +333,7 @@ class PlayerWidget : GlanceAppWidget() {
 			val dim = colors.secondary(surface)
 			val toggle = if (look.playing) "pause" else "play"
 			val title = look.title
-			val device = look.device.ifEmpty { if (look.pc) "PC" else "Phone" }
+			val device = look.device.ifEmpty { if (look.pc) tr("PC") else tr("Phone") }
 			val deviceIcon = if (look.pc) "monitor" else "cellphone"
 			val size = WSize.current
 			val pad = when (size) { WSize.S11 -> 4.dp; WSize.S21, WSize.S31, WSize.S41 -> 8.dp; WSize.S43, WSize.S44 -> 16.dp; else -> 12.dp }
@@ -452,8 +453,8 @@ class LyricsWidget : GlanceAppWidget() {
 			val size = WSize.current
 			if (look.idle || !look.lyrics) {
 				// nothing plays, or the song has no timed lyrics: say so, never a lone word
-				val head = if (look.idle) "Nothing playing" else look.title
-				val sub = if (look.idle) "Lyrics" else "No lyrics"
+				val head = if (look.idle) tr("Nothing playing") else look.title
+				val sub = if (look.idle) tr("Lyrics") else tr("No lyrics")
 				val big = size == WSize.S22 || size == WSize.S32 || size == WSize.S42 || size == WSize.S43 || size == WSize.S44 || size == WSize.S12
 				WSurface(colors, WLook.Card, onClick = if (look.idle) actionStartActivity(Widgets.open(context, "listen")) else open, padding = if (big) 14.dp else 8.dp) {
 					if (big) {
@@ -533,7 +534,7 @@ class RecognizeWidget : GlanceAppWidget() {
 							WGlyph("ear_hearing", ring * 0.52f, colors.onAccent)
 						}
 						Spacer(GlanceModifier.width(10.dp))
-						WText(if (size == WSize.S21) "Listen" else "Recognize", colors.onAccent, if (size == WSize.S21) 14.5f else 16f, bold = true)
+						WText(if (size == WSize.S21) tr("Listen") else tr("Recognize"), colors.onAccent, if (size == WSize.S21) 14.5f else 16f, bold = true)
 					}
 				}
 				else -> WSurface(colors, WLook.Card, onClick = open, padding = 12.dp) {
@@ -546,7 +547,7 @@ class RecognizeWidget : GlanceAppWidget() {
 					if (look.found.isNotEmpty()) {
 						WText(look.found, colors.fg, 12.5f, bold = true)
 						WText(look.foundBy, colors.muted, 11.5f)
-					} else WText("Recognize", colors.fg, 13.5f, bold = true)
+					} else WText(tr("Recognize"), colors.fg, 13.5f, bold = true)
 				}
 			}
 		}

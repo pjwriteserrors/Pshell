@@ -1,8 +1,10 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
+
 /** A tracking number found in a mail, and whose it most likely is (core's parcels.guess). */
 data class Parcel(val number: String, val carrier: String) {
-	val carrierName get() = Tracking.NAMES[carrier] ?: "Parcel"
+	val carrierName get() = Tracking.NAMES[carrier] ?: tr("Parcel")
 }
 
 /**

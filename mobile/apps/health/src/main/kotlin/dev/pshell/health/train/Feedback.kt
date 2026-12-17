@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.str
 import java.time.LocalDate
@@ -127,13 +129,18 @@ object FeedbackRules {
 		recent(history, today, days).count { f -> tags.any { it in f.tags } }
 
 	private fun ordinal(n: Int): String = when (n) {
-		2 -> "second"
-		3 -> "third"
-		4 -> "fourth"
-		else -> "${n}th"
+		2 -> tr("second")
+		3 -> tr("third")
+		4 -> tr("fourth")
+		else -> tr("%dth", n)
 	}
 
-	private fun names(groups: Set<Group>): String = groups.joinToString(" and ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }
+	/** the groups in running text (German nouns keep their capital) */
+	private fun lowerNames(groups: Set<Group>): String = groups.joinToString(tr(" and ")) { it.lower }
+
+	private fun names(groups: Set<Group>): String = lowerNames(groups).replaceFirstChar { it.uppercase() }
+
+	private fun lower(text: String): String = if (Lang.de) text else text.lowercase()
 
 	/** The next training day this week whose muscles are not sore, to take today. */
 	private fun swapDay(plan: Plan, today: LocalDate, avoid: Set<Group>): Pair<String, PlanDay>? {
@@ -147,7 +154,7 @@ object FeedbackRules {
 		return null
 	}
 
-	private val LONG = mapOf("mon" to "Monday", "tue" to "Tuesday", "wed" to "Wednesday", "thu" to "Thursday", "fri" to "Friday", "sat" to "Saturday", "sun" to "Sunday")
+	private fun longDay(key: String): String = java.time.DayOfWeek.of(WEEKDAYS.indexOf(key) + 1).getDisplayName(java.time.format.TextStyle.FULL, Lang.locale)
 
 	fun decide(
 		tags: Set<String>,
@@ -164,22 +171,22 @@ object FeedbackRules {
 			Tags.TIRED in tags, Tags.SLEPT_BADLY in tags || vitals.quality == "bad", vitals.shortSleep, vitals.lowHrv, vitals.highResting, Tags.STRESSED in tags,
 		).count { it }
 		val signs = buildList {
-			if (vitals.shortSleep) add("short night")
-			if (vitals.lowHrv) add("HRV is low")
-			if (vitals.highResting) add("resting HR is up")
+			if (vitals.shortSleep) add(tr("short night"))
+			if (vitals.lowHrv) add(tr("HRV is low"))
+			if (vitals.highResting) add(tr("resting HR is up"))
 		}
 
 		if (Tags.ILL in tags) {
 			val days = count(history, today, 7, Tags.ILL) + 1
-			return Decision("today", "Rest today", if (days >= 3) "Ill for $days days. Rest until it's gone, the streak waits." else "Ill: rest. The streak waits.", Effect(rest = true))
+			return Decision("today", tr("Rest today"), if (days >= 3) tr("Ill for %d days. Rest until it's gone, the streak waits.", days) else tr("Ill: rest. The streak waits."), Effect(rest = true))
 		}
 		if (day == null) {
-			return Decision("none", "Rest day", if (strain >= 2) "Good day for rest." else "No training planned today.")
+			return Decision("none", tr("Rest day"), if (strain >= 2) tr("Good day for rest.") else tr("No training planned today."))
 		}
 		if (Tags.JOINT in tags) {
 			val times = count(history, today, 14, Tags.JOINT) + 1
-			return if (times >= 2) Decision("block", "Joint-friendly for 2 weeks", "Joint pain ${if (times == 2) "twice" else "$times times"} in two weeks. No jumps, 20 % lighter.", Effect(kg = 0.8, noJumps = true))
-			else Decision("today", "Lighter today, no jumps", "Joint pain once: lighter today.", Effect(kg = 0.8, noJumps = true))
+			return if (times >= 2) Decision("block", tr("Joint-friendly for 2 weeks"), if (times == 2) tr("Joint pain twice in two weeks. No jumps, 20 % lighter.") else tr("Joint pain %d times in two weeks. No jumps, 20 %% lighter.", times), Effect(kg = 0.8, noJumps = true))
+			else Decision("today", tr("Lighter today, no jumps"), tr("Joint pain once: lighter today."), Effect(kg = 0.8, noJumps = true))
 		}
 		val sore = muscles.flatMap(Tags::groups).toSet().takeIf { Tags.SORE in tags }.orEmpty()
 		val hit = sore.intersect(planned)
@@ -190,9 +197,9 @@ object FeedbackRules {
 			}
 			if (streak >= 3 || streak >= 2 && (vitals.lowHrv || strain >= 2)) {
 				val why = buildString {
-					append("${names(hit)} sore for the ${ordinal(streak)} session in a row")
-					if (signs.size == 1) append(" and ${signs[0]}")
-					if (signs.size > 1) append(", ${signs.dropLast(1).joinToString(", ")} and ${signs.last()}")
+					append(tr("%1\$s sore for the %2\$s session in a row", names(hit), ordinal(streak)))
+					if (signs.size == 1) append(tr(" and ") + signs[0])
+					if (signs.size > 1) append(", " + signs.dropLast(1).joinToString(", ") + tr(" and ") + signs.last())
 					append(".")
 				}
 				val swap = swapDay(plan, today, sore)
@@ -200,41 +207,42 @@ object FeedbackRules {
 					val (key, other) = swap
 					val sets = if (strain >= 2 || vitals.lowHrv) -1 else 0
 					val minutes = other.copy(exercises = other.exercises.map { it.copy(sets = (it.sets + sets).coerceAtLeast(1)) }).minutes
-					Decision("today", "${other.name} today, ${day.name.lowercase()} on ${LONG[key]}",
-						"$why ${other.name} from ${LONG[key]}${if (sets < 0) ", one set less" else ""}, $minutes min.", Effect(swap = key, sets = sets))
-				} else Decision("today", "Today without ${names(hit).lowercase()}", why, Effect(avoid = hit))
+					Decision("today", tr("%1\$s today, %2\$s on %3\$s", tr(other.name), lower(tr(day.name)), longDay(key)),
+						"$why " + (if (sets < 0) tr("%1\$s from %2\$s, one set less, %3\$d min.", tr(other.name), longDay(key), minutes) else tr("%1\$s from %2\$s, %3\$d min.", tr(other.name), longDay(key), minutes)),
+						Effect(swap = key, sets = sets))
+				} else Decision("today", tr("Today without %s", lowerNames(hit)), why, Effect(avoid = hit))
 			}
-			return Decision("none", "Plan stays", "Sore ${names(hit).lowercase()} after training is normal. Longer warm-up.", Effect(warmup = true))
+			return Decision("none", tr("Plan stays"), tr("Sore %s after training is normal. Longer warm-up.", lowerNames(hit)), Effect(warmup = true))
 		}
 		if (strain >= 3 || strain >= 2 && count(history, today, 7, Tags.TIRED, Tags.SLEPT_BADLY) >= 2) {
 			val repeated = count(history, today, 14, Tags.TIRED, Tags.SLEPT_BADLY) + 1
 			val why = (if (signs.isNotEmpty()) signs.joinToString(", ").replaceFirstChar { it.uppercase() } + ". " else "") +
-				if (repeated >= 4) "Tired $repeated times in two weeks." else "Body needs a lighter day."
-			return if (repeated >= 4) Decision("block", "Volume −10 % for 2 weeks", why, Effect(volume = 0.9))
-			else Decision("today", "Lighter today: one set less", why, Effect(sets = -1, kg = 0.9))
+				if (repeated >= 4) tr("Tired %d times in two weeks.", repeated) else tr("Body needs a lighter day.")
+			return if (repeated >= 4) Decision("block", tr("Volume −10 % for 2 weeks"), why, Effect(volume = 0.9))
+			else Decision("today", tr("Lighter today: one set less"), why, Effect(sets = -1, kg = 0.9))
 		}
 		val headacheDays = (recent(history, today, 7).filter { Tags.HEADACHE in it.tags }.map { it.day } + headaches.filter { h ->
 			date(h)?.let { !it.isAfter(today.minusDays(1)) && it.isAfter(today.minusDays(8)) } == true
 		}).toSet().size
 		if (Tags.HEADACHE in tags) {
-			return if (headacheDays >= 1) Decision("today", "Lighter today, no heavy sets", "Headache again this week. Lighter until it settles.", Effect(sets = -1, kg = 0.85, warmup = true))
-			else Decision("none", "Plan stays", "A headache once is fine. Longer warm-up, drink first. If it comes back this week, the plan gets lighter.", Effect(warmup = true))
+			return if (headacheDays >= 1) Decision("today", tr("Lighter today, no heavy sets"), tr("Headache again this week. Lighter until it settles."), Effect(sets = -1, kg = 0.85, warmup = true))
+			else Decision("none", tr("Plan stays"), tr("A headache once is fine. Longer warm-up, drink first. If it comes back this week, the plan gets lighter."), Effect(warmup = true))
 		}
 		if (Tags.LITTLE_TIME in tags) {
 			val times = count(history, today, 14, Tags.LITTLE_TIME) + 1
 			val minutes = 20
-			return if (times >= 3) Decision("block", "Shorter sessions", "Little time $times times in two weeks.", Effect(minutes = minutes))
-			else Decision("today", "Short version, $minutes min", "Little time: the main exercises only.", Effect(minutes = minutes))
+			return if (times >= 3) Decision("block", tr("Shorter sessions"), tr("Little time %d times in two weeks.", times), Effect(minutes = minutes))
+			else Decision("today", tr("Short version, %d min", minutes), tr("Little time: the main exercises only."), Effect(minutes = minutes))
 		}
 		if (Tags.NO_DRIVE in tags) {
 			val times = count(history, today, 14, Tags.NO_DRIVE) + 1
-			return if (times >= 3) Decision("today", "10 minutes today", "No drive $times times lately. 10 minutes counts too.", Effect(minutes = 10))
-			else Decision("none", "Plan stays", "Start with the first exercise, then see. 10 minutes counts too.")
+			return if (times >= 3) Decision("today", tr("10 minutes today"), tr("No drive %d times lately. 10 minutes counts too.", times), Effect(minutes = 10))
+			else Decision("none", tr("Plan stays"), tr("Start with the first exercise, then see. 10 minutes counts too."))
 		}
 		if (strain >= 2 || Tags.STRESSED in tags && strain >= 1) {
-			return Decision("none", "Plan stays", "One rough night is fine. Longer warm-up, no new weights today.", Effect(warmup = true))
+			return Decision("none", tr("Plan stays"), tr("One rough night is fine. Longer warm-up, no new weights today."), Effect(warmup = true))
 		}
-		return Decision("none", "Plan stays", if (Tags.GREAT in tags) "Good day for it." else "Plan stays: ${day.name.lowercase()}, ${day.minutes} min.")
+		return Decision("none", tr("Plan stays"), if (Tags.GREAT in tags) tr("Good day for it.") else tr("Plan stays: %1\$s, %2\$d min.", lower(tr(day.name)), day.minutes))
 	}
 
 	/** Applies a decision's effect to today's plan day (with the plan, for a swap). */

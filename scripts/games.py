@@ -44,6 +44,9 @@
                                           ~/.local/state/pshell/games/phone.json (also after list and
                                           a session); the sync's `games` collection takes it to pcore
     scripts/games.py streamed <id> <device>  notes that a start of the game was streamed to a phone
+    scripts/games.py remote               the games of the other PCs, from the sync (`games`
+                                          collection in sync.db): a line at once, another once
+                                          their pictures are fetched into the cache
     scripts/games.py owned                what the user has, for the store pages (GameDeals.qml):
                                           Steam's apps the account ever played or has installed,
                                           every game of the library by its normal name
@@ -1889,13 +1892,163 @@ def cmd_key(args):
     out({"key": True})
 
 
+# ── the other PCs' games (from the sync) ──────────────────────────────────
+SYNC_DB = STATE / "sync" / "sync.db"
+REMOTE_ART = CACHE / "remote"
+REMOTE_DAYS = 28
+
+
+def sync_records(path=None):
+    """The `games` collection as the sync keeps it here: {id: fields}, the deleted left out."""
+    import sqlite3
+    path = Path(path or SYNC_DB)
+    if not path.exists():
+        return {}
+    try:
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        try:
+            rows = db.execute("SELECT id, fields FROM records WHERE col='games'").fetchall()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return {}
+    records = {}
+    for rid, text in rows:
+        try:
+            fields = json.loads(text)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(fields, dict) and not fields.get("_deleted"):
+            records[rid] = fields
+    return records
+
+
+def remote_art_path(url):
+    import hashlib
+    ext = ".png" if url.lower().split("?")[0].endswith(".png") else ".jpg"
+    return REMOTE_ART / (hashlib.sha1(url.encode()).hexdigest()[:20] + ext)
+
+
+def remote_thumb(data):
+    """A record's thumb (base64 JPEG) as a file in the cache; its path or ""."""
+    import base64
+    import hashlib
+    if not isinstance(data, str) or not data:
+        return ""
+    target = REMOTE_ART / ("thumb-" + hashlib.sha1(data.encode()).hexdigest()[:20] + ".jpg")
+    if not target.exists():
+        try:
+            raw = base64.b64decode(data, validate=False)
+        except ValueError:
+            return ""
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".part")
+        temporary.write_bytes(raw)
+        os.replace(temporary, target)
+    return str(target)
+
+
+def remote_days(sessions, now, days=REMOTE_DAYS):
+    """Minutes a day of the last `days` days (oldest first) from [from, to, via] spans."""
+    import datetime
+    today = datetime.date.fromtimestamp(now)
+    first = today - datetime.timedelta(days=days - 1)
+    minutes = [0.0] * days
+    for span in sessions or []:
+        try:
+            start, end = float(span[0]), float(span[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        while start < end:
+            day = datetime.date.fromtimestamp(start)
+            midnight = datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time()).timestamp()
+            part = min(end, midnight) - start
+            index = (day - first).days
+            if 0 <= index < days:
+                minutes[index] += part / 60
+            start = min(end, midnight)
+    return [round(value) for value in minutes]
+
+
+def remote_library(records, own, now, local=None):
+    """The other PCs' games out of the sync records: {pcs: [{host, name, kind,
+    at, count}], games: {host: [game]}} – a game shaped like the library's
+    own (id, name, kind, art, playtime, lastPlayed, …) with `pc`, `stats`
+    ({playtime, days}) and `installed`. `local(url)` gives a kept picture's
+    path for an address, else the address stays."""
+    local = local or (lambda url: url)
+    pcs, games = [], {}
+    for rid, fields in records.items():
+        if not rid.startswith("pc:"):
+            continue
+        name = str(fields.get("name") or rid[3:])
+        if name == own:
+            continue
+        pcs.append({"host": name, "name": name, "kind": str(fields.get("kind") or "pc"), "at": int(fields.get("at") or 0),
+                    "steam": bool(fields.get("steam")), "count": 0})
+    hosts = {pc["host"] for pc in pcs}
+    for rid, fields in records.items():
+        if not rid.startswith("g:"):
+            continue
+        pc = str(fields.get("pc") or rid.split(":", 2)[1])
+        if pc not in hosts or not fields.get("id") or fields.get("installed") is False:
+            continue
+        art = {}
+        for kind in ("cover", "hero", "header"):
+            url = str(fields.get(kind) or "")
+            if url.startswith(("https://", "http://")):
+                art[kind] = local(url)
+        if not art.get("cover") and fields.get("thumb"):
+            art["cover"] = remote_thumb(fields["thumb"])
+        sessions = fields.get("sessions") or []
+        games.setdefault(pc, []).append({
+            "id": str(fields["id"]), "pc": pc, "name": str(fields.get("name") or fields["id"]),
+            "kind": str(fields.get("kind") or ""), "runner": str(fields.get("runner") or ""), "appid": str(fields.get("appid") or ""),
+            "art": art, "playtime": int(fields.get("playtime") or 0), "lastPlayed": int(fields.get("last") or 0),
+            "week": int(fields.get("week") or 0), "favorite": bool(fields.get("favorite")), "hidden": bool(fields.get("hidden")),
+            "genres": list(fields.get("genres") or []), "coop": fields.get("coop"), "installed": True,
+            "stats": {"playtime": int(fields.get("playtime") or 0), "days": remote_days(sessions, now)},
+        })
+    for pc in pcs:
+        pc["count"] = len(games.get(pc["host"], []))
+        games.setdefault(pc["host"], []).sort(key=lambda game: game["name"].lower())
+    pcs = [pc for pc in pcs if pc["count"] > 0]
+    pcs.sort(key=lambda pc: pc["name"].lower())
+    return {"pcs": pcs, "games": {pc["host"]: games[pc["host"]] for pc in pcs}}
+
+
+def cmd_remote(_args):
+    records = sync_records()
+    own = host.hostname().split(".")[0] or "pc"
+    now = time.time()
+
+    def kept(url):
+        path = remote_art_path(url)
+        return str(path) if path.exists() else url
+
+    first = remote_library(records, own, now, kept)
+    for games in first["games"].values():
+        colors_for(games)
+    out(first)
+    jobs = {url for games in first["games"].values() for game in games for url in game["art"].values()
+            if url.startswith(("https://", "http://"))}
+    if not jobs:
+        return
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda url: download(url, remote_art_path(url)), sorted(jobs)))
+    second = remote_library(records, own, now, kept)
+    for games in second["games"].values():
+        colors_for(games)
+    out(second)
+
+
 COMMANDS = {
     "list": cmd_list, "art": cmd_art, "search": cmd_search, "guess": cmd_guess, "add": cmd_add, "update": cmd_update,
     "remove": cmd_remove, "launch": cmd_launch, "_play": cmd_play, "running": cmd_running, "stop": cmd_stop, "steam-add": cmd_steam_add,
     "steam-pads": cmd_steam_pads, "key": cmd_key, "stats": cmd_stats, "brief": cmd_brief, "session": cmd_session, "goal": cmd_goal,
     "genres": cmd_genres, "shelves": cmd_shelves, "tool": cmd_tool, "protondb": cmd_protondb,
     "tiers": cmd_tiers, "protondb-update": cmd_protondb_update, "owned": cmd_owned,
-    "export": cmd_export, "streamed": cmd_streamed,
+    "export": cmd_export, "streamed": cmd_streamed, "remote": cmd_remote,
 }
 
 

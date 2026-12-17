@@ -53,7 +53,7 @@ import java.net.URLEncoder
 fun AccessBadge(level: String) {
 	val color = if (level == "control") Theme.colors.blue else Theme.colors.green
 	Text(
-		if (level == "control") "Control" else "View",
+		if (level == "control") tr("Control") else tr("View"),
 		Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 3.dp),
 		color = color, style = Theme.text(11.5f),
 	)
@@ -116,7 +116,7 @@ fun ShareSheet(app: App, device: Device, pc: Pc?, confirmer: Confirmer, onClose:
 					Text(device.name, color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					val state = when {
 						pc != null -> pcState(pc).lowercase()
-						device.online -> "online"
+						device.online -> tr("online")
 						else -> Format.ago(device.lastSeen).lowercase()
 					}
 					val meta = listOfNotNull(Format.kind(device.kind), state, owner.takeIf { device.access == "admin" && it.isNotEmpty() })
@@ -124,7 +124,7 @@ fun ShareSheet(app: App, device: Device, pc: Pc?, confirmer: Confirmer, onClose:
 				}
 			}
 			if (device.grants.isNotEmpty()) {
-				Text("Shared with", Modifier.padding(top = 18.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f))
+				Text(tr("Shared with"), Modifier.padding(top = 18.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12f))
 				for (grant in device.grants) {
 					Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 						Avatar(grant.user)
@@ -149,7 +149,7 @@ fun ShareSheet(app: App, device: Device, pc: Pc?, confirmer: Confirmer, onClose:
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 				) {
 					Glyph("account_plus", 18f, Theme.colors.muted)
-					Text("Share with…", color = Theme.colors.muted, style = Theme.text(13.5f))
+					Text(tr("Share with…"), color = Theme.colors.muted, style = Theme.text(13.5f))
 				}
 				DropdownMenu(picking, { picking = false }, containerColor = Theme.colors.surface2, shape = RoundedCornerShape(16.dp)) {
 					for (user in candidates) {
@@ -168,7 +168,7 @@ fun ShareSheet(app: App, device: Device, pc: Pc?, confirmer: Confirmer, onClose:
 @Composable
 private fun Levels(level: String, onPick: (String) -> Unit) {
 	Row(Modifier.clip(CircleShape).background(Theme.colors.surface2).padding(3.dp)) {
-		for ((value, label) in listOf("view" to "View", "control" to "Control")) {
+		for ((value, label) in listOf("view" to tr("View"), "control" to tr("Control"))) {
 			val on = value == level
 			Text(
 				label,

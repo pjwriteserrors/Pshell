@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -45,7 +46,7 @@ class VaultCheck(context: Context, params: WorkerParameters) : CoroutineWorker(c
 			val notification = NotificationCompat.Builder(context, App.CHANNEL_VAULT)
 				.setSmallIcon(R.drawable.ic_launcher_monochrome)
 				.setContentTitle(name)
-				.setContentText("wants into the vault")
+				.setContentText(tr("wants into the vault"))
 				.setContentIntent(pending)
 				.setAutoCancel(true)
 				.setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)

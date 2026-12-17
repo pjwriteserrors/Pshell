@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Intent
@@ -141,10 +142,10 @@ class PhoneNotificationListener : NotificationListenerService() {
 		}.getOrDefault("")
 	}
 
-	private fun find(key: String): StatusBarNotification = runCatching { activeNotifications }.getOrNull()?.firstOrNull { it.key == key } ?: throw LinkError("gone", "That notification is gone")
+	private fun find(key: String): StatusBarNotification = runCatching { activeNotifications }.getOrNull()?.firstOrNull { it.key == key } ?: throw LinkError("gone", tr("That notification is gone"))
 
 	fun act(key: String, index: Int, text: String?) {
-		val action = find(key).notification.actions?.getOrNull(index) ?: throw LinkError("gone", "That action is gone")
+		val action = find(key).notification.actions?.getOrNull(index) ?: throw LinkError("gone", tr("That action is gone"))
 		val inputs = action.remoteInputs
 		if (text != null && !inputs.isNullOrEmpty()) {
 			val intent = Intent()
@@ -168,7 +169,7 @@ class PhoneNotificationListener : NotificationListenerService() {
 				.split(':').any { android.content.ComponentName.unflattenFromString(it)?.packageName == context.packageName }
 
 		fun install(app: App) {
-			fun listener() = instance ?: throw LinkError("no-access", "netcore may not read notifications")
+			fun listener() = instance ?: throw LinkError("no-access", tr("netcore may not read notifications"))
 			Phone.serve(app, "phone.notifications", "act") { _, args ->
 				listener().act(args["key"].str, args["action"].str.toIntOrNull() ?: -1, null)
 				json()

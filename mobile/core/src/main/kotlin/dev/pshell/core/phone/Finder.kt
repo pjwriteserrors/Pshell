@@ -1,5 +1,6 @@
 package dev.pshell.core.phone
 
+import dev.pshell.lib.ui.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -44,11 +45,11 @@ object Finder {
 			}
 		}.getOrNull()
 		val notification = Channels.builder(context, Channels.FIND)
-			.setContentTitle("Here I am")
-			.setContentText("The PC is looking for this phone")
+			.setContentTitle(tr("Here I am"))
+			.setContentText(tr("The PC is looking for this phone"))
 			.setOngoing(true)
 			.setContentIntent(Channels.action(context, Actions.FIND_STOP, 1))
-			.addAction(Notification.Action.Builder(null, "Found it", Channels.action(context, Actions.FIND_STOP, 1)).build())
+			.addAction(Notification.Action.Builder(null, tr("Found it"), Channels.action(context, Actions.FIND_STOP, 1)).build())
 			.build()
 		context.getSystemService(NotificationManager::class.java).notify(Channels.ID_FIND, notification)
 		handler.postDelayed({ stop(context) }, 90_000)

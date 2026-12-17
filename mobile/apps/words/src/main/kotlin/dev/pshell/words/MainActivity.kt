@@ -1,5 +1,6 @@
 package dev.pshell.words
 
+import dev.pshell.lib.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -93,12 +94,12 @@ class MainActivity : ComponentActivity(), Shell {
 		if (lang != "auto" && lang.isNotBlank()) intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
 		runCatching { speech.launch(intent) }.onFailure {
 			heard = null
-			app.repo.say("No speech input on this phone")
+			app.repo.say(tr("No speech input on this phone"))
 		}
 	}
 
 	override fun copy(text: String) {
-		getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Translation", text))
+		getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(tr("Translation"), text))
 	}
 
 	companion object {

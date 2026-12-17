@@ -1,7 +1,5 @@
 package dev.pshell.work
 
-import dev.pshell.work.data.Note
-import dev.pshell.work.data.NoteGrid
 import dev.pshell.work.data.ReadText
 import dev.pshell.work.data.Reading
 import org.junit.Assert.assertEquals
@@ -69,14 +67,4 @@ class ReadingTest {
 		assertFalse(read.copy(index = 0).finished)
 	}
 
-	@Test
-	fun noteGrid() {
-		fun note(id: String, body: String) = Note(id, id, body, true, 0)
-		val long = "x".repeat(200)
-		val rows = NoteGrid.rows(listOf(note("a", ""), note("b", ""), note("c", ""), note("d", long), note("e", "")))
-		assertEquals(listOf(listOf("a", "b"), listOf("d"), listOf("c", "e")), rows.map { row -> row.notes.map { it.id } })
-		assertEquals(listOf(false, true, false), rows.map { it.wide })
-		assertEquals(listOf(listOf("a")), NoteGrid.rows(listOf(note("a", ""))).map { row -> row.notes.map { it.id } })
-		assertEquals("Heading", Note("n", "", "\n# Heading\nmore", true, 0).shownTitle)
-	}
 }

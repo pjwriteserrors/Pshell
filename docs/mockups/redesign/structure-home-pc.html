@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home &amp; PC apps – target structure</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { max-width: 1240px; margin: 0 auto; }
+.switch { display: flex; gap: 8px; flex-wrap: wrap; margin: -10px 0 26px; }
+.switch button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 8px; border-radius: 22px; background: var(--surface); font-size: 14px; font-weight: 650; box-shadow: inset 0 1px 0 var(--hi); }
+.switch button .m { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; overflow: hidden; }
+.switch button.on { background: color-mix(in oklab, var(--sw) 22%, var(--surface)); color: var(--sw); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--sw) 50%, transparent); }
+.stage { display: flex; gap: 34px; align-items: flex-start; flex-wrap: wrap; }
+.notes { width: 380px; display: flex; flex-direction: column; gap: 14px; }
+.notes .box { background: var(--surface); border-radius: 22px; padding: 18px 20px; box-shadow: inset 0 1px 0 var(--hi); }
+.notes h4 { font-size: 14px; font-weight: 700; color: var(--app); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.notes ul { list-style: none; display: grid; gap: 8px; }
+.notes li { font-size: 13.5px; line-height: 1.45; padding-left: 16px; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 2px; background: var(--app); opacity: .7; }
+.notes li em { color: var(--muted); font-style: normal; }
+.notes .tabsline { display: flex; gap: 6px; flex-wrap: wrap; }
+.notes .demo { display: flex; gap: 6px; flex-wrap: wrap; }
+.notes .demo button { all: unset; cursor: pointer; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; }
+.notes .demo button.on { background: var(--app-soft); color: var(--app); }
+
+/* phone behaviour */
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.dock > div { cursor: pointer; }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+
+/* shared kit parts of this mockup */
+.hdr { display: flex; align-items: center; gap: 8px; margin: 14px 2px 10px; min-height: 46px; }
+.hdr .large { margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hdr .pcsw { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 34px; font-weight: 750; letter-spacing: -1.1px; }
+.hdr .pcsw .i { font-size: 24px; color: var(--muted); }
+.bk { display: flex; align-items: center; gap: 6px; padding: 8px 0 6px; min-height: 52px; }
+.bk .t { flex: 1; font-size: 19px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 34px 10px; color: var(--muted); }
+.empty .i { font-size: 34px; color: var(--faint); }
+.empty b { font-size: 15px; font-weight: 650; color: var(--muted); }
+.sr { display: flex; align-items: center; gap: 13px; padding: 12px 10px; min-height: 56px; }
+.sr + .sr { box-shadow: 0 -1px 0 var(--line); }
+.sr .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 19px; flex: none; }
+.sr .tt { flex: 1; font-size: 15px; font-weight: 600; min-width: 0; }
+.sr .v { color: var(--muted); font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+.sr .v .i { font-size: 18px; color: var(--faint); }
+.wdot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); display: inline-block; }
+.grp { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 18px 6px 8px; }
+.snack { position: absolute; left: 18px; right: 18px; bottom: 96px; background: var(--fg); color: var(--bg); border-radius: 16px; padding: 13px 16px; font-size: 14px; font-weight: 600; z-index: 12; animation: up .2s; display: flex; align-items: center; gap: 10px; }
+.snack .i { font-size: 18px; }
+.cam { border-radius: 22px; background: repeating-linear-gradient(135deg, #3a3633 0 14px, #34302d 14px 28px); aspect-ratio: 16/10; position: relative; display: grid; place-items: center; color: rgba(255,255,255,.35); }
+.cam > .i { font-size: 34px; }
+.cam .tl { position: absolute; left: 12px; top: 12px; }
+.cam .br { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+.cam .br .ib { background: rgba(0,0,0,.45); color: #fff; }
+.cam .br .ib.on { background: var(--app); color: var(--on-app); }
+.tglbtn { cursor: pointer; }
+.li .end .toggle { margin-left: 4px; }
+.lt { border-radius: 26px; padding: 14px; height: 132px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; color: #1a1208; }
+.lt .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.22); }
+.lt > * { position: relative; }
+.lt .nm { font-size: 15px; font-weight: 700; }
+.lt .pc { font-size: 26px; font-weight: 750; letter-spacing: -.8px; }
+.lt.off { background: var(--surface-2); color: var(--muted); }
+.lt .pw { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.18); font-size: 18px; margin-left: auto; }
+.lt.off .pw { background: var(--surface-3); color: var(--fg); }
+.slide { height: 52px; border-radius: 26px; background: var(--surface-2); position: relative; overflow: hidden; display: flex; align-items: center; padding: 0 18px; gap: 10px; font-weight: 650; }
+.slide i.f { position: absolute; left: 0; top: 0; bottom: 0; background: var(--app); opacity: .9; }
+.slide > :not(.f) { position: relative; }
+.fx { border-radius: 20px; padding: 12px; height: 70px; display: flex; flex-direction: column; justify-content: space-between; font-size: 13.5px; font-weight: 650; background: var(--surface-2); }
+.fx.on { background: var(--app); color: var(--on-app); }
+.fx .sw { height: 8px; border-radius: 4px; display: block; }
+.plug { background: var(--surface); border-radius: 22px; padding: 12px 14px; box-shadow: inset 0 1px 0 var(--hi); display: flex; align-items: center; gap: 12px; }
+.plug + .plug { margin-top: 8px; }
+.plug .pi { width: 42px; height: 42px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 21px; flex: none; }
+.plug.on .pi { background: var(--app); color: var(--on-app); }
+.plug.hl { box-shadow: inset 0 0 0 2px var(--app); }
+.spool { --c: #333; --p: 50; --s: 64px; width: var(--s); height: var(--s); border-radius: 50%; flex: none; position: relative;
+	background: conic-gradient(from -90deg, var(--c) calc(var(--p) * 1%), color-mix(in oklab, var(--c) 18%, var(--surface-3)) 0);
+	box-shadow: inset 0 0 0 2px rgba(255,255,255,.10), 0 0 0 1px var(--line); }
+.spool::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: var(--surface-2); }
+.spool::after { content: ""; position: absolute; inset: 40%; border-radius: 50%; background: var(--bg); }
+.tile { border-radius: 22px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
+.tile .ti { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 20px; }
+.tile.on { background: var(--app-soft); }
+.tile.on .ti { background: var(--app); color: var(--on-app); }
+.tile .t { font-size: 14px; font-weight: 650; }
+.tile .s { font-size: 12px; color: var(--muted); }
+.pad { height: 430px; border-radius: 30px; background: linear-gradient(160deg, var(--surface-2), var(--surface)); box-shadow: inset 0 0 0 1px var(--line); position: relative; display: grid; place-items: center; color: var(--faint); }
+.pad .i { font-size: 40px; }
+.screenprev { height: 190px; border-radius: 24px; background: linear-gradient(160deg, #2b3550, #141824); position: relative; overflow: hidden; }
+.screenprev .win { position: absolute; border-radius: 8px; background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.vrow { display: flex; align-items: center; gap: 12px; padding: 10px 10px; }
+.vrow + .vrow { box-shadow: 0 -1px 0 var(--line); }
+.vrow .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 19px; flex: none; }
+.vrow .bar { height: 6px; }
+.term { background: #0b0a09; border-radius: 18px; padding: 14px; font-family: "Adwaita Mono", monospace; font-size: 12px; line-height: 1.6; color: #d8d0c8; height: 540px; overflow: hidden; }
+.term .p { color: #84d487; }
+.look { border-radius: 26px; overflow: hidden; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.look .wp { height: 150px; position: relative; background: repeating-linear-gradient(135deg, #3a3633 0 14px, #34302d 14px 28px); display: grid; place-items: center; color: rgba(255,255,255,.3); }
+.look .wp .i { font-size: 30px; }
+.look .sw { display: flex; gap: 6px; }
+.look .sw i { width: 26px; height: 26px; border-radius: 9px; display: block; }
+.ring.big { width: 190px; height: 190px; --w: 14px; }
+.kv { display: flex; justify-content: space-between; font-size: 13.5px; padding: 7px 2px; }
+.kv span:first-child { color: var(--muted); }
+.answer { background: var(--surface-2); border-radius: 18px; padding: 12px 14px; font-size: 14px; }
+.quickf { height: 50px; border-radius: 25px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; }
+.quickf .i { font-size: 21px; color: var(--muted); }
+.conv { border-radius: 26px; padding: 18px; background: var(--app-soft); }
+</style>
+</head>
+<body style="--app: #ffd166; --on-app: #2a1f00">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="home_lightbulb_outline"></i></div>
+	<div><h1>Home &amp; PC apps – target structure</h1><div class="sub">Smart Home · Printer (new) · System · Remote · where Convert lands</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="switch" id="switch"></div>
+
+<div class="stage">
+	<div class="phone"><div class="screen" id="screen"></div></div>
+	<div class="notes" id="notes"></div>
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+"use strict";
+// ───────────────────────── helpers ─────────────────────────
+const G = window.GLYPHS || {};
+const glyphs = root => { for (const el of root.querySelectorAll("[data-i]")) el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); };
+const I = (n, st = "") => `<i class="i" data-i="${n}"${st ? ` style="${st}"` : ""}></i>`;
+const A = (a, v = "") => `data-a="${a}" data-v="${v}"`;
+const ib = (icon, a, v = "", cls = "sm") => `<div class="ib ${cls}" ${A(a, v)}>${I(icon)}</div>`;
+/** page header: large title left, at most two icon buttons right, on one line */
+const hdr = (title, btns = []) => `<div class="hdr"><div class="large">${title}</div>${btns.slice(0, 2).map(b => ib(b[0], b[1], b[2] || "", "")).join("")}</div>`;
+/** back header: ‹ + title */
+const back = (title, right = "") => `<div class="bk">${ib("chevron_left", "back", "", "ghost")}<div class="t">${title}</div>${right}</div>`;
+const empty = (icon, title) => `<div class="empty">${I(icon)}<b>${title}</b></div>`;
+const tg = (on, a, v) => `<div class="toggle${on ? " on" : ""} tglbtn" ${A(a, v)}></div>`;
+/** setting row: icon, title, value or toggle; warn = a dot */
+const sr = (icon, title, val, a, v = "", warn = false) => `<div class="sr" ${a ? A(a, v) : ""}><div class="ic">${I(icon)}</div><div class="tt">${title}</div><div class="v">${warn ? '<span class="wdot"></span>' : ""}${val}${a && !String(val).includes("toggle") ? I("chevron_right") : ""}</div></div>`;
+const li = (icon, tt, st, end, a, v = "", icCls = "app") => `<div class="li" ${a ? A(a, v) : ""}><div class="ic ${icCls}">${I(icon)}</div><div class="tx"><div class="tt">${tt}</div>${st ? `<div class="st">${st}</div>` : ""}</div>${end ? `<div class="end">${end}</div>` : ""}</div>`;
+const sect = (h, link = "", a = "", v = "") => `<div class="sect"><h3>${h}</h3>${link ? `<a ${A(a, v)}>${link}</a>` : ""}</div>`;
+const chips = (list, cur, a) => `<div class="chips">${list.map(([k, l]) => `<div class="chip${k === cur ? " on" : ""}" ${A(a, k)}>${l}</div>`).join("")}</div>`;
+const segm = (list, cur, a) => `<div class="seg">${list.map(([k, l]) => `<button class="${k === cur ? "on" : ""}" ${A(a, k)}>${l}</button>`).join("")}</div>`;
+const dock = (tabs, cur) => `<div class="dock">${tabs.map(([k, icon, l]) => `<div class="${k === cur ? "on" : ""}" ${A("tab", k)}>${I(icon)}<span>${l}</span></div>`).join("")}</div>`;
+const sheet = (body) => `<div class="scrim" ${A("close")}></div><div class="sheet"><div class="grab"></div>${body}</div>`;
+const sheetTitle = (t, right = "") => `<div class="row" style="margin-bottom:12px"><div class="grow" style="font-size:20px;font-weight:750;letter-spacing:-.4px">${t}</div>${right}</div>`;
+const STATUS = `<div class="status"><span>20:14</span><span>${I("wifi")}${I("battery_80")}</span></div>`;
+const langSheet = cur => sheet(sheetTitle("Language") + `<div class="list" style="background:var(--surface-2)">${["System", "English", "Deutsch"].map(l => `<div class="li plain" ${A("lang", l)}><div class="tx"><div class="tt">${l}</div></div>${l === cur ? `<div class="end appc">${I("check", "font-size:20px")}</div>` : ""}</div>`).join("")}</div>`);
+const valueSheet = (title, val, unit) => sheet(sheetTitle(title) + `<div class="field" style="box-shadow:inset 0 0 0 2px var(--app)"><div class="k">${unit}</div><div class="v" style="font-size:24px;font-weight:700">${val}</div></div><div class="btn block mt16" ${A("close")}>Save</div>`);
+
+// ───────────────────────── state ─────────────────────────
+const S = {
+	app: "home",
+	home: { tab: "home", stack: [], sheet: null, chip: "strips", eseg: "month", hl: "", lang: "System", sensors: true, notifyWasher: true, notifyVac: true,
+		lights: { kitchen: { on: false, b: 60, fx: "Solid" }, gledopto: { on: false, b: 60, fx: "Solid" } }, pcLight: false,
+		plugs: [
+			{ id: "bathroom", n: "Bathroom", icon: "shower_head", w: 1, on: true, dev: [] },
+			{ id: "bedroom", n: "Bedroom Lighting", icon: "lamp_outline", w: 1, on: true, dev: [] },
+			{ id: "charging", n: "Charging", icon: "battery_charging", w: 0, on: true, dev: [] },
+			{ id: "ev", n: "EV PC", icon: "desktop_tower", w: 32, on: true, dev: ["EV's PC"], ask: true },
+			{ id: "kitchen", n: "Kitchen", icon: "silverware_fork_knife", w: 3, on: true, dev: [] },
+			{ id: "network", n: "Network", icon: "router_network", w: 12, on: true, dev: ["Pi-Hole"], ask: true },
+			{ id: "pj", n: "PJ PC", icon: "desktop_tower_monitor", w: 6, on: true, dev: ["cogi"], ask: true },
+			{ id: "printer", n: "Printer", icon: "printer_3d", w: null, on: true, dev: ["Kobra S1"], ask: true },
+			{ id: "washing", n: "Washing", icon: "washing_machine", w: null, on: true, dev: ["Washing Machine"], month: [16, 4.52] },
+		] },
+	printer: { tab: "print", stack: [], sheet: null, state: "ready", light: false, speed: "Standard", loaded: "black", chip: "all", jobGone: false, lang: "System", notifyDone: true, notifySwap: true },
+	system: { tab: "monitor", stack: [], sheet: null, pc: "cogi", tseg: "processes", lang: "System", alerts: { heat: true, memory: true, leak: true, busy: false }, connect: true, quietDnd: true, dailyPhone: false, answered: false, killed: [] },
+	remote: { tab: "pc", stack: [], sheet: null, pc: "cogi", playing: false, lang: "System", natural: true, dnd: false, awake: false, bt: true, vol: { system: 68, firefox: 80, discord: 55 } },
+	netcore: { q: "5 kg in lb" },
+	snack: "",
+};
+const cur = () => S[S.app];
+const page = () => cur().stack ? cur().stack[cur().stack.length - 1] : null;
+let snackTimer = 0;
+function snack(t) { S.snack = t; clearTimeout(snackTimer); snackTimer = setTimeout(() => { S.snack = ""; render(); }, 1800); }
+
+// ───────────────────────── data ─────────────────────────
+const SPOOLS = {
+	black: { n: "Galaxy Black", m: "PLA Matte", brand: "Eryone", c: "#2b2b33", g: 412, net: 1000, price: 22.99, opened: "2 Dec", dried: "–" },
+	black2: { n: "Galaxy Black", m: "PLA Matte", brand: "Eryone", c: "#2b2b33", g: 1000, net: 1000, price: 22.99, opened: null, dried: "–" },
+	blue: { n: "Ocean Blue", m: "PLA", brand: "Elegoo", c: "#3c7fd6", g: 780, net: 1000, price: 19.99, opened: "14 Nov", dried: "–" },
+	red: { n: "Signal Red", m: "PETG", brand: "Elegoo", c: "#d8343a", g: 640, net: 1000, price: 21.99, opened: "13 Nov", dried: "20 Nov" },
+	green: { n: "Forest Green", m: "PLA Silk", brand: "Eryone", c: "#3f9a62", g: 230, net: 1000, price: 22.99, opened: "21 Oct", dried: "2 Nov" },
+	white: { n: "Bone White", m: "PLA", brand: "Elegoo", c: "#e9e2d0", g: 86, net: 1000, price: 19.99, opened: "3 Oct", dried: "–" },
+};
+const LOW = 100;
+const PRINTS = [["Plant Label ×6", "10 Dec · Forest Green", "−18 g", false], ["Vase · failed", "4 Dec · Forest Green", "−41 g", true]];
+const PROCS = [
+	{ id: "firefox", n: "firefox", cpu: 9.4, mem: "2.1 GB", icon: "firefox" },
+	{ id: "quickshell", n: "quickshell", cpu: 6.1, mem: "1.3 GB", icon: "application_outline" },
+	{ id: "node", n: "node · claude", cpu: 4.8, mem: "640 MB", icon: "robot_outline" },
+	{ id: "niri", n: "niri", cpu: 3.2, mem: "310 MB", icon: "application_outline" },
+	{ id: "pipewire", n: "pipewire", cpu: 1.1, mem: "48 MB", icon: "speaker" },
+];
+const UPDATES = [["linux", "6.18.2 → 6.18.3"], ["mesa", "25.3.1 → 25.3.2"], ["firefox", "146.0 → 146.0.1"], ["pipewire", "1.4.9 → 1.4.10"]];
+const plugById = id => S.home.plugs.find(p => p.id === id);
+const plugMonth = p => p.month || [p.w * 24 * 17 / 1000, p.w * 24 * 17 / 1000 * 0.2825];
+
+// ═════════════════════════ SMART HOME ═════════════════════════
+const HOME_TABS = [["home", "home_variant", "Home"], ["light", "lightbulb_group_outline", "Light"], ["energy", "lightning_bolt_outline", "Energy"], ["sockets", "power_socket_eu", "Sockets"]];
+function homeTab(h) {
+	if (h.tab === "home") {
+		const lightsOn = Object.values(h.lights).filter(l => l.on).length + (h.pcLight ? 1 : 0);
+		return hdr("Home", [["cog_outline", "settings"]]) + `
+		<div class="kicker">Thursday evening</div>
+		<div class="card tint mt12" ${A("tab", "energy")}>
+			<div class="lbl">${I("lightning_bolt_outline")}Now</div>
+			<div class="row mt8" style="align-items:flex-end"><div class="big">93<small>W</small></div><div class="grow"></div><div style="text-align:right"><div class="mid">32 €</div><div class="small muted">of 79 € · forecast 59 €</div></div></div>
+			<div class="bar mt12" style="height:6px"><i style="width:40%"></i></div>
+		</div>
+		${sect("Running")}
+		<div class="card" ${A("open", "vacuum")}>
+			<div class="row" style="gap:12px"><div class="li" style="padding:0;min-height:0"><div class="ic app">${I("robot_vacuum")}</div></div><div class="grow"><div class="b">Connor</div><div class="small muted">Cleaning</div></div>${h.sensors ? `<span class="pill warn">${I("alert_outline")}Sensors</span>` : ""}</div>
+		</div>
+		${sect("Devices")}
+		<div class="list">
+			${li("lightbulb_group_outline", "Lights", lightsOn ? `${lightsOn} on` : "All off", I("chevron_right", "font-size:20px"), "tab", "light")}
+			${li("washing_machine", "Washing Machine", "Off", I("chevron_right", "font-size:20px"), "open", "washer")}
+			${li("printer_3d", "Printer", S.printer.state === "printing" ? "Printing · 12 %" : "Ready", `<span class="appc b small">Printer ›</span>`, "app", "printer")}
+		</div>`;
+	}
+	if (h.tab === "light") {
+		let body = "";
+		if (h.chip === "strips") {
+			const t = (k, n) => { const l = h.lights[k]; return l.on
+				? `<div class="lt" style="background:linear-gradient(160deg,#ffb15c,#ff7a3d)" ${A("open", "strip:" + k)}><i class="fill" style="height:${l.b}%"></i><div class="row">${I("led_strip_variant", "font-size:22px")}<div class="pw" ${A("light", k)}>${I("power")}</div></div><div><div class="nm">${n}</div><div class="pc">${l.b}%</div></div></div>`
+				: `<div class="lt off" ${A("open", "strip:" + k)}><div class="row">${I("led_strip_variant", "font-size:22px")}<div class="pw" ${A("light", k)}>${I("power")}</div></div><div><div class="nm" style="color:var(--fg)">${n}</div><div class="small">Off</div></div></div>`; };
+			body = `<div class="grid2 mt8">${t("kitchen", "WLED-Kitchen")}${t("gledopto", "WLED-Gledopto")}</div>`;
+		} else if (h.chip === "pc") {
+			body = `<div class="list mt8">${li("monitor", "PC lighting · cogi", h.pcLight ? "Wallpaper colours" : "Off", tg(h.pcLight, "pclight"), "", "")}
+				${li("wallpaper", "Wallpaper colours", "Follows the wallpaper", h.pcLight ? `<span class="appc">${I("check", "font-size:20px")}</span>` : "", "pcmode", "wall", "")}
+				${li("monitor_screenshot", "Screen colours", "Live", "", "pcmode", "screen", "")}</div>`;
+		} else body = empty("palette_swatch_outline", "No scenes");
+		return hdr("Light", [["plus", "sheet", "addlight"]]) + chips([["strips", "Strips"], ["pc", "PC"], ["scenes", "Scenes"]], h.chip, "hchip") + body;
+	}
+	if (h.tab === "energy") {
+		const rows = h.plugs.filter(p => p.w !== null || p.month).map(p => {
+			const now = h.eseg === "now";
+			const val = now ? (p.w === null ? "–" : p.w + " W") : plugMonth(p)[1].toFixed(2) + " €";
+			const sub = now ? "" : plugMonth(p)[0].toFixed(1) + " kWh";
+			const pct = now ? Math.min(100, (p.w || 0) / 32 * 100) : Math.min(100, plugMonth(p)[1] / 4.52 * 100);
+			return { p, val, sub, pct, key: now ? (p.w || 0) : plugMonth(p)[1] };
+		}).sort((a, b) => b.key - a.key);
+		return hdr("Energy") + `
+		<div class="hero">
+			<div class="lbl small muted">December</div>
+			<div class="big mt8">32 €</div>
+			<div class="row mt12" style="gap:8px"><span class="pill">Forecast 59 €</span><span class="pill ok">Payment 79 €</span></div>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl">${I("flash")}Now</div><div class="mid mt8">93 <small class="muted" style="font-size:13px">W</small></div></div>
+			<div class="card"><div class="lbl">${I("calendar_month_outline")}Month</div><div class="mid mt8">32 <small class="muted" style="font-size:13px">of 79 €</small></div></div>
+		</div>
+		<div class="sect"><h3>By plug</h3></div>
+		${segm([["month", "Month"], ["now", "Now"]], h.eseg, "eseg")}
+		<div class="list mt8">${rows.map(r => `<div class="li" ${A("toplug", r.p.id)}><div class="ic app">${I(r.p.icon)}</div><div class="tx"><div class="tt">${r.p.n}</div><div class="bar mt4" style="height:5px"><i style="width:${Math.max(2, r.pct)}%"></i></div></div><div class="end" style="color:var(--fg)"><b>${r.val}</b>${r.sub ? `<div class="tiny muted">${r.sub}</div>` : ""}</div></div>`).join("")}</div>`;
+	}
+	// sockets
+	return hdr("Sockets", [["magnify_scan", "sheet", "scan"]]) + `<div class="mt8">${h.plugs.map(p => `
+		<div class="plug${p.on ? " on" : ""}${h.hl === p.id ? " hl" : ""}" ${A("sheet", "plug:" + p.id)}>
+			<div class="pi">${I(p.icon)}</div>
+			<div class="grow"><div class="b">${p.n}</div><div class="small muted">${!p.on ? "Off" : p.w !== null ? `<span class="appc b">${p.w} W</span>` : p.month ? `${p.month[0]} kWh this month` : "On"}${p.dev.length ? " · " + p.dev.join(", ") : ""}</div></div>
+			${tg(p.on, "plug", p.id)}
+		</div>`).join("")}</div>`;
+}
+function homePage(h, pg) {
+	if (pg === "settings") return back("Settings") + `
+		<div class="grp">Electricity</div><div class="list">${sr("cash", "Monthly payment", "79 €", "sheet", "payment")}${sr("lightning_bolt_outline", "Price", "28.3 ct/kWh", "sheet", "price")}</div>
+		<div class="grp">Devices</div><div class="list">${sr("home_assistant", "Home Assistant", "Connected", "snack", "Home Assistant connected")}${sr("plus", "Add device", "", "sheet", "addlight")}</div>
+		<div class="grp">Notifications</div><div class="list">${sr("washing_machine", "Washer done", tg(h.notifyWasher, "hset", "notifyWasher"))}${sr("robot_vacuum", "Vacuum notices", tg(h.notifyVac, "hset", "notifyVac"))}</div>
+		<div class="list mt16">${sr("translate", "Language", h.lang, "sheet", "lang")}</div>`;
+	if (pg === "vacuum") return back("Connor") + `
+		<div style="display:grid;place-items:center;margin-top:10px"><div class="ring big" style="--p:58;--rbg:var(--bg)"><div style="text-align:center">${I("robot_vacuum", "font-size:34px;color:var(--app)")}<div class="mid mt8">Cleaning</div></div></div></div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet grow" ${A("snack", "Connor paused")}>${I("pause")}Pause</div><div class="btn quiet grow" ${A("snack", "Connor goes home")}>${I("home_variant")}Dock</div></div>
+		${h.sensors ? `<div class="card tint mt16"><div class="row"><div class="grow"><div class="b">Sensors must be cleaned</div></div><div class="btn sm" ${A("sensors")}>Done</div></div></div>` : ""}
+		${sect("Care")}
+		<div class="list">${li("eye_outline", "Sensors", h.sensors ? "Clean now" : "Reset today", h.sensors ? '<span class="wdot"></span>' : "", "", "", "")}${li("calendar_month_outline", "Schedule", "Rooms · times", I("chevron_right", "font-size:20px"), "sheet", "vacsched", "")}</div>`;
+	if (pg === "washer") return back("Washing Machine") + `
+		<div style="display:grid;place-items:center;margin-top:10px"><div class="ring big" style="--p:0;--rbg:var(--bg)"><div style="text-align:center">${I("washing_machine", "font-size:34px;color:var(--faint)")}<div class="mid mt8">Off</div></div></div></div>
+		<div class="list mt16">${li("lightning_bolt_outline", "This month", "16 kWh", "<b style='color:var(--fg)'>4.52 €</b>", "toplug", "washing")}</div>
+		${sect("My presets")}${empty("tshirt_crew_outline", "No presets")}`;
+	if (pg.startsWith("strip:")) {
+		const k = pg.slice(6), l = h.lights[k], n = k === "kitchen" ? "WLED-Kitchen" : "WLED-Gledopto";
+		const fx = [["Solid", "#2a1f00"], ["Breathe", "linear-gradient(90deg,#ff9a3b,transparent,#ff9a3b)"], ["Colorloop", "linear-gradient(90deg,#f33,#ff3,#3f3,#3ff,#33f)"], ["Fade", "linear-gradient(90deg,#ff9a3b,#7e8bff)"], ["Aurora", "linear-gradient(90deg,#2fd8a0,#7e8bff,#b45cff)"], ["Rainbow", "linear-gradient(90deg,#f33,#fa3,#ff3,#3f3,#33f,#a3f)"]];
+		return back(n, tg(l.on, "light", k)) + `
+		<div style="height:170px;border-radius:28px;margin-top:6px;background:${l.on ? "radial-gradient(80% 90% at 50% 30%,#ffb15c,#ff7a3d 50%,#3a1d10)" : "var(--surface)"};display:grid;place-items:center">${I("led_strip_variant", `font-size:44px;color:${l.on ? "#2a1600" : "var(--faint)"}`)}</div>
+		<div class="slide mt16" ${A("bright", k)}><i class="f" style="width:${l.on ? l.b : 0}%"></i>${I("brightness_6", "font-size:20px")}<span>${l.on ? l.b + "%" : "Off"}</span></div>
+		${sect("Effects", "All", "snack", "118 effects")}
+		<div class="grid3">${fx.map(([f, bg]) => `<div class="fx${l.fx === f ? " on" : ""}" ${A("fx", k + ":" + f)}>${f}<i class="sw" style="background:${bg};${f === "Solid" ? "opacity:.25" : ""}"></i></div>`).join("")}</div>
+		<div class="list mt12">${li("tune_variant", "Segments · presets · setup", "", I("chevron_right", "font-size:20px"), "snack", "Strip setup", "")}</div>`;
+	}
+	return "";
+}
+function homeSheet(h, s) {
+	if (s === "lang") return langSheet(h.lang);
+	if (s === "payment") return valueSheet("Monthly payment", "79 €", "€ per month");
+	if (s === "price") return valueSheet("Price", "28.3", "ct/kWh");
+	if (s === "addlight" || s === "scan") return sheet(sheetTitle(s === "scan" ? "Search the network" : "Add device") + empty("magnify_scan", "Nothing found"));
+	if (s === "vacsched") return sheet(sheetTitle("Schedule") + empty("calendar_blank_outline", "No schedule"));
+	if (s.startsWith("plug:")) {
+		const p = plugById(s.slice(5));
+		return sheet(sheetTitle(p.n, tg(p.on, "plug", p.id)) + `
+			<div class="small muted">${p.on ? (p.w !== null ? p.w + " W" : "On") : "Off"}${p.month ? ` · ${p.month[0]} kWh · ${p.month[1]} € this month` : ""}</div>
+			<div class="grp" style="margin-left:2px">On this plug</div>
+			<div class="row" style="flex-wrap:wrap;gap:6px">${p.dev.length ? p.dev.map(d => `<span class="pill">${d}</span>`).join("") : `<span class="pill">Not set</span>`}</div>
+			<div class="grp" style="margin-left:2px">Schedule</div>
+			<div class="row" style="gap:6px;flex-wrap:wrap"><div class="chip line" ${A("snack", "Off after 30 min")}>Off after…</div><div class="chip line" ${A("snack", "Off at 23:00")}>Off at…</div><div class="chip line" ${A("snack", "Tell me above 400 W")}>${I("alert_outline")}Tell me above…</div></div>`);
+	}
+	if (s.startsWith("askoff:")) {
+		const p = plugById(s.slice(7));
+		return sheet(sheetTitle(`Turn off ${p.n}?`) + `<div class="row" style="gap:6px;flex-wrap:wrap">${p.dev.map(d => `<span class="pill warn">${I("power")}${d}</span>`).join("")}</div>
+			<div class="row mt16" style="gap:8px"><div class="btn quiet grow" ${A("close")}>Cancel</div><div class="btn grow" ${A("plugoff", p.id)}>Turn off</div></div>`);
+	}
+	return "";
+}
+
+// ═════════════════════════ PRINTER ═════════════════════════
+const PR_TABS = [["print", "printer_3d", "Print"], ["filament", "printer_3d_nozzle", "Filament"], ["stats", "chart_bar", "Stats"]];
+const spoolRing = (s, size, pct) => `<div class="spool" style="--c:${s.c};--p:${pct ?? Math.round(s.g / s.net * 100)};--s:${size}px"></div>`;
+function prTab(p) {
+	const sp = SPOOLS[p.loaded];
+	if (p.tab === "print") {
+		const printing = p.state === "printing", paused = p.state === "paused";
+		const head = hdr("Printer", [["video_outline", "open", "camera"], ["cog_outline", "settings"]]);
+		const cam = `<div class="cam">${I("video_outline")}<span class="pill tl ${printing ? "app" : paused ? "warn" : "ok"}">${printing ? "Printing" : paused ? "Paused" : "Ready"}</span><div class="br"><div class="ib sm${p.light ? " on" : ""}" ${A("prlight")}>${I("lightbulb_on_outline")}</div><div class="ib sm" ${A("open", "camera")}>${I("fullscreen")}</div></div></div>`;
+		if (printing || paused) return head + cam + `
+			<div class="card mt12">
+				<div class="row"><div class="grow"><div class="b">Cable Clips ×20</div><div class="small muted">Layer 14 / 118 · nozzle 220° · bed 60°</div></div><div class="mid">12<small class="muted" style="font-size:13px">%</small></div></div>
+				<div class="bar mt12" style="height:6px"><i style="width:12%"></i></div>
+				<div class="small muted mt8">${paused ? "Paused" : "1 h 12 left · ends 21:26"}</div>
+				<div class="row mt12" style="gap:8px"><div class="btn quiet sm grow" ${A("prpause")}>${I(paused ? "play" : "pause")}${paused ? "Resume" : "Pause"}</div><div class="btn quiet sm grow" ${A("sheet", "stop")}>${I("stop")}Stop</div></div>
+			</div>
+			<div class="card mt12" ${A("tab", "filament")}><div class="row" style="gap:14px">${spoolRing(sp, 52)}<div class="grow"><div class="lbl">In the printer</div><div class="b mt4">${sp.n}</div><div class="small muted">${sp.g} g · 38 g for this print</div></div></div></div>
+			<div class="list mt12">${li("speedometer", "Speed", p.speed, I("chevron_right", "font-size:20px"), "sheet", "speed", "")}</div>`;
+		return head + cam + `
+			<div class="card mt12"><div class="row"><div class="grow"><div class="b">Kobra S1</div><div class="small muted">nozzle 24° · bed 23°</div></div><span class="pill ok">Ready</span></div></div>
+			<div class="card mt12" ${A("tab", "filament")}><div class="row" style="gap:14px">${spoolRing(sp, 52)}<div class="grow"><div class="lbl">In the printer</div><div class="b mt4">${sp.n}</div><div class="small muted">${sp.m} · ${sp.g} g</div></div>${I("chevron_right", "font-size:20px;color:var(--faint)")}</div></div>
+			<div class="list mt12">
+				${li("file_document_outline", "Jobs · cogi", p.jobGone ? "None" : "1 new · Cable Clips ×20", I("chevron_right", "font-size:20px"), "sheet", "jobs", "")}
+				${li("speedometer", "Speed", p.speed, I("chevron_right", "font-size:20px"), "sheet", "speed", "")}
+				${li("power_socket_eu", "Plug", "On", `<span class="appc b small">Smart Home ›</span>`, "toplugapp", "printer", "")}
+			</div>`;
+	}
+	if (p.tab === "filament") {
+		const list = Object.entries(SPOOLS).filter(([k]) => k !== p.loaded).filter(([, s]) => p.chip === "all" || s.g < LOW);
+		const total = Object.values(SPOOLS).reduce((a, s) => a + s.g, 0);
+		return hdr("Filament", [["qrcode_scan", "sheet", "scanlabel"]]) + `
+			<div class="hero glow">
+				<div class="row" style="gap:16px">${spoolRing(sp, 92)}<div class="grow"><div class="small muted">In the printer</div><div style="font-size:19px;font-weight:750;letter-spacing:-.4px">${sp.n}</div><div class="big mt4" style="font-size:34px">${sp.g}<small>g</small></div></div></div>
+				<div class="row mt12" style="gap:8px"><div class="btn sm" ${A("sheet", "weigh:" + p.loaded)}>${I("scale_balance")}Weigh</div><div class="btn sm quiet" ${A("sheet", "swap")}>${I("swap_horizontal")}Swap</div></div>
+			</div>
+			${sect("Stock · " + (total / 1000).toFixed(1) + " kg")}
+			${chips([["all", "All"], ["low", "Low · " + Object.values(SPOOLS).filter(s => s.g < LOW).length]], p.chip, "pchip")}
+			<div class="list mt8">${list.length ? list.map(([k, s]) => `<div class="li" ${A("open", "spool:" + k)}>${spoolRing(s, 42)}<div class="tx"><div class="tt">${s.n}</div><div class="st">${s.m}${s.opened ? "" : " · sealed"}</div></div><div class="end b" style="color:${s.g < LOW ? "var(--amber)" : "var(--fg)"}">${s.g} g</div></div>`).join("") : empty("printer_3d_nozzle", "No spools")}</div>`;
+	}
+	// stats
+	return hdr("Stats") + `
+		<div class="kicker">December</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl">${I("printer_3d")}Prints</div><div class="mid mt8">2</div></div>
+			<div class="card"><div class="lbl">${I("weight_gram")}Used</div><div class="mid mt8">59 <small class="muted" style="font-size:13px">g</small></div></div>
+			<div class="card"><div class="lbl">${I("alert_outline")}Failed</div><div class="mid mt8">41 <small class="muted" style="font-size:13px">g</small></div></div>
+			<div class="card"><div class="lbl">${I("cash")}Filament</div><div class="mid mt8">1.36 <small class="muted" style="font-size:13px">€</small></div></div>
+		</div>
+		${sect("Prints")}
+		<div class="list">${PRINTS.map(([n, d, g, f]) => `<div class="li plain"><div class="tx"><div class="tt"${f ? ' style="color:var(--red)"' : ""}>${n}</div><div class="st">${d}</div></div><div class="end">${g}</div></div>`).join("")}</div>`;
+}
+function prPage(p, pg) {
+	if (pg === "settings") return back("Settings") + `
+		<div class="grp">Printer</div><div class="list">${sr("printer_3d", "Printer", "Kobra S1", "snack", "Kobra S1 · online")}${sr("video_outline", "Camera", "On", "snack", "Camera on")}</div>
+		<div class="grp">Filament</div><div class="list">${sr("alert_outline", "Low below", "100 g", "sheet", "set:Low below:100:g")}${sr("swap_horizontal", "Swap buffer", "15 g", "sheet", "set:Swap buffer:15:g")}${sr("bell_outline", "Warn before a swap", "10 min", "sheet", "set:Warn before a swap:10:min")}${sr("fan", "Dry again after", "30 days", "sheet", "set:Dry again after:30:days")}</div>
+		<div class="grp">Power</div><div class="list">${sr("power_socket_eu", "Plug", "Printer", "toplugapp", "printer")}${sr("cash", "Price", "Smart Home", "app", "home")}</div>
+		<div class="grp">Notifications</div><div class="list">${sr("check", "Print done", tg(p.notifyDone, "pset", "notifyDone"))}${sr("swap_horizontal", "Swap ahead", tg(p.notifySwap, "pset", "notifySwap"))}</div>
+		<div class="list mt16">${sr("translate", "Language", p.lang, "sheet", "lang")}</div>`;
+	if (pg === "camera") return back("Camera", `<div class="ib sm${p.light ? " app" : ""}" ${A("prlight")}>${I("lightbulb_on_outline")}</div>`) + `<div class="cam" style="aspect-ratio:auto;height:560px;margin-top:6px">${I("video_outline")}</div>`;
+	if (pg.startsWith("spool:")) {
+		const k = pg.slice(6), s = SPOOLS[k];
+		return back(s.n, ib("pencil", "sheet", "addspool:" + k, "ghost")) + `
+			<div style="display:grid;place-items:center;margin-top:6px">${spoolRing(s, 150)}</div>
+			<div style="text-align:center;margin-top:12px"><div class="small muted">${s.m} · ${s.brand} · ${s.price.toFixed(2)} €</div><div class="big mt8">${s.g}<small>g</small></div></div>
+			<div class="row mt16" style="gap:8px"><div class="btn quiet grow" ${A("sheet", "weigh:" + k)}>${I("scale_balance")}Weigh</div><div class="btn grow" ${A("load", k)}>${I("printer_3d_nozzle")}Load</div></div>
+			<div class="grid2 mt12"><div class="card flat" style="padding:12px"><div class="lbl">Opened</div><div class="b mt4">${s.opened || "Sealed"}</div></div><div class="card flat" style="padding:12px;margin:0"><div class="lbl">Dried</div><div class="b mt4">${s.dried}</div></div></div>
+			${k === "green" ? sect("Prints") + `<div class="list">${PRINTS.map(([n, d, g, f]) => `<div class="li plain"><div class="tx"><div class="tt"${f ? ' style="color:var(--red)"' : ""}>${n}</div><div class="st">${d.split(" · ")[0]}</div></div><div class="end">${g}</div></div>`).join("")}</div>` : ""}`;
+	}
+	return "";
+}
+function prSheet(p, s) {
+	if (s === "lang") return langSheet(p.lang);
+	if (s.startsWith("set:")) { const [, t, v, u] = s.split(":"); return valueSheet(t, v, u); }
+	if (s === "speed") return sheet(sheetTitle("Speed") + segm([["Silent", "Silent"], ["Standard", "Standard"], ["Sport", "Sport"]], p.speed, "speed"));
+	if (s === "jobs") return sheet(sheetTitle("Jobs · cogi") + (p.jobGone ? empty("file_document_outline", "No jobs") : `
+		<div class="card flat"><div class="b">Cable Clips ×20</div><div class="small muted">118 layers · 38 g · 1 h 24 · new</div>
+		<div class="row mt8" style="gap:8px">${spoolRing(SPOOLS[p.loaded], 28)}<span class="small">PLA · 38 g ← ${SPOOLS[p.loaded].n} · ${SPOOLS[p.loaded].g} g</span></div>
+		<div class="row mt12" style="gap:8px"><div class="btn quiet sm grow" ${A("forget")}>${I("delete_outline")}Forget</div><div class="btn sm grow" ${A("print")}>${I("printer_3d")}Print</div></div></div>`));
+	if (s === "stop") return sheet(sheetTitle("Stop the print?") + `<div class="row" style="gap:8px"><div class="btn quiet grow" ${A("close")}>Cancel</div><div class="btn grow" style="background:var(--red);color:#fff" ${A("prstop")}>Stop</div></div>`);
+	if (s.startsWith("weigh:")) {
+		const sp = SPOOLS[s.slice(6)];
+		return sheet(sheetTitle("Weigh") + `<div class="row">${spoolRing(sp, 46)}<div class="grow"><div class="b">${sp.n}</div><div class="small muted">${sp.m} · ${sp.brand} · empty spool 182 g</div></div></div>
+			<div class="field mt12" style="box-shadow:inset 0 0 0 2px var(--app)"><div class="k">On the scale</div><div class="v" style="font-size:26px;font-weight:700">${sp.g + 182} g</div></div>
+			<div class="row mt8"><span class="small muted">Left</span><div class="grow"></div><b style="font-size:18px">${sp.g} g</b></div>
+			<div class="btn block mt16" ${A("weighsave")}>Save</div>`);
+	}
+	if (s === "swap") return sheet(sheetTitle("Swap spool") + `<div class="list" style="background:var(--surface-2)">${Object.entries(SPOOLS).filter(([k]) => k !== p.loaded).map(([k, sp]) => `<div class="li" ${A("load", k)}>${spoolRing(sp, 38)}<div class="tx"><div class="tt">${sp.n}</div><div class="st">${sp.m}</div></div><div class="end">${sp.g} g</div></div>`).join("")}</div>`);
+	if (s === "scanlabel") return sheet(sheetTitle("Scan label") + `<div class="cam" style="aspect-ratio:1">${I("qrcode_scan")}</div><div class="btn block mt16" ${A("sheet", "weigh:white")}>${I("check")}Bone White found</div>`);
+	if (s.startsWith("addspool")) {
+		const k = s.split(":")[1], sp = k ? SPOOLS[k] : null;
+		return sheet(sheetTitle(sp ? "Edit spool" : "New spool") + `
+			<div class="chips" style="flex-wrap:wrap">${["PLA", "PLA Matte", "PLA Silk", "PETG", "TPU"].map(m => `<div class="chip${(sp ? sp.m : "PLA") === m ? " on" : ""}" ${A("snack", m)}>${m}</div>`).join("")}</div>
+			<div class="grid2 mt12"><div class="field"><div class="k">Name</div><div class="v">${sp ? sp.n : "–"}</div></div><div class="field"><div class="k">Brand</div><div class="v">${sp ? sp.brand : "–"}</div></div>
+			<div class="field"><div class="k">Net g</div><div class="v">1000</div></div><div class="field"><div class="k">Price €</div><div class="v">${sp ? sp.price.toFixed(2) : "–"}</div></div></div>
+			<div class="row mt16" style="gap:8px">${sp ? `<div class="btn quiet grow" ${A("close")}>${I("delete_outline")}Delete</div>` : ""}<div class="btn grow" ${A("close")}>Save</div></div>`);
+	}
+	return "";
+}
+
+// ═════════════════════════ SYSTEM ═════════════════════════
+const SY_TABS = [["monitor", "chart_line", "Monitor"], ["tasks", "format_list_bulleted", "Tasks"], ["access", "lan", "Access"], ["look", "palette_outline", "Look"]];
+const pcChips = y => chips([["cogi", `<span class="dot" style="background:var(--green)"></span>cogi`], ["iseeu", "iseeu"]], y.pc, "ypc");
+function syTab(y) {
+	if (y.tab === "monitor") {
+		const head = hdr("Monitor", [["cog_outline", "settings"]]) + pcChips(y);
+		if (y.pc === "iseeu") return head + empty("power_sleep", "iseeu asleep");
+		return head + `
+		<div class="card mt8" style="padding:16px 16px 8px">
+			<div class="row"><div class="lbl grow">${I("chip")}CPU</div><span class="pill bad">${I("thermometer")}91 °C</span></div>
+			<div class="row" style="align-items:flex-end;gap:10px;margin-top:6px"><div class="big">28<small>%</small></div><div class="small muted" style="margin-bottom:4px">8 cores</div></div>
+			<svg viewBox="0 0 300 60" width="100%" height="60" style="margin-top:8px"><path d="M0 40 C20 38 30 34 50 36 S80 30 100 33 S130 31 150 34 S180 29 200 31 S230 35 250 32 S280 30 300 31" fill="none" stroke="var(--app)" stroke-width="2.2"/></svg>
+		</div>
+		<div class="grid2 mt12">
+			<div class="card"><div class="lbl">${I("memory")}Memory</div><div class="mid mt8">20.4<small class="muted" style="font-size:13px"> / 30.7 GB</small></div><div class="bar mt8"><i style="width:66%;background:var(--blue)"></i></div></div>
+			<div class="card"><div class="lbl">${I("expansion_card")}GPU</div><div class="mid mt8">37 %</div><div class="small muted">77 °C</div></div>
+			<div class="card"><div class="lbl">${I("harddisk")}nvme0n1</div><div class="mid mt8">176<small class="muted" style="font-size:13px"> GB of 1 TB</small></div><div class="bar mt8"><i style="width:18%"></i></div></div>
+			<div class="card"><div class="lbl">${I("battery")}Battery</div><div class="mid mt8">–</div><div class="small muted">On power</div></div>
+		</div>
+		${sect("Updates")}
+		<div class="list">${li("update", "4 updates", "cogi · checked 19:40", I("chevron_right", "font-size:20px"), "open", "updates")}</div>
+		<div class="list mt12">${li("server_network", "Server", "25 % · 38 °C", `<span class="appc b small">netcore ›</span>`, "app", "netcore", "")}</div>`;
+	}
+	if (y.tab === "tasks") {
+		const head = hdr("Tasks", [["magnify", "snack", "Name or pid"]]) + segm([["processes", "Processes"], ["agents", "Agents · 2"]], y.tseg, "tseg");
+		if (y.tseg === "agents") return head + `<div class="list mt12">
+			<div class="li" ${A("sheet", "agent")}><div class="ic app">${I("robot_outline")}</div><div class="tx"><div class="tt">mobile redesign mockups</div><div class="st">cogi · ${y.answered ? "working 1 min" : "waiting 3 min"}</div></div>${y.answered ? "" : `<span class="pill warn">Waiting</span>`}</div>
+			<div class="li" ${A("sheet", "agent2")}><div class="ic">${I("robot_outline")}</div><div class="tx"><div class="tt">printer filament</div><div class="st">cogi · working 12 min</div></div></div>
+		</div>`;
+		return head + `<div class="mt8">${pcChips(y)}</div>` + (y.pc === "iseeu" ? empty("power_sleep", "iseeu asleep") : `<div class="list">${PROCS.filter(p => !y.killed.includes(p.id)).map(p => `<div class="li" ${A("sheet", "proc:" + p.id)}><div class="ic">${I(G[p.icon] ? p.icon : "application_outline")}</div><div class="tx"><div class="tt">${p.n}</div><div class="st">${p.mem}</div></div><div class="end" style="color:var(--fg)"><b>${p.cpu} %</b></div></div>`).join("")}</div>`);
+	}
+	if (y.tab === "access") return hdr("Access", [["console", "open", "terminal"]]) + `
+		<div class="card tint" ${A("open", "vpn")}><div class="row"><span class="pill ok"><span class="dot" style="background:var(--green)"></span>VPN connected</span><div class="grow"></div>${I("chevron_right", "font-size:20px;color:var(--faint)")}</div><div class="small muted mt8">cogi · iseeu · Server · PJ's A55</div></div>
+		${sect("Terminal")}
+		<div class="list">${li("console", "lu@cogi", "SSH", `<div class="btn sm tonal" ${A("open", "terminal")}>Open</div>`, "", "")}</div>
+		${sect("Virtual machines")}
+		<div class="list">${li("microsoft_windows", "win11", "Off", `<div class="btn sm tonal" ${A("snack", "win11 starting")}>Start</div>`, "", "", "")}</div>
+		${sect("cogi")}
+		<div class="list">${li("folder_outline", "Send files", "", I("chevron_right", "font-size:20px"), "snack", "Pick files", "")}${li("puzzle_outline", "Plugins", "", I("chevron_right", "font-size:20px"), "open", "plugins", "")}</div>`;
+	// look
+	return hdr("Look") + pcChips(y) + `
+		<div class="look mt8"><div class="wp">${I("image_outline")}<span class="pill" style="position:absolute;left:12px;top:12px;background:rgba(0,0,0,.45);color:#fff">${y.pc}</span></div>
+			<div style="padding:12px 14px"><div class="b">Wallpaper colours</div><div class="sw mt8"><i style="background:#0f0d0b"></i><i style="background:#ff9971"></i><i style="background:#86b1ff"></i><i style="background:#84d487"></i><i style="background:#ffc671"></i><i style="background:#ef99dc"></i></div></div></div>
+		<div class="btn quiet block mt12" ${A("snack", y.pc === "cogi" ? "Taking the look of iseeu" : "Taking the look of cogi")}>${I("swap_horizontal")}Take from ${y.pc === "cogi" ? "iseeu" : "cogi"}</div>
+		<div class="list mt12">
+			${li("shape_outline", "Styles", "", I("chevron_right", "font-size:20px"), "sheet", "studio:Styles", "")}
+			${li("animation_outline", "Motion", "", I("chevron_right", "font-size:20px"), "sheet", "studio:Motion", "")}
+			${li("cursor_default_outline", "Cursor", "", I("chevron_right", "font-size:20px"), "sheet", "studio:Cursor", "")}
+			${li("application_outline", "Icons", "", I("chevron_right", "font-size:20px"), "sheet", "studio:Icons", "")}
+		</div>
+		<div class="list mt12">
+			${li("music_box_multiple_outline", "Sounds", "", I("chevron_right", "font-size:20px"), "open", "sounds", "")}
+			${li("image_outline", "Picture of the day", "", I("chevron_right", "font-size:20px"), "open", "daily", "")}
+		</div>`;
+}
+function syPage(y, pg) {
+	if (pg === "settings") return back("Settings") + `
+		<div class="grp">Alerts · cogi</div><div class="list">
+			${sr("thermometer", "Heat", tg(y.alerts.heat, "alert", "heat"))}${sr("memory", "Memory low", tg(y.alerts.memory, "alert", "memory"))}${sr("water_outline", "Leak", tg(y.alerts.leak, "alert", "leak"))}${sr("speedometer", "Busy", tg(y.alerts.busy, "alert", "busy"))}</div>
+		<div class="grp">VPN</div><div class="list">${sr("vpn", "Connect on start", tg(y.connect, "yset", "connect"))}</div>
+		<div class="list mt16">${sr("translate", "Language", y.lang, "sheet", "lang")}</div>`;
+	if (pg === "updates") return back("Updates · cogi") + `
+		<div class="card flat">${I("newspaper_variant_outline", "font-size:18px;color:var(--app)")} <span class="b small">Arch news</span><div class="small muted mt4">Nothing new since the last update</div></div>
+		<div class="list mt12">${UPDATES.map(([n, v]) => li("package_variant", n, v, "", "", "", "")).join("")}</div>
+		<div class="btn block mt16" ${A("snack", "Updating on cogi")}>${I("update")}Update all</div>`;
+	if (pg === "terminal") return back("lu@cogi") + `<div class="term"><span class="p">lu@cogi</span> ~ $ uptime<br>&nbsp;20:14:03 up 6:41, 1 user, load average: 2.12, 2.30, 2.41<br><span class="p">lu@cogi</span> ~ $ <span style="background:#d8d0c8;color:#0b0a09">&nbsp;</span></div>`;
+	if (pg === "vpn") return back("VPN") + `<div class="list">${li("monitor", "cogi", "Online", `<span class="pill ok">Up</span>`, "", "")}${li("laptop", "iseeu", "Asleep", `<span class="pill">Down</span>`, "", "", "")}${li("server_network", "Server", "Online", `<span class="pill ok">Up</span>`, "", "")}${li("cellphone", "PJ's A55", "This phone", `<span class="pill ok">Up</span>`, "", "")}</div>`;
+	if (pg === "plugins") return back("Plugins · cogi") + `<div class="list">${[["Task manager", true], ["Phone terminal", true], ["Phone VPN", true], ["Screen preview", true]].map(([n, on]) => sr("puzzle_outline", n, tg(on, "snack", n))).join("")}</div>`;
+	if (pg === "sounds") return back("Sounds · " + y.pc) + `<div class="list">${sr("music_box_multiple_outline", "Packs", "", "snack", "Packs")}${sr("music_note", "Single sounds", "", "snack", "Single sounds")}${sr("minus_circle_off_outline", "Quiet during do not disturb", tg(y.quietDnd, "yset", "quietDnd"))}</div>`;
+	if (pg === "daily") return back("Picture of the day") + `<div class="look"><div class="wp" style="height:220px">${I("image_outline")}</div></div>
+		<div class="chips mt12"><div class="chip on">Bing</div><div class="chip" ${A("snack", "NASA")}>NASA</div><div class="chip" ${A("snack", "Wikimedia Commons")}>Wikimedia</div></div>
+		<div class="list mt12">${sr("monitor", "Every day on " + y.pc, tg(true, "snack", "On"))}${sr("cellphone", "Every day on the phone", tg(y.dailyPhone, "yset", "dailyPhone"))}</div>`;
+	return "";
+}
+function sySheet(y, s) {
+	if (s === "lang") return langSheet(y.lang);
+	if (s.startsWith("proc:")) {
+		const p = PROCS.find(x => x.id === s.slice(5));
+		return sheet(sheetTitle(p.n, `<span class="pill">${p.cpu} %</span>`) + `<div class="small muted">${p.mem} · cogi</div>
+			<div class="grid2 mt16"><div class="btn quiet" ${A("snack", p.n + " paused")}>${I("pause")}Pause</div><div class="btn quiet" ${A("snack", "Shown on cogi")}>${I("monitor")}Show</div><div class="btn quiet" ${A("kill", p.id)}>${I("stop")}End</div><div class="btn" style="background:var(--red);color:#fff" ${A("kill", p.id)}>${I("close")}Kill</div></div>`);
+	}
+	if (s === "agent") return sheet(sheetTitle("mobile redesign mockups") + (y.answered ? `<div class="answer">Working · cogi</div>` : `<div class="answer">Write the file now?</div>
+		<div class="row mt16" style="gap:8px"><div class="btn quiet grow" ${A("snack", "Shown on cogi")}>${I("monitor")}Show on the PC</div><div class="btn grow" ${A("answer")}>Yes</div></div>`));
+	if (s === "agent2") return sheet(sheetTitle("printer filament") + `<div class="answer">Working · 12 min</div><div class="btn quiet block mt16" ${A("snack", "Shown on cogi")}>${I("monitor")}Show on the PC</div>`);
+	if (s.startsWith("studio:")) return sheet(sheetTitle(s.slice(7)) + `<div class="list" style="background:var(--surface-2)">${["Current", "Soft", "Sharp"].map((n, i) => `<div class="li plain" ${A("close")}><div class="tx"><div class="tt">${n}</div></div>${i === 0 ? `<div class="end appc">${I("check", "font-size:20px")}</div>` : ""}</div>`).join("")}</div>`);
+	return "";
+}
+
+// ═════════════════════════ REMOTE ═════════════════════════
+const RE_TABS = [["pc", "monitor", "PC"], ["trackpad", "gesture_tap", "Trackpad"], ["media", "music", "Media"], ["commands", "view_dashboard_outline", "Commands"]];
+function reTab(r) {
+	if (r.tab === "pc") {
+		const head = `<div class="hdr"><div class="pcsw" ${A("sheet", "pcs")}>${r.pc}${I("chevron_down")}</div>${ib("power", "sheet", "power", "")}${ib("cog_outline", "settings", "", "")}</div>`;
+		if (r.pc === "iseeu") return head + empty("power_sleep", "Asleep") + `<div class="btn block" ${A("snack", "Waking iseeu")}>${I("power")}Wake</div>`;
+		return head + `
+		<div class="screenprev"><div class="win" style="left:14px;top:14px;width:170px;height:110px"></div><div class="win" style="left:194px;top:14px;width:120px;height:64px"></div><div class="win" style="left:194px;top:86px;width:120px;height:62px"></div>
+			<div style="position:absolute;left:12px;bottom:12px;right:12px;display:flex;align-items:center;gap:8px"><span class="pill" style="background:rgba(0,0,0,.45);color:#fff"><span class="dot" style="background:var(--green)"></span>Awake · unlocked</span><div class="grow"></div><div class="btn sm" ${A("sheet", "stream")}>${I("cast")}Stream</div></div></div>
+		<div class="grid2 mt12">
+			<div class="tile" ${A("tab", "trackpad")}><div class="ti">${I("gesture_tap")}</div><div class="t">Trackpad</div></div>
+			<div class="tile" ${A("sheet", "keyboard")}><div class="ti">${I("keyboard_outline")}</div><div class="t">Keyboard</div></div>
+			<div class="tile" ${A("snack", "Present · laser on cogi")}><div class="ti">${I("presentation_play")}</div><div class="t">Present</div></div>
+			<div class="tile" ${A("open", "windows")}><div class="ti">${I("application_outline")}</div><div class="t">Windows</div></div>
+		</div>`;
+	}
+	if (r.tab === "trackpad") return hdr("Trackpad", [["keyboard_outline", "sheet", "keyboard"], ["gesture_swipe", "sheet", "gestures"]]) + `
+		<div class="pad" ${A("snack", "Click")}>${I("gesture_tap")}</div>
+		<div class="row mt12" style="gap:8px"><div class="btn quiet grow" ${A("snack", "Click")}>Click</div><div class="btn quiet grow" ${A("snack", "Right click")}>Right click</div></div>`;
+	if (r.tab === "media") {
+		const vols = [["system", "speaker", "System"], ["firefox", "firefox", "Firefox"], ["discord", "discord", "Discord"]];
+		return hdr("Media") + (r.playing ? `
+			<div class="card tint"><div class="row" style="gap:12px"><div class="cover" style="width:58px;height:58px;--c1:#b0413e;--c2:#2a1414"></div><div class="grow" style="min-width:0"><div class="b ell">YouTube</div><div class="small muted">Firefox · cogi</div></div></div>
+				<div class="bar mt12" style="height:5px"><i style="width:35%"></i></div>
+				<div class="row mt12" style="justify-content:center;gap:18px">${ib("skip_previous", "snack", "Previous", "")}<div class="ib app" style="width:56px;height:56px;font-size:28px" ${A("playpause")}>${I("pause")}</div>${ib("skip_next", "snack", "Next", "")}</div></div>`
+			: `<div class="card">${empty("music_off", "Nothing plays")}</div>`) + `
+		${sect("Volume")}
+		<div class="list">${vols.map(([k, icon, n]) => `<div class="vrow" ${A("vol", k)}><div class="ic">${I(G[icon] ? icon : "application_outline")}</div><div class="grow"><div class="row"><span class="b grow" style="font-size:14.5px">${n}</span><span class="small muted num">${r.vol[k]}</span></div><div class="bar mt4"><i style="width:${r.vol[k]}%"></i></div></div></div>`).join("")}</div>
+		<div class="list mt12">${li("music", "Play music on cogi", "", `<span class="appc b small">Music ›</span>`, "snack", "Opens Music", "")}</div>`;
+	}
+	// commands
+	const C = [["lock", "lock_outline", "Lock", false], ["shot", "monitor_screenshot", "Screenshot", false], ["dnd", "minus_circle_off_outline", "Do not disturb", r.dnd], ["rec", "record_rec", "Record", false], ["bright", "brightness_6", "Brightness", false], ["awake", "coffee_outline", "Keep awake", r.awake], ["bt", "bluetooth", "Bluetooth", r.bt], ["sleep", "power_sleep", "Sleep", false]];
+	return hdr("Commands") + `<div class="grid2">${C.map(([k, icon, n, on]) => `<div class="tile${on ? " on" : ""}" ${A("cmd", k)}><div class="ti">${I(icon)}</div><div><div class="t">${n}</div>${["dnd", "awake", "bt"].includes(k) ? `<div class="s">${on ? "On" : "Off"}</div>` : ""}</div></div>`).join("")}</div>`;
+}
+function rePage(r, pg) {
+	if (pg === "settings") return back("Settings") + `
+		<div class="grp">Trackpad</div><div class="list">${sr("gesture_swipe", "Natural scrolling", tg(r.natural, "rset", "natural"))}${sr("speedometer", "Speed", "Normal", "sheet", "speed")}</div>
+		<div class="grp">Stream</div><div class="list">${sr("cast", "Quality", "1080p · 60", "sheet", "quality")}</div>
+		<div class="list mt16">${sr("translate", "Language", r.lang, "sheet", "lang")}</div>`;
+	if (pg === "windows") return back("Windows · cogi") + `<div class="grp">Workspace 1</div><div class="list">${li("firefox", "YouTube – Firefox", "DP-1 · focused", "", "snack", "Focused", "")}${li("console", "claude — shell", "DP-1", "", "snack", "Focused", "")}</div><div class="grp">Workspace 2</div><div class="list">${li("discord", "Discord", "HDMI-A-1", "", "snack", "Focused", "")}</div>`;
+	return "";
+}
+function reSheet(r, s) {
+	if (s === "lang") return langSheet(r.lang);
+	if (s === "pcs") return sheet(sheetTitle("PC") + `<div class="list" style="background:var(--surface-2)">${li("monitor", "cogi", "Awake · unlocked", r.pc === "cogi" ? `<span class="appc">${I("check", "font-size:20px")}</span>` : "", "rpc", "cogi")}${li("laptop", "iseeu", "Asleep", r.pc === "iseeu" ? `<span class="appc">${I("check", "font-size:20px")}</span>` : "", "rpc", "iseeu", "")}</div>`);
+	if (s === "power") return sheet(sheetTitle(r.pc) + `<div class="list" style="background:var(--surface-2)">${li("restart", "Restart", "", "", "snack", "Restart " + r.pc + "?", "")}${li("power", "Shut down", "", "", "snack", "Shut down " + r.pc + "?", "")}</div>`);
+	if (s === "stream") return sheet(sheetTitle("Stream cogi") + `<div class="list" style="background:var(--surface-2)">${li("check", "Awake", "", "", "", "")}${li("check", "Sunshine", "Middle monitor", "", "", "")}${li("check", "Paired", "", "", "", "")}</div><div class="btn block mt16" ${A("snack", "Opening Moonlight")}>${I("cast")}Start</div>`);
+	if (s === "keyboard") return sheet(sheetTitle("Keyboard") + `<div class="field" style="box-shadow:inset 0 0 0 2px var(--app)"><div class="k">Type</div><div class="v">&nbsp;</div></div><div class="chips mt12"><div class="chip" ${A("snack", "Esc")}>Esc</div><div class="chip" ${A("snack", "Tab")}>Tab</div><div class="chip" ${A("snack", "Super")}>Super</div><div class="chip" ${A("snack", "Paste")}>Paste</div></div>`);
+	if (s === "gestures") return sheet(sheetTitle("Gestures") + `<div class="list" style="background:var(--surface-2)">${[["Two fingers", "Scroll"], ["Pinch", "Zoom"], ["Three fingers sideways", "Workspaces · columns"], ["Three fingers up/down", "Workspace above · below"], ["Four fingers", "Overview"]].map(([a, b]) => `<div class="li plain"><div class="tx"><div class="tt">${a}</div><div class="st">${b}</div></div></div>`).join("")}</div>`);
+	if (s === "bright") return sheet(sheetTitle("Brightness") + `<div class="slide" ${A("snack", "Brightness 70 %")}><i class="f" style="width:45%"></i>${I("brightness_6", "font-size:20px")}<span>45%</span></div>`);
+	if (s === "speed") return sheet(sheetTitle("Speed") + segm([["s", "Slow"], ["n", "Normal"], ["f", "Fast"]], "n", "close"));
+	if (s === "quality") return sheet(sheetTitle("Quality") + segm([["720", "720p"], ["1080", "1080p"], ["1440", "1440p"]], "1080", "close"));
+	return "";
+}
+
+// ═════════════════════════ netcore search (Convert) ═════════════════════════
+function ncView(n) {
+	const conv = { "5 kg in lb": ["5 kg", "11.02 lb"], "72 f c": ["72 °F", "22.2 °C"], "1.5 l in cups": ["1.5 l", "6.34 cups"] }[n.q];
+	return `<div class="scroll">${hdr("netcore", [["cog_outline", "snack", "netcore settings"]])}
+		<div class="quickf">${I("magnify")}<span class="grow">${n.q}</span>${I("close")}</div>
+		<div class="chips mt12">${["5 kg in lb", "72 f c", "1.5 l in cups"].map(q => `<div class="chip${q === n.q ? " on" : ""}" ${A("ncq", q)}>${q}</div>`).join("")}</div>
+		<div class="conv mt12"><div class="small muted">${conv[0]}</div><div class="big mt8" style="color:var(--app)">${conv[1]}</div><div class="row mt12" style="gap:8px"><div class="btn sm tonal" ${A("snack", "Copied")}>${I("content_copy")}Copy</div></div></div>
+	</div>`;
+}
+
+// ───────────────────────── apps ─────────────────────────
+const APPS = {
+	home: { name: "Smart Home", accent: "#ffd166", on: "#2a1f00", icon: "home_lightbulb_outline", appIcon: "smarthome", tabs: HOME_TABS, tab: homeTab, page: homePage, sheet: homeSheet, notes: [
+		["Tabs", "Home · Light · Energy · Sockets"],
+		["", "Printer, filament, spool and camera moved out into the new <b>Printer</b> app; Home keeps one row “Printer ›”."],
+		["", "Every device once on Home: Connor under Running only, Washing Machine and Lights under Devices."],
+		["", "Plugs switch <b>only</b> on Sockets; Energy rows show kWh/€ and jump to the plug there. PCs, Network (Pi-Hole) and Printer ask first."],
+		["", "Tariff (79 €/month, price) moved from the € icon into Settings (cog on Home), Language last."],
+		["", "<em>Month € per plug except Washing are the current watts extrapolated over 17 days at 28.3 ct/kWh (4.52 € / 16 kWh).</em>"],
+	] },
+	printer: { name: "Printer", accent: "#f5a524", on: "#2a1800", icon: "printer_3d", tabs: PR_TABS, tab: prTab, page: prPage, sheet: prSheet, notes: [
+		["Tabs", "Print · Filament · Stats"],
+		["", "New small app split out of Smart Home: one Kobra S1, one spool, no ACE slots and no dryer."],
+		["", "Camera is a grey placeholder with light and full screen on it; Jobs come from cogi, Print checks the loaded spool."],
+		["", "The printer plug is not switched here: the Plug row opens Smart Home › Sockets with Printer marked."],
+		["", "Power price is not set twice: it comes from Smart Home. Filament thresholds live in Settings."],
+		["", "<em>Spools and prints are the ones from the approved printer-filament mockup.</em>"],
+	] },
+	system: { name: "System", accent: "#29dee6", on: "#002a2c", icon: "chip", appIcon: "system", tabs: SY_TABS, tab: syTab, page: syPage, sheet: sySheet, notes: [
+		["Tabs", "Monitor · Tasks · Access · Look"],
+		["", "Updates is a row on Monitor; Server stays in netcore (one link row) so the gauges are not shown twice."],
+		["", "Task-manager alarms are alerts (Heat, Memory low, Leak, Busy), not clock alarms: they become switches in Settings, the bell icon goes."],
+		["", "<b>Agents</b> (from Work) land in Tasks as a second segment: they are processes on a PC and answer from here."],
+		["", "<b>Studio + Sounds + Picture of the day</b> become one <b>Look</b> tab here, not in netcore (per-PC like the rest; netcore stays small)."],
+		["", "Terminal and SSH sit behind Access (console icon or “Open”)."],
+		["", "<em>Process list, the 4 updates and agent topics are samples; CPU, memory, GPU, disk are today's values.</em>"],
+	] },
+	remote: { name: "Remote", accent: "#86b1ff", on: "#0b1630", icon: "remote", appIcon: "remote", tabs: RE_TABS, tab: reTab, page: rePage, sheet: reSheet, notes: [
+		["Tabs", "PC · Trackpad · Media · Commands"],
+		["", "PC: switcher in the title, power sheet (Restart, Shut down), screen + Stream, four tiles; Lock/Sleep stay in Commands only."],
+		["", "Media is the PC's now-playing remote and volume per app; “play on” is Music's, so one link row to Music."],
+		["", "“Nothing plays” is the compact empty state, not a big placeholder."],
+		["", "Commands grid: Lock, Screenshot, Do not disturb, Record, Brightness, Keep awake, Bluetooth, Sleep."],
+		["", "<em>Firefox/Discord volumes and windows are taken from the approved remote mockup.</em>"],
+	], demo: true },
+	netcore: { name: "Convert → netcore", accent: "#ff9971", on: "#1d0f08", icon: "calculator_variant_outline", appIcon: "netcore", notes: [
+		["Lands", "Words' Convert tab goes; netcore's Home search already converts (“Find anything · 5 kg in lb”)."],
+		["", "One converter for the whole phone; Words keeps Dictionary · Translate."],
+		["", "Agents → System › Tasks; Studio, Sounds, Picture of the day → System › Look."],
+	] },
+};
+
+// ───────────────────────── render ─────────────────────────
+const screen = document.getElementById("screen"), notes = document.getElementById("notes"), sw = document.getElementById("switch");
+function render() {
+	const ap = APPS[S.app], st = cur();
+	document.body.style.setProperty("--app", ap.accent);
+	document.body.style.setProperty("--on-app", ap.on);
+	let html = STATUS;
+	if (S.app === "netcore") html += ncView(st);
+	else {
+		const pg = page();
+		html += `<div class="scroll">${pg ? ap.page(st, pg) : ap.tab(st)}</div>`;
+		if (!pg) {
+			if (S.app === "printer" && st.tab === "filament") html += `<div class="fab" ${A("sheet", "addspool")}>${I("plus")}Spool</div>`;
+			html += dock(ap.tabs, st.tab);
+		}
+		if (st.sheet) html += ap.sheet(st, st.sheet);
+	}
+	if (S.snack) html += `<div class="snack">${I("check")}${S.snack}</div>`;
+	screen.innerHTML = html;
+	// switcher
+	sw.innerHTML = Object.entries(APPS).map(([k, a]) => `<button class="${k === S.app ? "on" : ""}" style="--sw:${a.accent}" ${A("app", k)}><span class="m" ${a.appIcon ? `data-app="${a.appIcon}"` : `style="background:${a.accent};color:${a.on}"`}>${a.appIcon ? "" : I(a.icon)}</span>${a.name}</button>`).join("");
+	for (const el of sw.querySelectorAll("[data-app]")) el.innerHTML = window.appIcon ? appIcon(el.dataset.app) : "";
+	// notes
+	notes.innerHTML = `<div class="box"><h4>${I(ap.icon)}${ap.name}</h4><ul>${ap.notes.map(([k, t]) => `<li>${k ? `<b>${k}</b> · ` : ""}${t}</li>`).join("")}</ul></div>` +
+		(ap.demo ? `<div class="box"><h4>State</h4><div class="demo"><button class="${S.remote.playing ? "" : "on"}" ${A("demoplay", "0")}>Nothing plays</button><button class="${S.remote.playing ? "on" : ""}" ${A("demoplay", "1")}>Playing</button></div></div>` : "") +
+		(S.app === "printer" ? `<div class="box"><h4>State</h4><div class="demo"><button class="${S.printer.state === "ready" ? "on" : ""}" ${A("demopr", "ready")}>Ready</button><button class="${S.printer.state !== "ready" ? "on" : ""}" ${A("demopr", "printing")}>Printing</button></div></div>` : "");
+	glyphs(screen); glyphs(sw); glyphs(notes);
+	const pm = document.querySelector(".page-top .app-mark");
+	if (pm) { pm.style.background = ap.accent; pm.style.color = ap.on; pm.innerHTML = I(ap.icon); glyphs(pm); }
+}
+
+// ───────────────────────── actions ─────────────────────────
+const ACT = {
+	app: v => { S.app = v; },
+	tab: v => { const st = cur(); st.tab = v; st.stack = []; st.sheet = null; if (S.app === "home") S.home.hl = ""; },
+	open: v => { cur().stack.push(v); cur().sheet = null; },
+	settings: () => { cur().stack.push("settings"); },
+	back: () => { cur().stack.pop(); },
+	sheet: v => { cur().sheet = v; },
+	close: () => { cur().sheet = null; },
+	snack: v => { cur().sheet = null; snack(v); },
+	lang: v => { cur().lang = v; cur().sheet = null; },
+	// smart home
+	hchip: v => { S.home.chip = v; },
+	eseg: v => { S.home.eseg = v; },
+	light: v => { const l = S.home.lights[v]; l.on = !l.on; },
+	bright: v => { const l = S.home.lights[v]; if (!l.on) l.on = true; else l.b = l.b >= 100 ? 20 : l.b + 20; },
+	fx: v => { const [k, f] = v.split(":"); S.home.lights[k].fx = f; S.home.lights[k].on = true; },
+	pclight: () => { S.home.pcLight = !S.home.pcLight; },
+	pcmode: () => { S.home.pcLight = true; },
+	plug: v => { const p = plugById(v); if (p.on && p.ask) S.home.sheet = "askoff:" + v; else { p.on = !p.on; if (S.home.sheet && !S.home.sheet.startsWith("plug:")) S.home.sheet = null; } },
+	plugoff: v => { plugById(v).on = false; S.home.sheet = null; snack(plugById(v).n + " off"); },
+	toplug: v => { S.home.tab = "sockets"; S.home.stack = []; S.home.hl = v; },
+	toplugapp: v => { S.app = "home"; S.home.tab = "sockets"; S.home.stack = []; S.home.sheet = null; S.home.hl = v; },
+	sensors: () => { S.home.sensors = false; snack("Sensors reset"); },
+	hset: v => { S.home[v] = !S.home[v]; },
+	// printer
+	prlight: () => { S.printer.light = !S.printer.light; },
+	speed: v => { S.printer.speed = v; S.printer.sheet = null; },
+	print: () => { const p = S.printer; p.state = "printing"; p.jobGone = true; p.sheet = null; p.tab = "print"; snack("Cable Clips ×20 started"); },
+	forget: () => { S.printer.jobGone = true; S.printer.sheet = null; },
+	prpause: () => { S.printer.state = S.printer.state === "paused" ? "printing" : "paused"; },
+	prstop: () => { S.printer.state = "ready"; S.printer.sheet = null; snack("Print stopped"); },
+	load: v => { S.printer.loaded = v; S.printer.sheet = null; S.printer.stack = []; S.printer.tab = "filament"; snack(SPOOLS[v].n + " in the printer"); },
+	weighsave: () => { S.printer.sheet = null; snack("Saved"); },
+	pchip: v => { S.printer.chip = v; },
+	pset: v => { S.printer[v] = !S.printer[v]; },
+	demopr: v => { S.printer.state = v; S.printer.stack = []; S.printer.sheet = null; S.printer.tab = "print"; if (v !== "ready") S.printer.jobGone = true; },
+	// system
+	ypc: v => { S.system.pc = v; },
+	tseg: v => { S.system.tseg = v; },
+	kill: v => { S.system.killed.push(v); S.system.sheet = null; snack(PROCS.find(p => p.id === v).n + " ended"); },
+	answer: () => { S.system.answered = true; S.system.sheet = null; snack("Sent to cogi"); },
+	alert: v => { S.system.alerts[v] = !S.system.alerts[v]; },
+	yset: v => { S.system[v] = !S.system[v]; },
+	// remote
+	rpc: v => { S.remote.pc = v; S.remote.sheet = null; },
+	cmd: v => { const r = S.remote; if (v === "dnd") r.dnd = !r.dnd; else if (v === "awake") r.awake = !r.awake; else if (v === "bt") r.bt = !r.bt; else if (v === "bright") r.sheet = "bright"; else snack({ lock: "cogi locked", shot: "Screenshot taken", rec: "Recording", sleep: "cogi sleeps" }[v]); },
+	vol: v => { const r = S.remote; r.vol[v] = r.vol[v] >= 100 ? 0 : Math.min(100, r.vol[v] + 10); },
+	playpause: () => { S.remote.playing = false; },
+	demoplay: v => { S.remote.playing = v === "1"; S.remote.tab = "media"; S.remote.stack = []; S.remote.sheet = null; },
+	rset: v => { S.remote[v] = !S.remote[v]; },
+	// netcore
+	ncq: v => { S.netcore.q = v; },
+};
+document.addEventListener("click", e => {
+	const el = e.target.closest("[data-a]");
+	if (!el || !(screen.contains(el) || sw.contains(el) || notes.contains(el))) return;
+	e.stopPropagation();
+	const f = ACT[el.dataset.a];
+	if (f) { f(el.dataset.v); render(); }
+});
+render();
+</script>
+</body>
+</html>

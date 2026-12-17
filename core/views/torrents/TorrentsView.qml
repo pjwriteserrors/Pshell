@@ -268,7 +268,7 @@ Item {
 						visible: list.count === 0
 						icon: "magnet"
 						title: Torrents.torrents.length === 0 ? "No torrents yet" : "Nothing here"
-						subtitle: Torrents.torrents.length === 0 ? "Click a magnet link or mirror in your browser, paste one above or drop a .torrent file here" : "Nothing in this list right now"
+						subtitle: ""
 					}
 				}
 			}

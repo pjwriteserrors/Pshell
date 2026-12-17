@@ -13,6 +13,9 @@ from common import device_client, Client, Core, free_port, run, wait_for
 from pshell_core import hass, vacuum
 
 TOKEN = "good-token"
+import datetime
+NOW = datetime.datetime.now(datetime.timezone.utc).isoformat()
+OLD = "2026-01-01T10:00:00+00:00"
 DEVICES = [
     {"id": "dev_vac", "name": "Dreame", "name_by_user": "Connor", "manufacturer": "Dreametech", "model": "r2579h", "entry_type": None, "disabled_by": None,
      "connections": [["mac", "70:C9:32:AA:BB:CC"]]},
@@ -63,9 +66,9 @@ class FakeHass:
         self.calls = []
         self.maps = 0
         self.notes_sub = None
-        self.notes = {"dreame_vacuum_70c932aabbcc_clean_sensor": {
-            "notification_id": "dreame_vacuum_70c932aabbcc_clean_sensor", "title": "Dreame",
-            "message": "### Sensors\n**Clean the sensors**", "created_at": "2026-12-15T10:00:00+00:00"},
+        self.notes = {"dreame_vacuum_70:C9:32:AA:BB:CC_clean_sensor": {
+            "notification_id": "dreame_vacuum_70:C9:32:AA:BB:CC_clean_sensor", "title": "Dreame",
+            "message": "### Sensors\n**Clean the sensors**", "created_at": NOW},
             "other": {"notification_id": "other", "title": "x", "message": "Login attempt failed", "created_at": None}}
 
     async def ws(self, request):
@@ -177,6 +180,17 @@ async def main():
     await wait_for(lambda: home.hass.states["camera.connor_map_data"]["state"].endswith("05"), 3)
     await ev.get(f"/api/smarthome/nodes/{vac}/vacuum/map")
     assert fake.maps == 2
+    # while it drives the map comes again after LIVE_AGE even when the camera's state lags
+    await fake.change("vacuum.connor", "cleaning")
+    await wait_for(lambda: home.hass.states["vacuum.connor"]["state"] == "cleaning", 3)
+    await ev.get(f"/api/smarthome/nodes/{vac}/vacuum/map")
+    assert fake.maps == 2
+    vacuum.LIVE_AGE = 0
+    await ev.get(f"/api/smarthome/nodes/{vac}/vacuum/map")
+    assert fake.maps == 3
+    vacuum.LIVE_AGE = 3
+    await fake.change("vacuum.connor", "docked")
+    await wait_for(lambda: home.hass.states["vacuum.connor"]["state"] == "docked", 3)
 
     # commands: admins only, a short list, this device's entities only
     ro = await device_client(core, lu)
@@ -222,15 +236,19 @@ async def main():
     status, data = await ev.get("/api/smarthome")
     assert next(n for n in data["nodes"] if n["id"] == vac)["view"]["care"] == ["Sensors"], data["nodes"]
     assert len(cares) == 1 and cares[0]["title"] == "Sensors" and cares[0]["text"] == "Connor" and cares[0]["node"] == vac, cares
-    filt = {"notification_id": "dreame_vacuum_70c932aabbcc_replace_filter", "title": "Dreame",
-            "message": "Replace the filter\n![map](/api/camera_proxy/camera.connor_map)", "created_at": "2026-12-15T11:00:00+00:00"}
+    filt = {"notification_id": "dreame_vacuum_70:C9:32:AA:BB:CC_replace_filter", "title": "Dreame",
+            "message": "Replace the filter\n![map](/api/camera_proxy/camera.connor_map)", "created_at": NOW}
     await fake.note("added", filt)
     await wait_for(lambda: any(k == "vacuum_notes" and len(d["notes"]) == 2 for k, d in seen), 3)
     assert [n["title"] for n in home.notices.items if n["kind"] == "vacuum_care"] == ["Sensors", "Replace the filter"]
     await fake.note("updated", filt)                       # the same text again: no second notice
-    done = {"notification_id": "dreame_vacuum_70c932aabbcc_cleanup_completed", "title": "Dreame", "message": "Cleaning done", "created_at": None}
-    await fake.note("added", done)                         # a finished run is shown, not told
-    await wait_for(lambda: any(k == "vacuum_notes" and len(d["notes"]) == 3 for k, d in seen), 3)
+    done = {"notification_id": "dreame_vacuum_70:C9:32:AA:BB:CC_cleanup_completed_1795366145", "title": "Dreame", "message": "Cleaning done", "created_at": None}
+    await fake.note("added", done)                         # a finished run is neither shown nor told
+    old = {"notification_id": "dreame_vacuum_70:C9:32:AA:BB:CC_error_1", "title": "Dreame", "message": "Wheels are suspended", "created_at": OLD}
+    await fake.note("added", old)                          # long in Home Assistant: shown, not told
+    await wait_for(lambda: len(home.hass.notes) == 5, 3)
+    status, data = await ev.get(f"/api/smarthome/nodes/{vac}/vacuum")
+    assert [n["kind"] for n in data["notes"]] == ["error", "clean_sensor", "replace_filter"], data["notes"]
     assert len([n for n in home.notices.items if n["kind"] == "vacuum_care"]) == 2
     status, data = await ro.post(f"/api/smarthome/nodes/{vac}/vacuum/dismiss", {"id": filt["notification_id"]})
     assert status == 403
@@ -239,9 +257,9 @@ async def main():
     status, data = await lu.post(f"/api/smarthome/nodes/{vac}/vacuum/dismiss", {"id": filt["notification_id"]})
     assert status == 200 and fake.calls[-1] == ("persistent_notification", "dismiss", {"notification_id": filt["notification_id"]}, None), fake.calls[-1]
     await fake.note("removed", filt)
-    await wait_for(lambda: len(home.hass.notes) == 3, 3)
+    await wait_for(lambda: len(home.hass.notes) == 4, 3)
     status, data = await ev.get(f"/api/smarthome/nodes/{vac}/vacuum")
-    assert [n["kind"] for n in data["notes"]] == ["clean_sensor", "cleanup_completed"], data["notes"]
+    assert [n["kind"] for n in data["notes"]] == ["error", "clean_sensor"], data["notes"]
 
     await lu.close()
     await ev.close()

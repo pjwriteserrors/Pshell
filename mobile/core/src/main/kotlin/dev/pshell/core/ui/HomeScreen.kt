@@ -21,9 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,9 +41,12 @@ import dev.pshell.lib.core.Addresses
 import dev.pshell.lib.ui.Theme
 
 @Composable
-fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: () -> Unit) {
+fun HomeScreen(
+	app: App, shell: Shell, onReview: (VaultMember) -> Unit, onSearch: () -> Unit, onSettings: () -> Unit,
+	onPc: (String) -> Unit, onStore: () -> Unit,
+	onIdeas: () -> Unit, onIdea: (String) -> Unit, onNewIdea: (Boolean) -> Unit,
+) {
 	val store = app.store
-	val account by app.core.account.collectAsState()
 	val base by app.core.base.collectAsState()
 	val vpn by app.core.vpn.collectAsState()
 	val live by store.live.collectAsState()
@@ -54,36 +54,20 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 	val pcs by store.pcs.collectAsState()
 	val apps by store.apps.collectAsState()
 	val views by app.links.views.collectAsState()
-	var query by rememberSaveable { mutableStateOf("") }
 	val me = app.core.deviceId
 	val request = vault?.takeIf { it.inVault }?.pending?.firstOrNull { it.device != me }
 
 	Body(onRefresh = { store.refreshStart() }) {
-		// .hello
-		Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-			val name = account?.name.orEmpty()
-			Box(
-				Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Theme.colors.primary, Theme.colors.pink), Offset.Zero, Offset.Infinite)),
-				contentAlignment = Alignment.Center,
-			) {
-				Text(name.take(1).uppercase(), color = Theme.colors.onPrimary, style = Theme.text(16f, 700))
+		PageHeader(tr("Home"), actions = listOf(HeaderAction("magnify", onClick = onSearch), HeaderAction("cog_outline", onClick = onSettings)))
+		Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			Dot(if (live) DotState.On else DotState.Warn)
+			val where = when (Addresses.where(base, vpn)) {
+				Addresses.Where.Home -> if (Lang.de) "Zuhause" else "Home"
+				Addresses.Where.Vpn -> "VPN"
+				else -> base?.removePrefix("http://")?.removePrefix("https://").orEmpty()
 			}
-			Column(Modifier.weight(1f)) {
-				Text(name, color = Theme.colors.fg, style = Theme.text(22f, 750, (-0.5).sp))
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-					Dot(if (live) DotState.On else DotState.Warn)
-					val where = when (Addresses.where(base, vpn)) {
-						Addresses.Where.Home -> "Home"
-						Addresses.Where.Vpn -> "VPN"
-						else -> base?.removePrefix("http://")?.removePrefix("https://").orEmpty()
-					}
-					Text(if (live) "$where · all in sync" else where, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
-				}
-			}
-			IconBtn("bell_outline", onBell)
+			Text(if (live) tr("%s · all in sync", where) else where, color = Theme.colors.muted, style = Theme.text(12.5f), maxLines = 1)
 		}
-
-		Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
 
 		if (request != null) {
 			// .ask
@@ -94,9 +78,9 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 				Glyph("shield_lock_outline", 24f, Theme.colors.primary)
 				Column(Modifier.weight(1f)) {
 					Text(request.name, color = Theme.colors.fg, style = Theme.text(14.5f, 700))
-					Text("wants into the vault", color = Theme.colors.fg, style = Theme.text(13.5f))
+					Text(tr("wants into the vault"), color = Theme.colors.fg, style = Theme.text(13.5f))
 				}
-				Btn("Review", { onReview(request) }, height = 36.dp, size = 13f, padding = 14.dp)
+				Btn(tr("Review"), { onReview(request) }, height = 36.dp, size = 13f, padding = 14.dp)
 			}
 		}
 
@@ -104,18 +88,22 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 			Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 				pcs.chunked(2).forEach { row ->
 					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						row.forEach { pc -> PcCard(app, shell, pc, app.links.view(pc, views), Modifier.weight(1f)) }
+						row.forEach { pc -> PcCard(app, shell, pc, app.links.view(pc, views), Modifier.weight(1f)) { onPc(pc.id) } }
 						if (row.size == 1) Spacer(Modifier.weight(1f))
 					}
 				}
 			}
 		}
 
-		val shown = apps.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
-		if (shown.isNotEmpty()) {
-			dev.pshell.lib.ui.Section("Apps")
+		IdeasCard(app, onList = onIdeas, onOpen = onIdea, onNew = onNewIdea)
+
+		if (apps.isNotEmpty()) {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Box(Modifier.weight(1f)) { dev.pshell.lib.ui.Section(tr("Apps")) }
+				Text(tr("Store"), Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onStore).padding(horizontal = 8.dp, vertical = 4.dp), color = Theme.colors.primary, style = Theme.text(13f, 650))
+			}
 			Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-				shown.chunked(4).forEach { row ->
+				apps.chunked(4).forEach { row ->
 					Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						row.forEach { item -> AppTile(item, Modifier.weight(1f)) { shell.launch(item.pkg) } }
 						repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -128,7 +116,7 @@ fun HomeScreen(app: App, shell: Shell, onReview: (VaultMember) -> Unit, onBell: 
 
 /** `.pc` */
 @Composable
-private fun PcCard(app: App, shell: Shell, pc: Pc, view: LinkView?, modifier: Modifier) {
+private fun PcCard(app: App, shell: Shell, pc: Pc, view: LinkView?, modifier: Modifier, onOpen: () -> Unit) {
 	val awake = pc.online || view?.linked == true
 	// the state reads before the text: green wash when open, amber when locked, flat asleep
 	val tone = when {
@@ -139,7 +127,7 @@ private fun PcCard(app: App, shell: Shell, pc: Pc, view: LinkView?, modifier: Mo
 	}
 	val background = if (tone != null) Brush.linearGradient(listOf(tone.copy(alpha = 0.22f).compositeOver(Theme.colors.surface), Theme.colors.surface), Offset.Zero, Offset(500f, 700f))
 	else Brush.linearGradient(listOf(Theme.colors.surface, Theme.colors.surface))
-	Column(modifier.clip(RoundedCornerShape(26.dp)).background(background).padding(horizontal = 16.dp, vertical = 15.dp)) {
+	Column(modifier.clip(RoundedCornerShape(26.dp)).background(background).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 15.dp)) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background((tone ?: Theme.colors.faint).copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
 				Glyph(Format.kindIcon(pc.kind), 21f, tone ?: Theme.colors.muted)
@@ -165,12 +153,12 @@ fun pcDot(pc: Pc, view: LinkView? = null) = when {
 
 /** Locked or not from the PC's own link; core's remote power without one. */
 fun pcState(pc: Pc, view: LinkView? = null) = when {
-	view?.locked == true -> "Awake · locked"
-	view?.locked == false -> "Awake · unlocked"
-	pc.online && pc.session -> "Awake · signed in"
-	pc.online || view?.linked == true -> "Awake"
-	pc.waking -> "Waking"
-	else -> "Asleep"
+	view?.locked == true -> tr("Awake · locked")
+	view?.locked == false -> tr("Awake · unlocked")
+	pc.online && pc.session -> tr("Awake · signed in")
+	pc.online || view?.linked == true -> tr("Awake")
+	pc.waking -> tr("Waking")
+	else -> tr("Asleep")
 }
 
 /** `.pc .acts span` */

@@ -2571,5 +2571,10 @@ def for_collections(names, home=None, state=None, store=None, nas=None, mount=na
         "health": lambda: Health(state, store),
         "training": lambda: Mirror("training", state),
         "food": lambda: Mirror("food", state, scope="household"),
+        "kitchen": lambda: Mirror("kitchen", state, scope="household"),
+        # the household's AI requests (Skin's product ratings, skinai.py; Kitchen's recipe imports, kitchenai.py): a copy only
+        "ai": lambda: Mirror("ai", state, scope="household"),
+        # netcore's Ideas; this PC writes the mockups of the ones that ask (ideaai.py): a copy only
+        "ideas": lambda: Mirror("ideas", state),
     }
     return [known[name]() for name in names if name in known]

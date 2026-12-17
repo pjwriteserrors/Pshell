@@ -72,6 +72,80 @@ Singleton {
 
 	readonly property var shown: root.games.filter(game => !game.hidden)
 
+	// ── the other PCs' games ──────────────────────────────────────────────
+	// their libraries come with the sync (games.py remote); the library
+	// shows the one picked here ("" = this PC) with the same shelves and
+	// covers, and Play there walks Remote's way: wake, sign in, the game,
+	// Sunshine, Moonlight here
+	property string pc: ""
+	// [{ host, name, kind, at, steam, count }]
+	property var remotePcs: []
+	// host → [game]
+	property var remoteGames: ({})
+	property bool remoteLoading: false
+	readonly property bool remote: root.pc !== ""
+	readonly property var library: root.remote ? (root.remoteGames[root.pc] ?? []) : root.games
+	readonly property var pcDevice: root.remote ? root.deviceOf(root.pc) : null
+	// what runs on the picked PC (its shell reports it to core)
+	readonly property var pcRunning: root.pcDevice?.games ?? []
+
+	// Remote's PC for a host of the sync
+	function deviceOf(host) {
+		if (!Plugins.on("remote-pcs")) return null;
+		const name = String(host).toLowerCase();
+		return Remote.devices.find(d => String(d.host ?? "").toLowerCase() === name) ?? Remote.devices.find(d => String(d.name ?? "").toLowerCase() === name) ?? null;
+	}
+
+	function loadRemote() {
+		if (root.remoteLoading) return;
+		root.remoteLoading = true;
+		root.call(["remote"], () => root.remoteLoading = false, answer => {
+			if (!answer.pcs) return;
+			if (JSON.stringify(answer.pcs) !== JSON.stringify(root.remotePcs)) root.remotePcs = answer.pcs;
+			if (JSON.stringify(answer.games) !== JSON.stringify(root.remoteGames)) root.remoteGames = answer.games ?? {};
+			if (root.pc !== "" && !answer.pcs.some(each => each.host === root.pc)) root.pc = "";
+			root.fallbackPc();
+		});
+	}
+
+	// nothing to play here: the library opens on a PC that has games
+	function fallbackPc() {
+		if (root.pc === "" && root.loaded && root.games.length === 0 && root.remotePcs.length > 0) root.setPc(root.remotePcs[0].host);
+	}
+
+	onLoadedChanged: root.fallbackPc()
+
+	// the picked PC's state (awake, what runs there) while the library is up
+	Timer {
+		// Remote only once a PC is picked: Games is built early, and pulling
+		// Remote's singletons in here went past Qt's creation depth (Torrents,
+		// Downloads … came up empty)
+		interval: root.remote && Remote.travelling ? 2500 : 5000
+		repeat: true
+		triggeredOnStart: true
+		running: root.watched && root.remote && Plugins.on("remote-pcs")
+		onTriggered: Remote.refresh()
+	}
+
+	function setPc(host) {
+		if (host === root.pc) return;
+		root.pc = host;
+		if (host !== "" && Plugins.on("remote-pcs")) Remote.refresh();
+	}
+
+	// Play on the picked PC: Remote takes it from here
+	function playThere(id) {
+		const game = root.shownGame(id);
+		const device = root.pcDevice;
+		if (!game || !device) return;
+		Remote.play(device.id, game.id, game.name);
+	}
+
+	function stopThere(id) {
+		const device = root.pcDevice;
+		if (device) Remote.stopGame(device.id, id);
+	}
+
 	// ── shelves ────────────────────────────────────────────────────────────
 	// the user's own: [{ id, name, games: [id …] }], in their order; the
 	// genres' come from the games (Steam's store, games.py genres)
@@ -171,6 +245,18 @@ Singleton {
 		return root.games.find(each => each.id === id) ?? null;
 	}
 
+	// a game of the library shown (this PC's or the picked PC's)
+	function shownGame(id) {
+		return root.library.find(each => each.id === id) ?? null;
+	}
+
+	// whether a game runs where it lives: another PC's (`pc`) as its shell reports it
+	function runs(game) {
+		if (!game) return false;
+		if (game.pc) return (root.deviceOf(game.pc)?.games ?? []).indexOf(game.id) >= 0;
+		return root.running.indexOf(game.id) >= 0;
+	}
+
 	function isRunning(id) {
 		return root.running.indexOf(id) >= 0;
 	}
@@ -249,6 +335,20 @@ Singleton {
 			Sounds.play("gameStart");
 			root.launched(id);
 			root.pollRunning();
+		});
+	}
+
+	// a start asked for by another PC (Remote, power_command game): the
+	// library need not be read; done({error} | {via})
+	function launchFor(id, done) {
+		root.call(["launch", id, ""], answer => {
+			if (!answer.error) {
+				root.started = id;
+				startedTimeout.restart();
+				root.launched(id);
+				root.pollRunning();
+			}
+			if (done) done(answer);
 		});
 	}
 

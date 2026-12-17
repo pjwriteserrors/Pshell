@@ -1,5 +1,6 @@
 package dev.pshell.words.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pshell.lib.ui.Card
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.PageHeader
+import dev.pshell.lib.ui.PickSheet
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
@@ -88,18 +93,12 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 	val detected = result?.source.orEmpty()
 	Box {
 		Body {
-			dev.pshell.lib.ui.LargeTitle("Translate", Modifier.padding(bottom = 10.dp))
-			// `.langs`
-			Row(Modifier.padding(bottom = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				LangButton(if (source == "auto") detected.takeIf { it.isNotEmpty() }?.let(Languages::name) ?: "Auto" else Languages.name(source), Modifier.weight(1f)) { picking = "from" }
-				Box(Modifier.size(40.dp).clip(CircleShape).background(Theme.colors.surface).clickable {
-					val done = result ?: return@clickable
-					val from = if (source == "auto") done.source else source
-					repo.setSource(done.target)
-					repo.setTarget(from.ifEmpty { "auto" })
-					nav.text = done.text
-				}, contentAlignment = Alignment.Center) { Glyph("swap_horizontal", 19f) }
-				LangButton(if (target == "auto") result?.target?.let(Languages::name) ?: "Auto" else Languages.name(target), Modifier.weight(1f)) { picking = "to" }
+			PageHeader(tr("Translate"))
+			// the source language: the common ones as chips, the others from the sheet
+			ChipRow(Modifier.padding(bottom = 10.dp)) {
+				for (code in listOf("auto", "de", "en")) KitChip(Languages.name(code), on = source == code) { repo.setSource(code) }
+				val other = source !in listOf("auto", "de", "en")
+				KitChip(if (other) Languages.name(source) else tr("More"), on = other, icon = "chevron_down") { picking = "from" }
 			}
 			// `.pane`: the text
 			Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -110,7 +109,7 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 					)
 				}
 				Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text(if (source == "auto" && detected.isNotEmpty() && current != null) "Detected: ${Languages.name(detected)}" else "", color = Theme.colors.muted, style = Theme.text(12f))
+					Text(if (source == "auto" && detected.isNotEmpty() && current != null) tr("Detected: %s", Languages.name(detected)) else "", color = Theme.colors.muted, style = Theme.text(12f))
 					Spacer(Modifier.weight(1f))
 					FootButton("microphone_outline") { shell.listen(source) { heard -> nav.text = heard } }
 					FootButton("close") { nav.text = "" }
@@ -123,7 +122,7 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 					Text(
 						when {
 							shown != null -> shown.text
-							failed -> "Translation failed"
+							failed -> tr("Translation failed")
 							else -> ""
 						},
 						Modifier.fillMaxWidth().heightIn(min = 60.dp),
@@ -135,16 +134,23 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 						style = Theme.text(18f, 600).copy(lineHeight = 25.sp),
 					)
 					Row(Modifier.padding(top = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-						Text(shown?.provider.orEmpty(), color = Theme.colors.muted, style = Theme.text(12f))
+						Text(listOfNotNull(shown?.target?.takeIf { it.isNotEmpty() }?.let(Languages::name), shown?.provider?.takeIf { it.isNotEmpty() }).joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12f))
 						Spacer(Modifier.weight(1f))
 						val dark = Color.Black.copy(alpha = 0.18f)
+						FootButton("swap_horizontal", dark) {
+							val done = result ?: return@FootButton
+							val from = if (source == "auto") done.source else source
+							repo.setSource(done.target)
+							repo.setTarget(from.ifEmpty { "auto" })
+							nav.text = done.text
+						}
 						FootButton("volume_high", dark) { shown?.let { app.speech.say(it.text, it.target) } }
 						FootButton("content_copy", dark) { shown?.let { shell.copy(it.text) } }
 					}
 				}
 			}
 			if (recent.isNotEmpty()) {
-				dev.pshell.lib.ui.Section("Recent")
+				dev.pshell.lib.ui.Section(tr("Recent"))
 				val now = System.currentTimeMillis()
 				Card(tight = true) {
 					Column {
@@ -156,35 +162,10 @@ fun TranslateScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		if (picking.isNotEmpty()) {
-			val from = picking == "from"
-			Sheet({ picking = "" }) {
-				Text(if (from) "Translate from" else "Translate to", Modifier.padding(bottom = 12.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
-				val selected = if (from) source else target
-				Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-					for (row in Languages.all.chunked(2)) {
-						Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-							for (language in row) GridChoice(language.name, language.code == selected, Modifier.weight(1f)) {
-								if (from) repo.setSource(language.code) else repo.setTarget(language.code)
-								picking = ""
-							}
-							if (row.size == 1) Spacer(Modifier.weight(1f))
-						}
-					}
-				}
-			}
-		}
+		if (picking == "from") PickSheet(
+			tr("Translate from"), Languages.all.map { it.code }, source, { Languages.name(it) },
+			{ repo.setSource(it); picking = "" }, { picking = "" },
+		)
 	}
 }
 
-/** `.langs .l`: a language and its chevron */
-@Composable
-private fun LangButton(text: String, modifier: Modifier, onClick: () -> Unit) {
-	Row(
-		modifier.height(44.dp).clip(CircleShape).background(Theme.colors.surface2).clickable(onClick = onClick),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-	) {
-		Text(text, color = Theme.colors.fg, style = Theme.text(14f, 600), maxLines = 1)
-		Glyph("chevron_down", 16f, Theme.colors.muted)
-	}
-}

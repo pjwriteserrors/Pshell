@@ -1,5 +1,7 @@
 package dev.pshell.files.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,6 +64,7 @@ interface Shell {
 	fun openFile(file: File, name: String)
 
 	fun share(file: File, name: String)
+	fun shareText(text: String)
 
 	/** a file the phone has (a content URI) */
 	fun openUri(uri: String, name: String)
@@ -75,9 +78,8 @@ interface Shell {
 
 enum class TabId(val label: String, val icon: String) {
 	Files("Files", "folder_outline"),
-	Downloads("Downloads", "download_outline"),
-	Shelves("Shelves", "tray_full"),
 	Transfers("Transfers", "swap_horizontal"),
+	Shelves("Shelves", "tray_full"),
 }
 
 sealed interface Page {
@@ -88,6 +90,8 @@ sealed interface Page {
 	data class Collected(override val pc: String, val collection: Collection) : Page
 	data class Found(override val pc: String, val path: String, val query: String) : Page
 	data class View(override val pc: String, val entry: Entry, val among: List<Entry>) : Page
+	data object Settings : Page { override val pc = "" }
+	data object Offline : Page { override val pc = "" }
 }
 
 /** A bottom sheet over the screen; one at a time. */
@@ -96,17 +100,35 @@ sealed interface Sheet {
 	data class Choose(val title: String, val choices: List<Choice>) : Sheet
 }
 
+/** A transfer's label ("3 files", "12 photos" are stored in English) as shown. */
+fun labelName(label: String): String {
+	val m = Regex("(\\d+) (files|photos)").matchEntire(label) ?: return label
+	val n = m.groupValues[1].toInt()
+	return if (m.groupValues[2] == "files") trn(n, "%d file", "%d files") else trn(n, "%d photo", "%d photos")
+}
+
+/** A phone-side name ("Phone" is the stored one) as shown. */
+fun placeName(name: String): String = when (name) {
+	"Phone" -> tr("Phone")
+	"Shelf" -> tr("Shelf")
+	else -> name
+}
+
 /** A line of a [Sheet.Choose]. */
 data class Choice(val icon: String, val label: String, val sub: String = "", val color: String = "", val run: () -> Unit)
 
-/** The Downloads tab's three lists. */
-enum class DownloadsView { Browser, Torrents, Phone }
+/** The Transfers tab's filter chips. */
+enum class TransferFilter(val label: String) { All("All"), Downloads("Downloads"), Torrents("Torrents"), Devices("Devices") }
+
+/** A question before something that cannot be undone. */
+data class Confirm(val title: String, val confirm: String, val run: () -> Unit)
 
 class Nav {
 	var tab by mutableStateOf(TabId.Files)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
-	var downloads by mutableStateOf(DownloadsView.Browser)
+	var transfers by mutableStateOf(TransferFilter.All)
+	var confirm by mutableStateOf<Confirm?>(null)
 
 	/** a dialog that asks for a text: (title, start, confirm, done) */
 	var ask by mutableStateOf<Asking?>(null)
@@ -140,9 +162,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -164,14 +186,16 @@ private fun Topics(app: App, nav: Nav) {
 	val repo = app.repo
 	val pcs by app.core.pcs.collectAsState()
 	val selected by repo.selected.collectAsState()
-	val pc = Repo.choose(if (selected == Repo.PHONE) "" else selected, pcs)?.takeIf { it.linked }?.id
+	val transferPc by repo.transferPc.collectAsState()
+	val pc = Repo.choose(if (selected == Repo.PHONE || selected == Repo.NAS) "" else selected, pcs)?.takeIf { it.linked }?.id
 	if (pc != null) key(pc) {
-		if (nav.tab == TabId.Files && selected != Repo.PHONE) LaunchedEffect(pc) { app.core.topic(pc, "library").collect { repo.library.value = Library.of(it) } }
-		if (nav.tab == TabId.Downloads) {
-			LaunchedEffect(pc) { app.core.topic(pc, "downloads").collect { json -> repo.takeDownloads(json); repo.widgetDownloads(repo.downloads.value) } }
-			LaunchedEffect(pc) { app.core.topic(pc, "torrents").collect { repo.torrents.value = Torrents.of(it) } }
-		}
+		if (nav.tab == TabId.Files && selected != Repo.PHONE && selected != Repo.NAS) LaunchedEffect(pc) { app.core.topic(pc, "library").collect { repo.library.value = Library.of(it) } }
 		if (nav.tab == TabId.Shelves || nav.tab == TabId.Files) LaunchedEffect(pc) { app.core.topic(pc, "shelves").collect { if (it != null) repo.takeShelves(it) } }
+	}
+	val tpc = Repo.choose(transferPc, pcs)?.takeIf { it.linked }?.id
+	if (tpc != null && nav.tab == TabId.Transfers) key(tpc) {
+		LaunchedEffect(tpc) { app.core.topic(tpc, "downloads").collect { json -> repo.takeDownloads(json); repo.widgetDownloads(repo.downloads.value) } }
+		LaunchedEffect(tpc) { app.core.topic(tpc, "torrents").collect { repo.torrents.value = Torrents.of(it) } }
 	}
 	if (nav.tab == TabId.Transfers) for (one in pcs.filter { it.linked }) key(one.id) {
 		LaunchedEffect(one.id) { app.core.topic(one.id, "pcs").collect { repo.takePcs(one.id, it) } }
@@ -190,7 +214,6 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		snackbar.showSnackbar(text)
 	}
 	Topics(app, nav)
-	BackHandler(nav.sheet != null) { nav.sheet = null }
 	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.sheet == null && nav.pages.isEmpty() && magnet != null) { repo.magnet.value = null }
 	BackHandler(nav.sheet == null && nav.pages.isEmpty() && magnet == null && nav.tab != TabId.Files) { nav.go(TabId.Files) }
@@ -200,11 +223,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 			Box(Modifier.fillMaxSize().then(if (page is Page.View) Modifier else Modifier.statusBarsPadding()).then(if (page != null && page !is Page.View) Modifier.navigationBarsPadding() else Modifier)) {
 				when (page) {
 					is Page.View -> ViewerScreen(app, shell, nav, page)
+					Page.Settings -> SettingsScreen(app, nav)
+					Page.Offline -> OfflineScreen(app, nav)
 					null -> when (nav.tab) {
 						TabId.Files -> FilesScreen(app, shell, nav)
-						TabId.Downloads -> DownloadsScreen(app, shell, nav)
-						TabId.Shelves -> ShelvesScreen(app, shell, nav)
 						TabId.Transfers -> TransfersScreen(app, shell, nav)
+						TabId.Shelves -> ShelvesScreen(app, shell, nav)
 					}
 					else -> FolderScreen(app, shell, nav, page)
 				}
@@ -212,9 +236,10 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 				}
 			}
-			if (page == null) dev.pshell.lib.ui.Dock(TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+			dev.pshell.lib.ui.Dock(TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 		}
 		Sheets(app, shell, nav)
 		nav.ask?.let { asking -> AskText(asking) { nav.ask = null } }
+		nav.confirm?.let { c -> dev.pshell.lib.ui.ConfirmSheet(c.title, c.confirm, onConfirm = { nav.confirm = null; c.run() }, onDismiss = { nav.confirm = null }) }
 	}
 }

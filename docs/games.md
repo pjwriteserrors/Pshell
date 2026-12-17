@@ -318,6 +318,33 @@ has none).
 Testing: `PSHELL_PARTY_TEST_PADS=1` lets uinput pads named "Pshell test pad …"
 count, `PSHELL_PARTY_ONLY_TEST_PADS=1` hides every real controller.
 
+## Another PC's games
+
+The library also shows the games of the other PCs (mockup `docs/mockups/games-remote.html`): a
+switch beside the title (this PC and every other one with games, a ring while it sleeps) picks whose
+games the shelves, the grid and the covers show – the same views as here. They come from the sync,
+so they show while that PC sleeps: `games.py remote` reads the `games` collection out of
+`sync.db` (the records every PC exports for the phone, docs/games-app.md), leaves this PC and the
+games whose program is gone out, writes a record's `thumb` as a file and fetches the Steam pictures
+into `~/.cache/pshell/games/remote/` (a line at once, another with the pictures and their colours).
+The landing page's numbers come from the records (play time, the last four weeks from their
+sessions). With no game of its own the library opens on the first PC that has some.
+
+*Play on <pc>* walks Remote's way (`Remote.play`, `core/services/Remote.qml`): woken with `login`
+and `stream` when it sleeps, signed in, the game started there (pcore `command {action: game, game,
+stream}` → `power_command` → that PC's shell runs `games.py launch` and notes the stream), Sunshine,
+Moonlight here with its desktop. `RemotePlay.qml` shows the steps over the library; once Moonlight's
+window is up the library goes. A PC tells core what runs on it with its session report
+(`games`, every change), so the step is done when the game is seen running there, and a start
+that failed comes back as `game_error`. A game that runs there has *Stream* and *Stop*
+(`game-stop` → `games.py stop` there). The user's own shelves, favourites, Proton, covers and the
+landing page's achievements stay with this PC's games; another PC's has the genres' shelves only.
+The PCs are matched by the host the sync names and Remote's devices (its reported host, else its
+name); a PC that is not among Remote PCs shows its games without Play.
+
+The Remote PCs popup (`>pc`) shows the last played games of the picked PC under it: a cover plays
+it the same way, *All games* opens the library on that PC.
+
 ## On the phone
 
 The Games app (`mobile/apps/games`, docs/games-app.md) shows the library of every PC, plays a game

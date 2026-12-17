@@ -1,5 +1,6 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,6 @@ import dev.pshell.calendar.data.Text as Say
 import dev.pshell.calendar.data.Watch
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.str
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -61,7 +61,16 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 
-enum class Kind(val label: String) { Parcels("Parcels"), Prices("Prices"), Pages("Pages"), Gifts("Gifts") }
+enum class Kind {
+	Parcels, Prices, Pages, Gifts;
+
+	val label: String get() = when (this) {
+		Parcels -> tr("Parcels")
+		Prices -> tr("Prices")
+		Pages -> tr("Pages")
+		Gifts -> tr("Gifts")
+	}
+}
 
 /** Mockup screen 4: parcels, prices, pages and gift ideas (core's watches). */
 @Composable
@@ -87,21 +96,19 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 
 	Box(Modifier.fillMaxSize()) {
 		Body(onRefresh = { repo.refreshAll() }, bottom = 90) {
-			Title("Tracking") {
-				IconBtn("barcode_scan") {
-					shell.scan { scanned ->
-						number = Parcels.numberIn(scanned) ?: Parcels.clean(scanned)
-						kind = Kind.Parcels
-						adding = Kind.Parcels
-					}
+			dev.pshell.lib.ui.PageHeader(tr("Tracking"), actions = listOf(dev.pshell.lib.ui.HeaderAction("barcode_scan") {
+				shell.scan { scanned ->
+					number = Parcels.numberIn(scanned) ?: Parcels.clean(scanned)
+					kind = Kind.Parcels
+					adding = Kind.Parcels
 				}
-			}
-			Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			}))
+			dev.pshell.lib.ui.ChipRow(Modifier.padding(bottom = 12.dp)) {
 				val counts = mapOf(
 					Kind.Parcels to watches.count { it.parcel && !it.done }, Kind.Prices to watches.count { it.priceWatch },
 					Kind.Pages to watches.count { it.page }, Kind.Gifts to 0,
 				)
-				for (k in Kind.entries) ToggleChip(if ((counts[k] ?: 0) > 0) "${k.label} · ${counts[k]}" else k.label, kind == k) { kind = k }
+				for (k in Kind.entries) dev.pshell.lib.ui.KitChip(if ((counts[k] ?: 0) > 0) "${k.label} · ${counts[k]}" else k.label, kind == k) { kind = k }
 			}
 
 			when (kind) {
@@ -116,12 +123,12 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 					}
 					val done = watches.filter { it.parcel && it.done }
 					if (done.isNotEmpty()) {
-						Label("Delivered")
+						Label(tr("Delivered"))
 						Card(tight = true) { for (parcel in done.take(10)) ParcelRow(parcel, today) { nav.push(Page.Parcel(parcel.id)) } }
 					}
 					val fallen = watches.filter { it.priceWatch && (it.change ?: 0.0) < 0 }
 					if (fallen.isNotEmpty()) {
-						Label("Prices")
+						Label(tr("Prices"))
 						Card(tight = true) { for (w in fallen) PriceRow(w) { acting = w } }
 					}
 				}
@@ -142,7 +149,7 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 						val title = person?.let { p ->
 							val day = p.birthday?.next(today)
 							if (day == null) p.name else p.name + " · " + Say.short(day) + (p.birthday.age(day)?.let { " · $it" } ?: "")
-						} ?: "Others"
+						} ?: tr("Others")
 						Label(title)
 						Card(tight = true) {
 							for (w in list) ListRow(
@@ -158,7 +165,7 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		Fab("plus", "Add") {
+		Fab("plus", tr("Add")) {
 			if (kind == Kind.Gifts) gift = Watch("", "product", "", "", "", false, "", "", null) else {
 				number = ""
 				adding = kind
@@ -181,7 +188,7 @@ fun TrackingScreen(app: App, shell: Shell, nav: Nav) {
 private fun PriceRow(w: Watch, onClick: () -> Unit) {
 	ListRow(
 		"tag_outline", w.name, iconColor = Theme.colors.blue, onClick = onClick,
-		subtitle = { Sub(w.target?.let { "Target " + Say.money(it, w.currency) } ?: w.error.ifEmpty { w.url.removePrefix("https://").substringBefore('/') }) },
+		subtitle = { Sub(w.target?.let { tr("Target %s", Say.money(it, w.currency)) } ?: w.error.ifEmpty { w.url.removePrefix("https://").substringBefore('/') }) },
 	) {
 		Column(horizontalAlignment = Alignment.End) {
 			w.price?.let { Text(Say.money(it, w.currency), color = Theme.colors.fg, style = Theme.text(15f, 700)) }
@@ -213,9 +220,9 @@ private fun ClipboardOffer(repo: Repo, shell: Shell, watches: List<Watch>, onTra
 		Glyph("content_paste", 24f, Theme.colors.primary)
 		Column(Modifier.weight(1f).clickable { dismissed = number; found = null }) {
 			Text(number, color = Theme.colors.fg, style = Theme.text(14.5f, 700), maxLines = 1)
-			Text(listOf(carrier, "from the clipboard").filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.fg, style = Theme.text(13.5f))
+			Text(listOf(carrier, tr("from the clipboard")).filter { it.isNotEmpty() }.joinToString(" · "), color = Theme.colors.fg, style = Theme.text(13.5f))
 		}
-		Btn("Track", {
+		Btn(tr("Track"), {
 			dismissed = number
 			found = null
 			onTrack(number)
@@ -238,14 +245,14 @@ private fun AddParcel(repo: Repo, initial: String, onDismiss: () -> Unit) {
 		delay(400)
 		carrier = repo.detect(clean)?.get("name")?.str.orEmpty()
 	}
-	Ask("Parcel", "Track", {
+	Ask(tr("Parcel"), tr("Track"), {
 		scope.launch {
 			val fields = mapOf("kind" to JsonPrimitive("parcel"), "number" to JsonPrimitive(Parcels.clean(number)), "label" to JsonPrimitive(label.trim()))
 			if (repo.addWatch(fields)) onDismiss()
 		}
 	}, onDismiss, enabled = Parcels.looksLike(Parcels.clean(number))) {
-		Field(number, { number = it }, "Tracking number", mono = true, background = Theme.colors.surface2)
-		Field(label, { label = it }, "Name", background = Theme.colors.surface2)
+		Field(number, { number = it }, tr("Tracking number"), mono = true, background = Theme.colors.surface2)
+		Field(label, { label = it }, tr("Name"), background = Theme.colors.surface2)
 		if (carrier.isNotEmpty()) Text(carrier, Modifier.padding(start = 16.dp), color = Theme.colors.muted, style = Theme.text(13f))
 	}
 }
@@ -255,7 +262,7 @@ private fun AddPrice(repo: Repo, onDismiss: () -> Unit) {
 	var url by remember { mutableStateOf("") }
 	var target by remember { mutableStateOf("") }
 	val scope = rememberCoroutineScope()
-	Ask("Price", "Watch", {
+	Ask(tr("Price"), tr("Watch"), {
 		scope.launch {
 			val fields = buildMap<String, JsonElement> {
 				put("kind", JsonPrimitive("product"))
@@ -265,8 +272,8 @@ private fun AddPrice(repo: Repo, onDismiss: () -> Unit) {
 			if (repo.addWatch(fields)) onDismiss()
 		}
 	}, onDismiss, enabled = url.trim().startsWith("http")) {
-		Field(url, { url = it }, "Link", keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
-		Field(target, { target = it }, "Target price", keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
+		Field(url, { url = it }, tr("Link"), keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
+		Field(target, { target = it }, tr("Target price"), keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
 	}
 }
 
@@ -276,7 +283,7 @@ private fun AddPage(repo: Repo, onDismiss: () -> Unit) {
 	var selector by remember { mutableStateOf("") }
 	var title by remember { mutableStateOf("") }
 	val scope = rememberCoroutineScope()
-	Ask("Page", "Watch", {
+	Ask(tr("Page"), tr("Watch"), {
 		scope.launch {
 			val fields = mapOf(
 				"kind" to JsonPrimitive("element"), "url" to JsonPrimitive(url.trim()), "selector" to JsonPrimitive(selector.trim()),
@@ -285,9 +292,9 @@ private fun AddPage(repo: Repo, onDismiss: () -> Unit) {
 			if (repo.addWatch(fields)) onDismiss()
 		}
 	}, onDismiss, enabled = url.trim().startsWith("http") && selector.isNotBlank()) {
-		Field(url, { url = it }, "Link", keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
-		Field(selector, { selector = it }, "CSS selector", mono = true, background = Theme.colors.surface2)
-		Field(title, { title = it }, "Name", background = Theme.colors.surface2)
+		Field(url, { url = it }, tr("Link"), keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
+		Field(selector, { selector = it }, tr("CSS selector"), mono = true, background = Theme.colors.surface2)
+		Field(title, { title = it }, tr("Name"), background = Theme.colors.surface2)
 	}
 }
 
@@ -297,22 +304,22 @@ private fun WatchActions(repo: Repo, shell: Shell, w: Watch, onDismiss: () -> Un
 	val scope = rememberCoroutineScope()
 	var removing by remember { mutableStateOf(false) }
 	if (removing) {
-		Ask("Remove ${w.name}?", "Remove", {
+		Ask(tr("Remove %s?", w.name), tr("Remove"), {
 			scope.launch { repo.deleteWatch(w.id) }
 			onDismiss()
 		}, onDismiss)
 		return
 	}
-	Ask(w.name, "Open", {
+	Ask(w.name, tr("Open"), {
 		shell.open(w.url)
 		onDismiss()
 	}, onDismiss, dismiss = null) {
 		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Btn("Check", {
+			Btn(tr("Check"), {
 				scope.launch { repo.checkWatch(w.id) }
 				onDismiss()
 			}, primary = false, height = 40.dp, size = 14f, padding = 16.dp, icon = "refresh")
-			Btn("Remove", { removing = true }, primary = false, height = 40.dp, size = 14f, padding = 16.dp, icon = "delete_outline")
+			Btn(tr("Remove"), { removing = true }, primary = false, height = 40.dp, size = 14f, padding = 16.dp, icon = "delete_outline")
 		}
 	}
 }
@@ -354,7 +361,7 @@ internal fun GiftDialog(repo: Repo, gift: Watch?, preset: Person? = null, onDism
 		return
 	}
 	if (removing && gift != null) {
-		Ask("Remove ${gift.name}?", "Remove", {
+		Ask(tr("Remove %s?", gift.name), tr("Remove"), {
 			scope.launch { repo.deleteWatch(gift.id) }
 			onDismiss()
 		}, { removing = false })
@@ -362,7 +369,7 @@ internal fun GiftDialog(repo: Repo, gift: Watch?, preset: Person? = null, onDism
 	}
 	val linked = url.trim().startsWith("http")
 	val watched = linked && watch
-	Ask("Gift idea", "Save", {
+	Ask(tr("Gift idea"), tr("Save"), {
 		scope.launch {
 			val fields = buildMap<String, JsonElement> {
 				put("url", JsonPrimitive(if (linked) url.trim() else ""))
@@ -374,36 +381,36 @@ internal fun GiftDialog(repo: Repo, gift: Watch?, preset: Person? = null, onDism
 			val who = person?.let { p -> if (p.contact.isEmpty()) p.copy(birthday = Birthday.parse(birthday)?.let { b -> "%02d-%02d".format(b.month, b.day) }.orEmpty()) else p }
 			if (repo.saveGift(from?.id, fields, who)) onDismiss()
 		}
-	}, onDismiss, enabled = person != null && (linked || title.isNotBlank()), dismiss = if (gift != null) "Remove" else "Cancel", onDismissButton = if (gift != null) ({ removing = true }) else null) {
-		Field(title, { title = it }, "Name", background = Theme.colors.surface2)
+	}, onDismiss, enabled = person != null && (linked || title.isNotBlank()), dismiss = if (gift != null) tr("Remove") else tr("Cancel"), onDismissButton = if (gift != null) ({ removing = true }) else null) {
+		Field(title, { title = it }, tr("Name"), background = Theme.colors.surface2)
 		Row(
 			Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { picking = true }.padding(horizontal = 16.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Glyph("account_outline", 20f, Theme.colors.muted)
-			Text(person?.name ?: "For", Modifier.weight(1f), color = if (person == null) Theme.colors.muted else Theme.colors.fg, style = Theme.text(15f), maxLines = 1)
+			Text(person?.name ?: tr("For"), Modifier.weight(1f), color = if (person == null) Theme.colors.muted else Theme.colors.fg, style = Theme.text(15f), maxLines = 1)
 			if (person != null) Box(Modifier.size(28.dp).clip(CircleShape).clickable { person = null }, contentAlignment = Alignment.Center) {
 				Glyph("close", 16f, Theme.colors.muted)
 			}
 		}
-		if (person != null && person?.contact.isNullOrEmpty()) Field(birthday, { birthday = it }, "Birthday (MM-DD)", keyboard = KeyboardType.Number, background = Theme.colors.surface2)
+		if (person != null && person?.contact.isNullOrEmpty()) Field(birthday, { birthday = it }, tr("Birthday (MM-DD)"), keyboard = KeyboardType.Number, background = Theme.colors.surface2)
 		if (gift == null) Row(
 			Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { choosing = true }.padding(horizontal = 16.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Glyph("tag_outline", 20f, Theme.colors.muted)
-			Text(if (from != null) from!!.name else "Price watch", Modifier.weight(1f), color = if (from == null) Theme.colors.muted else Theme.colors.fg, style = Theme.text(15f), maxLines = 1)
+			Text(if (from != null) from!!.name else tr("Price watch"), Modifier.weight(1f), color = if (from == null) Theme.colors.muted else Theme.colors.fg, style = Theme.text(15f), maxLines = 1)
 			if (from != null) Box(Modifier.size(28.dp).clip(CircleShape).clickable { from = null }, contentAlignment = Alignment.Center) {
 				Glyph("close", 16f, Theme.colors.muted)
 			}
 		}
-		Field(url, { url = it }, "Link", keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
+		Field(url, { url = it }, tr("Link"), keyboard = KeyboardType.Uri, background = Theme.colors.surface2)
 		if (linked) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-			Text("Watch price", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
+			Text(tr("Watch price"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
 			Switch(watch, { watch = it }, colors = SwitchDefaults.colors(checkedTrackColor = Theme.colors.primary, checkedThumbColor = Theme.colors.onPrimary))
 		}
-		if (watched) Field(target, { target = it }, "Target price", keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
-		else Field(price, { price = it }, "Price", keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
+		if (watched) Field(target, { target = it }, tr("Target price"), keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
+		else Field(price, { price = it }, tr("Price"), keyboard = KeyboardType.Decimal, background = Theme.colors.surface2)
 	}
 }
 
@@ -416,7 +423,7 @@ private fun moneyOf(text: String): Double? = text.trim().replace(',', '.').toDou
 private fun PriceWatchPicker(repo: Repo, onPick: (Watch) -> Unit, onDismiss: () -> Unit) {
 	val watches by repo.watches.collectAsState()
 	val shown = watches.filter { it.kind == "product" && it.url.isNotEmpty() }.sortedBy { it.person != null }
-	Ask("Price watch", "Cancel", onDismiss, onDismiss, dismiss = null) {
+	Ask(tr("Price watch"), tr("Cancel"), onDismiss, onDismiss, dismiss = null) {
 		LazyColumn(Modifier.heightIn(max = 360.dp)) {
 			items(shown, key = { it.id }) { w ->
 				ListRow(
@@ -438,8 +445,8 @@ private fun ContactPicker(repo: Repo, onPick: (Person) -> Unit, onDismiss: () ->
 	val today = LocalDate.now()
 	val words = query.trim().lowercase()
 	val shown = contacts.filter { words.isEmpty() || it.name.lowercase().contains(words) || it.org.lowercase().contains(words) }
-	Ask("For", "Cancel", onDismiss, onDismiss, dismiss = null) {
-		Field(query, { query = it }, "Search", icon = "magnify", background = Theme.colors.surface2)
+	Ask(tr("For"), tr("Cancel"), onDismiss, onDismiss, dismiss = null) {
+		Field(query, { query = it }, tr("Search"), icon = "magnify", background = Theme.colors.surface2)
 		LazyColumn(Modifier.heightIn(max = 360.dp)) {
 			if (words.isNotEmpty() && shown.none { it.name.equals(query.trim(), ignoreCase = true) }) item {
 				ListRow("account_outline", query.trim(), onClick = { onPick(Person("", query.trim(), "", false)) }, padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp))

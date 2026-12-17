@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media apps – new structure</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { max-width: 1320px; margin: 0 auto; }
+.switch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 26px; }
+.switch button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 6px; border-radius: 22px; background: var(--surface); font-size: 14px; font-weight: 650; color: var(--muted); }
+.switch button b { width: 32px; height: 32px; border-radius: 11px; overflow: hidden; display: grid; place-items: center; font-size: 18px; }
+.switch button.on { background: color-mix(in oklab, var(--c) 18%, var(--surface)); color: var(--fg); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c) 45%, transparent); }
+.stage { display: flex; gap: 34px; align-items: flex-start; flex-wrap: wrap;
+	--app-soft: color-mix(in oklab, var(--app) 16%, transparent); --app-line: color-mix(in oklab, var(--app) 30%, transparent); }
+.notes { max-width: 420px; flex: 1; min-width: 300px; position: sticky; top: 20px; }
+.notes h2 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; display: flex; align-items: center; gap: 10px; }
+.notes h2 b { width: 34px; height: 34px; border-radius: 12px; overflow: hidden; }
+.notes .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 6px; }
+.notes .tabs span { height: 28px; padding: 0 11px; border-radius: 9px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 650; background: var(--surface-2); color: var(--muted); }
+.notes .tabs span.gone { text-decoration: line-through; color: var(--faint); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.notes .tabs span.keep { background: var(--app-soft); color: var(--app); }
+.notes .lbl2 { font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); margin-top: 16px; }
+.notes ul { list-style: none; display: grid; gap: 9px; margin-top: 12px; }
+.notes li { font-size: 13.5px; line-height: 1.45; padding-left: 16px; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 2px; background: var(--app); opacity: .7; }
+.notes li b { font-weight: 650; }
+
+.phone * { -webkit-tap-highlight-color: transparent; }
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.view { animation: fade .15s; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+.sheet { max-height: 88%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+.dock > div { cursor: pointer; }
+.chips { overflow-x: auto; scrollbar-width: none; margin: 6px -18px 10px; padding: 0 18px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { cursor: pointer; }
+
+/* one page header: big title left, max two icon buttons right, inline */
+.hdr { display: flex; align-items: center; gap: 8px; padding: 10px 0 6px; }
+.hdr .large { flex: 1; margin: 0 2px; font-size: 32px; }
+/* one back header */
+.bhdr { display: flex; align-items: center; gap: 6px; padding: 6px 0 4px; min-height: 52px; }
+.bhdr .t { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one empty state */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 54px 0 40px; color: var(--muted); }
+.empty .ei { width: 64px; height: 64px; border-radius: 22px; background: var(--surface-2); display: grid; place-items: center; font-size: 30px; color: var(--faint); }
+.empty .et { font-size: 15px; font-weight: 650; }
+/* one setting row */
+.srow .end { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.srow .end .i { font-size: 18px; color: var(--faint); }
+.wdot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; }
+/* skeleton for content with no checked source */
+.sk { display: block; height: 10px; border-radius: 5px; background: var(--surface-3); }
+.sk.t { height: 12px; width: 62%; }
+.sk.s { height: 9px; width: 40%; margin-top: 7px; opacity: .7; }
+.skc { border-radius: 14px; background: var(--surface-3); flex: none; }
+/* toast */
+.toast { position: absolute; left: 20px; right: 20px; bottom: 96px; z-index: 20; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 650; animation: up .2s; }
+/* covers */
+.art { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.26), transparent 45%), radial-gradient(circle at 20% 90%, rgba(0,0,0,.35), transparent 50%); }
+.a1 { --c1: #4f7bd8; --c2: #0f1838; } .a2 { --c1: #d0a33b; --c2: #3a2606; } .a3 { --c1: #d84f72; --c2: #36081a; }
+.a4 { --c1: #3fb39b; --c2: #072a22; } .a5 { --c1: #9b5ad6; --c2: #1d0b33; } .a6 { --c1: #c08a3e; --c2: #2b1a08; }
+.alb .cover { width: 100%; aspect-ratio: 1; border-radius: 22px; }
+.alb .n { font-size: 14px; font-weight: 620; margin-top: 8px; }
+/* underline tabs inside one screen (Rhymes song) */
+.utabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px -18px 14px; padding: 0 10px; }
+.utabs span { flex: 1; text-align: center; padding: 10px 0 11px; font-size: 13.5px; font-weight: 650; color: var(--muted); cursor: pointer; }
+.utabs span.on { color: var(--fg); box-shadow: inset 0 -3px 0 var(--app); }
+/* rhymes */
+.song { border-radius: 24px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); display: flex; align-items: center; gap: 13px; }
+.song + .song { margin-top: 10px; }
+.secl { font-size: 11.5px; font-weight: 800; letter-spacing: .6px; color: var(--app); margin: 14px 0 8px; text-transform: uppercase; }
+.lnr { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.lnr .sk { height: 11px; }
+.lnr .rm { width: 38px; height: 15px; border-radius: 5px; flex: none; }
+.lnr .s { width: 18px; text-align: right; font-size: 11px; color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+.wave { display: flex; align-items: center; gap: 2px; height: 90px; position: relative; }
+.wave i { flex: 1; border-radius: 2px; background: var(--app); opacity: .9; }
+.wave i.f { opacity: .3; }
+.rec { width: 96px; height: 96px; margin: 20px auto 6px; background: var(--red); display: grid; place-items: center; color: #fff; font-size: 40px; box-shadow: 0 0 0 10px color-mix(in oklab, var(--red) 18%, transparent); }
+.rec.on { animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { box-shadow: 0 0 0 20px color-mix(in oklab, var(--red) 10%, transparent); } }
+.along .sk { height: 24px; border-radius: 8px; margin-bottom: 20px; }
+.along .now { background: linear-gradient(90deg, var(--app) 0 58%, var(--surface-3) 58%); }
+/* music recognize */
+.full { position: absolute; inset: 0; z-index: 12; background: var(--bg); display: flex; flex-direction: column; animation: up .2s; }
+.pulse { width: 210px; height: 210px; border-radius: 50%; display: grid; place-items: center; margin: 70px auto 26px; background: radial-gradient(circle, color-mix(in oklab, var(--app) 30%, transparent) 0 38%, color-mix(in oklab, var(--app) 14%, transparent) 39% 58%, color-mix(in oklab, var(--app) 6%, transparent) 59% 100%); animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes breathe { to { transform: scale(1.06); } }
+.pulse > div { width: 104px; height: 104px; display: grid; place-items: center; background: var(--app); color: var(--on-app); font-size: 46px; }
+/* streams */
+.pos { position: relative; overflow: hidden; background: linear-gradient(150deg, var(--c1), var(--c2)); }
+.pos::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 75% 25%, rgba(255,255,255,.25), transparent 45%), linear-gradient(180deg, transparent 45%, rgba(0,0,0,.55)); }
+.p1 { --c1: #2f6fd0; --c2: #0b1530; } .p2 { --c1: #d0503b; --c2: #2b0a06; } .p3 { --c1: #3aa77d; --c2: #06231a; } .p4 { --c1: #9b5ad6; --c2: #1d0b33; } .p5 { --c1: #d7a23a; --c2: #2e1d04; }
+.pgrey { background: var(--surface-3); }
+.pgrey::before { display: none; }
+.num1 { width: 22px; text-align: center; font-weight: 750; color: var(--faint); flex: none; }
+.days { display: flex; gap: 5px; margin: 10px 0 8px; }
+.days > div { flex: 1; height: 60px; border-radius: 18px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.days .d { font-size: 11px; color: var(--muted); font-weight: 600; }
+.days .n { font-size: 17px; font-weight: 750; }
+.days .on { background: var(--app); color: var(--on-app); }
+.days .on .d { color: inherit; opacity: .75; }
+.decide { border-radius: 28px; overflow: hidden; background: var(--surface); }
+.decide .pos { height: 180px; }
+/* games */
+.g { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(160deg, var(--c1), var(--c2)); color: #fff; }
+.g::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 75% 20%, rgba(255,255,255,.28), transparent 45%), linear-gradient(180deg, transparent 45%, rgba(0,0,0,.6)); }
+.g .gt { position: absolute; left: 9px; right: 9px; bottom: 8px; font-weight: 800; letter-spacing: -.3px; line-height: 1.05; font-size: 11.5px; text-transform: uppercase; }
+.covers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.covers > div { aspect-ratio: 3/4; }
+.step { display: flex; align-items: center; gap: 14px; padding: 9px 0; }
+.step .c { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: var(--surface-2); color: var(--muted); flex: none; }
+.step.done .c { background: color-mix(in oklab, var(--green) 22%, transparent); color: var(--green); }
+.step.now .c { background: var(--app); color: var(--on-app); }
+.deal { border-radius: 24px; overflow: hidden; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); }
+.deal + .deal { margin-top: 10px; }
+.deal .g { border-radius: 0; height: 120px; }
+/* words */
+.word { font-size: 42px; font-weight: 700; letter-spacing: -1px; line-height: 1; font-family: Georgia, "Times New Roman", serif; }
+.sense { display: flex; gap: 12px; padding: 12px 2px; }
+.sense + .sense { border-top: 1px solid var(--line); }
+.sense .n { width: 24px; height: 24px; border-radius: 8px; background: var(--app-soft); color: var(--app); font-size: 12px; font-weight: 750; display: grid; place-items: center; flex: none; }
+.sense .d { font-size: 15px; line-height: 1.45; }
+.sense .ex { font-size: 14px; color: var(--muted); font-style: italic; margin-top: 4px; }
+.wtile { border-radius: 22px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); cursor: pointer; }
+.wtile .w1 { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
+.inp { width: 100%; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 15px; }
+.ta { width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--fg); font: inherit; font-size: 22px; font-weight: 600; letter-spacing: -.3px; line-height: 1.3; }
+.out { font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.3; color: var(--app); min-height: 30px; }
+.qres { font-size: 40px; font-weight: 750; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="view_dashboard_outline"></i></div>
+	<div><h1>Media apps – new structure</h1><div class="sub">Music · Rhymes · Streams · Games · Words · click through like the apps</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="switch" id="switch"></div>
+
+<div class="stage" id="stage">
+	<div class="phone"><div class="screen" id="screen"></div></div>
+	<div class="notes" id="notes"></div>
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// ── shared kit ──────────────────────────────────────────────────────────
+const I = (n, st) => `<i class="i" data-i="${n}"${st ? ` style="${st}"` : ""}></i>`;
+const da = d => Object.entries(d || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+const act = (a, d) => ` data-a="${a}"${da(d)}`;
+const ib = (i, a, d, cls = "") => `<div class="ib sm ${cls}"${act(a, d)}>${I(i)}</div>`;
+/** page header: big title left, at most two icon buttons right */
+const hdr = (title, acts = []) => `<div class="hdr"><div class="large">${title}</div>${acts.slice(0, 2).map(x => ib(x[0], x[1], x[2])).join("")}</div>`;
+/** back header: ‹ + title */
+const bhdr = (title, acts = []) => `<div class="bhdr">${ib("chevron_left", "back", null, "ghost")}<div class="t">${title}</div>${acts.map(x => ib(x[0], x[1], x[2], "ghost")).join("")}</div>`;
+const chips = (list, cur, a) => `<div class="chips">${list.map(c => `<div class="chip${c === cur ? " on" : ""}"${act(a, { k: c })}>${c}</div>`).join("")}</div>`;
+const empty = (i, t) => `<div class="empty"><div class="ei">${I(i)}</div><div class="et">${t}</div></div>`;
+/** one setting row: icon, title, value or toggle, optional warning dot */
+const srow = (i, t, end, a, d) => `<div class="li srow"${a ? act(a, d) : ""}><div class="ic">${I(i)}</div><div class="tx"><div class="tt">${t}</div></div><div class="end">${end}</div></div>`;
+const tog = on => `<div class="toggle${on ? " on" : ""}"></div>`;
+const val = v => `${v}${I("chevron_right")}`;
+const dock = (tabs, cur) => `<div class="dock">${tabs.map(([k, i, n]) => `<div class="${k === cur ? "on" : ""}"${act("tab", { k })}>${I(i)}<span>${n}</span></div>`).join("")}</div>`;
+const sheet = inner => `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${inner}</div>`;
+const sect = (t, link, a, d) => `<div class="sect"><h3>${t}</h3>${link ? `<a${act(a, d)}>${link}</a>` : ""}</div>`;
+const skRows = (n, cover = 44, round = 14) => `<div class="list">${Array.from({ length: n }, (_, k) => `<div class="li"><div class="skc" style="width:${cover}px;height:${cover}px;border-radius:${round}px"></div><div class="tx"><span class="sk t" style="width:${55 + (k * 13) % 30}%"></span><span class="sk s"></span></div></div>`).join("")}</div>`;
+const status = () => `<div class="status"><span>9:41</span><span>${I("wifi")}${I("battery_80")}</span></div>`;
+const LANGS = ["Same as netcore", "English", "Deutsch"];
+const langRow = s => srow("translate", "Language", val(s.lang === 0 ? "netcore" : LANGS[s.lang]), "langsheet");
+const langSheet = s => sheet(`<div style="font-size:20px;font-weight:750;letter-spacing:-.4px;margin-bottom:12px">Language</div><div class="list" style="background:var(--surface-2)">${LANGS.map((l, k) => `<div class="li plain"${act("lang", { k })}><div class="tx"><div class="tt">${l}</div></div>${s.lang === k ? I("check", "font-size:22px;color:var(--app)") : ""}</div>`).join("")}</div>`);
+
+// ── apps ────────────────────────────────────────────────────────────────
+const APPS = {};
+const ST = {};
+let cur = "music", toastT = null, toastMsg = null;
+const s = () => ST[cur];
+const toast = t => { toastMsg = t; clearTimeout(toastT); toastT = setTimeout(() => { toastMsg = null; render(); }, 2600); };
+const push = p => s().stack.push(p);
+const top = () => s().stack[s().stack.length - 1];
+
+// ── Music ──
+APPS.music = {
+	name: "Music", accent: "var(--pink)", on: "#2a0a22",
+	tabs: [["listen", "home_variant", "Listen"], ["library", "bookshelf", "Library"]],
+	was: [["Listen", 1], ["Library", 1], ["Recognize", 0], ["Offline", 0]],
+	notes: [
+		"<b>2 tabs</b>: Listen, Library.",
+		"<b>Recognize</b> is the ear in the header and opens a full-screen listen sheet; no tab.",
+		"<b>Offline</b> becomes the Library chip <b>On phone</b>, with the storage line on top.",
+		"<b>Own songs once</b>: Library chip <b>Own</b>; Listen keeps one “My songs” row that opens Rhymes.",
+		"The cog opens real settings (was only a language sheet); Language is the last row.",
+	],
+	init: () => ({ tab: "listen", stack: [], chip: "Albums", lang: 0, playOn: 0, sheet: null, rec: false }),
+	albums: [["Keep me undercovers", "a1"], ["Worth a Life", "a2"]],
+	view(s) {
+		const p = s.stack[s.stack.length - 1];
+		let h = "";
+		if (p === "settings") {
+			h = bhdr("Settings") + `<div class="list mt8">`
+				+ srow("download_circle_outline", "Offline storage", val("0 KB · 6.7 GB free"), "toast", { t: "Storage on this phone" })
+				+ srow("speaker", "Play on", val(["This phone", "cogi"][s.playOn]), "playon")
+				+ langRow(s) + `</div>`;
+		} else if (p && p.startsWith("album:")) {
+			const [n, c] = this.albums[+p.slice(6)];
+			h = bhdr("", [["dots_vertical", "toast", { t: "Play next · Add to playlist · Keep on phone" }]])
+				+ `<div class="cover art ${c}" style="width:200px;height:200px;border-radius:30px;margin:4px auto 0;box-shadow:0 24px 50px rgba(0,0,0,.45)"></div>`
+				+ `<div style="text-align:center;margin-top:16px;font-size:23px;font-weight:750;letter-spacing:-.5px">${n}</div>`
+				+ `<div class="row mt16" style="justify-content:center;gap:12px">${ib("download_circle_outline", "toast", { t: "Kept on the phone" })}<div class="btn" style="padding:0 34px"${act("toast", { t: "Playing " + n })}>${I("play")}Play</div>${ib("shuffle_variant", "toast", { t: "Shuffle " + n })}</div>`
+				+ `<div class="mt16">${skRows(5, 34, 10)}</div>`;
+		} else if (s.tab === "listen") {
+			h = hdr("Listen", [["ear_hearing", "recog"], ["cog_outline", "settings"]])
+				+ sect("New on the NAS")
+				+ `<div class="grid2">${this.albums.map(([n, c], k) => `<div class="alb"${act("album", { k })}><div class="cover art ${c}"></div><div class="n ell">${n}</div></div>`).join("")}</div>`
+				+ sect("My songs")
+				+ `<div class="list"><div class="li"${act("toast", { t: "Opens Rhymes" })}><div class="ic app">${I("feather")}</div><div class="tx"><div class="tt">Loops</div><div class="st">101 BPM · mixdown Dec 2</div></div><div class="end appc b">Rhymes ›</div></div></div>`;
+		} else {
+			const ch = ["Albums", "Artists", "Playlists", "Songs", "Own", "On phone"];
+			h = hdr("Library", [["ear_hearing", "recog"], ["magnify", "search"]]) + chips(ch, s.chip, "chip");
+			if (s.chip === "Albums") h += `<div class="grid2 mt8">${this.albums.map(([n, c], k) => `<div class="alb"${act("album", { k })}><div class="cover art ${c}"></div><div class="n ell">${n}</div></div>`).join("")}</div>`;
+			else if (s.chip === "Own") h += `<div class="list mt8"><div class="li"${act("toast", { t: "Playing Loops" })}><div class="cover art a3" style="width:44px;height:44px"></div><div class="tx"><div class="tt">Loops</div><div class="st">101 BPM · mixdown Dec 2</div></div>${I("play", "font-size:24px;color:var(--app)")}</div></div>`;
+			else if (s.chip === "On phone") h += `<div class="card mt8"><div class="row"><div class="grow b">0 KB</div><div class="small muted">6.7 GB free</div></div><div class="bar mt8"><i style="width:0"></i></div></div>` + empty("download_off_outline", "Nothing offline");
+			else h += `<div class="mt8">${skRows(5, 44, s.chip === "Artists" ? 22 : 14)}</div>`;
+		}
+		if (s.rec) h += `<div class="full">${status()}<div style="padding:0 18px">${bhdr("", []).replace("chevron_left", "close")}</div><div class="pulse"${act("toast", { t: "Listening…" })}><div class="sh-cookie">${I("ear_hearing")}</div></div><div style="text-align:center;font-size:22px;font-weight:750;letter-spacing:-.4px">Listening…</div></div>`;
+		if (s.sheet === "search") h += sheet(`<div class="search">${I("magnify")}<input class="inp" placeholder="Search the NAS"></div><div class="mt16">${skRows(3, 40, 12)}</div>`);
+		if (s.sheet === "lang") h += langSheet(s);
+		return h;
+	},
+	A: {
+		recog: s => { s.rec = true; },
+		album: (s, d) => { push("album:" + d.k); },
+		playon: s => { s.playOn = 1 - s.playOn; },
+		search: s => { s.sheet = "search"; },
+	},
+	back: s => { if (s.rec) { s.rec = false; return true; } },
+};
+
+// ── Rhymes ──
+APPS.rhymes = {
+	name: "Rhymes", accent: "#f2b880", on: "#2a1606",
+	tabs: [["songs", "feather", "Songs"], ["daily", "calendar_today", "Daily"]],
+	was: [["Songs", 1], ["Daily", 1], ["Ideas", 0]],
+	notes: [
+		"<b>2 tabs</b>: Songs and Daily. Ideas become a chip in Songs: an idea is a song that has not started yet, same list, same screen.",
+		"Daily stays a tab: it is a log of beats (producer, genre, days left), not songs, and would bury the song list as a chip.",
+		"<b>One song screen</b> with tabs Sheet, Takes, Rap, Versions instead of separate pages. The beat player stays on Sheet, above the lyrics.",
+		"New song or idea from the <b>+</b> in the header; the cog opens settings with Language last.",
+	],
+	init: () => ({ tab: "songs", stack: [], chip: "All", stab: "Sheet", lang: 0, monitor: false, sheet: null, kind: "Song", recording: false, playing: false,
+		songs: [
+			{ id: "loops", n: "Loops", bpm: 101, sub: "Mixdown Dec 2", takes: 1, idea: false },
+			{ id: "adrenalin", n: "Adrenalin", bpm: 172, sub: "Nov 18", takes: 0, idea: false },
+			{ id: "look", n: "They just don't like how I look (halftime)", bpm: 0, sub: "Idea", takes: 0, idea: true },
+		] }),
+	log: [["theirs", "Post Punk"], ["fires", "Slim Gucci"], ["prague", "Killstation"], ["russ", "Lil Peep"], ["heck", "GODHANDUSA"]],
+	view(s) {
+		const p = s.stack[s.stack.length - 1];
+		let h = "";
+		if (p === "settings") {
+			h = bhdr("Settings") + `<div class="list mt8">` + srow("headphones", "Monitor while recording", tog(s.monitor), "monitor") + langRow(s) + `</div>`;
+		} else if (p && p.startsWith("song:")) {
+			const g = s.songs.find(x => x.id === p.slice(5));
+			h = bhdr(esc(g.n)) + `<div class="row" style="gap:6px;margin:0 2px">${g.bpm ? `<span class="pill app">${g.bpm} BPM</span>` : ""}<span class="pill">${g.sub}</span></div>`
+				+ `<div class="utabs">${["Sheet", "Takes", "Rap", "Versions"].map(t => `<span class="${s.stab === t ? "on" : ""}"${act("stab", { k: t })}>${t}</span>`).join("")}</div>`;
+			h += this.songTab(s, g);
+		} else if (s.tab === "songs") {
+			h = hdr("Songs", [["plus", "new"], ["cog_outline", "settings"]]) + chips(["All", "Songs", "Ideas"], s.chip, "chip");
+			const list = s.songs.filter(g => s.chip === "All" || (s.chip === "Ideas") === g.idea);
+			h += list.length ? list.map(g => `<div class="song"${act("open", { id: g.id })}><div class="ic" style="width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:22px;background:${g.idea ? "var(--surface-2)" : "var(--app-soft)"};color:${g.idea ? "var(--amber)" : "var(--app)"}">${I(g.idea ? "lightbulb_outline" : "feather")}</div><div class="grow"><div class="b" style="font-size:15.5px;line-height:1.3">${esc(g.n)}</div><div class="small muted mt4">${g.bpm ? g.bpm + " BPM · " : ""}${g.sub}</div></div>${I("chevron_right", "color:var(--faint);font-size:20px")}</div>`).join("") : empty("lightbulb_outline", "No ideas");
+		} else {
+			h = hdr("Daily") + `<div class="hero glow mt8"><div class="small muted">Today's beat</div><div style="font-size:30px;font-weight:800;letter-spacing:-.8px;margin-top:4px">flour</div><div class="small muted mt4">Lil Peep type · prod. The Ushanka Boy</div>`
+				+ `<div class="row mt12" style="gap:6px"><span class="pill app">120 BPM</span><span class="pill">30 days left</span></div>`
+				+ `<div class="row mt16"><div class="btn sm"${act("write")}>${I("feather")}Write</div><div class="btn sm quiet"${act("play")}>${I(s.playing ? "pause" : "play")}${s.playing ? "Pause" : "Play"}</div></div></div>`
+				+ sect("Earlier") + `<div class="list">${this.log.map(([b, g]) => `<div class="li"${act("toast", { t: "Playing " + b })}><div class="ic app">${I("music_note")}</div><div class="tx"><div class="tt">${b}</div><div class="st">${g} type</div></div>${I("play", "font-size:22px;color:var(--faint)")}</div>`).join("")}</div>`;
+		}
+		if (s.sheet === "new") h += sheet(`<div style="font-size:20px;font-weight:750;letter-spacing:-.4px">New</div><div class="seg mt12">${["Song", "Idea"].map(k => `<button class="${s.kind === k ? "on" : ""}"${act("kind", { k })}>${k}</button>`).join("")}</div><div class="field mt12"><input id="newname" class="inp" placeholder="Title" style="font-size:16px;font-weight:600;padding:6px 0"></div><div class="btn block mt16"${act("create")}>Create</div>`);
+		if (s.sheet === "lang") h += langSheet(s);
+		return h;
+	},
+	songTab(s, g) {
+		const t = s.stab;
+		if (t === "Sheet") {
+			if (g.idea) return `<div class="secl">Idea</div><div style="font-size:17px;line-height:1.4">${esc(g.n)}</div><div class="btn tonal sm mt16"${act("toast", { t: "Pick a beat" })}>${I("music_note")}Pick a beat</div>`;
+			const ln = (w, c, n) => `<div class="lnr"><span class="sk" style="width:${w}%"></span><span class="rm" style="background:color-mix(in oklab, ${c} 34%, transparent);box-shadow:inset 0 -2px 0 ${c}"></span><span class="s">${n}</span></div>`;
+			const beat = g.bpm ? `<div class="card"><div class="row" style="gap:10px"><div class="ic" style="width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:22px;background:var(--app);color:var(--on-app, #fff)"${act("play")}>${I(s.playing ? "pause" : "play")}</div><div class="wave grow" id="wv" style="height:36px"></div></div></div>` : "";
+			return beat + `<div class="secl">Verse</div>${ln(64, "var(--app)", 11)}${ln(58, "var(--blue)", 12)}${ln(70, "var(--app)", 11)}${ln(52, "var(--blue)", 10)}<div class="secl">Hook</div>${ln(48, "var(--pink)", 8)}${ln(48, "var(--pink)", 8)}`;
+		}
+		if (t === "Takes") {
+			let h = `<div class="rec sh-cookie${s.recording ? " on" : ""}"${act("record")}>${I(s.recording ? "stop" : "microphone")}</div><div style="text-align:center" class="small muted">${s.recording ? "Recording" : ""}</div>`;
+			h += g.takes ? `<div class="list mt16"><div class="li"${act("toast", { t: "Playing the mixdown" })}><div class="ic app">${I("waveform")}</div><div class="tx"><div class="tt">Mixdown</div><div class="st">Dec 2</div></div>${I("play", "font-size:22px;color:var(--app)")}</div></div>` : empty("microphone_outline", "No takes");
+			return h;
+		}
+		if (t === "Rap") {
+			if (!g.bpm) return empty("music_note_off", "No beat");
+			return `<div class="along mt20"><span class="sk" style="width:80%;opacity:.35"></span><span class="sk now" style="width:92%"></span><span class="sk" style="width:74%;opacity:.55"></span><span class="sk" style="width:86%;opacity:.35"></span></div><div class="row mt16" style="justify-content:center"><div class="btn"${act("play")}>${I(s.playing ? "pause" : "play")}${s.playing ? "Pause" : "Rap along"}</div></div>`;
+		}
+		return `<div class="list"><div class="li"><div class="ic app">${I("file_document_outline")}</div><div class="tx"><div class="tt">Current</div><div class="st">Today</div></div><span class="pill app">Open</span></div>${g.takes ? `<div class="li"${act("toast", { t: "Restored Dec 2" })}><div class="ic">${I("history")}</div><div class="tx"><div class="tt">Mixdown version</div><div class="st">Dec 2</div></div><span class="pill">Restore</span></div>` : ""}</div>`;
+	},
+	after(s, scr) {
+		const w = scr.querySelector("#wv"); if (!w) return;
+		for (let i = 0; i < 56; i++) { const b = document.createElement("i"); b.style.height = (18 + Math.abs(Math.sin(i * .7) * 60 + Math.sin(i * 1.9) * 22)) + "%"; if (i > 20) b.className = "f"; w.appendChild(b); }
+	},
+	A: {
+		open: (s, d) => { s.stab = "Sheet"; push("song:" + d.id); },
+		stab: (s, d) => { s.stab = d.k; },
+		new: s => { s.sheet = "new"; s.focus = "#newname"; },
+		kind: (s, d) => { const n = document.getElementById("newname"); s.keep = n ? n.value : ""; s.kind = d.k; s.focus = "#newname"; },
+		create: s => {
+			const n = (document.getElementById("newname").value || "").trim(); if (!n) { s.focus = "#newname"; return; }
+			const g = { id: "n" + Date.now(), n, bpm: 0, sub: s.kind === "Idea" ? "Idea" : "Today", takes: 0, idea: s.kind === "Idea" };
+			s.songs.unshift(g); s.sheet = null; s.stab = "Sheet"; push("song:" + g.id);
+		},
+		write: s => { const g = { id: "n" + Date.now(), n: "Untitled · flour", bpm: 120, sub: "Today", takes: 0, idea: false }; s.songs.unshift(g); s.tab = "songs"; s.stab = "Sheet"; s.stack = ["song:" + g.id]; },
+		play: s => { s.playing = !s.playing; },
+		record: s => { s.recording = !s.recording; if (!s.recording) { const g = s.songs.find(x => "song:" + x.id === top()); g.takes++; toast("Take saved"); } },
+		monitor: s => { s.monitor = !s.monitor; },
+	},
+};
+
+// ── Streams ──
+APPS.streams = {
+	name: "Streams", accent: "var(--red)", on: "#fff",
+	tabs: [["tonight", "television_play", "Tonight"], ["explore", "compass_outline", "Explore"], ["library", "bookshelf", "Library"]],
+	was: [["Tonight", 1], ["Plan", 0], ["Explore", 1], ["Series", 0], ["Channels", 0]],
+	notes: [
+		"<b>3 tabs</b>: Tonight, Explore, Library.",
+		"<b>Plan</b> is the <b>Week</b> segment on Tonight; <b>Series</b> and <b>Channels</b> are chips in Library.",
+		"Suggestions and “maybe” cards collapse into one <b>Inbox</b> row with a count; decided cards leave.",
+		"<b>No item twice</b>: Riptide · Ep. 126 is in Tonight's list, so “Also begun” only shows Slimecicle.",
+		"Explore's playlist filter icon becomes the chip <b>No playlists</b>.",
+		"Cog → settings: sponsors, next episode, silence (were in the player only), Language last.",
+	],
+	init: () => ({ tab: "tonight", stack: [], seg: "Tonight", day: 3, chip: "All", lib: "Series", lang: 0, sponsor: true, autonext: true, silence: false, inbox: 2, sheet: null, follow: {} }),
+	list: [["Riptide · Ep. 126", "Just Roll With It · recap 1:38", "61 min left", .38, "p1"], ["Projects · Ep. 1", "NileBlue", "", 0, "p3"], ["Fiverr Minecraft · Ep. 22", "BastiGHG", "", 0, "p5"]],
+	series: [["Riptide", "Just Roll With It", "Ep. 126 · 61 min left", "p1"], ["Projects", "NileBlue", "Ep. 1", "p3"], ["Fiverr Minecraft", "BastiGHG", "Ep. 22", "p5"]],
+	view(s) {
+		const p = s.stack[s.stack.length - 1];
+		let h = "";
+		const row = ([t, st, left, pr, c], k, num) => `<div class="li"${act("toast", { t: "Playing " + t })}>${num ? `<span class="num1">${k + 1}</span>` : ""}<div class="pos ${c}" style="width:76px;height:46px;border-radius:12px;flex:none">${pr ? `<i style="position:absolute;left:0;bottom:0;height:4px;width:${pr * 100}%;background:var(--app);z-index:2"></i>` : ""}</div><div class="tx"><div class="tt">${t}</div><div class="st">${[st, left].filter(Boolean).join(" · ")}</div></div></div>`;
+		if (p === "settings") {
+			h = bhdr("Settings") + `<div class="list mt8">` + srow("debug_step_over", "Skip sponsors", tog(s.sponsor), "flip", { k: "sponsor" }) + srow("skip_next", "Next episode automatically", tog(s.autonext), "flip", { k: "autonext" }) + srow("volume_off", "Trim silence", tog(s.silence), "flip", { k: "silence" }) + langRow(s) + `</div>`;
+		} else if (p === "inbox") {
+			h = bhdr("Inbox");
+			h += s.inbox ? `<div class="decide mt8"><div class="pos pgrey"></div><div style="padding:14px"><span class="sk t"></span><span class="sk s"></span><div class="row mt16"><div class="btn sm quiet grow"${act("decide", { k: 0 })}>${I("close")}Not now</div><div class="btn sm grow"${act("decide", { k: 1 })}>${I("plus")}Follow</div></div></div></div><div class="small muted mt12" style="text-align:center">${s.inbox} left</div>` : empty("inbox", "All done");
+		} else if (p && p.startsWith("series:")) {
+			const [n, ch, nx, c] = this.series[+p.slice(7)];
+			h = `<div class="pos ${c}" style="height:190px;margin:-6px -18px 0;border-radius:0 0 30px 30px"><div style="position:absolute;left:12px;top:8px;z-index:3">${ib("chevron_left", "back", null, "")}</div><div style="position:absolute;left:20px;bottom:16px;z-index:3;color:#fff"><div style="font-size:26px;font-weight:800;letter-spacing:-.6px">${n}</div><div class="small" style="opacity:.8">${ch}</div></div></div>`
+				+ `<div class="row mt16"><div class="btn grow"${act("toast", { t: "Playing " + n })}>${I("play")}${nx}</div>${ib("monitor", "toast", { t: "Plays on cogi" })}</div>`
+				+ sect("Episodes") + skRows(4, 70, 12);
+		} else if (s.tab === "tonight") {
+			h = hdr("Tonight", [["cog_outline", "settings"]]) + `<div class="seg">${["Tonight", "Week"].map(k => `<button class="${s.seg === k ? "on" : ""}"${act("seg", { k })}>${k}</button>`).join("")}</div>`;
+			if (s.seg === "Tonight") {
+				if (s.inbox) h += `<div class="list mt12"><div class="li plain"${act("inbox")}><div class="ic app">${I("inbox")}</div><div class="tx"><div class="tt">Inbox</div></div><span class="pill app">${s.inbox}</span>${I("chevron_right", "color:var(--faint);font-size:20px")}</div></div>`;
+				h += `<div class="hero mt12"><div class="small muted">Continue</div><div style="font-size:18px;font-weight:750;letter-spacing:-.3px;margin-top:4px" class="ell">Just 5 Idiots Playing CS2…</div><div class="bar mt12" style="height:5px"><i style="width:70%;background:#fff"></i></div><div class="small muted mt8">23 min left</div><div class="row mt12"><div class="btn sm" style="background:#fff;color:#1a0505"${act("toast", { t: "Playing on the phone" })}>${I("play")}Play</div><div class="btn sm quiet"${act("toast", { t: "Plays on cogi" })}>${I("monitor")}On PC</div></div></div>`
+					+ sect("Tonight's list") + `<div class="list">${this.list.map((r, k) => row(r, k, true)).join("")}</div>`
+					+ sect("Also begun") + `<div class="list">${row(["Everything Slimecicle Touc…", "", "115 min left", .2, "p4"], 0, false)}</div>`;
+			} else {
+				const D = [["Mon", 14], ["Tue", 15], ["Wed", 16], ["Thu", 17], ["Fri", 18], ["Sat", 19], ["Sun", 20]];
+				h += `<div class="days">${D.map(([d, n], k) => `<div class="${s.day === k ? "on" : ""}"${act("day", { k })}><span class="d">${d}</span><span class="n">${n}</span></div>`).join("")}</div>`;
+				h += s.day === 3 ? `<div class="list">${this.list.map((r, k) => row(r, k, true)).join("")}</div>` : empty("calendar_blank_outline", "Nothing planned");
+			}
+		} else if (s.tab === "explore") {
+			h = hdr("Explore", [["magnify", "search"]]) + chips(["All", "Channels", "Series", "No playlists"], s.chip, "chip");
+			h += [0, 1].filter(k => !s.follow[k]).map(k => `<div class="card mt8"><div class="row" style="gap:12px"><div class="skc" style="width:104px;height:62px"></div><div class="grow"><span class="sk t"></span><span class="sk s"></span></div></div><div class="row mt12"><div class="btn sm quiet grow"${act("follow", { k, v: 0 })}>Dismiss</div><div class="btn sm tonal grow"${act("follow", { k, v: 1 })}>${I("plus")}Follow</div></div></div>`).join("");
+			h += sect("Your channels together") + skRows(3, 76, 12);
+		} else {
+			h = hdr("Library", [["magnify", "search"]]) + chips(["Series", "Channels"], s.lib, "lib");
+			h += s.lib === "Series" ? `<div class="list mt8">${this.series.map(([n, ch, nx, c], k) => `<div class="li"${act("series", { k })}><div class="pos ${c}" style="width:46px;height:62px;border-radius:12px;flex:none"></div><div class="tx"><div class="tt">${n}</div><div class="st">${ch} · ${nx}</div></div>${I("chevron_right", "color:var(--faint);font-size:20px")}</div>`).join("")}</div>`
+				: `<div class="list mt8">${this.series.map(([, ch, , c]) => `<div class="li"${act("toast", { t: ch })}><div class="pos ${c}" style="width:44px;height:44px;border-radius:50%;flex:none"></div><div class="tx"><div class="tt">${ch}</div></div>${I("chevron_right", "color:var(--faint);font-size:20px")}</div>`).join("")}</div>`;
+		}
+		if (s.sheet === "search") h += sheet(`<div class="search">${I("magnify")}<input class="inp" placeholder="Search"></div><div class="mt16">${skRows(3, 70, 12)}</div>`);
+		if (s.sheet === "lang") h += langSheet(s);
+		return h;
+	},
+	A: {
+		seg: (s, d) => { s.seg = d.k; },
+		day: (s, d) => { s.day = +d.k; },
+		inbox: () => { push("inbox"); },
+		decide: (s, d) => { s.inbox--; toast(+d.k ? "Following" : "Not now"); },
+		follow: (s, d) => { s.follow[d.k] = true; toast(+d.v ? "Following" : "Dismissed"); },
+		lib: (s, d) => { s.lib = d.k; },
+		series: (s, d) => { push("series:" + d.k); },
+		flip: (s, d) => { s[d.k] = !s[d.k]; },
+		search: s => { s.sheet = "search"; },
+	},
+};
+
+// ── Games ──
+APPS.games = {
+	name: "Games", accent: "#8b7bff", on: "#120c33",
+	tabs: [["library", "gamepad_variant_outline", "Library"], ["stats", "chart_bar", "Stats"], ["deals", "tag_outline", "Deals"]],
+	was: [["Library", 1], ["Stats", 1], ["Free", 0], ["Wishlist", 0]],
+	notes: [
+		"<b>3 tabs</b>: Library, Stats, Deals (segment Free | Wishlist).",
+		"<b>One chip row</b>: All · 22, Recent, Co-op, Steam, Other. The PC chips (iseeu / cogi) move into the play sheet, where the PC is actually chosen.",
+		"Continue card names its PC; Play here and On PC open the same sheet.",
+		"Wishlist empty: the shared empty state.",
+		"Cog → settings: default PC, free game and discount alerts, Language last.",
+	],
+	init: () => ({ tab: "library", stack: [], chip: "All · 22", deal: "Free", lang: 0, pc: 0, free: true, disc: true, sheet: null, here: true, step: -1 }),
+	view(s) {
+		const p = s.stack[s.stack.length - 1];
+		const PCS = ["iseeu", "cogi"];
+		let h = "";
+		const div = `<div class="g a6"${act("play", { h: 1 })}><div class="gt">Divinity Original Sin EE</div></div>`;
+		const grey = `<div class="skc" style="border-radius:16px"></div>`;
+		if (p === "settings") {
+			h = bhdr("Settings") + `<div class="list mt8">` + srow("monitor", "Default PC", val(PCS[s.pc]), "pc") + srow("gift_outline", "Free games", tog(s.free), "flip", { k: "free" }) + srow("tag_outline", "Wishlist discounts", tog(s.disc), "flip", { k: "disc" }) + langRow(s) + `</div>`;
+		} else if (s.tab === "library") {
+			h = hdr("Library", [["magnify", "search"], ["cog_outline", "settings"]]) + chips(["All · 22", "Recent", "Co-op", "Steam", "Other"], s.chip, "chip");
+			h += `<div class="hero mt8"><div class="row" style="gap:14px;align-items:flex-start"><div class="g a6" style="width:70px;height:94px;flex:none"></div><div class="grow"><div class="small muted">Continue</div><div style="font-size:17px;font-weight:750;letter-spacing:-.3px;margin-top:3px;line-height:1.2">Divinity Original Sin Enhanced Edition</div><div class="small muted mt4">17 h played · iseeu</div></div></div><div class="row mt12"><div class="btn sm grow"${act("play", { h: 1 })}>${I("cellphone")}Play here</div><div class="btn sm quiet grow"${act("play", { h: 0 })}>${I("monitor")}On PC</div></div></div>`;
+			const n = { "All · 22": 8, Recent: 2, "Co-op": 3, Steam: 5, Other: 2 }[s.chip];
+			h += `<div class="covers mt16">${div}${Array.from({ length: n }, () => grey).join("")}</div>`;
+		} else if (s.tab === "stats") {
+			h = hdr("Stats") + `<div class="grid2 mt8"><div class="card"><div class="lbl">Today</div><div class="big mt8">0<small>min</small></div></div><div class="card"><div class="lbl">This week</div><div class="big mt8">1<small>min</small></div></div></div>`
+				+ sect("Most played") + `<div class="list"><div class="li"><div class="g a6" style="width:42px;height:56px;flex:none;border-radius:10px"></div><div class="tx"><div class="tt">Divinity Original Sin EE</div><div class="st">iseeu</div></div><div class="end b" style="color:var(--fg)">17 h</div></div></div>`;
+		} else {
+			h = hdr("Deals") + `<div class="seg">${["Free", "Wishlist"].map(k => `<button class="${s.deal === k ? "on" : ""}"${act("deal", { k })}>${k}</button>`).join("")}</div>`;
+			if (s.deal === "Free") {
+				const card = (t, store, pill, c, a) => `<div class="deal"><div class="g ${c}"><div class="gt" style="font-size:14px">${t}</div></div><div class="row" style="padding:12px 14px"><div class="grow"><div class="small muted">${store}</div></div>${pill}${a ? `<div class="btn sm"${act("toast", { t: "Opens " + store })}>Get</div>` : ""}</div></div>`;
+				h += `<div class="mt12">` + card("Skull and Bones Deluxe Edition", "Epic", `<span class="pill warn">1 h left</span>`, "a1", true) + card("World of Warships — Starter Pack: Ishizuchi", "Steam", "", "a4", true) + `</div>`
+					+ sect("Next week") + `<div class="list"><div class="li"><div class="g a5" style="width:42px;height:56px;flex:none;border-radius:10px"></div><div class="tx"><div class="tt">Mystery Game 2 - Holiday Sale 2026</div><div class="st">Epic · from Thu 17:00</div></div></div></div>`;
+			} else h += empty("heart_outline", "Wishlist empty");
+		}
+		if (s.sheet === "play") {
+			const steps = s.here ? [`Wake ${PCS[s.pc]}`, "Start the game", "Stream to the phone"] : [`Wake ${PCS[s.pc]}`, "Start the game"];
+			h += sheet(`<div style="font-size:20px;font-weight:750;letter-spacing:-.4px">${s.here ? "Play here" : "On PC"}</div><div class="small muted mt4">Divinity Original Sin Enhanced Edition</div><div class="seg mt12">${PCS.map((n, k) => `<button class="${s.pc === k ? "on" : ""}"${act("pcpick", { k })}>${n}</button>`).join("")}</div><div class="mt12">${steps.map((t, k) => `<div class="step ${k < s.step ? "done" : k === s.step ? "now" : ""}"><div class="c">${I(k < s.step ? "check" : ["power", "play", "cast"][k])}</div><div class="b">${t}</div></div>`).join("")}</div><div class="btn block mt16"${act(s.step >= steps.length ? "close" : "go", { n: steps.length })}>${s.step < 0 ? "Start" : s.step >= steps.length ? "Done" : "Next"}</div>`);
+		}
+		if (s.sheet === "search") h += sheet(`<div class="search">${I("magnify")}<input class="inp" placeholder="Search 22 games"></div><div class="mt16">${skRows(3, 40, 10)}</div>`);
+		if (s.sheet === "lang") h += langSheet(s);
+		return h;
+	},
+	A: {
+		play: (s, d) => { s.sheet = "play"; s.here = d.h === "1"; s.step = -1; },
+		pcpick: (s, d) => { s.pc = +d.k; s.step = -1; },
+		go: s => { s.step++; },
+		pc: s => { s.pc = 1 - s.pc; },
+		deal: (s, d) => { s.deal = d.k; },
+		flip: (s, d) => { s[d.k] = !s[d.k]; },
+		search: s => { s.sheet = "search"; },
+	},
+};
+
+// ── Words ──
+const ENTRIES = {
+	drench: { ipa: "/drɛntʃ/", lang: "English", senses: [["verb", "to wet thoroughly; to soak", "The rain drenched us."], ["noun", "a dose of medicine given to an animal by mouth", ""]], tr: "durchnässen" },
+	Willkommen: { ipa: "/vɪlˈkɔmən/", lang: "German", senses: [["adjective", "welcome", "Herzlich willkommen!"], ["noun", "das Willkommen – a welcome, a reception", ""]], tr: "Welcome" },
+	weit: { ipa: "/vaɪ̯t/", lang: "German", senses: [["adjective", "wide; far; long (distance)", "ein weiter Weg – a long way"], ["adverb", "far; by far", "weit besser – far better"]], tr: "far" },
+};
+APPS.words = {
+	name: "Words", accent: "#a0b4c8", on: "#0f1a24",
+	tabs: [["dict", "book_alphabet", "Dictionary"], ["tr", "translate", "Translate"]],
+	was: [["Dictionary", 1], ["Translate", 1], ["Convert", 0]],
+	notes: [
+		"<b>2 tabs</b>: Dictionary, Translate.",
+		"<b>Convert</b> leaves Words and becomes an answer in netcore's search (see the <b>Convert → netcore</b> entry above): a conversion is a one-line query, not a reading app.",
+		"An entry links to Translate with the word filled in; netcore's search links back to an entry.",
+		"Source language as chips <b>Auto · German · English</b>; the cog opens settings with Language last.",
+	],
+	init: () => ({ tab: "dict", stack: [], src: "Auto", text: "Willkommen", lang: 0, lookup: true, into: 0, sheet: null }),
+	view(s) {
+		const p = s.stack[s.stack.length - 1];
+		let h = "";
+		if (p === "settings") {
+			h = bhdr("Settings") + `<div class="list mt8">` + srow("cursor_text", "Look up from other apps", tog(s.lookup), "flip", { k: "lookup" }) + srow("translate", "Translate into", val(["English", "German"][s.into]), "into") + langRow(s) + `</div>`;
+		} else if (p && p.startsWith("w:")) {
+			const w = p.slice(2), e = ENTRIES[w];
+			h = bhdr("", [["volume_high", "toast", { t: "Speaking " + w }]]) + `<div class="word mt8">${w}</div><div class="row mt8" style="gap:8px"><span class="muted" style="font-size:15px">${e.ipa}</span><span class="pill">${e.lang}</span></div>`
+				+ `<div class="card mt16" style="padding:6px 16px">${e.senses.map(([k, d, ex], i) => `<div class="sense"><div class="n">${i + 1}</div><div><div class="small muted">${k}</div><div class="d">${d}</div>${ex ? `<div class="ex">${ex}</div>` : ""}</div></div>`).join("")}</div>`
+				+ `<div class="list mt12"><div class="li plain"${act("totr", { w })}><div class="ic app">${I("translate")}</div><div class="tx"><div class="tt">Translate</div></div><div class="end appc b">${e.tr} ›</div></div></div>`;
+		} else if (s.tab === "dict") {
+			h = hdr("Dictionary", [["cog_outline", "settings"]]) + `<div class="search mt8">${I("magnify")}<input id="dq" class="inp" placeholder="Look up"></div>`
+				+ sect("Recent") + `<div class="grid2">${Object.entries(ENTRIES).map(([w, e]) => `<div class="wtile"${act("word", { w })}><div class="w1">${w}</div><div class="small muted mt4 ell">${e.senses[0][1]}</div></div>`).join("")}</div>`;
+		} else {
+			const known = Object.entries(ENTRIES).find(([w]) => w.toLowerCase() === s.text.trim().toLowerCase());
+			const detected = known ? known[1].lang : "";
+			const target = (s.src === "English" || (s.src === "Auto" && detected === "English")) ? "German" : "English";
+			h = hdr("Translate") + chips(["Auto", "German", "English"], s.src, "src")
+				+ `<div class="card mt8"><div class="lbl">${s.src === "Auto" ? (detected ? "Auto · " + detected : "Auto") : s.src}</div><textarea id="ti" class="ta mt8" rows="2">${esc(s.text)}</textarea></div>`
+				+ `<div class="card tint"><div class="lbl">${target}</div><div class="out mt8">${known ? known[1].tr : s.text.trim() ? "…" : ""}</div><div class="row mt12" style="justify-content:flex-end;gap:8px">${ib("content_copy", "toast", { t: "Copied" })}${ib("volume_high", "toast", { t: "Speaking" })}</div></div>`;
+		}
+		if (s.sheet === "lang") h += langSheet(s);
+		return h;
+	},
+	after(s, scr) {
+		const t = scr.querySelector("#ti"); if (t) t.oninput = () => { s.text = t.value; clearTimeout(t._d); t._d = setTimeout(() => { render(); const n = document.getElementById("ti"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); };
+		const q = scr.querySelector("#dq"); if (q) q.onkeydown = e => { if (e.key === "Enter") { const w = Object.keys(ENTRIES).find(x => x.toLowerCase() === q.value.trim().toLowerCase()); if (w) { push("w:" + w); render(); } else { toast("Not found"); render(); } } };
+	},
+	A: {
+		word: (s, d) => { push("w:" + d.w); },
+		totr: (s, d) => { s.text = d.w; s.src = "Auto"; s.stack = []; s.tab = "tr"; },
+		src: (s, d) => { s.src = d.k; },
+		into: s => { s.into = 1 - s.into; },
+		flip: (s, d) => { s[d.k] = !s[d.k]; },
+	},
+};
+
+// ── Convert in netcore's search (where Words › Convert goes) ──
+const Q = {
+	"5 km in mi": ["3.107 mi", "Length"],
+	"72 °F in °C": ["22.2 °C", "Temperature"],
+	"0xff": ["255", "Hex → decimal"],
+	"3 h 20 min in min": ["200 min", "Time"],
+};
+APPS.convert = {
+	name: "Convert → netcore", short: "Convert", accent: "var(--primary)", on: "var(--on-primary)", icon: "netcore",
+	tabs: [],
+	notes: [
+		"Words loses its Convert tab. Units, number bases and times are answered in <b>netcore's search</b>, the same place the shell launcher answers them.",
+		"The answer is the first card; tap copies it.",
+		"A word typed into the same search offers its dictionary entry and opens Words.",
+		"No own tab, no own app.",
+	],
+	init: () => ({ stack: [], q: "5 km in mi" }),
+	view(s) {
+		const r = Q[s.q.trim()];
+		const word = Object.keys(ENTRIES).find(w => w.toLowerCase() === s.q.trim().toLowerCase());
+		let h = bhdr("Search") + `<div class="search">${I("magnify")}<input id="cq" class="inp" value="${esc(s.q)}"></div>`;
+		if (r) h += `<div class="card tint mt16"${act("toast", { t: "Copied " + r[0] })}><div class="lbl">${I("calculator")}${r[1]}</div><div class="qres mt8">${r[0]}</div></div>`;
+		if (word) h += `<div class="list mt16"><div class="li"${act("toword", { w: word })}><div class="ic" style="overflow:hidden;background:none" data-app="words"></div><div class="tx"><div class="tt">${word}</div><div class="st">${ENTRIES[word].senses[0][1]}</div></div>${I("chevron_right", "color:var(--faint);font-size:20px")}</div></div>`;
+		if (!r && !word) h += empty("magnify", "No answer");
+		h += `<div class="chips mt16" style="flex-wrap:wrap;overflow:visible">${[...Object.keys(Q), "drench"].map(k => `<div class="chip line"${act("q", { k })}>${esc(k)}</div>`).join("")}</div>`;
+		return h;
+	},
+	after(s, scr) {
+		const q = scr.querySelector("#cq"); if (q) q.oninput = () => { s.q = q.value; clearTimeout(q._d); q._d = setTimeout(() => { render(); const n = document.getElementById("cq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+	},
+	A: {
+		q: (s, d) => { s.q = d.k; },
+		toword: (s, d) => { cur = "words"; ST.words.tab = "dict"; ST.words.stack = ["w:" + d.w]; },
+	},
+	back: () => { cur = "words"; return true; },
+};
+
+// ── render & events ─────────────────────────────────────────────────────
+const ORDER = ["music", "rhymes", "streams", "games", "words", "convert"];
+for (const k of ORDER) ST[k] = APPS[k].init();
+
+function render() {
+	const app = APPS[cur], st = ST[cur], scr = $("#screen"), stage = $("#stage");
+	stage.style.setProperty("--app", app.accent); stage.style.setProperty("--on-app", app.on);
+	const page = st.stack.length > 0;
+	let h = status() + `<div class="scroll view">${app.view(st)}</div>`;
+	if (!page && app.tabs.length) h += dock(app.tabs, st.tab);
+	if (toastMsg) h += `<div class="toast">${esc(toastMsg)}</div>`;
+	const keepScroll = render.last === cur + "|" + st.tab + "|" + st.stack.join("/") ? (scr.querySelector(".scroll") || {}).scrollTop || 0 : 0;
+	scr.innerHTML = h;
+	if (keepScroll) scr.querySelector(".scroll").scrollTop = keepScroll;
+	render.last = cur + "|" + st.tab + "|" + st.stack.join("/");
+	for (const el of scr.querySelectorAll("[data-app]")) el.innerHTML = window.appIcon ? appIcon(el.dataset.app) : "";
+	glyph(scr);
+	if (app.after) app.after(st, scr);
+	if (st.focus) { const f = scr.querySelector(st.focus); if (f) { if (st.keep) f.value = st.keep; f.focus(); } st.focus = null; st.keep = null; }
+	// switcher + notes
+	for (const b of $("#switch").children) b.classList.toggle("on", b.dataset.k === cur);
+	const n = $("#notes");
+	n.innerHTML = `<h2><b data-app="${app.icon || cur}"></b>${app.name}</h2>`
+		+ (app.was ? `<div class="lbl2">Tabs</div><div class="tabs">${app.was.map(([t, keep]) => `<span class="${keep ? "keep" : "gone"}">${t}</span>`).join("")}</div>` : "")
+		+ `<ul>${app.notes.map(x => `<li>${x}</li>`).join("")}</ul>`;
+	for (const el of n.querySelectorAll("[data-app]")) el.innerHTML = window.appIcon ? appIcon(el.dataset.app) : "";
+}
+
+const COMMON = {
+	tab: (s, d) => { s.tab = d.k; s.stack = []; s.sheet = null; },
+	back: s => { if (APPS[cur].back && APPS[cur].back(s)) return; s.stack.pop(); },
+	close: s => { s.sheet = null; },
+	settings: s => { push("settings"); },
+	langsheet: s => { s.sheet = "lang"; },
+	lang: (s, d) => { s.lang = +d.k; s.sheet = null; },
+	chip: (s, d) => { s.chip = d.k; },
+	toast: (s, d) => { toast(d.t); },
+};
+
+$("#screen").addEventListener("click", e => {
+	const el = e.target.closest("[data-a]");
+	if (!el) return;
+	const a = el.dataset.a, st = ST[cur], app = APPS[cur];
+	const fn = (app.A && app.A[a]) || COMMON[a];
+	if (!fn) { console.warn("no action", a); return; }
+	fn(st, el.dataset);
+	render();
+});
+
+const sw = $("#switch");
+for (const k of ORDER) {
+	const app = APPS[k];
+	const b = document.createElement("button");
+	b.dataset.k = k;
+	b.style.setProperty("--c", app.accent);
+	b.innerHTML = `<b data-app="${app.icon || k}"></b>${app.short || app.name}`;
+	b.onclick = () => { cur = k; toastMsg = null; render(); };
+	sw.appendChild(b);
+}
+for (const el of sw.querySelectorAll("[data-app]")) el.innerHTML = window.appIcon ? appIcon(el.dataset.app) : "";
+render();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +39,9 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** Screen 4: the player the shell picked, the volumes and where the sound goes. */
 @Composable
-fun MediaScreen(app: App) {
+fun MediaScreen(app: App, shell: Shell) {
 	val remote = app.remote
+	val pc by remote.pc.collectAsState()
 	val mediaJson by remember { remote.topic("media") }.collectAsState(null)
 	val soundJson by remember { remote.topic("sound") }.collectAsState(null)
 	val media = remember(mediaJson) { Media.of(mediaJson) }
@@ -53,32 +55,35 @@ fun MediaScreen(app: App) {
 	}
 	LaunchedEffect(media) { if (media != null) app.cache.media(media, app) }
 	Body {
+		dev.pshell.lib.ui.PageHeader(tr("Media"))
 		val playing = media?.takeIf { it.has }
-		BlobImage(app, playing?.art, Modifier.fillMaxWidth().height(280.dp).padding(top = 4.dp, bottom = 18.dp).clip(RoundedCornerShape(30.dp)).background(Art)) {
-			if (playing == null) Glyph("music_off", 48f, Theme.colors.fg.copy(alpha = 0.5f))
-		}
-		Text(playing?.title?.ifEmpty { playing.player } ?: "Nothing plays", color = Theme.colors.fg, style = Theme.text(21f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		Text(listOf(playing?.artist.orEmpty(), playing?.album.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { playing?.player.orEmpty() },
-			color = Theme.colors.muted, style = Theme.text(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-		if (playing != null && playing.length > 0) {
-			val at = playing.positionAt(now)
-			Level(playing.progress(now), Modifier.fillMaxWidth().padding(top = 10.dp), seek = true) { ratio ->
-				if (playing.canSeek) remote.fire("media", "seek", JsonObject(mapOf("position" to JsonPrimitive(ratio * playing.length))))
+		if (playing == null) Card { dev.pshell.lib.ui.EmptyState("music_off", tr("Nothing plays")) }
+		else {
+			BlobImage(app, playing.art, Modifier.fillMaxWidth().height(280.dp).padding(top = 4.dp, bottom = 18.dp).clip(RoundedCornerShape(30.dp)).background(Art))
+			Text(playing.title.ifEmpty { playing.player }, color = Theme.colors.fg, style = Theme.text(21f, 700, (-0.3).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(listOf(playing.artist, playing.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { playing.player },
+				color = Theme.colors.muted, style = Theme.text(14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			if (playing.length > 0) {
+				val at = playing.positionAt(now)
+				Level(playing.progress(now), Modifier.fillMaxWidth().padding(top = 10.dp), seek = true) { ratio ->
+					if (playing.canSeek) remote.fire("media", "seek", JsonObject(mapOf("position" to JsonPrimitive(ratio * playing.length))))
+				}
+				Row(Modifier.fillMaxWidth()) {
+					Text(time(at), color = Theme.colors.muted, style = Theme.text(11.5f))
+					Box(Modifier.weight(1f))
+					Text(time(playing.length), color = Theme.colors.muted, style = Theme.text(11.5f))
+				}
 			}
-			Row(Modifier.fillMaxWidth()) {
-				Text(time(at), color = Theme.colors.muted, style = Theme.text(11.5f))
-				Box(Modifier.weight(1f))
-				Text(time(playing.length), color = Theme.colors.muted, style = Theme.text(11.5f))
+			Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+				Round("skip_previous", 52, 32f, enabled = playing.canPrevious) { remote.fire("media", "previous") }
+				Round(if (playing.playing) "pause" else "play", 70, 36f, Theme.colors.onPrimary, Theme.colors.primary, corner = 26) { remote.fire("media", "playPause") }
+				Round("skip_next", 52, 32f, enabled = playing.canNext) { remote.fire("media", "next") }
 			}
 		}
-		Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-			Round("skip_previous", 52, 32f, enabled = playing?.canPrevious == true) { remote.fire("media", "previous") }
-			Round(if (playing?.playing == true) "pause" else "play", 70, 36f, Theme.colors.onPrimary, Theme.colors.primary, corner = 26, enabled = playing != null) { remote.fire("media", "playPause") }
-			Round("skip_next", 52, 32f, enabled = playing?.canNext == true) { remote.fire("media", "next") }
-		}
+		if (sound != null) dev.pshell.lib.ui.Label(tr("Volume"))
 		if (sound != null) {
 			Card(tight = true) {
-				MixRow("volume_high", "System", sound.volume, sound.muted) { remote.fire("sound", "set", JsonObject(mapOf("volume" to JsonPrimitive(it)))) }
+				MixRow("volume_high", tr("System"), sound.volume, sound.muted) { remote.fire("sound", "set", JsonObject(mapOf("volume" to JsonPrimitive(it)))) }
 				for (stream in sound.streams) MixRow(appGlyph(stream.name), stream.name.ifEmpty { stream.title }, stream.volume, stream.muted) {
 					remote.fire("sound", "stream", JsonObject(mapOf("id" to JsonPrimitive(stream.id), "volume" to JsonPrimitive(it))))
 				}
@@ -94,8 +99,16 @@ fun MediaScreen(app: App) {
 				remote.run("media", "select", JsonObject(mapOf("player" to JsonPrimitive(player.name))))
 			}
 		}
+		Card(modifier = Modifier.padding(top = 12.dp), tight = true) {
+			dev.pshell.lib.ui.ListRow("music", pc?.name?.let { tr("Play music on %s", it) } ?: tr("Play music"), onClick = {
+				val open = android.content.Intent().setClassName(MUSIC, "$MUSIC.MainActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+				if (!shell.start(open)) remote.say(tr("Music is not installed"))
+			}) { Text(tr("Music"), color = Theme.colors.primary, style = Theme.text(13f, 650)); dev.pshell.lib.ui.Glyph("chevron_right", 18f, Theme.colors.faint) }
+		}
 	}
 }
+
+private const val MUSIC = "dev.pshell.music"
 
 private fun sinkIcon(sink: Sound.Sink): String {
 	val title = sink.title.lowercase()

@@ -160,7 +160,7 @@ Item {
 
 				StyledText {
 					Layout.fillWidth: true
-					text: Keybinds.loading && !Keybinds.loaded ? "Reading niri…" : `${Keybinds.binds.filter(bind => !bind.disabled).length} binds live in niri – keys are recorded as you press them, mouse wheel and side buttons too.`
+					text: Keybinds.loading && !Keybinds.loaded ? "Reading niri…" : `${Keybinds.binds.length} binds${root.count("off") > 0 ? `, ${root.count("off")} switched off` : ""}`
 					tone: Theme.textMuted
 				}
 			}
@@ -207,7 +207,7 @@ Item {
 			// ── the binds and the editor ───────────────────────────────
 			RowLayout {
 				anchors.fill: parent
-				spacing: 18
+				spacing: root.editing ? 18 : 0
 				opacity: root.category === "switches" ? 0 : 1
 				visible: opacity > 0.01
 				enabled: root.category !== "switches"
@@ -247,6 +247,7 @@ Item {
 							variant: "filled"
 							icon: "plus"
 							text: "New bind"
+							tip: "Ctrl+N"
 							onActivated: root.create()
 						}
 					}
@@ -358,7 +359,6 @@ Item {
 							visible: list.count === 0 && Keybinds.loaded
 							icon: root.query !== "" ? "magnify" : "keyboard"
 							title: root.query !== "" ? "No bind fits" : "No binds yet"
-							subtitle: root.query !== "" ? "Try a key (super d) or what it does" : "Make the first one with New bind"
 						}
 
 						Spinner {
@@ -371,8 +371,9 @@ Item {
 				}
 
 				Item {
-					Layout.preferredWidth: Math.round(Math.max(340, Math.min(440, root.width * 0.38)))
+					Layout.preferredWidth: root.editing ? Math.round(Math.max(340, Math.min(440, root.width * 0.38))) : 0
 					Layout.fillHeight: true
+					clip: true
 
 					BindEditor {
 						id: editor
@@ -386,87 +387,6 @@ Item {
 
 						Behavior on opacity {
 							Anim {}
-						}
-					}
-
-					Rectangle {
-						anchors.fill: parent
-						radius: Theme.radius.large
-						color: Theme.layer1
-						visible: opacity > 0.01
-						opacity: root.editing ? 0 : 1
-
-						Behavior on opacity {
-							Anim {}
-						}
-
-						ColumnLayout {
-							anchors.centerIn: parent
-							width: parent.width - 64
-							spacing: 22
-
-							KeyCombo {
-								id: demo
-
-								property int step: 0
-								readonly property var samples: ["Mod+D", "Mod+Shift+S", "Ctrl+Alt+Delete", "Mod+WheelScrollDown", "XF86AudioRaiseVolume"]
-
-								Layout.alignment: Qt.AlignHCenter
-								key: demo.samples[demo.step % demo.samples.length]
-								size: 38
-								animated: true
-
-								Timer {
-									interval: 2400
-									repeat: true
-									running: root.active && !root.editing
-									onTriggered: demo.step += 1
-								}
-							}
-
-							ColumnLayout {
-								Layout.fillWidth: true
-								spacing: 14
-
-								Repeater {
-									model: [
-										{ icon: "gesture_tap", text: "Click a bind to change it – or find it by typing, Enter opens it and Enter again records new keys" },
-										{ icon: "record", text: "Keys are recorded as you press them, the wheel and side buttons too" },
-										{ icon: "swap_horizontal", text: "A key that is taken shows by what – swap the two with a click" },
-										{ icon: "plus", text: "Ctrl+N makes a new bind, Ctrl+S saves it" }
-									]
-
-									delegate: RowLayout {
-										id: tip
-
-										required property var modelData
-
-										Layout.fillWidth: true
-										spacing: 12
-
-										Rectangle {
-											Layout.preferredWidth: 30
-											Layout.preferredHeight: 30
-											radius: Theme.radius.medium
-											color: Theme.layer2
-
-											Glyph {
-												anchors.centerIn: parent
-												icon: tip.modelData.icon
-												size: 15
-												color: Theme.primary
-											}
-										}
-
-										StyledText {
-											Layout.fillWidth: true
-											text: tip.modelData.text
-											tone: Theme.textMuted
-											wrapMode: Text.WordWrap
-										}
-									}
-								}
-							}
 						}
 					}
 				}

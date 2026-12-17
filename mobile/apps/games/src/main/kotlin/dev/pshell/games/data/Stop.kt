@@ -1,5 +1,6 @@
 package dev.pshell.games.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.long
@@ -26,27 +27,27 @@ object Stop {
 	fun choices(sunshine: Boolean): List<Choice> = if (sunshine) Choice.entries else listOf(Choice.Game)
 
 	fun label(choice: Choice, game: String, sunshine: Boolean): String = when (choice) {
-		Choice.Both -> "Close $game and Sunshine"
-		Choice.Game -> if (sunshine) "Close only $game" else "Close $game"
-		Choice.Sunshine -> "Stop only Sunshine"
+		Choice.Both -> tr("Close %s and Sunshine", game)
+		Choice.Game -> if (sunshine) tr("Close only %s", game) else tr("Close %s", game)
+		Choice.Sunshine -> tr("Stop only Sunshine")
 	}
 
 	/** "Running on iseeu for 1 h 28 · Sunshine on" */
 	fun runLine(pc: String, since: Long, now: Long, sunshine: Boolean): String {
-		val running = if (since > 0) "Running on $pc for ${Format.duration((now - since).coerceAtLeast(60))}" else "Running on $pc"
-		return if (sunshine) "$running · Sunshine on" else running
+		val running = if (since > 0) tr("Running on %1\$s for %2\$s", pc, Format.duration((now - since).coerceAtLeast(60))) else tr("Running on %s", pc)
+		return if (sunshine) tr("%s · Sunshine on", running) else running
 	}
 
 	/** What is said once it is done; [report] null when the game was not asked, [sunshineOff] null when Sunshine was not. */
 	fun said(game: String, report: Report?, sunshineOff: Boolean?): String {
 		val parts = mutableListOf<String>()
 		if (report != null) parts += when {
-			!report.running -> "$game was not running"
-			report.left > 0 -> "$game did not close"
-			report.ended || report.terminated == 0L -> "$game closed"
-			else -> "$game force-closed"
+			!report.running -> tr("%s was not running", game)
+			report.left > 0 -> tr("%s did not close", game)
+			report.ended || report.terminated == 0L -> tr("%s closed", game)
+			else -> tr("%s force-closed", game)
 		}
-		if (sunshineOff != null) parts += if (sunshineOff) "Sunshine stopped" else "Sunshine still runs"
+		if (sunshineOff != null) parts += if (sunshineOff) tr("Sunshine stopped") else tr("Sunshine still runs")
 		return parts.joinToString(" · ")
 	}
 }

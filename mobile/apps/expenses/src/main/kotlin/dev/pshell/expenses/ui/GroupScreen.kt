@@ -1,5 +1,7 @@
 package dev.pshell.expenses.ui
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +32,6 @@ import dev.pshell.expenses.App
 import dev.pshell.expenses.data.Calc
 import dev.pshell.expenses.data.Group
 import dev.pshell.expenses.data.Say
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -65,15 +66,15 @@ fun GroupScreen(app: App, nav: Nav, id: String) {
 					IconBtn("dots_vertical") { menu = true }
 					DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
 						if (g.mine) {
-							DropdownMenuItem({ Text("Name and look", color = Theme.colors.fg) }, {
+							DropdownMenuItem({ Text(tr("Name and look"), color = Theme.colors.fg) }, {
 								menu = false
 								nav.push(Page.Look(g.id))
 							})
-							DropdownMenuItem({ Text("Delete group", color = Theme.colors.red) }, {
+							DropdownMenuItem({ Text(tr("Delete group"), color = Theme.colors.red) }, {
 								menu = false
 								asking = "delete"
 							})
-						} else DropdownMenuItem({ Text("Leave group", color = Theme.colors.red) }, {
+						} else DropdownMenuItem({ Text(tr("Leave group"), color = Theme.colors.red) }, {
 							menu = false
 							asking = "leave"
 						})
@@ -81,11 +82,11 @@ fun GroupScreen(app: App, nav: Nav, id: String) {
 				}
 			}
 			Two(
-				{ FieldBox(if (g.shared) "Your part · ${Say.pct(g.shareOf(overview.me))}" else "A month", Say.euro(if (g.shared) g.part else g.total), it) },
-				{ FieldBox(if (g.shared) "Whole group" else "A year", Say.euro(if (g.shared) g.total else g.yearly), it) },
+				{ FieldBox(if (g.shared) tr("Your part · %s", Say.pct(g.shareOf(overview.me))) else tr("A month"), Say.euro(if (g.shared) g.part else g.total), it) },
+				{ FieldBox(if (g.shared) tr("Whole group") else tr("A year"), Say.euro(if (g.shared) g.total else g.yearly), it) },
 			)
 			Gap(4.dp)
-			if (g.items.isEmpty()) Quiet("No entries")
+			if (g.items.isEmpty()) dev.pshell.lib.ui.EmptyState("format_list_bulleted", tr("No entries"))
 			else Card(tight = true) {
 				val sorted = g.items.sortedWith(compareBy({ if (it.monthly > 0) 0 else 1 }, { -Calc.rowAmount(it) }, { it.name.lowercase() }))
 				for (item in sorted) {
@@ -94,12 +95,12 @@ fun GroupScreen(app: App, nav: Nav, id: String) {
 						Calc.icon(item.name, g.icon), item.name,
 						{
 							when {
-								item.paused != null -> Tag("Paused")
-								item.ended -> Tag("Ended")
+								item.paused != null -> Tag(tr("Paused"))
+								item.ended -> Tag(tr("Ended"))
 								else -> {
 									Line(Calc.itemLine(g, item, overview.me))
-									if (item.notice == "soon") Tag("notice by ${Say.short(item.cancelDay!!)}", TagKind.Warn)
-									if (item.notice == "late") Tag("renews ${Say.short(item.termDay!!)}", TagKind.Bad)
+									if (item.notice == "soon") Tag(tr("notice by %s", Say.short(item.cancelDay!!)), TagKind.Warn)
+									if (item.notice == "late") Tag(tr("renews %s", Say.short(item.termDay!!)), TagKind.Bad)
 								}
 							}
 						},
@@ -108,17 +109,17 @@ fun GroupScreen(app: App, nav: Nav, id: String) {
 				}
 			}
 		}
-		if (g.writable) Fab("Entry") { nav.push(Page.New(group = g.id)) }
+		if (g.writable) Fab(tr("Entry")) { nav.push(Page.New(group = g.id)) }
 	}
 	when (asking) {
-		"delete" -> Ask("Delete “${g.name}”?", "Delete", {
+		"delete" -> Ask(tr("Delete “%s”?", g.name), tr("Delete"), {
 			asking = null
 			scope.launch { if (repo.deleteGroup(g.id)) nav.go(TabId.Overview) }
 		}, { asking = null }) {
-			Text((if (g.items.size == 1) "1 entry" else "${g.items.size} entries") + (if (g.shared) ", also for " + g.members.joinToString(", ") { it.user } else ""),
+			Text(trn(g.items.size, "%d entry", "%d entries").let { n -> if (g.shared) tr("%s, also for %s", n, g.members.joinToString(", ") { it.user }) else n },
 				color = Theme.colors.muted, style = Theme.text(13.5f))
 		}
-		"leave" -> Ask("Leave “${g.name}”?", "Leave", {
+		"leave" -> Ask(tr("Leave “%s”?", g.name), tr("Leave"), {
 			asking = null
 			scope.launch { if (repo.leaveGroup(g.id)) nav.go(TabId.Overview) }
 		}, { asking = null })
@@ -132,7 +133,7 @@ fun MembersScreen(app: App, nav: Nav, id: String) {
 	val overview by repo.overview.collectAsState()
 	val g = overview.group(id)
 	if (g == null) {
-		Body { PageHead("Members", { nav.pop() }) }
+		Body { PageHead(tr("Members"), { nav.pop() }) }
 		return
 	}
 	val scope = rememberCoroutineScope()
@@ -150,9 +151,9 @@ fun MembersScreen(app: App, nav: Nav, id: String) {
 	val changed = access.toMap() != g.members.associate { it.user to it.access } || split.filterValues { it > 0 } != g.split.filterValues { it > 0 }
 
 	Body {
-		PageHead("Members", { nav.pop() }) {
-			if (g.mine) Btn("Save", {
-				if (ownerShare < 0) repo.say("The shares are more than 100 %")
+		PageHead(tr("Members"), { nav.pop() }) {
+			if (g.mine) Btn(tr("Save"), {
+				if (ownerShare < 0) repo.say(tr("The shares are more than 100 %"))
 				else if (!busy) {
 					busy = true
 					scope.launch {
@@ -165,39 +166,39 @@ fun MembersScreen(app: App, nav: Nav, id: String) {
 		Stack(listOf(ownerShare.coerceAtLeast(0.0).toFloat() / 100f to palette.primary) + others.map { (split[it] ?: 0.0).toFloat() / 100f to colorOf(it) },
 			Modifier.padding(bottom = 14.dp), height = 14.dp)
 		Card(modifier = Modifier) {
-			Member(if (g.owner == overview.me) "You" else g.owner, "Owner", Say.pct(ownerShare.coerceAtLeast(0.0)), colorOf(g.owner), g.owner)
+			Member(if (g.owner == overview.me) tr("You") else g.owner, tr("Owner"), Say.pct(ownerShare.coerceAtLeast(0.0)), colorOf(g.owner), g.owner)
 			for (user in others) {
 				Member(
-					if (user == overview.me) "You" else user, if (access[user] == "write") "Can write" else "Can read", Say.pct(split[user] ?: 0.0), colorOf(user), user,
+					if (user == overview.me) tr("You") else user, if (access[user] == "write") tr("Can write") else tr("Can read"), Say.pct(split[user] ?: 0.0), colorOf(user), user,
 					onClick = if (g.mine) ({ editing = user }) else null,
 				)
 			}
 		}
 		if (g.mine) {
 			val addable = overview.users.filter { it !in access && it != g.owner }
-			if (addable.isNotEmpty()) Mini { MiniRow("Add member", icon = "account_plus_outline", first = true, onClick = { adding = true }) { Glyph("chevron_right", 18f, Theme.colors.muted) } }
+			if (addable.isNotEmpty()) Mini { MiniRow(tr("Add member"), icon = "account_plus_outline", first = true, onClick = { adding = true }) { Glyph("chevron_right", 18f, Theme.colors.muted) } }
 		} else {
-			Btn("Leave group", {
+			Btn(tr("Leave group"), {
 				scope.launch { if (repo.leaveGroup(g.id)) nav.go(TabId.Overview) }
 			}, Modifier.padding(bottom = 12.dp).fillMaxWidth(), primary = false, icon = "logout")
 		}
-		Label("Your income")
-		Mini { MiniRow("Net income a month", overview.income?.let(Say::euro) ?: "–", icon = "cash_multiple", first = true, valueColor = Theme.colors.fg, onClick = { income = true }) }
+		Label(tr("Your income"))
+		Mini { MiniRow(tr("Net income a month"), overview.income?.let(Say::euro) ?: "–", icon = "cash_multiple", first = true, valueColor = Theme.colors.fg, onClick = { income = true }) }
 	}
 
 	editing?.let { user ->
 		var share by remember(user) { mutableStateOf(split[user]?.let(Say::plain).orEmpty()) }
-		Ask(user, "Done", {
+		Ask(user, tr("Done"), {
 			split[user] = share.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
 			editing = null
-		}, { editing = null }, dismiss = "Remove", onDismissButton = {
+		}, { editing = null }, dismiss = tr("Remove"), onDismissButton = {
 			access.remove(user)
 			split.remove(user)
 			editing = null
 		}) {
 			Opt {
-				Pill("Can read", on = access[user] == "read") { access[user] = "read" }
-				Pill("Can write", on = access[user] == "write") { access[user] = "write" }
+				Pill(tr("Can read"), on = access[user] == "read") { access[user] = "read" }
+				Pill(tr("Can write"), on = access[user] == "write") { access[user] = "write" }
 			}
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Field(share, { share = it }, "0", Modifier.weight(1f), keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
@@ -205,7 +206,7 @@ fun MembersScreen(app: App, nav: Nav, id: String) {
 			}
 		}
 	}
-	if (adding) Ask("Add member", "Done", { adding = false }, { adding = false }, dismiss = null) {
+	if (adding) Ask(tr("Add member"), tr("Done"), { adding = false }, { adding = false }, dismiss = null) {
 		Opt {
 			for (user in overview.users.filter { it !in access && it != g.owner }) Pill(user, icon = "account_plus_outline") {
 				access[user] = "write"
@@ -213,7 +214,7 @@ fun MembersScreen(app: App, nav: Nav, id: String) {
 			}
 		}
 	}
-	if (income) AskNumber("Net income a month", overview.income, "€", { income = false }, allowEmpty = true) { value ->
+	if (income) AskNumber(tr("Net income a month"), overview.income, "€", { income = false }, allowEmpty = true) { value ->
 		scope.launch { repo.setIncome(value) }
 	}
 }
@@ -248,8 +249,8 @@ fun LookScreen(app: App, nav: Nav, id: String?) {
 	val shown = Palette.parse(color) ?: Theme.colors.primary
 
 	Body {
-		PageHead(if (g == null) "New group" else g.name, { nav.pop() }, icon = if (g == null) "close" else "chevron_left") {
-			Btn(if (g == null) "Create" else "Save", {
+		PageHead(if (g == null) tr("New group") else g.name, { nav.pop() }, icon = if (g == null) "close" else "chevron_left") {
+			Btn(if (g == null) tr("Create") else tr("Save"), {
 				if (name.isBlank() || busy) return@Btn
 				busy = true
 				scope.launch {
@@ -261,10 +262,10 @@ fun LookScreen(app: App, nav: Nav, id: String?) {
 				}
 			}, height = 38.dp, enabled = name.isNotBlank() && !busy)
 		}
-		FieldInput("Name", name, { name = it })
-		Label("Colour")
+		FieldInput(tr("Name"), name, { name = it })
+		Label(tr("Colour"))
 		Opt { for (c in Calc.COLORS) Swatch(Palette.parse(c) ?: Theme.colors.primary, c.equals(color, true)) { color = c } }
-		Label("Icon")
+		Label(tr("Icon"))
 		Opt {
 			for (name2 in Calc.GROUP_ICONS) {
 				val on = name2 == icon

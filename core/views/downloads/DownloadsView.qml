@@ -135,8 +135,67 @@ ColumnLayout {
 	}
 
 	// ── the head ───────────────────────────────────────────────────────────
+	PanelHeader {
+		icon: "download"
+		title: "Downloads"
+		subtitle: {
+			if (Downloads.active.length === 0 && Boost.adding <= 0) return "";
+			const running = Downloads.running.length;
+			const paused = Downloads.active.length - running;
+			if (Boost.adding > 0) return "Asking the server…";
+			const parts = [`${running} running`];
+			if (paused > 0) parts.push(`${paused} paused`);
+			if (Downloads.eta >= 0) parts.push(`done ${Torrents.finishTime(Downloads.eta)}`);
+			return parts.join("  ·  ");
+		}
+		onCloseRequested: Downloads.closePanel()
+
+		// a browser is connected
+		Rectangle {
+			implicitWidth: 7
+			implicitHeight: 7
+			radius: 3.5
+			color: Downloads.connected ? Theme.success : Theme.textFaint
+
+			Behavior on color {
+				ColorAnim {}
+			}
+		}
+
+		IconButton {
+			implicitWidth: 34
+			implicitHeight: 34
+			icon: "plus"
+			tip: "Add download"
+			iconSize: 18
+			checked: root.adding
+			enabled: Boost.enabled
+			opacity: Boost.enabled ? 1 : 0.4
+			onClicked: {
+				root.adding = !root.adding;
+				root.settings = false;
+				if (root.adding) Qt.callLater(() => field.input.forceActiveFocus());
+				else root.takeFocus();
+			}
+		}
+
+		IconButton {
+			implicitWidth: 34
+			implicitHeight: 34
+			icon: "tune"
+			tip: "Settings"
+			iconSize: 17
+			checked: root.settings
+			onClicked: {
+				root.settings = !root.settings;
+				root.adding = false;
+			}
+		}
+	}
+
 	RowLayout {
 		Layout.fillWidth: true
+		visible: root.activeKeys.length > 0
 		spacing: 14
 
 		// everything under way as one ring; the arrow falls through it
@@ -209,48 +268,8 @@ ColumnLayout {
 			}
 		}
 
-		ColumnLayout {
+		Item {
 			Layout.fillWidth: true
-			spacing: 0
-
-			RowLayout {
-				spacing: 8
-
-				StyledText {
-					text: "Downloads"
-					font.pixelSize: Theme.size.heading
-					font.weight: Font.Bold
-				}
-
-				// a browser is connected
-				Rectangle {
-					implicitWidth: 7
-					implicitHeight: 7
-					radius: 3.5
-					color: Downloads.connected ? Theme.success : Theme.textFaint
-
-					Behavior on color {
-						ColorAnim {}
-					}
-				}
-			}
-
-			StyledText {
-				Layout.fillWidth: true
-				text: {
-					const running = Downloads.running.length;
-					const paused = Downloads.active.length - running;
-					if (Boost.adding > 0) return "Asking the server…";
-					if (running === 0 && paused === 0) return Downloads.connected ? "Nothing under way · the browser is connected" : "Nothing under way";
-					const parts = [`${running} running`];
-					if (paused > 0) parts.push(`${paused} paused`);
-					if (Downloads.eta >= 0) parts.push(`done ${Torrents.finishTime(Downloads.eta)}`);
-					return parts.join("  ·  ");
-				}
-				font.pixelSize: Theme.size.small
-				tone: Theme.textSubtle
-				elide: Text.ElideRight
-			}
 		}
 
 		// everything's speed, large
@@ -281,34 +300,6 @@ ColumnLayout {
 				font.pixelSize: Theme.size.tiny
 				tone: Theme.textSubtle
 				tabular: true
-			}
-		}
-
-		IconButton {
-			implicitWidth: 34
-			implicitHeight: 34
-			icon: "plus"
-			iconSize: 18
-			checked: root.adding
-			enabled: Boost.enabled
-			opacity: Boost.enabled ? 1 : 0.4
-			onClicked: {
-				root.adding = !root.adding;
-				root.settings = false;
-				if (root.adding) Qt.callLater(() => field.input.forceActiveFocus());
-				else root.takeFocus();
-			}
-		}
-
-		IconButton {
-			implicitWidth: 34
-			implicitHeight: 34
-			icon: "tune"
-			iconSize: 17
-			checked: root.settings
-			onClicked: {
-				root.settings = !root.settings;
-				root.adding = false;
 			}
 		}
 	}
@@ -495,7 +486,6 @@ ColumnLayout {
 					visible: root.activeKeys.length === 0
 					icon: "download"
 					title: "Nothing downloading"
-					subtitle: Boost.enabled ? "What the browser downloads shows here – sped up over several connections where the server allows it. Ctrl+V adds a copied link." : "What the browser downloads shows here."
 				}
 
 				ListView {

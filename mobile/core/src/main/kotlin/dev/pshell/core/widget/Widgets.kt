@@ -101,6 +101,16 @@ object Widgets {
 		scope.launch { runCatching { PcsWidget().updateAll(context) } }
 	}
 
+	/** Draws all of netcore's widgets again (the language or the look changed). */
+	fun redraw(context: Context) {
+		scope.launch {
+			runCatching { PcsWidget().updateAll(context) }
+			runCatching { NetcoreWidget().updateAll(context) }
+			runCatching { ClipboardWidget().updateAll(context) }
+			runCatching { SendWidget().updateAll(context) }
+		}
+	}
+
 	fun saveSample(context: Context, sample: Sample?) {
 		sample ?: return
 		val text = JsonObject(mapOf(
@@ -141,9 +151,9 @@ private fun stateColor(colors: WColors, pc: Pc) = when {
 }
 
 private fun stateText(pc: Pc) = when {
-	pc.online -> "Awake"
-	pc.waking -> "Waking"
-	else -> "Asleep"
+	pc.online -> tr("Awake")
+	pc.waking -> tr("Waking")
+	else -> tr("Asleep")
 }
 
 private fun powerAction(pc: Pc) = actionRunCallback<PcAction>(actionParametersOf(PcAction.id to pc.id, PcAction.action to if (pc.online) "lock" else "wake"))
@@ -190,7 +200,7 @@ private fun PcsContent(colors: WColors, pcs: List<Pc>, open: androidx.glance.act
 	val first = pcs.firstOrNull { it.online } ?: pcs.firstOrNull()
 	val others = pcs.size - 1
 	if (first == null) {
-		Line(colors, WLook.Card, open, "No PCs", lead = { Tile("devices", colors.faint) })
+		Line(colors, WLook.Card, open, tr("No PCs"), lead = { Tile("devices", colors.faint) })
 		return
 	}
 	val stateSub = stateText(first)
@@ -227,16 +237,16 @@ private fun PcsContent(colors: WColors, pcs: List<Pc>, open: androidx.glance.act
 				Fill()
 				Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 					if (wide && first.steer) {
-						if (first.online) WideKey("lock_outline", "Lock", colors.accent, colors.onAccent, powerAction(first))
-						else WideKey("power", "Wake", colors.green, colors.palette.bg, powerAction(first))
+						if (first.online) WideKey("lock_outline", tr("Lock"), colors.accent, colors.onAccent, powerAction(first))
+						else WideKey("power", tr("Wake"), colors.green, colors.palette.bg, powerAction(first))
 					} else PowerKey(colors, first)
 					Spacer(GlanceModifier.defaultWeight())
-					if (others > 0) WText(if (wide) pcs.filter { it != first }.joinToString(" · ") { "${it.name} ${stateText(it).lowercase()}" } else "+$others", colors.secondary(look), 12f)
+					if (others > 0) WText(if (wide) pcs.filter { it != first }.joinToString(" · ") { "${it.name} ${stateText(it).lowercase(Lang.locale)}" } else "+$others", colors.secondary(look), 12f)
 				}
 			}
 		}
 		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 14.dp) {
-			Head("devices", "PCs", colors.muted) { WText("${pcs.count { it.online }} of ${pcs.size} awake", colors.muted, 12f) }
+			Head("devices", "PCs", colors.muted) { WText(tr("%d of %d awake", pcs.count { it.online }, pcs.size), colors.muted, 12f) }
 			Fill()
 			val shown = if (WSize.current == WSize.S42) pcs.take(2) else pcs.take(4)
 			for ((index, pc) in shown.withIndex()) {
@@ -320,7 +330,7 @@ private fun NetcoreContent(colors: WColors, numbers: Triple<Float?, Double?, Flo
 			Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 				Tile("server_network", colors.accent)
 				HGap(14.dp)
-				Value(tempText, "Temp", tempColor ?: colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
+				Value(tempText, tr("Temp"), tempColor ?: colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 				Value(memText, "RAM", colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 				Value(diskText, "SSD", diskColor ?: colors.fg, colors.muted, modifier = GlanceModifier.defaultWeight())
 			}
@@ -352,7 +362,7 @@ private fun NetcoreContent(colors: WColors, numbers: Triple<Float?, Double?, Flo
 		else -> WSurface(colors, WLook.Card, WShape.Rounded, null, open, 14.dp) {
 			Head("server_network", "netcore", colors.muted)
 			Fill()
-			BarRow("Temp", tempText, ((temp ?: 0.0) / 100.0).toFloat(), tempColor ?: colors.accent)
+			BarRow(tr("Temp"), tempText, ((temp ?: 0.0) / 100.0).toFloat(), tempColor ?: colors.accent)
 			Gap(8.dp)
 			BarRow("RAM", memText, mem ?: 0f, colors.accent)
 			Gap(8.dp)
@@ -389,11 +399,11 @@ abstract class ToPcWidget(private val icon: String, private val label: String, p
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
 						WGlyph(icon, 22.dp, fg)
 						HGap(8.dp)
-						WText(short, colors.content(look), 15f, bold = true)
+						WText(tr(short), colors.content(look), 15f, bold = true)
 					}
 				}
-				WSize.S31, WSize.S32 -> Line(colors, look, go, label, pc?.let { "to $it" }, lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) })
-				else -> Line(colors, look, go, label, pc?.let { "to $it" } ?: "to the PC", lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) },
+				WSize.S31, WSize.S32 -> Line(colors, look, go, tr(label), pc?.let { tr("to %s", it) }, lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) })
+				else -> Line(colors, look, go, tr(label), pc?.let { tr("to %s", it) } ?: tr("to the PC"), lead = { Tile(icon, if (solid) colors.onAccent else colors.accent) },
 					end = { Key("arrow_right", if (solid) colors.onAccent else colors.accent, if (solid) colors.accent else colors.onAccent, go) })
 			}
 		}

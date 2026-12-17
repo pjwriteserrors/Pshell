@@ -1,5 +1,7 @@
 package dev.pshell.calendar.ui
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,7 +78,6 @@ import dev.pshell.calendar.data.People
 import dev.pshell.calendar.data.Person
 import dev.pshell.calendar.data.Text as Say
 import dev.pshell.calendar.data.Watch
-import dev.pshell.lib.ui.Ask
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -126,10 +127,10 @@ fun PeopleScreen(app: App, nav: Nav) {
 
 	Box(Modifier.fillMaxSize()) {
 		Body(onRefresh = { repo.refreshAll() }, bottom = 90) {
-			Title("People")
-			Field(query, { query = it }, "Search", Modifier.padding(bottom = 14.dp), icon = "magnify")
+			dev.pshell.lib.ui.PageHeader(tr("People"), Modifier.padding(bottom = 10.dp))
+			Field(query, { query = it }, tr("Search"), Modifier.padding(bottom = 14.dp), icon = "magnify")
 			if (query.isBlank() && upcoming.isNotEmpty()) {
-				Text("Birthdays", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12f, 600, 0.3.sp))
+				Text(tr("Birthdays"), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), color = Theme.colors.muted, style = Theme.text(12f, 600, 0.3.sp))
 				Row(Modifier.padding(bottom = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					for ((contact, next) in upcoming) {
 						val birthday = Birthday.parse(contact.birthday) ?: continue
@@ -151,7 +152,7 @@ fun PeopleScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		Fab("plus", "Add") { nav.push(Page.ContactEdit(null)) }
+		Fab("plus", tr("Add")) { nav.push(Page.ContactEdit(null)) }
 	}
 }
 
@@ -206,13 +207,13 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 
 	Body(onRefresh = { repo.refreshAll() }) {
 		Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			IconBtn("chevron_left") { nav.pop() }
+			dev.pshell.lib.ui.HeaderIcon("arrow_left", { nav.pop() }, ghost = true)
 			Spacer(Modifier.weight(1f))
 			IconBtn("pencil_outline") { nav.push(Page.ContactEdit(uid)) }
 			Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text("Delete", color = Theme.colors.red) }, {
+					DropdownMenuItem({ Text(tr("Delete"), color = Theme.colors.red) }, {
 						menu = false
 						deleting = true
 					})
@@ -227,9 +228,9 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 		val phone = contact.phones.firstOrNull()
 		val mail = contact.emails.firstOrNull()
 		if (phone != null || mail != null) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-			if (phone != null) Quick("phone_outline", "Call") { shell.open("tel:" + phone.filter { it.isDigit() || it == '+' }) }
-			if (phone != null) Quick("message_text_outline", "Message") { shell.open("sms:" + phone.filter { it.isDigit() || it == '+' }) }
-			if (mail != null) Quick("email_outline", "Mail") { shell.open("mailto:$mail") }
+			if (phone != null) Quick("phone_outline", tr("Call")) { shell.open("tel:" + phone.filter { it.isDigit() || it == '+' }) }
+			if (phone != null) Quick("message_text_outline", tr("Message")) { shell.open("sms:" + phone.filter { it.isDigit() || it == '+' }) }
+			if (mail != null) Quick("email_outline", tr("Mail")) { shell.open("mailto:$mail") }
 		}
 		Birthday.parse(contact.birthday)?.let { birthday ->
 			val days = People.days(birthday, today)
@@ -246,20 +247,20 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 				Column(horizontalAlignment = Alignment.End) {
 					Text(
 						when (days) {
-							0L -> "Today"
-							1L -> "Tomorrow"
+							0L -> tr("Today")
+							1L -> tr("Tomorrow")
 							else -> "$days"
 						}, color = Theme.colors.pink, style = Theme.text(22f, 700, (-0.5).sp),
 					)
-					if (days > 1) Text("days", color = Theme.colors.muted, style = Theme.text(11.5f))
+					if (days > 1) Text(tr("days"), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
 			}
 		}
 
-		Label("Gift ideas")
+		Label(tr("Gift ideas"))
 		Card(tight = true) {
 			for (w in gifts) ListRow("gift_outline", w.name, iconColor = Theme.colors.pink, onClick = { gift = w },
-				subtitle = { Sub(listOfNotNull(w.url.removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/').takeIf { it.isNotEmpty() }, "watched".takeIf { w.price != null }).joinToString(" · ").ifEmpty { "Note" }) },
+				subtitle = { Sub(listOfNotNull(w.url.removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/').takeIf { it.isNotEmpty() }, tr("watched").takeIf { w.price != null }).joinToString(" · ").ifEmpty { tr("Note") }) },
 			) {
 				w.price?.let { Text(Say.money(it, w.currency), color = Theme.colors.fg, style = Theme.text(14f, 700)) }
 			}
@@ -268,7 +269,7 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
 			) {
 				Glyph("plus", 20f, Theme.colors.primary)
-				Text("Gift idea", color = Theme.colors.primary, style = Theme.text(14f, 600))
+				Text(tr("Gift idea"), color = Theme.colors.primary, style = Theme.text(14f, 600))
 			}
 		}
 
@@ -280,7 +281,7 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 		}
 
 		if (together.isNotEmpty()) {
-			Label("Together")
+			Label(tr("Together"))
 			Card(tight = true) {
 				for (event in together) Kv("calendar_month", event.title, if (event.allDay) Say.day(event.firstDay) else Say.day(event.firstDay) + " · " + Say.time(event.start), onClick = { nav.push(Page.Details(event)) })
 			}
@@ -289,7 +290,7 @@ fun ContactScreen(app: App, shell: Shell, nav: Nav, uid: String) {
 	gift?.let { w ->
 		GiftDialog(repo, w.takeIf { it.id.isNotEmpty() }, preset = Person(contact.uid, contact.name, contact.birthday, false)) { gift = null }
 	}
-	if (deleting) Ask("Delete ${contact.name}?", "Delete", {
+	if (deleting) Ask(tr("Delete %s?", contact.name), tr("Delete"), {
 		deleting = false
 		scope.launch { if (repo.deleteContact(contact)) nav.pop() }
 	}, { deleting = false })
@@ -346,49 +347,49 @@ fun ContactEditScreen(app: App, nav: Nav, uid: String?) {
 		Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
 			Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 				IconBtn("close") { nav.pop() }
-				Text(if (original == null) "New contact" else "Edit contact", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(18f, 700), maxLines = 1)
-				Btn("Save", { save() }, height = 38.dp, size = 14f, padding = 18.dp, enabled = form.valid && !busy)
+				Text(if (original == null) tr("New contact") else tr("Edit contact"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(18f, 700), maxLines = 1)
+				Btn(tr("Save"), { save() }, height = 38.dp, size = 14f, padding = 18.dp, enabled = form.valid && !busy)
 			}
 		}
 		Box(Modifier.weight(1f)) {
 			Body(onRefresh = {}) {
 				Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						Fld("First name", given, { given = it }, Modifier.weight(1f))
-						Fld("Last name", family, { family = it }, Modifier.weight(1f))
+						Fld(tr("First name"), given, { given = it }, Modifier.weight(1f))
+						Fld(tr("Last name"), family, { family = it }, Modifier.weight(1f))
 					}
 					val day = Birthday.parse(birthday)
 					Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.colors.surface2).clickable { picking = true }.padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 10.dp)) {
 						Column {
-							Text("Birthday", Modifier.padding(bottom = 3.dp), color = Theme.colors.muted, style = Theme.text(11.5f))
+							Text(tr("Birthday"), Modifier.padding(bottom = 3.dp), color = Theme.colors.muted, style = Theme.text(11.5f))
 							Row(verticalAlignment = Alignment.CenterVertically) {
-								Text(day?.let(People::date) ?: "Birthday", Modifier.weight(1f), color = if (day == null) Theme.colors.faint else Theme.colors.fg, style = Theme.text(15f))
+								Text(day?.let(People::date) ?: tr("Birthday"), Modifier.weight(1f), color = if (day == null) Theme.colors.faint else Theme.colors.fg, style = Theme.text(15f))
 								Glyph("cake_variant_outline", 18f, Theme.colors.pink)
 							}
 						}
 					}
 					phones.forEachIndexed { i, (number, type) ->
-						Fld("Phone", number, { v -> phones = phones.toMutableList().also { it[i] = v to type } }, keyboard = KeyboardType.Phone)
+						Fld(tr("Phone"), number, { v -> phones = phones.toMutableList().also { it[i] = v to type } }, keyboard = KeyboardType.Phone)
 					}
 					emails.forEachIndexed { i, mail ->
-						Fld("Email", mail, { v -> emails = emails.toMutableList().also { it[i] = v } }, keyboard = KeyboardType.Email)
+						Fld(tr("Email"), mail, { v -> emails = emails.toMutableList().also { it[i] = v } }, keyboard = KeyboardType.Email)
 					}
-					Fld("Company", org, { org = it })
-					if (withAddress) Fld("Address", address, { address = it }, single = false)
-					if (withNote) Fld("Note", note, { note = it }, single = false)
+					Fld(tr("Company"), org, { org = it })
+					if (withAddress) Fld(tr("Address"), address, { address = it }, single = false)
+					if (withNote) Fld(tr("Note"), note, { note = it }, single = false)
 					FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-						if (!withAddress) AddChip("Address") { withAddress = true }
-						if (!withNote) AddChip("Note") { withNote = true }
-						AddChip("Phone") { phones = phones + ("" to "mobile") }
-						AddChip("Email") { emails = emails + "" }
+						if (!withAddress) AddChip(tr("Address")) { withAddress = true }
+						if (!withNote) AddChip(tr("Note")) { withNote = true }
+						AddChip(tr("Phone")) { phones = phones + ("" to "mobile") }
+						AddChip(tr("Email")) { emails = emails + "" }
 					}
-					if (original != null) Btn("Delete", { deleting = true }, Modifier.padding(top = 10.dp), primary = false, icon = "delete_outline", height = 40.dp, size = 14f, padding = 16.dp)
+					if (original != null) Btn(tr("Delete"), { deleting = true }, Modifier.padding(top = 10.dp), primary = false, icon = "delete_outline", height = 40.dp, size = 14f, padding = 16.dp)
 				}
 			}
 		}
 	}
 	if (picking) BirthdaySheet(birthday, { birthday = it; picking = false }) { picking = false }
-	if (deleting && original != null) Ask("Delete ${original.name}?", "Delete", {
+	if (deleting && original != null) Ask(tr("Delete %s?", original.name), tr("Delete"), {
 		deleting = false
 		scope.launch {
 			if (repo.deleteContact(original)) {
@@ -450,29 +451,29 @@ private fun BirthdaySheet(value: String, onDone: (String) -> Unit, onDismiss: ()
 			Box(Modifier.padding(top = 12.dp, bottom = 18.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.line))
 		}) {
 		Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 30.dp).navigationBarsPadding()) {
-			Text("Birthday", color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp))
+			Text(tr("Birthday"), color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp))
 			Box(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp).height(220.dp)) {
 				Box(Modifier.align(Alignment.Center).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface2))
 				Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 					Wheel((1..31).map { "$it" }, day - 1, { day = it + 1 }, Modifier.weight(1f))
-					Wheel(Month.entries.map { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }, month - 1, { month = it + 1 }, Modifier.weight(1.6f))
+					Wheel(Month.entries.map { it.getDisplayName(TextStyle.FULL, Lang.locale) }, month - 1, { month = it + 1 }, Modifier.weight(1.6f))
 					Wheel(years.map { "$it" }, years.indexOf(year).coerceAtLeast(0), { year = years[it] }, Modifier.weight(1.2f), enabled = !unknown)
 				}
 			}
 			Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { unknown = !unknown }.padding(horizontal = 4.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-				Text("Year unknown", Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
+				Text(tr("Year unknown"), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f))
 				Switch(unknown, { unknown = it }, colors = SwitchDefaults.colors(checkedTrackColor = Theme.colors.primary, checkedThumbColor = Theme.colors.onPrimary))
 			}
 			Text(
 				buildAnnotatedString {
-					append("Next: ")
+					append(tr("Next:") + " ")
 					withStyle(SpanStyle(color = Theme.colors.pink, fontWeight = FontWeight(700))) { append(People.nextLine(picked, today)) }
 				},
 				Modifier.fillMaxWidth().padding(bottom = 16.dp), color = Theme.colors.muted, style = Theme.text(13f), textAlign = TextAlign.Center,
 			)
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Btn("Remove", { onDone("") }, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
-				Btn("Done", { onDone(picked.api()) }, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f)
+				Btn(tr("Remove"), { onDone("") }, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
+				Btn(tr("Done"), { onDone(picked.api()) }, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f)
 			}
 		}
 	}

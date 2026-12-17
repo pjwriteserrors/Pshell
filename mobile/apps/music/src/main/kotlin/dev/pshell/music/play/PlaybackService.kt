@@ -1,5 +1,7 @@
 package dev.pshell.music.play
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
@@ -108,7 +110,7 @@ class PlaybackService : MediaLibraryService() {
 
 	private inner class Callback : MediaLibrarySession.Callback {
 		override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
-			Futures.immediateFuture(LibraryResult.ofItem(Items.folder(Items.ROOT, "Music"), params))
+			Futures.immediateFuture(LibraryResult.ofItem(Items.folder(Items.ROOT, tr("Music")), params))
 
 		override fun onGetChildren(
 			session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?,
@@ -189,10 +191,10 @@ object Items {
 	fun children(repo: Repo, parent: String): List<MediaItem>? {
 		val library = repo.library.value
 		return when {
-			parent == ROOT -> listOf(folder(ALBUMS, "Albums"), folder(PLAYLISTS, "Playlists"), folder(OWN, "Own"), folder(OFFLINE, "Offline"))
+			parent == ROOT -> listOf(folder(ALBUMS, tr("Albums")), folder(PLAYLISTS, tr("Playlists")), folder(OWN, tr("Own")), folder(OFFLINE, tr("Offline")))
 			parent == ALBUMS -> library.albums.filter { !it.own }.map { folder("album:${it.id}", it.title, it.artist, Uri.parse(repo.nas.coverUrl(it.cover))) }
-			parent == OWN -> library.albums.filter { it.own }.map { folder("album:${it.id}", it.title, "Own", Uri.parse(repo.nas.coverUrl(it.cover))) }
-			parent == PLAYLISTS -> repo.playlists.value.map { folder("playlist:${it.id}", it.name, "${it.songs.size} songs") }
+			parent == OWN -> library.albums.filter { it.own }.map { folder("album:${it.id}", it.title, tr("Own"), Uri.parse(repo.nas.coverUrl(it.cover))) }
+			parent == PLAYLISTS -> repo.playlists.value.map { folder("playlist:${it.id}", it.name, trn(it.songs.size, "%d song", "%d songs")) }
 			parent.startsWith("album:") || parent.startsWith("playlist:") || parent == OFFLINE ->
 				listOf(repo, parent).mapNotNull { library.song(it) }.map { song(repo, it, parent) }
 			else -> null
@@ -201,11 +203,11 @@ object Items {
 
 	fun item(repo: Repo, id: String): MediaItem? = repo.library.value.song(id)?.let { song(repo, it) }
 		?: when (id) {
-			ROOT -> folder(ROOT, "Music")
-			ALBUMS -> folder(ALBUMS, "Albums")
-			PLAYLISTS -> folder(PLAYLISTS, "Playlists")
-			OWN -> folder(OWN, "Own")
-			OFFLINE -> folder(OFFLINE, "Offline")
+			ROOT -> folder(ROOT, tr("Music"))
+			ALBUMS -> folder(ALBUMS, tr("Albums"))
+			PLAYLISTS -> folder(PLAYLISTS, tr("Playlists"))
+			OWN -> folder(OWN, tr("Own"))
+			OFFLINE -> folder(OFFLINE, tr("Offline"))
 			else -> null
 		}
 }

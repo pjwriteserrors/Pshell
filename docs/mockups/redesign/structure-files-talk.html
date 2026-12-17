@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structure – NAS, Files, Messages, Assistant, Work</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { max-width: 1900px; margin: 0 auto; }
+.appw { --app-soft: color-mix(in oklab, var(--app) 16%, transparent); --app-line: color-mix(in oklab, var(--app) 30%, transparent); }
+.switch { display: flex; gap: 8px; flex-wrap: wrap; margin: -10px 0 28px; position: sticky; top: 0; z-index: 20; padding: 10px 0; background: var(--page); }
+.switch button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; border-radius: 20px; background: var(--surface); font-size: 14px; font-weight: 650; box-shadow: inset 0 1px 0 var(--hi); }
+.switch button b { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: var(--app); color: var(--on-app); font-size: 15px; font-weight: normal; }
+.switch button.on { background: var(--app-soft); color: var(--app); }
+.blocks { display: flex; flex-wrap: wrap; gap: 44px 40px; align-items: flex-start; }
+.blk { display: flex; gap: 18px; align-items: flex-start; }
+.blk .phone { transition: box-shadow .3s; }
+.blk.flash .phone { box-shadow: 0 0 0 4px var(--app), 0 30px 80px rgba(0,0,0,.45); }
+.side { width: 230px; padding-top: 30px; }
+.side h3 { font-size: 15px; font-weight: 700; color: var(--app); display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.side ul { list-style: none; display: grid; gap: 8px; }
+.side li { font-size: 12.5px; line-height: 1.45; padding-left: 14px; position: relative; color: var(--fg); }
+.side li::before { content: ""; position: absolute; left: 1px; top: 6px; width: 6px; height: 6px; border-radius: 2px; background: var(--app); opacity: .7; }
+.side li em { color: var(--muted); font-style: normal; }
+
+.phone * { -webkit-tap-highlight-color: transparent; }
+.phone [data-a] { cursor: pointer; user-select: none; }
+.scroll { overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.scroll.nodock { padding-bottom: 30px; }
+.sheet { max-height: 86%; overflow-y: auto; scrollbar-width: none; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.scrim { animation: fade .2s; }
+@keyframes up { from { transform: translateY(40px); opacity: .4; } }
+@keyframes fade { from { opacity: 0; } }
+.dock > div { cursor: pointer; }
+
+/* shared parts */
+.hd { display: flex; align-items: center; gap: 8px; margin: 14px 2px 10px; }
+.hd .large { margin: 0; flex: 1; min-width: 0; }
+.bk { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 0; }
+.bk .t { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 44px 0; color: var(--muted); }
+.empty .i { font-size: 40px; color: var(--faint); }
+.empty b { font-size: 15px; font-weight: 650; color: var(--muted); }
+.gl { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 18px 6px 8px; }
+.sr .end { display: flex; align-items: center; gap: 6px; }
+.sr.off { opacity: .45; }
+.wdot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; flex: none; }
+.lnk { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); margin-top: 14px; }
+.lnk .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); flex: none; }
+.lnk .tt { font-size: 14.5px; font-weight: 620; flex: 1; }
+.lnk .to { font-size: 12.5px; color: var(--app); font-weight: 650; display: flex; align-items: center; gap: 2px; }
+.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; background: var(--surface-3); color: var(--fg); padding: 10px 16px; border-radius: 14px; font-size: 13px; font-weight: 600; white-space: nowrap; z-index: 12; box-shadow: var(--shadow); animation: fade .2s; }
+.screen.nodock .toast { bottom: 24px; }
+.sh-t { font-size: 18px; font-weight: 750; letter-spacing: -.3px; margin: 0 4px 10px; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; }
+.opt.on { background: var(--app-soft); box-shadow: inset 0 0 0 1.5px var(--app-line); }
+.opt .ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; font-size: 19px; background: var(--surface-2); flex: none; }
+.opt.on .ic { background: var(--app); color: var(--on-app); }
+.opt.dim { opacity: .45; }
+.inp { width: 100%; height: 50px; border: 0; outline: none; border-radius: 25px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: 15px; padding: 0 18px; }
+.inp:focus { box-shadow: inset 0 0 0 1.5px var(--app-line); }
+textarea.inp { height: 120px; border-radius: 20px; padding: 14px 18px; resize: none; }
+.chips { overflow-x: auto; scrollbar-width: none; margin: 2px -18px 8px; padding: 0 18px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { cursor: pointer; }
+.chip .n { opacity: .7; font-weight: 700; }
+
+/* grey placeholders */
+.gr { background: var(--surface-3); }
+.gr.a { background: color-mix(in oklab, var(--surface-3) 70%, var(--fg) 8%); }
+.gr.b { background: color-mix(in oklab, var(--surface-3) 85%, var(--bg)); }
+.mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 0 -18px; }
+.mosaic > div { aspect-ratio: 1; }
+.mosaic .w2 { grid-column: span 2; grid-row: span 2; }
+.month { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 8px; }
+.month b { font-size: 17px; font-weight: 750; letter-spacing: -.3px; }
+
+/* NAS */
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.legend > div { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.legend b { width: 10px; height: 10px; border-radius: 4px; flex: none; }
+.legend span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; background: var(--surface-3); }
+.stack i { display: block; height: 100%; }
+
+/* Files */
+.place { border-radius: 22px; padding: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi); height: 96px; display: flex; flex-direction: column; justify-content: space-between; }
+.place .ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--app-soft); color: var(--app); }
+.place .n { font-size: 14.5px; font-weight: 650; }
+.place .s { font-size: 11.5px; color: var(--muted); }
+.node { width: 64px; text-align: center; font-size: 11.5px; font-weight: 600; flex: none; }
+.node > div { width: 52px; height: 52px; border-radius: 18px; margin: 0 auto 6px; display: grid; place-items: center; font-size: 24px; background: var(--surface-2); position: relative; }
+.node .on { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2.5px var(--bg); }
+.shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.shelf > div { aspect-ratio: 1; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; font-size: 22px; color: var(--muted); }
+.viewer { background: #050606; color: #f1f4f3; }
+.viewer .ib { background: rgba(255,255,255,.08); color: #f1f4f3; }
+.act { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; }
+.act > div { width: 54px; height: 54px; border-radius: 19px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 23px; }
+
+/* Messages */
+.av { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 750; flex: none; background: var(--surface-2); color: var(--muted); }
+.conv { display: flex; gap: 12px; align-items: center; padding: 10px 4px; }
+.conv + .conv { border-top: 1px solid var(--line); }
+.conv .tt { font-size: 15px; font-weight: 600; }
+.conv .pv { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.conv.unread .tt { font-weight: 750; }
+.conv.unread .pv { color: var(--fg); }
+.conv .tm { font-size: 11.5px; color: var(--faint); }
+.conv.unread .tm { color: var(--app); font-weight: 700; }
+.badge { min-width: 20px; height: 20px; border-radius: 10px; background: var(--app); color: var(--on-app); font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 6px; margin-top: 4px; margin-left: auto; }
+.tagc { font-size: 10.5px; font-weight: 700; color: var(--app); background: var(--app-soft); padding: 1px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+.bub { max-width: 82%; padding: 10px 14px; border-radius: 22px; font-size: 14.5px; line-height: 1.4; margin-bottom: 6px; }
+.bub.in { background: var(--surface-2); border-bottom-left-radius: 8px; }
+.bub.out { background: var(--app); color: var(--on-app); margin-left: auto; border-bottom-right-radius: 8px; }
+.composer { position: absolute; left: 10px; right: 10px; bottom: 16px; display: flex; align-items: center; gap: 8px; z-index: 8; }
+.composer .in { flex: 1; height: 50px; border-radius: 25px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; color: var(--muted); font-size: 15px; }
+.check { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: none; background: var(--surface-3); color: transparent; }
+.check.on { background: var(--app); color: var(--on-app); }
+.code { font-family: "Adwaita Mono", monospace; font-size: 28px; font-weight: 700; letter-spacing: 5px; }
+
+/* Assistant */
+.model { min-width: 0; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border-radius: 17px; background: var(--surface-2); font-size: 13px; font-weight: 650; max-width: 100%; }
+.model .mk { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; background: var(--app); color: var(--on-app); flex: none; }
+.model .ell { min-width: 0; }
+.askbox { background: var(--surface); border-radius: 26px; padding: 14px; box-shadow: inset 0 1px 0 var(--hi); }
+.ask { font-size: 15px; line-height: 1.45; background: var(--surface-2); border-radius: 22px 22px 8px 22px; padding: 11px 15px; margin-left: 50px; }
+.ans { font-size: 14.5px; line-height: 1.55; margin-top: 16px; }
+.ans code { font-family: "Adwaita Mono", monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 6px; }
+.pchd { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 6px 6px; letter-spacing: .3px; text-transform: uppercase; }
+
+/* Work */
+.clock { font-size: 54px; font-weight: 300; letter-spacing: -2.5px; line-height: 1; font-variant-numeric: tabular-nums; }
+.clock b { font-weight: 750; }
+.entry { display: grid; grid-template-columns: 6px 1fr auto; gap: 12px; align-items: center; padding: 11px 6px; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry .rail { width: 6px; height: 34px; border-radius: 3px; background: var(--pc, var(--app)); }
+.todo { display: flex; gap: 12px; align-items: flex-start; padding: 11px 6px; }
+.todo + .todo { border-top: 1px solid var(--line); }
+.cb { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--faint); flex: none; display: grid; place-items: center; font-size: 15px; color: transparent; }
+.cb.on { background: var(--app); box-shadow: none; color: var(--on-app); }
+.todo.done .tt { color: var(--faint); text-decoration: line-through; }
+.wk { display: flex; align-items: flex-end; gap: 10px; height: 110px; padding: 0 4px; }
+.wk > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.wk .b2 { width: 100%; border-radius: 10px; background: var(--surface-3); position: relative; overflow: hidden; height: 84px; }
+.wk .b2 i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--app); border-radius: 10px; }
+.wk span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.q { background: var(--surface-2); border-radius: 18px 18px 18px 6px; padding: 12px 14px; font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.word { font-size: 40px; font-weight: 700; letter-spacing: -1px; text-align: center; padding: 70px 0 50px; }
+.word b { color: var(--app); }
+</style>
+</head>
+<body style="--app: var(--primary)">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="sitemap_outline"></i></div>
+	<div><h1>Structure · NAS, Files, Messages, Assistant, Work</h1><div class="sub">Target layout · every button works · 2026-12-17</div></div>
+	<a class="back" href="index.html" style="margin-left:auto">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="switch" id="switch"></div>
+<div class="blocks" id="blocks"></div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+<script>
+(function () {
+const G = window.GLYPHS || {};
+const glyph = root => root.querySelectorAll("[data-i]").forEach(el => { el.textContent = String.fromCodePoint(parseInt(G[el.dataset.i] || G.help_circle_outline || "f0625", 16)); });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const I = (n, st) => `<i class="i" data-i="${n}"${st ? ` style="${st}"` : ""}></i>`;
+
+// ── apps ────────────────────────────────────────────────────────────────
+const APPS = {
+	nas: { name: "NAS", icon: "nas", app: "#6cc4b8", on: "#04201c",
+		tabs: [["photos", "image_multiple_outline", "Photos"], ["activity", "progress_upload", "Activity"], ["storage", "harddisk", "Storage"]],
+		notes: ["Dock 4 → 3: <b>Photos, Activity, Storage</b>. The NAS file browser and viewer are gone, Files is the one browser.", "Storage rows (largest folders, “Browse files”) open Files at that NAS folder.", "“Offline on this phone” moves to Files (Phone location).", "Camera backup switches live in Settings; Activity only shows its state.", "Cog on Photos opens Settings, Language last."] },
+	files: { name: "Files", icon: "folder_outline", app: "#ffc671", on: "#2a1a02",
+		tabs: [["files", "folder_outline", "Files"], ["transfers", "swap_horizontal", "Transfers"], ["shelves", "tray_full", "Shelves"]],
+		notes: ["<b>One browser + one viewer</b> for every place: cogi, iseeu, NAS, Phone as location chips.", "Downloads + Transfers merge into <b>Transfers</b>; Downloads / Torrents / Devices are filter chips.", "NAS location links once to the NAS app for photos and backups.", "Cog opens real Settings (was only a language sheet)."] },
+	messages: { name: "Messages", icon: "email_outline", app: "#8fa8ff", on: "#0d1433",
+		tabs: [["inbox", "email_outline", "Inbox"], ["contacts", "account_group_outline", "Contacts"]],
+		notes: ["Dock 4 → 2: <b>Inbox, Contacts</b>.", "Letters, Customers, Snoozed are <b>Inbox filter chips</b>; the mailbox is one chip with a sheet (the folder icon is gone).", "Customers + Identities share <b>Contacts</b> (segment) – identity codes stay one tap away, not buried in a More page.", "Mailbox sign-in errors only show in Settings with a warning dot.", "Header: search + cog, nothing else."] },
+	chat: { name: "Assistant", icon: "creation", app: "#e8b98a", on: "#2a1606",
+		tabs: [],
+		notes: ["Renamed <b>Chat → Assistant</b>, no clash with Messages.", "No dock: the Models tab becomes a <b>model picker sheet</b> from the ask box and the chat header.", "Default/fallback model and model management (install, remove) live in Settings.", "Messages' mail assistant links here instead of keeping its own model choice."] },
+	work: { name: "Work", icon: "briefcase_outline", app: "#c8d86a", on: "#1d2205",
+		tabs: [["track", "timer_outline", "Track"], ["days", "calendar_week", "Days"], ["todos", "format_list_checks", "Todos"]],
+		notes: ["Dock 4 → 3: <b>Track, Days, Todos</b>.", "<b>Notes → Mind</b> (Journal, “Notes” chip); Todos keeps one link row.", "<b>Agents → System</b> (Tasks, “Agents” chip); Track keeps one row with the waiting count.", "Focus stays as the target icon; cog opens Settings with Teamwork, focus and Language."] },
+};
+const ORDER = ["nas", "files", "messages", "chat", "work"];
+const LANGS = ["System", "English", "Deutsch"];
+
+const S = {
+	nas: { tab: "photos", stack: [], sheet: null, search: false, cam: false, wifi: true, charge: false, lang: "System", trash: 901 },
+	files: { tab: "files", stack: [], sheet: null, search: false, loc: "cogi", filter: "all", hidden: false, lang: "System", shelf: 3 },
+	messages: { tab: "inbox", stack: [], sheet: null, search: false, box: "all", filter: "all", seg: "customers", ticked: [], read: [], lang: "System", notify: { private: "All", work: "Important" } },
+	chat: { tab: "", stack: [], sheet: null, search: false, model: "qwen2.5-coder:14b", def: "qwen2.5-coder:14b", fb: "Claude", lang: "System", removed: [] },
+	work: { tab: "track", stack: [], sheet: null, running: true, water: 1.2, group: "today", done: ["t3"], dnd: true, focus: false, lang: "System" },
+};
+
+// ── shared parts ─────────────────────────────────────────────────────────
+const status = dark => `<div class="status"${dark ? ' style="color:#f1f4f3"' : ""}><span>9:41</span><span>${I("wifi")}${I("battery_80")}</span></div>`;
+const head = (title, icons = "") => `<div class="hd"><div class="large">${title}</div>${icons}</div>`;
+const ib = (icon, a, extra = "") => `<div class="ib sm" data-a="${a}" ${extra}>${I(icon)}</div>`;
+const cog = () => ib("cog_outline", "push", 'data-p="settings"');
+const back = (title, right = "") => `<div class="bk"><div class="ib sm ghost" data-a="back">${I("chevron_left")}</div><div class="t">${title}</div>${right}</div>`;
+const empty = (icon, title) => `<div class="empty">${I(icon)}<b>${title}</b></div>`;
+const chip = (label, on, a, extra = "", icon = "") => `<div class="chip ${on ? "on" : ""}" data-a="${a}" ${extra}>${icon ? I(icon) : ""}${label}</div>`;
+const sect = (t, right = "") => `<div class="sect"><h3>${t}</h3>${right}</div>`;
+const li = (icon, t, st, end = "", attrs = "", icCls = "") => `<div class="li" ${attrs}><div class="ic ${icCls}">${I(icon)}</div><div class="tx"><div class="tt">${t}</div>${st ? `<div class="st">${st}</div>` : ""}</div>${end}</div>`;
+const tog = (on) => `<div class="toggle ${on ? "on" : ""}"></div>`;
+const chev = `<i class="i end" data-i="chevron_right"></i>`;
+/** one settings row: value or toggle at the end, a warning dot when something needs fixing */
+const srow = (icon, t, end, attrs = "", warn = false, off = false) =>
+	`<div class="li plain sr ${off ? "off" : ""}" ${attrs}><div class="ic">${I(icon)}</div><div class="tx"><div class="tt">${t}</div></div><span class="end">${warn ? '<span class="wdot"></span>' : ""}${end}</span></div>`;
+const val = v => `<span class="muted small">${v}</span>${I("chevron_right", "color:var(--faint)")}`;
+const langRow = st => srow("translate", "Language", val(st.lang), 'data-a="sheet" data-s="lang"');
+const lnk = (icon, t, to, attrs) => `<div class="lnk" ${attrs}><div class="ic">${I(icon)}</div><div class="tt">${t}</div><span class="to">${to}${I("chevron_right")}</span></div>`;
+const sheetWrap = h => `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div>${h}</div>`;
+const langSheet = st => `<div class="sh-t">Language</div>${LANGS.map(l => `<div class="opt ${st.lang === l ? "on" : ""}" data-a="lang" data-v="${l}"><div class="ic">${I(l === "System" ? "cellphone" : "translate")}</div><div class="grow b">${l === "System" ? "System (netcore)" : l}</div>${st.lang === l ? I("check", "color:var(--app);font-size:20px") : ""}</div>`).join("")}`;
+const dock = (id, st) => {
+	const tabs = APPS[id].tabs;
+	if (!tabs.length) return "";
+	return `<div class="dock">${tabs.map(([t, i, n]) => `<div class="${st.tab === t ? "on" : ""}" data-a="tab" data-t="${t}">${I(i)}<span>${n}</span></div>`).join("")}</div>`;
+};
+const top = st => st.stack[st.stack.length - 1];
+
+// ── NAS ─────────────────────────────────────────────────────────────────
+const NAS = {
+	photos(st) {
+		const tiles = ["w2 gr a", "gr", "gr b", "gr", "gr a", "gr b", "gr", "gr a", "gr", "gr b", "gr a", "gr", "gr b", "gr"];
+		return head("Photos", ib("magnify", "flag", 'data-k="search"') + cog())
+			+ (st.search ? `<input class="inp" placeholder="Search photos">` : "")
+			+ `<div class="row mt12" style="gap:10px">
+				<div class="gr a" data-a="push" data-p="photo" style="flex:2;height:150px;border-radius:26px;position:relative"><div style="position:absolute;left:16px;bottom:14px"><div class="tiny b" style="letter-spacing:.6px;opacity:.8">A YEAR AGO</div><div class="b" style="font-size:18px">Dec 17, 2025</div></div></div>
+				<div class="card flat" data-a="push" data-p="places" style="flex:1;height:150px;display:flex;flex-direction:column;justify-content:space-between;margin:0">${I("map_marker_outline", "font-size:24px;color:var(--app)")}<div class="b">Places</div></div></div>`
+			+ `<div class="month"><b>December</b></div><div class="mosaic">${tiles.map(c => `<div class="${c}" data-a="push" data-p="photo"></div>`).join("")}</div>`
+			+ `<div class="month"><b>November</b></div><div class="mosaic">${tiles.slice(1, 9).map(c => `<div class="${c}" data-a="push" data-p="photo"></div>`).join("")}</div>`;
+	},
+	activity(st) {
+		return head("Activity")
+			+ `<div class="list">${li("camera_outline", "Camera backup", st.cam ? "On · up to date" : "Off", `<span class="pill ${st.cam ? "ok" : ""}">${st.cam ? "On" : "Off"}</span>`, 'data-a="push" data-p="settings"', st.cam ? "app" : "")}</div>`
+			+ sect("Backups")
+			+ `<div class="list">
+				${li("monitor", "cogi", "Today 8:55 · 1.8 GB", `<div class="btn quiet sm" data-a="toast" data-v="Backup started on cogi">Now</div>`, "", "app")}
+				${li("monitor", "iseeu", "Yesterday 17:47 · 19 GB", `<span class="pill warn">Asleep</span>`)}
+			</div>`;
+	},
+	storage(st) {
+		const trashGb = st.trash ? "53 GB" : "0 B";
+		return head("Storage")
+			+ `<div class="card"><div class="big">220<small>GB of 983 GB</small></div>
+				<div class="stack mt16"><i style="width:11.7%;background:var(--app)"></i><i style="width:1.7%;background:var(--blue)"></i><i style="width:.7%;background:var(--pink)"></i><i style="width:.3%;background:var(--amber)"></i></div>
+				<div class="legend mt16"><div><b style="background:var(--app)"></b>Other<span>115 GB</span></div><div><b style="background:var(--blue)"></b>Photos<span>17 GB</span></div><div><b style="background:var(--pink)"></b>Videos<span>6.3 GB</span></div><div><b style="background:var(--amber)"></b>Music<span>1.6 GB</span></div></div></div>`
+			+ `<div class="grid2 mt12">
+				<div class="card" data-a="push" data-p="dupes" style="margin:0"><div class="lbl">${I("content_copy")}Duplicates</div><div class="mid mt8">3.4 GB</div><div class="small muted mt4">630 files</div></div>
+				<div class="card" data-a="push" data-p="trash" style="margin:0"><div class="lbl">${I("delete_outline")}Trash</div><div class="mid mt8">${trashGb}</div><div class="small muted mt4">${st.trash} files</div></div></div>`
+			+ `<div class="list mt12">${li("link_variant", "Shared links", "0 active", chev, 'data-a="push" data-p="shares"')}</div>`
+			+ sect("Largest folders")
+			+ `<div class="list">
+				${[["TTRPGs / 5E", "99 GB", 100], ["Games", "21 GB", 21], ["Shelf / .pshell", "500 MB", 2]].map(([n, s, w]) => `<div class="li plain" data-a="go" data-to="files" data-loc="nas" data-path="${n}"><div class="tx"><div class="tt">${n}</div><div class="bar mt4" style="height:5px"><i style="width:${w}%"></i></div></div><span class="end num">${s}</span></div>`).join("")}
+			</div>`
+			+ lnk("folder_outline", "Browse files", "Files", 'data-a="go" data-to="files" data-loc="nas"');
+	},
+	page(st, p) {
+		if (p.p === "settings") return back("Settings")
+			+ `<div class="gl">Camera backup</div><div class="list">
+				${srow("camera_outline", "Back up camera", tog(st.cam), 'data-a="flag" data-k="cam"')}
+				${srow("wifi", "Wi-Fi only", tog(st.wifi), 'data-a="flag" data-k="wifi"', false, !st.cam)}
+				${srow("lightning_bolt", "While charging", tog(st.charge), 'data-a="flag" data-k="charge"', false, !st.cam)}
+			</div><div class="gl">General</div><div class="list">${langRow(st)}</div>`;
+		if (p.p === "places") return back("Places") + empty("map_marker_outline", "No places");
+		if (p.p === "shares") return back("Shared links") + empty("link_variant", "No links");
+		if (p.p === "dupes") return back("Duplicates", `<span class="pill">630 files</span>`)
+			+ [1, 2, 3].map(n => `<div class="card mt12"><div class="row"><div class="gr a" style="width:54px;height:54px;border-radius:14px"></div><div class="gr" style="width:54px;height:54px;border-radius:14px"></div><div class="grow"><div class="b">2 copies</div><div class="small muted">${["4.2 MB", "2.8 MB", "1.1 MB"][n - 1]}</div></div><div class="btn quiet sm" data-a="toast" data-v="Copy moved to trash">Keep one</div></div></div>`).join("");
+		if (p.p === "trash") return back("Trash", st.trash ? `<div class="btn quiet sm" data-a="sheet" data-s="empty">Empty</div>` : "")
+			+ (st.trash ? `<div class="list">${[1, 2, 3, 4].map(n => `<div class="li"><div class="gr ${n % 2 ? "a" : ""}" style="width:42px;height:42px;border-radius:14px;flex:none"></div><div class="tx"><div class="tt">File ${n}</div><div class="st">Deleted ${n} days ago</div></div><div class="ib sm" data-a="toast" data-v="Restored">${I("restore")}</div></div>`).join("")}</div>` : empty("delete_outline", "Empty"));
+		if (p.p === "photo") return null; // full-screen, see view()
+		return "";
+	},
+	view(st, p) {
+		if (p && p.p === "photo") return `<div class="screen viewer appw">${status(true)}<div style="padding:0 14px">${back("Dec 17")}</div>
+			<div class="gr a" style="height:430px;margin-top:20px"></div>
+			<div class="row" style="justify-content:space-around;padding:30px 20px">
+				<div class="act" data-a="toast" data-v="Shared">${"<div>" + I("share_variant_outline") + "</div>"}Share</div>
+				<div class="act" data-a="toast" data-v="Saved to phone"><div>${I("cellphone_arrow_down")}</div>To phone</div>
+				<div class="act" data-a="toast" data-v="Moved to trash"><div>${I("delete_outline")}</div>Delete</div>
+			</div></div>`;
+		return null;
+	},
+	sheet(st, s) {
+		if (s === "lang") return langSheet(st);
+		if (s === "empty") return `<div class="sh-t">Empty the trash?</div><div class="small muted" style="margin:0 4px 16px">901 files · 53 GB</div><div class="row"><div class="btn quiet grow" data-a="close">Cancel</div><div class="btn grow" data-a="emptytrash" style="background:var(--red);color:#fff">Empty</div></div>`;
+		return "";
+	},
+};
+
+// ── Files ───────────────────────────────────────────────────────────────
+const LOCS = [["cogi", "monitor", true], ["iseeu", "monitor", false], ["nas", "nas", true], ["phone", "cellphone", true]];
+const locName = l => l === "nas" ? "NAS" : l === "phone" ? "Phone" : l;
+const ENTRIES = [["Archive", "folder", true, "12 items"], ["Notes", "folder", true, "4 items"], ["document.pdf", "file_pdf_box", false, "2.4 MB"], ["image.png", "image_outline", false, "1.1 MB"], ["video.mkv", "folder_play", false, "1.4 GB"], ["archive.zip", "zip_box_outline", false, "84 MB"]];
+const TRANSFERS = [
+	{ k: "torrents", icon: "magnet", name: "archlinux-2026.12.01-x86_64.iso", sub: "cogi · 4 min left", p: 62 },
+	{ k: "devices", icon: "cellphone_arrow_down", name: "2 files", sub: "cogi → Phone", p: 40 },
+	{ k: "downloads", icon: "file_pdf_box", name: "document.pdf", sub: "2.1 MB · cogi · 09:40" },
+	{ k: "devices", icon: "image_outline", name: "3 photos", sub: "Phone → cogi · Yesterday" },
+	{ k: "torrents", icon: "magnet", name: "debian-13.2.0-amd64-netinst.iso", sub: "Seeding · ratio 1.4" },
+];
+const FILES = {
+	files(st) {
+		let body = "";
+		const places = list => `<div class="grid2">${list.map(([n, i, s]) => `<div class="place" data-a="push" data-p="folder" data-x="${n}"><div class="ic">${I(i)}</div><div><div class="n ell">${n}</div><div class="s">${s}</div></div></div>`).join("")}</div>`;
+		const recent = `<div class="list">${[["document.pdf", "file_pdf_box", "Documents · opened 10:12"], ["image.png", "image_outline", "Pictures · yesterday"], ["archive.zip", "zip_box_outline", "Downloads · Mon"]].map(([n, i, s]) => li(i, n, s, "", `data-a="push" data-p="view" data-x="${n}"`)).join("")}</div>`;
+		if (st.loc === "cogi") body = places([["Home", "home_outline", "~"], ["Documents", "file_document_outline", "~/Documents"], ["Downloads", "download_outline", "~/Downloads"], ["Pictures", "folder_image", "~/Pictures"]]) + sect("Recent") + recent;
+		else if (st.loc === "iseeu") body = empty("power_sleep", "Asleep") + `<div class="row" style="justify-content:center"><div class="btn tonal sm" data-a="toast" data-v="Waking iseeu">Wake</div></div>`;
+		else if (st.loc === "nas") body = places([["TTRPGs", "dice_d20_outline", "99 GB"], ["Games", "gamepad_variant_outline", "21 GB"], ["Music", "folder_music", "1.6 GB"], ["Shelf", "tray_full", "500 MB"]])
+			+ `<div class="list mt12">${li("arrow_collapse_down", "Offline on this phone", "0 files", chev, 'data-a="push" data-p="offline"')}</div>`
+			+ lnk("image_multiple_outline", "Photos & backups", "NAS", 'data-a="go" data-to="nas"');
+		else body = `<div class="list">${li("arrow_collapse_down", "Offline", "0 files", chev, 'data-a="push" data-p="offline"')}${li("download_outline", "Downloads", "Phone storage", chev, 'data-a="push" data-p="folder" data-x="Downloads"')}</div>` + sect("From the PCs") + empty("cellphone_arrow_down", "Nothing yet");
+		return head("Files", (st.loc !== "phone" ? ib("magnify", "flag", 'data-k="search"') : "") + cog())
+			+ (st.search && st.loc !== "phone" ? `<input class="inp" placeholder="Search ${locName(st.loc)}" style="margin-bottom:10px">` : "")
+			+ `<div class="chips">${LOCS.map(([l, i, on]) => chip(locName(l), st.loc === l, "loc", `data-v="${l}"`, i)).join("")}</div>` + body;
+	},
+	transfers(st) {
+		const shown = TRANSFERS.filter(t => st.filter === "all" || t.k === st.filter);
+		const now = shown.filter(t => t.p != null), done = shown.filter(t => t.p == null);
+		const row = t => `<div class="li" data-a="sheet" data-s="tr" data-x="${esc(t.name)}"><div class="ic ${t.p != null ? "app" : ""}">${I(t.icon)}</div><div class="tx"><div class="tt">${t.name}</div>${t.p != null ? `<div class="bar mt4" style="height:5px"><i style="width:${t.p}%"></i></div>` : ""}<div class="st">${t.sub}${t.p != null ? ` · ${t.p} %` : ""}</div></div></div>`;
+		return head("Transfers", ib("plus", "sheet", 'data-s="torrent"'))
+			+ `<div class="row" style="gap:6px;margin:4px 0 14px">
+				<div class="node" data-a="go" data-to="files" data-loc="cogi"><div>${I("monitor")}<span class="on"></span></div>cogi</div>
+				<div class="node" data-a="go" data-to="files" data-loc="iseeu"><div style="opacity:.5">${I("monitor")}</div>iseeu</div>
+				<div class="node" data-a="go" data-to="files" data-loc="nas"><div>${I("nas")}<span class="on"></span></div>NAS</div>
+				<div class="node"><div style="background:var(--app-soft);color:var(--app)">${I("cellphone")}</div>Phone</div></div>`
+			+ `<div class="chips">${[["all", "All"], ["downloads", "Downloads"], ["torrents", "Torrents"], ["devices", "Devices"]].map(([k, n]) => chip(n, st.filter === k, "filter", `data-v="${k}"`)).join("")}</div>`
+			+ (now.length ? sect("Now") + `<div class="list">${now.map(row).join("")}</div>` : "")
+			+ (done.length ? sect("Finished") + `<div class="list">${done.map(row).join("")}</div>` : "")
+			+ (!shown.length ? empty("swap_horizontal", "Nothing") : "");
+	},
+	shelves(st) {
+		const items = [["file_pdf_box", "document.pdf"], ["link_variant", "Link"], ["text_box_outline", "Text"], ["image_outline", "image.png"]].slice(0, st.shelf);
+		return head("Shelves", ib("plus", "toast", 'data-v="New shelf on cogi"'))
+			+ `<div class="card"><div class="row"><div class="grow"><div class="b">Shelf</div><div class="small muted">cogi · ${items.length} items</div></div><div class="ib sm" data-a="sheet" data-s="shelf">${I("dots_vertical")}</div></div>
+				<div class="shelf">${items.map(([i, n]) => `<div data-a="sheet" data-s="item" data-x="${n}" title="${n}">${I(i)}</div>`).join("")}<div data-a="toast" data-v="Add from phone">${I("plus")}</div></div></div>`
+			+ sect("Closed")
+			+ `<div class="list">${li("tray", "Shelf", "2 items", `<div class="btn quiet sm" data-a="toast" data-v="Reopened">Reopen</div>`)}${li("tray", "Shelf", "5 items", `<div class="btn quiet sm" data-a="toast" data-v="Reopened">Reopen</div>`)}</div>`;
+	},
+	page(st, p) {
+		if (p.p === "settings") return back("Settings")
+			+ `<div class="gl">Browse</div><div class="list">
+				${srow("folder_outline", "Open at", val("Last location"), 'data-a="toast" data-v="Last location · cogi · NAS · Phone"')}
+				${srow("eye_outline", "Hidden files", tog(st.hidden), 'data-a="flag" data-k="hidden"')}
+			</div><div class="gl">Transfers</div><div class="list">
+				${srow("download_outline", "Save to phone in", val("Download/pshell"), 'data-a="toast" data-v="Folder picker"')}
+				${srow("magnet", "Torrents on", val("cogi"), 'data-a="toast" data-v="cogi · iseeu"')}
+			</div><div class="gl">General</div><div class="list">${langRow(st)}</div>`;
+		if (p.p === "offline") return back("Offline") + empty("arrow_collapse_down", "No files");
+		if (p.p === "folder") {
+			const path = p.x || "Folder";
+			return back(esc(path), ib("sort", "toast", 'data-v="Newest first"'))
+				+ `<div class="small muted" style="margin:0 6px 10px">${locName(st.loc)} / ${esc(path)}</div>`
+				+ `<div class="list">${ENTRIES.map(([n, i, dir, s]) => li(i, n, s, dir ? chev : "", dir ? `data-a="push" data-p="folder" data-x="${esc(path)} / ${n}"` : `data-a="push" data-p="view" data-x="${n}"`, dir ? "app" : "")).join("")}</div>`;
+		}
+		return "";
+	},
+	view(st, p) {
+		if (!p || p.p !== "view") return null;
+		return `<div class="screen viewer appw">${status(true)}<div style="padding:0 14px">${back(esc(p.x), `<span class="small" style="opacity:.6">${locName(st.loc)}</span>`)}</div>
+			<div class="gr a" style="height:400px;margin-top:24px;display:grid;place-items:center;font-size:54px;color:rgba(255,255,255,.35)">${I(/pdf/.test(p.x) ? "file_pdf_box" : /png/.test(p.x) ? "image_outline" : "file_document_outline")}</div>
+			<div class="row" style="justify-content:space-around;padding:30px 14px">
+				<div class="act" data-a="toast" data-v="Saved to phone"><div>${I("cellphone_arrow_down")}</div>To phone</div>
+				<div class="act" data-a="toast" data-v="Opened on cogi"><div>${I("monitor_screenshot")}</div>On PC</div>
+				<div class="act" data-a="toast" data-v="Put on the shelf"><div>${I("tray_arrow_down")}</div>Shelf</div>
+				<div class="act" data-a="toast" data-v="Shared"><div>${I("share_variant_outline")}</div>Share</div>
+			</div></div>`;
+	},
+	sheet(st, s, x) {
+		if (s === "lang") return langSheet(st);
+		if (s === "torrent") return `<div class="sh-t">Add torrent</div><input class="inp" placeholder="Magnet or torrent link"><div class="chips mt12">${chip("cogi", true, "none", "", "monitor")}${chip("iseeu", false, "none", "", "monitor")}</div><div class="btn block mt12" data-a="toast" data-v="Added on cogi">Add</div>`;
+		if (s === "tr") return `<div class="sh-t ell">${esc(x)}</div>${[["pause", "Pause"], ["folder_outline", "Show in Files"], ["cellphone_arrow_down", "To phone"], ["close", "Remove"]].map(([i, n]) => `<div class="opt" data-a="toast" data-v="${n}"><div class="ic">${I(i)}</div><div class="b">${n}</div></div>`).join("")}`;
+		if (s === "shelf") return `<div class="sh-t">Shelf</div>${[["upload", "Add from phone"], ["content_copy", "PC clipboard"], ["monitor_screenshot", "Show on PC"], ["close", "Close"]].map(([i, n]) => `<div class="opt" data-a="toast" data-v="${n}"><div class="ic">${I(i)}</div><div class="b">${n}</div></div>`).join("")}`;
+		if (s === "item") return `<div class="sh-t">${esc(x)}</div>${[["eye_outline", "View"], ["cellphone_arrow_down", "To phone"], ["monitor_screenshot", "Open on PC"]].map(([i, n]) => `<div class="opt" data-a="toast" data-v="${n}"><div class="ic">${I(i)}</div><div class="b">${n}</div></div>`).join("")}<div class="opt" data-a="unshelf"><div class="ic">${I("close")}</div><div class="b">Take off the shelf</div></div>`;
+		return "";
+	},
+};
+
+// ── Messages ────────────────────────────────────────────────────────────
+const BOXES = [["private", "Private", "IMAP"], ["work", "Work", "IMAP"]];
+const CHATS = [
+	{ id: "c1", t: "Support team", pv: "Re: Your request", tm: "10:24", un: 1, box: "private" },
+	{ id: "c2", t: "Customer A", pv: "Re: Offer", tm: "09:02", un: 2, box: "work", cust: true },
+	{ id: "c3", t: "Customer B", pv: "You: Thanks, see attachment", tm: "Tue", box: "work", cust: true },
+	{ id: "c4", t: "Shop", pv: "Your order has shipped", tm: "Mon", box: "private", snoozed: true },
+	{ id: "c5", t: "Account service", pv: "Your monthly statement", tm: "Dec 12", box: "private" },
+];
+const LETTERS = [["Newsletter A", "weekly", 12], ["Newsletter B", "monthly", 4], ["Store updates", "2 a week", 31]];
+const MSG = {
+	inbox(st) {
+		const unread = c => c.un && !st.read.includes(c.id);
+		const box = BOXES.find(b => b[0] === st.box);
+		const inBox = CHATS.filter(c => st.box === "all" || c.box === st.box);
+		const n = inBox.filter(c => !c.snoozed && unread(c)).length;
+		let list;
+		if (st.filter === "letters") {
+			list = `<div class="list">${LETTERS.map(([nm, f, c]) => `<div class="li" data-a="tick" data-v="${nm}"><div class="check ${st.ticked.includes(nm) ? "on" : ""}">${I("check")}</div><div class="tx"><div class="tt">${nm}</div><div class="st">${f} · ${c} mails</div></div></div>`).join("")}</div>`
+				+ (st.ticked.length ? `<div class="btn block mt12" data-a="leave">Leave ${st.ticked.length}</div>` : "");
+		} else {
+			const shown = inBox.filter(c => st.filter === "snoozed" ? c.snoozed : !c.snoozed && (st.filter === "all" || (st.filter === "unread" && unread(c)) || (st.filter === "customers" && c.cust)));
+			list = shown.length ? `<div>${shown.map(c => `<div class="conv ${unread(c) ? "unread" : ""}" data-a="push" data-p="chat" data-x="${c.id}"><div class="av">${c.t[0]}</div><div class="grow" style="min-width:0"><div class="row" style="gap:6px"><div class="tt grow ell">${c.t}${c.cust ? '<span class="tagc">Customer</span>' : ""}</div><span class="tm">${c.snoozed ? I("alarm_snooze") : c.tm}</span></div><div class="row" style="gap:6px"><div class="pv grow">${c.pv}</div>${unread(c) ? `<span class="badge">${c.un}</span>` : ""}</div></div></div>`).join("")}</div>`
+				: empty("email_outline", "No mail");
+		}
+		return head("Inbox", ib("magnify", "flag", 'data-k="search"') + cog())
+			+ (st.search ? `<input class="inp" placeholder="Search mail" style="margin-bottom:10px">` : "")
+			+ `<div class="chips">${chip((box ? box[1] : "All mailboxes") + " " + I("chevron_down"), st.box !== "all", "sheet", 'data-s="boxes"', "email_outline")}
+				${chip(`All${n ? ` <span class="n">${n}</span>` : ""}`, st.filter === "all", "filter", 'data-v="all"')}${chip("Unread", st.filter === "unread", "filter", 'data-v="unread"')}${chip("Customers", st.filter === "customers", "filter", 'data-v="customers"')}${chip("Letters", st.filter === "letters", "filter", 'data-v="letters"')}${chip("Snoozed", st.filter === "snoozed", "filter", 'data-v="snoozed"')}</div>`
+			+ list
+			+ `<div class="fab" data-a="push" data-p="compose">${I("pencil_outline")}Write</div>`;
+	},
+	contacts(st) {
+		const seg = `<div class="seg" style="margin-bottom:14px"><button class="${st.seg === "customers" ? "on" : ""}" data-a="seg" data-v="customers">Customers</button><button class="${st.seg === "identities" ? "on" : ""}" data-a="seg" data-v="identities">Identities</button></div>`;
+		const body = st.seg === "customers"
+			? `<div class="list">${li("account_circle_outline", "Customer A", "2 chats · last: today", chev, 'data-a="push" data-p="customer" data-x="Customer A"', "app")}${li("account_circle_outline", "Customer B", "1 chat · last: Tue", chev, 'data-a="push" data-p="customer" data-x="Customer B"', "app")}</div>`
+			: `<div class="list">${li("incognito", "Identity 1", "Shop sign-ups", chev, 'data-a="sheet" data-s="ident" data-x="Identity 1"')}${li("incognito", "Identity 2", "Forum · mailbox gone", chev, 'data-a="sheet" data-s="ident" data-x="Identity 2"')}</div>`;
+		return head("Contacts", ib("plus", "toast", `data-v="${st.seg === "customers" ? "New customer" : "New identity"}"`)) + seg + body;
+	},
+	page(st, p) {
+		if (p.p === "settings") return back("Settings")
+			+ `<div class="gl">Mailboxes</div><div class="list">
+				${srow("email_outline", "Private", val(st.notify.private), 'data-a="sheet" data-s="notify" data-x="private"')}
+				${srow("email_outline", "Work", val("Sign-in failed"), 'data-a="sheet" data-s="signin"', true)}
+			</div><div class="gl">Assistant</div><div class="list">
+				${srow("creation", "Model", val("Assistant"), 'data-a="go" data-to="chat" data-page="settings"')}
+			</div><div class="gl">General</div><div class="list">${langRow(st)}</div>`;
+		if (p.p === "chat") {
+			const c = CHATS.find(x => x.id === p.x) || CHATS[0];
+			return back(c.t, ib("alarm_snooze", "sheet", 'data-s="snooze"') + ib("creation", "sheet", 'data-s="assist"'))
+				+ `<div class="subj" style="font-size:12px;font-weight:700;color:var(--muted);margin:6px 4px 12px">${c.pv.replace(/^You: /, "")}</div>
+				<div class="bub in">Hello, a short question about the last message.<div class="tiny muted mt4">${c.tm}</div></div>
+				<div class="bub out">Thanks, I will get back to you.<div class="tiny mt4" style="opacity:.6">Yesterday</div></div>
+				<div class="bub in">Great, thank you.<div class="tiny muted mt4">${c.tm}</div></div>`;
+		}
+		if (p.p === "compose") return back("Mail", `<div class="btn sm" data-a="sent">Send</div>`)
+			+ `<div class="chips mt8">${chip("From Private", true, "none", "", "account_circle_outline")}</div><input class="inp mt8" placeholder="To"><input class="inp mt8" placeholder="Subject"><textarea class="inp mt8" placeholder="Text"></textarea>`;
+		if (p.p === "customer") {
+			const own = CHATS.filter(c => c.t === p.x);
+			return back(esc(p.x), ib("pencil_outline", "toast", 'data-v="Edit customer"'))
+				+ `<div class="gl">Recent</div><div>${own.map(c => `<div class="conv" data-a="push" data-p="chat" data-x="${c.id}"><div class="av">${c.t[0]}</div><div class="grow"><div class="tt">${c.pv}</div><div class="pv">${c.tm}</div></div></div>`).join("")}</div>`;
+		}
+		return "";
+	},
+	sheet(st, s, x) {
+		if (s === "lang") return langSheet(st);
+		if (s === "boxes") return `<div class="sh-t">Mailbox</div>${[["all", "All mailboxes", ""]].concat(BOXES).map(([k, n, kind]) => `<div class="opt ${st.box === k ? "on" : ""}" data-a="box" data-v="${k}"><div class="ic">${I("email_outline")}</div><div class="grow"><div class="b">${n}</div>${kind ? `<div class="small muted">${kind}</div>` : ""}</div></div>`).join("")}
+			<div class="gl">Folders</div>${["Sent", "Archive", "Spam"].map(f => `<div class="opt" data-a="toast" data-v="${f}"><div class="ic">${I("folder_outline")}</div><div class="b">${f}</div></div>`).join("")}`;
+		if (s === "snooze") return `<div class="sh-t">Snooze until</div>${[["Later today", "18:00"], ["Tomorrow", "Fri 08:00"], ["Next week", "Mon 08:00"]].map(([n, t]) => `<div class="opt" data-a="snoozed"><div class="ic">${I("alarm_snooze")}</div><div class="grow b">${n}</div><span class="small muted">${t}</span></div>`).join("")}<div class="opt" data-a="toast" data-v="Date picker"><div class="ic">${I("calendar_plus")}</div><div class="b">Pick a day</div></div>`;
+		if (s === "assist") return `<div class="sh-t">Assistant</div>${[["format_quote_open", "Summarise"], ["pencil_outline", "Draft a reply"]].map(([i, n]) => `<div class="opt" data-a="toast" data-v="${n} · qwen2.5-coder:14b"><div class="ic">${I(i)}</div><div class="b">${n}</div></div>`).join("")}`;
+		if (s === "ident") return `<div class="sh-t">${esc(x)}</div><div class="card flat" style="text-align:center"><div class="lbl" style="justify-content:center">Latest code · SMS · 2 min</div><div class="code mt8">482 913</div></div>
+			<div class="list mt12" style="background:var(--surface-2)">${li("email_outline", "Mail", "identity@example.org", I("content_copy", "color:var(--faint)"), 'data-a="toast" data-v="Copied"')}${li("cellphone", "Phone", x === "Identity 2" ? "gone" : "+49 ··· ··· 00", I("content_copy", "color:var(--faint)"), 'data-a="toast" data-v="Copied"')}${li("key_variant", "Password", "••••••••", I("content_copy", "color:var(--faint)"), 'data-a="toast" data-v="Copied"')}</div>`;
+		if (s === "notify") return `<div class="sh-t">Private · notify</div>${["All", "Important", "Never"].map(v => `<div class="opt ${st.notify[x] === v ? "on" : ""}" data-a="notify" data-v="${v}" data-x="${x}"><div class="ic">${I(v === "Never" ? "bell_sleep_outline" : "bell_outline")}</div><div class="b">${v}</div></div>`).join("")}`;
+		if (s === "signin") return `<div class="sh-t">Work</div><div class="row" style="margin:0 4px 16px;gap:8px"><span class="wdot"></span><span class="small">Sign-in failed</span></div><input class="inp" type="password" placeholder="Password"><div class="btn block mt12" data-a="toast" data-v="Signed in">Sign in</div>`;
+		return "";
+	},
+};
+
+// ── Assistant ───────────────────────────────────────────────────────────
+const MODELS = [["Claude", "CLI", "creation"], ["Codex", "CLI", "creation"], ["qwen2.5-coder:14b", "9.0 GB", "brain"], ["gemma2:9b", "5.4 GB", "brain"], ["qwen3:1.7b", "1.4 GB", "brain"]];
+const THREADS = [["t1", "Explain a regex", "qwen2.5-coder:14b", "10:12"], ["t2", "Summarise a PDF", "Claude", "Yesterday"], ["t3", "Shell one-liner", "gemma2:9b", "Mon"]];
+const modelChip = (m, a = "sheet", extra = 'data-s="pick" data-x="chat"') => `<div class="model" data-a="${a}" ${extra}><span class="mk">${I(/Claude|Codex/.test(m) ? "creation" : "brain")}</span><span class="ell">${m} · cogi</span>${I("chevron_down", "color:var(--muted)")}</div>`;
+const CHAT = {
+	home(st) {
+		const q = st.search;
+		return head("Assistant", ib("magnify", "flag", 'data-k="search"') + cog())
+			+ `<div class="askbox"><div class="row" data-a="push" data-p="chat" data-x="new" style="height:46px;color:var(--faint);font-size:16px">Ask anything</div><div class="row mt8">${modelChip(st.model)}<div class="grow"></div><div class="ib sm" data-a="toast" data-v="Attach">${I("paperclip")}</div><div class="ib sm app" data-a="push" data-p="chat" data-x="new">${I("arrow_up")}</div></div></div>`
+			+ sect("Recent")
+			+ (q ? `<input class="inp" placeholder="Search chats" style="margin-bottom:10px">` : "")
+			+ `<div class="list">${THREADS.map(([id, t, m, tm]) => li(/Claude/.test(m) ? "creation" : "chat_outline", t, `${m} · cogi`, `<span class="end">${tm}</span>`, `data-a="push" data-p="chat" data-x="${id}"`, "app")).join("")}</div>`
+			+ `<div class="fab" data-a="push" data-p="chat" data-x="new" style="bottom:28px">${I("plus")}Chat</div>`;
+	},
+	page(st, p) {
+		if (p.p === "settings") return back("Settings")
+			+ `<div class="gl">For other apps</div><div class="list">
+				${srow("star_four_points_outline", "Default model", val(st.def), 'data-a="sheet" data-s="pick" data-x="def"')}
+				${srow("restore", "Fallback", val(st.fb || "None"), 'data-a="sheet" data-s="pick" data-x="fb"')}
+			</div><div class="gl">Models</div><div class="list">
+				${srow("brain", "Models on PCs", val("cogi · iseeu"), 'data-a="push" data-p="models"')}
+			</div><div class="gl">General</div><div class="list">${langRow(st)}</div>`;
+		if (p.p === "models") {
+			const local = MODELS.filter(m => m[2] === "brain" && !st.removed.includes(m[0]));
+			return back("Models")
+				+ `<div class="chips">${chip("cogi", true, "none", "", "monitor")}${chip("iseeu", false, "toast", 'data-v="iseeu is asleep"', "monitor")}</div>`
+				+ `<input class="inp" placeholder="Install, e.g. gemma2:9b" style="margin:4px 0 12px">`
+				+ `<div class="list">${local.map(([n, s]) => li("brain", n, s, ib("delete_outline", "sheet", `data-s="rm" data-x="${n}"`))).join("")}</div>`;
+		}
+		if (p.p === "chat") {
+			const t = THREADS.find(x => x[0] === p.x);
+			const body = t ? `<div class="ask mt12">What does <code style="font-family:'Adwaita Mono'">^\\d{4}-\\d{2}$</code> match?</div><div class="ans">A year and a month like <code>2026-12</code>: four digits, a dash, two digits, nothing before or after.</div>`
+				: empty("chat_outline", "New chat");
+			return back("", modelChip(st.model) + ib("dots_vertical", "sheet", 'data-s="menu"')) + body
+				+ `<div class="composer"><div class="in">${I("paperclip")}<span class="grow">Message</span></div><div class="ib app">${I("arrow_up")}</div></div>`;
+		}
+		return "";
+	},
+	sheet(st, s, x) {
+		if (s === "lang") return langSheet(st);
+		if (s === "menu") return `<div class="opt" data-a="toast" data-v="Rename"><div class="ic">${I("pencil_outline")}</div><div class="b">Rename</div></div><div class="opt" data-a="delchat"><div class="ic">${I("delete_outline")}</div><div class="b">Delete chat</div></div>`;
+		if (s === "rm") return `<div class="sh-t">Remove ${esc(x)}?</div><div class="row mt12"><div class="btn quiet grow" data-a="close">Cancel</div><div class="btn grow" data-a="rm" data-v="${esc(x)}" style="background:var(--red);color:#fff">Remove</div></div>`;
+		if (s === "pick") {
+			const cur = x === "def" ? st.def : x === "fb" ? st.fb : st.model;
+			const title = x === "def" ? "Default model" : x === "fb" ? "Fallback" : "Model";
+			const rows = MODELS.filter(m => !st.removed.includes(m[0])).map(([n, s2, i]) => `<div class="opt ${cur === n ? "on" : ""}" data-a="pick" data-v="${n}" data-x="${x}"><div class="ic">${I(i)}</div><div class="grow"><div class="b">${n}</div><div class="small muted">${s2}</div></div>${st.def === n && x !== "def" ? '<span class="pill app">Default</span>' : ""}</div>`).join("");
+			return `<div class="sh-t">${title}</div>${x === "fb" ? `<div class="opt ${!st.fb ? "on" : ""}" data-a="pick" data-v="" data-x="fb"><div class="ic">${I("close")}</div><div class="b">None</div></div>` : ""}
+				<div class="pchd">${I("monitor")}cogi<span class="pill ok" style="margin-left:auto;text-transform:none">Online</span></div>${rows}
+				<div class="pchd">${I("monitor")}iseeu<span class="pill warn" style="margin-left:auto;text-transform:none">Asleep</span></div>
+				<div class="opt dim" data-a="toast" data-v="Waking iseeu"><div class="ic">${I("power_sleep")}</div><div class="b">Wake iseeu</div></div>`;
+		}
+		return "";
+	},
+};
+
+// ── Work ────────────────────────────────────────────────────────────────
+const TODOS = { today: [["t1", "Answer the open ticket"], ["t2", "Review the change"], ["t3", "Book the meeting room"]], later: [["l1", "Update the docs"], ["l2", "Clean up the board"], ["l3", "Plan next sprint"], ["l4", "Read the spec"]] };
+const MIND = "#c4a7ff", SYS = "#29dee6";
+const WORK = {
+	track(st) {
+		return `<div class="kicker" style="margin-top:14px">Thu 17 Dec</div>` + head("Work", ib("target", "push", 'data-p="focus"') + cog()).replace('class="hd"', 'class="hd" style="margin-top:2px"')
+			+ `<div class="hero"><div class="row"><span class="pill ${st.running ? "ok" : "warn"}">${I(st.running ? "record_circle_outline" : "pause")}${st.running ? "Running" : "Paused"}</span><div class="grow"></div><span class="small muted">Project A</span></div>
+				<div class="clock mt12"><b>1</b>:12</div><div class="b mt8">Review</div>
+				<div class="row mt12"><div class="btn quiet grow" data-a="run">${I(st.running ? "pause" : "play")}${st.running ? "Pause" : "Resume"}</div><div class="btn grow" data-a="toast" data-v="Stopped · 1:12">${I("stop")}Stop</div></div></div>`
+			+ `<div class="grid3 mt12">
+				<div class="card" style="margin:0;padding:12px"><div class="lbl">${I("clock_outline")}Today</div><div class="mid mt8">3:05</div></div>
+				<div class="card" style="margin:0;padding:12px" data-a="water"><div class="lbl">${I("cup_water")}Water</div><div class="mid mt8">${st.water.toFixed(1)}<small class="small muted"> l</small></div></div>
+				<div class="card" style="margin:0;padding:12px"><div class="lbl">${I("eye_outline")}Eyes</div><div class="mid mt8">12<small class="small muted"> min</small></div></div></div>`
+			+ sect("Today")
+			+ `<div class="card" style="padding:4px 12px">
+				<div class="entry"><div class="rail"></div><div><div class="b">Review</div><div class="small muted">Project A · #1201</div></div><div class="b num">1:12</div></div>
+				<div class="entry" style="--pc:var(--blue)"><div class="rail"></div><div><div class="b">Meeting</div><div class="small muted">Project B · sent</div></div><div class="b num">0:45</div></div>
+				<div class="entry" style="--pc:var(--faint)"><div class="rail"></div><div><div class="b">Mail</div><div class="small muted">Other</div></div><div class="b num">0:30</div></div></div>`
+			+ lnk("robot_outline", "Agents · 1 waiting", "System", 'data-a="push" data-p="agents"')
+			+ `<div class="fab" data-a="push" data-p="start">${I("timer_play_outline")}Switch</div>`;
+	},
+	days(st) {
+		const d = [["Mon", 78], ["Tue", 92], ["Wed", 64], ["Thu", 40], ["Fri", 0]];
+		return head("Days")
+			+ `<div class="card"><div class="wk">${d.map(([n, h]) => `<div><div class="b2"><i style="height:${h}%"></i></div><span>${n}</span></div>`).join("")}</div></div>`
+			+ `<div class="list mt12">${li("clock_outline", "Tracked", "This week", '<span class="b num">27:40</span>')}${li("target", "Focus sessions", "This week", '<span class="b num">4</span>')}</div>`
+			+ sect("This week")
+			+ `<div class="list">${[["Thu 17", "3:05", '<span class="pill warn">2 open</span>'], ["Wed 16", "6:20", '<span class="pill ok">sent</span>'], ["Tue 15", "8:05", '<span class="pill ok">sent</span>'], ["Mon 14", "7:10", '<span class="pill ok">sent</span>']].map(([n, h, t]) => li("calendar_week", n, h, t, `data-a="push" data-p="day" data-x="${n}"`)).join("")}</div>`;
+	},
+	todos(st) {
+		const reading = st.group === "reading";
+		const list = reading
+			? `<div class="list">${[["Article", "6 min"], ["Saved text", "3 min"]].map(([n, m]) => li("book_open_variant", n, m, chev, `data-a="push" data-p="reader" data-x="${n}"`, "app")).join("")}</div>`
+			: `<div class="card" style="padding:4px 12px">${TODOS[st.group].map(([id, t]) => `<div class="todo ${st.done.includes(id) ? "done" : ""}" data-a="todo" data-v="${id}"><div class="cb ${st.done.includes(id) ? "on" : ""}">${I("check")}</div><div class="tt grow">${t}</div></div>`).join("")}</div><input class="inp mt12" placeholder="New todo">`;
+		const open = g => TODOS[g].filter(([id]) => !st.done.includes(id)).length;
+		return head("Todos", ib("magnify", "toast", 'data-v="Search"'))
+			+ `<div class="chips">${chip(`Today <span class="n">${open("today")}</span>`, st.group === "today", "group", 'data-v="today"')}${chip(`Later <span class="n">${open("later")}</span>`, st.group === "later", "group", 'data-v="later"')}${chip("Reading", reading, "group", 'data-v="reading"', "book_open_variant")}</div>`
+			+ list
+			+ lnk("notebook_outline", "Notes", "Mind", 'data-a="push" data-p="notes"');
+	},
+	page(st, p) {
+		if (p.p === "settings") return back("Settings")
+			+ `<div class="gl">Teamwork</div><div class="list">${srow("account_circle_outline", "Account", val("Connected"), 'data-a="toast" data-v="Teamwork account"')}</div>
+			<div class="gl">Focus</div><div class="list">
+				${srow("eye_outline", "Break after", val("50 min"), 'data-a="toast" data-v="25 · 50 · 90 min"')}
+				${srow("bell_sleep_outline", "Do not disturb", tog(st.dnd), 'data-a="flag" data-k="dnd"')}
+			</div><div class="gl">General</div><div class="list">${langRow(st)}</div>`;
+		if (p.p === "focus") return back("Focus")
+			+ `<div style="display:grid;place-items:center;padding:30px 0"><div class="ring" style="--p:${st.focus ? 36 : 0};width:200px;height:200px;--w:14px;--rbg:var(--bg)"><div style="text-align:center"><div class="big">${st.focus ? "32" : "50"}</div><div class="small muted">min</div></div></div></div>`
+			+ `<div class="list">${srow("bell_sleep_outline", "Do not disturb", tog(st.dnd), 'data-a="flag" data-k="dnd"')}${srow("eye_outline", "Break after", val("50 min"), 'data-a="toast" data-v="25 · 50 · 90 min"')}</div>`
+			+ `<div class="btn block mt16" data-a="flag" data-k="focus">${I("target")}${st.focus ? "End focus" : "Start focus"}</div>`;
+		if (p.p === "start") return back("Switch")
+			+ `<input class="inp" placeholder="Search tickets">`
+			+ `<div class="gl">Looks like</div><div class="list">${li("tag_outline", "Review", "Project A · #1201", "", 'data-a="started"', "app")}</div>`
+			+ `<div class="gl">Teamwork</div><div class="list">${li("tag_outline", "Ticket title", "Project A · #1188 · due Fri", "", 'data-a="started"')}${li("tag_outline", "Ticket title", "Project B · #1203", "", 'data-a="started"')}${li("plus", "Without ticket", "", "", 'data-a="started"')}</div>`;
+		if (p.p === "day") return back(esc(p.x))
+			+ `<div class="card" style="padding:4px 12px">
+				<div class="entry"><div class="rail"></div><div><div class="b">Review</div><div class="small muted">Project A · #1201</div></div><div class="b num">1:12</div></div>
+				<div class="entry" style="--pc:var(--faint)"><div class="rail"></div><div><div class="b">Mail</div><div class="small"><span class="pill warn">pick a ticket</span></div></div><div class="b num">0:30</div></div></div>`
+			+ `<div class="chips mt12">${chip("Description", false, "toast", 'data-v="Description"', "pencil_outline")}${chip("Ticket", false, "toast", 'data-v="Ticket"', "tag_outline")}${chip("Shift time", false, "toast", 'data-v="Shift time"', "swap_horizontal")}${chip("Billable", true, "none", "", "currency_eur")}</div>`
+			+ `<div class="btn block mt12" data-a="toast" data-v="Sent to Teamwork">Send 2 to Teamwork · 1:42</div>`;
+		if (p.p === "reader") return back(esc(p.x)) + `<div class="word">foc<b>u</b>s</div><div class="row" style="justify-content:center;gap:14px"><div class="sh-squircle" style="width:64px;height:64px;background:var(--app);color:var(--on-app);display:grid;place-items:center;font-size:30px" data-a="toast" data-v="Reading">${I("play")}</div></div><div class="chips mt20" style="justify-content:center">${[250, 300, 400, 500].map(v => chip(String(v), v === 300, "none")).join("")}</div>`;
+		return "";
+	},
+	/** where Notes and Agents landed: the other app's screen, in its accent */
+	land(st, p) {
+		if (p.p === "notes") return `<div class="screen appw" style="--app:${MIND};--on-app:#1c1233">${status()}<div class="scroll">
+			${back("", '<span class="pill" style="background:var(--app-soft);color:var(--app)">Mind</span>')}
+			<div class="hd" style="margin-top:0"><div class="large">Journal</div>${ib("magnify", "none")}</div>
+			<div class="chips">${chip("All", false, "none")}${chip("Entries", false, "none")}${chip("Notes", true, "none")}</div>
+			<div class="list">${[["Note", "Today"], ["Meeting notes", "Tue"], ["Ideas", "Dec 9"]].map(([t, d]) => li("notebook_outline", t, d, "", "", "app")).join("")}</div>
+			<div class="fab">${I("plus")}Note</div></div>
+			<div class="dock"><div>${I("white_balance_sunny")}<span>Today</span></div><div class="on">${I("book_open_variant")}<span>Journal</span></div><div>${I("chart_line")}<span>Insights</span></div></div></div>`;
+		if (p.p === "agents") return `<div class="screen appw" style="--app:${SYS};--on-app:#02282a">${status()}<div class="scroll">
+			${back("", '<span class="pill" style="background:var(--app-soft);color:var(--app)">System</span>')}
+			<div class="hd" style="margin-top:0"><div class="large">Tasks</div></div>
+			<div class="chips">${chip("cogi", true, "none", "", "monitor")}${chip("iseeu", false, "none", "", "monitor")}</div>
+			<div class="chips">${chip("Processes", false, "none")}${chip('Agents <span class="n">1</span>', true, "none", "", "robot_outline")}</div>
+			<div class="card"><div class="row"><div class="ib sm" style="background:var(--app-soft);color:var(--app)">${I("robot_outline")}</div><div class="grow"><div class="b">claude · window 3</div><div class="small muted">cogi · waiting 4 min</div></div><span class="pill warn">Waiting</span></div>
+				<div class="q">Proceed with the change?</div><div class="row mt12"><input class="inp" placeholder="Reply" style="height:42px"><div class="ib app" data-a="toast" data-v="Sent to cogi">${I("send")}</div></div></div>
+			<div class="card"><div class="row"><div class="ib sm">${I("robot_outline")}</div><div class="grow"><div class="b">codex · window 1</div><div class="small muted">cogi · working 12 min</div></div><span class="pill ok">Busy</span></div></div></div>
+			<div class="dock"><div>${I("pulse")}<span>Monitor</span></div><div class="on">${I("format_list_checks")}<span>Tasks</span></div><div>${I("key_variant")}<span>Access</span></div></div></div>`;
+		return null;
+	},
+	sheet(st, s) { return s === "lang" ? langSheet(st) : ""; },
+};
+
+const R = { nas: NAS, files: FILES, messages: MSG, chat: CHAT, work: WORK };
+
+// ── render ──────────────────────────────────────────────────────────────
+function render(id) {
+	const st = S[id], r = R[id], a = APPS[id];
+	const wrap = document.getElementById("ph-" + id);
+	const p = top(st);
+	let html = null;
+	if (p && r.view) html = r.view(st, p);
+	if (html == null && p && r.land) html = r.land(st, p);
+	if (html == null) {
+		let body, nodock = !!p || !a.tabs.length;
+		if (p) body = r.page(st, p);
+		else if (id === "chat") body = r.home(st);
+		else body = r[{ nas: { photos: "photos", activity: "activity", storage: "storage" }, files: { files: "files", transfers: "transfers", shelves: "shelves" }, messages: { inbox: "inbox", contacts: "contacts" }, work: { track: "track", days: "days", todos: "todos" } }[id][st.tab]](st);
+		// a page with a composer keeps its own bottom space
+		html = `<div class="screen appw ${nodock ? "nodock" : ""}">${status()}<div class="scroll ${nodock ? "nodock" : ""}">${body}</div>${p ? "" : dock(id, st)}</div>`;
+	}
+	// sheet and toast sit on top of whatever screen is shown
+	const extra = (st.sheet ? sheetWrap(r.sheet(st, st.sheet.s, st.sheet.x)) : "") + (st.toast ? `<div class="toast">${esc(st.toast)}</div>` : "");
+	html = html.replace(/<\/div>\s*$/, extra + "</div>");
+	wrap.querySelector(".phone").innerHTML = html;
+	glyph(wrap);
+}
+
+let toastTimer = {};
+function toast(id, t) {
+	S[id].toast = t; clearTimeout(toastTimer[id]);
+	toastTimer[id] = setTimeout(() => { S[id].toast = null; render(id); }, 1800);
+}
+function go(to, d) {
+	const st = S[to];
+	st.sheet = null; st.stack = [];
+	if (to === "files") { st.tab = "files"; if (d.loc) st.loc = d.loc; if (d.path) st.stack = [{ p: "folder", x: d.path }]; }
+	if (to === "nas") st.tab = "photos";
+	if (to === "chat" && d.page) st.stack = [{ p: d.page }];
+	render(to); show(to);
+}
+function show(id) {
+	const el = document.getElementById("ph-" + id);
+	el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+	document.querySelectorAll("#switch button").forEach(b => b.classList.toggle("on", b.dataset.v === id));
+	el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 900);
+}
+
+// ── actions ─────────────────────────────────────────────────────────────
+const ACT = {
+	tab: (st, d) => { st.tab = d.t; st.stack = []; st.search = false; },
+	push: (st, d) => { st.sheet = null; st.stack.push({ p: d.p, x: d.x }); },
+	back: st => { st.stack.pop(); },
+	sheet: (st, d) => { st.sheet = { s: d.s, x: d.x }; },
+	close: st => { st.sheet = null; },
+	flag: (st, d) => { st[d.k] = !st[d.k]; },
+	lang: (st, d, id) => { st.lang = d.v; st.sheet = null; toast(id, d.v === "System" ? "Follows netcore" : d.v); },
+	toast: (st, d, id) => { st.sheet = null; toast(id, d.v); },
+	none: () => {},
+	go: (st, d) => { go(d.to, d); return true; },
+	loc: (st, d) => { st.loc = d.v; st.search = false; },
+	filter: (st, d) => { st.filter = d.v; },
+	seg: (st, d) => { st.seg = d.v; },
+	box: (st, d) => { st.box = d.v; st.sheet = null; },
+	tick: (st, d) => { const i = st.ticked.indexOf(d.v); i < 0 ? st.ticked.push(d.v) : st.ticked.splice(i, 1); },
+	leave: (st, d, id) => { toast(id, `Left ${st.ticked.length}`); st.ticked = []; },
+	notify: (st, d) => { st.notify[d.x] = d.v; st.sheet = null; },
+	snoozed: (st, d, id) => { st.sheet = null; st.stack.pop(); toast(id, "Snoozed"); },
+	sent: (st, d, id) => { st.stack.pop(); toast(id, "Sending"); },
+	emptytrash: (st, d, id) => { st.trash = 0; st.sheet = null; toast(id, "Trash emptied"); },
+	unshelf: (st, d, id) => { st.shelf = Math.max(0, st.shelf - 1); st.sheet = null; toast(id, "Taken off the shelf"); },
+	pick: (st, d, id) => { if (d.x === "def") st.def = d.v; else if (d.x === "fb") st.fb = d.v; else st.model = d.v; st.sheet = null; },
+	rm: (st, d, id) => { st.removed.push(d.v); if (st.model === d.v) st.model = "Claude"; if (st.def === d.v) st.def = "Claude"; st.sheet = null; toast(id, "Removed " + d.v); },
+	delchat: (st, d, id) => { st.sheet = null; st.stack.pop(); toast(id, "Chat deleted"); },
+	run: st => { st.running = !st.running; },
+	water: (st, d, id) => { st.water = Math.round((st.water + .25) * 100) / 100; },
+	group: (st, d) => { st.group = d.v; },
+	todo: (st, d) => { const i = st.done.indexOf(d.v); i < 0 ? st.done.push(d.v) : st.done.splice(i, 1); },
+	started: (st, d, id) => { st.stack.pop(); st.running = true; toast(id, "Tracking"); },
+};
+
+// ── build page ──────────────────────────────────────────────────────────
+const blocks = document.getElementById("blocks"), sw = document.getElementById("switch");
+for (const id of ORDER) {
+	const a = APPS[id];
+	const style = `--app:${a.app};--on-app:${a.on}`;
+	sw.insertAdjacentHTML("beforeend", `<button class="appw" data-v="${id}" style="${style}"><b>${I(a.icon)}</b>${a.name}</button>`);
+	blocks.insertAdjacentHTML("beforeend", `<div class="blk appw" id="ph-${id}" data-id="${id}" style="${style}">
+		<div><div class="cap"><b>${a.name}</b>${a.tabs.length ? " · " + a.tabs.map(t => t[2]).join(", ") : " · one screen + sheets"}</div><div class="phone"></div></div>
+		<div class="side"><h3>${I(a.icon)}${a.name}</h3><ul>${a.notes.map(n => `<li>${n}</li>`).join("")}</ul></div></div>`);
+	render(id);
+}
+glyph(sw);
+sw.addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(b.dataset.v); });
+blocks.addEventListener("click", e => {
+	const el = e.target.closest("[data-a]");
+	if (!el) return;
+	const wrap = el.closest(".blk");
+	if (!wrap) return;
+	const id = wrap.dataset.id, fn = ACT[el.dataset.a];
+	if (!fn) return;
+	if (fn(S[id], el.dataset, id) === true) return;
+	render(id);
+});
+})();
+</script>
+</body>
+</html>

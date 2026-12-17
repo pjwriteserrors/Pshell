@@ -1,5 +1,7 @@
 package dev.pshell.streams.ui
 
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -45,7 +47,10 @@ import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
-import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.EmptyState
+import androidx.compose.foundation.layout.ColumnScope
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Card
 import dev.pshell.lib.ui.Field
@@ -62,21 +67,20 @@ import dev.pshell.streams.data.pictureOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
-// ── the followed series ─────────────────────────────────────────────────────
+// ── the followed series (Library › Series) ─────────────────────────────────
 @Composable
-fun SeriesList(app: App, nav: Nav) {
+fun ColumnScope.SeriesContent(app: App, nav: Nav) {
 	val snapshot by app.repo.snapshot.collectAsState()
-	Body({ app.repo.refresh() }) {
-		BigHead("Series")
+	run {
 		val shows = snapshot.series.sortedWith(compareBy<Series> { it.status != "active" }.thenByDescending { it.lastWatched })
-		if (shows.isEmpty()) Quiet("No series yet")
+		if (shows.isEmpty()) EmptyState("playlist_play", tr("No series yet"))
 		else Card(tight = true) {
 			for (show in shows) {
 				val next = Ordering.nextUp(show, snapshot.progress)
 				val left = show.episodes.size - Ordering.watchedCount(show, snapshot.progress)
 				VideoRow(show.name, (next ?: show.episodes.lastOrNull())?.picture.orEmpty(), show.id, app.images, muted = show.status != "active",
 					onClick = { nav.push(Page.Show(show.id)) },
-					sub = { Small(listOf(show.channelName, if (left > 0) "$left left" else "All watched").filter { it.isNotEmpty() }.joinToString(" · ")) },
+					sub = { Small(listOf(show.channelName, if (left > 0) tr("%d left", left) else tr("All watched")).filter { it.isNotEmpty() }.joinToString(" · ")) },
 					end = { if (show.maybe > 0) SmallPill("${show.maybe}") })
 			}
 		}
@@ -84,7 +88,16 @@ fun SeriesList(app: App, nav: Nav) {
 }
 
 // ── 4. a series ─────────────────────────────────────────────────────────────
-private enum class SeriesTab(val label: String, val pc: Boolean) { Episodes("Episodes", false), Story("Story", true), Who("Who's who", true), Said("Said", true) }
+private enum class SeriesTab(val pc: Boolean) {
+	Episodes(false), Story(true), Who(true), Said(true);
+
+	val label: String get() = when (this) {
+		Episodes -> tr("Episodes")
+		Story -> tr("Story")
+		Who -> tr("Who's who")
+		Said -> tr("Said")
+	}
+}
 
 @Composable
 fun SeriesPage(app: App, nav: Nav, id: String) {
@@ -92,7 +105,7 @@ fun SeriesPage(app: App, nav: Nav, id: String) {
 	val snapshot by repo.snapshot.collectAsState()
 	val pc by repo.pc.collectAsState()
 	val show = snapshot.seriesById[id] ?: run {
-		Body({ repo.refresh() }) { PageHead("", nav::pop); Quiet("This series is gone") }
+		Body({ repo.refresh() }) { BackHeader("", nav::pop); EmptyState("playlist_remove", tr("This series is gone")) }
 		return
 	}
 	var tab by rememberSaveable { mutableStateOf(SeriesTab.Episodes) }
@@ -107,8 +120,8 @@ fun SeriesPage(app: App, nav: Nav, id: String) {
 			Box {
 				IconBtn("dots_vertical") { menu = true }
 				DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-					DropdownMenuItem({ Text(if (show.notify == "silent") "Notify of new episodes" else "No notifications", color = Theme.colors.fg) }, { menu = false; repo.notifySeries(show, show.notify == "silent") })
-					next?.let { episode -> DropdownMenuItem({ Text("Watched up to here", color = Theme.colors.fg) }, { menu = false; repo.mark(episode.id, true, upTo = show.id) }) }
+					DropdownMenuItem({ Text(if (show.notify == "silent") tr("Notify of new episodes") else tr("No notifications"), color = Theme.colors.fg) }, { menu = false; repo.notifySeries(show, show.notify == "silent") })
+					next?.let { episode -> DropdownMenuItem({ Text(tr("Watched up to here"), color = Theme.colors.fg) }, { menu = false; repo.mark(episode.id, true, upTo = show.id) }) }
 				}
 			}
 		}
@@ -118,14 +131,14 @@ fun SeriesPage(app: App, nav: Nav, id: String) {
 			Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))
 			Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
 				Text(show.name, color = Color.White, style = Theme.text(22f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
-				Text(listOf(show.channelName, "${show.episodes.size} episodes", "$watched watched").filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), style = Theme.text(12.5f), maxLines = 1)
+				Text(listOf(show.channelName, trn(show.episodes.size, "%d episode", "%d episodes"), tr("%d watched", watched)).filter { it.isNotEmpty() }.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), style = Theme.text(12.5f), maxLines = 1)
 			}
 		}
 		Spacer(Modifier.height(12.dp))
 		if (next != null) {
 			val recap = snapshot.tonight.firstOrNull { it.id == next.id }?.recap ?: 0.0
 			Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Btn(Format.episode(next) + if (recap > 0) " · with recap" else "", { nav.push(Page.Play(video = next.id)) }, Modifier.weight(1f), icon = "play", height = 48.dp)
+				Btn(if (recap > 0) tr("%s · with recap", Format.episode(next)) else Format.episode(next), { nav.push(Page.Play(video = next.id)) }, Modifier.weight(1f), icon = "play", height = 48.dp)
 				if (pc != null) Btn("", { onPc(app, next.id, snapshot.progress[next.id]?.pos ?: 0.0) }, primary = false, icon = "monitor", height = 48.dp, padding = 16.dp)
 			}
 		}
@@ -145,26 +158,26 @@ fun SeriesPage(app: App, nav: Nav, id: String) {
 							onClick = { nav.push(Page.Play(video = episode.id)) }, onLongClick = { menuOpen = true },
 							sub = {
 								Small(when {
-									done -> "Watched"
+									done -> tr("Watched")
 									(progress?.pos ?: 0.0) > 30 -> Format.left(progress, episode.duration)
-									episode.new -> "${Format.day(episode.published).replaceFirstChar { it.uppercase() }} · new"
+									episode.new -> tr("%s · new", Format.day(episode.published).replaceFirstChar { it.uppercase() })
 									else -> Format.day(episode.published).replaceFirstChar { it.uppercase() }
 								})
 							},
 							end = { if (done) Glyph("check", 18f, Theme.colors.green) },
 						)
 						DropdownMenu(menuOpen, { menuOpen = false }, containerColor = Theme.colors.surface2) {
-							DropdownMenuItem({ Text(if (done) "Not watched" else "Watched", color = Theme.colors.fg) }, { menuOpen = false; repo.mark(episode.id, !done) })
-							DropdownMenuItem({ Text("Watched up to here", color = Theme.colors.fg) }, { menuOpen = false; repo.mark(episode.id, true, upTo = show.id) })
+							DropdownMenuItem({ Text(if (done) tr("Not watched") else tr("Watched"), color = Theme.colors.fg) }, { menuOpen = false; repo.mark(episode.id, !done) })
+							DropdownMenuItem({ Text(tr("Watched up to here"), color = Theme.colors.fg) }, { menuOpen = false; repo.mark(episode.id, true, upTo = show.id) })
 						}
 					}
 				}
 			}
 			SeriesTab.Story -> FromPc(app, "story", mapOf("series" to show.id)) { data ->
 				val episodes = data["episodes"].list
-				if (episodes.isEmpty()) Quiet("Nothing yet")
+				if (episodes.isEmpty()) EmptyState("book_open_outline", tr("Nothing yet"))
 				for (episode in episodes.asReversed()) {
-					Label("Ep. ${episode["n"].num?.toInt() ?: 0} · ${episode["title"].str}")
+					Label(tr("Ep. %d · %s", episode["n"].num?.toInt() ?: 0, episode["title"].str))
 					Card {
 						val points = episode["points"].list + episode["notes"].list
 						if (points.isEmpty()) Small("–")
@@ -174,7 +187,7 @@ fun SeriesPage(app: App, nav: Nav, id: String) {
 			}
 			SeriesTab.Who -> FromPc(app, "sheets", mapOf("series" to show.id)) { data ->
 				val people = data["sheets"].list
-				if (people.isEmpty()) Quiet("Nobody yet")
+				if (people.isEmpty()) EmptyState("account_group_outline", tr("Nobody yet"))
 				Card(tight = true) {
 					for (person in people) {
 						Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp)) {
@@ -196,12 +209,12 @@ private fun FromPc(app: App, action: String, args: Map<String, Any?>, content: @
 	var data by remember(action, args) { mutableStateOf<JsonElement?>(null) }
 	var failed by remember(action, args) { mutableStateOf("") }
 	LaunchedEffect(action, args) {
-		runCatching { app.repo.pcCall(action, args) }.onSuccess { data = it }.onFailure { failed = it.message ?: "The PC did not answer" }
+		runCatching { app.repo.pcCall(action, args) }.onSuccess { data = it }.onFailure { failed = it.message ?: tr("The PC did not answer") }
 	}
 	when {
 		data != null -> content(data)
-		failed.isNotEmpty() -> Quiet(failed)
-		else -> Quiet("…")
+		failed.isNotEmpty() -> Text(failed, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f))
+		else -> Text("…", Modifier.fillMaxWidth().padding(vertical = 24.dp), color = Theme.colors.faint, style = Theme.text(13f))
 	}
 }
 
@@ -210,7 +223,7 @@ private fun SaidTab(app: App, nav: Nav, show: Series) {
 	var query by rememberSaveable { mutableStateOf("") }
 	val hits = remember { mutableStateListOf<JsonElement>() }
 	val scope = rememberCoroutineScope()
-	Field(query, { query = it }, "Something somebody said", icon = "magnify", onDone = {
+	Field(query, { query = it }, tr("Something somebody said"), icon = "magnify", onDone = {
 		scope.launch {
 			hits.clear()
 			runCatching { app.repo.pcCall("said", mapOf("query" to query)) }.onSuccess { found -> hits += found.list }.onFailure { app.repo.message.value = it.message }
@@ -230,7 +243,7 @@ private fun SaidTab(app: App, nav: Nav, show: Series) {
 fun onPc(app: App, video: String, at: Double) {
 	app.scope.launch {
 		runCatching { app.repo.pcCall("play", mapOf("video" to video, "at" to at)) }
-			.onSuccess { app.repo.message.value = "Playing on the PC" }
+			.onSuccess { app.repo.message.value = tr("Playing on the PC") }
 			.onFailure { app.repo.message.value = it.message }
 	}
 }
@@ -246,23 +259,24 @@ fun WorkshopPage(app: App, nav: Nav, id: String) {
 	var adding by remember { mutableStateOf(false) }
 	val waiting = snapshot.maybe.filter { it.series == id && it.video !in decided }
 	Body({ repo.refresh() }) {
-		PageHead(show?.name.orEmpty(), nav::pop) { if (waiting.isNotEmpty()) SmallPill("${waiting.size} to decide") }
+		BackHeader(show?.name.orEmpty(), nav::pop)
+		if (waiting.isNotEmpty()) Row(Modifier.padding(bottom = 10.dp)) { SmallPill(tr("%d to decide", waiting.size)) }
 		for (maybe in waiting.take(5)) MaybeCard(app, maybe, onAnswer = { belongs -> decided += maybe.video; repo.teach(maybe, belongs) })
 		if (show != null) {
-			Label("Rules")
+			Label(tr("Rules"))
 			Card {
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-					for (word in show.rule.title) RuleChip("Title: $word") { repo.rule(show, mapOf("title" to show.rule.title - word)) }
-					for (word in show.rule.desc) RuleChip("Description: $word") { repo.rule(show, mapOf("desc" to show.rule.desc - word)) }
-					for (word in show.rule.not) RuleChip("Not: $word", no = true) { repo.rule(show, mapOf("not" to show.rule.not - word)) }
-					if (show.rule.noShorts) RuleChip("Not: Shorts", no = true) { repo.rule(show, mapOf("noShorts" to false)) }
-					if (show.rule.minMinutes > 0) RuleChip("≥ ${show.rule.minMinutes.toInt()} min") { repo.rule(show, mapOf("minMinutes" to 0)) }
+					for (word in show.rule.title) RuleChip(tr("Title: %s", word)) { repo.rule(show, mapOf("title" to show.rule.title - word)) }
+					for (word in show.rule.desc) RuleChip(tr("Description: %s", word)) { repo.rule(show, mapOf("desc" to show.rule.desc - word)) }
+					for (word in show.rule.not) RuleChip(tr("Not: %s", word), no = true) { repo.rule(show, mapOf("not" to show.rule.not - word)) }
+					if (show.rule.noShorts) RuleChip(tr("Not: Shorts"), no = true) { repo.rule(show, mapOf("noShorts" to false)) }
+					if (show.rule.minMinutes > 0) RuleChip(tr("≥ %d min", show.rule.minMinutes.toInt())) { repo.rule(show, mapOf("minMinutes" to 0)) }
 					Row(
 						Modifier.height(28.dp).clip(CircleShape).background(Theme.colors.surface2).clickable { adding = true }.padding(horizontal = 11.dp),
 						verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 					) {
 						Glyph("plus", 15f)
-						Text("Rule", color = Theme.colors.fg, style = Theme.text(12f))
+						Text(tr("Rule"), color = Theme.colors.fg, style = Theme.text(12f))
 					}
 				}
 			}
@@ -271,7 +285,7 @@ fun WorkshopPage(app: App, nav: Nav, id: String) {
 	if (adding && show != null) {
 		var word by remember { mutableStateOf("") }
 		var kind by remember { mutableStateOf("title") }
-		Ask("Rule", "Add", {
+		ConfirmSheet(tr("Rule"), tr("Add"), onDismiss = { adding = false }, onConfirm = {
 			adding = false
 			val clean = word.trim()
 			if (clean.isNotEmpty()) when (kind) {
@@ -280,11 +294,11 @@ fun WorkshopPage(app: App, nav: Nav, id: String) {
 				"not" -> repo.rule(show, mapOf("not" to show.rule.not + clean))
 				"min" -> clean.toIntOrNull()?.let { repo.rule(show, mapOf("minMinutes" to it)) }
 			}
-		}, { adding = false }, enabled = word.isNotBlank()) {
+		}) {
 			Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				for ((key, label) in listOf("title" to "Title", "desc" to "Description", "not" to "Not", "min" to "Minutes")) Tab(label, kind == key) { kind = key }
+				for ((key, label) in listOf("title" to tr("Title"), "desc" to tr("Description"), "not" to tr("Not"), "min" to tr("Minutes"))) Tab(label, kind == key) { kind = key }
 			}
-			Field(word, { word = it }, if (kind == "min") "10" else "Words")
+			Field(word, { word = it }, if (kind == "min") "10" else tr("Words"))
 		}
 	}
 }
@@ -298,18 +312,19 @@ private fun RuleChip(text: String, no: Boolean = false, onRemove: () -> Unit) {
 			.padding(horizontal = 11.dp, vertical = 6.dp),
 		color = if (no) Theme.colors.red else Theme.colors.fg, style = Theme.text(12f), maxLines = 1,
 	)
-	if (asking) Ask(text, "Remove", { asking = false; onRemove() }, { asking = false })
+	if (asking) ConfirmSheet(text, tr("Remove"), onConfirm = { asking = false; onRemove() }, onDismiss = { asking = false })
 }
 
 /** `.maybe` */
 @Composable
-private fun MaybeCard(app: App, maybe: Maybe, onAnswer: (Boolean) -> Unit) {
+fun MaybeCard(app: App, maybe: Maybe, withSeries: Boolean = false, onAnswer: (Boolean) -> Unit) {
 	val snapshot by app.repo.snapshot.collectAsState()
 	Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Theme.colors.surface).padding(14.dp)) {
 		Thumb(pictureOf(maybe.video, ""), maybe.video, app.images, Modifier.fillMaxWidth().height(150.dp), radius = 18.dp, duration = if (maybe.duration > 0) Format.clock(maybe.duration) else "")
 		Spacer(Modifier.height(12.dp))
 		Text(maybe.title, color = Theme.colors.fg, style = Theme.text(15f, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
-		val channel = snapshot.seriesById[maybe.series]?.channelName.orEmpty()
+		val series = snapshot.seriesById[maybe.series]
+		val channel = if (withSeries) series?.name.orEmpty() else series?.channelName.orEmpty()
 		Text(listOf(channel, Format.day(maybe.published)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(top = 4.dp), color = Theme.colors.muted, style = Theme.text(12f))
 		val hit = maybe.hit
 		if (hit != null) {
@@ -330,8 +345,8 @@ private fun MaybeCard(app: App, maybe: Maybe, onAnswer: (Boolean) -> Unit) {
 			Small(maybe.why)
 		}
 		Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Btn("Not in it", { onAnswer(false) }, Modifier.weight(1f), primary = false, icon = "close", height = 52.dp, size = 15f)
-			Btn("Belongs", { onAnswer(true) }, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f)
+			Btn(tr("Not in it"), { onAnswer(false) }, Modifier.weight(1f), primary = false, icon = "close", height = 52.dp, size = 15f)
+			Btn(tr("Belongs"), { onAnswer(true) }, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f)
 		}
 	}
 }

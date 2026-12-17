@@ -61,6 +61,7 @@ import dev.pshell.lib.nas.NasEntry
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
 import dev.pshell.lib.ui.Theme
+import dev.pshell.lib.ui.tr
 import dev.pshell.messages.App
 import dev.pshell.messages.data.Pick
 import dev.pshell.messages.data.Sending
@@ -213,17 +214,17 @@ fun AttachSheet(app: App, picks: List<Pick>, onPicks: (List<Pick>) -> Unit, onDi
 					}
 					Text(label, Modifier.padding(top = 6.dp), color = Theme.colors.muted, style = Theme.text(11.5f))
 				}
-				source("image_multiple_outline", "Photos") {
+				source("image_multiple_outline", tr("Photos")) {
 					photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
 				}
-				source("camera_outline", "Camera") {
+				source("camera_outline", tr("Camera")) {
 					val dir = repo.outbox.camera.apply { mkdirs() }
 					val file = File(dir, "IMG_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.jpg")
 					shot = file
 					runCatching { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file)) }
-						.onFailure { repo.say("No camera app") }
+						.onFailure { repo.say(tr("No camera app")) }
 				}
-				source("folder_outline", "Files") { runCatching { files.launch(arrayOf("*/*")) } }
+				source("folder_outline", tr("Files")) { runCatching { files.launch(arrayOf("*/*")) } }
 				source("nas", "NAS") { browsing = "/" }
 			}
 			// `.recent`: the last photos, a tick adds or takes away
@@ -251,14 +252,14 @@ private fun NasBrowser(app: App, path: String, picks: List<Pick>, onPath: (Strin
 	LaunchedEffect(path) {
 		state = try {
 			val nas = app.repo.outbox.nas
-			if (nas.resolve() == null) "The NAS is not reachable"
+			if (nas.resolve() == null) tr("The NAS is not reachable")
 			else {
 				entries.clear()
 				entries.addAll(nas.ls(path).filterNot { it.name.startsWith(".") }.sortedWith(compareBy({ !it.dir }, { it.name.lowercase() })))
-				if (entries.isEmpty()) "Empty" else ""
+				if (entries.isEmpty()) tr("Empty") else ""
 			}
 		} catch (error: Exception) {
-			error.message ?: "Failed"
+			error.message ?: tr("Failed")
 		}
 	}
 	val ticked = picks.count { it.fromNas }
@@ -268,7 +269,7 @@ private fun NasBrowser(app: App, path: String, picks: List<Pick>, onPath: (Strin
 		}, contentAlignment = Alignment.Center) { Glyph("chevron_left", 19f) }
 		Text(if (path == "/") "NAS" else path.substringAfterLast('/'), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(17f, 700),
 			maxLines = 1, overflow = TextOverflow.Ellipsis)
-		if (ticked > 0) Btn("Add $ticked", onDone, height = 38.dp, padding = 16.dp)
+		if (ticked > 0) Btn(tr("Add %d", ticked), onDone, height = 38.dp, padding = 16.dp)
 	}
 	if (state.isNotEmpty()) Empty(state)
 	LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
@@ -355,7 +356,7 @@ fun SendingBubble(entry: Sending, done: Long?, onRetry: () -> Unit, onRemove: ()
 						) {
 							Glyph(if (link) "link_variant" else pick.icon, 18f, Theme.colors.primary)
 							Text(pick.name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-							Text(if (link) "NAS link" else Sizes.size(pick.size), color = Theme.colors.muted, style = Theme.text(11f))
+							Text(if (link) tr("NAS link") else Sizes.size(pick.size), color = Theme.colors.muted, style = Theme.text(11f))
 						}
 					}
 				}
@@ -367,17 +368,17 @@ fun SendingBubble(entry: Sending, done: Long?, onRetry: () -> Unit, onRemove: ()
 				}
 			}
 			androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = Theme.colors.surface2) {
-				if (entry.state == Sending.FAILED) androidx.compose.material3.DropdownMenuItem({ Text("Try again", color = Theme.colors.fg, style = Theme.text(14f)) },
+				if (entry.state == Sending.FAILED) androidx.compose.material3.DropdownMenuItem({ Text(tr("Try again"), color = Theme.colors.fg, style = Theme.text(14f)) },
 					{ menu = false; onRetry() }, leadingIcon = { Glyph("refresh", 18f, Theme.colors.muted) })
-				androidx.compose.material3.DropdownMenuItem({ Text("Don't send", color = Theme.colors.fg, style = Theme.text(14f)) },
+				androidx.compose.material3.DropdownMenuItem({ Text(tr("Don't send"), color = Theme.colors.fg, style = Theme.text(14f)) },
 					{ menu = false; onRemove() }, leadingIcon = { Glyph("delete_outline", 18f, Theme.colors.muted) })
 			}
 		}
 		val said = when (entry.state) {
 			Sending.SENDING -> Sizes.progress(done ?: entry.doneBefore, entry.total)
-			Sending.WAITING -> "Waiting for a PC"
-			Sending.FAILED -> "Not sent · ${entry.error}"
-			else -> "Sent"
+			Sending.WAITING -> tr("Waiting for a PC")
+			Sending.FAILED -> tr("Not sent · %s", entry.error)
+			else -> tr("Sent")
 		}
 		Text(said, Modifier.padding(top = 4.dp, end = 4.dp), color = if (entry.state == Sending.FAILED) Theme.colors.red else Theme.colors.muted,
 			style = Theme.text(11f), maxLines = 2, overflow = TextOverflow.Ellipsis)

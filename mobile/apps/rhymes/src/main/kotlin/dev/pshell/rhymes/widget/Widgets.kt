@@ -1,5 +1,7 @@
 package dev.pshell.rhymes.widget
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
 import dev.pshell.lib.ui.AppAccent
 import dev.pshell.lib.widget.Pics
 import dev.pshell.lib.widget.WColors
@@ -229,12 +231,12 @@ class TodayWidget : GlanceAppWidget() {
 			val day = library.today
 			val info = day?.day
 			val word = info?.word?.ifEmpty { "–" } ?: "–"
-			val kind = info?.category?.let { if (it.isNotEmpty()) "$it type" else "" }.orEmpty()
+			val kind = info?.category?.let { if (it.isNotEmpty()) tr("%s type", it) else "" }.orEmpty()
 			val line = listOf(kind, info?.credit.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
 			val open = actionStartActivity(Widgets.open(context, "daily") { putExtra(MainActivity.EXTRA_TAB, "daily") })
 			val play = actionStartActivity(Widgets.open(context, "daily/play") { putExtra(MainActivity.EXTRA_PLAY, true) })
 			val streak = library.streak()
-			val days = if (streak > 0) "$streak days" else ""
+			val days = if (streak > 0) trn(streak, "%d day", "%d days") else ""
 			when (val size = WSize.current) {
 				WSize.S11, WSize.S12 -> WSurface(colors, WLook.Solid, WShape.Cookie, onClick = play, padding = 0.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("play", 28.dp, colors.onAccent) }
@@ -243,7 +245,7 @@ class TodayWidget : GlanceAppWidget() {
 					val inner = room(8.dp)
 					Row(GlanceModifier.fillMaxSize().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Today", colors.muted, 11f, bold = true)
+							WText(tr("Today"), colors.muted, 11f, bold = true)
 							Serif(word, 22f, inner.width - 56.dp, colors.fg)
 						}
 						Shaped(WShape.Round, 42.dp, colors.accent, "play", colors.onAccent, play)
@@ -260,13 +262,13 @@ class TodayWidget : GlanceAppWidget() {
 						}
 						if (size == WSize.S41 && streak > 0) Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = GlanceModifier.padding(end = 8.dp)) {
 							WNumber("$streak", 20f, colors.amber)
-							WText("days", colors.muted, 11f)
+							WText(trn(streak, "day", "days"), colors.muted, 11f)
 						}
 					}
 				}
 				WSize.S22 -> WSurface(colors, WLook.Ink, onClick = open, padding = 12.dp) {
 					val inner = room(12.dp)
-					WLabel("Today", colors.secondary(WLook.Ink), "fire")
+					WLabel(tr("Today"), colors.secondary(WLook.Ink), "fire")
 					Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
 						Serif(word, 32f, inner.width, colors.content(WLook.Ink))
 					}
@@ -280,7 +282,7 @@ class TodayWidget : GlanceAppWidget() {
 					val inner = room(if (wide) 14.dp else 12.dp)
 					val fg = colors.content(WLook.Ink)
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel(if (wide) "Today's beat" else "Today", colors.secondary(WLook.Ink), "fire")
+						WLabel(if (wide) tr("Today's beat") else tr("Today"), colors.secondary(WLook.Ink), "fire")
 						Spacer(GlanceModifier.defaultWeight())
 						if (days.isNotEmpty()) WText(days, colors.amber, 12f, bold = true)
 					}
@@ -320,9 +322,9 @@ class SongWidget : GlanceAppWidget() {
 			val last = app.repo.prefs.getString("last", null)?.let { library.byId[it] } ?: library.songs.firstOrNull()
 			val open = actionStartActivity(Widgets.open(context, "song/${last?.id}") { putExtra(MainActivity.EXTRA_SONG, last?.id ?: "") })
 			val lines = last?.written?.lines.orEmpty()
-			val title = last?.title ?: "Songs"
+			val title = last?.title ?: tr("Songs")
 			val sections = sectionStrip(last?.text)
-			val count = "${lines.size} lines"
+			val count = trn(lines.size, "%d line", "%d lines")
 			when (val size = WSize.current) {
 				WSize.S21, WSize.S31, WSize.S41, WSize.S11 -> WSurface(colors, WLook.Card, onClick = open, padding = 8.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -332,7 +334,7 @@ class SongWidget : GlanceAppWidget() {
 							WText(title, colors.fg, 14.5f, bold = true)
 							WText(
 								when (size) {
-									WSize.S41 -> lines.lastOrNull() ?: "No lines yet"
+									WSize.S41 -> lines.lastOrNull() ?: tr("No lines yet")
 									WSize.S31 -> listOfNotNull(sections.lastOrNull()?.replaceFirstChar { it.uppercase() }, count).joinToString(" · ")
 									else -> count
 								},
@@ -400,7 +402,7 @@ class IdeaWidget : GlanceAppWidget() {
 						Spacer(GlanceModifier.width(10.dp))
 						WGlyph("lightbulb_outline", 22.dp, colors.onAccent)
 						Spacer(GlanceModifier.width(8.dp))
-						WText("Idea", colors.onAccent, if (size == WSize.S31) 16f else 14.5f, bold = true, modifier = GlanceModifier.defaultWeight())
+						WText(tr("Idea"), colors.onAccent, if (size == WSize.S31) 16f else 14.5f, bold = true, modifier = GlanceModifier.defaultWeight())
 						Shaped(WShape.Round, if (size == WSize.S31) 46.dp else 40.dp, colors.onAccent.copy(alpha = 0.16f), "microphone", colors.onAccent, say)
 					}
 				}
@@ -409,13 +411,13 @@ class IdeaWidget : GlanceAppWidget() {
 						Spacer(GlanceModifier.width(12.dp))
 						WGlyph("lightbulb_outline", 22.dp, colors.accent)
 						Spacer(GlanceModifier.width(12.dp))
-						WText("Idea…", colors.muted, 15f, modifier = GlanceModifier.defaultWeight())
+						WText(tr("Idea…"), colors.muted, 15f, modifier = GlanceModifier.defaultWeight())
 						Shaped(WShape.Round, 50.dp, colors.accent, "microphone", colors.onAccent, say)
 					}
 				}
 				else -> WSurface(colors, WLook.Solid, onClick = type, padding = 12.dp) {
 					val inner = room(12.dp)
-					WLabel("Idea", colors.onAccent, "lightbulb_outline")
+					WLabel(tr("Idea"), colors.onAccent, "lightbulb_outline")
 					Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
 						Shaped(WShape.Cookie, 66.dp, colors.onAccent, "microphone", colors.accent, say)
 					}
@@ -424,7 +426,7 @@ class IdeaWidget : GlanceAppWidget() {
 						Row(verticalAlignment = Alignment.CenterVertically) {
 							WGlyph("keyboard_outline", 18.dp, colors.onAccent)
 							Spacer(GlanceModifier.width(6.dp))
-							WText("Type", colors.onAccent, 13.5f, bold = true)
+							WText(tr("Type"), colors.onAccent, 13.5f, bold = true)
 						}
 					}
 				}

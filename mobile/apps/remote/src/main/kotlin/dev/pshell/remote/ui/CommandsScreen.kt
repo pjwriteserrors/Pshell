@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,17 +60,14 @@ fun CommandsScreen(app: App, nav: Nav) {
 	val quickJson by remember { remote.topic("quick") }.collectAsState(null)
 	val recordingJson by remember { remote.topic("recording") }.collectAsState(null)
 	val commandsJson by remember { remote.topic("commands") }.collectAsState(null)
-	val windowsJson by remember { remote.topic("windows") }.collectAsState(null)
 	val quick = remember(quickJson) { Quick.of(quickJson) }
 	val recording = remember(recordingJson) { Recording.of(recordingJson) }
 	val commands = remember(commandsJson) { UserCommand.list(commandsJson) }
-	val windows = remember(windowsJson) { Windows.of(windowsJson) }
 	val hidden by remote.hidden.collectAsState()
 	var editing by remember { mutableStateOf(false) }
 	var brightness by remember { mutableStateOf(false) }
 	var asking by remember { mutableStateOf<UserCommand?>(null) }
 	var output by remember { mutableStateOf<Pair<String, String>?>(null) }
-	var moving by remember { mutableStateOf<Windows.Window?>(null) }
 
 	// the widget shows what the app saw last
 	androidx.compose.runtime.LaunchedEffect(quick, recording, commands) {
@@ -96,7 +94,7 @@ fun CommandsScreen(app: App, nav: Nav) {
 	}
 
 	Body {
-		Head("Commands") { IconBtn(if (editing) "check" else "pencil_outline") { editing = !editing } }
+		dev.pshell.lib.ui.PageHeader(tr("Commands"), actions = listOf(dev.pshell.lib.ui.HeaderAction(if (editing) "check" else "pencil_outline") { editing = !editing }))
 		val tiles = Tiles.all(commands).filter { editing || it.id !in hidden }
 		Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (row in tiles.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,29 +105,12 @@ fun CommandsScreen(app: App, nav: Nav) {
 				repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
 			}
 		}
-		if (windows != null && windows.windows.isNotEmpty()) {
-			Label("Windows")
-			Card(tight = true) {
-				for (window in windows.windows.sortedWith(compareBy({ windows.workspace(it.workspace)?.output }, { windows.workspace(it.workspace)?.idx }))) {
-					val workspace = windows.workspace(window.workspace)
-					ListRow(
-						appGlyph(window.app), window.app.substringAfterLast('.').replaceFirstChar { it.uppercase() }.ifEmpty { window.title },
-						iconColor = appColor(window.app),
-						subtitle = { Sub(listOfNotNull(window.title.takeIf { it.isNotEmpty() }, workspace?.let { "Workspace ${it.name.ifEmpty { it.idx.toString() }}" }).joinToString(" · ")) },
-						onClick = { remote.run("windows", "focus", JsonObject(mapOf("id" to JsonPrimitive(window.id)))) },
-					) {
-						SmallBtn("swap_horizontal") { moving = window }
-						SmallBtn("close") { remote.run("windows", "close", JsonObject(mapOf("id" to JsonPrimitive(window.id)))) }
-					}
-				}
-			}
-		}
 	}
 
 	if (brightness) BrightnessSheet(app, quick) { brightness = false }
 	asking?.let { command ->
 		val values = remember(command.id) { mutableStateMapOf<String, String>() }
-		Ask(command.label, "Run", onConfirm = {
+		dev.pshell.lib.ui.ConfirmSheet(command.label, tr("Run"), onConfirm = {
 			asking = null
 			scope.launch {
 				val answer = remote.runTile("cmd:${command.id}", quick, recording, values.toMap())
@@ -145,28 +126,15 @@ fun CommandsScreen(app: App, nav: Nav) {
 		}
 	}
 	output?.let { (title, text) ->
-		Ask(title, "Close", onConfirm = { output = null }, onDismiss = { output = null }, dismiss = null) {
+		dev.pshell.lib.ui.KitSheet({ output = null }, title) {
 			Text(text.ifEmpty { "–" }, Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), color = Theme.colors.fg, style = Theme.text(12.5f).copy(fontFamily = Theme.mono))
-		}
-	}
-	moving?.let { window ->
-		Sheet({ moving = null }) {
-			SheetTitle(window.title.ifEmpty { window.app })
-			for (workspace in windows?.workspaces.orEmpty()) ListRow(
-				if (workspace.id == window.workspace) "check" else "monitor", "Workspace ${workspace.name.ifEmpty { workspace.idx.toString() }}",
-				subtitle = { Sub(workspace.output) },
-				onClick = {
-					remote.run("windows", "move", JsonObject(mapOf("id" to JsonPrimitive(window.id), "workspace" to JsonPrimitive(workspace.id))))
-					moving = null
-				},
-			)
 		}
 	}
 }
 
 /** `.win-row .end span` */
 @Composable
-private fun SmallBtn(icon: String, onClick: () -> Unit) {
+internal fun SmallBtn(icon: String, onClick: () -> Unit) {
 	Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(Theme.colors.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
 		Glyph(icon, 16f)
 	}
@@ -176,11 +144,10 @@ private fun SmallBtn(icon: String, onClick: () -> Unit) {
 @Composable
 private fun BrightnessSheet(app: App, quick: Quick?, onDismiss: () -> Unit) {
 	val remote = app.remote
-	Sheet(onDismiss) {
-		SheetTitle("Brightness")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Brightness")) {
 		if (quick?.backlight == null && quick?.monitors.isNullOrEmpty()) Text("–", color = Theme.colors.muted, style = Theme.text(14f))
 		quick?.backlight?.let { value ->
-			LevelRow("brightness_6", "Screen", value) { remote.fire("quick", "backlight", JsonObject(mapOf("value" to JsonPrimitive(it)))) }
+			LevelRow("brightness_6", tr("Screen"), value) { remote.fire("quick", "backlight", JsonObject(mapOf("value" to JsonPrimitive(it)))) }
 		}
 		for (monitor in quick?.monitors.orEmpty()) LevelRow("monitor", monitor.label, monitor.value) {
 			remote.fire("quick", "monitor", JsonObject(mapOf("bus" to (monitor.bus ?: JsonPrimitive(0)), "value" to JsonPrimitive(it))))

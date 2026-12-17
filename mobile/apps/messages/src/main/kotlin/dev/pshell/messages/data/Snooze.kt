@@ -1,5 +1,7 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -61,15 +63,15 @@ object Snooze {
 		val said = when {
 			days == 0L -> time(at)
 			days in 1..6 -> "${weekday(at)} ${time(at)}"
-			else -> at.format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))
+			else -> at.format(DateTimeFormatter.ofPattern(if (Lang.de) "d. MMM" else "MMM d", Lang.locale))
 		}
-		return "Snoozed until $said"
+		return tr("Snoozed until %s", said)
 	}
 
 	private fun ZonedDateTime.coerceAtLeast(other: ZonedDateTime) = if (isBefore(other)) other else this
 	private fun ms(at: ZonedDateTime) = at.toInstant().toEpochMilli()
 	private fun time(at: ZonedDateTime) = at.format(DateTimeFormatter.ofPattern("HH:mm"))
-	private fun weekday(at: ZonedDateTime) = at.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+	private fun weekday(at: ZonedDateTime) = at.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
 
 	fun zone(): ZoneId = ZoneId.systemDefault()
 }

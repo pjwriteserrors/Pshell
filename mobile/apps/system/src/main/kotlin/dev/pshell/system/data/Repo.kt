@@ -1,5 +1,6 @@
 package dev.pshell.system.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import dev.pshell.lib.core.ApiError
@@ -99,17 +100,17 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	/** The PC shown: the chosen one, else the first linked, else the first. */
 	fun pc(pcs: List<PcState> = core.pcs.value): PcState? = choose(selected.value, pcs)
 
-	fun name(pc: String): String = core.pcs.value.firstOrNull { it.id == pc }?.name ?: "PC"
+	fun name(pc: String): String = core.pcs.value.firstOrNull { it.id == pc }?.name ?: tr("PC")
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "No PC is connected"
-		error is LinkError && error.code == "plugin-off" -> "Off on the PC"
-		error is LinkError && (error.code == "unknown-action" || error.code == "unknown-topic") -> "Update the shell on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is LinkError && error.code == "old-core" -> "Update netcore"
-		error is LinkError && error.code == "local-only" -> "Not for the phone on this PC"
-		error is ApiError && error.status == 0 -> "Server not reachable"
-		else -> error.message?.takeIf { it.isNotBlank() } ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("No PC is connected")
+		error is LinkError && error.code == "plugin-off" -> tr("Off on the PC")
+		error is LinkError && (error.code == "unknown-action" || error.code == "unknown-topic") -> tr("Update the shell on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is LinkError && error.code == "old-core" -> tr("Update netcore")
+		error is LinkError && error.code == "local-only" -> tr("Not for the phone on this PC")
+		error is ApiError && error.status == 0 -> tr("Server not reachable")
+		else -> error.message?.takeIf { it.isNotBlank() } ?: tr("Failed")
 	}
 
 	// ── snapshots ──────────────────────────────────────────────────────────
@@ -174,6 +175,26 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	}
 
 	/** pcore's health now (the Server chip). */
+	// ── agents (topic `agents` of each PC: Claude Code, Codex in the PCs' terminals) ──
+	/** the agents of all PCs, waiting ones first */
+	val agents = MutableStateFlow<List<Agent>>(emptyList())
+
+	fun takeAgents(pc: String, name: String, data: JsonElement?) {
+		agents.value = Agent.sorted(agents.value.filter { it.pc != pc } + Agent.list(pc, name, data))
+	}
+
+	fun dropAgents(pc: String) {
+		agents.value = agents.value.filter { it.pc != pc }
+	}
+
+	/** an answer typed into the agent's terminal on its PC */
+	fun reply(agent: Agent, text: String) = act(agent.pc, "agents", "reply", obj("window" to agent.window, "text" to text)) {
+		agents.value = agents.value.map { if (it.pc == agent.pc && it.window == agent.window) it.copy(state = "busy", question = "", waitingSince = 0) else it }
+	}
+
+	/** the agent's window to the front on its PC */
+	fun showAgent(agent: Agent) = act(agent.pc, "agents", "focus", obj("window" to agent.window), tr("Shown on %s", agent.pcName))
+
 	suspend fun server(): Server? = Server.of(core.api.call("GET", "/api/health/now")["sample"])
 
 	/** The look of every device that put one into sync, by name. */
@@ -197,6 +218,6 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 		/** "Off", "Seen 2 h ago" */
 		fun offline(pc: PcState): String =
-			if (pc.lastSeen > 0) "Seen ${Format.ago(if (pc.lastSeen < 1e11) pc.lastSeen.toLong() else (pc.lastSeen / 1000).toLong())}" else "Off"
+			if (pc.lastSeen > 0) tr("Seen %s", Format.ago(if (pc.lastSeen < 1e11) pc.lastSeen.toLong() else (pc.lastSeen / 1000).toLong())) else tr("Off")
 	}
 }

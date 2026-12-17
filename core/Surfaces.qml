@@ -589,6 +589,12 @@ Scope {
 		when: Files.appChoosing !== null
 	}
 
+	// the bar's activities when several run at once
+	View {
+		view: "panels/ActivityPanel"
+		when: Popups.wanted("activity")
+	}
+
 	// the downloads under the bar, with their statistics
 	View {
 		view: "downloads/DownloadsPanel"

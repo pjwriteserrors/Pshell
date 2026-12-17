@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+	android:description="@string/widget_shower"
+	android:initialLayout="@layout/glance_default_loading_layout"
+	android:previewLayout="@layout/widget_preview"
+	android:minWidth="40dp"
+	android:minHeight="40dp"
+	android:minResizeWidth="40dp"
+	android:minResizeHeight="40dp"
+	android:maxResizeWidth="2000dp"
+	android:maxResizeHeight="2000dp"
+	android:targetCellWidth="2"
+	android:targetCellHeight="1"
+	android:resizeMode="horizontal|vertical"
+	android:updatePeriodMillis="0"
+	android:widgetCategory="home_screen" />

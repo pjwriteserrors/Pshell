@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import dev.pshell.lib.core.str
 import java.time.Instant
 import java.time.LocalDate
@@ -50,10 +52,10 @@ object Fuel {
 	}
 
 	fun goalLabel(goal: String): String = when (goal) {
-		"muscle" -> "Build muscle"
-		"strength" -> "Strength"
-		"lose" -> "Lose fat"
-		else -> "Fit"
+		"muscle" -> tr("Build muscle")
+		"strength" -> tr("Strength")
+		"lose" -> tr("Lose fat")
+		else -> tr("Fit")
 	}
 
 	/** Sessions since [from] with food 1–4 h before their start: (with, all). */
@@ -92,7 +94,7 @@ object Fuel {
 		val today = trainer.today
 		val out = ArrayList<FuelNode>()
 		val kgText = p.weight?.let { " · ${fmt(it)} kg" }.orEmpty()
-		out += FuelNode("goal", goalLabel(p.goal) + kgText + ", ${p.days} days a week", "", null, false, emptyList())
+		out += FuelNode("goal", goalLabel(p.goal) + kgText + tr(", %d days a week", p.days), "", null, false, emptyList())
 
 		// the optimizer's window: the seven days before today
 		val window = (1L..7L).map { today.minusDays(it).toString() }
@@ -107,14 +109,14 @@ object Fuel {
 			val target = average.kcal
 			val state = byKey["food_low"]
 			val trend = weightTrend(trainer.body, today)
-			val line = trend?.let { "Weight ${signed(it)} kg a week (aim ${signed(aim(p.goal))})" }.orEmpty()
-			val title = if (logged.isEmpty() || target == null) "Energy" else "Energy · avg ${count(logged.average())} of ${count(target.toDouble())} kcal"
+			val line = trend?.let { tr("Weight %1\$s kg a week (aim %2\$s)", signed(it), signed(aim(p.goal))) }.orEmpty()
+			val title = if (logged.isEmpty() || target == null) tr("Energy") else tr("Energy · avg %1\$s of %2\$s kcal", count(logged.average()), count(target.toDouble()))
 			val (status, warn, means) = when {
 				state?.running != null -> Triple("LOW", true, listOf("${state.running.what} · ${state.running.why}"))
 				state?.reason != null -> Triple("LOW", true, listOf(state.what))
 				logged.isEmpty() || target == null -> Triple(null, false, emptyList())
-				logged.average() < target * Optimizer.FOOD_OK -> Triple("SHORT", true, listOf("${state?.what ?: "Volume −10 %"} after 6 days under ${count(target * Optimizer.FOOD_LOW)} kcal"))
-				else -> Triple("ON TRACK", false, listOf("Volume stays"))
+				logged.average() < target * Optimizer.FOOD_OK -> Triple("SHORT", true, listOf(tr("%1\$s after 6 days under %2\$s kcal", state?.what ?: tr("Volume −10 %"), count(target * Optimizer.FOOD_LOW))))
+				else -> Triple("ON TRACK", false, listOf(tr("Volume stays")))
 			}
 			out += FuelNode("energy", title, line, status, warn, means)
 		}
@@ -128,19 +130,19 @@ object Fuel {
 			if (target != null && logged.isNotEmpty()) {
 				val avg = logged.map { it.second }.average()
 				val shortDays = logged.filter { it.second < target * Optimizer.PROTEIN_OK }.sortedBy { it.first }
-					.map { LocalDate.parse(it.first).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
-				val line = if (shortDays.isEmpty()) "" else "Under ${(target * Optimizer.PROTEIN_OK).toInt()} g on ${and(shortDays)}"
+					.map { LocalDate.parse(it.first).dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale) }
+				val line = if (shortDays.isEmpty()) "" else tr("Under %1\$d g on %2\$s", (target * Optimizer.PROTEIN_OK).toInt(), and(shortDays))
 				val (status, warn, means) = when {
 					counts && state?.running != null -> Triple("LOW", true, listOf(state.running.what))
 					counts && state?.reason != null -> Triple("LOW", true, listOf(state.what))
 					avg < target * Optimizer.PROTEIN_OK -> Triple(
 						"SHORT", true,
-						listOf(if (counts) "New weights wait under ${(target * Optimizer.PROTEIN_LOW).toInt()} g on average" else "No effect on the plan"),
+						listOf(if (counts) tr("New weights wait under %d g on average", (target * Optimizer.PROTEIN_LOW).toInt()) else tr("No effect on the plan")),
 					)
-					else -> Triple("GOOD", false, listOf(if (counts) "New weights go on" else "No effect on the plan"))
+					else -> Triple("GOOD", false, listOf(if (counts) tr("New weights go on") else tr("No effect on the plan")))
 				}
-				out += FuelNode("protein", "Protein · avg ${avg.toInt()} of $target g", line, status, warn, means)
-			} else out += FuelNode("protein", "Protein" + (target?.let { " · $it g a day" }.orEmpty()), "", null, false, emptyList())
+				out += FuelNode("protein", tr("Protein · avg %1\$d of %2\$d g", avg.toInt(), target), line, status, warn, means)
+			} else out += FuelNode("protein", tr("Protein") + (target?.let { tr(" · %d g a day", it) }.orEmpty()), "", null, false, emptyList())
 		}
 
 		// eating before training
@@ -148,8 +150,8 @@ object Fuel {
 			val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
 			val (fed, all) = beforeTraining(training, trainer.sessions, monday, zone)
 			if (all > 0) out += FuelNode(
-				"before", "Before training · $fed of $all", "Ate 1–4 h before ${if (fed == all) "every session" else "$fed of $all sessions"}",
-				if (fed == all) "GOOD" else "SOMETIMES", fed < all, listOf("No effect on the plan"),
+				"before", tr("Before training · %1\$d of %2\$d", fed, all), if (fed == all) tr("Ate 1–4 h before every session") else tr("Ate 1–4 h before %1\$d of %2\$d sessions", fed, all),
+				if (fed == all) "GOOD" else "SOMETIMES", fed < all, listOf(tr("No effect on the plan")),
 			)
 		}
 
@@ -157,14 +159,19 @@ object Fuel {
 		run {
 			val active = trainer.changes.filter { !it.undone && it.ended == null && it.kind == "block" && it.activeOn(today) && it.what.isNotEmpty() }.sortedByDescending { it.id }
 			val end = trainer.plan?.end()
-			val line = if (active.isEmpty()) "No change" + (end?.let { " · block until ${it.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${it.dayOfMonth}" }.orEmpty())
+			val line = if (active.isEmpty()) tr("No change") + (end?.let { tr(" · block until %s", shortDate(it)) }.orEmpty())
 			else active.take(3).joinToString("\n") { it.what }
-			out += FuelNode("plan", "Plan", line, null, false, emptyList())
+			out += FuelNode("plan", tr("Plan"), line, null, false, emptyList())
 		}
 		return out
 	}
 
 	private const val HOUR = 3_600_000L
+
+	private fun shortDate(d: LocalDate): String {
+		val month = d.month.getDisplayName(TextStyle.SHORT, Lang.locale)
+		return if (Lang.de) "${d.dayOfMonth}. $month" else "$month ${d.dayOfMonth}"
+	}
 
 	private fun fmt(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(Locale.ROOT, kg)
 
@@ -175,5 +182,5 @@ object Fuel {
 		return if (n >= 1000) "${n / 1000} ${"%03d".format(n % 1000)}" else n.toString()
 	}
 
-	private fun and(items: List<String>): String = if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + " and " + items.last()
+	private fun and(items: List<String>): String = if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + tr(" and ") + items.last()
 }

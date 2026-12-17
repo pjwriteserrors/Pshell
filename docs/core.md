@@ -95,7 +95,7 @@ route that is not). The classes:
 | class | what | who |
 |---|---|---|
 | user | reminders and their triggers; own calendars, events, contacts, birthdays, gift ideas; todos, notes, reader texts and progress, video/music progress; health (watch, sleep, headache, water, screen time, workouts), training (plan, sessions, food log, Claude requests); qtrack, Teamwork, agents; expenses, subscriptions, customers; parcels, watches; mail, messages, identities, vault; AI chats, dictionary/translate history, rhymes, music library, playlists; streams, games, shelves, file tags, looks; own settings, sessions, sign-in history | the member and their devices only |
-| household | the smart home (lights/WLED, vacuum, washer, scenes, Home Assistant), weather, the food database (ingredients, dishes; sync scope `household`); the user list (names, roles), service status, health | every member |
+| household | the smart home (lights/WLED, vacuum, washer, scenes, Home Assistant), weather, the food database (ingredients, dishes; sync scope `household`), AI requests to the AI worker on the Pi or a member's PC (sync `ai`, household: only Skin's product ratings, skinai.py, and Kitchen's recipe imports, kitchenai.py); the kitchen (sync `kitchen`: shop list, pantry, recipes, plan, receipts; `/api/kitchen`); the user list (names, roles), service status, health | every member |
 | shared | shared calendars (Baikal), expense groups, device grants | only who it was shared with |
 | device | PCs, laptops, phones (status, wake, lock, remote, canvas, pairing), NAS access per device | the device's owner, and members it was granted to |
 | admin | users and roles, passwords, devices' tokens/scopes/owner, services, docker, server settings, the security log, smart plugs, admin reads | admins |
@@ -458,6 +458,8 @@ plug passwords and the token never leave core.
     order, icon, label}`) as runs `[x, y, length, …]` of map pixels (`pixel` cm each),
     `bounds`, `robot`, `charger`, `path`, `obstacles` and no-go `zones` from the map
     camera's attributes (robot mm → map pixels). Kept until the camera's state moves on
+    (while the vacuum is `cleaning`/`returning` at most `LIVE_AGE` 3 s; the app and the
+    portal ask again every 3 s while the robot drives)
   - notes: Home Assistant's notifications (hass.py keeps them through
     `persistent_notification/subscribe`) whose id is `dreame_vacuum_<mac>_<kind>`, matched
     by the device's MAC (else its name as title, else the only vacuum): `notes` in the GET
@@ -793,7 +795,11 @@ all the way into a stream.
 - relays to one device's shell: `POST /api/power/{id}/pair {pin, name}` → event
   `power_pair` (the shell hands the PIN to its Sunshine with the login it keeps in
   `~/.local/state/pshell/sunshine.json`), `POST /api/power/{id}/command {action:
-  shutdown|reboot|lock|sunshine}` → event `power_command`.
+  shutdown|reboot|lock|sunshine|game|game-stop}` → event `power_command` (`game`, `game-stop` with
+  `game` – an id of that PC's library – plus `stream` and `to`, the asking device's name).
+- the session report may carry `games` (what runs there, ≤ 8 ids; kept until the next report
+  names them) and `game_error {id, error}` (a start that failed); the power look has both as
+  `games` and `game_error` while the session is fresh (docs/games.md "Another PC's games").
 - log kinds `device_woken`, `device_boot`, `device_command`.
 - shell: plugin `remote-pcs`, `core/services/Remote.qml`, popup
   `core/views/remote/RemoteLauncher.qml` (`>pc`, ipc `remote open|wake <name>|list`). Entries keep
@@ -987,6 +993,28 @@ or device (a device counts as its owner). core.db `browse (owner, kind, id, page
 - state `games.json` (0600): free, seen, wishes per member, checked
 - tests: `tests/test_gamedeals.py` (fixture `tests/epic_free.json`)
 
+### Kitchen (`pshell_core/kitchen.py`)
+What the Kitchen app (docs/kitchen-app.md) asks of core while every PC may be off. Any signed-in member or device.
+- `POST /api/kitchen/parse {url}` → `{name, servings, minutes, image, lines: [text], steps: [text], url}` from the page's
+  schema.org/Recipe: JSON-LD (also in `@graph` and lists; `recipeInstructions` as text, HTML, HowToStep, HowToSection)
+  or microdata. `minutes`: `totalTime`, else prep + cook (ISO-8601 durations); `servings` from `recipeYield`; 0 when
+  unknown; `image` only https; `url` the address after redirects. Else `{error}`: `no_recipe`, `not_allowed` (not
+  https on 443, or an address that is not public), `unreachable` (no answer, HTTP ≠ 200). Fetch rules: https, port 443,
+  every address of the name public (checked in the connector's resolver, so the connection goes to a checked one),
+  redirects by hand and each hop checked, 2 MB, 15 s, a browser's user agent
+- `GET /api/kitchen/offers?zip=<plz>[&q=<term>,<term>]` → `{updated (ms, the oldest term's), offers: [{title, store,
+  price, was, until, url}]}`. Terms: `q` (≤ 25), else from the household's `kitchen`: the shop list (`it:` not got),
+  the pantry under ¼ pack, the parts of the next 7 days' plan, what three receipts in 60 days had; without `zip` the
+  `settings` record's. marktguru's unofficial API as github.com/udondan/marktguru uses it
+  (`https://api.marktguru.de/api/v1/offers/search?as=web&q=…&limit=10&offset=0&zipCode=…`, header `x-apikey`, the
+  key read from www.marktguru.de's page and scripts, read again on 401/403). Each zip and term at most every 6 h; a
+  failure answers `{error, updated, offers}` with the last good offers and keeps them. `was` only when higher than
+  `price`, `until` the last day (`YYYY-MM-DD`), `url` the store's https page or ""
+- state `kitchen/offers.json` (0600): the key, per zip the terms' offers (a term not asked for a day goes, 20 zips)
+- sync: the household collection `kitchen` (`sync.HOUSEHOLD_COLS`); recipe imports through `ai` `kq:` records,
+  answered on a member's PC by `scripts/sync/kitchenai.py`
+- tests: `tests/test_kitchen.py`
+
 ### Streams (`pshell_core/streams.py`)
 The light parts of streams the phone needs while every PC is off (docs/streams-app.md); what the user
 follows comes from the PC through the sync collection `streams`. Any signed-in member or device.
@@ -1062,7 +1090,7 @@ core.db `sync_records`, `sync_changes`, `sync_seq` (one counter for everything).
 - scope `user` (all devices of the member) or `device` (one device's own: without `device` the
   caller itself; any device of the member reads another's with `device=<id>`, only users write it)
   or `household` (one copy for all members, owner `@household`; every member and their devices
-  read and write it; only the collections in `sync.HOUSEHOLD_COLS`, now `food`, else 403)
+  read and write it; only the collections in `sync.HOUSEHOLD_COLS`, now `food`, `ai` and `kitchen`, else 403)
 - **records**: `{id, fields, clocks}`, every field with a hybrid logical clock
   `"<ms 15 digits>-<counter 4 hex>-<node>"`; the higher clock wins each field, so changes merge in
   any order and nothing is refused. Deleting is the field `_deleted: true`. ≤ 64 KB of JSON a record
@@ -1082,6 +1110,48 @@ core.db `sync_records`, `sync_changes`, `sync_seq` (one counter for everything).
 - event `sync {col, scope, device, cursor, by}` to the owner, for `household` to every member
   (`by`: the device id, `user:<name>`)
 - tests: `tests/test_sync.py`
+
+### AI worker (`pshell_core/aiwork.py`, `pcore/worker/`)
+The container `pshell-ai` on the Pi answers with Claude Code what the apps ask Claude for, so
+nobody waits for a PC that is on: Health's food estimates (`aq:` of each member's `training`),
+Skin's ratings (`sk:`) and Kitchen's imports (`kq:`, photos `kp:`, pictures `ki:`) of the
+household's `ai`, and the mockups of every member's Ideas (`i:` of `ideas`, see "Ideas"). It runs the PCs' modules (`scripts/sync/foodai.py`, `skinai.py`,
+`kitchenai.py`, `scripts/ai_run.py`: no tools); the PCs still answer while it is away, the claim
+settles who takes a request. Kitchen videos wait 120 s for a PC first (whisper; the Pi has none).
+- service `ai` (services.json, added once by `services.ADDED`; port 8098, `/api/health` on
+  127.0.0.1, `shed: stop`), key `keys/ai.key`, mounted read-only; the worker reads it as root,
+  then runs as uid 1000; memory 1 GB, 2 CPUs
+- `GET /api/ai-worker/feed?since=&wait=` (long poll ≤ 25 s, woken by `sync` events of `training`
+  and `ai`) → `{records: [{col, owner, id, seq, fields, clocks}], cursor, more}`, owner "" for the
+  household; `POST /api/ai-worker/push {col, owner, records}`. Only with `X-Service-Key` of `ai`
+  and from 127.0.0.1; in `training` only `aq:` records that exist and only their fields `state`,
+  `pc`, `claimed`, `result`, `error`, `photo`; in `ai` only `sk:`, `kq:`, `kp:`, `ki:`
+- Claude signs in with the subscription: `claude setup-token` on a PC, then
+  `pcore/deploy.sh ai-token` (→ `/mnt/storage/pshell-ai/claude.token`, 0600); without it nothing
+  is taken. `pcore/deploy.sh ai` builds and starts it (Claude Code from npm, no self-update: a
+  rebuild updates it), `pcore/deploy.sh` refreshes it with core, `ai-status`
+- tests: `pcore/server/tests/test_aiwork.py`, `pcore/worker/test_ai_worker.py` (core in-process,
+  a fake `claude` through the real ai_run.py)
+
+### Ideas (`pshell_core/ideas.py`, `scripts/sync/ideaai.py`)
+netcore's Ideas: plain records of the member's sync collection `ideas`, only the mockups' pages
+live here.
+- records: `c:<id>` {kind: cat, name, color, order}; `i:<id>` {kind: idea, title, text, cat, link,
+  at, done, todo, state, pc, claimed, error, note, mockups: [{v, at, note, by}]}. `state: waiting`
+  asks for a mockup (`note`: what should change for a new version)
+- builders: a PC with Claude Code (the sync daemon adds `ideas` when it serves `ai`) or the AI worker (`i:` records
+  in its feed; push only `state`, `pc`, `claimed`, `error`, `note`, `mockups` of an idea that
+  exists); FoodAi's claim decides. `ai_run.py complete` without tools, the redesign kit's CSS as
+  design language, ≤ 30 a day per builder
+- pages: `<state>/ideas/<owner>/<idea>/v<n>.html`, ≤ 600 KB, ≤ 50 versions; served with
+  `Content-Security-Policy: sandbox allow-scripts …; default-src 'none'` (opaque origin: no
+  cookies, no API, nothing loaded)
+- `GET /api/ideas/{id}/v{n}.html` (the page) · `GET /api/ideas/{id}/v{n}` → {html} ·
+  `POST /api/ideas/{id}/mockups {html, by}` → {v} · `DELETE /api/ideas/{id}/mockups`; the worker:
+  `GET|POST /api/ai-worker/ideas/{owner}/{id}/…` with the key of `ai`
+- event `idea {id, v, title, by}` to the owner (also on a quiet socket with `kinds=idea`: netcore's
+  notification)
+- tests: `scripts/sync/test_ideaai.py`
 
 ### Vault (`pshell_core/vault.py`)
 Secrets end to end encrypted: core stores and hands on, reads nothing. Devices only (a signed-in
@@ -1118,6 +1188,27 @@ The devices of a member trust each other through core instead of a QR code each.
 - a device removed in core drops out (event `peers {device, removed}`); a change is `peers {device}`
 - the phone daemon and the app pin these fingerprints for devices of the same member; strangers
   still pair by QR code
+
+### Presence (`pshell_core/presence.py`)
+Where a member is, so a notification rings where they are: on the PC while they sit at one, on the
+phone while it is in hand, on the watch while neither.
+- `PUT /api/presence/self {here, since (epoch ms), watch, mirror}` (devices only; each field may come
+  alone and keeps the rest): `here` the user is at this device (PC: not locked, input within the
+  minute or a player holding idle off for up to 3 h, `core/services/Presence.qml`; phone: screen on
+  and unlocked, netcore's `phone/Quiet.kt`), `watch` the watch gets notifications through it (the
+  PC's amazfit plugin, the phone's Health app), `mirror` a PC's mirror mode (`always`: the phone rings
+  at the PC too). Said on change and every minute while `here` or `watch` holds; a word older than
+  150 s counts for nothing. In memory only.
+- `GET /api/presence` → `{atPc, atPhone, watch, quiet, where, devices}`; event `presence {atPc,
+  atPhone, watch, quiet, where}` to the member on every change (also when a word runs out; a phone
+  counts as in hand 30 s after it was put away). `quiet`: the phones keep quiet (not in hand, and the
+  user at a PC or the watch has them).
+- A quiet events socket may ask for kinds `to` its member: `/api/events?quiet=1&kinds=presence`
+  (netcore's presence socket); netcore switches its do-not-disturb rule "PC or watch" by `quiet`
+  (calls and alarms still ring). Without core the PCs' `notifications` topic over the link stands in.
+- Power: a device's `last_ip` behind a container (wg-easy's NAT, 172.16.0.0/12, an address the ARP
+  table has on a `br-…`/`docker…` bridge) is no address to knock at; a PC that is off and was last
+  seen through the VPN showed as awake before.
 
 ## Import from the NAS (once, `python -m pshell_core.ctl import-nas /storage/pshell-nas/nas.db`)
 Copies users (name, hash, role, totp) and devices (id, name, kind, token hash, mac, created, by,

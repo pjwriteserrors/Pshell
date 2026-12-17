@@ -1,5 +1,6 @@
 package dev.pshell.remote.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +94,7 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	var launcher by remember { mutableStateOf(false) }
 	var gestures by remember { mutableStateOf(false) }
 	val keys = remember(pcId) { Keys(remote, pad) }
-	var preview by remember { mutableStateOf(remote.prefs.getBoolean("preview-on", true)) }
+	val preview = remember { remote.prefs.getBoolean("preview-on", true) }
 	var started by remember { mutableStateOf(true) }
 	val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 	DisposableEffect(owner) {
@@ -121,14 +122,10 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 	LaunchedEffect(pad) { while (true) withFrameNanos { pad.frame() } }
 
 	Column(Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
-		PcSwitch(app) {
-			if (pad.mode == Pad.Mode.Relative && pad.hasGyro(context)) Pill("Air mouse", air, "rotate_3d_variant", 34) { air = !air }
-			dev.pshell.lib.ui.RoundIcon("monitor_eye", size = 38.dp, filled = preview) {
-				preview = !preview
-				remote.prefs.edit().putBoolean("preview-on", preview).apply()
-			}
-			dev.pshell.lib.ui.RoundIcon("gesture", size = 38.dp) { gestures = true }
-		}
+		dev.pshell.lib.ui.PageHeader(tr("Trackpad"), Modifier.padding(bottom = 8.dp), listOf(
+			dev.pshell.lib.ui.HeaderAction("keyboard_outline") { nav.typing = !nav.typing },
+			dev.pshell.lib.ui.HeaderAction("gesture_swipe") { gestures = true },
+		))
 		if (preview && linked && pcId.isNotEmpty() && pcState?.on("screenshot") == true) ScreenPreview(app, pcId, started)
 		// one glass surface with a faint click strip at its bottom, like a laptop's pad
 		Surface(pad, Modifier.weight(1f).fillMaxWidth())
@@ -138,12 +135,12 @@ fun TouchpadScreen(app: App, shell: Shell, nav: Nav) {
 		}
 		KeyRow(keys)
 		Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			KbButton("Type", "keyboard_outline", nav.typing, Modifier.weight(1f)) { nav.typing = !nav.typing }
-			KbButton("Paste", "content_paste", false, Modifier.weight(1f)) {
+			if (pad.mode == Pad.Mode.Relative && pad.hasGyro(context)) KbButton(tr("Air mouse"), "rotate_3d_variant", air, Modifier.weight(1f)) { air = !air }
+			KbButton(tr("Paste"), "content_paste", false, Modifier.weight(1f)) {
 				val text = shell.clipboardText()
 				if (!text.isNullOrEmpty()) remote.fire("keyboard", "text", JsonObject(mapOf("text" to JsonPrimitive(text))))
 			}
-			KbButton("Launcher", "magnify", false, Modifier.weight(1f)) { launcher = true }
+			KbButton(tr("Launcher"), "magnify", false, Modifier.weight(1f)) { launcher = true }
 		}
 		if (nav.typing) KeyboardField(keys, Modifier.padding(top = 10.dp))
 	}
@@ -374,8 +371,8 @@ private fun LauncherSheet(app: App, onDismiss: () -> Unit) {
 			emptyList()
 		}
 	}
-	Sheet(onDismiss) {
-		Field(query, { query = it }, "Search", icon = "magnify")
+	dev.pshell.lib.ui.KitSheet(onDismiss, scroll = false) {
+		Field(query, { query = it }, tr("Search"), icon = "magnify")
 		val shown = all.filter { query.isBlank() || it["name"].str.contains(query, true) || it["comment"].str.contains(query, true) }
 		LazyColumn(Modifier.heightIn(max = 460.dp).padding(top = 10.dp)) {
 			items(shown, key = { it["id"].str }) { entry ->
@@ -392,18 +389,17 @@ private fun LauncherSheet(app: App, onDismiss: () -> Unit) {
 @Composable
 private fun GestureSheet(onDismiss: () -> Unit) {
 	val gestures = listOf(
-		Triple("gesture_tap", "Tap", "Click"),
-		Triple("gesture_double_tap", "Tap, then drag", "Drag"),
-		Triple("gesture_two_tap", "Two-finger tap", "Right click"),
-		Triple("gesture_tap_hold", "Three-finger tap", "Middle click"),
-		Triple("gesture_swipe_vertical", "Two fingers", "Scroll"),
-		Triple("gesture_pinch", "Pinch", "Zoom"),
-		Triple("gesture_swipe_horizontal", "Three fingers sideways", "Workspaces · columns"),
-		Triple("gesture_swipe_up", "Three fingers up/down", "Workspace above · below"),
-		Triple("view_dashboard_variant_outline", "Four fingers", "Overview"),
+		Triple("gesture_tap", tr("Tap"), tr("Click")),
+		Triple("gesture_double_tap", tr("Tap, then drag"), tr("Drag")),
+		Triple("gesture_two_tap", tr("Two-finger tap"), tr("Right click")),
+		Triple("gesture_tap_hold", tr("Three-finger tap"), tr("Middle click")),
+		Triple("gesture_swipe_vertical", tr("Two fingers"), tr("Scroll")),
+		Triple("gesture_pinch", tr("Pinch"), tr("Zoom")),
+		Triple("gesture_swipe_horizontal", tr("Three fingers sideways"), tr("Workspaces · columns")),
+		Triple("gesture_swipe_up", tr("Three fingers up/down"), tr("Workspace above · below")),
+		Triple("view_dashboard_variant_outline", tr("Four fingers"), tr("Overview")),
 	)
-	Sheet(onDismiss) {
-		SheetTitle("Gestures")
+	dev.pshell.lib.ui.KitSheet(onDismiss, tr("Gestures")) {
 		for ((icon, how, what) in gestures) Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 			Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Theme.colors.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Glyph(icon, 21f, Theme.colors.primary) }
 			Text(how, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600), maxLines = 1)

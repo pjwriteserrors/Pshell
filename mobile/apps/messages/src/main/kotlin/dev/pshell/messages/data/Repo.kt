@@ -1,5 +1,6 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.SharedPreferences
 import dev.pshell.lib.core.ApiError
@@ -107,11 +108,11 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	}
 
 	fun describe(error: Throwable): String = when {
-		error is LinkError && error.code == "offline" -> "No PC is connected"
-		error is LinkError && error.code == "plugin-off" -> "Mail is off on the PC"
-		error is LinkError && error.code == "timeout" -> "The PC did not answer"
-		error is ApiError && error.status == 0 -> "pcore is not reachable"
-		else -> error.message ?: "Failed"
+		error is LinkError && error.code == "offline" -> tr("No PC is connected")
+		error is LinkError && error.code == "plugin-off" -> tr("Mail is off on the PC")
+		error is LinkError && error.code == "timeout" -> tr("The PC did not answer")
+		error is ApiError && error.status == 0 -> tr("pcore is not reachable")
+		else -> error.message ?: tr("Failed")
 	}
 
 	// ── pcore ──────────────────────────────────────────────────────────────
@@ -175,7 +176,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	private var kept: JsonObject = runCatching { parseJson(threadsFile.readText()) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
 
 	suspend fun call(action: String, args: Map<String, Any?> = emptyMap(), topic: String = "messages", timeout: Int = 20): JsonElement? {
-		val pc = pc() ?: throw LinkError("offline", "No PC is connected")
+		val pc = pc() ?: throw LinkError("offline", tr("No PC is connected"))
 		prefs.edit().putString("pc", pc.id).apply()
 		return core.call(pc.id, topic, action, json(args) as JsonObject, timeout)
 	}
@@ -210,7 +211,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	fun snooze(chat: String, until: Long) {
 		mail.put(Shared.id("z", chat), Shared.snoozeFields(chat, until))
 		flushSoon()
-		say("Snoozed")
+		say(tr("Snoozed"))
 	}
 
 	fun wake(chat: String) {
@@ -287,7 +288,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 
 	/** an attachment in the app's cache, to open or share; null when it could not be had */
 	suspend fun attachment(chat: String, mail: String, attachment: Attachment): File? {
-		val pc = pc() ?: return null.also { say("No PC is connected") }
+		val pc = pc() ?: return null.also { say(tr("No PC is connected")) }
 		return try {
 			val answer = call("attachmentFile", mapOf("chat" to chat, "message" to mail, "attachment" to attachment.id), timeout = 60)
 			val path = answer["file"].str
@@ -327,9 +328,9 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 	fun track(parcel: Parcel, title: String) = scope.launch {
 		try {
 			core.api.call("POST", "/api/watches", json(mapOf("kind" to "parcel", "number" to parcel.number, "carrier" to parcel.carrier, "title" to title)))
-			say("${parcel.carrierName} parcel in Calendar")
+			say(tr("%s parcel in Calendar", parcel.carrierName))
 		} catch (error: ApiError) {
-			say(if (error.code == "exists") "Already in Calendar" else describe(error))
+			say(if (error.code == "exists") tr("Already in Calendar") else describe(error))
 		}
 	}
 
@@ -338,14 +339,14 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		Letters.of(json)?.let { letters.value = it }
 	}
 
-	fun leave(ids: List<String>) = act("unsubscribe", mapOf("ids" to ids), topic = "newsletters") { say("Leaving ${ids.size}") }
+	fun leave(ids: List<String>) = act("unsubscribe", mapOf("ids" to ids), topic = "newsletters") { say(tr("Leaving %d", ids.size)) }
 
 	// ── identities ─────────────────────────────────────────────────────────
 	suspend fun loadIdentities() {
 		try {
 			val fields = core.secret("identities")
 			if (fields == null) {
-				identityState.value = "netcore is too old"
+				identityState.value = tr("netcore is too old")
 				return
 			}
 			identities.value = Identity.all(fields)
@@ -353,9 +354,9 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		} catch (error: LinkError) {
 			identityState.value = when (error.code) {
 				"missing" -> ""
-				"denied" -> "Not allowed by netcore"
-				"vault" -> "This phone is not in the vault"
-				else -> "pcore is not reachable"
+				"denied" -> tr("Not allowed by netcore")
+				"vault" -> tr("This phone is not in the vault")
+				else -> tr("pcore is not reachable")
 			}
 			if (error.code == "missing") identities.value = emptyList()
 		}
@@ -371,7 +372,7 @@ class Repo(private val context: Context, val core: CoreConnection, val scope: Co
 		codes.value = if (newest == null) codes.value - id else codes.value + (id to newest)
 	}
 
-	fun createIdentity() = act("create", topic = "identities") { say("Making an identity on the PC") }
+	fun createIdentity() = act("create", topic = "identities") { say(tr("Making an identity on the PC")) }
 
 	companion object {
 		fun hex(bytes: Int): String = ByteArray(bytes).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }

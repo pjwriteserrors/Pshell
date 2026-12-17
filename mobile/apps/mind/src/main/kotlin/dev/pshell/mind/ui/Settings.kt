@@ -1,5 +1,13 @@
 package dev.pshell.mind.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.KitSheet
+import dev.pshell.lib.ui.SettingRow
+import dev.pshell.lib.ui.SettingToggle
+import dev.pshell.lib.ui.SettingsGroup
+import dev.pshell.lib.ui.SettingsPage
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +57,7 @@ import java.time.LocalTime
 private val ROW = PaddingValues(horizontal = 10.dp, vertical = 9.dp)
 
 private fun lockLabel(seconds: Int) = when (seconds) {
-	0 -> "Immediately"
+	0 -> tr("Immediately")
 	in 1..59 -> "$seconds s"
 	else -> "${seconds / 60} min"
 }
@@ -65,100 +73,68 @@ fun SettingsScreen(app: App, shell: Shell, nav: Nav) {
 	var deleting by remember { mutableStateOf(false) }
 	val entries by repo.entries.collectAsState()
 	val prefs by repo.mindPrefs.collectAsState()
-	Box(Modifier.fillMaxSize()) {
-		Body {
-			SubHead("Settings", onBack = { nav.pop() })
-			Label("Privacy")
-			Card(tight = true) {
-				ListRow("fingerprint", "App lock", subtitle = { Sub("Fingerprint or PIN") }, padding = ROW)
-				ListRow("lock_outline", "Lock after", subtitle = { Sub(lockLabel(lockAfter)) }, padding = ROW, onClick = {
-					val next = listOf(0, 30, 300).let { it[(it.indexOf(lockAfter) + 1) % it.size] }
-					repo.lockAfter = next
-					lockAfter = next
-				})
-				ListRow("key_outline", "Recovery key", padding = ROW, onClick = {
-					shell.authenticate("Recovery key") { ok -> if (ok) words = repo.recoveryWords() }
-				}) { Chevron() }
-			}
-			Label("Check-ins")
-			Card(tight = true) {
-				androidx.compose.runtime.key(tick) {
-					for (slot in Slot.entries) {
-						val time = repo.reminder(slot)
-						val on = repo.reminderOn(slot)
-						ListRow(if (slot == Slot.Morning) "weather_sunny" else "weather_night", slot.name, subtitle = { Sub(time) }, padding = ROW, onClick = {
-							val t = runCatching { LocalTime.parse(time) }.getOrDefault(LocalTime.of(8, 30))
-							TimePickerDialog(context, { _, h, m ->
-								repo.setReminder(slot, "%02d:%02d".format(h, m), on)
-								Reminders.schedule(context)
-								tick += 1
-							}, t.hour, t.minute, true).show()
-						}) {
-							Switch(on) {
-								repo.setReminder(slot, time, it)
-								Reminders.schedule(context)
-								tick += 1
-							}
-						}
+	SettingsPage(nav::pop) {
+		SettingsGroup(label = tr("Privacy")) {
+			SettingRow("fingerprint", tr("App lock"), value = tr("Fingerprint or PIN"))
+			SettingRow("lock_outline", tr("Lock after"), value = lockLabel(lockAfter), onClick = {
+				val next = listOf(0, 30, 300).let { it[(it.indexOf(lockAfter) + 1) % it.size] }
+				repo.lockAfter = next
+				lockAfter = next
+			})
+			SettingRow("key_outline", tr("Recovery key"), nav = true, onClick = {
+				shell.authenticate(tr("Recovery key")) { ok -> if (ok) words = repo.recoveryWords() }
+			})
+		}
+		SettingsGroup(label = tr("Check-ins")) {
+			androidx.compose.runtime.key(tick) {
+				for (slot in Slot.entries) {
+					val time = repo.reminder(slot)
+					val on = repo.reminderOn(slot)
+					SettingRow(if (slot == Slot.Morning) "weather_sunny" else "weather_night", slotLabel(slot), value = time, onClick = {
+						val t = runCatching { LocalTime.parse(time) }.getOrDefault(LocalTime.of(8, 30))
+						TimePickerDialog(context, { _, h, m ->
+							repo.setReminder(slot, "%02d:%02d".format(h, m), on)
+							Reminders.schedule(context)
+							tick += 1
+						}, t.hour, t.minute, true).show()
+					}) {
+						dev.pshell.lib.ui.KitToggle(on, {
+							repo.setReminder(slot, time, it)
+							Reminders.schedule(context)
+							tick += 1
+						})
 					}
 				}
 			}
-			Label("Insights")
-			Card(tight = true) {
-				val reading = listOf("watch" to "Watch", "health" to "Health", "calendar" to "Calendar").filter { (k, _) -> k !in prefs.off }.joinToString(", ") { it.second }
-				ListRow("swap_horizontal", "Sources", subtitle = { Sub(reading.ifEmpty { "Off" }) }, padding = ROW, onClick = { nav.push(Page.Sources) }) { Chevron() }
-			}
-			Label("Data")
-			Card(tight = true) {
-				ListRow("download", "Export", padding = ROW, onClick = {
-					scope.launch { repo.say(repo.export()?.let { "Saved to Downloads · $it" } ?: "Could not save") }
-				})
-				ListRow("trash_can_outline", "Delete everything", iconColor = Theme.colors.red, padding = ROW, onClick = { deleting = true })
-			}
 		}
-		words?.let { list ->
-			Sheet({ words = null }) {
-				SheetHead("key_outline", "Recovery key", null)
-				WordGrid(list, Modifier.padding(top = 20.dp, bottom = 22.dp))
-				Btn("Done", { words = null }, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
-			}
-		}
-		if (deleting) Sheet({ deleting = false }) {
-			val checkIns = entries.count { it is dev.pshell.mind.data.CheckIn }
-			SheetHead("trash_can_outline", "Delete everything?", "$checkIns check-ins · ${entries.size - checkIns} entries · all devices", red = true)
-			Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Btn("Cancel", { deleting = false }, Modifier.weight(1f), primary = false, height = 52.dp, size = 15f)
-				Row(
-					Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(999.dp)).background(Theme.colors.red).clickable {
-						shell.authenticate("Delete everything") { ok ->
-							if (ok) scope.launch {
-								deleting = false
-								nav.pages.clear()
-								repo.deleteEverything()
-								repo.say("Deleted")
-							}
-						}
-					},
-					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-				) {
-					Glyph("fingerprint", 18f, androidx.compose.ui.graphics.Color(0xFF1D0808))
-					Text("Delete", color = androidx.compose.ui.graphics.Color(0xFF1D0808), style = Theme.text(15f, 600))
-				}
-			}
+		SettingsGroup(label = tr("Data")) {
+			val reading = listOf("watch" to tr("Watch"), "health" to tr("Health"), "calendar" to tr("Calendar")).filter { (k, _) -> k !in prefs.off }.joinToString(", ") { it.second }
+			SettingRow("link_variant", tr("Sources"), value = reading.ifEmpty { tr("Off") }, nav = true, onClick = { nav.push(Page.Sources) })
+			SettingToggle("heart_pulse", tr("Mood to Health"), prefs.shareMood, { repo.savePrefs(prefs.copy(shareMood = it)) })
+			SettingRow("download", tr("Export"), onClick = {
+				scope.launch { repo.say(repo.export()?.let { tr("Saved to Downloads · %s", it) } ?: tr("Could not save")) }
+			})
+			SettingRow("trash_can_outline", tr("Delete everything"), danger = true, onClick = { deleting = true })
 		}
 	}
-}
-
-@Composable
-private fun SheetHead(icon: String, title: String, meta: String?, red: Boolean = false) {
-	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-		Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(Theme.colors.surface2), contentAlignment = Alignment.Center) {
-			Glyph(icon, 26f, if (red) Theme.colors.red else Theme.colors.fg)
+	words?.let { list ->
+		KitSheet({ words = null }, tr("Recovery key")) {
+			WordGrid(list, Modifier.padding(top = 8.dp, bottom = 22.dp))
+			Btn(tr("Done"), { words = null }, Modifier.fillMaxWidth(), height = 52.dp, size = 15f)
 		}
-		Column {
-			Text(title, color = Theme.colors.fg, style = Theme.text(20f, 700))
-			if (meta != null) Text(meta, Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
+	}
+	if (deleting) ConfirmSheet(tr("Delete everything?"), tr("Delete"), onConfirm = {
+		shell.authenticate(tr("Delete everything")) { ok ->
+			if (ok) scope.launch {
+				deleting = false
+				nav.pages.clear()
+				repo.deleteEverything()
+				repo.say(tr("Deleted"))
+			}
 		}
+	}, onDismiss = { deleting = false }) {
+		val checkIns = entries.count { it is dev.pshell.mind.data.CheckIn }
+		Text(tr("%1\$s · %2\$s · all devices", trn(checkIns, "%d check-in", "%d check-ins"), trn(entries.size - checkIns, "%d entry", "%d entries")), color = Theme.colors.muted, style = Theme.text(13.5f))
 	}
 }
 
@@ -174,31 +150,25 @@ fun SourcesScreen(app: App, nav: Nav) {
 	val prefs by app.repo.mindPrefs.collectAsState()
 	fun set(next: MindPrefs) = app.repo.savePrefs(next)
 	Body {
-		SubHead("Sources", onBack = { nav.pop() })
-		Label("Read")
+		dev.pshell.lib.ui.BackHeader(tr("Sources"), nav::pop)
+		Label(tr("Read"))
 		for ((source, items) in SOURCES) {
 			val (key, name, icon) = source
 			val on = key !in prefs.off
 			Card {
 				Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 					Glyph(icon, 19f, Theme.colors.muted)
-					Text(name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
+					Text(tr(name), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(15f, 600))
 					Switch(on) { set(prefs.copy(off = if (it) prefs.off - key else prefs.off + key)) }
 				}
 				FlowRow(Modifier.then(if (on) Modifier else Modifier.padding(0.dp)), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
 					for ((item, label) in items) {
 						val full = "$key.$item"
-						Pick(label, on && full !in prefs.off) {
+						Pick(tr(label), on && full !in prefs.off) {
 							if (on) set(prefs.copy(off = if (full in prefs.off) prefs.off - full else prefs.off + full))
 						}
 					}
 				}
-			}
-		}
-		Label("Share")
-		Card(tight = true) {
-			ListRow("emoticon_outline", "Mood to Health", padding = ROW) {
-				Switch(prefs.shareMood) { set(prefs.copy(shareMood = it)) }
 			}
 		}
 	}

@@ -1,5 +1,6 @@
 package dev.pshell.system.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,9 +67,8 @@ interface Shell {
 enum class TabId(val label: String, val icon: String) {
 	Monitor("Monitor", "chart_line"),
 	Tasks("Tasks", "format_list_bulleted"),
-	Updates("Updates", "update"),
 	Access("Access", "lan"),
-	Studio("Studio", "palette_outline"),
+	Look("Look", "palette_outline"),
 }
 
 /** Studio's lists of one kind. */
@@ -82,7 +82,8 @@ enum class StudioKind(val title: String, val icon: String) {
 
 sealed interface Page {
 	data object Plugins : Page
-	data object Alarms : Page
+	data object Settings : Page
+	data object Updates : Page
 	data object Vpn : Page
 	data object Connections : Page
 	data object Daily : Page
@@ -98,6 +99,7 @@ sealed interface Page {
 /** A bottom sheet over the screen; one at a time. */
 sealed interface Sheet {
 	data class Task(val pc: String, val task: dev.pshell.system.data.Task) : Sheet
+	data class Agent(val agent: dev.pshell.system.data.Agent) : Sheet
 	data class Choose(val title: String, val choices: List<Choice>) : Sheet
 }
 
@@ -108,6 +110,9 @@ class Nav {
 	var tab by mutableStateOf(TabId.Monitor)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Sheet?>(null)
+
+	/** Tasks: the processes (false) or the agents (true) */
+	var agents by mutableStateOf(false)
 
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
@@ -140,9 +145,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -166,15 +171,19 @@ private fun Topics(app: App, nav: Nav) {
 	val selected by repo.selected.collectAsState()
 	val page = nav.pages.lastOrNull()
 	val pc = repo.pc(pcs)?.takeIf { it.linked }?.id
-	val wantsSystem = page == null && (nav.tab == TabId.Monitor && selected != Repo.SERVER || nav.tab == TabId.Tasks) || page == Page.Alarms
+	val wantsSystem = page == null && (nav.tab == TabId.Monitor || nav.tab == TabId.Tasks) || page == Page.Settings
 	if (pc != null && wantsSystem) key(pc) {
 		LaunchedEffect(pc) { app.core.topic(pc, "system").collect { if (it != null) repo.takeStats(pc, it) } }
 	}
 	if (pc != null && (page == Page.Sounds || page == Page.SingleSounds)) key(pc) {
 		LaunchedEffect(pc) { app.core.topic(pc, "sounds").collect { repo.sounds.value = dev.pshell.system.data.Sounds.of(it) } }
 	}
-	if (nav.tab == TabId.Updates && page == null) for (one in pcs.filter { it.linked }) key(one.id) {
+	if (page == Page.Updates || page == null && nav.tab == TabId.Monitor) for (one in pcs.filter { it.linked }) key(one.id) {
 		LaunchedEffect(one.id) { app.core.topic(one.id, "updates").collect { if (it != null) repo.takeUpdates(one.id, it) } }
+	}
+	// the agents of every PC while Tasks is shown (the count on the segment, the list)
+	if (page == null && nav.tab == TabId.Tasks) for (one in pcs.filter { it.linked }) key(one.id) {
+		LaunchedEffect(one.id) { app.core.topic(one.id, "agents").collect { if (it == null) repo.dropAgents(one.id) else repo.takeAgents(one.id, one.name, it) } }
 	}
 }
 
@@ -189,23 +198,22 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		snackbar.showSnackbar(text)
 	}
 	Topics(app, nav)
-	BackHandler(nav.sheet != null) { nav.sheet = null }
-	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
-	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Monitor) { nav.go(TabId.Monitor) }
+	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
+	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Monitor) { nav.go(TabId.Monitor) }
 	val page = nav.pages.lastOrNull()
 	Box(Modifier.fillMaxSize()) {
 		Column(Modifier.fillMaxSize()) {
 			Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
 				when (page) {
 					null -> when (nav.tab) {
-						TabId.Monitor -> MonitorScreen(app, nav)
+						TabId.Monitor -> MonitorScreen(app, shell, nav)
 						TabId.Tasks -> TasksScreen(app, nav)
-						TabId.Updates -> UpdatesScreen(app, shell, nav)
 						TabId.Access -> AccessScreen(app, shell, nav)
-						TabId.Studio -> StudioScreen(app, shell, nav)
+						TabId.Look -> StudioScreen(app, shell, nav)
 					}
 					Page.Plugins -> PluginsPage(app, nav)
-					Page.Alarms -> AlarmsPage(app, nav)
+					Page.Settings -> SettingsScreen(app, nav)
+					Page.Updates -> UpdatesScreen(app, shell, nav)
 					Page.Vpn -> VpnPage(app, nav)
 					Page.Connections -> ConnectionsPage(app, nav)
 					Page.Daily -> DailyPage(app, nav)
@@ -217,12 +225,12 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		// the floating dock over the screens (a terminal takes the whole screen)
-		if (page !is Page.Terminal) Dock(
-			TabId.entries.map { DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+		// the floating dock over the tabs; pages below a tab go without it
+		Dock(
+			TabId.entries.map { DockItem(it.icon, tr(it.label)) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
-		SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page is Page.Terminal) 8.dp else DockSpace)) {
+		SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (page != null) 8.dp else DockSpace)) {
 			Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 		}
 		Sheets(app, nav)

@@ -246,6 +246,7 @@ Item {
 						width: 32
 						height: 32
 						icon: "minus"
+						tip: "Pitch down"
 						onClicked: Music.setPitch(Music.setting("pitch", 0) - 1)
 					}
 
@@ -253,6 +254,7 @@ Item {
 						width: 32
 						height: 32
 						icon: "restore"
+						tip: "Reset pitch"
 						enabled: Music.setting("pitch", 0) !== 0
 						onClicked: Music.setPitch(0)
 					}
@@ -261,6 +263,7 @@ Item {
 						width: 32
 						height: 32
 						icon: "plus"
+						tip: "Pitch up"
 						onClicked: Music.setPitch(Music.setting("pitch", 0) + 1)
 					}
 				}

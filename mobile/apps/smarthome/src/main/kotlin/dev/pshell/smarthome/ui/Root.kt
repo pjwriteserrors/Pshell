@@ -1,5 +1,6 @@
 package dev.pshell.smarthome.ui
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -41,8 +42,8 @@ interface Shell {
 	fun openCore()
 	fun start(intent: Intent): Boolean
 
-	/** scans a QR code; false when there is no camera or scanner */
-	fun scan(done: (String) -> Unit): Boolean
+	/** the Printer app (its own); [ask] what to open there */
+	fun openPrinter(ask: String = "")
 }
 
 enum class TabId(val label: String, val icon: String) {
@@ -64,9 +65,7 @@ sealed interface Page {
 	data class Washer(val id: String) : Page
 	data class Vacuum(val id: String) : Page
 	data class VacuumSettings(val id: String) : Page
-	data object Printer : Page
-	data class Spool(val id: String) : Page
-	data object Camera : Page
+	data object Settings : Page
 }
 
 class Nav {
@@ -75,12 +74,6 @@ class Nav {
 
 	/** Light: the lights (false) or the scenes (true) */
 	var scenes by mutableStateOf(false)
-
-	/** the printer page's tab: 0 print, 1 filament, 2 stats */
-	var printerTab by mutableStateOf(0)
-
-	/** what a notification or widget asked of the printer page: "weigh", "load", "swap", "add" */
-	var printerAsk by mutableStateOf<String?>(null)
 
 	/** the scene being edited (kept while the pick page is open) */
 	var draft by mutableStateOf<Scene?>(null)
@@ -107,9 +100,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -138,10 +131,6 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 	BackHandler(nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.pages.isEmpty() && nav.tab != TabId.Home) { nav.go(TabId.Home) }
 	val page = nav.pages.lastOrNull()
-	if (page is Page.Camera) {
-		CameraScreen(app, nav)
-		return
-	}
 	Box(Modifier.fillMaxSize()) {
 		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding() else Modifier)) {
 			when (page) {
@@ -155,10 +144,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Washer -> WasherScreen(app, nav, page.id)
 				is Page.Vacuum -> VacuumScreen(app, nav, page.id)
 				is Page.VacuumSettings -> VacuumSettingsScreen(app, nav, page.id)
-				Page.Printer -> PrinterScreen(app, shell, nav)
-				is Page.Spool -> SpoolScreen(app, nav, page.id)
-				is Page.Camera, null -> when (nav.tab) {
-					TabId.Home -> HomeScreen(app, nav)
+				Page.Settings -> SettingsScreen(app, nav)
+				null -> when (nav.tab) {
+					TabId.Home -> HomeScreen(app, shell, nav)
 					TabId.Light -> LightScreen(app, nav)
 					TabId.Energy -> EnergyScreen(app, nav)
 					TabId.Devices -> DevicesScreen(app, nav)
@@ -168,9 +156,9 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(
-			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+		dev.pshell.lib.ui.Dock(
+			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
 	}
 }

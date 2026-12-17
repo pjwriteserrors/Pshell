@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 private fun wordsOf(app: App, pubkey: String): List<String> = runCatching { Words.of(app.words, Sealed.unb64(pubkey)) }.getOrDefault(emptyList())
 
-private fun plural(count: Int, one: String, many: String) = if (count == 1) one else many
+private fun plural(count: Int, one: String, many: String) = tr(if (count == 1) one else many)
 
 @Composable
 fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Unit) {
@@ -73,7 +73,7 @@ fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Uni
 	}
 
 	Body(onRefresh = { store.refreshVault() }) {
-		Head("Vault")
+		PageHeader(tr("Vault"))
 		Card {
 			// .vault-hero
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -81,12 +81,12 @@ fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Uni
 					Glyph(if (state.inVault) "shield_check_outline" else "shield_lock_outline", 32f, Theme.colors.primary)
 				}
 				Column {
-					Text(if (vault == null) "–" else if (state.exists) "Encrypted" else "No vault", color = Theme.colors.fg, style = Theme.text(18f, 700))
+					Text(if (vault == null) "–" else if (state.exists) tr("Encrypted") else tr("No vault"), color = Theme.colors.fg, style = Theme.text(18f, 700))
 					val since = state.devices.mapNotNull { it.created }.minOrNull()
 					val line = when {
 						!state.exists -> ""
-						state.meState == "pending" -> "Waiting for approval"
-						else -> listOfNotNull("Key ${state.epoch}", since?.let { "since ${Format.date(it)}" }).joinToString(" · ")
+						state.meState == "pending" -> tr("Waiting for approval")
+						else -> listOfNotNull(tr("Key %s", state.epoch), since?.let { tr("since %s", Format.date(it)) }).joinToString(" · ")
 					}
 					if (line.isNotEmpty()) Text(line, color = Theme.colors.muted, style = Theme.text(12.5f))
 				}
@@ -103,8 +103,8 @@ fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Uni
 			}
 			when {
 				vault == null -> {}
-				!state.exists -> Btn("Create vault", { run { recoveryKey = store.vaultOps.create() } }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "plus", enabled = !busy)
-				state.meState == null -> Btn("Join", { run { store.vaultOps.join() } }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "login", enabled = !busy)
+				!state.exists -> Btn(tr("Create vault"), { run { recoveryKey = store.vaultOps.create() } }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "plus", enabled = !busy)
+				state.meState == null -> Btn(tr("Join"), { run { store.vaultOps.join() } }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "login", enabled = !busy)
 				state.meState == "pending" -> WordGrid(Words.of(app.words, app.core.devicePublic()), Modifier.padding(top = 14.dp))
 			}
 		}
@@ -115,22 +115,22 @@ fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Uni
 			Card(tight = true) {
 				for (member in requests) {
 					ListRow("cellphone", member.name, iconColor = Theme.colors.amber, subtitle = { Sub(Format.ago(member.created)) }) {
-						if (state.inVault) Btn("Review", { onReview(member) }, height = 36.dp, size = 13f)
+						if (state.inVault) Btn(tr("Review"), { onReview(member) }, height = 36.dp, size = 13f)
 					}
 				}
 			}
 		}
 
 		if (state.active.isNotEmpty()) {
-			Label("Devices in the vault")
+			Label(tr("Devices in the vault"))
 			Card(tight = true) {
 				for (member in state.active) {
 					val kind = devices.firstOrNull { it.id == member.device }?.kind ?: "phone"
 					val line = when {
-						member.device == me -> "This device"
-						member.approvedBy == "created" -> "Created the vault"
-						member.approvedBy == "recovery" -> "Recovered"
-						else -> "Approved by ${names[member.approvedBy] ?: member.approvedBy}"
+						member.device == me -> tr("This device")
+						member.approvedBy == "created" -> tr("Created the vault")
+						member.approvedBy == "recovery" -> tr("Recovered")
+						else -> tr("Approved by %s", names[member.approvedBy] ?: member.approvedBy)
 					}
 					ListRow(Format.kindIcon(kind), member.name, subtitle = { Sub(line) })
 				}
@@ -139,16 +139,17 @@ fun VaultScreen(app: App, onReview: (VaultMember) -> Unit, onRecovery: () -> Uni
 
 		if (state.exists) {
 			Card(tight = true) {
-				ListRow("key_variant", "Recovery key", onClick = onRecovery) { Chevron() }
+				ListRow("key_variant", tr("Recovery key"), onClick = onRecovery) { Chevron() }
 			}
 		}
 	}
 
 	recoveryKey?.let { key ->
 		val context = LocalContext.current
-		Ask("Recovery key", "Done", onConfirm = { recoveryKey = null }, onDismiss = {}, dismiss = "Copy", onDismissButton = { copy(context, key) }) {
+		// a dialog, not a sheet: it must not be swiped away before the key is kept
+		Ask(tr("Recovery key"), tr("Done"), onConfirm = { recoveryKey = null }, onDismiss = {}, dismiss = tr("Copy"), onDismissButton = { copy(context, key) }) {
 			Text(key, color = Theme.colors.fg, style = Theme.text(16f, 600, 0.5.sp).copy(fontFamily = Theme.mono))
-			Text("Shown only once", color = Theme.colors.muted, style = Theme.text(12.5f))
+			Text(tr("Shown only once"), color = Theme.colors.muted, style = Theme.text(12.5f))
 		}
 	}
 }
@@ -212,13 +213,13 @@ fun ApproveSheet(app: App, shell: Shell, member: VaultMember, onClose: () -> Uni
 				}
 				Column {
 					Text(member.name, color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp))
-					val meta = listOfNotNull("New device", device?.lastIp?.takeIf { it.isNotEmpty() }, Format.ago(member.created).lowercase().takeIf { member.created != null })
+					val meta = listOfNotNull(tr("New device"), device?.lastIp?.takeIf { it.isNotEmpty() }, Format.ago(member.created).lowercase().takeIf { member.created != null })
 					Text(meta.joinToString(" · "), Modifier.padding(top = 3.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
 				}
 			}
 			WordGrid(words, Modifier.padding(top = 20.dp, bottom = 22.dp))
 			Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Btn("Deny", {
+				Btn(tr("Deny"), {
 					if (!busy) {
 						busy = true
 						scope.launch {
@@ -228,14 +229,14 @@ fun ApproveSheet(app: App, shell: Shell, member: VaultMember, onClose: () -> Uni
 						}
 					}
 				}, Modifier.weight(1f), primary = false, icon = "close", height = 52.dp, size = 15f, enabled = !busy)
-				Btn("Allow", ::allow, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f, enabled = !busy)
+				Btn(tr("Allow"), ::allow, Modifier.weight(1f), icon = "check", height = 52.dp, size = 15f, enabled = !busy)
 			}
 			Column(
 				Modifier.fillMaxWidth().padding(top = 22.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = !busy, onClick = ::allow),
 				horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
 			) {
 				Glyph("fingerprint", 40f, Theme.colors.primary)
-				Text("Fingerprint", color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(tr("Fingerprint"), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
 		}
 	}
@@ -249,18 +250,18 @@ fun RecoveryScreen(app: App, onBack: () -> Unit) {
 	var text by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
 	val vault by store.vault.collectAsState()
-	Body(onRefresh = { store.refreshVault() }) {
-		BackHead("Recovery key", onBack)
+	Body(onRefresh = { store.refreshVault() }, dock = false) {
+		BackHeader(tr("Recovery key"), onBack)
 		if (vault?.inVault == true) {
 			Card {
 				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					Glyph("shield_check_outline", 24f, Theme.colors.green)
-					Text("In the vault", color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+					Text(tr("In the vault"), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
 				}
 			}
 		} else {
 			Field(text, { text = it.uppercase() }, "XXXX-XXXX-…", mono = true, keyboard = androidx.compose.ui.text.input.KeyboardType.Ascii)
-			Btn("Recover", {
+			Btn(tr("Recover"), {
 				busy = true
 				scope.launch {
 					if (store.act { store.vaultOps.recover(text) }) {
@@ -271,15 +272,5 @@ fun RecoveryScreen(app: App, onBack: () -> Unit) {
 				}
 			}, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "key_variant", enabled = !busy && text.count { it.isLetterOrDigit() } >= 52)
 		}
-	}
-}
-
-/** `.head` with a way back */
-@Composable
-fun BackHead(title: String, onBack: () -> Unit) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-		IconBtn("arrow_left", onBack)
-		Box(Modifier.width(12.dp).height(1.dp))
-		Text(title, color = Theme.colors.fg, style = Theme.text(26f, 700, (-0.5).sp))
 	}
 }

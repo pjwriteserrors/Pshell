@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -52,23 +55,23 @@ object People {
 	fun upcoming(contacts: List<Contact>, today: LocalDate, limit: Int = 8): List<Pair<Contact, LocalDate>> =
 		contacts.mapNotNull { c -> Birthday.parse(c.birthday)?.let { c to it.next(today) } }.sortedWith(compareBy({ it.second }, { fold(it.first.name) })).take(limit)
 
-	private fun pattern(p: String) = DateTimeFormatter.ofPattern(p, Locale.ENGLISH)
+	private fun pattern(p: String, de: String = p) = DateTimeFormatter.ofPattern(if (Lang.de) de else p, Lang.locale)
 
 	/** the strip's line: "Today · 34", "Today", "Dec 19" */
 	fun stripLine(birthday: Birthday, today: LocalDate): String {
 		val next = birthday.next(today)
 		if (next != today) return Text.short(next)
-		return birthday.age(next)?.let { "Today · $it" } ?: "Today"
+		return birthday.age(next)?.let { tr("Today · %d", it) } ?: tr("Today")
 	}
 
 	/** "December 8, 1992", "December 19" */
 	fun date(birthday: Birthday): String {
 		val day = birthday.inYear(birthday.year ?: 2000)
-		return if (birthday.year != null) pattern("MMMM d, yyyy").format(day) else pattern("MMMM d").format(day)
+		return if (birthday.year != null) pattern("MMMM d, yyyy", "d. MMMM yyyy").format(day) else pattern("MMMM d", "d. MMMM").format(day)
 	}
 
 	/** "Turns 34", "" without a year */
-	fun turns(birthday: Birthday, today: LocalDate): String = birthday.age(birthday.next(today))?.let { "Turns $it" }.orEmpty()
+	fun turns(birthday: Birthday, today: LocalDate): String = birthday.age(birthday.next(today))?.let { tr("Turns %d", it) }.orEmpty()
 
 	fun days(birthday: Birthday, today: LocalDate): Long = ChronoUnit.DAYS.between(today, birthday.next(today))
 
@@ -77,9 +80,9 @@ object People {
 		val next = birthday.next(today)
 		val weekday = pattern("EEEE").format(next)
 		return when (val n = days(birthday, today)) {
-			0L -> "Today"
-			1L -> "$weekday, tomorrow"
-			else -> "$weekday, in $n days"
+			0L -> tr("Today")
+			1L -> tr("%s, tomorrow", weekday)
+			else -> tr("%s, in %d days", weekday, n)
 		}
 	}
 
@@ -99,7 +102,12 @@ object People {
 	}
 
 	/** a phone label: "Mobile", "Work", "" */
-	fun phoneLabel(type: String) = type.replaceFirstChar { it.uppercase() }
+	fun phoneLabel(type: String) = when (type) {
+		"mobile" -> tr("Mobile")
+		"home" -> tr("Home")
+		"work" -> tr("Work")
+		else -> type.replaceFirstChar { it.uppercase() }
+	}
 
 	/** a number as digits, the last nine (+49 151 … and 0151 … are the same) */
 	fun phoneKey(number: String) = number.filter { it.isDigit() }.takeLast(9)

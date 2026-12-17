@@ -152,5 +152,52 @@ class Export(unittest.TestCase):
         self.assertLess(abs(marks[-1][0] - time.time()), 5)
 
 
+
+class Remote(unittest.TestCase):
+    """The other PCs' games as the library shows them (games.py remote)."""
+
+    def records(self):
+        records = games.export_records(library(), {"steam:1245620": [[NOW - 3600, NOW - 600]]}, [], {}, "tower", "pc", NOW,
+                                       public={"1245620": {"cover": "https://x/c.jpg", "hero": "https://x/h.jpg"}}, thumb=lambda path: "")
+        records["pc:here"] = {"name": "here", "kind": "laptop", "at": NOW, "count": 0}
+        records["pc:empty"] = {"name": "empty", "kind": "pc", "at": NOW, "count": 0}
+        return records
+
+    def test_library(self):
+        found = games.remote_library(self.records(), "here", NOW, lambda url: "/kept/" + url[8:] if "c.jpg" in url else url)
+        self.assertEqual([pc["host"] for pc in found["pcs"]], ["tower"])           # not this PC, not one without games
+        tower = {game["id"]: game for game in found["games"]["tower"]}
+        self.assertNotIn("custom:ab12", tower)                                       # its program is gone there
+        elden = tower["steam:1245620"]
+        self.assertEqual(elden["pc"], "tower")
+        self.assertEqual(elden["art"], {"cover": "/kept/x/c.jpg", "hero": "https://x/h.jpg"})
+        self.assertEqual(elden["lastPlayed"], NOW - 7200)
+        self.assertEqual(elden["stats"]["playtime"], 8880)
+        self.assertEqual(len(elden["stats"]["days"]), 28)
+        self.assertEqual(sum(elden["stats"]["days"]), 50)
+        self.assertEqual(found["pcs"][0]["count"], len(found["games"]["tower"]))
+
+    def test_sync_db(self):
+        import sqlite3
+        path = Path(TEMP) / "sync.db"
+        db = sqlite3.connect(path)
+        db.execute("CREATE TABLE records (col TEXT, id TEXT, fields TEXT, clocks TEXT)")
+        db.execute("INSERT INTO records VALUES ('games', 'g:tower:a', ?, '{}')", (json.dumps({"id": "a"}),))
+        db.execute("INSERT INTO records VALUES ('games', 'g:tower:b', ?, '{}')", (json.dumps({"id": "b", "_deleted": True}),))
+        db.execute("INSERT INTO records VALUES ('notes', 'n', '{}', '{}')")
+        db.commit()
+        db.close()
+        self.assertEqual(games.sync_records(path), {"g:tower:a": {"id": "a"}})
+        self.assertEqual(games.sync_records(Path(TEMP) / "none.db"), {})
+
+    def test_thumb(self):
+        import base64
+        data = base64.b64encode(b"\xff\xd8" + b"x" * 600).decode()
+        path = games.remote_thumb(data)
+        self.assertTrue(path.endswith(".jpg") and Path(path).read_bytes().startswith(b"\xff\xd8"))
+        self.assertEqual(games.remote_thumb(data), path)
+        self.assertEqual(games.remote_thumb(""), "")
+
+
 if __name__ == "__main__":
     unittest.main()

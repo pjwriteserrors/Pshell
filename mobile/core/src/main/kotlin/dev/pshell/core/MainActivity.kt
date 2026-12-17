@@ -1,5 +1,6 @@
 package dev.pshell.core
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -36,6 +37,11 @@ class MainActivity : FragmentActivity(), Shell {
 	}
 	private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askForLink() }
 	private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+	private var heard: ((String) -> Unit)? = null
+	private val listener = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard?.invoke(it) }
+		heard = null
+	}
 	private var picked: ((List<Uri>) -> Unit)? = null
 	private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
 		if (uris.isNotEmpty()) picked?.invoke(uris)
@@ -47,6 +53,7 @@ class MainActivity : FragmentActivity(), Shell {
 		super.onCreate(savedInstanceState)
 		approve = intent?.getStringExtra(EXTRA_APPROVE)
 		intent?.getStringExtra(EXTRA_TAB)?.let { app.openTab.value = it }
+		intent?.let(::idea)
 		askForNotifications()
 		setContent {
 			Root(app, this, approve) { approve = null }
@@ -57,6 +64,30 @@ class MainActivity : FragmentActivity(), Shell {
 		super.onNewIntent(intent)
 		intent.getStringExtra(EXTRA_APPROVE)?.let { approve = it }
 		intent.getStringExtra(EXTRA_TAB)?.let { app.openTab.value = it }
+		idea(intent)
+	}
+
+	/** An idea's notification, the tile or "Share → Idea". */
+	private fun idea(intent: Intent) {
+		val ideas = app.ideas
+		when {
+			intent.action == Intent.ACTION_SEND -> {
+				val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
+				val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().trim()
+				val link = Regex("https?://\\S+").find(text)?.value.orEmpty()
+				val rest = text.replace(link, "").trim()
+				ideas.nav.value = dev.pshell.core.ideas.IdeaNav.New(title = subject.ifEmpty { if (link.isEmpty()) rest.lineSequence().firstOrNull().orEmpty() else rest }.take(200),
+					text = if (subject.isEmpty() && link.isEmpty()) rest.substringAfter('\n', "") else if (subject.isNotEmpty()) rest else "", link = link)
+				intent.action = null
+			}
+			else -> when (val wanted = intent.getStringExtra(EXTRA_IDEA)) {
+				null -> Unit
+				"new" -> ideas.nav.value = dev.pshell.core.ideas.IdeaNav.New()
+				"list" -> ideas.nav.value = dev.pshell.core.ideas.IdeaNav.List
+				else -> ideas.nav.value = dev.pshell.core.ideas.IdeaNav.Open(wanted, intent.getIntExtra(EXTRA_IDEA_V, 0))
+			}
+		}
+		intent.removeExtra(EXTRA_IDEA)
 	}
 
 	override fun onStart() {
@@ -94,7 +125,7 @@ class MainActivity : FragmentActivity(), Shell {
 	override fun authenticate(title: String, done: (Boolean) -> Unit) {
 		val allowed = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 		if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
-			app.store.message.value = "No screen lock"
+			app.store.message.value = tr("No screen lock")
 			done(false)
 			return
 		}
@@ -118,6 +149,14 @@ class MainActivity : FragmentActivity(), Shell {
 
 	override fun clipboardText(): String = clipboardOf(this)
 
+	override fun speak(done: (String) -> Unit) {
+		heard = done
+		val ask = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+			.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+			.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+		runCatching { listener.launch(ask) }.onFailure { app.store.message.value = tr("No speech recognition") }
+	}
+
 	override fun launch(pkg: String) {
 		packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
 	}
@@ -125,6 +164,8 @@ class MainActivity : FragmentActivity(), Shell {
 	companion object {
 		const val EXTRA_APPROVE = "approve"
 		const val EXTRA_TAB = "tab"
+		const val EXTRA_IDEA = "idea"
+		const val EXTRA_IDEA_V = "idea_v"
 
 		/** Only the app with the focus may read the clipboard. */
 		fun clipboardOf(context: android.content.Context): String = runCatching {

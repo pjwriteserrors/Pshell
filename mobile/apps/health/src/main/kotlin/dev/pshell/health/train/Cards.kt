@@ -1,5 +1,7 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.Lang
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
@@ -10,13 +12,16 @@ import java.time.ZoneId
 import kotlin.random.Random
 
 /** How rare a card is: by the variant's level (Common L1–2 … Legendary L9–10); Mythic only for achievements. */
-enum class Rarity(val key: String, val label: String, val short: String, val levels: IntRange?) {
+enum class Rarity(val key: String, private val englishLabel: String, private val englishShort: String, val levels: IntRange?) {
 	COMMON("common", "Common", "Common", 1..2),
 	UNCOMMON("uncommon", "Uncommon", "Uncomm.", 3..4),
 	RARE("rare", "Rare", "Rare", 5..6),
 	EPIC("epic", "Epic", "Epic", 7..8),
 	LEGENDARY("legendary", "Legendary", "Legend.", 9..10),
 	MYTHIC("mythic", "Mythic", "Mythic", null);
+
+	val label: String get() = tr(englishLabel)
+	val short: String get() = tr(englishShort)
 
 	fun up(): Rarity = entries[(ordinal + 1).coerceAtMost(LEGENDARY.ordinal)]
 
@@ -26,10 +31,12 @@ enum class Rarity(val key: String, val label: String, val short: String, val lev
 }
 
 /** The frame a card gets from its clean sets. */
-enum class Frame(val label: String, val sets: Int) {
+enum class Frame(private val english: String, val sets: Int) {
 	BRONZE("Bronze", 10),
 	SILVER("Silver", 50),
 	GOLD("Gold", 100);
+
+	val label: String get() = tr(english)
 
 	companion object {
 		fun of(sets: Int): Frame? = entries.lastOrNull { sets >= it.sets }
@@ -60,7 +67,11 @@ data class Card(
 data class CardSet(val key: String, val name: String, val group: Group, val members: List<String>, val bonus: String)
 
 /** What achievements look at. */
-data class Stats(val sessions: Int, val bestStreak: Int, val pushUps: Int, val pullUp: Boolean, val records: Int, val total: Int)
+data class Stats(
+	val sessions: Int, val bestStreak: Int, val pushUps: Int, val pullUp: Boolean, val records: Int, val total: Int,
+	/** posture checks and stretching (docs/health-stretching.md) */
+	val wallBest: Double? = null, val hipsFree: Boolean = false, val stretchWeeks: Int = 0,
+)
 
 data class Achievement(val key: String, val name: String, val about: String, val rarity: Rarity, val icon: String, val met: (Stats) -> Boolean)
 
@@ -71,6 +82,8 @@ data class Owned(val id: String, val at: Long, val how: String, val seen: Boolea
 
 /** Every card there is, from the library (stretching and cardio are not cards). */
 class Catalog private constructor(val library: Library) {
+	/** the texts are made in the language in use; another language builds the catalog again */
+	private val lang = Lang.code
 	val cards: List<Card>
 	val byId: Map<String, Card>
 	val sets: List<CardSet>
@@ -80,14 +93,14 @@ class Catalog private constructor(val library: Library) {
 		val rungLabel = HashMap<String, String>()
 		for (ladder in Ladders.CORE) for (rung in ladder.rungs) {
 			rungLevel.putIfAbsent(rung.id, rung.level)
-			if (rung.label != null) rungLabel.putIfAbsent(rung.id, rung.label)
+			rung.english?.let { rungLabel.putIfAbsent(rung.id, it) }
 		}
 		val out = ArrayList<Card>()
 		for (e in library.exercises) {
 			if (e.category == "stretching" || e.category == "cardio") continue
 			val group = e.group ?: continue
 			val level = rungLevel[e.id] ?: Ladders.levelOf(e)
-			out += Card(e.id, out.size + 1, CardKind.EXERCISE, rungLabel[e.id] ?: e.name, group, level, Rarity.ofLevel(level), e)
+			out += Card(e.id, out.size + 1, CardKind.EXERCISE, rungLabel[e.id]?.let { tr(it) } ?: e.name, group, level, Rarity.ofLevel(level), e)
 		}
 		val exercises = out.associateBy { it.id }
 		val sets = ArrayList<CardSet>()
@@ -96,11 +109,24 @@ class Catalog private constructor(val library: Library) {
 			if (members.size < 3) continue
 			val bonus = "set:${ladder.key}"
 			val top = members.maxOf { exercises.getValue(it).rarity.ordinal }
-			sets += CardSet(ladder.key, "${ladder.name} set", ladder.group, members, bonus)
-			out += Card(bonus, out.size + 1, CardKind.SET, "${ladder.name} master", ladder.group, members.maxOf { exercises.getValue(it).level },
-				Rarity.entries[top].up(), icon = "cards", about = "${ladder.name} set complete")
+			sets += CardSet(ladder.key, tr("%s set", ladder.name), ladder.group, members, bonus)
+			out += Card(bonus, out.size + 1, CardKind.SET, tr("%s master", ladder.name), ladder.group, members.maxOf { exercises.getValue(it).level },
+				Rarity.entries[top].up(), icon = "cards", about = tr("%s set complete", ladder.name))
 		}
-		for (a in ACHIEVEMENTS) out += Card("a:${a.key}", out.size + 1, CardKind.ACHIEVEMENT, a.name, null, 0, a.rarity, icon = a.icon, about = a.about)
+		// stretching and posture: their own sets (docs/health-stretching.md "Cards")
+		for ((key, name, members) in MOBILITY) {
+			val ids = ArrayList<String>()
+			for ((id, rarity) in members) {
+				val e = library[id] ?: continue
+				if (id !in exercises && out.none { it.id == id }) out += Card(id, out.size + 1, CardKind.EXERCISE, e.name, e.group ?: Group.CORE, rarity.ordinal * 2 + 1, rarity, e)
+				ids += id
+			}
+			if (ids.size < 3) continue
+			val group = library[ids.first()]?.group ?: Group.CORE
+			sets += CardSet(key, tr(name), group, ids, "set:$key")
+			out += Card("set:$key", out.size + 1, CardKind.SET, tr("%s master", tr(name)), group, 9, Rarity.LEGENDARY, icon = "yoga", about = tr("%s set complete", tr(name)))
+		}
+		for (a in ACHIEVEMENTS) out += Card("a:${a.key}", out.size + 1, CardKind.ACHIEVEMENT, tr(a.name), null, 0, a.rarity, icon = a.icon, about = tr(a.about))
 		cards = out
 		byId = out.associateBy { it.id }
 		this.sets = sets
@@ -117,9 +143,21 @@ class Catalog private constructor(val library: Library) {
 	companion object {
 		@Volatile private var last: Catalog? = null
 
-		fun of(library: Library): Catalog = last?.takeIf { it.library === library } ?: Catalog(library).also { last = it }
+		fun of(library: Library): Catalog = last?.takeIf { it.library === library && it.lang == Lang.code } ?: Catalog(library).also { last = it }
+
+		/** the stretching and posture sets: key, name, members with their rarity */
+		val MOBILITY: List<Triple<String, String, List<Pair<String, Rarity>>>> = listOf(
+			Triple("neck", "Straight neck", listOf("PS_Chin_Tuck" to Rarity.COMMON, "PS_Chin_Tuck_Head_Lift" to Rarity.UNCOMMON, "PS_Wall_Slide" to Rarity.UNCOMMON, "PS_Prone_YTW" to Rarity.RARE, "Face_Pull" to Rarity.UNCOMMON)),
+			Triple("pelvis", "Neutral pelvis", listOf("PS_Posterior_Pelvic_Tilt" to Rarity.COMMON, "Dead_Bug" to Rarity.COMMON, "PS_Bird_Dog" to Rarity.UNCOMMON, "Butt_Lift_Bridge" to Rarity.COMMON, "Barbell_Hip_Thrust" to Rarity.RARE, "PS_RKC_Plank" to Rarity.EPIC)),
+			Triple("hips", "Open hips", listOf("PS_Hip_Flexor_Glute" to Rarity.COMMON, "PS_Couch_Stretch" to Rarity.RARE, "PS_Pigeon" to Rarity.UNCOMMON, "Seated_Floor_Hamstring_Stretch" to Rarity.COMMON, "Childs_Pose" to Rarity.COMMON)),
+			Triple("chest", "Open chest", listOf("PS_Doorway_Chest_Stretch" to Rarity.COMMON, "PS_Lat_Stretch" to Rarity.COMMON, "Triceps_Stretch" to Rarity.COMMON, "PS_Cross_Body_Shoulder" to Rarity.COMMON, "PS_Open_Book" to Rarity.UNCOMMON)),
+			Triple("warm", "Warm-up", listOf("Arm_Circles" to Rarity.COMMON, "Cat_Stretch" to Rarity.COMMON, "Band_Pull_Apart" to Rarity.COMMON, "PS_Leg_Swings" to Rarity.COMMON, "Standing_Hip_Circles" to Rarity.COMMON)),
+		)
 
 		val ACHIEVEMENTS: List<Achievement> = listOf(
+			Achievement("posture_wall", "Head to the wall", "Back of the head 3 cm or less from the wall", Rarity.MYTHIC, "human_male_height") { (it.wallBest ?: 99.0) <= 3.0 },
+			Achievement("posture_hips", "Free hips", "The hip flexors pass the Thomas test", Rarity.LEGENDARY, "yoga") { it.hipsFree },
+			Achievement("stretch_week", "Stretch week", "The weekly stretching goal reached", Rarity.EPIC, "calendar_check") { it.stretchWeeks >= 1 },
 			Achievement("first_session", "First workout", "The first session", Rarity.COMMON, "flag_checkered") { it.sessions >= 1 },
 			Achievement("sessions_10", "10 workouts", "10 sessions", Rarity.UNCOMMON, "dumbbell") { it.sessions >= 10 },
 			Achievement("sessions_50", "50 workouts", "50 sessions", Rarity.RARE, "dumbbell") { it.sessions >= 50 },
@@ -253,6 +291,14 @@ class Album(
 		for ((start, s) in sessions) {
 			val day = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
 			var any = false
+			for (entry in s["stretch"].list) {
+				if (entry["phase"].str == "ramp") continue
+				val id = entry["id"].str
+				val n = entry["sets"].list.count { it["reps"].int() > 0 }
+				if (n == 0 || id !in catalog.byId) continue
+				clean.merge(id, n, Int::plus)
+				first.putIfAbsent(id, start)
+			}
 			for (entry in s["exercises"].list) {
 				val id = entry["id"].str
 				val exercise = catalog.library[id]
@@ -284,7 +330,15 @@ class Album(
 		this.firstClean = first
 		this.records = records
 		this.trainedDays = days
-		stats = Stats(count, Streak.best(days, excused, today), pushUps, pullUp, records.values.sumOf { it.size }, levels.total)
+		val checks = Posture.checks(training)
+		val goal = Profile.of(training["profile"]).stretchGoal
+		val stretchWeeks = sessions.groupBy { (start, _) -> Stretch.monday(Instant.ofEpochMilli(start).atZone(zone).toLocalDate()) }.count { (monday, _) ->
+			Stretch.week(training.filterKeys { it.startsWith("ses:") }, catalog.library, monday, zone).minutes >= goal
+		}
+		stats = Stats(
+			count, Streak.best(days, excused, today), pushUps, pullUp, records.values.sumOf { it.size }, levels.total,
+			checks.minOfOrNull { it.wall }, checks.lastOrNull()?.hipsFree == true, stretchWeeks,
+		)
 		val base = HashSet<String>(stored.keys)
 		first.keys.filter { it in catalog.byId }.forEach { base += it }
 		Catalog.ACHIEVEMENTS.filter { it.met(stats) }.forEach { base += "a:${it.key}" }

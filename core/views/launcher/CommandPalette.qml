@@ -4,7 +4,7 @@ import QtQuick
 import qs.style.theme
 import qs.style.widgets
 
-// Every command at a glance: a group to a band, its name on the left, its
+// Every command at a glance: a group to a band, its name above, its
 // commands as tiles in rows of four. Tiles keep their place while a filter
 // is typed; what does not match steps back.
 Item {
@@ -15,13 +15,13 @@ Item {
 	property int current: -1
 
 	readonly property int columns: 4
-	readonly property real labelWidth: 86
-	readonly property real tileHeight: 46
+	readonly property real headerHeight: 20
+	readonly property real tileHeight: 52
 	readonly property real gap: 6
 	readonly property real bandGap: 14
 	readonly property real contentHeight: root.sections.reduce((sum, section) => {
 		const rows = Math.ceil(section.cells.length / root.columns);
-		return sum + rows * root.tileHeight + (rows - 1) * root.gap;
+		return sum + root.headerHeight + rows * root.tileHeight + (rows - 1) * root.gap;
 	}, 0) + Math.max(0, root.sections.length - 1) * root.bandGap
 
 	signal pointed(int index)
@@ -57,19 +57,20 @@ Item {
 					readonly property var section: root.sections[band.index] || ({ label: "", cells: [] })
 
 					width: bands.width
-					height: grid.height
+					height: root.headerHeight + grid.height
 
 					SectionLabel {
-						y: (root.tileHeight - height) / 2
-						width: root.labelWidth - 10
+						x: 4
+						y: (root.headerHeight - 6 - height) / 2
+						width: parent.width - 8
 						text: band.section.label
 					}
 
 					Grid {
 						id: grid
 
-						x: root.labelWidth
-						width: parent.width - root.labelWidth
+						y: root.headerHeight
+						width: parent.width
 						columns: root.columns
 						spacing: root.gap
 

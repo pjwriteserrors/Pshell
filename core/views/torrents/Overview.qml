@@ -27,7 +27,8 @@ Item {
 		}
 
 		StyledText {
-			text: root.running.length > 0 ? `${Format.bytes(root.remaining)} to go${root.eta >= 0 ? ` · ${Format.duration(root.eta, true)}` : ""}` : "Pick a torrent on the left to see it up close"
+			visible: root.running.length > 0
+			text: `${Format.bytes(root.remaining)} to go${root.eta >= 0 ? ` · ${Format.duration(root.eta, true)}` : ""}`
 			font.pixelSize: Theme.size.body
 			tone: Theme.textMuted
 		}

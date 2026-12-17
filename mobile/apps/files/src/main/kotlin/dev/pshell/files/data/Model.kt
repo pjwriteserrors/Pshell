@@ -1,5 +1,6 @@
 package dev.pshell.files.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -212,8 +213,8 @@ data class Shelves(val open: List<Shelf>, val closed: List<ClosedShelf>) {
 		fun of(json: JsonElement?): Shelves? {
 			if (json !is JsonObject) return null
 			return Shelves(
-				json["shelves"].list.map { Shelf(idOf(it["id"]), it["name"].str.ifEmpty { "Shelf" }, it["items"].list.map(ShelfItem::of)) },
-				json["recent"].list.map { ClosedShelf(idOf(it["id"]), it["name"].str.ifEmpty { "Shelf" }, it["count"].long.toInt()) },
+				json["shelves"].list.map { Shelf(idOf(it["id"]), it["name"].str.ifEmpty { tr("Shelf") }, it["items"].list.map(ShelfItem::of)) },
+				json["recent"].list.map { ClosedShelf(idOf(it["id"]), it["name"].str.ifEmpty { tr("Shelf") }, it["count"].long.toInt()) },
 			)
 		}
 	}

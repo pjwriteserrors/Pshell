@@ -1,5 +1,6 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.bool
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
@@ -24,8 +25,8 @@ data class Account(
 ) {
 	/** "Work", "Private", … as the mockup's chips: Outlook is work, Gmail private, else where it is */
 	val title get() = when (kind) {
-		"outlook" -> "Work"
-		"gmail" -> "Private"
+		"outlook" -> tr("Work")
+		"gmail" -> tr("Private")
 		else -> label.ifEmpty { address.substringAfter('@').substringBefore('.').replaceFirstChar { it.uppercase() } }
 	}
 

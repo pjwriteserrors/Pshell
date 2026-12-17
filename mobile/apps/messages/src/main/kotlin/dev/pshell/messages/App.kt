@@ -1,6 +1,7 @@
 package dev.pshell.messages
 
 import android.app.Application
+import dev.pshell.lib.ui.Lang
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -43,9 +44,10 @@ class App : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		Lang.init(this, German)
 		Icons.load(this)
 		val prefs = getSharedPreferences("messages-look", MODE_PRIVATE)
-		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it }
+		Palette.decode(prefs.getString("palette", null))?.let { palette.value = it; Lang.followCore(it.lang) }
 		core = CoreConnection(this).also { it.connect() }
 		dev.pshell.lib.link.CrashReports.install(this, core)
 		repo = Repo(this, core, scope)
@@ -56,6 +58,7 @@ class App : Application() {
 				val decoded = Palette.decode(text) ?: return@collect
 				if (decoded == palette.value) return@collect
 				palette.value = decoded
+				Lang.followCore(decoded.lang)
 				prefs.edit().putString("palette", text).apply()
 				Widgets.update(this@App)
 			}
@@ -67,6 +70,7 @@ class App : Application() {
 				Alerts.check(this@App, post = !inFront)
 			}
 		}
+		scope.launch { Lang.changes.drop(1).collect { Alerts.channels(this@App); Widgets.update(this@App) } }
 		scope.launch { repo.customers.drop(1).collect { Widgets.update(this@App) } }
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"messages-refresh", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build(),

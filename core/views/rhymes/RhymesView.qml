@@ -140,6 +140,7 @@ FocusScope {
 				width: 34
 				height: 34
 				icon: "menu"
+				tip: "Songs"
 				checked: root.narrow ? root.sideOver : root.sideOpen
 				onClicked: root.toggleSide()
 			}
@@ -225,6 +226,7 @@ FocusScope {
 				width: 34
 				height: 34
 				icon: "tune"
+				tip: "Options"
 				visible: Rhymes.song !== null
 				checked: options.opened
 				onClicked: options.opened ? options.close() : options.open()
@@ -234,6 +236,7 @@ FocusScope {
 				width: 34
 				height: 34
 				icon: "microphone_variant"
+				tip: "Rap along"
 				visible: Rhymes.song !== null
 				checked: root.karaoke
 				onClicked: root.karaoke = !root.karaoke
@@ -289,6 +292,7 @@ FocusScope {
 							height: 30
 							radius: 15
 							color: "transparent"
+							tip: modelData.name === "rhymes" ? "Rhymes" : (modelData.name === "words" ? "Words" : (modelData.name === "takes" ? "Takes" : "Versions"))
 							tint: root.panel === modelData.name ? Theme.onPrimary : Theme.text
 							onClicked: root.showPanel(modelData.name)
 
@@ -396,12 +400,10 @@ FocusScope {
 					color: Theme.textFaint
 				}
 
-				TextButton {
+				StyledText {
 					anchors.horizontalCenter: parent.horizontalCenter
-					icon: "plus"
-					text: "New song"
-					variant: "filled"
-					onClicked: Rhymes.create("")
+					text: "No song open"
+					tone: Theme.textMuted
 				}
 			}
 		}
@@ -410,7 +412,7 @@ FocusScope {
 			id: panelBox
 
 			anchors.right: parent.right
-			width: root.panelOpen ? Math.min(360, Math.max(280, root.width * 0.3)) : 0
+			width: root.panelOpen && (Rhymes.song !== null || root.panel === "words") ? Math.min(360, Math.max(280, root.width * 0.3)) : 0
 			height: parent.height
 			clip: true
 			z: 2
@@ -715,6 +717,7 @@ FocusScope {
 				width: 28
 				height: 28
 				icon: "minus"
+				tip: "Less"
 				onClicked: stepper.moved(Math.max(stepper.from, stepper.value - stepper.step))
 			}
 
@@ -731,6 +734,7 @@ FocusScope {
 				width: 28
 				height: 28
 				icon: "plus"
+				tip: "More"
 				onClicked: stepper.moved(Math.min(stepper.to, stepper.value + stepper.step))
 			}
 		}

@@ -1,5 +1,6 @@
 package dev.pshell.rhymes.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +66,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.BackHeader
+import dev.pshell.lib.ui.ConfirmSheet
+import dev.pshell.lib.ui.HeaderIcon
+import dev.pshell.lib.ui.KitPill
+import dev.pshell.lib.ui.Segmented
+import dev.pshell.lib.ui.Tone
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Field
 import dev.pshell.lib.ui.IconBtn
@@ -120,7 +126,7 @@ private class Editing(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SheetScreen(app: App, shell: Shell, nav: Nav, songId: String) {
+fun SongScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 	val library by app.repo.library.collectAsState()
 	val song = library.byId[songId]
 	if (song == null) {
@@ -128,7 +134,7 @@ fun SheetScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 			delay(4000)
 			if (app.repo.song(songId) == null) nav.pop()
 		}
-		Box(Modifier.fillMaxSize().statusBarsPadding()) { PageHead("", nav::pop) }
+		Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) { BackHeader("", nav::pop) }
 		return
 	}
 	val text = song.text
@@ -187,45 +193,46 @@ fun SheetScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 
 	val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().then(if (keyboard) Modifier else Modifier.navigationBarsPadding())) {
-		Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			IconBtn("chevron_left", nav::pop)
-			Box(Modifier.weight(1f))
-			if (edit.undo.isNotEmpty()) IconBtn("undo") {
+		Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			BackHeader(song.title, nav::pop, Modifier.weight(1f))
+			if (nav.songTab == SongTab.Sheet && edit.undo.isNotEmpty()) HeaderIcon("undo", {
 				val back = edit.undo.removeAt(edit.undo.lastIndex)
 				edit.value = TextFieldValue(back, TextRange(Merge.cursor(edit.value.text, back, edit.value.selection.start)))
-			}
-			IconBtn("waveform") { nav.push(Page.Beat(songId)) }
-			Menu(listOf(
-				"Rap along" to { nav.push(Page.Rap(songId)) },
-				"Takes" to { nav.push(Page.Takes(songId)) },
-				"Keep a version" to { app.repo.keepVersion(songId) },
-				"Versions" to { nav.push(Page.Versions(songId)) },
-				"Rename" to { renaming = true },
-				"Delete" to { deleting = true },
+			}, ghost = true)
+			Menu(listOfNotNull(
+				if (song.beat != null || song.day != null) tr("Timing") to { nav.push(Page.Timing(songId)) } else null,
+				tr("Rename") to { renaming = true },
+				tr("Delete") to { deleting = true },
 			))
 		}
-		val scroll = rememberScrollState()
-		Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp)) {
-			Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).combinedClickable(onClick = { renaming = true })) {
-				Text(song.title, color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.3).sp))
-				val facts = listOf(Format.bpm(song.bpm), song.keyName, song.camelot).filter { it.isNotEmpty() } +
-					listOfNotNull(song.day?.word?.takeIf { it.isNotEmpty() }?.let { "“$it”" })
-				if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Theme.colors.muted, style = Theme.text(12f))
-			}
-			if (text == null) {
-				Text("…", color = Theme.colors.faint, style = Theme.text(14.5f))
-			} else {
-				Lines(app, nav, song, edit, analysis, layout, cursorRow, focused, { layout = it }, { focused = it })
-			}
-			Box(Modifier.height(120.dp))
+		val facts = listOf(Format.bpm(song.bpm), song.keyName, song.camelot).filter { it.isNotEmpty() } +
+			listOfNotNull(song.day?.word?.takeIf { it.isNotEmpty() }?.let { "“$it”" })
+		if (facts.isNotEmpty()) Row(Modifier.padding(horizontal = 18.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+			facts.forEachIndexed { i, fact -> KitPill(fact, if (i == 0 && song.bpm > 0) Tone.Accent else Tone.Neutral) }
 		}
-		if (song.beat != null || song.day != null) BeatStrip(app, song, cursorRow)
-		if (keyboard && focused) RhymeBar(barItems(around.first, around.second), onPick = ::insert, onMore = { if (before.isNotEmpty()) sheetFor = before })
+		Segmented(SongTab.entries.map { tr(it.label) }, nav.songTab.ordinal, { nav.songTab = SongTab.entries[it] }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp))
+		when (nav.songTab) {
+			SongTab.Sheet -> {
+				val scroll = rememberScrollState()
+				Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+					if (song.beat != null || song.day != null) BeatCard(app, song, cursorRow)
+					if (text == null) {
+						Text("…", color = Theme.colors.faint, style = Theme.text(14.5f))
+					} else {
+						Lines(app, nav, song, edit, analysis, layout, cursorRow, focused, { layout = it }, { focused = it })
+					}
+					Box(Modifier.height(120.dp))
+				}
+				if (keyboard && focused) RhymeBar(barItems(around.first, around.second), onPick = ::insert, onMore = { if (before.isNotEmpty()) sheetFor = before })
+			}
+			SongTab.Takes -> TakesTab(app, shell, song, Modifier.weight(1f))
+			SongTab.Rap -> RapTab(app, song, Modifier.weight(1f))
+			SongTab.Versions -> VersionsTab(app, nav, songId, Modifier.weight(1f))
+		}
 	}
 
 	sheetFor?.let { asked ->
-		ModalBottomSheet({ sheetFor = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = Theme.colors.surface,
-			shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)) {
+		dev.pshell.lib.ui.KitSheet({ sheetFor = null }, scroll = false) {
 			RhymesSheet(app, asked, edit.value.text, cursorRow, analysis) { picked ->
 				insert(picked)
 				sheetFor = null
@@ -234,16 +241,16 @@ fun SheetScreen(app: App, shell: Shell, nav: Nav, songId: String) {
 	}
 	if (renaming) {
 		var title by remember { mutableStateOf(song.title) }
-		Ask("Rename", "Rename", {
+		ConfirmSheet(tr("Rename"), tr("Rename"), onConfirm = {
 			app.repo.set(songId, mapOf("title" to title.trim().ifEmpty { "Untitled" }))
 			renaming = false
-		}, { renaming = false }) { Field(title, { title = it }, "Title") }
+		}, onDismiss = { renaming = false }) { Field(title, { title = it }, tr("Title"), Modifier.padding(bottom = 8.dp)) }
 	}
-	if (deleting) Ask("Delete “${song.title}”?", "Delete", {
+	if (deleting) ConfirmSheet(tr("Delete “%s”?", song.title), tr("Delete"), onConfirm = {
 		app.repo.delete(songId)
 		deleting = false
 		nav.pop()
-	}, { deleting = false })
+	}, onDismiss = { deleting = false })
 }
 
 /**
@@ -339,7 +346,7 @@ private fun Lines(
 				if (!heading && line.isNotBlank()) {
 					val time = times.getOrNull(i)
 					Box(Modifier.offset { IntOffset(0, top.toInt()) }.width(34.dp).height(h).combinedClickable(
-						onClick = { app.session.row(song.id, i); nav.push(Page.Beat(song.id)) },
+						onClick = { app.session.row(song.id, i); nav.push(Page.Timing(song.id)) },
 						onLongClick = { if (time != null) app.repo.time(song.id, i, null) },
 					), contentAlignment = Alignment.CenterStart) {
 						Text(if (time is LineTime.At) Format.clock(time.seconds) else "—", color = if (time is LineTime.At) c.primary else c.faint, style = Theme.text(10f))
@@ -376,7 +383,7 @@ private fun RhymeBar(items: List<BarItem>, onPick: (String) -> Unit, onMore: () 
 	Column(Modifier.fillMaxWidth().background(Theme.colors.surface)) {
 		HorizontalDivider(color = Theme.colors.line, thickness = 1.dp)
 		Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-			if (items.isEmpty()) TapChip("Rhymes", icon = "format_quote_open", height = 30, onClick = onMore)
+			if (items.isEmpty()) TapChip(tr("Rhymes"), icon = "format_quote_open", height = 30, onClick = onMore)
 			for (item in items) TapChip(item.text, key = item.key, height = 30, onLongClick = onMore) { onPick(item.text) }
 		}
 	}
@@ -397,21 +404,21 @@ private fun RhymesSheet(app: App, asked: List<String>, text: String, row: Int, a
 	val above = (row - 1 downTo 0).firstOrNull { lines.getOrNull(it)?.let { l -> l.isNotBlank() && !Lyrics.heading(l) } == true }?.let { Words.tokens(lines[it]).lastOrNull() }.orEmpty()
 	LaunchedEffect(phrase) { found = words.rhymes(asked) }
 	LaunchedEffect(last, thesaurus) { if (thesaurus == Words.Thesaurus.Ready) synonyms = words.synonyms(last, above) }
-	Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 30.dp)) {
+	Column(Modifier.fillMaxWidth()) {
 		Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			Text(phrase, color = Theme.colors.fg, style = Theme.text(24f, 700, (-0.4).sp))
 			val syllables = found?.syllables ?: 0
-			Text(listOf(words.phones(last), if (syllables > 0) Format.plural(syllables, "syllable") else "").filter { it.isNotEmpty() }.joinToString(" · "),
+			Text(listOf(words.phones(last), if (syllables > 0) Format.plural(syllables, "%d syllable", "%d syllables") else "").filter { it.isNotEmpty() }.joinToString(" · "),
 				Modifier.padding(bottom = 4.dp), color = Theme.colors.muted, style = Theme.text(12.5f))
 		}
 		Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			TapChip("Rhymes", on = tab == 0) { tab = 0 }
-			TapChip("Words", on = tab == 1) { tab = 1 }
+			TapChip(tr("Rhymes"), on = tab == 0) { tab = 0 }
+			TapChip(tr("Words"), on = tab == 1) { tab = 1 }
 		}
 		Column(Modifier.verticalScroll(rememberScrollState())) {
 			if (tab == 0) {
 				for (group in found?.groups.orEmpty()) {
-					Group(group.kind.replaceFirstChar { it.uppercase() }) {
+					Group(tr(group.kind.replaceFirstChar { it.uppercase() })) {
 						for (item in group.items) Word(item.text, yours = group.kind == "yours", count = if (item.syllables != (found?.syllables ?: 0) && item.syllables > 0) item.syllables else null) { onPick(item.text) }
 					}
 				}
@@ -419,17 +426,17 @@ private fun RhymesSheet(app: App, asked: List<String>, text: String, row: Int, a
 				when (thesaurus) {
 					Words.Thesaurus.Ready -> {
 						val got = synonyms
-						if (got != null && got.rhyming.isNotEmpty()) Group("Rhyming with “$above”") { for (w in got.rhyming) Word(w, yours = true) { onPick(w) } }
+						if (got != null && got.rhyming.isNotEmpty()) Group(tr("Rhyming with “%s”", above)) { for (w in got.rhyming) Word(w, yours = true) { onPick(w) } }
 						for (sense in got?.senses.orEmpty()) Group(sense.kind) { for (w in sense.words) Word(w) { onPick(w) } }
 					}
 					Words.Thesaurus.Loading -> Text("…", color = Theme.colors.muted, style = Theme.text(13f))
-					Words.Thesaurus.Missing -> Btn("Get the thesaurus (19 MB)", { words.fetchThesaurus() }, Modifier.fillMaxWidth().padding(bottom = 12.dp), primary = false)
+					Words.Thesaurus.Missing -> Btn(tr("Get the thesaurus (19 MB)"), { words.fetchThesaurus() }, Modifier.fillMaxWidth().padding(bottom = 12.dp), primary = false)
 				}
 				val often = analysis?.let { result ->
 					result.lines.flatMapIndexed { i, line -> line.words.filter { (it.r ?: 0) >= 3 }.map { w -> lines.getOrNull(i)?.let { l -> l.substring(w.s.coerceAtMost(l.length), w.e.coerceAtMost(l.length)).lowercase() }.orEmpty() } }
 						.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(12)
 				}.orEmpty()
-				if (often.isNotEmpty()) Group("Used again and again") { for ((w, n) in often) Word(w, count = n) {} }
+				if (often.isNotEmpty()) Group(tr("Used again and again")) { for ((w, n) in often) Word(w, count = n) {} }
 			}
 		}
 	}

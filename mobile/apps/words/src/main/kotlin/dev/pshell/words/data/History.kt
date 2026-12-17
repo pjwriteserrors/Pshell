@@ -1,5 +1,6 @@
 package dev.pshell.words.data
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.long
 import dev.pshell.lib.core.str
@@ -89,11 +90,11 @@ object History {
 		if (at <= 0) return ""
 		val seconds = (now - at) / 1000
 		return when {
-			seconds < 60 -> "now"
-			seconds < 3600 -> "${seconds / 60} min"
-			seconds < 86_400 -> "${seconds / 3600} h"
-			seconds < 6 * 86_400 -> java.time.Instant.ofEpochMilli(at).atZone(zone).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-			else -> java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(at).atZone(zone))
+			seconds < 60 -> tr("now")
+			seconds < 3600 -> tr("%d min", seconds / 60)
+			seconds < 86_400 -> tr("%d h", seconds / 3600)
+			seconds < 6 * 86_400 -> java.time.Instant.ofEpochMilli(at).atZone(zone).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, dev.pshell.lib.ui.Lang.locale)
+			else -> java.time.format.DateTimeFormatter.ofPattern("d MMM", dev.pshell.lib.ui.Lang.locale).format(java.time.Instant.ofEpochMilli(at).atZone(zone))
 		}
 	}
 }

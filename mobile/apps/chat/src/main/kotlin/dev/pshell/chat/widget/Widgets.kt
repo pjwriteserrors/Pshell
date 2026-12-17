@@ -1,5 +1,6 @@
 package dev.pshell.chat.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -114,7 +115,7 @@ class AskWidget : GlanceAppWidget() {
 		val ask = actionStartActivity(Widgets.open(context, "ask"))
 		val voice = actionStartActivity(Widgets.open(context, "voice"))
 		val wake = if (asleep != null && use != null) actionRunCallback<Wake>(actionParametersOf(HOST to use.ref.pc)) else null
-		val line = asleep?.let { "$it sleeps" } ?: model ?: "Choose a model"
+		val line = asleep?.let { tr("%s sleeps", it) } ?: model ?: tr("Choose a model")
 		val lineColor = if (asleep != null) c.amber else c.muted
 		when (val size = WSize.current) {
 			WSize.S11, WSize.S12 -> WSurface(c, WLook.Solid, onClick = ask, padding = 4.dp) {
@@ -132,7 +133,7 @@ class AskWidget : GlanceAppWidget() {
 				Row(GlanceModifier.fillMaxSize().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
 					WGlyph("creation", 22.dp, c.onAccent)
 					Spacer(GlanceModifier.width(10.dp))
-					WText("Ask AI", c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+					WText(tr("Ask AI"), c.onAccent, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
 					Round(context, if (wake != null) "power" else "microphone", c.onAccent.copy(alpha = 0.14f), c.onAccent, wake ?: voice, 36.dp)
 				}
 			}
@@ -146,7 +147,7 @@ class AskWidget : GlanceAppWidget() {
 					if (size == WSize.S32) Round(context, if (wake != null) "power" else "microphone", c.content(WLook.Ink).copy(alpha = 0.14f), c.content(WLook.Ink), wake ?: voice, 34.dp)
 				}
 				Spacer(GlanceModifier.defaultWeight())
-				WText("Ask AI", c.content(WLook.Ink), 17f, bold = true)
+				WText(tr("Ask AI"), c.content(WLook.Ink), 17f, bold = true)
 				if (size == WSize.S22) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 					WText(line, if (asleep != null) c.amber else c.secondary(WLook.Ink), 11.5f, modifier = GlanceModifier.defaultWeight())
 					Round(context, if (wake != null) "power" else "microphone", c.content(WLook.Ink).copy(alpha = 0.14f), c.content(WLook.Ink), wake ?: voice, 34.dp)
@@ -157,7 +158,7 @@ class AskWidget : GlanceAppWidget() {
 						Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Widgets.chat(context, it.id))), verticalAlignment = Alignment.CenterVertically) {
 							WGlyph("history", 13.dp, c.secondary(WLook.Ink))
 							Spacer(GlanceModifier.width(5.dp))
-							WText(it.title.ifEmpty { "Chat" }, c.secondary(WLook.Ink), 11.5f)
+							WText(it.title.ifEmpty { tr("Chat") }, c.secondary(WLook.Ink), 11.5f)
 						}
 					}
 				}
@@ -186,7 +187,7 @@ class AskWidget : GlanceAppWidget() {
 				} else {
 					Spacer(GlanceModifier.defaultWeight())
 					for (chat in chats.take(4)) Recent(context, c, chat)
-					if (chats.isEmpty()) WText("No chats yet", c.muted, 13f)
+					if (chats.isEmpty()) WText(tr("No chats yet"), c.muted, 13f)
 				}
 			}
 		}
@@ -202,7 +203,7 @@ class AskWidget : GlanceAppWidget() {
 			WGlyph("creation", 20.dp, c.accent)
 			Spacer(GlanceModifier.width(10.dp))
 			Column(GlanceModifier.defaultWeight()) {
-				WText("Ask AI", c.fg, 14f, bold = true)
+				WText(tr("Ask AI"), c.fg, 14f, bold = true)
 				WText(line, lineColor, 11.5f)
 			}
 			if (wake != null) Round(context, "power", c.accent, c.onAccent, wake, 36.dp)
@@ -215,7 +216,7 @@ class AskWidget : GlanceAppWidget() {
 		Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp, horizontal = 6.dp).clickable(actionStartActivity(Widgets.chat(context, chat.id))), verticalAlignment = Alignment.CenterVertically) {
 			WGlyph(chat.icon, 16.dp, c.muted)
 			Spacer(GlanceModifier.width(10.dp))
-			WText(chat.title.ifEmpty { "Chat" }, c.fg, 13f, modifier = GlanceModifier.defaultWeight())
+			WText(chat.title.ifEmpty { tr("Chat") }, c.fg, 13f, modifier = GlanceModifier.defaultWeight())
 		}
 	}
 

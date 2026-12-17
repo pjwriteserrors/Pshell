@@ -66,7 +66,8 @@ class MainActivity : ComponentActivity(), Shell {
 			}
 			"days" -> nav.go(TabId.Days)
 			"todos" -> nav.go(TabId.Todos)
-			"agents" -> nav.go(TabId.Agents)
+			// agents live in System now (an old widget or notification)
+			"agents" -> Links.agents(this)?.let { runCatching { startActivity(it) } } ?: nav.go(TabId.Track)
 		}
 	}
 

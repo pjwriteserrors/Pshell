@@ -1,5 +1,8 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.KitSheet
+
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -98,9 +101,8 @@ fun StopSheet(app: App, key: String, onDismiss: () -> Unit) {
 		}
 	}
 
-	Sheet({ if (busy == null) onDismiss() }) {
-		SheetTitle("Stop on ${game.pc}")
-		Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+	KitSheet({ if (busy == null) onDismiss() }, tr("Stop on %s", game.pc)) {
+		Column(Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			for (choice in Stop.choices(sunshine)) {
 				val icon = when (choice) {
 					Stop.Choice.Both -> "stop"
@@ -112,6 +114,6 @@ fun StopSheet(app: App, key: String, onDismiss: () -> Unit) {
 					start = true, enabled = busy == null, busy = busy == choice)
 			}
 		}
-		Btn("Cancel", onDismiss, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false, height = 52.dp, size = 15f, enabled = busy == null)
+		Btn(tr("Cancel"), onDismiss, Modifier.fillMaxWidth().padding(top = 12.dp), primary = false, height = 52.dp, size = 15f, enabled = busy == null)
 	}
 }

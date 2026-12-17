@@ -46,6 +46,7 @@ class Sources(private val dir: File, private val api: DeviceApi, node: String, p
 	private val eventsFile = File(dir, "events.json")
 
 	val healthRecords get() = health.records
+	val screenRecords get() = screen.records
 
 	suspend fun pull(prefs: MindPrefs) {
 		if (prefs.reads("watch") || prefs.reads("health.headaches")) runCatching { health.records.pull() }

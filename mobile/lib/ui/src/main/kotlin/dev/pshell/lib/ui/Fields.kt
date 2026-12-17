@@ -56,7 +56,7 @@ fun Field(
 /** A dialog in the app's colours. */
 @Composable
 fun Ask(
-	title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, dismiss: String? = "Cancel",
+	title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, dismiss: String? = tr("Cancel"),
 	enabled: Boolean = true, onDismissButton: (() -> Unit)? = null, content: (@Composable () -> Unit)? = null,
 ) {
 	AlertDialog(

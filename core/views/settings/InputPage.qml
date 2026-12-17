@@ -55,9 +55,9 @@ SettingsPage {
 
 			Repeater {
 				model: [
-					{ name: "model", hint: "Model (pc105…)" },
-					{ name: "rules", hint: "Rules (evdev…)" },
-					{ name: "file", hint: "Keymap file (~/.config/keymap.xkb)" }
+					{ name: "model", hint: "Model" },
+					{ name: "rules", hint: "Rules" },
+					{ name: "file", hint: "Keymap file" }
 				]
 
 				delegate: Field {

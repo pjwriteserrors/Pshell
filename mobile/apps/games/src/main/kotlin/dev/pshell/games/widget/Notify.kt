@@ -1,5 +1,6 @@
 package dev.pshell.games.widget
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -22,8 +23,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 object Notify {
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(Tells.FREE, context.getString(R.string.channel_free), NotificationManager.IMPORTANCE_DEFAULT))
-		manager.createNotificationChannel(NotificationChannel(Tells.SALE, context.getString(R.string.channel_sale), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(Tells.FREE, tr("Free games"), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(Tells.SALE, tr("Wishlist sales"), NotificationManager.IMPORTANCE_DEFAULT))
 	}
 
 	fun show(context: Context, tells: List<Tells.Tell>) {
@@ -69,7 +70,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 			val free = app.repo.free.value
 			val wishes = app.repo.wishes.value
 			val now = System.currentTimeMillis() / 1000
-			val tells = Tells.fresh(free, wishes, told, discounts, first, now).filter { it.channel != Tells.FREE || prefs.getBoolean("tell-free", true) }
+			val tells = Tells.fresh(free, wishes, told, discounts, first, now).filter { prefs.getBoolean(if (it.channel == Tells.FREE) "tell-free" else "tell-sale", true) }
 			if (tells.isNotEmpty()) Notify.show(app, tells)
 			val (keys, levels) = Tells.remember(free, wishes, told)
 			prefs.edit().putBoolean("told-once", true).putStringSet("told", keys)

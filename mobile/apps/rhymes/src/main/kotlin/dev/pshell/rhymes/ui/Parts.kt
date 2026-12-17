@@ -59,28 +59,9 @@ fun rhymeColor(group: Int): Color {
 @ReadOnlyComposable
 fun schemeColor(letter: String, group: Int?): Color = rhymeColor(group ?: letter.fold(0) { acc, ch -> acc * 26 + (ch - 'A') })
 
-/** `.head` of a page over the tabs: back, the title, what is at the end. */
-@Composable
-fun TabHead(title: String, trailing: @Composable RowScope.() -> Unit = {}) {
-	Column {
-		Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = trailing)
-		dev.pshell.lib.ui.LargeTitle(title, Modifier.padding(bottom = 10.dp))
-	}
-}
-
 /** the colours of a song's sections (verse, hook …) in order, for the strip on its card */
 fun sectionStrip(text: String?): List<String> = (text ?: "").split("\n").mapNotNull { line ->
 	dev.pshell.rhymes.data.Lyrics.HEADING.matchEntire(line)?.groupValues?.get(1)?.trim()?.lowercase()?.replace(Regex("\\s*\\d+$"), "")
-}
-
-@Composable
-fun PageHead(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
-	Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-		dev.pshell.lib.ui.IconBtn("chevron_left", onBack)
-		if (title.isNotEmpty()) Text(title, color = Theme.colors.fg, style = Theme.text(20f, 700, (-0.5).sp))
-		Box(Modifier.weight(1f))
-		trailing()
-	}
 }
 
 /** `.chip` that does something; `on` as `.rtabs .chip.on`. */
@@ -102,7 +83,7 @@ fun TapChip(text: String, on: Boolean = false, icon: String? = null, key: String
 fun Menu(items: List<Pair<String, () -> Unit>>) {
 	var open by remember { mutableStateOf(false) }
 	Box {
-		dev.pshell.lib.ui.IconBtn("dots_vertical") { open = true }
+		dev.pshell.lib.ui.HeaderIcon("dots_vertical", { open = true }, ghost = true)
 		DropdownMenu(open, { open = false }, containerColor = Theme.colors.surface2, shape = RoundedCornerShape(16.dp)) {
 			for ((label, action) in items) DropdownMenuItem({ Text(label, color = Theme.colors.fg, style = Theme.text(14f)) }, {
 				open = false

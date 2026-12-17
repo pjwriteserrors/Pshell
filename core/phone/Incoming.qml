@@ -91,8 +91,9 @@ Scope {
 			notification.close();
 		});
 		// an update of something already seen, or a quiet one, makes no toast;
-		// nor does one the user sees on the phone in hand (in use, or within 30 s)
-		if (data.update || data.silent) return;
+		// nor does one while nobody is at the PC, or the user sees it on the
+		// phone in hand (in use, or within 30 s)
+		if (data.update || data.silent || !Presence.atPc || Presence.atPhone) return;
 		if (WatchAway.atPhone(root.link.of("phone.status", device) ?? root.link.status, root.link.watch?.phone ?? null, Date.now())) return;
 		if (Notifs.dnd) return;
 		Notifs.addToast(notification);

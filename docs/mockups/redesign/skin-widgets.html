@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skin – widgets</title>
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="widgets.css">
+<style>
+body { --am: #ffc671; --pm: #a9a4ff; --sh: #5ec8f0; }
+.wg.v { display: flex; flex-direction: column; }
+.wg .mid { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.ck { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in oklab, currentColor 30%, transparent); display: grid; place-items: center; font-size: 15px; flex: none; color: transparent; }
+.ck.on { background: var(--app); color: var(--on-app); box-shadow: none; }
+.wli .tt { flex: 1; font-size: 13.5px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wli.done .tt { opacity: .5; }
+.pillbtn { height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 700; flex: 1; }
+.pillbtn.p { background: var(--app); color: var(--on-app); }
+.pillbtn.q { background: color-mix(in oklab, currentColor 12%, transparent); }
+.segs { display: flex; gap: 4px; }
+.segs i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in oklab, currentColor 16%, transparent); }
+.segs i.on { background: var(--app); }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 10.5px; }
+.wk span { opacity: .55; }
+.wk i { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, currentColor 12%, transparent); font-size: 12px; font-style: normal; }
+.wk i.sh { background: color-mix(in oklab, var(--sh) 30%, transparent); color: var(--sh); }
+.wk i.today { box-shadow: inset 0 0 0 2px var(--app); }
+.dropbtn { width: 46px; height: 46px; border-radius: 50%; background: var(--sh); color: #04202b; display: grid; place-items: center; font-size: 23px; flex: none; }
+</style>
+</head>
+<body style="--app: #f4a7b9; --on-app: #3a0d1a">
+
+<div class="page-top">
+	<div class="app-mark"><i class="i" data-i="face_woman_shimmer_outline"></i></div>
+	<div><h1>Skin · widgets</h1><div class="sub">Next routine, today, shower – One UI 5×6, one layout per size</div></div>
+	<a class="back" href="skin.html" style="margin-left:auto">App</a><a class="back" href="index.html">All apps</a>
+	<div class="seg"></div>
+</div>
+
+<div class="boards">
+
+<!-- Next routine -->
+<div class="board">
+	<div class="board-head"><h3>Next routine</h3><span class="sizes">2×1 · 4×1 · 2×2 · 4×2 · 4×3</span><span class="note">The slot that is due; ticks each product right on the home screen.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding:8px 12px;gap:10px"><i class="i" data-i="weather_night" style="font-size:26px;color:var(--pm)"></i><div class="grow"><div class="wt">Evening</div><div class="ws">1 / 3 · 21:30</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×1</span>
+			<div class="wg x41 card" style="padding:8px 8px 8px 14px;gap:12px"><i class="i" data-i="weather_night" style="font-size:26px;color:var(--pm)"></i><div class="grow"><div class="wt">Evening · 1 / 3</div><div class="segs mt4"><i class="on"></i><i></i><i></i></div></div><div class="pillbtn p" style="flex:none;width:92px"><i class="i" data-i="check"></i>Done</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card v" style="padding:12px">
+				<span class="wl"><i class="i" data-i="weather_night" style="color:var(--pm)"></i>Evening</span>
+				<div class="mid"><div class="wn">1<small>/ 3</small></div></div>
+				<div class="pillbtn p" style="flex:none"><i class="i" data-i="check"></i>Done</div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card v" style="padding:12px 14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="weather_night" style="color:var(--pm)"></i>Evening</span><span class="ws">21:30</span></div>
+				<div class="wli done"><span class="ck on"><i class="i" data-i="check"></i></span><span class="tt">Gentle Cleanser</span></div>
+				<div class="wli"><span class="ck"><i class="i" data-i="check"></i></span><span class="tt">Retinal 0.05 %</span></div>
+				<div class="wli"><span class="ck"><i class="i" data-i="check"></i></span><span class="tt">Moisturising Cream</span></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×3</span>
+			<div class="wg x43 card v" style="padding:14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="weather_night" style="color:var(--pm)"></i>Evening</span><span class="ws">21:30</span></div>
+				<div class="segs mt8"><i class="on"></i><i></i><i></i></div>
+				<div class="mt4">
+					<div class="wli done"><span class="ck on"><i class="i" data-i="check"></i></span><span class="tt">Gentle Cleanser</span></div>
+					<div class="wli"><span class="ck"><i class="i" data-i="check"></i></span><span class="tt">Retinal 0.05 %</span></div>
+					<div class="wli"><span class="ck"><i class="i" data-i="check"></i></span><span class="tt">Moisturising Cream</span></div>
+				</div>
+				<div style="flex:1"></div>
+				<div class="row" style="gap:8px"><div class="pillbtn q">Skip</div><div class="pillbtn p"><i class="i" data-i="check"></i>All done</div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Today -->
+<div class="board">
+	<div class="board-head"><h3>Today</h3><span class="sizes">1×1 · 2×2 · 4×2</span><span class="note">All three slots at a glance.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card" style="padding:6px;flex-direction:column;justify-content:center;align-items:center;gap:4px"><i class="i" data-i="face_woman_shimmer_outline" style="font-size:22px;color:var(--app)"></i><div class="wt num">4/8</div></div>
+		</div>
+		<div class="slot"><span class="sz">2×2</span>
+			<div class="wg x22 card v" style="padding:12px;gap:8px">
+				<span class="wl"><i class="i" data-i="face_woman_shimmer_outline" style="color:var(--app)"></i>Today</span>
+				<div class="row" style="gap:8px"><i class="i" data-i="weather_sunny" style="color:var(--am)"></i><div class="segs grow"><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+				<div class="row" style="gap:8px"><i class="i" data-i="shower_head" style="color:var(--sh)"></i><div class="segs grow"><i></i><i></i></div></div>
+				<div class="row" style="gap:8px"><i class="i" data-i="weather_night" style="color:var(--pm)"></i><div class="segs grow"><i class="on"></i><i></i><i></i></div></div>
+			</div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card" style="padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+				<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="weather_sunny" style="font-size:22px;color:var(--am)"></i><div><div class="wn s">3/3</div><div class="ws">Morning</div></div></div>
+				<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="shower_head" style="font-size:22px;color:var(--sh)"></i><div><div class="wn s">0/2</div><div class="ws">Shower</div></div></div>
+				<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between"><i class="i" data-i="weather_night" style="font-size:22px;color:var(--pm)"></i><div><div class="wn s">1/3</div><div class="ws">Evening</div></div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Shower -->
+<div class="board">
+	<div class="board-head"><h3>Shower</h3><span class="sizes">1×1 · 2×1 · 4×2</span><span class="note">One tap marks today as a shower day.</span></div>
+	<div class="canvas">
+		<div class="slot"><span class="sz">1×1</span>
+			<div class="wg x11 card" style="padding:6px;display:grid;place-items:center"><div class="dropbtn"><i class="i" data-i="shower_head"></i></div></div>
+		</div>
+		<div class="slot"><span class="sz">2×1</span>
+			<div class="wg x21 card" style="padding:8px 10px 8px 8px;gap:10px"><div class="dropbtn"><i class="i" data-i="shower_head"></i></div><div class="grow"><div class="wt">Shower</div><div class="ws">last: Mon</div></div></div>
+		</div>
+		<div class="slot"><span class="sz">4×2</span>
+			<div class="wg x42 card v" style="padding:12px 14px">
+				<div class="row" style="justify-content:space-between"><span class="wl"><i class="i" data-i="shower_head" style="color:var(--sh)"></i>Shower days</span><span class="ws">3× in 7 days</span></div>
+				<div class="wk mt8"><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span><span>M</span><span>T</span><i class="sh"><b class="i" data-i="check"></b></i><i></i><i></i><i class="sh"><b class="i" data-i="check"></b></i><i></i><i class="sh"><b class="i" data-i="check"></b></i><i class="today"></i></div>
+				<div style="flex:1"></div>
+				<div class="row" style="gap:8px"><div class="pillbtn p" style="background:var(--sh);color:#04202b"><i class="i" data-i="shower_head"></i>Showered today</div></div>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>
+
+<script src="icons.js"></script>
+<script src="appicons.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

@@ -341,6 +341,6 @@ Item {
 		visible: (root.samples || []).length < 2
 		icon: "chart_areaspline"
 		title: root.mode === "live" ? "Nothing yet" : "No history yet"
-		subtitle: root.mode === "live" ? "The rate shows here once data flows" : "The whole download is drawn here as it goes"
+		subtitle: ""
 	}
 }

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pshell – UI review layout changes</title>
+<style>
+@font-face { font-family: "Adwaita Sans"; src: url("redesign/fonts/adwaita_sans.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Symbols"; src: url("redesign/fonts/symbols.ttf"); }
+:root {
+	--bg: #101214; --fg: #e9e6e1; --l1: #181b1e; --l2: #212529; --l3: #2b3035; --line: rgba(220,230,240,.08);
+	--dim: #a09d98; --faint: #67676a; --primary: #7aa7e0; --on-primary: #0b1422; --green: #8fb573; --amber: #e0a458; --red: #e07a5f;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Adwaita Sans", system-ui, sans-serif; background: #08090a; color: var(--fg); font-size: 13px; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.top { display: flex; gap: 8px; align-items: center; padding: 12px 20px; flex-wrap: wrap; }
+.top h1 { font-size: 15px; font-weight: 700; margin-right: 12px; }
+.tab { padding: 7px 14px; border-radius: 999px; background: var(--l2); color: var(--dim); }
+.tab.on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.ab { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 12px; }
+.ab .tab { padding: 5px 11px; }
+.desk { position: relative; margin: 0 20px 20px; height: calc(100vh - 80px); min-height: 640px; border-radius: 16px; overflow: hidden;
+	background: radial-gradient(1200px 600px at 70% 20%, #1d2a3a, #0d1117 70%); }
+.bar { height: 38px; background: rgba(16,18,20,.92); display: flex; align-items: center; padding: 0 12px; gap: 10px; font-size: 12px; }
+.bar .sp { flex: 1; }
+.ico { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--fg); position: relative; }
+.ico:hover { background: var(--l3); }
+.ico[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+	background: var(--l3); padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 500; z-index: 9; }
+.view { display: none; position: absolute; inset: 38px 0 0 0; }
+.view.on { display: block; }
+.note { position: absolute; left: 16px; bottom: 14px; max-width: 520px; background: rgba(0,0,0,.55); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.note b { color: var(--fg); }
+
+/* panel frame */
+.panel { position: absolute; top: 8px; background: var(--bg); border-radius: 22px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.45); border: 1px solid var(--line); }
+.ph { display: flex; align-items: center; gap: 10px; height: 34px; margin-bottom: 12px; }
+.ph .pi { width: 34px; height: 34px; border-radius: 12px; background: var(--l2); display: grid; place-items: center; }
+.ph h2 { font-size: 15px; font-weight: 650; flex: 1; }
+.ph .x { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; color: var(--dim); }
+.ph .x:hover { background: var(--l3); color: var(--fg); }
+.empty { display: grid; place-items: center; gap: 8px; padding: 34px 0; color: var(--dim); text-align: center; }
+.empty .big { width: 52px; height: 52px; border-radius: 16px; background: var(--l2); display: grid; place-items: center; font-size: 22px; color: var(--fg); }
+.card { background: var(--l1); border-radius: 16px; padding: 14px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; }
+.row:hover { background: var(--l2); }
+.row .t { flex: 1; min-width: 0; }
+.row .t div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { color: var(--dim); font-size: 11px; }
+.pill { padding: 6px 12px; border-radius: 999px; background: var(--l2); font-size: 12px; }
+.pill.p { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.seg { display: inline-flex; background: var(--l2); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { padding: 5px 12px; border-radius: 999px; color: var(--dim); font-size: 12px; }
+.seg button.on { background: var(--l3); color: var(--fg); font-weight: 600; }
+.bars { display: flex; gap: 3px; align-items: flex-end; height: 40px; }
+.bars i { flex: 1; background: var(--primary); opacity: .7; border-radius: 3px 3px 0 0; }
+
+/* settings window */
+.win { position: absolute; top: 12px; left: 12px; bottom: 12px; background: var(--bg); border-radius: 16px; display: flex; overflow: hidden; border: 1px solid var(--line); transition: width .25s; }
+.nav { width: 210px; flex: none; background: var(--l1); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.nav .g { font-size: 10px; letter-spacing: .6px; text-transform: uppercase; color: var(--faint); padding: 10px 10px 4px; }
+.nav button { text-align: left; padding: 7px 10px; border-radius: 10px; color: var(--dim); }
+.nav button.on { background: var(--l3); color: var(--fg); font-weight: 600; }
+.content { flex: 1; min-width: 0; padding: 18px 22px; overflow: auto; }
+.content h2 { font-size: 18px; margin-bottom: 14px; }
+.cols { display: grid; gap: 16px; }
+.ctrl { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ctrl label { width: 140px; flex: none; color: var(--dim); }
+.ctrl input[type=range] { flex: 1; accent-color: var(--primary); }
+.prev { background: var(--l1); border-radius: 16px; min-height: 220px; display: grid; place-items: center; position: relative; }
+.prev .w { width: 62%; height: 120px; border-radius: 14px; background: var(--l3); border: 3px solid var(--primary); box-shadow: 0 16px 34px rgba(0,0,0,.6); }
+
+/* taskmanager */
+.tm { position: absolute; inset: 12px; background: var(--bg); border-radius: 16px; display: grid; grid-template-columns: 1fr 340px; overflow: hidden; border: 1px solid var(--line); }
+.tm .list { padding: 16px; overflow: auto; }
+.tm .side { background: var(--l1); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.meter { display: flex; align-items: center; gap: 10px; }
+.meter .track { flex: 1; height: 6px; background: var(--l3); border-radius: 999px; overflow: hidden; }
+.meter .track i { display: block; height: 100%; background: var(--primary); }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 8px 10px; text-align: left; }
+th { color: var(--faint); font-weight: 500; font-size: 11px; }
+tr.sel td { background: var(--l2); }
+tr td:first-child { border-radius: 10px 0 0 10px; } tr td:last-child { border-radius: 0 10px 10px 0; }
+tbody tr { cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.legend { display: flex; gap: 14px; font-size: 11px; color: var(--dim); }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body>
+<div class="top">
+	<h1>UI review – layout changes</h1>
+	<button class="tab on" data-v="frame">Panel frame</button>
+	<button class="tab" data-v="settings">Settings width</button>
+	<button class="tab" data-v="net">Network panel</button>
+	<button class="tab" data-v="today">Today panel</button>
+	<button class="tab" data-v="tm">Taskmanager</button>
+	<button class="tab" data-v="music">Music queue</button>
+</div>
+
+<div class="desk">
+	<div class="bar">
+		<b>1 2 3</b><span class="sp"></span><span>Thu 17 Dec · 14:20</span><span class="sp"></span>
+		<span class="ico" data-tip="Notes">✎</span><span class="ico" data-tip="Clipboard">⧉</span><span class="ico" data-tip="Server">▤</span>
+		<span class="ico" data-tip="Downloads">⇣</span><span class="ico" data-tip="Network">◔</span><span class="ico" data-tip="Quick settings">⚙</span>
+	</div>
+
+	<!-- PANEL FRAME -->
+	<section class="view on" id="v-frame">
+		<div class="panel" style="right:14px; width:380px">
+			<div class="ph"><span class="pi">⇣</span><h2 id="fr-title">Downloads</h2><button class="x" title="Close" onclick="frameNext()">✕</button></div>
+			<div id="fr-body"></div>
+		</div>
+		<div class="note"><b>One panel frame everywhere:</b> icon tile, title, actions, and the same small ghost ✕ on the right (SSH's yellow X goes away). Empty states are centred: icon plus one short line, no help sentence. Click ✕ to cycle through the panels.</div>
+	</section>
+
+	<!-- SETTINGS -->
+	<section class="view" id="v-settings">
+		<div class="win" id="sw" style="width:960px">
+			<div class="nav">
+				<div class="g">Look</div><button class="on">Borders &amp; shadows</button><button>Colours</button><button>Animations</button>
+				<div class="g">Input</div><button>Keyboard</button><button>Key binds</button>
+			</div>
+			<div class="content">
+				<h2>Borders &amp; shadows</h2>
+				<div class="cols" id="sw-cols">
+					<div class="prev"><div class="w"></div></div>
+					<div>
+						<div class="ctrl"><label>Border width</label><input type="range" value="3" min="0" max="8" oninput="bw(this.value)"><span id="bwv">3 px</span></div>
+						<div class="ctrl"><label>Corner radius</label><input type="range" value="14" min="0" max="24" oninput="cr(this.value)"><span id="crv">14 px</span></div>
+						<div class="ctrl"><label>Shadow</label><input type="range" value="34" min="0" max="60" oninput="sh(this.value)"><span id="shv">34 px</span></div>
+						<div class="ctrl"><label>Inactive border</label><span class="seg"><button class="on">Dim</button><button>Off</button></span></div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="note" style="left:auto; right:16px"><b>Window width:</b>
+			<span class="seg" style="margin-left:6px"><button onclick="sw(768,this)">768</button><button class="on" onclick="sw(960,this)">960</button><button onclick="sw(1880,this)">Maximized</button></span><br>
+			Under ~1100 px the preview stacks above the controls instead of overlapping them. When maximized, preview and controls sit side by side and use the full width instead of a fixed 740 px column.</div>
+	</section>
+
+	<!-- NETWORK -->
+	<section class="view" id="v-net">
+		<div class="panel" style="right:14px; width:400px">
+			<div class="ph"><span class="pi">◔</span><h2>Network</h2><span class="seg"><button class="on" onclick="netTab(0,this)">Connection</button><button onclick="netTab(1,this)">Downloads</button></span><button class="x">✕</button></div>
+			<div id="net0">
+				<div class="card" style="margin-bottom:10px"><div class="row" style="padding:0"><div class="t"><div><b>Ethernet</b> · 1 Gbit/s</div><div class="sub">192.168.1.20</div></div><span class="pill">Details</span></div></div>
+				<div class="card" style="display:flex; gap:16px"><div style="flex:1"><div class="sub">Down</div><b>12.4 MB/s</b></div><div style="flex:1"><div class="sub">Up</div><b>310 kB/s</b></div></div>
+			</div>
+			<div id="net1" style="display:none">
+				<div class="row"><div class="t"><div>apple-developer-domain-association.txt</div><div class="sub">example.com · 2 KB · done</div></div></div>
+				<div class="row"><div class="t"><div>apple-developer-domain-association.txt</div><div class="sub">cdn.example.org · 2 KB · done</div></div></div>
+				<div class="row"><div class="t"><div>debian-13.2-amd64-netinst.iso</div><div class="sub">cdimage.debian.org · 412 of 754 MB</div></div></div>
+			</div>
+		</div>
+		<div class="note"><b>Network panel:</b> today it stacks connection, globe and downloads (~1050 px high). Proposal: two tabs, Connection and Downloads, so the panel stays compact. Same-named downloads get the host on the second line. The globe moves to the World app. Rate cards without data are hidden.</div>
+	</section>
+
+	<!-- TODAY -->
+	<section class="view" id="v-today">
+		<div class="panel" style="left:50%; transform:translateX(-50%); width:var(--tw,420px)" id="today">
+			<div style="display:grid; grid-template-columns: var(--tc,1fr); gap:16px">
+				<div id="notifs" style="display:none">
+					<div class="ph"><h2>Notifications</h2><span class="pill">Clear</span></div>
+					<div class="card" style="margin-bottom:8px"><b>Updates</b><div class="sub">12 packages ready</div></div>
+				</div>
+				<div>
+					<div class="ph"><h2>December 2026</h2><button class="x">‹</button><button class="x">›</button></div>
+					<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center" id="cal"></div>
+					<div class="card" style="margin-top:12px; display:flex; gap:12px; align-items:center"><span style="font-size:26px">☁</span><div style="flex:1"><b>4°</b> Cloudy<div class="sub">1013 hPa · wind 12 km/h</div></div></div>
+				</div>
+			</div>
+		</div>
+		<div class="note"><b>Today panel:</b> without notifications the column is gone and the panel is only as wide as the calendar. The "Thursday 17. December" header is dropped because the bar already shows the date. <span class="seg"><button class="on" onclick="notif(0,this)">No notifications</button><button onclick="notif(1,this)">1 notification</button></span></div>
+	</section>
+
+	<!-- TASKMANAGER -->
+	<section class="view" id="v-tm">
+		<div class="tm">
+			<div class="list">
+				<div class="ph"><h2>Processes</h2><span class="pill">Search</span></div>
+				<table><thead><tr><th>Name</th><th class="num">CPU</th><th class="num">Memory</th><th class="num">GPU</th></tr></thead><tbody id="procs"></tbody></table>
+			</div>
+			<div class="side">
+				<div><b id="pn">firefox</b><div class="sub" id="pd">pid 2814 · 14 threads</div></div>
+				<div class="meter"><span style="width:40px">CPU</span><div class="track"><i id="mc" style="width:12%"></i></div><span id="mcv" class="num" style="width:44px">12 %</span></div>
+				<div class="meter"><span style="width:40px">RAM</span><div class="track"><i id="mr" style="width:30%"></i></div><span id="mrv" class="num" style="width:44px">1.9 G</span></div>
+				<div class="card"><div class="legend"><span><i style="background:var(--primary)"></i>Receive</span><span><i style="background:var(--amber)"></i>Send</span></div>
+					<svg viewBox="0 0 300 60" width="100%" height="60"><polyline fill="none" stroke="#7aa7e0" stroke-width="2" points="0,50 30,42 60,46 90,20 120,30 150,12 180,28 210,22 240,38 270,30 300,34"/><polyline fill="none" stroke="#e0a458" stroke-width="2" points="0,56 30,55 60,52 90,54 120,50 150,53 180,51 210,55 240,52 270,54 300,53"/></svg></div>
+				<span class="pill" style="align-self:flex-start; background:color-mix(in oklab,var(--red) 20%,transparent)">End process</span>
+				<div style="flex:1"></div>
+				<div class="sub">System: CPU 18 % · RAM 9.4 of 32 G · GPU 6 %</div>
+			</div>
+		</div>
+		<div class="note" style="bottom:24px; left:28px"><b>Taskmanager:</b> CPU/RAM/GPU appear only once per level: per process in the list, the selected process in the detail, the whole system in one footer line. The three sidebar minis go away. The detail panel shows only what it has, and the graph gets a legend. Click a row.</div>
+	</section>
+
+	<!-- MUSIC -->
+	<section class="view" id="v-music">
+		<div class="win" style="width:900px; right:auto">
+			<div class="content" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px">
+				<div style="width:220px; height:220px; border-radius:22px; background:linear-gradient(135deg,#2b3035,#3a4a5e)"></div>
+				<div style="text-align:center"><b style="font-size:18px">Nothing playing</b></div>
+				<div style="display:flex; align-items:center; gap:10px; width:70%"><span class="sub num">0:00</span><div class="meter" style="flex:1"><div class="track"><i style="width:0"></i></div></div><span class="sub num">0:00</span></div>
+				<div style="display:flex; gap:8px; align-items:center">
+					<span class="ico" data-tip="Shuffle">⤮</span><span class="ico" data-tip="Previous">⏮</span>
+					<span class="ico" style="width:52px;height:52px;background:var(--l3);color:var(--faint)">▶</span>
+					<span class="ico" data-tip="Next">⏭</span><span class="ico" data-tip="Repeat">↻</span>
+					<span style="width:20px"></span><span class="ico" data-tip="Lyrics">❝</span><span class="ico" data-tip="Queue" id="qbtn" onclick="queue()">☰</span>
+				</div>
+			</div>
+			<div id="queue" style="width:0; overflow:hidden; background:var(--l1); transition:width .2s">
+				<div style="padding:18px; width:300px"><div class="ph"><h2>Queue</h2></div><div class="empty"><span class="big">☰</span>Queue is empty</div></div>
+			</div>
+		</div>
+		<div class="note" style="left:auto; right:16px"><b>Music:</b> the queue is no longer a fixed half of the window. It opens with the ☰ button. With nothing playing, the play button is not drawn in the accent colour. Repeat appears only once, and every icon has a tooltip (hover).</div>
+	</section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+document.querySelectorAll('.top .tab').forEach(b => b.onclick = () => {
+	document.querySelectorAll('.top .tab').forEach(x => x.classList.toggle('on', x === b));
+	document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v));
+});
+// panel frame cycle
+const frames = [
+	['⇣', 'Downloads', '<div class="empty"><span class="big">⇣</span>Nothing downloading</div>'],
+	['⌁', 'SSH', '<div class="row"><div class="t"><div><b>Host</b></div><div class="sub">user@address</div></div></div><div style="display:flex; gap:8px; margin-top:8px"><input placeholder="user@host" style="flex:1; background:var(--l2); border:0; border-radius:10px; padding:8px 10px; color:var(--fg)"><span class="pill p">Add</span></div>'],
+	['⟳', 'Updates', '<div class="row"><div class="t"><div>linux</div><div class="sub" style="color:var(--dim)">7.3.7 → 7.3.8</div></div></div><div class="row"><div class="t"><div>mesa</div><div class="sub" style="color:var(--dim)">26.0.1 → 26.0.2</div></div></div><div style="margin-top:10px; display:flex; justify-content:flex-end"><span class="pill p">Update</span></div>'],
+	['⏰', 'Reminders', '<div class="empty"><span class="big">⏰</span>No reminders</div>'],
+];
+let fi = 0;
+function frameNext() { fi = (fi + 1) % frames.length; drawFrame(); }
+function drawFrame() { const f = frames[fi]; document.querySelector('#v-frame .pi').textContent = f[0]; $('#fr-title').textContent = f[1]; $('#fr-body').innerHTML = f[2]; }
+drawFrame();
+// settings width
+function sw(w, b) {
+	b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+	const desk = $('.desk').clientWidth - 24;
+	$('#sw').style.width = Math.min(w, desk) + 'px';
+	$('#sw-cols').style.gridTemplateColumns = w >= 1100 ? 'minmax(320px,1fr) minmax(360px,1fr)' : '1fr';
+}
+const prevW = () => document.querySelector('.prev .w');
+function bw(v) { prevW().style.borderWidth = v + 'px'; $('#bwv').textContent = v + ' px'; }
+function cr(v) { prevW().style.borderRadius = v + 'px'; $('#crv').textContent = v + ' px'; }
+function sh(v) { prevW().style.boxShadow = `0 ${v/2}px ${v}px rgba(0,0,0,.6)`; $('#shv').textContent = v + ' px'; }
+// network
+function netTab(i, b) { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('#net0').style.display = i ? 'none' : ''; $('#net1').style.display = i ? '' : 'none'; }
+// today
+const cal = $('#cal');
+'MTWTFSS'.split('').forEach(d => cal.insertAdjacentHTML('beforeend', `<span class="sub">${d}</span>`));
+for (let i = 0; i < 1; i++) cal.insertAdjacentHTML('beforeend', '<span></span>');
+for (let d = 1; d <= 31; d++) cal.insertAdjacentHTML('beforeend', `<span style="padding:6px 0; border-radius:999px; ${d === 17 ? 'background:var(--primary);color:var(--on-primary);font-weight:700' : ''}">${d}</span>`);
+function notif(on, b) {
+	b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+	$('#notifs').style.display = on ? '' : 'none';
+	$('#today').style.setProperty('--tw', on ? '760px' : '420px');
+	$('#today').firstElementChild.style.setProperty('--tc', on ? '1fr 1fr' : '1fr');
+}
+// taskmanager
+const procs = [['firefox', 12, 1.9, 4, 2814, 14], ['quickshell', 3, .6, 2, 1702, 9], ['niri', 2, .3, 6, 1500, 6], ['mpv', 7, .4, 11, 3301, 8], ['pipewire', 1, .1, 0, 1240, 4]];
+const tb = $('#procs');
+procs.forEach((p, i) => {
+	const tr = document.createElement('tr'); if (!i) tr.className = 'sel';
+	tr.innerHTML = `<td>${p[0]}</td><td class="num">${p[1]} %</td><td class="num">${p[2]} G</td><td class="num">${p[3]} %</td>`;
+	tr.onclick = () => { tb.querySelectorAll('tr').forEach(x => x.classList.toggle('sel', x === tr)); $('#pn').textContent = p[0]; $('#pd').textContent = `pid ${p[4]} · ${p[5]} threads`;
+		$('#mc').style.width = p[1] * 4 + '%'; $('#mcv').textContent = p[1] + ' %'; $('#mr').style.width = p[2] / 6.4 * 100 + '%'; $('#mrv').textContent = p[2] + ' G'; };
+	tb.appendChild(tr);
+});
+// music
+let qOpen = false;
+function queue() { qOpen = !qOpen; $('#queue').style.width = qOpen ? '300px' : '0'; }
+</script>
+</body>
+</html>

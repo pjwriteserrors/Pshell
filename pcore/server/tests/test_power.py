@@ -36,6 +36,16 @@ async def main():
     core.app["hub"].emit = lambda kind, **data: (events.append((kind, data)), emit(kind, **data))
 
     assert power_mod.read_arp(str(arp)) == {MAC: "127.0.0.1"}
+    # through the VPN every device's last address is wg-easy's container: no use for knocking
+    assert not power_mod.usable_last_ip("172.22.0.2")
+    assert not power_mod.usable_last_ip("127.0.0.1")
+    assert not power_mod.usable_last_ip("10.0.0.7", {"10.0.0.7"})
+    assert power_mod.usable_last_ip("192.168.178.20")
+    bridges = core.tmp / "arp-bridges"
+    bridges.write_text("IP address HW type Flags HW address Mask Device\n"
+                       "172.22.0.2 0x1 0x2 3e:9f:ac:bb:39:43 * br-ee01e0178e2f\n"
+                       "192.168.178.20 0x1 0x2 4c:ed:fb:3c:dd:38 * eth0\n")
+    assert power_mod.read_bridged(str(bridges)) == {"172.22.0.2"}
     assert power_mod.magic_packet("AA-BB-CC-DD-EE-01") == b"\xff" * 6 + bytes.fromhex("aabbccddee01") * 16
 
     status, data = await lu.post("/api/devices", {"name": "tower", "kind": "pc", "scopes": {"core": ["read"]}, "mac": MAC})
@@ -112,6 +122,20 @@ async def main():
     assert (await dev.post(f"/api/power/{pc['id']}/command", {"action": "shutdown"}))[0] == 200
     kind, data = [e for e in events if e[0] == "power_command"][-1]
     assert data == {**data, "device": pc["id"], "action": "shutdown"}
+    # a game started there, and what runs comes back with the session
+    assert (await lu.post(f"/api/power/{pc['id']}/command", {"action": "game"}))[0] == 400
+    assert (await lu.post(f"/api/power/{pc['id']}/command", {"action": "game", "game": "steam:1 x"}))[0] == 400
+    assert (await lu.post(f"/api/power/{pc['id']}/command", {"action": "game", "game": "steam:1245620", "stream": True}))[0] == 200
+    kind, data = [e for e in events if e[0] == "power_command"][-1]
+    assert data["action"] == "game" and data["game"] == "steam:1245620" and data["stream"] is True and data["to"], data
+    assert (await lu.post(f"/api/power/{pc['id']}/command", {"action": "game-stop", "game": "steam:1245620"}))[0] == 200
+    await dev.call("PUT", "/api/power/self", {"user": "lu", "games": ["steam:1245620", "bad id", 3], "game_error": {"id": "custom:ab", "error": "gone"}})
+    e = entry(pc["id"])
+    assert e["games"] == ["steam:1245620"] and e["game_error"]["id"] == "custom:ab", e
+    await dev.call("PUT", "/api/power/self", {"user": "lu"})                     # a plain report keeps them
+    assert entry(pc["id"])["games"] == ["steam:1245620"]
+    await dev.call("PUT", "/api/power/self", {"user": "lu", "games": [], "game_error": None})
+    assert entry(pc["id"])["games"] == [] and entry(pc["id"])["game_error"] is None
 
     anon = Client(core.base)
     assert (await anon.get("/api/power"))[0] == 401

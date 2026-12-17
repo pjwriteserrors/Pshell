@@ -291,72 +291,19 @@ FocusScope {
 				}
 
 				// ── the machine at a glance ─────────────────────────────────
-				// the model stays the same; only what a line shows changes, so
-				// its graph keeps running instead of being made anew each second
-				Repeater {
-					model: ["cpu", "memory", "gpu", "temp"]
-
-					delegate: Clickable {
-						id: glance
-
-						required property string modelData
-						readonly property var info: glance.modelData === "cpu"
-							? { label: "CPU", value: TaskManager.percent(TaskManager.cpu, 0), level: TaskManager.cpu, curve: "cpu", color: Theme.primary, device: "cpu", shows: true }
-							: glance.modelData === "memory"
-							? { label: "Memory", value: TaskManager.percent(TaskManager.memoryLevel, 0), level: TaskManager.memoryLevel, curve: "memory", color: Theme.secondary, device: "memory", shows: true }
-							: glance.modelData === "gpu"
-							? { label: "GPU", value: TaskManager.percent(TaskManager.gpu, 0), level: TaskManager.gpu, curve: "gpu", color: Theme.tertiary, device: TaskManager.gpus.length > 0 ? `gpu:${TaskManager.gpus[0].pci}` : "cpu", shows: TaskManager.hasGpu }
-							: { label: "Temperature", value: TaskManager.temps.cpu ? `${Math.round(TaskManager.temps.cpu)} °C` : "", level: (TaskManager.temps.cpu ?? 0) / 100, curve: "temp", color: Theme.danger, device: "sensors", shows: (TaskManager.temps.cpu ?? null) !== null }
-
-						Layout.fillWidth: true
-						Layout.preferredHeight: 44
-						visible: glance.info.shows
-						radius: Theme.radius.medium
-						onClicked: {
-							TaskManager.device = glance.info.device;
-							root.go("performance");
-						}
-
-						RowLayout {
-							anchors.fill: parent
-							anchors.leftMargin: 10
-							anchors.rightMargin: 10
-							spacing: 10
-
-							ColumnLayout {
-								Layout.preferredWidth: 80
-								spacing: 0
-
-								StyledText {
-									text: glance.info.label
-									tone: Theme.textSubtle
-									font.pixelSize: Theme.size.tiny
-								}
-
-								RollText {
-									calm: true
-									text: glance.info.value
-									pixelSize: Theme.size.body
-									weight: Font.DemiBold
-									tone: glance.info.level > 0.9 ? Theme.danger : (glance.info.level > 0.75 ? Theme.warning : Theme.text)
-								}
-							}
-
-							LiveGraph {
-								Layout.fillWidth: true
-								Layout.fillHeight: true
-								Layout.topMargin: 6
-								Layout.bottomMargin: 6
-								series: [(TaskManager.series[glance.info.curve] ?? []).slice(-50)]
-								colors: [glance.info.color]
-								span: 50
-								maximum: glance.info.curve === "temp" ? 100 : 1
-								guides: false
-								readout: false
-								lineWidth: 1.5
-							}
-						}
+				StyledText {
+					Layout.fillWidth: true
+					Layout.leftMargin: 10
+					visible: TaskManager.tab !== "performance"
+					text: {
+						const parts = [`CPU ${TaskManager.percent(TaskManager.cpu, 0)}`, `RAM ${TaskManager.percent(TaskManager.memoryLevel, 0)}`];
+						if (TaskManager.hasGpu) parts.push(`GPU ${TaskManager.percent(TaskManager.gpu, 0)}`);
+						return parts.join(" · ");
 					}
+					tone: Theme.textMuted
+					font.pixelSize: Theme.size.small
+					tabular: true
+					elide: Text.ElideRight
 				}
 
 				RowLayout {

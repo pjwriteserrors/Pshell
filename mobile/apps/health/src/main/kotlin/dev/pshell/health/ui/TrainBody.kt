@@ -1,5 +1,8 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.Lang
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
@@ -115,7 +118,7 @@ private fun signed(value: Double, unit: String): String =
 
 private fun day(date: String): String = runCatching {
 	val d = LocalDate.parse(date)
-	d.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + d.dayOfMonth
+	if (Lang.de) d.dayOfMonth.toString() + ". " + d.month.getDisplayName(TextStyle.SHORT, Lang.locale).removeSuffix(".") else d.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + d.dayOfMonth
 }.getOrDefault(date)
 
 // ── the figure: where the tape goes (60 × 130) ─────────────────────────────
@@ -170,13 +173,13 @@ fun MeasurementsPage(app: App, nav: Nav) {
 	val version by app.repo.version.collectAsState()
 	val body = remember(version) { Body(app.repo.training.all()) }
 	Screen {
-		SubHead("Measurements", nav)
+		SubHead(tr("Measurements"), nav)
 		Row(Modifier.padding(bottom = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Button("Measure now", "tape_measure", Modifier.weight(1f), height = 44) { nav.push(Page.Measure()) }
-			Button("History", "chart_line", Modifier.weight(1f), kind = "tonal", height = 44) { nav.push(Page.MeasureHistory) }
+			Button(tr("Measure now"), "tape_measure", Modifier.weight(1f), height = 44) { nav.push(Page.Measure()) }
+			Button(tr("History"), "chart_line", Modifier.weight(1f), kind = "tonal", height = 44) { nav.push(Page.MeasureHistory) }
 		}
 		for (group in Measures.GROUPS) {
-			Text(group, Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f, 600))
+			Text(tr(group), Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp), color = Theme.colors.muted, style = Theme.text(12.5f, 600))
 			Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Theme.colors.surface).padding(horizontal = 4.dp, vertical = 2.dp)) {
 				for (m in Measures.ALL.filter { it.group == group }) {
 					val value = body.current(m.key)
@@ -186,8 +189,8 @@ fun MeasurementsPage(app: App, nav: Nav) {
 						verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 					) {
 						Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-							Text(m.name, color = Theme.colors.fg, style = Theme.text(14f))
-							if (m.side.isNotEmpty()) Text(m.side, Modifier.padding(start = 4.dp, bottom = 1.dp), color = Theme.colors.muted, style = Theme.text(11f))
+							Text(tr(m.name), color = Theme.colors.fg, style = Theme.text(14f))
+							if (m.side.isNotEmpty()) Text(tr(m.side), Modifier.padding(start = 4.dp, bottom = 1.dp), color = Theme.colors.muted, style = Theme.text(11f))
 						}
 						Text(value?.let { shown(m, it) } ?: "–", color = if (value == null) Theme.colors.faint else Theme.colors.fg, style = Theme.text(14f, 600))
 						Text(
@@ -239,16 +242,16 @@ fun MeasurePage(app: App, nav: Nav, page: Page.Measure) {
 	}
 
 	Screen {
-		SubHead("Measure", nav)
-		if (step.size == 2) Segments(listOf("Left", "Right"), side, bottom = 10) { side = it }
+		SubHead(tr("Measure"), nav)
+		if (step.size == 2) Segments(listOf(tr("Left"), tr("Right")), side, bottom = 10) { side = it }
 		Row(
 			Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.colors.surface).padding(12.dp),
 			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
 		) {
 			Figure(m, Modifier.height(170.dp))
 			Column(Modifier.weight(1f)) {
-				Text(m.name, Modifier.padding(bottom = 4.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
-				Text(m.how, color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(tr(m.name), Modifier.padding(bottom = 4.dp), color = Theme.colors.fg, style = Theme.text(16f, 700))
+				Text(tr(m.how), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
 		}
 		Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
@@ -270,23 +273,23 @@ fun MeasurePage(app: App, nav: Nav, page: Page.Measure) {
 		val history = body.history[m.key].orEmpty()
 		Spark(history.map { it.value }, Modifier.padding(horizontal = 4.dp, vertical = 6.dp).fillMaxWidth().height(46.dp))
 		history.firstOrNull()?.let { first ->
-			val month = runCatching { LocalDate.parse(first.date).month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }.getOrDefault(first.date)
+			val month = runCatching { LocalDate.parse(first.date).month.getDisplayName(TextStyle.FULL, Lang.locale) }.getOrDefault(first.date)
 			val change = body.change(m.key)
 			Text(
-				"${plain(first.value, m.unit)} in $month" + (change?.let { " · ${signed(it, m.unit)} ${m.unit}" } ?: ""),
+				tr("%s in %s", plain(first.value, m.unit), month) + (change?.let { " · ${signed(it, m.unit)} ${m.unit}" } ?: ""),
 				Modifier.fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(12f), textAlign = TextAlign.Center,
 			)
 		}
 		val nextLabel = when {
-			step.size == 2 && side == 0 -> "Next: right"
-			index == steps.lastIndex -> "Done"
-			else -> "Next: " + steps[index + 1][0].name.lowercase()
+			step.size == 2 && side == 0 -> tr("Next: right")
+			index == steps.lastIndex -> tr("Done")
+			else -> tr("Next: %s", tr(steps[index + 1][0].name).let { if (Lang.de) it else it.lowercase() })
 		}
 		Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			Button("Skip", modifier = Modifier.weight(1f), kind = "tonal", height = 48) { next(false) }
+			Button(tr("Skip"), modifier = Modifier.weight(1f), kind = "tonal", height = 48) { next(false) }
 			Button(nextLabel, modifier = Modifier.weight(2f), height = 48) { next(true) }
 		}
-		Text("${index + 1} of ${steps.size}", Modifier.padding(top = 10.dp).fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(12f), textAlign = TextAlign.Center)
+		Text(tr("%d of %d", index + 1, steps.size), Modifier.padding(top = 10.dp).fillMaxWidth(), color = Theme.colors.muted, style = Theme.text(12f), textAlign = TextAlign.Center)
 	}
 }
 
@@ -301,14 +304,14 @@ fun MeasureHistoryPage(app: App, nav: Nav) {
 	val version by app.repo.version.collectAsState()
 	val body = remember(version) { Body(app.repo.training.all()) }
 	Screen {
-		SubHead("History", nav)
+		SubHead(tr("History"), nav)
 		val shown = Measures.ALL.filter { body.history[it.key].orEmpty().isNotEmpty() }
-		if (shown.isEmpty()) Empty("tape_measure", "Nothing measured yet")
+		if (shown.isEmpty()) Empty("tape_measure", tr("Nothing measured yet"))
 		for (m in shown) {
 			val list = body.history.getValue(m.key)
 			Panel {
 				Row(verticalAlignment = Alignment.Bottom) {
-					Text(Measures.label(m), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
+					Text(tr(m.name) + (if (m.side.isEmpty()) "" else " " + tr(m.side)), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(14.5f, 600))
 					Text(shown(m, list.last().value), color = Theme.colors.fg, style = Theme.text(14f, 600))
 					body.change(m.key)?.let { Text("  " + signed(it, m.unit), color = if (it > 0) Theme.colors.green else Theme.colors.blue, style = Theme.text(12f)) }
 				}
@@ -368,8 +371,8 @@ private fun nextText(at: java.time.LocalDateTime?): String? {
 	val d = at?.toLocalDate() ?: return null
 	val today = LocalDate.now()
 	return when {
-		d == today -> "Today"
-		ChronoUnit.DAYS.between(today, d) < 7 -> d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+		d == today -> tr("Today")
+		ChronoUnit.DAYS.between(today, d) < 7 -> d.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
 		else -> day(d.toString())
 	}
 }
@@ -388,24 +391,24 @@ fun BodyCard(app: App, nav: Nav) {
 	val list = ofPose(photos, pose)
 	val first = list.firstOrNull()
 	val last = list.lastOrNull()?.takeIf { it != first }
-	Label("Body")
+	Label(tr("Body"))
 	Panel(onClick = { nav.push(Page.Photos) }) {
 		Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-			if (first == null) Captioned(app, null, "No photos yet")
+			if (first == null) Captioned(app, null, tr("No photos yet"))
 			else {
-				Captioned(app, first, if (last == null) day(first.date) else "First · ${day(first.date)}")
-				if (last != null) Captioned(app, last, "Latest · ${day(last.date)}")
+				Captioned(app, first, if (last == null) day(first.date) else tr("First · %s", day(first.date)))
+				if (last != null) Captioned(app, last, tr("Latest · %s", day(last.date)))
 			}
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
 				val top = remember(body) { body.top(3) }
 				for ((m, change) in top) Row {
-					Text(m.name, Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Text(tr(m.name), Modifier.weight(1f), color = Theme.colors.fg, style = Theme.text(13f), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					Text("${signed(change, m.unit)} ${m.unit}", color = Theme.colors.fg, style = Theme.text(13f, 700))
 				}
-				if (top.isEmpty()) Text("No changes measured yet", color = Theme.colors.muted, style = Theme.text(13f))
+				if (top.isEmpty()) Text(tr("No changes measured yet"), color = Theme.colors.muted, style = Theme.text(13f))
 				nextText(remember(version, photosVersion) { if (settings.photos == "off") null else progress.nextPhoto() })?.let { next ->
 					Row {
-						Text("Next photo", Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
+						Text(tr("Next photo"), Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(13f))
 						Text(next, color = Theme.colors.muted, style = Theme.text(13f))
 					}
 				}
@@ -414,11 +417,11 @@ fun BodyCard(app: App, nav: Nav) {
 	}
 	Panel(tight = true) {
 		val last = body.last
-		Line("tape_measure", "Measurements", if (last == null) "" else "${body.count} · last on ${day(last)}", onClick = { nav.push(Page.Measurements) }) { Glyph("chevron_right", 19f, Theme.colors.muted) }
+		Line("tape_measure", tr("Measurements"), if (last == null) "" else tr("%d · last on %s", body.count, day(last)), onClick = { nav.push(Page.Measurements) }) { Glyph("chevron_right", 19f, Theme.colors.muted) }
 		val dates = photos.map { it.date }.distinct().sorted()
 		val weeks = dates.firstOrNull()?.let { ChronoUnit.WEEKS.between(LocalDate.parse(it), LocalDate.now()) + 1 }
 		val poses = settings.poses.joinToString(", ").ifEmpty { Poses.ALL.joinToString(", ") }
-		Line("image_multiple_outline", "Photos", listOfNotNull(weeks?.let { "$it week${if (it == 1L) "" else "s"}" }, poses).joinToString(" · "), onClick = { nav.push(Page.Photos) }) {
+		Line("image_multiple_outline", tr("Photos"), listOfNotNull(weeks?.let { trn(it.toInt(), "%d week", "%d weeks") }, poses.split(", ").joinToString(", ") { tr(Poses.label(it)) }).joinToString(" · "), onClick = { nav.push(Page.Photos) }) {
 			Glyph("chevron_right", 19f, Theme.colors.muted)
 		}
 	}
@@ -433,20 +436,20 @@ fun PhotosPage(app: App, nav: Nav) {
 	LaunchedEffect(Unit) { progress.refreshRemote() }
 	var pose by remember { mutableIntStateOf(0) }
 	Screen {
-		SubHead("Photos", nav) { SmallIcon("camera_outline") { nav.push(Page.Camera) } }
+		SubHead(tr("Photos"), nav) { SmallIcon("camera_outline") { nav.push(Page.Camera) } }
 		Segments(Poses.ALL.map(Poses::label), pose, bottom = 10) { pose = it }
 		val list = ofPose(photos, Poses.ALL[pose]).reversed()
 		if (list.isEmpty()) {
-			Empty("camera_outline", "No photos yet") { Button("Take photos", "camera_outline") { nav.push(Page.Camera) } }
+			Empty("camera_outline", tr("No photos yet")) { Button(tr("Take photos"), "camera_outline") { nav.push(Page.Camera) } }
 			return@Screen
 		}
-		Button("Compare", "compare_horizontal", Modifier.fillMaxWidth(), kind = "tonal", height = 44) { nav.push(Page.Compare(Poses.ALL[pose])) }
+		Button(tr("Compare"), "compare_horizontal", Modifier.fillMaxWidth(), kind = "tonal", height = 44) { nav.push(Page.Compare(Poses.ALL[pose])) }
 		val months = list.groupBy { YearMonth.from(LocalDate.parse(it.date)) }
 		for ((month, items) in months) {
 			Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp).fillMaxWidth()) {
-				val name = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (month.year != LocalDate.now().year) " ${month.year}" else ""
+				val name = month.month.getDisplayName(TextStyle.FULL, Lang.locale) + if (month.year != LocalDate.now().year) " ${month.year}" else ""
 				Text(name, Modifier.weight(1f), color = Theme.colors.muted, style = Theme.text(12.5f))
-				Text("${items.size} photo${if (items.size == 1) "" else "s"}", color = Theme.colors.muted, style = Theme.text(12.5f))
+				Text(trn(items.size, "%d photo", "%d photos"), color = Theme.colors.muted, style = Theme.text(12.5f))
 			}
 			for (row in items.chunked(3)) Row(Modifier.padding(bottom = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				for (p in row) Box(Modifier.weight(1f).clickable { nav.push(Page.Compare(p.pose, p.date)) }) { Thumb(app, p, day(p.date), Modifier.fillMaxWidth()) }
@@ -471,10 +474,10 @@ fun ComparePage(app: App, nav: Nav, page: Page.Compare) {
 	var split by remember { mutableFloatStateOf(0.5f) }
 	var picking by remember { mutableStateOf<Char?>(null) }
 	Screen {
-		SubHead("Compare", nav)
+		SubHead(tr("Compare"), nav)
 		Segments(Poses.ALL.map(Poses::label), pose, bottom = 10) { pose = it; picking = null }
 		if (list.isEmpty()) {
-			Empty("compare_horizontal", "No photos yet")
+			Empty("compare_horizontal", tr("No photos yet"))
 			return@Screen
 		}
 		val left = list.firstOrNull { it.date == a }
@@ -522,7 +525,7 @@ fun ComparePage(app: App, nav: Nav, page: Page.Compare) {
 			)
 			if (changes.isNotEmpty()) Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				for ((m, change) in changes) Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Theme.colors.surface).padding(horizontal = 10.dp, vertical = 8.dp)) {
-					Text(if (m.key == "biceps_l") "Arms" else m.name, color = Theme.colors.muted, style = Theme.text(11f))
+					Text(if (m.key == "biceps_l") tr("Arms") else tr(m.name), color = Theme.colors.muted, style = Theme.text(11f))
 					Text("${signed(change, m.unit)} ${m.unit}", color = Theme.colors.fg, style = Theme.text(15f, 700))
 				}
 				repeat(3 - changes.size) { Box(Modifier.weight(1f)) }
@@ -589,7 +592,7 @@ fun CameraPage(app: App, shell: Shell, nav: Nav) {
 			runCatching {
 				p.unbindAll()
 				p.bindToLifecycle(lifecycle, selector, use, capture)
-			}.onFailure { app.repo.say("Camera not available") }
+			}.onFailure { app.repo.say(tr("Camera not available")) }
 		}, ContextCompat.getMainExecutor(context))
 		onDispose { provider?.unbindAll() }
 	}
@@ -612,16 +615,16 @@ fun CameraPage(app: App, shell: Shell, nav: Nav) {
 					runCatching {
 						val picture = withContext(Dispatchers.Default) { upright(raw, rotation, mirror) }
 						progress.save(picture, LocalDate.now().toString(), shotPose)
-					}.onFailure { app.repo.say("Could not save the photo") }
+					}.onFailure { app.repo.say(tr("Could not save the photo")) }
 					busy = false
 					val next = poses.getOrNull(poses.indexOf(shotPose) + 1)
-					if (next != null) pose = next else app.repo.say("Saved")
+					if (next != null) pose = next else app.repo.say(tr("Saved"))
 				}
 			}
 
 			override fun onError(exception: ImageCaptureException) {
 				busy = false
-				app.repo.say("Could not take the photo")
+				app.repo.say(tr("Could not take the photo"))
 			}
 		})
 	}
@@ -656,25 +659,25 @@ fun CameraPage(app: App, shell: Shell, nav: Nav) {
 		} else Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 			Glyph("camera_outline", 44f, LIGHT)
 			Gap(16)
-			Button("Allow camera", "camera_outline") { shell.ask(Manifest.permission.CAMERA) }
+			Button(tr("Allow camera"), "camera_outline") { shell.ask(Manifest.permission.CAMERA) }
 		}
 		Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
 			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Box(Modifier.size(40.dp).clip(CircleShape).clickable { nav.pop() }, contentAlignment = Alignment.Center) { Glyph("arrow_left", 20f, LIGHT) }
-				Text("Week $week · $pose", Modifier.weight(1f), color = LIGHT, style = Theme.text(14f, 600), textAlign = TextAlign.Center)
+				Text(tr("Week %d · %s", week, tr(Poses.label(pose))), Modifier.weight(1f), color = LIGHT, style = Theme.text(14f, 600), textAlign = TextAlign.Center)
 				Row(
 					Modifier.clip(CircleShape).clickable { timer = !timer }.padding(horizontal = 10.dp, vertical = 8.dp),
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
 				) {
 					Glyph(if (timer) "timer_outline" else "timer_off_outline", 18f, LIGHT)
-					Text(if (timer) "10 s" else "Off", color = LIGHT, style = Theme.text(13f))
+					Text(if (timer) "10 s" else tr("Off"), color = LIGHT, style = Theme.text(13f))
 				}
 			}
 			Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
 				for (p in poses) {
 					val on = p == pose
 					Text(
-						Poses.label(p),
+						tr(Poses.label(p)),
 						Modifier.clip(CircleShape).background(if (on) LIGHT else Color.Black.copy(alpha = 0.45f)).clickable { pose = p }.padding(horizontal = 12.dp, vertical = 5.dp),
 						color = if (on) Color(0xFF1D1A18) else Color(0xFFD8D0C8), style = Theme.text(12.5f, if (on) 600 else 400),
 					)
@@ -723,42 +726,41 @@ fun BodySettingsSection(app: App) {
 			if (next.nas && !s.nas) repo.progress.upload()
 		}
 	}
-	Label("Progress photos")
 	Panel(tight = true) {
 		Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-			Chips(bottom = 0) { for ((key, label) in listOf("off" to "Off", "weekly" to "Weekly", "monthly" to "Monthly")) Pill(label, s.photos == key) { save(s.copy(photos = key)) } }
+			Chips(bottom = 0) { for ((key, label) in listOf("off" to "Off", "weekly" to "Weekly", "monthly" to "Monthly")) Pill(tr(label), s.photos == key) { save(s.copy(photos = key)) } }
 		}
 		if (s.photos != "off") {
-			val dayName = s.day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-			Line(null, "Day", onClick = { editDay = !editDay }) {
+			val dayName = s.day.getDisplayName(TextStyle.FULL, Lang.locale)
+			Line(null, tr("Day"), onClick = { editDay = !editDay }) {
 				Text("$dayName · ${s.time.hour}:${"%02d".format(s.time.minute)}", color = Theme.colors.muted, style = Theme.text(13.5f))
 			}
 			if (editDay) Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
 				Chips(bottom = 8) {
-					for (d in WEEK) Pill(d.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), d == s.day) { save(s.copy(day = d)) }
+					for (d in WEEK) Pill(d.getDisplayName(TextStyle.SHORT, Lang.locale), d == s.day) { save(s.copy(day = d)) }
 					Pill("${s.time.hour}:${"%02d".format(s.time.minute)}", icon = "clock_outline") {
 						TimePickerDialog(context, { _, h, min -> save(s.copy(time = LocalTime.of(h, min))) }, s.time.hour, s.time.minute, true).show()
 					}
 				}
 			}
-			Line(null, "Poses", onClick = { editPoses = !editPoses }) {
-				Text(s.poses.joinToString(", ") { Poses.label(it) }, color = Theme.colors.muted, style = Theme.text(13.5f))
+			Line(null, tr("Poses"), onClick = { editPoses = !editPoses }) {
+				Text(s.poses.joinToString(", ") { tr(Poses.label(it)) }, color = Theme.colors.muted, style = Theme.text(13.5f))
 			}
 			if (editPoses) Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				for (p in Poses.ALL) {
 					val on = p in s.poses
-					Pill(Poses.label(p), on) {
+					Pill(tr(Poses.label(p)), on) {
 						val next = if (on) s.poses - p else s.poses + p
 						if (next.isNotEmpty()) save(s.copy(poses = Poses.ALL.filter { it in next }))
 					}
 				}
 			}
-			Line("timer_outline", "Timer") { Switch(s.timer) { save(s.copy(timer = it)) } }
+			Line("timer_outline", tr("Timer")) { Switch(s.timer) { save(s.copy(timer = it)) } }
 		}
 	}
-	Label("Saved to the NAS")
+	Label(tr("Saved to the NAS"))
 	Panel(tight = true) {
-		Line("nas", "Upload to the NAS") { Switch(s.nas) { save(s.copy(nas = it)) } }
+		Line("nas", tr("Upload to the NAS")) { Switch(s.nas) { save(s.copy(nas = it)) } }
 		Row(Modifier.padding(horizontal = 6.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			Glyph("folder_lock_outline", 19f, Theme.colors.muted)
 			Text(
@@ -767,12 +769,12 @@ fun BodySettingsSection(app: App) {
 				color = Theme.colors.fg, style = Theme.text(12f), maxLines = 1, overflow = TextOverflow.Ellipsis,
 			)
 		}
-		Line("eye_off_outline", "Keep off the phone's gallery") { Switch(true, enabled = false) {} }
+		Line("eye_off_outline", tr("Keep off the phone's gallery")) { Switch(true, enabled = false) {} }
 	}
-	Label("Measurements")
+	Label(tr("Measurements"))
 	Panel(tight = true) {
 		Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-			Chips(bottom = 0) { for ((weeks, label) in listOf(1 to "Weekly", 2 to "Every 2 weeks", 4 to "Every 4 weeks")) Pill(label, s.measureWeeks == weeks) { save(s.copy(measureWeeks = weeks)) } }
+			Chips(bottom = 0) { for ((weeks, label) in listOf(1 to "Weekly", 2 to "Every 2 weeks", 4 to "Every 4 weeks")) Pill(tr(label), s.measureWeeks == weeks) { save(s.copy(measureWeeks = weeks)) } }
 		}
 	}
 }

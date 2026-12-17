@@ -66,7 +66,7 @@ object Geo {
 		return kotlin.math.sqrt(x * x + y * y) * 6_371_000
 	}
 
-	fun distanceText(metres: Double) = if (metres < 1000) "${(metres / 50).toInt().coerceAtLeast(1) * 50} m" else String.format(java.util.Locale.ENGLISH, "%.1f km", metres / 1000)
+	fun distanceText(metres: Double) = if (metres < 1000) "${(metres / 50).toInt().coerceAtLeast(1) * 50} m" else String.format(dev.pshell.lib.ui.Lang.locale, "%.1f km", metres / 1000)
 
 	/** Web Mercator: the tile coordinates of a point at [zoom], fractional */
 	fun tile(lat: Double, lon: Double, zoom: Int): Pair<Double, Double> {

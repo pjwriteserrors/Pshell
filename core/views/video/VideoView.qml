@@ -1481,6 +1481,7 @@ FocusScope {
 	// ── small parts ────────────────────────────────────────────────────────
 	// a round key drawn on the film: white, a dark glass when hovered
 	component OsdButton: Clickable {
+		tipShown: false
 		id: osd
 
 		property string icon: ""
@@ -1515,6 +1516,7 @@ FocusScope {
 	}
 
 	component OsdChip: Clickable {
+		tipShown: false
 		id: chip
 
 		property string text: ""

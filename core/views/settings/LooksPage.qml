@@ -14,7 +14,7 @@ SettingsPage {
 	id: root
 
 	title: "Borders & shadows"
-	description: "What niri draws around your windows. The workspace on the right shows it as you change it – click a window to move the focus."
+	description: "What niri draws around your windows"
 	asideWidth: Math.min(560, Math.max(380, width * 0.42))
 
 	readonly property var ring: NiriSettings.node(["layout", "focus-ring"])
@@ -96,25 +96,6 @@ SettingsPage {
 				tabIndicator: root.tabs
 				insertHint: root.hint
 				showInsertHint: hintHover.hovered
-			}
-		}
-
-		RowLayout {
-			Layout.fillWidth: true
-			spacing: 8
-
-			Glyph {
-				icon: "information_outline"
-				size: 15
-				color: Theme.textSubtle
-			}
-
-			StyledText {
-				Layout.fillWidth: true
-				text: "The middle column is tabbed, so its tab indicator shows. Wider gaps than yours, so every border stays visible."
-				tone: Theme.textSubtle
-				font.pixelSize: Theme.size.small
-				wrapMode: Text.WordWrap
 			}
 		}
 

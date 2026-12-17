@@ -1,5 +1,6 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.tr
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -49,8 +50,7 @@ interface Shell {
 enum class TabId(val label: String, val icon: String) {
 	Library("Library", "gamepad_variant_outline"),
 	Stats("Stats", "chart_bar"),
-	Free("Free", "gift_outline"),
-	Wishlist("Wishlist", "heart_outline"),
+	Deals("Deals", "tag_outline"),
 }
 
 /** A screen over the tabs. */
@@ -58,15 +58,22 @@ sealed interface Page {
 	data class Game(val key: String) : Page
 	data class Party(val key: String) : Page
 	data class Guides(val key: String) : Page
+	data object Settings : Page
 }
 
-/** The play sheet over a game: on [stream] to the phone, else on its PC. */
-data class Play(val key: String, val stream: Boolean)
+/**
+ * The play sheet over a game: on [stream] to the phone, else on its PC.
+ * A game on more than one PC waits there for its PC to be picked ([chosen]).
+ */
+data class Play(val key: String, val stream: Boolean, val chosen: Boolean = false)
 
 class Nav {
 	var tab by mutableStateOf(TabId.Library)
 	val pages = mutableStateListOf<Page>()
 	var sheet by mutableStateOf<Play?>(null)
+
+	/** Deals: 0 Free, 1 Wishlist */
+	var deal by mutableStateOf(0)
 
 	/** the game whose stop sheet is open */
 	var stop by mutableStateOf<String?>(null)
@@ -98,9 +105,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -135,20 +142,20 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				is Page.Game -> GameScreen(app, shell, nav, page.key)
 				is Page.Party -> PartyScreen(app, nav, page.key)
 				is Page.Guides -> GuidesScreen(app, shell, nav, page.key)
+				Page.Settings -> SettingsScreen(app, nav)
 				null -> when (nav.tab) {
 					TabId.Library -> LibraryScreen(app, nav)
 					TabId.Stats -> StatsScreen(app, nav)
-					TabId.Free -> FreeScreen(app, shell)
-					TabId.Wishlist -> WishlistScreen(app, shell)
+					TabId.Deals -> DealsScreen(app, shell, nav)
 				}
 			}
-			if (page == null) Dock(TabId.entries.map { DockItem(it.icon, it.label) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter))
+			Dock(TabId.entries.map { DockItem(it.icon, tr(it.label)) }, nav.tab.ordinal, { nav.go(TabId.entries[it]) }, Modifier.align(Alignment.BottomCenter), visible = page == null)
 			SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == null) DockSpace else 8.dp)) {
 				Snackbar(it, containerColor = Theme.colors.surface3, contentColor = Theme.colors.fg, shape = RoundedCornerShape(16.dp))
 			}
 		}
 		if (page != null) Box(Modifier.navigationBarsPadding())
 	}
-	nav.sheet?.let { play -> PlaySheet(app, shell, play) { nav.sheet = null } }
+	nav.sheet?.let { play -> PlaySheet(app, shell, play, { nav.sheet = it }) { nav.sheet = null } }
 	nav.stop?.let { key -> StopSheet(app, key) { nav.stop = null } }
 }

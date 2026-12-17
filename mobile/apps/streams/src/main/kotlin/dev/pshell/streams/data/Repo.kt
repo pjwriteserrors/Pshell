@@ -1,5 +1,6 @@
 package dev.pshell.streams.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import dev.pshell.lib.core.ApiError
 import dev.pshell.lib.core.bool
@@ -61,7 +62,24 @@ class Repo(context: Context, val core: CoreConnection, val records: Records, pri
 
 	init {
 		snapshot.value = Snapshot.of(records.all())
-		scope.launch { records.version.debounce(150).collect { snapshot.value = Snapshot.of(records.all()) } }
+		scope.launch { records.version.debounce(150).collect { snapshot.value = withPending(Snapshot.of(records.all())) } }
+	}
+
+	/** settings the phone changed that the PC's export does not show yet */
+	private val pendingSettings = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+	private fun withPending(made: Snapshot): Snapshot {
+		if (pendingSettings.isEmpty()) return made
+		val pc = made.settings
+		pendingSettings.entries.removeIf { (key, on) -> Settings.flag(pc, key) == on }
+		return made.copy(settings = pendingSettings.entries.fold(pc) { settings, (key, on) -> Settings.with(settings, key, on) })
+	}
+
+	/** sponsorBlock, autoNext or trimSilence: the PC's setting, changed from the phone */
+	fun setting(key: String, on: Boolean) {
+		pendingSettings[key] = on
+		snapshot.value = snapshot.value.copy(settings = Settings.with(snapshot.value.settings, key, on))
+		decide("settings", mapOf(key to on))
 	}
 
 	suspend fun refresh(): Boolean {
@@ -149,9 +167,9 @@ class Repo(context: Context, val core: CoreConnection, val records: Records, pri
 		}
 		val query = when {
 			channel != null && channel.twitch -> "twitch=" + enc(channel.ref)
-			channel != null -> "video=" + enc(YOUTUBE_LIVE.find(liveUrl)?.groupValues?.get(1) ?: throw ApiError(404, "no_stream", "Nothing to play"))
+			channel != null -> "video=" + enc(YOUTUBE_LIVE.find(liveUrl)?.groupValues?.get(1) ?: throw ApiError(404, "no_stream", tr("Nothing to play")))
 			video != null && YOUTUBE.matches(video) -> "video=" + enc(video)
-			else -> throw ApiError(404, "no_stream", "This one plays only through the PC")
+			else -> throw ApiError(404, "no_stream", tr("This one plays only through the PC"))
 		}
 		return Playable.of(core.api.call("GET", "/api/streams/play?$query"))
 	}
@@ -182,7 +200,7 @@ class Repo(context: Context, val core: CoreConnection, val records: Records, pri
 
 	// ── what needs the PC ─────────────────────────────────────────────────────
 	suspend fun pcCall(action: String, args: Map<String, Any?>, timeout: Int = 60): JsonElement? {
-		val linked = pc.value ?: throw LinkError("offline", "No PC")
+		val linked = pc.value ?: throw LinkError("offline", tr("No PC"))
 		return core.call(linked.id, "streams-pc", action, json(args) as JsonObject, timeout)
 	}
 

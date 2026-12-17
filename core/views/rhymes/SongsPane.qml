@@ -363,6 +363,7 @@ Item {
 					width: 24
 					height: 24
 					icon: "close"
+					tip: "Delete idea"
 					opacity: card.hovered ? 1 : 0
 					onClicked: Rhymes.dropIdea(card.modelData.id)
 

@@ -66,8 +66,11 @@ Singleton {
 		Plugins.on("autocorrect-decode") ? "decode" : "",
 		Plugins.on("autocorrect-typewriter") ? "typewriter" : ""
 	].filter(name => name !== "")
-	// the daemon cannot work here; said once
+	// the daemon cannot work here (no dictionary, an unknown layout); said once
 	property bool failed: false
+	// it could not yet (the keyboard or uinput not reachable yet, as right
+	// after a login): said once, tried again until it can
+	property string waiting: ""
 
 	readonly property var failures: ({
 		dictionaries: "No dictionary (hunspell-de, hunspell-en_us)",
@@ -118,10 +121,14 @@ Singleton {
 			return;
 		}
 		if (data.type === "ready") {
+			root.waiting = "";
 			root.tell();
 		} else if (data.type === "error") {
-			root.failed = true;
-			Notifs.pushInternal("error", "Autocorrect", root.failures[data.reason] ?? "", { icon: "keyboard" });
+			const reason = String(data.reason || "");
+			const passing = ["permission", "keyboard", "uinput"].includes(reason);
+			if (!passing) root.failed = true;
+			if (root.waiting !== reason) Notifs.pushInternal("error", "Autocorrect", root.failures[reason] ?? "", { icon: "keyboard" });
+			if (passing) root.waiting = reason;
 		}
 	}
 
@@ -132,7 +139,10 @@ Singleton {
 	onBrowserChanged: root.tell()
 	onAnimationsChanged: root.tell()
 	onPairsChanged: root.tell()
-	onEnabledChanged: root.failed = false
+	onEnabledChanged: {
+		root.failed = false;
+		root.waiting = "";
+	}
 
 	FileView {
 		id: settings
@@ -156,7 +166,10 @@ Singleton {
 		stdout: SplitParser {
 			onRead: line => root.handle(line)
 		}
-		onExited: if (root.enabled && !root.failed) revive.restart()
+		onExited: if (root.enabled && !root.failed) {
+			revive.interval = root.waiting !== "" ? 30000 : 5000;
+			revive.restart();
+		}
 	}
 
 	// a daemon that died comes back

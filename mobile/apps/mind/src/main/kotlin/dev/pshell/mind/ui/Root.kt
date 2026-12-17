@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.pshell.lib.ui.Glyph
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.ui.PshellTheme
 import dev.pshell.lib.ui.Theme
 import dev.pshell.mind.App
@@ -57,13 +58,20 @@ enum class TabId(val label: String, val icon: String) {
 	Insights("Insights", "chart_timeline_variant"),
 }
 
+/** The one editor's types (the chips on top of a new one). */
+enum class Kind(val label: String, val icon: String) {
+	Journal("Journal", "pencil_outline"),
+	Gratitude("Gratitude", "flower_outline"),
+	Thought("Thought", "brain"),
+	Voice("Voice", "microphone_outline"),
+	Note("Note", "note_text_outline"),
+}
+
 /** A screen over the tabs. */
 sealed interface Page {
 	data class CheckIn(val slot: Slot? = null) : Page
-	data class JournalEntry(val id: String? = null) : Page
-	data class Gratitude(val id: String? = null) : Page
-	data class Thought(val id: String? = null) : Page
-	data class Voice(val id: String? = null) : Page
+	/** a new entry of [kind] ([id] null) or one to change */
+	data class Editor(val kind: Kind, val id: String? = null) : Page
 	data class Day(val date: LocalDate) : Page
 	data class Pattern(val key: String, val days: Int) : Page
 	data object Settings : Page
@@ -79,6 +87,15 @@ class Nav {
 
 	/** a page a widget asked for, opened right after the unlock */
 	var afterUnlock by mutableStateOf<Page?>(null)
+
+	/** the headache sheet: a new one ([HeadacheEdit.entry] null) or one to change */
+	var headache by mutableStateOf<HeadacheEdit?>(null)
+
+	/** the Journal's chip (All, Check-ins, Entries, Notes, Headaches); another app's link may set it */
+	var journalFilter by mutableStateOf("All")
+
+	/** the headache sheet right after the unlock (Health's headache widget) */
+	var headacheAfterUnlock by mutableStateOf(false)
 
 	fun push(page: Page) {
 		if (pages.lastOrNull() != page) pages += page
@@ -117,7 +134,12 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 				KeyState.NoKey -> SetupScreen(app, shell)
 				KeyState.Locked -> LockScreen(app, shell)
 				KeyState.Open -> {
-					LaunchedEffect(nav.checkInAfterUnlock, nav.afterUnlock) {
+					LaunchedEffect(nav.checkInAfterUnlock, nav.afterUnlock, nav.headacheAfterUnlock) {
+						if (nav.headacheAfterUnlock) {
+							nav.headacheAfterUnlock = false
+							nav.go(TabId.Today)
+							nav.headache = HeadacheEdit(null)
+						}
 						if (nav.checkInAfterUnlock) {
 							nav.checkInAfterUnlock = false
 							nav.go(TabId.Today)
@@ -148,10 +170,7 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		Box(Modifier.fillMaxSize().statusBarsPadding().then(if (page != null) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
 			when (page) {
 				is Page.CheckIn -> CheckInScreen(app, nav, page)
-				is Page.JournalEntry -> JournalEntryScreen(app, shell, nav, page)
-				is Page.Gratitude -> GratitudeScreen(app, nav, page)
-				is Page.Thought -> ThoughtScreen(app, nav, page)
-				is Page.Voice -> VoiceScreen(app, shell, nav, page)
+				is Page.Editor -> androidx.compose.runtime.key(page) { EditorScreen(app, shell, nav, page) }
 				is Page.Day -> DayScreen(app, nav, page)
 				is Page.Pattern -> PatternScreen(app, nav, page)
 				Page.Settings -> SettingsScreen(app, shell, nav)
@@ -163,9 +182,10 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 		}
-		if (page == null) dev.pshell.lib.ui.Dock(
-			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
-			Modifier.align(Alignment.BottomCenter),
+		dev.pshell.lib.ui.Dock(
+			TabId.entries.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, TabId.entries.indexOf(nav.tab), { nav.go(TabId.entries[it]) },
+			Modifier.align(Alignment.BottomCenter), visible = page == null,
 		)
+		nav.headache?.let { HeadacheSheet(app, nav, it.entry) }
 	}
 }

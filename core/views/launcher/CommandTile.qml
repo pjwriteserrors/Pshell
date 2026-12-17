@@ -22,7 +22,7 @@ Clickable {
 	readonly property bool group: Boolean(root.command?.children)
 	readonly property string status: String(root.command?.status ?? "")
 
-	implicitHeight: 46
+	implicitHeight: 52
 	radius: Theme.radius.medium
 	pressedScale: 0.97
 	showHover: false
@@ -105,6 +105,10 @@ Clickable {
 				text: root.command?.name ?? ""
 				font.pixelSize: Theme.size.label
 				font.weight: Font.DemiBold
+				wrapMode: Text.WordWrap
+				maximumLineCount: 2
+				elide: Text.ElideRight
+				lineHeight: 0.9
 			}
 
 			RowLayout {

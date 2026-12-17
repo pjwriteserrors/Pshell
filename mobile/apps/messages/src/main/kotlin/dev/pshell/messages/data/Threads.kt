@@ -1,5 +1,7 @@
 package dev.pshell.messages.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -27,11 +29,11 @@ object Threads {
 	fun dayName(day: LocalDate, today: LocalDate): String {
 		val ago = ChronoUnit.DAYS.between(day, today)
 		return when {
-			ago == 0L -> "Today"
-			ago == 1L -> "Yesterday"
-			ago in 2..6 -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-			day.year == today.year -> day.format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))
-			else -> day.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
+			ago == 0L -> tr("Today")
+			ago == 1L -> tr("Yesterday")
+			ago in 2..6 -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
+			day.year == today.year -> day.format(DateTimeFormatter.ofPattern(if (Lang.de) "d. MMM" else "MMM d", Lang.locale))
+			else -> day.format(DateTimeFormatter.ofPattern(if (Lang.de) "d. MMM yyyy" else "MMM d, yyyy", Lang.locale))
 		}
 	}
 
@@ -57,9 +59,9 @@ object Threads {
 		val ago = ChronoUnit.DAYS.between(at.toLocalDate(), today)
 		return when {
 			ago == 0L -> at.format(DateTimeFormatter.ofPattern("HH:mm"))
-			ago in 1..6 -> at.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
-			at.year == today.year -> at.format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))
-			else -> at.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH))
+			ago in 1..6 -> at.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
+			at.year == today.year -> at.format(DateTimeFormatter.ofPattern(if (Lang.de) "d. MMM" else "MMM d", Lang.locale))
+			else -> at.format(DateTimeFormatter.ofPattern("MMM yyyy", Lang.locale))
 		}
 	}
 

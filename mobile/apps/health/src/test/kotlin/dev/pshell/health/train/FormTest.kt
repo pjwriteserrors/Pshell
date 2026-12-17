@@ -37,13 +37,35 @@ class FormTest {
 	}
 
 	@Test
+	fun `every exercise has its checked pattern`() {
+		val names = FormPattern.entries.map { it.name }.toSet()
+		for (e in library.exercises) assertTrue("${e.id}: ${e.form}", e.form in names)
+		assertEquals(FormPattern.Superman, of("Superman"))
+		assertEquals(FormPattern.Pushdown, of("Triceps Pushdown"))
+		assertEquals(FormPattern.Kickback, of("Tricep Dumbbell Kickback"))
+		assertEquals(FormPattern.Pulldown, of("Wide-Grip Lat Pulldown"))
+		assertEquals(FormPattern.SeatedRow, of("Seated Cable Rows"))
+		assertEquals(FormPattern.Run, of("Running, Treadmill"))
+		assertEquals(FormPattern.FoamRoll, of("Hamstring-SMR"))
+	}
+
+	@Test
+	fun `superman is reps with a short hold, not a 30 s stretch`() {
+		val g = Form.guide(library.exercises.first { it.id == "Superman" })
+		assertEquals(Tempo(1, 2, 1), g.tempo)
+		assertTrue(g.steps.size >= 3)
+		assertTrue(g.steps.any { "lower" in it.lowercase() })
+	}
+
+	@Test
 	fun `a hold has no up and down`() {
 		val plank = library.exercises.first { Form.pattern(it) == FormPattern.Plank && it.static }
 		assertEquals("hold", Form.guide(plank).tempo.toString())
 	}
 
 	@Test
-	fun `the instructions split into sentences`() {
+	fun `the instructions split into steps`() {
 		assertEquals(listOf("Lie down.", "Lift the hips.", "Lower again."), Form.steps("Lie down. Lift the hips. Lower again."))
+		assertEquals(listOf("Lie down. Knees bent.", "Lift the hips."), Form.steps("Lie down. Knees bent.\nLift the hips."))
 	}
 }

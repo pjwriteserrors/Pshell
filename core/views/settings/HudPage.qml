@@ -20,6 +20,9 @@ FocusScope {
 
 	property string title: "HUD haptics"
 	property bool active: false
+	// opened from the device hub: a way back
+	property bool backable: false
+	signal back()
 	// a key is being recorded: niri hands over its shortcuts
 	readonly property bool recording: root.recordingKey >= 0
 
@@ -728,6 +731,13 @@ FocusScope {
 		RowLayout {
 			Layout.fillWidth: true
 			spacing: 12
+
+			IconButton {
+				visible: root.backable
+				icon: "chevron_left"
+				tip: "Back"
+				onClicked: root.back()
+			}
 
 			ColumnLayout {
 				spacing: 2

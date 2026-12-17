@@ -1,5 +1,6 @@
 package dev.pshell.work.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -53,6 +54,7 @@ import dev.pshell.lib.widget.WSurface
 import dev.pshell.lib.widget.WText
 import dev.pshell.lib.widget.responsive
 import dev.pshell.work.App
+import dev.pshell.work.Links
 import dev.pshell.work.MainActivity
 import dev.pshell.work.R
 import dev.pshell.work.data.Agent
@@ -68,7 +70,7 @@ import kotlinx.coroutines.launch
 /**
  * The home screen widgets (docs/mockups/redesign/work-widgets.html): the
  * timer, todos (ticked on the widget), agents (answered yes on the
- * widget), water (a glass that fills, tap to drink) and the eye break.
+ * widget; opens System) and the eye break.
  * Every size has its own layout ([WSize]).
  */
 object Widgets {
@@ -80,7 +82,7 @@ object Widgets {
 		pending?.cancel()
 		pending = scope.launch {
 			delay(500)
-			for (widget in listOf(TimerWidget(), TodosWidget(), AgentsWidget(), WaterWidget(), EyesWidget())) runCatching { widget.updateAll(app) }
+			for (widget in listOf(TimerWidget(), TodosWidget(), AgentsWidget(), EyesWidget())) runCatching { widget.updateAll(app) }
 		}
 	}
 
@@ -205,10 +207,10 @@ class TimerWidget : GlanceAppWidget() {
 							Column(GlanceModifier.defaultWeight()) {
 								if (session != null) Clock(session, c.onAccent, 0) else WNumber(todayText, 22f, c.fg)
 								val line = when {
-									session == null -> "today"
+									session == null -> tr("today")
 									WSize.current == WSize.S31 -> headOf(session).ifEmpty { titleOf(session) }
-									session.state == "active" -> "running"
-									else -> "paused"
+									session.state == "active" -> tr("running")
+									else -> tr("paused")
 								}
 								WText(line, c.secondary(look), 11.5f)
 							}
@@ -220,8 +222,8 @@ class TimerWidget : GlanceAppWidget() {
 				WSize.S41 -> WSurface(c, WLook.Ink, onClick = open, padding = 12.dp) {
 					Row(GlanceModifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight()) {
-							WText(if (session != null) headOf(session).ifEmpty { "Timer" } else "No timer", sub, 11.5f)
-							WText(if (session != null) titleOf(session) else "${Say.hours(today)} today", ink, 14f, bold = true)
+							WText(if (session != null) headOf(session).ifEmpty { tr("Timer") } else tr("No timer"), sub, 11.5f)
+							WText(if (session != null) titleOf(session) else tr("%s today", Say.hours(today)), ink, 14f, bold = true)
 						}
 						if (session != null) Clock(session, ink, 0, GlanceModifier.padding(horizontal = 10.dp))
 						RoundButton(if (session == null) "play" else toggleIcon, 42.dp, c.accent, c.onAccent, toggle)
@@ -232,7 +234,7 @@ class TimerWidget : GlanceAppWidget() {
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
-					WLabel(if (session != null) session.projectName.ifEmpty { headOf(session) }.ifEmpty { "Timer" } else "Today", sub, "timer_outline")
+					WLabel(if (session != null) session.projectName.ifEmpty { headOf(session) }.ifEmpty { tr("Timer") } else tr("Today"), sub, "timer_outline")
 					if (session != null) {
 						Gap(4.dp)
 						WText(titleOf(session), ink, 13.5f, bold = true, maxLines = 2)
@@ -250,7 +252,7 @@ class TimerWidget : GlanceAppWidget() {
 				}
 				WSize.S32 -> WSurface(c, WLook.Ink, onClick = open, padding = 14.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel(if (session != null) headOf(session).ifEmpty { "Timer" } else "Today", sub, "timer_outline")
+						WLabel(if (session != null) headOf(session).ifEmpty { tr("Timer") } else tr("Today"), sub, "timer_outline")
 						Fill()
 						RoundButton(toggleIcon, 34.dp, c.accent, c.onAccent, toggle)
 					}
@@ -266,8 +268,8 @@ class TimerWidget : GlanceAppWidget() {
 				else -> WSurface(c, WLook.Ink, onClick = open, padding = 16.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 						Column(GlanceModifier.defaultWeight()) {
-							WLabel(if (session != null) headOf(session).ifEmpty { "Timer" } else "No timer", sub, "briefcase_outline")
-							WText(if (session != null) titleOf(session) else "Start tracking", ink, 17f, bold = true)
+							WLabel(if (session != null) headOf(session).ifEmpty { tr("Timer") } else tr("No timer"), sub, "briefcase_outline")
+							WText(if (session != null) titleOf(session) else tr("Start tracking"), ink, 17f, bold = true)
 						}
 						RoundButton(toggleIcon, 44.dp, c.accent, c.onAccent, toggle)
 						if (session != null) {
@@ -279,7 +281,7 @@ class TimerWidget : GlanceAppWidget() {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
 						if (session != null) Clock(session, ink, 2) else WNumber(todayText, 52f, ink.copy(alpha = 0.5f))
 						Fill()
-						WText("${Say.hours(today)} today", sub, 12f)
+						WText(tr("%s today", Say.hours(today)), sub, 12f)
 					}
 					Gap(8.dp)
 					Image(ImageProvider(strip(context, projects, PROJECT_COLORS(c), width - 32.dp, 8.dp, c.track)), null, GlanceModifier.fillMaxWidth().height(8.dp))
@@ -313,7 +315,7 @@ class TodosWidget : GlanceAppWidget() {
 						WNumber("${all.size}", 28f, c.fg)
 						if (size == WSize.S21) {
 							Gap(10.dp)
-							WText("open", c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
+							WText(tr("open"), c.fg, 14f, bold = true, modifier = GlanceModifier.defaultWeight())
 							WGlyph("format_list_checks", 22.dp, c.accent)
 						}
 					}
@@ -324,8 +326,8 @@ class TodosWidget : GlanceAppWidget() {
 						if (first != null) Check(first) else WGlyph("check_all", 22.dp, c.accent)
 						Gap(8.dp)
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.text ?: "Nothing open", c.fg, 13.5f, bold = true)
-							if (all.size > 1) WText("+${all.size - 1} open", c.muted, 11.5f)
+							WText(first?.text ?: tr("Nothing open"), c.fg, 13.5f, bold = true)
+							if (all.size > 1) WText(tr("+%d open", all.size - 1), c.muted, 11.5f)
 						}
 					}
 				}
@@ -333,14 +335,14 @@ class TodosWidget : GlanceAppWidget() {
 					val shown = when (size) { WSize.S22 -> 3; WSize.S32 -> 4; WSize.S42 -> 3; WSize.S43 -> 6; else -> 8 }
 					WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-							if (size == WSize.S43 || size == WSize.S44) WText("Todos", c.fg, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
-							else WLabel(if (size == WSize.S42) "Todos · ${all.size} open" else "Todos", c.muted, "format_list_checks")
+							if (size == WSize.S43 || size == WSize.S44) WText(tr("Todos"), c.fg, 17f, bold = true, modifier = GlanceModifier.defaultWeight())
+							else WLabel(if (size == WSize.S42) tr("Todos · %d open", all.size) else tr("Todos"), c.muted, "format_list_checks")
 							if (size != WSize.S43 && size != WSize.S44) Fill()
 							if (size == WSize.S42) RoundButton("plus", 32.dp, c.accent, c.onAccent, open)
 							else WNumber("${all.size}", if (size == WSize.S43 || size == WSize.S44) 22f else 16f, c.accent)
 						}
 						Fill()
-						if (all.isEmpty()) WText("Nothing open", c.muted, 13f)
+						if (all.isEmpty()) WText(tr("Nothing open"), c.muted, 13f)
 						for (task in all.take(shown)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
 							Check(task)
 							Gap(8.dp)
@@ -366,7 +368,7 @@ class AgentsWidget : GlanceAppWidget() {
 			val agents = app.repo.agents.collectAsState().value
 			val waiting = agents.filter { it.state == "waiting" }
 			val busy = agents.count { it.state == "busy" }
-			val open = actionStartActivity(Widgets.open(context, "agents"))
+			val open = actionStartActivity(Links.agents(context) ?: Widgets.open(context, "track"))
 			when (WSize.current) {
 				WSize.S11, WSize.S12 -> WSurface(amber, if (waiting.isNotEmpty()) WLook.Solid else WLook.Card, onClick = open, padding = 4.dp) {
 					val look = if (waiting.isNotEmpty()) WLook.Solid else WLook.Card
@@ -382,25 +384,25 @@ class AgentsWidget : GlanceAppWidget() {
 						Gap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
 							WNumber("${waiting.size}", 22f, if (waiting.isNotEmpty()) amber.accent else c.fg)
-							WText(if (WSize.current == WSize.S21) "waiting" else "waiting · $busy working", c.muted, 11.5f)
+							WText(if (WSize.current == WSize.S21) tr("waiting") else tr("waiting · %d working", busy), c.muted, 11.5f)
 						}
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Tone, onClick = open, padding = 14.dp) {
-					WLabel("Agents", c.muted, "robot_outline")
+					WLabel(tr("Agents"), c.muted, "robot_outline")
 					Fill()
 					WNumber("${waiting.size}", 54f, if (waiting.isNotEmpty()) amber.accent else c.fg)
-					WText(if (waiting.isNotEmpty()) "waiting · ${waiting.first().topic.ifEmpty { waiting.first().agent }}" else "waiting", c.muted, 11.5f)
-					WText("$busy working", c.muted, 11.5f)
+					WText(if (waiting.isNotEmpty()) tr("waiting · %s", waiting.first().topic.ifEmpty { waiting.first().agent }) else tr("waiting"), c.muted, 11.5f)
+					WText(tr("%d working", busy), c.muted, 11.5f)
 				}
 				else -> WSurface(c, WLook.Card, onClick = open, padding = 14.dp) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Agents", c.muted, "robot_outline")
+						WLabel(tr("Agents"), c.muted, "robot_outline")
 						Fill()
-						WText(if (WSize.current == WSize.S32) "${waiting.size} waiting" else "${waiting.size} waiting · $busy working", c.muted, 11.5f)
+						WText(if (WSize.current == WSize.S32) tr("%d waiting", waiting.size) else tr("%d waiting · %d working", waiting.size, busy), c.muted, 11.5f)
 					}
 					Fill()
-					if (waiting.isEmpty()) WText("Nobody waits for you", c.muted, 13f)
+					if (waiting.isEmpty()) WText(tr("Nobody waits for you"), c.muted, 13f)
 					for (agent in waiting.take(if (WSize.current == WSize.S32) 1 else if (WSize.current == WSize.S42) 2 else 5)) AgentRow(context, c, agent)
 				}
 			}
@@ -418,91 +420,8 @@ private fun AgentRow(context: Context, c: WColors, agent: Agent) {
 			WText(agent.question.ifEmpty { agent.pcName }, c.muted, 11.5f)
 		}
 		Gap(8.dp)
-		PillButton("Yes", 56.dp, 32.dp, c.accent, c.onAccent, actionSendBroadcast(Intent(context, ReplyReceiver::class.java).putExtra("text", "yes").putExtra("pc", agent.pc)
+		PillButton(tr("Yes"), 56.dp, 32.dp, c.accent, c.onAccent, actionSendBroadcast(Intent(context, ReplyReceiver::class.java).putExtra("text", "yes").putExtra("pc", agent.pc)
 			.putExtra("host", agent.pcName).putExtra("window", agent.window).putExtra("agent", agent.agent).putExtra("topic", agent.topic)))
-	}
-}
-
-// ── water: a tap adds a glass ──────────────────────────────────────────────
-class WaterWidget : GlanceAppWidget() {
-	override val sizeMode = responsive(WSize.S11, WSize.S21, WSize.S31, WSize.S22)
-
-	override suspend fun provideGlance(context: Context, id: GlanceId) {
-		val app = app(context)
-		provideContent {
-			val palette = app.palette.collectAsState().value
-			val c = WColors(palette, AppAccent.Work)
-			val breaks = app.repo.breaks.collectAsState().value
-			val goal = breaks.goalMl.takeIf { it > 0 } ?: 2500
-			val fill = if (breaks.known) breaks.waterMl / goal.toFloat() else 0f
-			val litres = if (breaks.known) "%.1f".format(breaks.waterMl / 1000.0) else "–"
-			val drink = Widgets.act(context, "drink")
-			val water = c.cyan
-			val onWater = Color(0xFF062A2B)
-			val width = LocalSize.current.width
-			when (WSize.current) {
-				WSize.S11, WSize.S12 -> WSurface(c, WLook.Card, onClick = drink, padding = 4.dp) {
-					Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-						Box(GlanceModifier.size(44.dp), contentAlignment = Alignment.Center) {
-							Image(ImageProvider(Pics.ring(context, listOf(fill to water), 44.dp, 5.dp, c.track)), null, GlanceModifier.size(44.dp))
-							WGlyph("cup_water", 20.dp, water)
-						}
-						Gap(2.dp)
-						WText("$litres l", c.fg, 11f, bold = true)
-					}
-				}
-				WSize.S21 -> WSurface(c, WLook.Card, onClick = drink, padding = 12.dp) {
-					Row(GlanceModifier.fillMaxSize().padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-						Column(GlanceModifier.defaultWeight()) {
-							Row(verticalAlignment = Alignment.Bottom) {
-								WNumber(litres, 22f, c.fg)
-								WText(" l", c.muted, 12f)
-							}
-							Gap(4.dp)
-							Image(ImageProvider(Pics.bar(context, fill, width - 80.dp, 6.dp, water, c.track)), null, GlanceModifier.fillMaxWidth().height(6.dp))
-						}
-						Gap(8.dp)
-						RoundButton("plus", 34.dp, water, onWater, drink)
-					}
-				}
-				WSize.S31, WSize.S41 -> WSurface(c, WLook.Card, onClick = drink, padding = 12.dp) {
-					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-						Tile("cup_water", 32.dp, water.copy(alpha = 0.16f), water)
-						Gap(10.dp)
-						Column(GlanceModifier.defaultWeight()) {
-							Row(verticalAlignment = Alignment.Bottom) {
-								WNumber(litres, 22f, c.fg)
-								WText(" / %.1f l".format(goal / 1000.0), c.muted, 12f)
-							}
-							Gap(4.dp)
-							Image(ImageProvider(Pics.bar(context, fill, width - 124.dp, 6.dp, water, c.track)), null, GlanceModifier.fillMaxWidth().height(6.dp))
-						}
-						Gap(8.dp)
-						RoundButton("plus", 34.dp, water, onWater, drink)
-					}
-				}
-				else -> WSurface(c, WLook.Card, onClick = actionStartActivity(Widgets.open(context, "track")), padding = 14.dp) {
-					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Water", c.muted, "cup_water")
-						Fill()
-						RoundButton("plus", 34.dp, water, onWater, drink)
-					}
-					Fill()
-					Row(verticalAlignment = Alignment.Bottom) {
-						WNumber(litres, 30f, c.fg)
-						WText(" / %.1f l".format(goal / 1000.0), c.muted, 12f)
-					}
-					Gap(8.dp)
-					Image(ImageProvider(Pics.bar(context, fill, width - 28.dp, 8.dp, water, c.track)), null, GlanceModifier.fillMaxWidth().height(8.dp))
-					Gap(8.dp)
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						WGlyph("eye_outline", 14.dp, c.accent)
-						Gap(6.dp)
-						WText(if (breaks.eyesLeft >= 0) "Eye break in ${breaks.eyesLeft} min" else "Eye break –", c.muted, 11.5f)
-					}
-				}
-			}
-		}
 	}
 }
 
@@ -540,14 +459,14 @@ class EyesWidget : GlanceAppWidget() {
 						Gap(10.dp)
 						Column(GlanceModifier.defaultWeight()) {
 							if (due) {
-								WText("Look away", c.content(look), 14f, bold = true)
-								if (WSize.current != WSize.S21) WText("20 seconds, far away", c.secondary(look), 11.5f)
+								WText(tr("Look away"), c.content(look), 14f, bold = true)
+								if (WSize.current != WSize.S21) WText(tr("20 seconds, far away"), c.secondary(look), 11.5f)
 							} else {
 								Row(verticalAlignment = Alignment.Bottom) {
 									WNumber(if (left >= 0) "$left" else "–", 22f, c.content(look))
 									WText(" min", c.secondary(look), 12f)
 								}
-								WText("eye break", c.secondary(look), 11.5f)
+								WText(tr("eye break"), c.secondary(look), 11.5f)
 							}
 						}
 						if (!due && WSize.current != WSize.S21) Image(ImageProvider(Pics.ring(context, listOf(fill to c.accent), 40.dp, 5.dp, c.track)), null, GlanceModifier.size(40.dp))
@@ -568,10 +487,6 @@ class TodosWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class AgentsWidgetReceiver : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget: GlanceAppWidget = AgentsWidget()
-}
-
-class WaterWidgetReceiver : GlanceAppWidgetReceiver() {
-	override val glanceAppWidget: GlanceAppWidget = WaterWidget()
 }
 
 class EyesWidgetReceiver : GlanceAppWidgetReceiver() {

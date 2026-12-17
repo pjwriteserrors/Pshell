@@ -65,7 +65,7 @@ fun Login(app: App) {
 				} catch (failure: ApiError) {
 					when {
 						failure.code == "totp" && !needCode -> needCode = true
-						failure.status == 0 -> error = "Server not reachable"
+						failure.status == 0 -> error = tr("Server not reachable")
 						else -> error = failure.message
 					}
 				} finally {
@@ -75,11 +75,11 @@ fun Login(app: App) {
 		}
 	}
 	Centered("server_network", "netcore") {
-		Field(name, { name = it }, "Name")
-		Field(password, { password = it }, "Password", password = true, onDone = if (needCode) null else submit)
-		if (needCode) Field(code, { code = it.filter(Char::isDigit).take(8) }, "Code", keyboard = KeyboardType.NumberPassword, onDone = submit)
+		Field(name, { name = it }, tr("Name"))
+		Field(password, { password = it }, tr("Password"), password = true, onDone = if (needCode) null else submit)
+		if (needCode) Field(code, { code = it.filter(Char::isDigit).take(8) }, tr("Code"), keyboard = KeyboardType.NumberPassword, onDone = submit)
 		error?.let { Text(it, color = Theme.colors.red, style = Theme.text(13f)) }
-		Btn("Sign in", submit, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = !busy && name.isNotBlank() && password.isNotEmpty())
+		Btn(tr("Sign in"), submit, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = !busy && name.isNotBlank() && password.isNotEmpty())
 	}
 }
 
@@ -95,16 +95,16 @@ fun Offline(app: App) {
 			if (!app.core.searching.value) app.core.find()
 		}
 	}
-	Centered("lan_disconnect", "Server not reachable") {
+	Centered("lan_disconnect", tr("Server not reachable")) {
 		Field(address, { address = it }, Addresses.HOME, keyboard = KeyboardType.Uri, onDone = {
 			app.core.useAddress(Addresses.normalize(address))
 			scope.launch { app.core.find() }
 		})
-		Btn("Connect", {
+		Btn(tr("Connect"), {
 			app.core.useAddress(Addresses.normalize(address))
 			scope.launch { app.core.find() }
 		}, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = !searching)
-		Btn("Search again", {
+		Btn(tr("Search again"), {
 			app.core.useAddress(null)
 			scope.launch { app.core.find() }
 		}, Modifier.fillMaxWidth(), primary = false, enabled = !searching)

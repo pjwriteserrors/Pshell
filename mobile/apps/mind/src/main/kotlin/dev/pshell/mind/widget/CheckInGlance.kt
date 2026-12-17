@@ -1,5 +1,6 @@
 package dev.pshell.mind.widget
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -53,25 +54,26 @@ class CheckInGlance : GlanceAppWidget() {
 			val checkIn = actionStartActivity(open(context, null))
 			val hour = LocalTime.now().hour
 			val greeting = when (hour) {
-				in 5..11 -> "Good morning"
-				in 12..17 -> "Good afternoon"
-				else -> "Good evening"
+				in 5..11 -> tr("Good morning")
+				in 12..17 -> tr("Good afternoon")
+				else -> tr("Good evening")
 			}
 			val palette = colors.palette
+			val day = when (hour) { in 5..11 -> tr("Morning"); in 12..17 -> tr("Afternoon"); else -> tr("Evening") }
 			val pill = @Composable { modifier: GlanceModifier -> Pill(colors, checkIn, modifier) }
 			when (val size = WSize.current) {
 				WSize.S11 -> Panel(colors.accent, checkIn, shape = WShape.Cookie, padding = 0.dp) {
 					Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { WGlyph("emoticon_outline", 30.dp, colors.onAccent) }
 				}
-				WSize.S21 -> ActionTile("emoticon_outline", "Check in", colors.accent, colors.onAccent, checkIn)
+				WSize.S21 -> ActionTile("emoticon_outline", tr("Check in"), colors.accent, colors.onAccent, checkIn)
 				WSize.S31 -> Panel(palette.surface, padding = 10.dp) {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						Row(GlanceModifier.defaultWeight().fillMaxHeight().clickable(checkIn), verticalAlignment = Alignment.CenterVertically) {
 							CookieButton("emoticon_outline", colors.accent, colors.onAccent, 46.dp)
 							Spacer(GlanceModifier.width(10.dp))
 							Column {
-								WText("Check in", colors.fg, 15f, bold = true)
-								WText(greeting.substringAfter(" ").replaceFirstChar(Char::uppercase), colors.muted, 12f)
+								WText(tr("Check in"), colors.fg, 15f, bold = true)
+								WText(day, colors.muted, 12f)
 							}
 						}
 						if (size == WSize.S31) RoundButton(WRITES[0].first, palette.surface2, colors.fg, 40.dp, actionStartActivity(open(context, WRITES[0].second)))
@@ -118,7 +120,7 @@ class CheckInGlance : GlanceAppWidget() {
 				WGlyph("emoticon_outline", 20.dp, colors.onAccent)
 				Spacer(GlanceModifier.width(8.dp))
 			}
-			WText("Check in", colors.onAccent, 14.5f, bold = true)
+			WText(tr("Check in"), colors.onAccent, 14.5f, bold = true)
 		}
 	}
 

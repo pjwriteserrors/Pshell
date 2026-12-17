@@ -1,5 +1,6 @@
 package dev.pshell.nas
 
+import dev.pshell.lib.ui.tr
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -46,7 +47,7 @@ class ShareActivity : ComponentActivity() {
 			val palette by app.palette.collectAsState()
 			PshellTheme(palette, dev.pshell.lib.ui.AppAccent.Nas) {
 				ShareSheet(app, uris) { saved ->
-					if (saved) Toast.makeText(this, getString(R.string.saving), Toast.LENGTH_SHORT).show()
+					if (saved) Toast.makeText(this, tr("Saving to the NAS"), Toast.LENGTH_SHORT).show()
 					finish()
 				}
 			}

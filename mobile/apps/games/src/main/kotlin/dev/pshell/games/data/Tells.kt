@@ -1,5 +1,7 @@
 package dev.pshell.games.data
 
+import dev.pshell.lib.ui.tr
+
 /**
  * What the phone tells of pcore's deals (nothing else notifies the phone of
  * them: pcore's `free_game` and `game_sale` events go to the shells): a game
@@ -24,12 +26,12 @@ object Tells {
 			if (!game.now || (game.until in 1 until now)) continue
 			val key = freeKey(game)
 			if (key in told) continue
-			out += Tell(key, FREE, "Free: ${game.title}", if (game.until > 0) "until ${Format.moment(game.until, now)}" else store(game.store), game.url)
+			out += Tell(key, FREE, tr("Free: %s", game.title), if (game.until > 0) tr("until %s", Format.moment(game.until, now)) else store(game.store), game.url)
 		}
 		for (wish in wishes) {
 			val before = discounts[wish.id] ?: 0
 			if (wish.atTarget && "target:${wish.id}" !in told) {
-				out += Tell("target:${wish.id}", SALE, "${wish.title} ${wish.text}", "Target ${Format.target(wish.target ?: 0)} reached", wish.url)
+				out += Tell("target:${wish.id}", SALE, "${wish.title} ${wish.text}", tr("Target %s reached", Format.target(wish.target ?: 0)), wish.url)
 			} else if (wish.discount > before) {
 				out += Tell("sale:${wish.id}:${wish.discount}", SALE, "${wish.title} −${wish.discount} %", wish.text, wish.url)
 			}

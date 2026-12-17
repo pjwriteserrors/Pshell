@@ -1,5 +1,7 @@
 package dev.pshell.remote.data
 
+import dev.pshell.lib.ui.tr
+
 /**
  * The command tiles (mockup screen 5): the shell's own actions through its
  * topics, then the member's commands (topic `commands`, id `cmd:<id>`).
@@ -8,17 +10,17 @@ package dev.pshell.remote.data
 data class Tile(val id: String, val label: String, val icon: String)
 
 object Tiles {
-	val LOCK = Tile("lock", "Lock", "lock_outline")
-	val SCREENSHOT = Tile("screenshot", "Screenshot", "monitor_screenshot")
-	val DND = Tile("dnd", "Do not disturb", "bell_off_outline")
-	val RECORD = Tile("record", "Record", "record_rec")
-	val BRIGHTNESS = Tile("brightness", "Brightness", "brightness_6")
-	val AWAKE = Tile("awake", "Keep awake", "coffee_outline")
-	val BLUETOOTH = Tile("bluetooth", "Bluetooth", "bluetooth")
-	val SLEEP = Tile("sleep", "Sleep", "sleep")
-	val STREAM = Tile("stream", "Stream", "cast_connected")
+	val LOCK get() = Tile("lock", tr("Lock"), "lock_outline")
+	val SCREENSHOT get() = Tile("screenshot", tr("Screenshot"), "monitor_screenshot")
+	val DND get() = Tile("dnd", tr("Do not disturb"), "bell_off_outline")
+	val RECORD get() = Tile("record", tr("Record"), "record_rec")
+	val BRIGHTNESS get() = Tile("brightness", tr("Brightness"), "brightness_6")
+	val AWAKE get() = Tile("awake", tr("Keep awake"), "coffee_outline")
+	val BLUETOOTH get() = Tile("bluetooth", tr("Bluetooth"), "bluetooth")
+	val SLEEP get() = Tile("sleep", tr("Sleep"), "sleep")
+	val STREAM get() = Tile("stream", tr("Stream"), "cast_connected")
 
-	val BUILTIN = listOf(LOCK, SCREENSHOT, DND, RECORD, BRIGHTNESS, AWAKE, BLUETOOTH, SLEEP)
+	val BUILTIN get() = listOf(LOCK, SCREENSHOT, DND, RECORD, BRIGHTNESS, AWAKE, BLUETOOTH, SLEEP)
 
 	/** the widget's four until others are picked (mockup screen 8) */
 	val WIDGET_DEFAULT = listOf(LOCK.id, SCREENSHOT.id, DND.id, STREAM.id)

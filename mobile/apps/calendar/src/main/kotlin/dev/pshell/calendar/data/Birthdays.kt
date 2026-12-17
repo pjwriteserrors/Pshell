@@ -1,5 +1,8 @@
 package dev.pshell.calendar.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.trn
+import dev.pshell.lib.ui.tr
 import java.time.LocalDate
 import java.time.MonthDay
 
@@ -84,9 +87,9 @@ object Birthdays {
 				val day = birthday.inYear(year)
 				if (day.isBefore(from) || day.isAfter(to)) continue
 				out += Event(
-					id = "birthday:${person.key}:$day", source = Source.Birthday, title = possessive(person.name) + " birthday",
+					id = "birthday:${person.key}:$day", source = Source.Birthday, title = if (Lang.de) tr("Birthday of %s", person.name) else possessive(person.name) + " birthday",
 					start = day.atStartOfDay(), end = day.plusDays(1).atStartOfDay(), allDay = true, tone = Tone.Birthday,
-					readOnly = true, ref = person.key, notes = birthday.age(day)?.let { "Turns $it" }.orEmpty(),
+					readOnly = true, ref = person.key, notes = birthday.age(day)?.let { tr("Turns %d", it) }.orEmpty(),
 				)
 			}
 		}

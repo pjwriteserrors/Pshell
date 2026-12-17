@@ -82,6 +82,7 @@ ColumnLayout {
 			implicitWidth: 28
 			implicitHeight: 28
 			icon: "tune"
+			tip: "Options"
 			iconSize: 15
 			checked: root.settings
 			onClicked: root.settings = !root.settings
@@ -284,10 +285,11 @@ ColumnLayout {
 						text: {
 							const item = card.item;
 							if (!item) return "";
-							if (card.done) return Format.bytes(item.total || item.received);
-							if (card.state_ === "failed") return "Failed";
+							const host = item.host ? `${item.host}  ·  ` : "";
+							if (card.done) return host + Format.bytes(item.total || item.received);
+							if (card.state_ === "failed") return host + "Failed";
 							const size = card.sized ? `${Format.bytes(item.received)} of ${Format.bytes(item.total)}` : Format.bytes(item.received);
-							return card.running ? size : `Paused  ·  ${size}`;
+							return host + (card.running ? size : `Paused  ·  ${size}`);
 						}
 						tabular: true
 						tone: card.state_ === "failed" ? Theme.danger : Theme.textMuted
@@ -324,6 +326,7 @@ ColumnLayout {
 					implicitHeight: 30
 					visible: card.running || card.state_ === "paused" || (card.state_ === "failed" && card.item.canResume)
 					icon: card.running ? "pause" : "play"
+					tip: card.running ? "Pause" : "Resume"
 					iconSize: 16
 					variant: "tonal"
 					onClicked: card.running ? Downloads.pause(card.modelData) : Downloads.resume(card.modelData)
@@ -334,6 +337,7 @@ ColumnLayout {
 					implicitHeight: 30
 					visible: card.done
 					icon: "folder_open"
+					tip: "Show in folder"
 					iconSize: 16
 					variant: "tonal"
 					onClicked: Downloads.reveal(card.modelData)
@@ -343,6 +347,7 @@ ColumnLayout {
 					implicitWidth: 30
 					implicitHeight: 30
 					icon: "close"
+					tip: card.running || card.state_ === "paused" ? "Cancel" : "Dismiss"
 					iconSize: 16
 					onClicked: card.running || card.state_ === "paused" ? Downloads.cancel(card.modelData) : Downloads.dismiss(card.modelData)
 				}

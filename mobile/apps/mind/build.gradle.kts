@@ -62,7 +62,8 @@ android {
 	}
 
 	packaging {
-		resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+		// automerge's jar carries the desktop libraries too; the APK takes androidnative's
+		resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF", "native/**")
 	}
 
 	testOptions {
@@ -90,6 +91,9 @@ dependencies {
 	implementation("androidx.work:work-runtime-ktx:2.11.2")
 	implementation("androidx.biometric:biometric:1.4.0")
 	implementation("org.bouncycastle:bcprov-jdk18on:1.80.2")
+	// the notes' texts (sync `notes`, Automerge documents as on the PCs; moved over from Work)
+	implementation("org.automerge:automerge:0.0.9")
+	runtimeOnly("org.automerge:androidnative:0.0.9")
 
 	testImplementation("junit:junit:4.13.2")
 }

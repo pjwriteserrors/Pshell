@@ -1,5 +1,6 @@
 package dev.pshell.health.data
 
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.os.Build
 import dev.pshell.health.watch.Link
@@ -138,11 +139,11 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 				}
 			}
 		}.getOrElse {
-			say("Could not read it")
+			say(tr("Could not read it"))
 			return@launch
 		}
 		file.delete()
-		say("${days.size} days, ${nights.size} nights and ${workouts.size} workouts from Gadgetbridge")
+		say(tr("%1\$d days, %2\$d nights and %3\$d workouts from Gadgetbridge", days.size, nights.size, workouts.size))
 		built(days, nights, workouts)
 	}
 
@@ -248,7 +249,7 @@ class Repo(private val context: Context, val core: CoreConnection, val prefs: Pr
 			core.call(pc.pc, "breaks", action, json(args) as JsonObject)
 			true
 		} catch (error: LinkError) {
-			say(error.message ?: "The PC is not reachable")
+			say(error.message ?: tr("The PC is not reachable"))
 			true
 		}
 	}

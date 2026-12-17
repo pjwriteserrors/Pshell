@@ -58,9 +58,9 @@ Item {
 	}
 	// the bands of the palette; a command without one is found by typing only
 	readonly property var commandGroups: [
+		{ id: "panels", label: "Panels" },
 		{ id: "tools", label: "Tools" },
 		{ id: "ai", label: "AI" },
-		{ id: "panels", label: "Panels" },
 		{ id: "system", label: "System" }
 	]
 	// command: what is typed after ">", aliases: what else may be typed (it
@@ -104,10 +104,12 @@ Item {
 		{ id: "bitwarden", plugin: "bitwarden", group: "tools", command: "pw", name: "Bitwarden", aliases: ["bw", "vault"], keywords: "password passwort login totp 2fa user" },
 		{ id: "identities", plugin: "identities", group: "tools", command: "identities", name: "Identities", keywords: "saved fake accounts", status: Identities.saved.length > 0 ? String(Identities.saved.length) : "" },
 		{ id: "phone", plugin: Phone.plugin, group: "tools", command: "phone", name: "Phone", keywords: `send ${Phone.name}` },
-		{ id: "chat", plugin: "chat", group: "ai", command: "chat", name: "Chat", keywords: "ai assistant" },
-		{ id: "chats", plugin: "chat", group: "ai", command: "chats", name: "Chats", keywords: "saved history" },
-		{ id: "ai-actions", plugin: "ai-actions", group: "ai", command: "ai", name: "AI", aliases: ["actions", "ki"], keywords: "explain summarize translate clipboard ask find files chat" },
-		{ id: "ollama", plugin: "ollama", group: "ai", command: "ollama", name: "Ollama", aliases: ["models"], keywords: "installed running" },
+		// the AI stop of the Tab ring: one tile, its switch leads to the history and the models
+		{ id: "chat", plugin: "chat", group: "ai", command: "chat", name: "AI", keywords: "chat assistant ollama" },
+		{ id: "chats", plugin: "chat", command: "chats", name: "Chats", keywords: "saved history ai" },
+		{ id: "ai-actions", plugin: "ai-actions", group: "ai", command: "ai", name: "AI Actions", aliases: ["actions", "ki"], keywords: "explain summarize translate clipboard ask find files chat" },
+		// in the AI tile's switch, or its own tile without the chat plugin
+		{ id: "ollama", plugin: "ollama", group: Plugins.on("chat") ? "" : "ai", command: "ollama", name: "Ollama", aliases: ["models"], keywords: "installed running ai" },
 		{ id: "messages", plugin: "messages", group: "panels", command: "messages", name: "Messages", aliases: ["msg"], keywords: "mail chats inbox", status: Messages.unread > 0 ? String(Messages.unread) : "" },
 		{ id: "mail", plugin: "mail", group: "panels", command: "mail", name: "New Mail", aliases: ["compose"], keywords: "write" },
 		{ id: "updates", plugin: "updates", group: "panels", command: "updates", name: "Updates", aliases: ["update"], keywords: "arch packages", status: Updates.count > 0 ? String(Updates.count) : "" },
@@ -255,13 +257,14 @@ Item {
 		const pinned = root.commandPins.map(token => root.flatCommands.find(command => command.command === token)).filter(command => command);
 		const used = root.flatCommands.filter(command => !command.children && root.commandUsage(command) > 0 && !root.commandPins.includes(command.command))
 			.sort((a, b) => root.commandUsage(b) - root.commandUsage(a));
-		add("Favourites", pinned.concat(used.slice(0, Math.max(0, 4 - pinned.length))), true);
+		const favourites = pinned.concat(used.slice(0, Math.max(0, 4 - pinned.length))).filter((command, at, all) => all.findIndex(other => other.command === command.command) === at);
+		add("Favourites", favourites, true);
 		for (const group of root.commandGroups)
-			add(group.label, root.commands.filter(command => command.group === group.id), false);
+			add(group.label, root.commands.filter(command => command.group === group.id && !favourites.some(fav => fav.command === command.command)), false);
 		return sections;
 	}
 	// what the tiles take, for the launcher's height (the palette's own measures)
-	readonly property real paletteHeight: root.paletteSections.reduce((sum, section) => sum + Math.ceil(section.cells.length / 4) * 52 - 6, 0) + Math.max(0, root.paletteSections.length - 1) * 14
+	readonly property real paletteHeight: root.paletteSections.reduce((sum, section) => sum + 20 + Math.ceil(section.cells.length / 4) * 52 - 6, 0) + Math.max(0, root.paletteSections.length - 1) * 14
 	readonly property var paletteCells: root.paletteSections.reduce((all, section) => all.concat(section.cells), [])
 	readonly property var paletteCommand: root.paletteCells[root.paletteIndex]?.match ? root.paletteCells[root.paletteIndex].command : null
 
@@ -337,7 +340,8 @@ Item {
 	readonly property bool inCalculatorMode: Plugins.on("calculator") && root.isCalculatorQuery(root.commandQuery)
 	readonly property bool inAiMode: Plugins.on("chat") && (root.commandQuery === "chats" || root.commandQuery.startsWith("chats "))
 	readonly property bool inChatMode: Plugins.on("chat") && (root.commandQuery === "chat" || root.commandQuery.startsWith("chat "))
-	readonly property bool inOllamaMode: Plugins.on("ollama") && root.commandQuery === "ollama"
+	readonly property bool inOllamaMode: Plugins.on("ollama") && (root.commandQuery === "ollama" || root.commandQuery.startsWith("ollama "))
+	readonly property string ollamaFilter: root.inOllamaMode ? root.commandQuery.slice(6).trim() : ""
 	// the phone and the chat pick their files here as well
 	readonly property bool inFileMode: ((Plugins.on("files") && !Plugins.on("filemanager")) || Phone.pickingFile) && (root.commandQuery === "file" || root.commandQuery.startsWith("file "))
 	// with the file manager on, >file finds files right here (FileFinderView)
@@ -388,6 +392,14 @@ Item {
 		return AiChat.aiChats.filter(chat => {
 			const title = String(chat?.title || "").toLowerCase();
 			return words.every(word => title.includes(word));
+		});
+	}
+	readonly property var filteredOllamaModels: {
+		const words = root.ollamaFilter.split(/\s+/).filter(word => word !== "");
+		if (words.length === 0) return AiChat.aiModels;
+		return AiChat.aiModels.filter(model => {
+			const name = String(model?.name || model?.model || "").toLowerCase();
+			return words.every(word => name.includes(word));
 		});
 	}
 	readonly property var filteredFileBrowserEntries: {
@@ -841,21 +853,39 @@ Item {
 		});
 	}
 
-	// Tab / Shift+Tab: apps → calculator → files → chat → chats → ollama,
-	// those whose plugin is on; the footer shows them as tabs
+	// Tab / Shift+Tab: apps → calculator → files → AI, those whose plugin is
+	// on; the footer shows them as tabs. AI holds chat, its history and the
+	// models, a switch at its top picks one
 	readonly property var modeCycle: [
-		{ mode: "apps", query: "", label: "Apps", glyph: "apps", plugin: "" },
-		{ mode: "calc", query: ">c ", label: "Calculator", glyph: "calculator", plugin: "calculator" },
-		{ mode: "files", query: ">file ", label: "Files", glyph: "folder", plugin: "files" },
-		{ mode: "chat", query: ">chat ", label: "Chat", glyph: "chat", plugin: "chat" },
-		{ mode: "chats", query: ">chats ", label: "Chats", glyph: "forum", plugin: "chat" },
-		{ mode: "ollama", query: ">ollama ", label: "Ollama", glyph: "robot", plugin: "ollama" }
-	].filter(entry => entry.plugin === "" || Plugins.on(entry.plugin))
+		{ modes: ["apps"], query: "", label: "Apps", glyph: "apps", on: true },
+		{ modes: ["calc"], query: ">c ", label: "Calculator", glyph: "calculator", on: Plugins.on("calculator") },
+		{ modes: ["files", "finder"], query: ">file ", label: "Files", glyph: "folder", on: Plugins.on("files") || Plugins.on("filemanager") },
+		{ modes: ["chat", "chats", "ollama"], query: ">chat ", label: "AI", glyph: "chat", on: Plugins.on("chat") || Plugins.on("ollama") }
+	].filter(entry => entry.on).map(entry => entry.query === ">chat " && !Plugins.on("chat") ? Object.assign({}, entry, { query: ">ollama " }) : entry)
+	readonly property int modeStop: root.modeCycle.findIndex(entry => entry.modes.includes(root.mode))
+	readonly property bool inAiStop: root.mode === "chat" || root.mode === "chats" || root.mode === "ollama"
+	readonly property var aiSubModes: [
+		{ value: "chat", label: "Chat", query: ">chat ", on: Plugins.on("chat") },
+		{ value: "chats", label: "History", query: ">chats ", on: Plugins.on("chat") },
+		{ value: "ollama", label: "Models", query: ">ollama ", on: Plugins.on("ollama") }
+	].filter(entry => entry.on)
 
 	function cycleMode(delta) {
 		const count = root.modeCycle.length;
-		const index = Math.max(0, root.modeCycle.findIndex(entry => entry.mode === root.mode));
+		const index = Math.max(0, root.modeStop);
 		root.setLauncherSearch(root.modeCycle[(index + delta + count) % count].query);
+	}
+
+	function openAiSubMode(value) {
+		const entry = root.aiSubModes.find(each => each.value === value);
+		if (!entry || entry.value === root.mode) return;
+		if (root.mode === "chat") {
+			AiChat.editingMessageId = "";
+			AiChat.clearPendingAttachments();
+			root.aiAttachmentPickerOpen = false;
+		}
+		root.setLauncherSearch(entry.query);
+		Qt.callLater(root.focusSearch);
 	}
 
 	function handleModeCycleKey(event) {
@@ -902,12 +932,6 @@ Item {
 
 
 
-	function openAiOverview() {
-		AiChat.editingMessageId = "";
-		AiChat.clearPendingAttachments();
-		root.aiAttachmentPickerOpen = false;
-		root.setLauncherSearch(">chats ");
-	}
 
 
 
@@ -1840,7 +1864,7 @@ Item {
 		case "server": return "A service of netcore";
 		case "remind": return "morgen 9 Arzt";
 		case "fil": return "Spool or colour";
-		case "apps": return "Search apps  ·  > for commands";
+		case "apps": return "Search apps";
 		default: return "";
 		}
 	}
@@ -1858,7 +1882,7 @@ Item {
 		case "tabs": return "Browser Tabs";
 		case "vault": return "Bitwarden";
 		case "browser-ws": return "Browser Workspaces";
-		case "ai": return "AI";
+		case "ai": return "AI Actions";
 		case "phone": return "Phone";
 		case "shots": return "Screenshots";
 		case "pictures": return "Pictures";
@@ -2004,6 +2028,7 @@ Item {
 
 		required property string key
 		required property string label
+		property color keyColor: Theme.layer2
 
 		spacing: 5
 
@@ -2011,7 +2036,7 @@ Item {
 			Layout.preferredHeight: 20
 			Layout.preferredWidth: Math.max(22, keyText.implicitWidth + 10)
 			radius: 6
-			color: Theme.layer2
+			color: hint.keyColor
 
 			StyledText {
 				id: keyText
@@ -2237,7 +2262,7 @@ Item {
 
 				z: 1
 				anchors.left: root.commandInputActive ? commandTokenBox.right : lead.right
-				anchors.leftMargin: root.commandInputActive ? 6 : 8
+				anchors.leftMargin: 8
 				anchors.right: trailing.left
 				anchors.rightMargin: 6
 				anchors.top: parent.top
@@ -2245,17 +2270,19 @@ Item {
 				anchors.bottom: parent.bottom
 				anchors.bottomMargin: 5
 				color: Theme.text
-				placeholderText: root.activeModeView
-					? root.modePlaceholder
-					: root.inChatMode
-					? (AiChat.editingMessageId !== "" ? "Edit your message" : "Message  ·  Shift+Enter for a new line")
-					: (root.inAiMode
-						? "Search chats"
-						: (root.inFileMode
-							? "Filter this folder"
-							: (root.inCalculatorMode
-								? "Expression, e.g. 12*(3+4)"
-								: (root.mode === "commands" ? "" : (root.commandInputActive ? "Arguments" : "Search apps  ·  > for commands  ·  /rpg")))))
+				placeholderText: {
+					if (root.activeModeView) return root.modePlaceholder;
+					switch (root.mode) {
+					case "apps": return "Search apps";
+					case "calc": return "12*(3+4)";
+					case "files": return "Filter this folder";
+					case "chat": return AiChat.editingMessageId !== "" ? "Edit your message" : "Message";
+					case "chats": return "Search chats";
+					case "ollama": return "Search models";
+					case "commands": return "";
+					}
+					return root.commandInputActive ? "Arguments" : "";
+				}
 				placeholderTextColor: Theme.textSubtle
 				selectedTextColor: Theme.text
 				selectionColor: Qt.alpha(Theme.primary, 0.35)
@@ -2389,6 +2416,13 @@ Item {
 				anchors.rightMargin: 9
 				y: root.inChatMode ? parent.height - height - 9 : (parent.height - height) / 2
 				spacing: 4
+
+				KeyHint {
+					visible: root.mode === "apps" && searchField.text === ""
+					key: ">"
+					label: "commands"
+					keyColor: Theme.layer3
+				}
 
 				IconButton {
 					visible: root.inChatMode && !AiChat.aiStreaming
@@ -3477,31 +3511,55 @@ Item {
 				}
 			}
 
+			// the AI stop: chat, its history, the models; stays put while they change
+			RowLayout {
+				id: aiSwitchRow
+
+				readonly property bool shown: root.inAiStop && root.aiSubModes.length > 1
+
+				z: 2
+				width: parent.width
+				height: 36
+				spacing: 8
+				opacity: aiSwitchRow.shown ? 1 : 0
+				visible: opacity > 0.01
+				enabled: aiSwitchRow.shown
+
+				Behavior on opacity {
+					Anim {
+						duration: Motion.short
+					}
+				}
+
+				Segmented {
+					Layout.preferredWidth: root.aiSubModes.length * 96
+					Layout.preferredHeight: 36
+					options: root.aiSubModes
+					current: root.mode
+					onSelected: value => root.openAiSubMode(value)
+				}
+
+				Item {
+					Layout.fillWidth: true
+				}
+
+				TextButton {
+					visible: root.mode === "chats"
+					text: "New chat"
+					icon: "plus"
+					variant: "filled"
+					onActivated: AiChat.startNewChat()
+				}
+			}
+
 			// saved chats
 			ModeLayer {
 				current: root.mode === "chats"
+				anchors.topMargin: aiSwitchRow.shown ? aiSwitchRow.height + 12 : 0
 
 				ColumnLayout {
 					anchors.fill: parent
 					spacing: 10
-
-					RowLayout {
-						Layout.fillWidth: true
-
-						StyledText {
-							Layout.fillWidth: true
-							text: "Chats"
-							font.pixelSize: Theme.size.heading
-							font.weight: Font.Bold
-						}
-
-						TextButton {
-							text: "New chat"
-							icon: "plus"
-							variant: "filled"
-							onActivated: AiChat.startNewChat()
-						}
-					}
 
 					Item {
 						Layout.fillWidth: true
@@ -3579,6 +3637,7 @@ Item {
 			// ollama manager
 			ModeLayer {
 				current: root.mode === "ollama"
+				anchors.topMargin: aiSwitchRow.shown ? aiSwitchRow.height + 12 : 0
 
 				ColumnLayout {
 					anchors.fill: parent
@@ -3741,7 +3800,7 @@ Item {
 							anchors.fill: parent
 							clip: true
 							spacing: 2
-							model: AiChat.aiModels
+							model: root.filteredOllamaModels
 							boundsBehavior: Flickable.StopAtBounds
 							ScrollBar.vertical: ThinScrollBar {}
 
@@ -3790,10 +3849,10 @@ Item {
 
 						EmptyState {
 							anchors.centerIn: parent
-							visible: !AiChat.aiModelsLoading && AiChat.aiModels.length === 0
+							visible: !AiChat.aiModelsLoading && root.filteredOllamaModels.length === 0
 							icon: "robot"
-							title: "No models installed"
-							subtitle: "Pull one above to start chatting."
+							title: AiChat.aiModels.length === 0 ? "No models installed" : "No matching models"
+							subtitle: AiChat.aiModels.length === 0 ? "Pull one above to start chatting." : ""
 						}
 					}
 
@@ -3811,6 +3870,7 @@ Item {
 			// chat
 			ModeLayer {
 				current: root.mode === "chat"
+				anchors.topMargin: aiSwitchRow.shown ? aiSwitchRow.height + 12 : 0
 
 				ColumnLayout {
 					anchors.fill: parent
@@ -3822,12 +3882,6 @@ Item {
 						Layout.fillWidth: true
 						spacing: 8
 						z: 5
-
-						IconButton {
-							icon: "arrow_left"
-							variant: "tonal"
-							onClicked: root.openAiOverview()
-						}
 
 						ColumnLayout {
 							Layout.fillWidth: true
@@ -4599,7 +4653,7 @@ Item {
 			Item {
 				id: modeStrip
 
-				readonly property int currentIndex: root.modeCycle.findIndex(entry => entry.mode === root.mode)
+				readonly property int currentIndex: root.modeStop
 
 				Layout.preferredWidth: modeTabs.width
 				Layout.preferredHeight: 30

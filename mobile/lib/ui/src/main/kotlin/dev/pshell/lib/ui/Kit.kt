@@ -1,6 +1,11 @@
 package dev.pshell.lib.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -328,47 +333,55 @@ val DockSpace: Dp = 104.dp
 /**
  * `.dock`: the floating bottom bar; the selected tab grows into a pill
  * with its label. Put it in a Box over the content, aligned to the bottom.
+ * [visible] false slides it away: on pages below a tab (`visible = page == null`).
  */
 @Composable
-fun Dock(items: List<DockItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Dock(items: List<DockItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, visible: Boolean = true) {
 	val c = Theme.colors
-	Row(
-		modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).fillMaxWidth().height(66.dp)
-			.shadow(18.dp, RoundedCornerShape(33.dp)).clip(RoundedCornerShape(33.dp))
-			.background(c.surface2.copy(alpha = 0.94f).compositeOver(c.bg)).border(1.dp, c.line.copy(alpha = 0.5f), RoundedCornerShape(33.dp))
-			.padding(horizontal = 8.dp),
-		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround,
+	AnimatedVisibility(
+		visible, modifier,
+		enter = slideInVertically(tween(Theme.Motion.medium, easing = Theme.Motion.standard)) { it } + fadeIn(tween(Theme.Motion.medium)),
+		exit = slideOutVertically(tween(Theme.Motion.medium, easing = Theme.Motion.standard)) { it } + fadeOut(tween(Theme.Motion.medium)),
 	) {
-		items.forEachIndexed { index, item ->
-			val on = index == selected
-			val background by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(Theme.Motion.medium), label = "dock")
-			Row(
-				Modifier.height(46.dp).clip(CircleShape).background(background).clickable { onSelect(index) }.animateContentSize(tween(Theme.Motion.medium, easing = Theme.Motion.standard))
-					.padding(horizontal = if (on) 16.dp else 13.dp),
-				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-			) {
-				Glyph(item.icon, 23f, if (on) c.primary else c.muted)
-				if (on) Text(item.label, color = c.primary, style = Theme.text(13.5f, 650), maxLines = 1)
+		Row(
+			Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).fillMaxWidth().height(66.dp)
+				.shadow(18.dp, RoundedCornerShape(33.dp)).clip(RoundedCornerShape(33.dp))
+				.background(c.surface2.copy(alpha = 0.94f).compositeOver(c.bg)).border(1.dp, c.line.copy(alpha = 0.5f), RoundedCornerShape(33.dp))
+				.padding(horizontal = 8.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround,
+		) {
+			items.forEachIndexed { index, item ->
+				val on = index == selected
+				val background by animateColorAsState(if (on) c.accentSoft else Color.Transparent, tween(Theme.Motion.medium), label = "dock")
+				Row(
+					Modifier.height(46.dp).clip(CircleShape).background(background).clickable { onSelect(index) }.animateContentSize(tween(Theme.Motion.medium, easing = Theme.Motion.standard))
+						.padding(horizontal = if (on) 16.dp else 13.dp),
+					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+				) {
+					Glyph(item.icon, 23f, if (on) c.primary else c.muted)
+					if (on) Text(item.label, color = c.primary, style = Theme.text(13.5f, 650), maxLines = 1)
+				}
 			}
 		}
 	}
 }
 
-/** `.mini`: the strip above the dock (mini player, running timer) */
+/** `.mini`: the strip above the dock (mini player, running timer); [dock] false (dock hidden on a page) moves it down to the edge */
 @Composable
-fun AboveDock(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
+fun AboveDock(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, dock: Boolean = true, content: @Composable RowScope.() -> Unit) {
 	val c = Theme.colors
+	val bottom by animateDpAsState(if (dock) 92.dp else 14.dp, tween(Theme.Motion.medium, easing = Theme.Motion.standard), label = "mini")
 	Row(
-		modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 92.dp).fillMaxWidth().height(62.dp)
+		modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = bottom).fillMaxWidth().height(62.dp)
 			.shadow(12.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(c.surface2.copy(alpha = 0.96f).compositeOver(c.bg))
 			.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp),
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
 	)
 }
 
-/** the padding a scrolling screen needs so the dock (and [aboveDock]) never cover its end */
-fun dockPadding(aboveDock: Boolean = false, horizontal: Dp = 18.dp) =
-	PaddingValues(start = horizontal, end = horizontal, bottom = DockSpace + if (aboveDock) 70.dp else 0.dp)
+/** the padding a scrolling screen needs so the dock (and [aboveDock]) never cover its end; [dock] false: a page below a tab */
+fun dockPadding(aboveDock: Boolean = false, horizontal: Dp = 18.dp, dock: Boolean = true) =
+	PaddingValues(start = horizontal, end = horizontal, bottom = (if (dock) DockSpace else 24.dp) + if (aboveDock) 70.dp else 0.dp)
 
 /** a fixed-width spacer for rows of the kit */
 @Composable

@@ -144,7 +144,7 @@ Item {
 		visible: root.rows.length === 0
 		icon: "music_note"
 		title: root.words ? "No song by that name" : "Nothing played yet"
-		subtitle: root.words ? "" : "Open a song in Files, or drop some on the player"
+		subtitle: ""
 	}
 
 	ListView {

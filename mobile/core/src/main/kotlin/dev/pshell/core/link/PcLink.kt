@@ -1,5 +1,6 @@
 package dev.pshell.core.link
 
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.parseJson
 import kotlinx.coroutines.CompletableDeferred
@@ -193,7 +194,7 @@ class PcLink(
 			val url = Protocol.base(where, peer.port).newBuilder().encodedPath(path).build()
 			val http = client().newBuilder().pingInterval(0, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 			http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-				if (!response.isSuccessful) throw LinkError("failed", "The PC answered ${response.code}")
+				if (!response.isSuccessful) throw LinkError("failed", tr("The PC answered %d", response.code))
 				response.body.byteStream().copyTo(sink)
 			}
 		}
@@ -213,9 +214,9 @@ class PcLink(
 		http.newCall(Request.Builder().url(Protocol.uploadUrl(where, peer.port, name, query)).put(body).build()).execute().use { response ->
 			when {
 				response.isSuccessful -> parseJson(response.body.string())
-				response.code == 403 -> throw LinkError("plugin-off", "Files are off on the PC")
-				response.code == 404 -> throw LinkError("gone", "That folder is gone")
-				else -> throw LinkError("failed", "The PC answered ${response.code}")
+				response.code == 403 -> throw LinkError("plugin-off", tr("Files are off on the PC"))
+				response.code == 404 -> throw LinkError("gone", tr("That folder is gone"))
+				else -> throw LinkError("failed", tr("The PC answered %d", response.code))
 			}
 		}
 	}
@@ -223,7 +224,7 @@ class PcLink(
 	private fun dropped() {
 		answering.values.forEach { it.cancel() }
 		answering.clear()
-		pending.values.forEach { it.completeExceptionally(LinkError("offline", "Connection lost")) }
+		pending.values.forEach { it.completeExceptionally(LinkError("offline", tr("Connection lost"))) }
 		pending.clear()
 		states.values.forEach { it.value = null }
 		if (mutableAddress.value != null) {

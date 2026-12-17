@@ -219,6 +219,7 @@ Item {
 	}
 
 	component MenuKey: IconButton {
+		tipShown: false
 		id: key
 
 		property string tip: ""

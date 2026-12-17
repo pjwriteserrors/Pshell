@@ -23,6 +23,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import dev.pshell.lib.ui.Ask
+import dev.pshell.lib.ui.Card
+import dev.pshell.lib.ui.Field
+import dev.pshell.lib.ui.tr
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -200,5 +209,26 @@ fun PhotoTile(path: String, video: Boolean, modifier: Modifier = Modifier, onCli
 	Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Brush.linearGradient(listOf(Color(0xFF5B4636), Color(0xFF2C2620)))).clickable(onClick = onClick)) {
 		PendingImage(app.nas.thumbUrl(path), app.images, Modifier.fillMaxSize())
 		if (video) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) { Glyph("play", 14f, Color.White) }
+	}
+}
+
+/** The NAS does not answer. */
+@Composable
+fun Unreachable(app: App) {
+	val problem by app.nas.problem.collectAsState()
+	Card {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+			Glyph("nas", 22f, Theme.colors.muted)
+			Text(problem.ifEmpty { tr("NAS not reachable") }, color = Theme.colors.fg, style = Theme.text(14f))
+		}
+	}
+}
+
+/** A name asked for: a new folder, a rename. */
+@Composable
+fun NameDialog(title: String, start: String, confirm: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+	var name by remember { mutableStateOf(start) }
+	Ask(title, confirm, enabled = name.isNotBlank() && '/' !in name, onConfirm = { onDone(name.trim()) }, onDismiss = onDismiss) {
+		Field(name, { name = it }, tr("Name"), onDone = { if (name.isNotBlank() && '/' !in name) onDone(name.trim()) })
 	}
 }

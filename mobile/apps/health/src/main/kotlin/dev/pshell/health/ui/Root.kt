@@ -1,5 +1,6 @@
 package dev.pshell.health.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -44,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.pshell.health.App
-import dev.pshell.health.data.Headache
 import dev.pshell.lib.link.CoreConnection
 import dev.pshell.lib.ui.Btn
 import dev.pshell.lib.ui.Glyph
@@ -72,32 +72,40 @@ interface Shell {
 	/** a photo from the camera, or one of the gallery */
 	fun photo(gallery: Boolean, done: (android.graphics.Bitmap) -> Unit)
 
+	/** the text on a picture (ML Kit, on the phone), null when there is none */
+	fun read(bitmap: android.graphics.Bitmap, done: (String?) -> Unit)
+
 	/** the screen stays on (a workout) */
 	fun keepOn(on: Boolean)
 }
 
-/** The tabs (docs/mockups/health-tabs.html): training's areas, the watch as one tab of its own. */
+/** The tabs (docs/mockups/redesign/structure-daily.html): training's areas, the watch as one tab of its own; the album is Progress › Cards. */
 enum class TabId(val label: String, val icon: String) {
 	Plan("Plan", "calendar_today"),
 	Food("Food", "silverware_fork_knife"),
 	Progress("Progress", "chart_line"),
-	Album("Album", "cards_outline"),
 	Watch("Watch", "watch");
 
 	val training get() = this != Watch
 }
 
-/** The Watch tab's own tabs: what it measured and the watch itself. */
-enum class WatchTab(val label: String) { Today("Today"), Sleep("Sleep"), Body("Body"), Insights("Insights"), Device("Device") }
+/** The Watch tab's segments: what it measured (the watch itself is in Settings › Watch). */
+enum class WatchTab(val label: String) { Today("Today"), Sleep("Sleep"), Body("Body"), Insights("Insights") }
 
 sealed interface Page {
 	data object Water : Page
 	data object Setup : Page
 	data object Faces : Page
 	data object Notify : Page
+	/** the one settings page (the cog on Plan) */
 	data object Settings : Page
+	/** the watch: link, battery, fetch, find, alarms (Settings › Watch › Device) */
+	data object Device : Page
+	/** every setting the watch reports */
+	data object WatchSettings : Page
+	/** progress photos: how often, when, where they go (Settings › Progress photos) */
+	data object PhotoSettings : Page
 	data object Hidden : Page
-	data object Headaches : Page
 
 	// Train (docs/mockups/workout-planner.html): open within the tab, the bar stays
 	data object Feel : Page
@@ -105,11 +113,15 @@ sealed interface Page {
 	data class AddFood(val request: String? = null, val camera: Boolean = false) : Page
 	data object FindFood : Page
 	data object Nutrients : Page
+	/** a day's nutrients, [open] one with its sources */
+	data class NutrientsDay(val day: java.time.LocalDate, val open: String? = null) : Page
 	data class NewDish(val dish: String? = null) : Page
 	data object AddIngredient : Page
 	data object Profile : Page
-	data object TrainSettings : Page
 	data class Levels(val ladder: String?, val group: String) : Page
+	/** a booked stretching session, new when [id] is null (docs/health-stretching.md) */
+	data class StretchExtra(val id: Int? = null) : Page
+	data object PostureCheck : Page
 
 	// Body (docs/mockups/train-body-photos.html)
 	data object Measurements : Page
@@ -126,17 +138,27 @@ sealed interface Page {
 }
 
 sealed interface Sheet {
-	/** a new one (null) or one to change */
-	data class Headache(val entry: dev.pshell.health.data.Headache?) : Sheet
-
 	/** a new alarm at a free place, or one to change */
 	data class Alarm(val alarm: dev.pshell.zepp.Alarm) : Sheet
 
 	/** a saved dish or ingredient (`dish:…` / `ing:…` of `food`) eaten */
-	data class Eat(val ref: String) : Sheet
+	/** [piece]: the "one piece" editor open (from a dish part without one) */
+	data class Eat(val ref: String, val piece: Boolean = false) : Sheet
+
+	/** an `ate:` record of the food log */
+	data class Eaten(val id: String) : Sheet
 
 	/** how to do an exercise right (the active workout) */
 	data class Form(val exercise: String) : Sheet
+
+	/** a scanned product without values: the label's photo or an estimate (in a dish being built) */
+	data class Facts(val ref: String) : Sheet
+
+	/** the workout's ✕: continue later, end and save, discard */
+	data object StopWorkout : Sheet
+
+	/** the parked workout's End: save or discard */
+	data object EndParked : Sheet
 }
 
 class Nav {
@@ -165,10 +187,6 @@ class Nav {
 		go(TabId.Watch)
 	}
 
-	fun headache(entry: Headache? = null) {
-		sheet = Sheet.Headache(entry)
-	}
-
 	fun alarm(alarm: Alarm) {
 		sheet = Sheet.Alarm(alarm)
 	}
@@ -182,9 +200,9 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 		val account by app.core.account.collectAsState()
 		Box(Modifier.fillMaxSize().background(Theme.colors.bg)) {
 			when {
-				status == CoreConnection.Status.Missing -> Needs("Install netcore", shell::openCore)
-				status == CoreConnection.Status.Denied -> Needs("Open netcore", shell::openCore)
-				status == CoreConnection.Status.Connected && account == null -> Needs("Sign in with netcore", shell::openCore)
+				status == CoreConnection.Status.Missing -> Needs(tr("Install netcore"), shell::openCore)
+				status == CoreConnection.Status.Denied -> Needs(tr("Open netcore"), shell::openCore)
+				status == CoreConnection.Status.Connected && account == null -> Needs(tr("Sign in with netcore"), shell::openCore)
 				else -> Main(app, shell, nav)
 			}
 		}
@@ -195,7 +213,7 @@ fun Root(app: App, shell: Shell, nav: Nav) {
 private fun Needs(action: String, onClick: () -> Unit) {
 	Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
 		Glyph("heart_pulse", 48f, Theme.colors.primary)
-		Text("netcore", Modifier.padding(top = 14.dp, bottom = 22.dp), color = Theme.colors.fg, style = Theme.text(20f, 700), textAlign = TextAlign.Center)
+		Text(tr("netcore"), Modifier.padding(top = 14.dp, bottom = 22.dp), color = Theme.colors.fg, style = Theme.text(20f, 700), textAlign = TextAlign.Center)
 		Btn(action, onClick)
 	}
 }
@@ -226,7 +244,6 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 		snackbar.showSnackbar(text)
 	}
 	Topics(app)
-	BackHandler(nav.sheet != null) { nav.sheet = null }
 	BackHandler(nav.sheet == null && nav.pages.isNotEmpty()) { nav.pop() }
 	BackHandler(nav.sheet == null && nav.pages.isEmpty() && nav.tab != TabId.Plan) { nav.go(TabId.Plan) }
 	val page = nav.pages.lastOrNull()
@@ -240,7 +257,6 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 							WatchTab.Sleep -> SleepScreen(app, nav)
 							WatchTab.Body -> BodyScreen(app, nav)
 							WatchTab.Insights -> InsightsScreen(app, nav)
-							WatchTab.Device -> WatchScreen(app, shell, nav)
 						}
 						else -> TrainScreen(app, shell, nav)
 					}
@@ -248,19 +264,23 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 					Page.Setup -> SetupPage(app, shell, nav)
 					Page.Faces -> FacesPage(app, nav)
 					Page.Notify -> NotifyPage(app, shell, nav)
-					Page.Settings -> SettingsPage(app, nav)
+					Page.Settings -> HealthSettings(app, shell, nav)
+					Page.Device -> WatchScreen(app, shell, nav)
+					Page.WatchSettings -> WatchSettingsPage(app, nav)
+					Page.PhotoSettings -> PhotoSettingsPage(app, nav)
 					Page.Hidden -> HiddenPage(app, nav)
-					Page.Headaches -> HeadachesPage(app, nav)
 					Page.Feel -> FeelPage(app, nav)
 					Page.Workout -> WorkoutPage(app, shell, nav)
 					is Page.AddFood -> key(page) { AddFoodPage(app, shell, nav, page) }
 					Page.FindFood -> FindFoodPage(app, shell, nav)
 					Page.Nutrients -> NutrientsPage(app, nav)
+					is Page.NutrientsDay -> key(page) { NutrientsPage(app, nav, page.day, page.open) }
 					is Page.NewDish -> key(page) { NewDishPage(app, nav, page.dish) }
 					Page.AddIngredient -> AddIngredientPage(app, shell, nav)
 					Page.Profile -> ProfilePage(app, nav)
-					Page.TrainSettings -> TrainSettingsPage(app, nav)
 					is Page.Levels -> key(page) { LevelsPage(app, nav, page) }
+					is Page.StretchExtra -> key(page) { StretchExtraPage(app, nav, page.id) }
+					Page.PostureCheck -> PostureCheckPage(app, nav)
 					Page.Measurements -> MeasurementsPage(app, nav)
 					is Page.Measure -> key(page) { MeasurePage(app, nav, page) }
 					Page.MeasureHistory -> MeasureHistoryPage(app, nav)
@@ -276,12 +296,11 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 				}
 			}
 			val address by app.prefs.address.flow.collectAsState()
-			val cards = remember(repo.version.collectAsState().value) { repo.train.hasProfile() && repo.train.trainer().profile.features.cards }
-			// no Watch tab without a watch (it is chosen in Train settings then); Album only with the cards
-			val tabs = TabId.entries.filter { (it != TabId.Watch || address.isNotEmpty() || nav.tab == TabId.Watch) && (it != TabId.Album || cards) }
+			// no Watch tab without a watch (it is chosen in Settings › Watch then)
+			val tabs = TabId.entries.filter { it != TabId.Watch || address.isNotEmpty() || nav.tab == TabId.Watch }
 			if (page == null || nav.tab.training && page != Page.Workout && page != Page.Camera && page !is CardsPage.Reveal) NavBar(tabs, nav.tab) { nav.go(it) }
 		}
-		Sheets(app, nav)
+		Sheets(app, shell, nav)
 	}
 }
 
@@ -289,34 +308,32 @@ private fun Main(app: App, shell: Shell, nav: Nav) {
 @Composable
 private fun NavBar(tabs: List<TabId>, selected: TabId, onSelect: (TabId) -> Unit) {
 	Box(Modifier.fillMaxWidth().background(Theme.colors.bg)) {
-		dev.pshell.lib.ui.Dock(tabs.map { dev.pshell.lib.ui.DockItem(it.icon, it.label) }, tabs.indexOf(selected).coerceAtLeast(0), { onSelect(tabs[it]) })
+		dev.pshell.lib.ui.Dock(tabs.map { dev.pshell.lib.ui.DockItem(it.icon, tr(it.label)) }, tabs.indexOf(selected).coerceAtLeast(0), { onSelect(tabs[it]) })
 	}
 }
 
-/** The sheets over everything: a headache's, an alarm's. */
+/** The sheets over everything (the kit's one sheet). */
 @Composable
-private fun Sheets(app: App, nav: Nav) {
-	val sheet = nav.sheet
-	AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
-		Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null) { nav.sheet = null })
-	}
-	AnimatedVisibility(sheet != null, Modifier.fillMaxSize(), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-			var last by remember { mutableStateOf(sheet) }
-			if (sheet != null) last = sheet
-			Column(
-				Modifier.fillMaxWidth().heightIn(max = 720.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Theme.colors.surface)
-					.clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 20.dp),
-			) {
-				Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 5.dp).clip(RoundedCornerShape(2.dp)).background(Theme.colors.surface3))
-				when (val shown = last) {
-					is Sheet.Headache -> key(shown) { HeadacheSheet(app, nav, shown.entry) }
-					is Sheet.Alarm -> key(shown) { AlarmSheet(app, nav, shown.alarm) }
-					is Sheet.Eat -> key(shown) { EatSheet(app, nav, shown.ref) }
-					is Sheet.Form -> key(shown) { FormSheet(app, nav, shown.exercise) }
-					null -> Unit
-				}
-			}
+private fun Sheets(app: App, shell: Shell, nav: Nav) {
+	val sheet = nav.sheet ?: return
+	// the exercise guide scrolls itself
+	dev.pshell.lib.ui.KitSheet({ nav.sheet = null }, scroll = sheet !is Sheet.Form) {
+		when (sheet) {
+			is Sheet.Alarm -> key(sheet) { AlarmSheet(app, nav, sheet.alarm) }
+			is Sheet.Eat -> key(sheet) { EatSheet(app, shell, nav, sheet.ref, sheet.piece) }
+			is Sheet.Facts -> key(sheet) { FactsSheet(app, shell, nav, sheet.ref) }
+			is Sheet.Eaten -> key(sheet) { EatenSheet(app, nav, sheet.id) }
+			is Sheet.Form -> key(sheet) { FormSheet(app, nav, sheet.exercise) }
+			Sheet.StopWorkout -> StopWorkoutSheet(app, nav)
+			Sheet.EndParked -> EndParkedSheet(app, nav)
 		}
 	}
+}
+
+/** Another pshell app at one of its tabs (Mind's Today, Kitchen's Cook, Calendar's Today); nothing when it is not installed. */
+fun openApp(context: android.content.Context, pkg: String, tab: String = "", extras: Map<String, String> = emptyMap()) {
+	val intent = android.content.Intent().setClassName(pkg, "$pkg.MainActivity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+	if (tab.isNotEmpty()) intent.putExtra("tab", tab)
+	extras.forEach { (k, v) -> intent.putExtra(k, v) }
+	runCatching { context.startActivity(intent) }
 }

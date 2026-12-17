@@ -1,5 +1,6 @@
 package dev.pshell.games.ui
 
+import dev.pshell.lib.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,10 @@ import dev.pshell.games.data.Stats
 import dev.pshell.lib.ui.Bar
 import dev.pshell.lib.ui.BigNumber
 import dev.pshell.lib.ui.Card
+import dev.pshell.lib.ui.ChipRow
+import dev.pshell.lib.ui.EmptyState
+import dev.pshell.lib.ui.KitChip
+import dev.pshell.lib.ui.PageHeader
 import dev.pshell.lib.ui.Label
 import dev.pshell.lib.ui.Theme
 import java.time.Instant
@@ -50,10 +55,14 @@ fun StatsScreen(app: App, nav: Nav) {
 	val top = week.days.maxOrNull()?.coerceAtLeast(1) ?: 1
 
 	Body({ app.repo.refresh() }) {
-		BigHead("Stats") { Pill(if (back == 0) "This week" else "Last week", false) { back = 1 - back } }
+		PageHeader(tr("Stats"))
+		ChipRow(Modifier.padding(bottom = 8.dp)) {
+			KitChip(tr("This week"), back == 0) { back = 0 }
+			KitChip(tr("Last week"), back == 1) { back = 1 }
+		}
 		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-			Big(Format.duration(today), "Today", Modifier.weight(1f))
-			Big(Format.duration(week.total), if (back == 0) "This week" else "Last week", Modifier.weight(1f))
+			Big(Format.duration(today), tr("Today"), Modifier.weight(1f))
+			Big(Format.duration(week.total), if (back == 0) tr("This week") else tr("Last week"), Modifier.weight(1f))
 		}
 		Card {
 			Row(Modifier.fillMaxWidth().height(130.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -71,8 +80,8 @@ fun StatsScreen(app: App, nav: Nav) {
 				}
 			}
 		}
-		Label("Most played")
-		if (week.most.isEmpty()) Quiet("Nothing played")
+		Label(tr("Most played"))
+		if (week.most.isEmpty()) EmptyState("chart_bar", tr("Nothing played"))
 		else Card(tight = true) {
 			val most = week.most.first().seconds.coerceAtLeast(1)
 			for (played in week.most.take(6)) Row(

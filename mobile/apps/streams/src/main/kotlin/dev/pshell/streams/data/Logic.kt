@@ -1,5 +1,7 @@
 package dev.pshell.streams.data
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -114,12 +116,12 @@ object Format {
 	fun left(progress: Progress?, duration: Double): String {
 		val total = progress?.dur?.takeIf { it > 0 } ?: duration
 		val rest = (total - (progress?.pos ?: 0.0)).coerceAtLeast(0.0)
-		return "${(rest / 60).roundToLong().coerceAtLeast(1)} min left"
+		return tr("%d min left", (rest / 60).roundToLong().coerceAtLeast(1))
 	}
 
 	fun span(seconds: Double): String {
 		val minutes = (seconds / 60).roundToLong()
-		return if (minutes >= 60) "${minutes / 60} h ${minutes % 60}" else "$minutes min"
+		return if (minutes >= 60) tr("%d h %d", minutes / 60, minutes % 60) else tr("%d min", minutes)
 	}
 
 	fun viewers(count: Long): String = when {
@@ -128,7 +130,7 @@ object Format {
 		else -> count.toString()
 	}
 
-	fun episode(episode: Episode): String = "Ep. ${episode.number ?: episode.n}"
+	fun episode(episode: Episode): String = tr("Ep. %d", episode.number ?: episode.n)
 
 	/** "Today 17:00", "yesterday", "Dec 2" */
 	fun day(seconds: Double, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(), withTime: Boolean = false): String {
@@ -136,13 +138,17 @@ object Format {
 		val at = Instant.ofEpochSecond(seconds.toLong()).atZone(zone)
 		val today = now.atZone(zone).toLocalDate()
 		return when (at.toLocalDate()) {
-			today -> if (withTime) "Today ${at.format(DateTimeFormatter.ofPattern("HH:mm"))}" else "today"
-			today.minusDays(1) -> "yesterday"
-			else -> at.format(DateTimeFormatter.ofPattern(if (at.year == today.year) "MMM d" else "MMM d, yyyy", Locale.ENGLISH))
+			today -> if (withTime) tr("Today %s", at.format(DateTimeFormatter.ofPattern("HH:mm"))) else tr("today")
+			today.minusDays(1) -> tr("yesterday")
+			else -> at.format(DateTimeFormatter.ofPattern(if (Lang.de) (if (at.year == today.year) "d. MMM" else "d. MMM yyyy") else (if (at.year == today.year) "MMM d" else "MMM d, yyyy"), Lang.locale))
 		}
 	}
 
-	fun weekday(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+	fun weekday(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
+
+	/** [seconds] falls on today (not the text "today", which is translated) */
+	fun isToday(seconds: Double, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Boolean =
+		seconds > 0 && Instant.ofEpochSecond(seconds.toLong()).atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()
 
 	fun today(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String = now.atZone(zone).toLocalDate().toString()
 }

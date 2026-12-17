@@ -1,5 +1,7 @@
 package dev.pshell.streams.widget
 
+import dev.pshell.lib.ui.Lang
+import dev.pshell.lib.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -220,24 +222,24 @@ class LiveWidget : GlanceAppWidget() {
 			val sub = first?.let { listOf(it.category, it.title).firstOrNull { s -> s.isNotEmpty() } }.orEmpty()
 			// nobody live: say so with what comes next from the plan, never a lone 0
 			val next = Week.upcoming(snapshot.plan, System.currentTimeMillis() / 1000.0, 1).firstOrNull { !it.live }
-			val nextLine = next?.let { "Next · ${if (Format.day(it.starts) == "today") Format.time(it.starts) else Format.day(it.starts)} ${it.name}" } ?: "Nothing planned"
+			val nextLine = next?.let { tr("Next · %s %s", if (Format.isToday(it.starts)) Format.time(it.starts) else Format.day(it.starts), it.name) } ?: tr("Nothing planned")
 			val size = WSize.current
 			if (first == null && size != WSize.S11 && size != WSize.S12) {
 				val tall = size == WSize.S22 || size == WSize.S32 || size == WSize.S42 || size == WSize.S43 || size == WSize.S44
 				WSurface(c, WLook.Card, onClick = tonight, padding = if (tall) 14.dp else 10.dp) {
 					if (tall) {
-						WLabel("Live", c.muted, "access_point")
+						WLabel(tr("Live"), c.muted, "access_point")
 						Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
 							EmptyTile(context, c, 44.dp)
 							Spacer(GlanceModifier.height(8.dp))
-							WText("Nobody live", c.fg, 15f, bold = true)
+							WText(tr("Nobody live"), c.fg, 15f, bold = true)
 						}
 						WText(nextLine, c.muted, 12f)
 					} else Row(GlanceModifier.fillMaxSize().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
 						EmptyTile(context, c, 42.dp)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText("Nobody live", c.fg, 14f, bold = true)
+							WText(tr("Nobody live"), c.fg, 14f, bold = true)
 							if (size != WSize.S21) WText(nextLine, c.muted, 11.5f)
 						}
 					}
@@ -252,7 +254,7 @@ class LiveWidget : GlanceAppWidget() {
 					}
 					Spacer(GlanceModifier.defaultWeight())
 					Box(GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-						if (first != null) LiveTag(context, c) else WText("off", c.muted, 11f)
+						if (first != null) LiveTag(context, c) else WText(tr("off"), c.muted, 11f)
 					}
 				}
 				WSize.S21 -> WSurface(c, WLook.Card, onClick = first?.let(::play) ?: tonight, padding = 10.dp) {
@@ -260,8 +262,8 @@ class LiveWidget : GlanceAppWidget() {
 						if (first != null) Face(context, snapshot, first, 44.dp, c) else WGlyph("access_point", 26.dp, c.muted)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.name ?: "Nobody", c.fg, 14f, bold = true)
-							WText(first?.let { "LIVE" + if (it.viewers > 0) " · ${Format.viewers(it.viewers)}" else "" } ?: "live", if (first != null) c.red else c.muted, 11.5f, bold = true)
+							WText(first?.name ?: tr("Nobody"), c.fg, 14f, bold = true)
+							WText(first?.let { "LIVE" + if (it.viewers > 0) " · ${Format.viewers(it.viewers)}" else "" } ?: tr("live"), if (first != null) c.red else c.muted, 11.5f, bold = true)
 						}
 					}
 				}
@@ -270,12 +272,12 @@ class LiveWidget : GlanceAppWidget() {
 						if (first != null) Face(context, snapshot, first, 46.dp, c) else WGlyph("access_point", 26.dp, c.muted)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.name ?: "Nobody live", c.fg, 14.5f, bold = true)
+							WText(first?.name ?: tr("Nobody live"), c.fg, 14.5f, bold = true)
 							if (sub.isNotEmpty()) WText(sub, c.muted, 12f)
 						}
 						Column(horizontalAlignment = Alignment.End) {
 							WNumber(live.size.toString(), 24f, c.red)
-							WText("live", c.muted, 10.5f)
+							WText(tr("live"), c.muted, 10.5f)
 						}
 					}
 				}
@@ -286,21 +288,21 @@ class LiveWidget : GlanceAppWidget() {
 							WNumber(live.size.toString(), 24f, c.fg)
 						}
 						Spacer(GlanceModifier.defaultWeight())
-						if (live.isEmpty()) WText("Nobody live", c.muted, 13.5f)
+						if (live.isEmpty()) WText(tr("Nobody live"), c.muted, 13.5f)
 						for (item in live.take(4)) Box(GlanceModifier.padding(start = 10.dp).clickable(play(item))) { Face(context, snapshot, item, 44.dp, c) }
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Card, onClick = tonight) {
-					WLabel("Live", c.red, "access_point")
+					WLabel(tr("Live"), c.red, "access_point")
 					Spacer(GlanceModifier.defaultWeight())
 					WNumber(live.size.toString(), 48f, c.fg)
-					WText(if (live.size == 1) "channel" else "channels", c.muted, 12f)
+					WText(if (live.size == 1) tr("channel") else tr("channels"), c.muted, 12f)
 					Spacer(GlanceModifier.height(8.dp))
 					Stack(context, snapshot, live.take(3), 28.dp, c)
 				}
 				WSize.S32 -> WSurface(c, WLook.Card, onClick = first?.let(::play) ?: tonight) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						if (first != null) LiveTag(context, c) else WLabel("Live", c.red, "access_point")
+						if (first != null) LiveTag(context, c) else WLabel(tr("Live"), c.red, "access_point")
 						Spacer(GlanceModifier.defaultWeight())
 						if (first != null && first.viewers > 0) WText(Format.viewers(first.viewers), c.muted, 12f)
 					}
@@ -309,7 +311,7 @@ class LiveWidget : GlanceAppWidget() {
 						if (first != null) Face(context, snapshot, first, 52.dp, c)
 						Spacer(GlanceModifier.width(12.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText(first?.name ?: "Nobody live", c.fg, 16f, bold = true)
+							WText(first?.name ?: tr("Nobody live"), c.fg, 16f, bold = true)
 							if (sub.isNotEmpty()) WText(sub, c.muted, 12f)
 						}
 					}
@@ -323,9 +325,9 @@ class LiveWidget : GlanceAppWidget() {
 					}
 				}
 				else -> WSurface(c, WLook.Card, onClick = tonight, padding = 16.dp) {
-					WLabel("Live now · ${live.size}", c.red, "access_point")
+					WLabel(tr("Live now · %d", live.size), c.red, "access_point")
 					Spacer(GlanceModifier.defaultWeight())
-					if (live.isEmpty()) WText("Nobody live", c.muted, 14f)
+					if (live.isEmpty()) WText(tr("Nobody live"), c.muted, 14f)
 					val rows = when (WSize.current) { WSize.S43 -> 3; WSize.S44 -> 5; else -> 2 }
 					for (item in live.take(rows)) Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp).clickable(play(item)), verticalAlignment = Alignment.CenterVertically) {
 						Face(context, snapshot, item, 40.dp, c)
@@ -371,7 +373,7 @@ class NextWidget : GlanceAppWidget() {
 			val soft = fg.copy(alpha = 0.78f)
 			val white = Color.White
 			val dark = Color(0xFF1A0B07)
-			val name = next?.first?.name ?: "All watched"
+			val name = next?.first?.name ?: tr("All watched")
 			val episode = next?.second?.let { Format.episode(it) }.orEmpty()
 			val title = next?.second?.title?.takeIf { it.isNotEmpty() && it != next.first.name }.orEmpty()
 			val progress = next?.second?.let { snapshot.progress[it.id]?.fraction }?.toFloat() ?: 0f
@@ -430,7 +432,7 @@ class NextWidget : GlanceAppWidget() {
 					val big = WSize.current == WSize.S43 || WSize.current == WSize.S44
 					val wide = WSize.current != WSize.S32
 					WSurface(c, look, art = poster, onClick = play, padding = if (big) 18.dp else 16.dp) {
-						WLabel("Next episode", soft, "play_circle_outline")
+						WLabel(tr("Next episode"), soft, "play_circle_outline")
 						Spacer(GlanceModifier.defaultWeight())
 						WText(name, fg, if (big) 24f else if (wide) 21f else 18f, bold = true, maxLines = 2)
 						WText(listOf(episode, title).filter { it.isNotEmpty() }.joinToString(" · "), soft, 12.5f)
@@ -448,7 +450,7 @@ class NextWidget : GlanceAppWidget() {
 							val then = Ordering.after(next.first, next.second.id, snapshot.progress)
 							if (then != null) {
 								Spacer(GlanceModifier.height(10.dp))
-								WText("Then · ${Format.episode(then)} ${then.title}", soft, 12f)
+								WText(tr("Then · %s %s", Format.episode(then), then.title), soft, 12f)
 							}
 						}
 					}
@@ -471,10 +473,10 @@ class WeekWidget : GlanceAppWidget() {
 			val now = System.currentTimeMillis() / 1000.0
 			val zone = ZoneId.systemDefault()
 			val coming = Week.upcoming(snapshot.plan, now, 60)
-			val todaySlots = coming.filter { Format.day(it.starts) == "today" || it.live }
+			val todaySlots = coming.filter { Format.isToday(it.starts) || it.live }
 			val tonight = todaySlots.size
 			val nextSlot = coming.firstOrNull { !it.live } ?: coming.firstOrNull()
-			val nextLine = nextSlot?.let { "${if (it.live) "LIVE" else Format.time(it.starts)} · ${it.name}" } ?: "Nothing planned"
+			val nextLine = nextSlot?.let { "${if (it.live) "LIVE" else Format.time(it.starts)} · ${it.name}" } ?: tr("Nothing planned")
 			val today = java.time.LocalDate.now(zone)
 			val perDay = (0 until 7).map { offset ->
 				val day = today.plusDays(offset.toLong())
@@ -486,7 +488,7 @@ class WeekWidget : GlanceAppWidget() {
 					Image(ImageProvider(Pics.bars(context, perDay.map { it + 0.15f }, width, height, c.accent, highlight = 0)), null, GlanceModifier.size(width, height))
 					Row(GlanceModifier.width(width)) {
 						for (offset in 0 until 7) Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
-							WText(today.plusDays(offset.toLong()).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.ENGLISH), c.muted, 10f, bold = true)
+							WText(today.plusDays(offset.toLong()).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Lang.locale), c.muted, 10f, bold = true)
 						}
 					}
 				}
@@ -497,8 +499,8 @@ class WeekWidget : GlanceAppWidget() {
 						WNumber(tonight.toString(), 34f, c.onAccent)
 						Spacer(GlanceModifier.width(10.dp))
 						Column(GlanceModifier.defaultWeight()) {
-							WText("tonight", c.onAccent, 14f, bold = true)
-							WText(if (WSize.current == WSize.S31) nextLine else nextSlot?.let { if (it.live) "live now" else "next ${Format.time(it.starts)}" }.orEmpty(), c.onAccent.copy(alpha = 0.75f), 12f)
+							WText(tr("tonight"), c.onAccent, 14f, bold = true)
+							WText(if (WSize.current == WSize.S31) nextLine else nextSlot?.let { if (it.live) tr("live now") else tr("next %s", Format.time(it.starts)) }.orEmpty(), c.onAccent.copy(alpha = 0.75f), 12f)
 						}
 					}
 				}
@@ -506,7 +508,7 @@ class WeekWidget : GlanceAppWidget() {
 					Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 						Column {
 							WNumber(tonight.toString(), 26f, c.accent)
-							WText("tonight", c.muted, 11.5f)
+							WText(tr("tonight"), c.muted, 11.5f)
 						}
 						Spacer(GlanceModifier.width(14.dp))
 						// the chart takes what is left, so the last day never falls off
@@ -514,21 +516,21 @@ class WeekWidget : GlanceAppWidget() {
 					}
 				}
 				WSize.S22 -> WSurface(c, WLook.Card, onClick = open) {
-					WLabel("This week", c.muted, "calendar_week")
+					WLabel(tr("This week"), c.muted, "calendar_week")
 					Spacer(GlanceModifier.defaultWeight())
 					WNumber(tonight.toString(), 48f, c.accent)
-					WText("tonight", c.muted, 12f)
+					WText(tr("tonight"), c.muted, 12f)
 					Spacer(GlanceModifier.height(6.dp))
-					WText(nextSlot?.let { "${if (it.live) "LIVE" else Format.time(it.starts)} ${it.name}" } ?: "Nothing planned", c.fg, 13f, bold = true)
+					WText(nextSlot?.let { "${if (it.live) "LIVE" else Format.time(it.starts)} ${it.name}" } ?: tr("Nothing planned"), c.fg, 13f, bold = true)
 				}
 				WSize.S32 -> WSurface(c, WLook.Card, onClick = open) {
 					Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-						WLabel("Tonight", c.muted, "calendar_week")
+						WLabel(tr("Tonight"), c.muted, "calendar_week")
 						Spacer(GlanceModifier.defaultWeight())
 						WNumber(tonight.toString(), 22f, c.accent)
 					}
 					Spacer(GlanceModifier.defaultWeight())
-					if (coming.isEmpty()) WText("Nothing planned", c.muted, 13.5f)
+					if (coming.isEmpty()) WText(tr("Nothing planned"), c.muted, 13.5f)
 					for (slot in coming.take(3)) SlotRow(c, slot, zone)
 				}
 				else -> {
@@ -536,19 +538,19 @@ class WeekWidget : GlanceAppWidget() {
 					WSurface(c, WLook.Card, onClick = open, padding = 16.dp) {
 						Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
 							Column {
-								WLabel("This week", c.muted, "calendar_week")
+								WLabel(tr("This week"), c.muted, "calendar_week")
 								Spacer(GlanceModifier.height(4.dp))
 								Row(verticalAlignment = Alignment.Bottom) {
 									WNumber(tonight.toString(), 30f, c.accent)
 									Spacer(GlanceModifier.width(4.dp))
-									WText("tonight", c.muted, 12f)
+									WText(tr("tonight"), c.muted, 12f)
 								}
 							}
 							Spacer(GlanceModifier.width(14.dp))
 							Days((LocalSize.current.width - 32.dp - 96.dp).coerceIn(80.dp, 220.dp), if (big) 40.dp else 32.dp)
 						}
 						Spacer(GlanceModifier.defaultWeight())
-						if (coming.isEmpty()) WText("Nothing planned", c.muted, 13.5f)
+						if (coming.isEmpty()) WText(tr("Nothing planned"), c.muted, 13.5f)
 						for (slot in coming.take(if (big) 6 else 2)) SlotRow(c, slot, zone)
 					}
 				}
@@ -558,12 +560,12 @@ class WeekWidget : GlanceAppWidget() {
 
 	@Composable
 	private fun SlotRow(c: WColors, slot: Slot, zone: ZoneId) {
-		val today = Format.day(slot.starts) == "today"
+		val today = Format.isToday(slot.starts)
 		val day = Instant.ofEpochSecond(slot.starts.toLong()).atZone(zone).toLocalDate()
 		Row(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-			WText(if (slot.live) "LIVE" else if (today) "Today" else Format.weekday(day), if (slot.live) c.red else c.accent, 12.5f, bold = true, modifier = GlanceModifier.width(48.dp))
+			WText(if (slot.live) "LIVE" else if (today) tr("Today") else Format.weekday(day), if (slot.live) c.red else c.accent, 12.5f, bold = true, modifier = GlanceModifier.width(48.dp))
 			WText(slot.name, c.fg, 13.5f, bold = true, modifier = GlanceModifier.defaultWeight())
-			if (slot.missed) WText("missed", c.amber, 11f)
+			if (slot.missed) WText(tr("missed"), c.amber, 11f)
 			else if (!slot.live) WText(Format.time(slot.starts), c.muted, 12f)
 		}
 	}

@@ -201,18 +201,10 @@ Singleton {
 	property var forwarded: ({})
 	// phone notification key → { id, signature } on the watch
 	property var phoneForwarded: ({})
-	// nobody at the PC: locked, or a minute without input
-	readonly property bool pcAway: Session.locked || awayIdle.isIdle
+	// nobody at the PC (core/services/Presence.qml)
+	readonly property bool pcAway: !Presence.atPc
 	// what the Health app said through the phone daemon: { owner, inUse, at }
 	readonly property var phoneSide: Phone.watch?.phone ?? null
-
-	IdleMonitor {
-		id: awayIdle
-
-		enabled: root.enabled && root.zeppReady
-		timeout: 60
-		respectInhibitors: false
-	}
 
 	function deliverable(critical) {
 		if (!root.enabled || !root.zeppReady || !root.option("notify", true)) return false;

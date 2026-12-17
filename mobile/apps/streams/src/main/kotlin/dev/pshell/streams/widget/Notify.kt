@@ -1,5 +1,6 @@
 package dev.pshell.streams.widget
 
+import dev.pshell.lib.ui.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,8 +34,8 @@ object Notify {
 
 	fun channels(context: Context) {
 		val manager = context.getSystemService(NotificationManager::class.java) ?: return
-		manager.createNotificationChannel(NotificationChannel(EPISODES, context.getString(R.string.channel_episodes), NotificationManager.IMPORTANCE_DEFAULT))
-		manager.createNotificationChannel(NotificationChannel(LIVE, context.getString(R.string.channel_live), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(EPISODES, tr("New episodes"), NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(LIVE, tr("Live"), NotificationManager.IMPORTANCE_DEFAULT))
 	}
 
 	/**
@@ -56,10 +57,10 @@ object Notify {
 		for (live in snapshot.live) {
 			val channel = favourites.firstOrNull { it.id == live.source } ?: continue
 			val key = "live:${live.source}:${live.started.toLong()}"
-			if (key !in told) out += Tell(key, LIVE, "${channel.name} is live", live.title, source = channel.id)
+			if (key !in told) out += Tell(key, LIVE, tr("%s is live", channel.name), live.title, source = channel.id)
 		}
 		for (channel in favourites.filter { it.twitch && it.ref.lowercase() in liveNow && it.ref.lowercase() !in wasLive }) {
-			if (snapshot.live.none { it.source == channel.id }) out += Tell("live:${channel.id}:core", LIVE, "${channel.name} is live", "", source = channel.id)
+			if (snapshot.live.none { it.source == channel.id }) out += Tell("live:${channel.id}:core", LIVE, tr("%s is live", channel.name), "", source = channel.id)
 		}
 		return out
 	}

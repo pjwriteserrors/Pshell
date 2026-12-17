@@ -1,5 +1,6 @@
 package dev.pshell.health.data
 
+import dev.pshell.lib.ui.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -227,13 +228,13 @@ class Progress(private val context: Context, private val repo: Repo) {
 
 	private fun notify(kind: String) {
 		val manager = context.getSystemService(NotificationManager::class.java)
-		manager.createNotificationChannel(NotificationChannel(CHANNEL, "Body reminders", NotificationManager.IMPORTANCE_DEFAULT))
+		manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Body reminders"), NotificationManager.IMPORTANCE_DEFAULT))
 		val open = PendingIntent.getActivity(
 			context, kind.hashCode(), Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, if (kind == KIND_PHOTO) MainActivity.OPEN_PHOTO else MainActivity.OPEN_MEASURE)
 				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
 			PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 		)
-		val title = if (kind == KIND_PHOTO) "Progress photo day" else "Time to measure"
+		val title = if (kind == KIND_PHOTO) tr("Progress photo day") else tr("Time to measure")
 		manager.notify(
 			if (kind == KIND_PHOTO) 31 else 32,
 			NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentIntent(open).setAutoCancel(true).build(),

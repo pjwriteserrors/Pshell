@@ -1,5 +1,6 @@
 package dev.pshell.lib.viewer
 
+import dev.pshell.lib.ui.tr
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -189,10 +190,10 @@ fun VideoViewer(video: Video, client: OkHttpClient, pip: Boolean, actions: Video
 		}
 		// .vacts
 		Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-			if (hasText) Act("subtitles_outline", "Subtitles", subtitles) { subtitles = !subtitles }
-			actions.onPip?.let { Act("picture_in_picture_bottom_right", "Picture", false, it) }
-			actions.onPc?.let { pc -> Act("monitor", "On PC", false) { player.pause(); pc(player.currentPosition) } }
-			actions.onOffline?.let { Act("arrow_collapse_down", "Offline", actions.offline, it) }
+			if (hasText) Act("subtitles_outline", tr("Subtitles"), subtitles) { subtitles = !subtitles }
+			actions.onPip?.let { Act("picture_in_picture_bottom_right", tr("Picture"), false, it) }
+			actions.onPc?.let { pc -> Act("monitor", tr("On PC"), false) { player.pause(); pc(player.currentPosition) } }
+			actions.onOffline?.let { Act("arrow_collapse_down", tr("Offline"), actions.offline, it) }
 		}
 	}
 }
@@ -220,7 +221,7 @@ private fun SkipIntro(modifier: Modifier, onClick: () -> Unit) {
 		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
 		Glyph("skip_next", 16f, Color.Black)
-		Text("Skip intro", color = Color.Black, style = Theme.text(13f, 600))
+		Text(tr("Skip intro"), color = Color.Black, style = Theme.text(13f, 600))
 	}
 }
 

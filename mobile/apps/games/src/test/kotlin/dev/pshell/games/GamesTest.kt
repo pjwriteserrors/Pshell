@@ -307,3 +307,16 @@ class StopTest {
 		assertEquals("Sunshine still runs", Stop.said("Elden Ring", null, false))
 	}
 }
+
+class MergedTest {
+	private fun game(pc: String, name: String, last: Long, hidden: Boolean = false) = Game(pc, name.lowercase(), name, "steam", "steam", "", "", "", "", emptyList(), 0, last, 0, true, null,
+		false, hidden, emptyList(), emptyList(), emptyList())
+
+	@Test
+	fun `one game per name, the default PC's copy first, hidden left out`() {
+		val lib = Library(emptyList(), listOf(game("cogi", "Divinity", 50), game("iseeu", "Divinity", 10), game("iseeu", "Hades", 30), game("cogi", "Gone", 99, hidden = true)))
+		assertEquals(listOf("iseeu/hades", "iseeu/divinity"), lib.merged("iseeu").map { it.key })
+		assertEquals(listOf("cogi/divinity", "iseeu/hades"), lib.merged(null).map { it.key })
+		assertEquals(listOf("cogi", "iseeu"), lib.copies(lib.games[1]).map { it.pc })
+	}
+}

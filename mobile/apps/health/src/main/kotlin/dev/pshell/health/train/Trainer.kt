@@ -1,11 +1,17 @@
 package dev.pshell.health.train
 
+import dev.pshell.lib.ui.Names
+import dev.pshell.lib.ui.tr
 import dev.pshell.lib.core.get
 import dev.pshell.lib.core.list
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
 import java.time.LocalDate
 import java.time.ZoneId
+
+/** Minutes a session (`ses:<start ms>` fields) trained: start to end without its pauses (`paused_ms`). */
+fun activeMinutes(start: Long, s: Fields): Int =
+	(((s["end"].num?.toLong() ?: start) - start - (s["paused_ms"].num?.toLong() ?: 0L)) / 60_000).toInt().coerceAtLeast(0)
 
 /**
  * What the Train tab calls. Reads the records of `training` (user) and `food`
@@ -41,7 +47,7 @@ class Trainer(
 		if (done.isNotEmpty()) {
 			val weight = profile.weight ?: 75.0
 			return done.sumOf { (start, s) ->
-				s["kcal"].num ?: Energy.session(weight, (((s["end"].num?.toLong() ?: start) - start) / 60_000).toInt().coerceIn(10, 150))
+				s["kcal"].num ?: Energy.session(weight, activeMinutes(start, s).coerceIn(10, 150))
 			}
 		}
 		val planned = if (day == today) today().takeIf { !it.rest }?.minutes else plan?.day(day)?.minutes
@@ -63,12 +69,12 @@ class Trainer(
 	// ---- plan
 
 	/** First start, or the profile changed (goal, equipment, days, limits): a new block now. */
-	fun rebuild(why: String = "New plan"): List<Put> {
+	fun rebuild(why: String = tr("New plan")): List<Put> {
 		val version = (plan?.version ?: 0) + 1
 		val next = PlanEngine.build(profile, levels, library, today, version, why, plan)
 		val out = mutableListOf(put("plan", next.fields()))
 		if (training["levels"] == null) out += put("levels", levels.copy(settled = today.minusDays(1).toString()).fields())
-		if (plan != null) out += put("chg:$now", Change("chg:$now", "rebuild", "New plan", why, "block", null, before = plan.fields()).fields())
+		if (plan != null) out += put("chg:$now", Change("chg:$now", "rebuild", tr("New plan"), why, "block", null, before = plan.fields()).fields())
 		return out
 	}
 
@@ -76,7 +82,14 @@ class Trainer(
 	data class Item(val exercise: PlanExercise, val name: String, val variants: Variants?)
 
 	/** Today: the plan day after the block changes, today's feedback and the cycle; `reasons` say what changed it. */
-	data class Today(val name: String, val items: List<Item>, val minutes: Int, val rest: Boolean, val reasons: List<String>, val warmup: Boolean, val decision: Decision?)
+	data class Today(
+		val name: String, val items: List<Item>, val minutes: Int, val rest: Boolean, val reasons: List<String>, val warmup: Boolean, val decision: Decision?,
+		/** stretching around it (docs/health-stretching.md): warm-up before, cool-down after, a booked extra session */
+		val warm: List<Item> = emptyList(), val cool: List<Item> = emptyList(), val extra: Extra? = null,
+	) {
+		val warmMinutes: Int get() = Stretch.minutes(warm.map { it.exercise })
+		val coolMinutes: Int get() = Stretch.minutes(cool.map { it.exercise })
+	}
 
 	fun today(): Today {
 		val planned = plan?.day(today)
@@ -92,13 +105,16 @@ class Trainer(
 		val cycle = profile.cycle?.takeIf { profile.features.cycle && profile.sex == "female" }
 		if (cycle != null && cycle.dayOf(today) <= 3) {
 			effect += Effect(volume = 0.9)
-			reasons += "Cycle day ${cycle.dayOf(today)}: a bit lighter"
+			reasons += tr("Cycle day %d: a bit lighter", cycle.dayOf(today))
 		}
 		val day = FeedbackRules.apply(planned, effect, plan, library)
-		if (day == null) return Today(if (effect.rest) "Rest" else "Rest day", emptyList(), 0, true, reasons, false, decision)
+		val extra = Stretch.extraOn(today, profile, plan)
+		if (day == null) return Today(if (effect.rest) tr("Rest") else tr("Rest day"), emptyList(), 0, true, reasons, false, decision, extra = extra)
 		val items = day.exercises.map { e -> item(e) }
 		val shown = PlanDay(day.name, items.map { it.exercise })
-		return Today(day.name, items, shown.minutes, false, reasons, effect.warmup, decision)
+		val warm = Stretch.warmup(shown, profile, library, effect.warmup).map { Item(it, name(it.id, null), null) }
+		val cool = Stretch.cooldown(shown, profile, library).map { Item(it, name(it.id, null), null) }
+		return Today(tr(day.name), items, shown.minutes, false, reasons, effect.warmup, decision, warm, cool, extra)
 	}
 
 	private fun item(e: PlanExercise): Item {
@@ -111,6 +127,15 @@ class Trainer(
 		if (variants != null && current != null && variants.default.level > current.level) chosen = swapTo(e, variants.default.id, ladder.group)
 		return Item(chosen, name(chosen.id, ladder), variants)
 	}
+
+	/** A booked extra session's items for today. */
+	fun extraItems(extra: Extra): List<Item> {
+		val week = Stretch.week(sessions, library, Stretch.monday(today), zone)
+		return Stretch.session(extra, profile, library, week.byGroup).map { Item(it, name(it.id, null), null) }
+	}
+
+	/** This week's stretching: minutes and seconds per group. */
+	fun stretchWeek(day: LocalDate = today): Stretch.Week = Stretch.week(sessions, library, Stretch.monday(day), zone)
 
 	private fun name(id: String, ladder: Ladder?): String =
 		ladder?.rungs?.firstOrNull { it.id == id }?.label ?: library[id]?.name ?: id
@@ -213,7 +238,7 @@ class Trainer(
 			if (!d.isBefore(m) && d.isBefore(m.plusDays(7))) start to s else null
 		}
 		val now = inWeek(monday)
-		val minutes = now.sumOf { (start, s) -> (((s["end"].num?.toLong() ?: start) - start) / 60_000).toInt().coerceAtLeast(0) }
+		val minutes = now.sumOf { (start, s) -> activeMinutes(start, s) }
 		val planStart = plan?.start?.let(::date)
 		val planned = (0L until 7L).map { monday.plusDays(it) }.count { d -> plan?.day(d) != null && (planStart == null || !d.isBefore(planStart)) }
 		val records = album.records.values.sumOf { days -> days.count { !it.isBefore(monday) && it.isBefore(monday.plusDays(7)) } }
@@ -322,6 +347,9 @@ class Trainer(
 
 	fun totals(day: LocalDate = today): Totals = Food.totals(training, day, zone)
 
+	/** A day's `ate:` records, by time. */
+	fun eaten(day: LocalDate = today): List<Pair<String, Fields>> = Food.eaten(training, day, zone)
+
 	fun ingredients(): List<Ingredient> = food.filterKeys { it.startsWith("ing:") }.map { (id, o) -> Ingredient.of(id, o) }
 
 	fun dishes(): List<Dish> = food.filterKeys { it.startsWith("dish:") }.map { (id, o) -> Dish.of(id, o) }
@@ -331,8 +359,19 @@ class Trainer(
 	fun saveIngredient(i: Ingredient): Put = Put(FOOD, i.id, i.copy(by = i.by.ifEmpty { by }).fields())
 
 	fun saveDish(name: String, parts: List<DishPart>, servings: Double, portions: List<Portion> = emptyList(), id: String? = null): Put {
-		val dish = Food.dish(name, parts, servings, food, portions, by, "built", id)
+		var dish = Food.dish(name, parts, servings, food, portions, by, "built", id)
+		// the ingredients give no values: the dish keeps what it had (Claude's estimate), per its new serving
+		val old = id?.let { food[it] }?.let { Dish.of(id, it) }
+		if (dish.nutrients.isEmpty() && old != null && old.nutrients.isNotEmpty()) dish = dish.copy(nutrients = Nutrients.times(old.nutrients, old.servings / dish.servings))
 		return Put(FOOD, dish.id, dish.fields())
+	}
+
+	/** Claude estimates one serving of [dish] (Health's foodai.py, a text request; the answer goes into the dish) */
+	fun estimate(dish: Dish): Put {
+		val n = dish.servings.takeIf { it > 0 } ?: 1.0
+		val weighed = dish.ingredients.filter { it.grams > 0 && it.name.isNotBlank() }.joinToString(", ") { "${Math.round(it.grams / n * 10) / 10.0} g ${it.name.trim()}" }
+		val text = "One serving of the dish \"${dish.name.trim()}\"" + (if (weighed.isNotEmpty()) ": $weighed" else "") + ". Estimate the nutrients of exactly this one serving."
+		return put("aq:${java.util.UUID.randomUUID()}", mapOf("text" to text, "from" to "text", "for_dish" to dish.id, "state" to "waiting", "at" to now))
 	}
 
 	fun eat(ingredient: Ingredient, grams: Double? = null, pieces: Double? = null, at: Long = now): Put = put("ate:$at", Food.eat(ingredient, grams, pieces))
@@ -347,6 +386,8 @@ class Trainer(
 		val parts = result["ingredients"].list.map { DishPart("", it["name"].str, it["grams"].dbl()) }
 		val nutrients = Nutrients.clean(result["nutrients"].numbers())
 		val dish = Dish("dish:${java.util.UUID.randomUUID()}", name, parts, 1.0, Portion.list(result["portions"]), nutrients, from, by)
-		return Put(FOOD, dish.id, dish.fields())
+		// Claude's translations, once: only those of texts the dish holds
+		val i18n = Names.of(result["i18n"]).only(listOf(name) + parts.map { it.name })
+		return Put(FOOD, dish.id, dish.fields() + (if (i18n.isEmpty()) emptyMap() else mapOf("i18n" to i18n)))
 	}
 }
