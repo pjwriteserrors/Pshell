@@ -431,6 +431,11 @@ async def events(core, lu):
             auth.seen.pop(ident, None)
             await ws.send_str('{"op":"ping"}')
             assert (await ws.receive_json(timeout=5))["type"] == "pong"          # the events before it never came
+            # but a reminder of its member does (netcore wakes the Calendar app)
+            core.app["hub"].emit("reminders", to={"anna"})
+            core.app["hub"].emit("reminder", to={"lu", "anna"}, reminder={"id": "rm_x"}, occurrence=1)
+            message = await ws.receive_json(timeout=5)
+            assert message["type"] == "reminder" and message["reminder"]["id"] == "rm_x", message
             first = auth.device(ident)["last_seen"]
             assert first > time.time() - 5
             await ws.send_str('{"op":"ping"}')

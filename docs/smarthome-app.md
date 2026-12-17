@@ -66,8 +66,18 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
   today/yesterday/month, what hangs on it (and adds devices: own ones, Home Assistant's, or ones
   already on the board), the schedule (`PUT …/devices/<id>/schedule`: off after, off at, tell me
   above), calibrate (voltage, a known load; undo), name and address.
-- **Energy**: the month's cost and forecast, the payment, 30 days as bars, every plug's kWh and €
-  with its devices. The € icon sets payment, price and base fee (`PATCH /api/smarthome/provider`).
+- **Energy** (mockup `docs/mockups/redesign/smarthome-meter.html`): with meter readings on top
+  the billing year (back payment or credit, the forecast against twelve payments, paid so far),
+  "Meter today" (estimated between readings; Reading opens the keypad sheet, a tap the
+  readings), kWh by month of the billing year (past solid, ahead faded); then now and the month
+  (the whole home when the meter knows it), 30 days as bars, every plug's kWh and € with its
+  devices, "Rest of the home" (meter minus plugs). The € icon opens Tariff: provider, price, base
+  fee, payment, billing year from and the reading then, new prices from a day (`PATCH
+  /api/smarthome/provider` with `year_from`, `from`).
+- **Readings**: every reading with kWh and kWh/day since the one before, today's estimate on top,
+  the billing year's first one flagged; tap removes (`DELETE …/provider/readings/<id>`), Reading
+  adds (`POST …/provider/readings {kwh, day, old?}`). The sheet shows the expected number; one
+  lower than the reading before is red until "New meter" takes the old meter's last number.
 - **Home**: power now, the month, scenes, Running, then only the devices there is something to
   set or do with (LED strips, washer, vacuum, printer) as cards; a tap opens the device. Plugs are
   switched only on Sockets and the Plug page, never on Home.
@@ -76,12 +86,14 @@ pcore sync `streams`, `games` (read only) ── what a scene can wait for ─�
 - **Washing machine, vacuum, printer**: see below.
 - **Notifications** (`widget/Notify.kt`): core's notices (washer done, vacuum stuck, print done or
   failed, plug alert, spool swap soon, spool swap with the actions Resume and "Other spool",
-  filament low), each once by id; heard on the event socket while the app runs and fetched
+  filament low, "Read the meter" once a month with the number typed right into it:
+  `MeterReplyReceiver`), each once by id; heard on the event socket while the app runs and fetched
   every 15 minutes (`RefreshWorker`, `GET /api/smarthome/notices?since=`). Channels "Devices" and
   "Plug alerts" (the swaps go there too). A tap opens the device. Resume is a broadcast
   (`FilamentReceiver`): `POST …/filament/load {id: the waiting swap's spool, resume: true}`.
 - **Widgets** (Glance, `widget/Widgets.kt`): Scenes (4×1, tap applies), Light (2×1, the strip
-  opened last, tap toggles), Power (2×2, now, this month, forecast), Washer (2×1), All off (1×1),
+  opened last, tap toggles), Power (2×2, now, this month, forecast), Meter (2×1, 2×2, 4×2: today's
+  estimate, back payment or credit, Reading opens the sheet), Washer (2×1), All off (1×1),
   Clean (1×1, `vacuum.start`), Filament (2×2 the spool in the printer with its grams; 4×1 while
   printing the swap counting down with a button to the swap on the printer page, a waiting swap
   with a button to choose the spool, idle the spool, the stock and weighing).

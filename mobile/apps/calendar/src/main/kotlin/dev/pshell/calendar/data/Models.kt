@@ -10,6 +10,7 @@ import dev.pshell.lib.core.list
 import dev.pshell.lib.core.long
 import dev.pshell.lib.core.num
 import dev.pshell.lib.core.str
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -210,6 +211,7 @@ data class Reminder(
 	val id: String, val title: String, val note: String, val at: Double?, val allDay: Boolean, val next: Double?,
 	val trigger: String, val level: String, val state: String, val url: String, val repeating: Boolean,
 	val source: String = "",
+	val owner: String = "", val members: List<String> = emptyList(),
 ) {
 	val open get() = state == "open"
 
@@ -218,6 +220,7 @@ data class Reminder(
 			it["id"].str, it["title"].str, it["note"].str, it["at"].num, it["all_day"].bool, it["next"].num,
 			it["trigger"].str.ifEmpty { "time" }, it["level"].str, it["state"].str, it["url"].str, !it["repeat"].isNull,
 			it["source"].str,
+			it["owner"].str, it["members"].list.map { m -> m.str }.filter { m -> m.isNotEmpty() },
 		)
 
 		fun list(json: JsonElement?): List<Reminder> = json["reminders"].list.map(::of)
@@ -346,10 +349,18 @@ data class Contact(
 }
 
 /** `POST /api/reminders/parse` */
-data class Parsed(val title: String, val at: Double?, val allDay: Boolean, val repeat: JsonElement?, val trigger: String, val level: String, val asked: Boolean) {
+data class Parsed(
+	val title: String, val at: Double?, val allDay: Boolean, val repeat: JsonElement?, val trigger: String, val level: String, val asked: Boolean,
+	val members: List<String> = emptyList(),
+) {
 	companion object {
 		fun of(json: JsonElement?) = Parsed(json["title"].str, json["at"].num, json["all_day"].bool, json["repeat"].takeUnless { it.isNull }, json["trigger"].str,
-			json["level"].str, json["asked"].bool)
+			json["level"].str, json["asked"].bool, json["members"].list.map { it.str }.filter { it.isNotEmpty() })
+	}
+
+	/** `@name` in the line: shared with those members */
+	fun putMembers(into: MutableMap<String, JsonElement>) {
+		if (members.isNotEmpty()) into["members"] = JsonArray(members.map { JsonPrimitive(it) })
 	}
 
 	/** what the quick-add makes a reminder of, not an event */

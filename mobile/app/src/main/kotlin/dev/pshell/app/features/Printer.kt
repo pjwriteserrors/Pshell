@@ -104,6 +104,9 @@ private fun duration(seconds: Double): String {
 	return if (hours > 0) "$hours h ${(total % 60).toString().padStart(2, '0')} min" else "$total min"
 }
 
+/** "Slot 2", or the printer's own spool when there is no ACE */
+private fun slotName(slot: JsonElement): String = if (slot["direct"].bool) "Printer" else "Slot ${slot["slot"].int + 1}"
+
 private fun grams(value: Double): String = if (value >= 1000) String.format(Locale.ROOT, "%.2f kg", value / 1000) else "${Math.round(value)} g"
 
 private fun rgb(color: JsonElement?): Color {
@@ -295,7 +298,7 @@ private fun JobCard(printer: JsonElement, job: JsonElement) {
 					Label("${filament["type"].string.ifEmpty { "Filament" }} · ${grams(filament["grams"].double)}", Modifier.weight(1f), style = Theme.Type.small)
 					Glyph("arrow_left", size = 16.dp, color = Theme.colors.textSubtle)
 					Spacer(Modifier.width(8.dp))
-					Chip(if (slot != null) "Slot ${slot["slot"].int + 1}" else "Pick a slot", icon = null, active = slot == null, tint = if (slot == null) null else rgb(slot["color"]).takeIf { slot["type"].string.isNotEmpty() }) { choosing = tool }
+					Chip(if (slot != null) slotName(slot) else "Pick a slot", icon = null, active = slot == null, tint = if (slot == null) null else rgb(slot["color"]).takeIf { slot["type"].string.isNotEmpty() }) { choosing = tool }
 				}
 				Spacer(Modifier.height(6.dp))
 			}
@@ -304,7 +307,7 @@ private fun JobCard(printer: JsonElement, job: JsonElement) {
 			Spacer(Modifier.height(8.dp))
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 				SoftButton("Forget", Modifier.weight(1f), icon = "delete_outline") { forgetting = true }
-				val ready = filaments.isNotEmpty() && filaments.all { f -> slots.any { it["slot"].int == (picks[f["tool"].int] ?: -1) } }
+				val ready = filaments.isNotEmpty() && !(filaments.size > 1 && slots.any { it["direct"].bool }) && filaments.all { f -> slots.any { it["slot"].int == (picks[f["tool"].int] ?: -1) } }
 				PrimaryButton("Print", Modifier.weight(1f), icon = "printer_3d", enabled = ready && printer["online"].bool && !printer["printing"].bool && !job["sending"].bool && !job["rendering"].bool) { starting = true }
 			}
 		}
@@ -321,8 +324,8 @@ private fun JobCard(printer: JsonElement, job: JsonElement) {
 				) {
 					Swatch(if (empty) Theme.colors.layer3 else rgb(slot["color"]))
 					Spacer(Modifier.width(12.dp))
-					Label("Slot ${slot["slot"].int + 1}", Modifier.weight(1f), style = Theme.Type.label)
-					Label(if (empty) "Empty" else "${slot["type"].string} · ${slot["percent"].int} %", style = Theme.Type.small, color = Theme.colors.textMuted)
+					Label(slotName(slot), Modifier.weight(1f), style = Theme.Type.label)
+					Label(if (empty) "Empty" else if (slot["direct"].bool) slot["type"].string else "${slot["type"].string} · ${slot["percent"].int} %", style = Theme.Type.small, color = Theme.colors.textMuted)
 					Spacer(Modifier.width(8.dp))
 					if (!empty) SoftButton("Use") {
 						picks[tool] = slot["slot"].int

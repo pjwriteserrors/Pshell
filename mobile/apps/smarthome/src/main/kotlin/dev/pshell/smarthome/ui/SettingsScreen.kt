@@ -37,6 +37,6 @@ fun SettingsScreen(app: App, nav: Nav) {
 			SettingToggle("robot_vacuum", tr("Vacuum notices"), vacuum, { vacuum = it; Notify.enable(app, Notify.VACUUM, it) })
 		}
 	}
-	if (provider) ProviderDialog(app, home) { provider = false }
+	if (provider) TariffSheet(app, home.provider) { provider = false }
 	if (adding) AddDeviceSheet(app, null) { adding = false }
 }

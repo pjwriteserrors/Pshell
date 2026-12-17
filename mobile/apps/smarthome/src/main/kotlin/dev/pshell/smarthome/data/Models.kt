@@ -70,10 +70,46 @@ data class Node(
 	}
 }
 
+/** A meter reading of `provider.meter.readings` (newest first); [used] / [perDay] since the one before. */
+data class MeterReading(val id: String, val at: Double, val kwh: Double, val old: Double?, val used: Double?, val perDay: Double?) {
+	companion object {
+		fun of(json: JsonElement?) = MeterReading(json["id"].str, json["at"].num ?: 0.0, json["kwh"].num ?: 0.0, json["old"].num, json["used"].num, json["per_day"].num)
+	}
+}
+
+/** The billing year from the readings: [back] > 0 is a back payment, < 0 a credit. */
+data class MeterYear(
+	val from: String, val to: String, val kwh: Double, val soFar: Double, val cost: Double?, val payments: Double?, val paid: Double?, val back: Double?,
+) {
+	companion object {
+		fun of(json: JsonElement?) = if (json.isNull) null else MeterYear(
+			json["from"].str, json["to"].str, json["kwh"].num ?: 0.0, json["so_far"].num ?: 0.0, json["cost"].num, json["payments"].num, json["paid"].num, json["back"].num,
+		)
+	}
+}
+
+/** `provider.meter`: the readings, the estimate for now, kWh a day, the billing year and its months ("past", "now", "future"). */
+data class Meter(
+	val readings: List<MeterReading>, val now: Double?, val rate: Double?, val rest: Double?, val year: MeterYear?, val months: List<Triple<String, Double, String>>,
+) {
+	val last get() = readings.firstOrNull()
+
+	companion object {
+		fun of(json: JsonElement?) = if (json.isNull) null else Meter(
+			json["readings"].list.map(MeterReading::of), json["now"].num, json["rate"].num, json["rest"].num, MeterYear.of(json["year"]),
+			json["months"].list.map { Triple(it["month"].str, it["kwh"].num ?: 0.0, it["part"].str) },
+		)
+	}
+}
+
+/** A new tariff from a day on (`provider.changes`). */
+data class TariffChange(val from: String, val price: Double?, val base: Double?)
+
 data class Provider(
 	val name: String, val now: Double, val today: Double, val yesterday: Double, val month: Double, val lastMonth: Double,
 	val forecast: Double?, val cost: Double?, val forecastCost: Double?, val monthly: Double?, val price: Double?, val base: Double?,
 	val days: List<Pair<String, Double>>, val plugs: Map<String, Double>,
+	val meter: Meter? = null, val home: Double? = null, val rest: Double? = null, val yearFrom: String? = null, val changes: List<TariffChange> = emptyList(),
 ) {
 	/** a plug's share of the month in € (price only, no base fee), null without a price */
 	fun costOf(kwh: Double): Double? = price?.let { kwh * it / 100 }
@@ -86,6 +122,8 @@ data class Provider(
 			json["last_month"].num ?: 0.0, json["forecast"].num, json["cost"].num, json["forecast_cost"].num, json["monthly"].num,
 			json["price"].num, json["base"].num, json["days"].list.map { it["day"].str to (it["kwh"].num ?: 0.0) },
 			json["plugs"].list.associate { it["id"].str to (it["kwh"].num ?: 0.0) },
+			Meter.of(json["meter"]), json["home"].num, json["rest"].num, json["year_from"].strOrNull(),
+			json["changes"].list.map { TariffChange(it["from"].str, it["price"].num, it["base"].num) },
 		)
 	}
 }

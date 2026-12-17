@@ -25,9 +25,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * One quiet events socket to core with the device token, open while the
  * link service runs: core counts the phone online while it is open. Nothing
- * comes over it (`quiet=1`) but the pong to the ping every 50 s and core's
+ * comes over it (`quiet=1`) but the pong to the ping every 50 s, core's
  * word where the user is (`kinds=presence`, [where]; null while the socket
- * is down) and that an idea's mockup is ready (`idea`, netcore's Ideas); a pong that does not come drops it, and it comes back with a
+ * is down), that an idea's mockup is ready (`idea`, netcore's Ideas) and the
+ * member's reminder events, passed on to the Calendar app
+ * ([App.passReminderEvent]); a pong that does not come drops it, and it comes back with a
  * backoff and at once when a network comes back ([kick]).
  */
 class Presence(private val app: App, private val scope: CoroutineScope) {
@@ -98,6 +100,7 @@ class Presence(private val app: App, private val scope: CoroutineScope) {
 
 			override fun onMessage(webSocket: WebSocket, text: String) {
 				if (text.contains("\"pong\"")) pongs.trySend(Unit)
+				else if (text.contains("\"type\": \"reminder") || text.contains("\"type\":\"reminder")) app.passReminderEvent(text)
 				else if (text.contains("\"presence\"")) runCatching { parseJson(text) }.getOrNull()?.takeIf { it["type"].str == "presence" }?.let { where.value = it }
 				// a mockup of an idea is ready (netcore's Ideas)
 				else if (text.contains("\"idea\"")) runCatching { parseJson(text) }.getOrNull()?.takeIf { it["type"].str == "idea" }?.let { app.ideas.onEvent(it) }

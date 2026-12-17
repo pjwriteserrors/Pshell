@@ -2,7 +2,9 @@
 shell, the phone and the portal.
 
 - A reminder belongs to the member who made it (a device counts as its
-  owner). It fires at a time (`at`, maybe repeating every n days, weeks on
+  owner). `members` are the others it is shared with: they get it at its
+  level, may acknowledge (done for all) and snooze it (for all); only the
+  owner changes or deletes it. It fires at a time (`at`, maybe repeating every n days, weeks on
   some weekdays, months or years, `until` a time) or when a device reports
   its trigger (`unlock`, `leave_home`, `arrive_home`, `qtrack_stop`,
   `game_end`; core itself fires `washer_done`). With a trigger, `at` is the
@@ -18,7 +20,7 @@ shell, the phone and the portal.
   loud it is; missing means `normal`.
 - `parse(text)`: the quick-add line, German and English.
 
-Kept in core.db (`reminders`, `reminder_levels`). Events go to the owner only.
+Kept in core.db (`reminders`, `reminder_levels`). Events go to the owner and the members.
 """
 import asyncio
 import datetime as dt
@@ -39,7 +41,7 @@ SOURCES = ("own", "calendar", "ms-calendar", "expenses", "washer", "breaks", "up
 SOURCE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ID = re.compile(r"^rm_[0-9a-f]{10}$")
 PUBLIC = ("id", "owner", "title", "note", "at", "all_day", "repeat", "level", "escalate_min", "trigger", "state",
-          "snoozed_until", "pending", "created", "updated", "url", "source", "ref")
+          "snoozed_until", "pending", "created", "updated", "url", "source", "ref", "members")
 ALL_DAY_HOUR = 9
 ESCALATE = 10
 TICK = 15
@@ -48,6 +50,8 @@ KEEP_DONE = 30 * 86400          # done ones still listed
 FORGET_DONE = 90 * 86400        # and then deleted
 MAX_PER_USER = 2000
 MAX_PENDING = 50
+MAX_MEMBERS = 20
+MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9._-]{1,64})(?![\w@])")
 CALENDAR_CACHE = 60
 
 
@@ -195,6 +199,10 @@ def level_of(value):
     return value
 
 
+def audience(rem):
+    return {rem["owner"], *(rem.get("members") or [])}
+
+
 def midnight(ts):
     return stamp(local(ts).date())
 
@@ -221,15 +229,44 @@ class Reminders:
     def open_ones(self):
         return [json.loads(row["data"]) for row in self.db.all("SELECT data FROM reminders WHERE state='open'")]
 
-    def of(self, owner, now):
-        rows = self.db.all("SELECT data FROM reminders WHERE owner=? AND (state='open' OR updated>?)", owner, now - KEEP_DONE)
+    def of(self, user, now):
+        """Own ones and the ones shared with the member"""
+        rows = self.db.all("SELECT data FROM reminders WHERE (owner=? OR EXISTS (SELECT 1 FROM json_each(data, '$.members')"
+                           " WHERE value=?)) AND (state='open' OR updated>?)", user, user, now - KEEP_DONE)
         return [json.loads(row["data"]) for row in rows]
 
-    def find(self, rid, owner):
+    def find(self, rid, user, edit=False):
+        """A reminder the member sees; `edit`: one they own (another's shared one is a 403)"""
         rem = self.get(rid) if ID.match(rid or "") else None
-        if rem is None or rem["owner"] != owner:
+        if rem is None or user not in audience(rem):
             raise Refused(404, "No such reminder", "missing")
+        if edit and rem["owner"] != user:
+            raise Refused(403, f"Only {rem['owner']} changes this reminder", "not_owner")
         return rem
+
+    def people(self, user):
+        """Who a member can share with: the other users"""
+        auth = self.app.get("auth") if self.app is not None else None
+        return [row["name"] for row in auth.users() if row["name"] != user] if auth is not None else []
+
+    def members_of(self, rem, value):
+        if value in (None, ""):
+            return []
+        if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
+            raise ValueError("members is a list of user names")
+        names = [name.strip() for name in value if name.strip()]
+        auth = self.app.get("auth") if self.app is not None else None
+        if auth is not None:
+            # "@ev" is EV: the case of a name does not matter
+            known = {row["name"].casefold(): row["name"] for row in auth.users()}
+            unknown = [name for name in names if name.casefold() not in known]
+            if unknown:
+                raise ValueError(f"No such user: {', '.join(unknown)}")
+            names = [known[name.casefold()] for name in names]
+        names = list(dict.fromkeys(name for name in names if name != rem["owner"]))
+        if len(names) > MAX_MEMBERS:
+            raise ValueError(f"At most {MAX_MEMBERS} members")
+        return names
 
     # ── views ──
     @staticmethod
@@ -253,7 +290,7 @@ class Reminders:
     def active(self, owner):
         out = []
         for rem in self.open_ones():
-            if rem["owner"] != owner:
+            if owner not in audience(rem):
                 continue
             for occ in rem.get("pending") or []:
                 out.append({"reminder": self.view(rem), "occurrence": occ, "escalated": occ in (rem.get("escalated") or [])})
@@ -284,12 +321,13 @@ class Reminders:
         return self.levels(user)
 
     # ── events ──
-    def changed(self, owner):
-        self.hub.emit("reminders", to={owner})
+    def changed(self, who):
+        """`who`: a member, or a reminder (its owner and members)"""
+        self.hub.emit("reminders", to=audience(who) if isinstance(who, dict) else {who})
         self.wake.set()
 
     def told(self, rem, occ, escalated=False):
-        self.hub.emit("reminder", to={rem["owner"]}, reminder=self.view(rem), occurrence=occ, escalated=escalated)
+        self.hub.emit("reminder", to=audience(rem), reminder=self.view(rem), occurrence=occ, escalated=escalated)
 
     # ── changes ──
     def first_due(self, rem, now):
@@ -320,6 +358,8 @@ class Reminders:
             rem["source"] = source
         if "ref" in data:
             rem["ref"] = text_of(data["ref"], "ref", 64, required=False)
+        if "members" in data:
+            rem["members"] = self.members_of(rem, data["members"])
         if "escalate_min" in data:
             rem["escalate_min"] = int_of(data["escalate_min"], "escalate_min", 0, 1440)
         if "trigger" in data:
@@ -355,7 +395,7 @@ class Reminders:
         rem = {"id": new_id(), "owner": owner, "title": "", "note": "", "at": None, "all_day": False, "repeat": None,
                "level": self.levels(owner)["own"], "escalate_min": ESCALATE, "trigger": "time", "state": "open",
                "snoozed_until": None, "pending": [], "created": now, "updated": now,
-               "due": None, "snoozed": [], "fired": {}, "escalated": [], "url": "", "source": "own", "ref": ""}
+               "due": None, "snoozed": [], "fired": {}, "escalated": [], "url": "", "source": "own", "ref": "", "members": []}
         data = dict(data)
         if data.get("level") is None:
             data.pop("level", None)
@@ -364,14 +404,21 @@ class Reminders:
         self.fields(rem, data)
         rem["due"] = self.first_due(rem, now)
         self.save(rem)
-        self.changed(owner)
+        self.changed(rem)
         return rem
 
     def change(self, rem, data, now=None):
         now = now or time.time()
         data = dict(data)
         state = data.pop("state", None)
+        before = audience(rem)
         timing = self.fields(rem, data)
+        dropped = before - audience(rem)
+        if dropped:
+            # gone from the ones it was shared with: their devices drop it
+            if rem.get("pending") or rem.get("snoozed"):
+                self.hub.emit("reminder_ack", to=dropped, id=rem["id"], occurrence=None, by=rem["owner"])
+            self.hub.emit("reminders", to=dropped)
         if state == "done":
             return self.ack(rem, None, rem["owner"], now, finish=True)
         if state == "open" and rem["state"] != "open":
@@ -384,14 +431,14 @@ class Reminders:
             rem["due"] = self.first_due(rem, now)
         rem["updated"] = now
         self.save(rem)
-        self.changed(rem["owner"])
+        self.changed(rem)
         return rem
 
     def delete(self, rem):
         self.db.run("DELETE FROM reminders WHERE id=?", rem["id"])
         if rem.get("pending") or rem.get("snoozed"):
-            self.hub.emit("reminder_ack", to={rem["owner"]}, id=rem["id"], occurrence=None, by=rem["owner"])
-        self.changed(rem["owner"])
+            self.hub.emit("reminder_ack", to=audience(rem), id=rem["id"], occurrence=None, by=rem["owner"])
+        self.changed(rem)
 
     def settle(self, rem, now):
         """Done when nothing is left to fire or to acknowledge."""
@@ -434,11 +481,11 @@ class Reminders:
         rem["updated"] = now
         self.save(rem)
         if gone or finish:
-            self.hub.emit("reminder_ack", to={rem["owner"]}, id=rem["id"], occurrence=occurrence, by=by)
-        self.changed(rem["owner"])
+            self.hub.emit("reminder_ack", to=audience(rem), id=rem["id"], occurrence=occurrence, by=by)
+        self.changed(rem)
         return rem
 
-    def snooze(self, rem, data, now=None):
+    def snooze(self, rem, data, now=None, by=None):
         now = now or time.time()
         if rem["state"] != "open":
             raise Refused(409, "The reminder is done", "done")
@@ -470,8 +517,8 @@ class Reminders:
             rem["snoozed_until"] = until
         rem["updated"] = now
         self.save(rem)
-        self.hub.emit("reminder_snooze", to={rem["owner"]}, id=rem["id"], until=rem["snoozed_until"])
-        self.changed(rem["owner"])
+        self.hub.emit("reminder_snooze", to=audience(rem), id=rem["id"], until=rem["snoozed_until"], by=by)
+        self.changed(rem)
         return rem
 
     def fire(self, rem, now=None):
@@ -488,7 +535,7 @@ class Reminders:
         self.save(rem)
         for occ in fired:
             self.told(rem, occ)
-        self.changed(rem["owner"])
+        self.changed(rem)
         return fired
 
     def fire_now(self, rem, now):
@@ -517,13 +564,13 @@ class Reminders:
         rem["escalated"] = [o for o in rem.get("escalated") or [] if o != occ]
 
     def trigger(self, owner, trigger, now=None):
-        """Every armed reminder of a member (or of all, owner None) with this trigger → [(rem, occ)]"""
+        """Every armed reminder of a member, own or shared (or of all, owner None) with this trigger → [(rem, occ)]"""
         now = now or time.time()
         if trigger not in TRIGGERS or trigger == "time":
             raise ValueError(f"trigger is one of {', '.join(TRIGGERS[1:])}")
         out = []
         for rem in self.open_ones():
-            if owner is not None and rem["owner"] != owner:
+            if owner is not None and owner not in audience(rem):
                 continue
             if rem["trigger"] != trigger or (rem.get("at") is not None and now < rem["at"] and not rem.get("was_trigger")):
                 continue
@@ -535,7 +582,7 @@ class Reminders:
             for occ in fired:
                 self.told(rem, occ)
                 out.append((rem, occ))
-            self.changed(rem["owner"])
+            self.changed(rem)
         return out
 
     def washer_done(self, *_):
@@ -590,7 +637,7 @@ class Reminders:
                 self.save(rem)
                 for occ, escalated in told:
                     self.told(rem, occ, escalated)
-                self.changed(rem["owner"])
+                self.changed(rem)
             nxt = self.next_of(rem)
             if nxt is not None:
                 soonest = min(soonest, nxt)
@@ -1165,10 +1212,13 @@ def read_when(words, now):
 
 
 def parse(text, now=None):
-    """The quick-add line → {title, at, all_day, repeat, level, trigger, asked}; Unparsed when it says no time or no title.
+    """The quick-add line → {title, at, all_day, repeat, level, trigger, asked, members}; Unparsed when it says no time or
+    no title. `@name` shares it with that member.
     `asked`: it began with "remind me"/"erinnere mich" (the phone's quick-add makes a reminder of it, not an event)"""
     now = now or time.time()
     text = re.sub(r"\s+", " ", str(text or "").replace("’", "'")).strip()[:400]
+    members = list(dict.fromkeys(MENTION.findall(text)))
+    text = re.sub(r"\s+", " ", MENTION.sub(" ", text)).strip()
     level = None
     for pattern in (r"^(!{2,}|!|\?)\s*", r"\s*(!{2,}|!|\?)$"):
         m = re.search(pattern, text)
@@ -1211,7 +1261,8 @@ def parse(text, now=None):
     if found is None and trigger == "time":
         raise Unparsed("When?")
     found = found or {"at": None, "all_day": False, "repeat": None}
-    return {"title": title[:200], "at": found["at"], "all_day": found["all_day"], "repeat": found["repeat"], "level": level, "trigger": trigger, "asked": asked}
+    return {"title": title[:200], "at": found["at"], "all_day": found["all_day"], "repeat": found["repeat"], "level": level, "trigger": trigger, "asked": asked,
+            "members": members}
 
 
 # ── HTTP ───────────────────────────────────────────────────────────────────
@@ -1231,7 +1282,8 @@ async def list_all(request):
     rems = request.app["reminders"]
     now = time.time()
     levels = rems.levels(user)
-    return {"reminders": rems.listing(user, now), "levels": levels, "sources": await rems.sources(user, levels, now)}
+    return {"reminders": rems.listing(user, now), "levels": levels, "sources": await rems.sources(user, levels, now),
+            "people": rems.people(user), "me": user}
 
 
 async def list_active(request):
@@ -1248,14 +1300,14 @@ async def create(request):
 async def change(request):
     user = member(request)
     rems = request.app["reminders"]
-    rem = rems.find(request.match_info["id"], user)
+    rem = rems.find(request.match_info["id"], user, edit=True)
     return rems.view(rems.change(rem, await body(request)))
 
 
 async def delete(request):
     user = member(request)
     rems = request.app["reminders"]
-    rems.delete(rems.find(request.match_info["id"], user))
+    rems.delete(rems.find(request.match_info["id"], user, edit=True))
     return {"ok": True}
 
 
@@ -1274,7 +1326,7 @@ async def snooze(request):
     user = member(request)
     rems = request.app["reminders"]
     rem = rems.find(request.match_info["id"], user)
-    return rems.view(rems.snooze(rem, await body(request)))
+    return rems.view(rems.snooze(rem, await body(request), by=by_of(request)))
 
 
 async def fire(request):

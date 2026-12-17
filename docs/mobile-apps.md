@@ -1084,7 +1084,16 @@ Neu/besser:
 
 Widgets: Szenen, Helligkeit/Farbe eines Streifens, alles aus,
 Steckdosen-Schalter (eine oder mehrere), Strom jetzt/Kosten Monat,
-Waschmaschine, Drucker, Saugroboter.
+Zählerstand, Waschmaschine, Drucker, Saugroboter.
+
+Zählerstände (2026-12-14, Entwurf `docs/mockups/redesign/smarthome-meter.html`):
+bleibt in Smart Home (Energy), keine eigene App – es ist der Strom des
+Hauses, die Steckdosen liefern die Lücke zwischen zwei Ablesungen. pcore
+(`meter.py`) rechnet Stand heute, Abrechnungsjahr, Nachzahlung/Guthaben
+und Tarifwechsel; der Monats-Forecast kommt dann vom Zähler, damit folgt
+der Ausgaben-Eintrag „Electricity forecast“ von selbst. Erinnerung einmal
+im Monat mit Eingabe direkt in der Benachrichtigung, Widget „Meter“, das
+Portal zeigt und nimmt Zählerstände im Provider-Dialog.
 
 Gebaut 2026-12-09 als `:apps:smarthome` (`dev.pshell.smarthome`, docs/smarthome-app.md,
 Testliste docs/testing/smarthome-app.md), Licht inklusive: alle 16 Screens des
@@ -1927,6 +1936,16 @@ Gleicher Schnitt wie auf dem Handy, damit es überall dieselben Apps gibt.
   Erinnerung an (offline später gesendet), Rückmeldung mit Undo.
   Gebaut 2026-12-10 (`widget/Widgets.kt` `QuickWidget`, `quick/QuickActivity.kt`,
   `docs/calendar-app.md` Widgets).
+
+- **Kalender: geteilte Erinnerungen** (2026-12-14, Mockup
+  `docs/mockups/reminder-shared.html`, wartet auf Freigabe): core teilt eine
+  Erinnerung mit `members` (docs/reminders.md „Shared“). Gehört in die
+  Kalender-App, weil die die Erinnerungen schon selbst klingeln lässt – ein
+  eigenes App lohnt nicht. Schon drin: `@name` im Quick-Add geht an core, und
+  geteilte Erinnerungen klingeln bei allen Empfängern auf der Stufe des
+  Besitzers. Fehlt (nach Freigabe): „from lu“/„with EV“ in Liste, Blatt und
+  Vollbild, „Share with“ im Blatt eigener Erinnerungen, und im Blatt fremder
+  keine Stufenwahl (core lehnt das mit 403 ab).
 
 Eine Stelle für alles, was noch fehlt. Die „Offen:“-Sätze in den Abschnitten
 bleiben als Kontext stehen.

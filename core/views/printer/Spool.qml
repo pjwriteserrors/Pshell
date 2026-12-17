@@ -4,14 +4,14 @@ import qs.core.services
 import qs.style.widgets
 
 // A spool of the ACE seen from the side: the filament's colour as a ring
-// around a hub, the slot's number in it. The spool that feeds turns.
+// around a hub, the slot's number in it (none on the printer's own holder). The spool that feeds turns.
 Item {
 	id: root
 
 	required property var slot
 	property bool chosen: false
 	readonly property bool empty: root.slot.type === ""
-	property bool feeding: (Printer.ace?.loaded ?? -1) === root.slot.index && Printer.printing
+	property bool feeding: root.slot.direct ? Printer.printing : (Printer.ace?.loaded ?? -1) === root.slot.index && Printer.printing
 
 	implicitWidth: 40
 	implicitHeight: 40
@@ -98,7 +98,7 @@ Item {
 
 	StyledText {
 		anchors.centerIn: parent
-		text: root.slot.slot + 1
+		text: root.slot.direct ? "" : root.slot.slot + 1
 		font.pixelSize: Math.max(9, root.width * 0.24)
 		font.weight: Font.Bold
 		tone: root.empty ? Theme.textFaint : Theme.text

@@ -75,13 +75,21 @@ fun EnergyScreen(app: App, nav: Nav) {
 	val home by repo.home.collectAsState()
 	val strips by repo.strips.collectAsState()
 	val p = home.provider
+	val meter = p.meter
 	Body(onRefresh = { repo.refresh() }) {
 		PageHeader(tr("Energy"))
-		Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		meter?.year?.let { YearHero(p, it); Gap(12.dp) }
+		MeterCard(meter, onAdd = { nav.askReading = true }, onOpen = { nav.push(Page.Readings) })
+		if (meter != null && meter.months.isNotEmpty()) {
+			Gap(12.dp)
+			MonthsCard(meter)
+		}
+		Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 			val month = LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, Lang.locale)
-			if (p.price != null) Figure(eurosShort(p.cost), tr("%1\$s · forecast %2\$s", month, eurosShort(p.forecastCost)), Modifier.weight(1f))
-			else Figure(kwh(p.month), tr("%1\$s · forecast %2\$s", month, p.forecast?.let(::kwh) ?: "–"), Modifier.weight(1f))
-			Figure(eurosShort(p.monthly), tr("monthly payment"), Modifier.weight(1f))
+			Figure(watts(p.now), tr("now"), Modifier.weight(1f))
+			val used = p.home ?: p.month
+			if (p.price != null) Figure(eurosShort(p.cost), "$month · ${kwh(used)}", Modifier.weight(1f))
+			else Figure(kwh(used), tr("%1\$s · forecast %2\$s", month, p.forecast?.let(::kwh) ?: "–"), Modifier.weight(1f))
 		}
 		Card {
 			Chart30(p.days.map { it.second })
@@ -98,7 +106,12 @@ fun EnergyScreen(app: App, nav: Nav) {
 				Text(watts(plug.watts), color = Theme.colors.fg, style = Theme.text(14f, 700))
 			}
 		}
+		p.rest?.takeIf { home.plugs.isNotEmpty() }?.let { rest ->
+			ListRow("home_variant", "Rest of the home", Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(Theme.colors.surface),
+				subtitle = { Sub(listOfNotNull("≈ ${kwh(rest)}", p.costOf(rest)?.let { "%.2f €".format(it) }).joinToString(" · ")) })
+		}
 	}
+	if (nav.askReading) ReadingSheet(app, p) { nav.askReading = false }
 }
 
 /** `.chart30`: the last 30 days as bars, today in amber */
@@ -116,23 +129,6 @@ private fun Chart30(days: List<Double>) {
 			val last = index == days.lastIndex
 			drawRoundRect(if (last) today else bar.copy(alpha = 0.8f), Offset(index * (width + gap), size.height - height), Size(width, height), roundRect(3.dp.toPx()))
 		}
-	}
-}
-
-@Composable
-internal fun ProviderDialog(app: App, home: Home, onDismiss: () -> Unit) {
-	val p = home.provider
-	var monthly by remember { mutableStateOf(p.monthly?.let { "%.2f".format(Locale.ROOT, it) } ?: "") }
-	var price by remember { mutableStateOf(p.price?.let { "%.2f".format(Locale.ROOT, it) } ?: "") }
-	var base by remember { mutableStateOf(p.base?.let { "%.2f".format(Locale.ROOT, it) } ?: "") }
-	dev.pshell.lib.ui.ConfirmSheet(tr("Electricity"), tr("Save"), {
-		onDismiss()
-		fun number(text: String): Any? = text.replace(',', '.').trim().toDoubleOrNull()
-		app.repo.launch { app.repo.act { app.repo.call("PATCH", "/api/smarthome/provider", jsonOf("monthly" to number(monthly), "price" to number(price), "base" to number(base))) }; app.repo.refresh() }
-	}, onDismiss) {
-		Field(monthly, { monthly = it }, tr("Monthly payment (€)"), keyboard = KeyboardType.Decimal)
-		Field(price, { price = it }, tr("Price (ct/kWh)"), keyboard = KeyboardType.Decimal)
-		Field(base, { base = it }, tr("Base fee (€/month)"), keyboard = KeyboardType.Decimal)
 	}
 }
 

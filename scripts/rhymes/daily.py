@@ -20,12 +20,13 @@ asks for (credit, a stream limit) is kept with the day.
 from __future__ import annotations
 
 import datetime
+import importlib.util
 import json
 import os
 import random
 import re
 import shutil
-import subprocess
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -36,7 +37,36 @@ KEEP_DAYS = 30
 BUFFERED = 3
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "pshell" / "rhymes" / "daily"
-YTDLP = os.environ.get("PSHELL_YTDLP", "yt-dlp")
+
+
+def _streams_net():
+    """The Streams' yt-dlp: when YouTube takes it for a bot it borrows the browser's
+    sign-in. Loaded by path, the folder's other modules stay out of sys.path."""
+    spec = importlib.util.spec_from_file_location("streams_net", Path(__file__).resolve().parent.parent / "streams" / "net.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.YTDLP = os.environ.get("PSHELL_YTDLP", module.YTDLP)
+    return module
+
+
+net = _streams_net()
+
+
+def sign_in_setting():
+    """The Streams' "youtubeSignIn" switch holds here too (on unless turned off)."""
+    db = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "pshell" / "streams" / "streams.db"
+    settings = {}
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            row = con.execute("SELECT value FROM meta WHERE key = 'settings'").fetchone()
+            settings = json.loads(row[0]) if row else {}
+        finally:
+            con.close()
+    except (sqlite3.Error, ValueError):
+        pass
+    net.USE_BROWSER_SIGN_IN = bool((settings or {}).get("youtubeSignIn", True))
+
 
 DEFAULT_CATEGORIES = [
     {"name": "$uicideboy$", "query": "suicideboys type beat"},
@@ -306,8 +336,9 @@ class Daily:
         if not path:
             progress(0.2, "Streaming")
             CACHE.mkdir(parents=True, exist_ok=True)
-            result = subprocess.run([YTDLP, "--no-playlist", "--no-progress", "-q", "-f", "bestaudio/best", "-o", str(CACHE / "%(id)s.%(ext)s"),
-                                     "--", video["id"]], capture_output=True, text=True, timeout=240)
+            sign_in_setting()
+            result = net.ytdlp_run(["--no-playlist", "--no-progress", "-q", "-f", "bestaudio/best", "-o", str(CACHE / "%(id)s.%(ext)s"),
+                                    "--", video["id"]], 240)
             path = self.buffered(video["id"])
             if not path:
                 raise RuntimeError("The beat could not be streamed: " + (result.stderr.strip().splitlines() or ["gone?"])[-1][:160])
@@ -363,17 +394,17 @@ class Daily:
 # ── YouTube ──────────────────────────────────────────────────────────────
 def search(query: str, count: int) -> list[dict]:
     try:
-        out = subprocess.run([YTDLP, "--flat-playlist", "-J", "--", f"ytsearch{count}:{query}"], capture_output=True, text=True, timeout=60)
-        return json.loads(out.stdout).get("entries") or []
-    except (OSError, subprocess.SubprocessError, ValueError):
+        sign_in_setting()
+        return net.ytdlp_json(["--flat-playlist", "--", f"ytsearch{count}:{query}"], timeout=60).get("entries") or []
+    except net.Failure:
         return []
 
 
 def details(video_id: str) -> dict | None:
     try:
-        out = subprocess.run([YTDLP, "-J", "--skip-download", "--no-playlist", "--", video_id], capture_output=True, text=True, timeout=60)
-        return json.loads(out.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
+        sign_in_setting()
+        return net.ytdlp_json(["--skip-download", "--no-playlist", "--", video_id], timeout=60)
+    except net.Failure:
         return None
 
 

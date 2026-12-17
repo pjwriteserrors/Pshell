@@ -35,8 +35,8 @@ import kotlin.math.roundToInt
 // the shell's topic `printer` on the PC that has the plugin
 // (core/phone/PrinterTopic.qml).
 
-/** an ACE slot */
-data class PrinterSlot(val slot: Int, val index: Int, val type: String, val colour: Int, val percent: Int) {
+/** an ACE slot, or the printer's own spool holder ([direct]) when there is no ACE */
+data class PrinterSlot(val slot: Int, val index: Int, val type: String, val colour: Int, val percent: Int, val direct: Boolean = false) {
 	val empty: Boolean get() = type.isEmpty()
 }
 
@@ -77,6 +77,10 @@ data class PrinterState(
 
 	val speedName: String get() = Printer.SPEEDS.firstOrNull { it.first == speed }?.second?.let { tr(it) } ?: "–"
 
+	/** without an ACE the one slot is the printer's own spool: nothing to dry */
+	val hasAce: Boolean
+		get() = slots.none { it.direct }
+
 	val dryLine: String
 		get() = if (drying) tr("%1\$d° · %2\$s left", dryTarget.roundToInt(), Printer.duration(dryLeft * 60)) else tr("Off")
 
@@ -106,7 +110,7 @@ data class PrinterState(
 				ace["loaded"].num?.toInt()?.takeIf { it >= 0 }, ace["humidity"].num ?: 0.0, ace["drying"].bool, ace["dryTarget"].num ?: 0.0,
 				ace["dryLeft"].num ?: 0.0, ace["dryDuration"].num ?: 0.0,
 				json["slots"].list.map {
-					PrinterSlot(it["slot"].num?.toInt() ?: 0, it["index"].num?.toInt() ?: 0, it["type"].str, colour(it["color"]), it["percent"].num?.roundToInt() ?: 0)
+					PrinterSlot(it["slot"].num?.toInt() ?: 0, it["index"].num?.toInt() ?: 0, it["type"].str, colour(it["color"]), it["percent"].num?.roundToInt() ?: 0, it["direct"].bool)
 				},
 				json["dryPresets"].list.map { DryPreset(it["label"].str, it["temp"].num?.toInt() ?: 0, it["minutes"].num?.toInt() ?: 0) },
 				json["jobs"].list.map(::job),
@@ -137,7 +141,7 @@ object Printer {
 
 	/** every filament has a slot that holds something */
 	fun ready(job: PrinterJob, picks: Map<Int, Int>, slots: List<PrinterSlot>): Boolean =
-		job.filaments.isNotEmpty() && job.filaments.all { f -> slots.any { it.slot == picks[f.tool] && !it.empty } }
+		job.filaments.isNotEmpty() && !(job.filaments.size > 1 && slots.any { it.direct }) && job.filaments.all { f -> slots.any { it.slot == picks[f.tool] && !it.empty } }
 
 	/** `print {id, mapping: [{tool, slot}]}`; without an ACE (one spool) the mapping is empty */
 	fun printArgs(job: PrinterJob, picks: Map<Int, Int>): JsonObject =

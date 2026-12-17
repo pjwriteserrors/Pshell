@@ -102,6 +102,16 @@ PanelWindow {
 
 			StyledText {
 				Layout.fillWidth: true
+				visible: !root.hidden && (root.alert?.from ?? "") !== ""
+				horizontalAlignment: Text.AlignHCenter
+				text: `from ${root.alert?.from ?? ""}`
+				tone: Qt.rgba(1, 1, 1, 0.6)
+				surface: "transparent"
+				font.pixelSize: Theme.size.body
+			}
+
+			StyledText {
+				Layout.fillWidth: true
 				horizontalAlignment: Text.AlignHCenter
 				text: root.hidden ? "Reminder" : (root.alert?.title ?? "")
 				tone: "white"

@@ -165,7 +165,9 @@ the dictionary knows (`scripts/rhymes/daily.py`).
   the day, and with the song when it is kept (`song.json` `source`).
 - **Streamed, not kept.** The day's audio goes into a buffer in the cache
   (`~/.cache/pshell/rhymes/daily`, the last three only) and is streamed again
-  when an older day is opened; nothing of it lands in the library.
+  when an older day is opened; nothing of it lands in the library. When
+  YouTube takes yt-dlp for a bot, the browser's sign-in is borrowed as in
+  Streams (`scripts/streams/net.py`, its switch `youtubeSignIn`).
 - **The day** is `.daily/<YYYY-MM-DD>/`, a song folder like the others (the
   helper's song id `.daily/<date>`), never in the songs, the search, the
   playlist or the "Yours" rhymes. It stays writable for 30 days, then it goes

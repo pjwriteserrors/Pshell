@@ -128,8 +128,9 @@ async def main():
     assert days[today.isoformat()] == 0.42 and days[(today - datetime.timedelta(days=1)).isoformat()] == 0.8, days
     STATUS["StatusSNS"]["ENERGY"]["Total"] = 12.545
     await wait_for(lambda: abs(days[today.isoformat()] - 0.62) < 1e-6, 3)
-    status, data = await ev.call("PATCH", "/api/smarthome/provider", {"price": 30})
-    assert status == 403
+    # the tariff is the household's: a member may change it (here: refused only for the value)
+    status, data = await ev.call("PATCH", "/api/smarthome/provider", {"price": -2})
+    assert status == 400, (status, data)
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"price": -1})
     assert status == 400
     status, data = await lu.call("PATCH", "/api/smarthome/provider", {"name": "Stadtwerke", "monthly": 50, "price": 30, "base": 12})
@@ -145,6 +146,40 @@ async def main():
     assert status == 200 and data["provider"]["cost"] is None and data["provider"]["price"] is None
     home.energy.save(force=True)
     assert json.loads((core.state / "energy.json").read_text())["plugs"][device["id"]]["total"] == 12.545
+
+    # meter readings
+    status, data = await ev.call("POST", "/api/smarthome/provider/readings", {"kwh": ""})
+    assert status == 400, (status, data)
+    ago = (today - datetime.timedelta(days=40)).isoformat()
+    status, data = await lu.call("POST", "/api/smarthome/provider/readings", {"kwh": 1000, "day": ago})
+    assert status == 200 and data["provider"]["meter"]["now"] >= 1000 and data["provider"]["meter"]["year"] is None, data
+    status, data = await lu.call("POST", "/api/smarthome/provider/readings", {"kwh": 900})
+    assert status == 409 and data["code"] == "below", data
+    status, data = await lu.call("POST", "/api/smarthome/provider/readings", {"kwh": 50, "old": 1200})
+    assert status == 200, data
+    status, data = await lu.call("PATCH", "/api/smarthome/provider", {"price": 30, "year_from": "01-01"})
+    view = data["provider"]
+    m = view["meter"]
+    assert [r["kwh"] for r in m["readings"]] == [50, 1000] and m["readings"][0]["used"] == 200 and m["readings"][0]["old"] == 1200
+    assert view["year_from"] == "01-01" and m["year"]["from"].endswith("-01-01") and len(m["months"]) == 12
+    assert m["rate"] > 0 and view["home"] is not None and view["forecast_cost"] is not None
+    status, data = await lu.call("PATCH", "/api/smarthome/provider", {"from": "2020-01-01", "price": 40})
+    assert data["provider"]["changes"] == [{"from": "2020-01-01", "price": 40}] and data["provider"]["price"] == 40
+    status, data = await lu.call("PATCH", "/api/smarthome/provider", {"price": 41})
+    assert data["provider"]["changes"] == [{"from": "2020-01-01", "price": 41}] and home.provider["price"] == 30
+    status, data = await lu.call("PATCH", "/api/smarthome/provider", {"from": "2020-01-01", "price": ""})
+    assert data["provider"]["changes"] == [] and data["provider"]["price"] == 30
+    status, data = await lu.call("DELETE", f"/api/smarthome/provider/readings/{m['readings'][0]['id']}")
+    assert status == 200 and len(data["provider"]["meter"]["readings"]) == 1
+    left = data["provider"]["meter"]["readings"][0]["id"]
+    status, data = await lu.call("DELETE", "/api/smarthome/provider/readings/rd_nope")
+    assert status == 404
+    # the one left is from last month: a notice asks once for this month's
+    if datetime.datetime.now().hour >= 9 and today.day > 1:
+        await wait_for(lambda: any(n["kind"] == "meter_due" for n in home.notices.items), 12)
+        assert home.provider["asked"] == today.strftime("%Y-%m")
+    status, data = await lu.call("DELETE", f"/api/smarthome/provider/readings/{left}")
+    home.notices.items = [n for n in home.notices.items if n["kind"] != "meter_due"]
 
     status, data = await lu.call("PATCH", f"/api/smarthome/devices/{device['id']}", {"name": "Wäsche"})
     assert status == 200 and data["device"]["name"] == "Wäsche"
@@ -306,7 +341,70 @@ def energy_math():
     assert view["today"] == 0.25 and view["yesterday"] == 2.0
 
 
+def meter_math():
+    """The mockup's year: monthly readings from Mar 1, no plugs; then plugs that fill the gap after the last one."""
+    from pshell_core import meter
+
+    def at(y, m, d, h=12):
+        return datetime.datetime(y, m, d, h).timestamp()
+    values = [(3, 11820), (4, 12106), (5, 12354), (6, 12575), (7, 12779), (8, 12977), (9, 13180), (10, 13409), (11, 13670), (12, 13968)]
+    provider = {"price": 31, "base": 12.5, "monthly": 85, "year_from": "03-01",
+                "readings": [{"id": f"r{m}", "at": at(2026, m, 1), "kwh": k} for m, k in values]}
+
+    def none(day):
+        return 0.0
+    none.first = None
+    now = at(2026, 12, 14, 12)
+    home = meter.Meter(provider, none, now)
+    view = home.view()
+    rate = (13968 - 13670) / 30
+    assert view["readings"][0]["used"] == 298 and view["readings"][0]["per_day"] == round(rate, 2)
+    assert abs(view["now"] - (13968 + rate * 13)) < 0.2, view["now"]
+    year = view["year"]
+    assert year["from"] == "2026-03-01" and year["to"] == "2027-03-01"
+    # Dec 1 → Mar 1: the recent rate (no year before to shape it)
+    expect = (13968 - 11820) + rate * 90
+    assert abs(year["kwh"] - expect) < 1, (year["kwh"], expect)
+    assert abs(year["cost"] - (expect * 0.31 + 12.5 * 12)) < 0.5, year
+    assert year["payments"] == 1020 and year["paid"] == 850 and year["back"] == round(year["cost"] - 1020, 2)
+    assert [m["part"] for m in view["months"]] == ["past"] * 9 + ["now", "future", "future"]
+    assert view["months"][0]["kwh"] == 286 and view["months"][9]["month"] == "2026-12"
+    month = home.month()
+    assert abs(month["forecast"] - rate * 31) < 0.5 and abs(month["kwh"] - rate * 13.5) < 0.5
+    # a new price from Jan 1 makes the year dearer
+    dearer = meter.Meter(provider | {"changes": [{"from": "2027-01-01", "price": 41}]}, none, now).view()["year"]
+    assert abs(dearer["cost"] - year["cost"] - rate * 59 * 0.10) < 0.5
+
+    # plugs: 4 kWh a day since Nov 1; the rest of the home is the meter's 9.93/day minus that
+    def plugs(day):
+        return 4.0 if day >= "2026-11-01" else 0.0
+    plugs.first = "2026-11-01"
+    with_plugs = meter.Meter(provider | {"readings": provider["readings"][-2:]}, plugs, now)
+    assert abs(with_plugs.rest - (rate - 4)) < 0.01
+    # since Dec 1 noon: half of Dec 1, Dec 2–13, today's count so far (the fake: 4) + the rest for 13 days
+    assert abs(with_plugs.view()["now"] - (13968 + 2 + 48 + 4 + (rate - 4) * 13)) < 0.3
+
+    # a year back shapes what is ahead: last winter twice the summer
+    year_ago = [{"id": "a", "at": at(2025, 11, 1), "kwh": 0}, {"id": "b", "at": at(2025, 12, 1), "kwh": 300},
+                {"id": "c", "at": at(2026, 3, 1), "kwh": 1200}, {"id": "d", "at": at(2026, 11, 1), "kwh": 2400},
+                {"id": "e", "at": at(2026, 12, 1), "kwh": 2700}]
+    shaped = meter.Meter({"readings": year_ago}, none, at(2026, 12, 1, 12))
+    assert abs(shaped.ahead(at(2027, 1, 1, 12)) - 300) < 15
+
+    # reminders and adding
+    assert meter.due(provider, at(2027, 1, 2, 10)) and not meter.due(provider, at(2027, 1, 2, 8))
+    assert not meter.due(provider | {"asked": "2027-01"}, at(2027, 1, 2, 10)) and not meter.due(provider, at(2026, 12, 20))
+    try:
+        meter.add_reading(provider, 13000, at(2026, 12, 14))
+        raise AssertionError("lower accepted")
+    except LookupError as error:
+        assert error.args[0]["kwh"] == 13968
+    readings = meter.add_reading(provider, 14000, at(2026, 12, 1, 18))     # same day: replaced
+    assert len(readings) == 10 and readings[-1]["kwh"] == 14000
+
+
 if __name__ == "__main__":
     schedule_math()
     energy_math()
+    meter_math()
     run(main)

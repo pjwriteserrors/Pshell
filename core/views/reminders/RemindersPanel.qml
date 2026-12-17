@@ -95,7 +95,7 @@ Drawer {
 			Layout.fillWidth: true
 			Layout.leftMargin: 4
 			visible: !root.levelsPage && root.parsed !== null && field.text.trim() !== ""
-			text: root.parsed ? [root.parsed.title, root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), root.parsed.level && root.parsed.level !== "normal" ? Reminders.levelName(root.parsed.level) : ""].filter(s => s).join(" · ") : ""
+			text: root.parsed ? [root.parsed.title, root.parsed.trigger && root.parsed.trigger !== "time" ? Reminders.triggerName(root.parsed.trigger) : Reminders.whenText(root.parsed.at, root.parsed.all_day), Reminders.repeatText(root.parsed.repeat), Reminders.membersText(root.parsed.members), root.parsed.level && root.parsed.level !== "normal" ? Reminders.levelName(root.parsed.level) : ""].filter(s => s).join(" · ") : ""
 			tone: Theme.textMuted
 			font.pixelSize: Theme.size.small
 			elide: Text.ElideRight
@@ -175,7 +175,7 @@ Drawer {
 				}
 
 				IconButton {
-					visible: row.modelData.kind === "own"
+					visible: row.modelData.kind === "own" && !row.modelData.from
 					implicitWidth: 30
 					implicitHeight: 30
 					icon: "delete_outline"

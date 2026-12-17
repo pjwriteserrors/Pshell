@@ -33,6 +33,15 @@ NasCalendar), `ms-calendar` (MsCalendar), `expenses` (Netcore's
 rest), `updates` (Updates.remind), `invoice` (Pdf: Remind on the due date),
 `watch` (Amazfit's battery warning), `server`.
 
+## Shared
+
+A reminder can be shared with other members (`members`, the portal's "Share with", `@name` in a
+quick-add line: `morgen 9 Müll raus @ev !!`). Every member gets it on all their devices at the
+level the owner set (their own levels do not apply); Done by any of them is done for all, a
+snooze moves it for all. Only the owner changes or deletes it. The shell shows "from <owner>" on
+the overlay, in the toast's app name and in the lists, and "with <members>" on own shared ones;
+it keeps its member name (`me`) in the cache for that, offline too.
+
 ## The shell's sources
 
 `Reminders.fire(source, { key, title, body, icon, actions, post, done })`:
@@ -70,6 +79,12 @@ the armed ones locally, and Done is queued. Snoozes of the shell's own
 sources, and of own ones while core is away, are kept in memory.
 
 ## Phone
+
+core also sends the reminder events (`reminder`, `reminders`, `reminder_ack`, `reminder_snooze`)
+over netcore's quiet presence socket; netcore passes them to the Calendar app
+(`dev.pshell.action.REMINDERS`, `alarm/ReminderWake.kt`), which shows a fired one at once and
+fetches the list again, so a reminder made on the PC a minute ahead rings on the phone too, with
+the app closed.
 
 The Calendar app (`mobile/apps/calendar`, docs/calendar-app.md "Alarms") rings own reminders
 by itself, offline too: exact alarms from its cached list, notifications per level, fullscreen

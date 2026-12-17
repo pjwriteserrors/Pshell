@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity(), Shell {
 			"vacuum" -> if (node.isNotEmpty()) nav.push(Page.Vacuum(node))
 			"printer" -> openPrinter(node)
 			"plug" -> if (node.isNotEmpty()) nav.push(Page.Plug(node))
+			"reading" -> {
+				nav.go(TabId.Energy)
+				nav.askReading = true
+			}
 			"settings" -> nav.push(Page.Settings)
 			// the Printer app's Plug row: Sockets with that plug open
 			null -> if (intent.getStringExtra(EXTRA_TAB) == "sockets" && node.isNotEmpty()) nav.push(Page.Plug(node))

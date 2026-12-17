@@ -10,10 +10,11 @@ the view gets (data, member, admin) and returns what that client may see,
 or None. A device without
 `read` (the phone's NAS token) may listen too, but hears only events `to`
 its member and gets an empty hello.
-`?quiet=1` is a presence socket (the phone's base app, open for good): no
-events, an empty hello, no heartbeat from core; the client pings and core
-drops it after QUIET_TIMEOUT of silence. `&kinds=presence,…` lets the
-events of those kinds `to` its member through all the same. A device counts online while any of
+`?quiet=1` is a presence socket (the phone's base app, open for good): an
+empty hello, no heartbeat from core, and of the events only QUIET_KINDS `to`
+its member (netcore wakes the Calendar app with them, so a reminder made on
+the PC rings on the phone in time) and those of `&kinds=presence,…`; the client pings and core
+drops it after QUIET_TIMEOUT of silence. A device counts online while any of
 its sockets is open.
 """
 import asyncio
@@ -26,6 +27,7 @@ from .auth import Refused
 
 QUEUE = 500
 QUIET_TIMEOUT = 180    # a quiet socket that sent nothing for this long is gone
+QUIET_KINDS = {"reminder", "reminders", "reminder_ack", "reminder_snooze"}
 
 
 class Hub:
@@ -89,8 +91,8 @@ class Hub:
         kinds = {k for k in request.query.get("kinds", "").split(",") if k} if quiet else set()
         if not quiet:
             self.clients[queue] = (owner, full, bool(self.admin_of(who)), None)
-        elif kinds and owner:
-            self.clients[queue] = (owner, False, False, kinds)
+        elif owner:
+            self.clients[queue] = (owner, False, False, kinds | QUIET_KINDS)
         hello = self.hello(request) if full and not quiet else {}
         await ws.send_str(json.dumps({"type": "hello", "at": time.time(), **hello}, default=str))
 

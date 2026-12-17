@@ -335,7 +335,8 @@ Singleton {
 		const next = Object.assign({}, root.starting);
 		next[job.id] = { segments: segments ?? [], name: Printer.title(job), remote: "" };
 		root.starting = next;
-		Printer.start(job.id, [], extra);
+		// the printer's own holder is a slot too: printer.py knows a print without an ACE by it
+		Printer.start(job.id, Printer.mappingFor(job).filter(pick => pick.slot >= 0), extra);
 	}
 
 	// printer.py's `started`: core follows the print from now on

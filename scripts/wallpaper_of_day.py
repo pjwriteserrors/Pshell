@@ -486,7 +486,7 @@ def wallhaven_candidate() -> dict[str, object]:
 
 
 def moewalls_candidate() -> dict[str, object]:
-    query = urllib.parse.urlencode({"range": "last24hours", "limit": "200"})
+    query = urllib.parse.urlencode({"range": "last24hours", "limit": "100"})
     payload = get_json(
         "https://moewalls.com/wp-json/wordpress-popular-posts/v1/popular-posts?" + query
     )

@@ -91,7 +91,7 @@ Singleton {
 	}
 
 	function adjust(delta) {
-		Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", delta > 0 ? "5%+" : "5%-"]);
+		Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", delta > 0 ? "2%+" : "2%-"]);
 		root.scheduleOsd("volume");
 	}
 

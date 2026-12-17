@@ -125,7 +125,8 @@ export default function reminders(route, app) {
 			parsed.trigger !== "time" ? h("span.chip.small", icon(t.icon), t.label) : null,
 			parsed.at ? h("span.chip.small", icon("clock_outline"), whenText(parsed.at, parsed.all_day)) : null,
 			parsed.repeat ? h("span.chip.small", icon("repeat"), repeatText(parsed.repeat)) : null,
-			parsed.level ? h(`span.chip.small.rem-level-${parsed.level}`, icon(levelOf(parsed.level).icon), levelOf(parsed.level).label) : null
+			parsed.level ? h(`span.chip.small.rem-level-${parsed.level}`, icon(levelOf(parsed.level).icon), levelOf(parsed.level).label) : null,
+			parsed.members?.length ? h("span.chip.small", icon("account_multiple_outline"), parsed.members.join(", ")) : null
 		];
 		preview.append(h("b.ellipsis", parsed.title), ...chips.filter(Boolean));
 	}
@@ -197,6 +198,9 @@ export default function reminders(route, app) {
 		for (const card of body.querySelectorAll(".list-card")) stagger(card.children, { step: 20, distance: 6 });
 	}
 
+	// another member's reminder shared with this one: acknowledge and snooze only
+	const foreign = r => !!data?.me && r.owner !== data.me;
+
 	function row(r) {
 		const t = triggerOf(r.trigger);
 		const level = levelOf(r.level);
@@ -208,6 +212,8 @@ export default function reminders(route, app) {
 		else if (r.state === "open" && r.next) subParts.push(whenText(r.next, r.all_day));
 		else if (r.at) subParts.push(whenText(r.at, r.all_day));
 		if (r.repeat) subParts.push(repeatText(r.repeat));
+		if (foreign(r)) subParts.push(`from ${r.owner}`);
+		else if (r.members?.length) subParts.push(`with ${r.members.join(", ")}`);
 		if (r.note) subParts.push(r.note.split("\n")[0]);
 		const side = h("div.row-side");
 		if (r.level !== "normal") side.append(h(`span.chip.small.rem-level-${r.level}`, { title: level.label }, icon(level.icon)));
@@ -226,16 +232,17 @@ export default function reminders(route, app) {
 			if (pending || r.next || r.trigger === "time") side.append(snoozeBtn);
 			side.append(doneBtn);
 		}
-		const more = h("button.icon-btn.small", { type: "button", title: "More" }, icon("dots_vertical"));
+		const more = h("button.icon-btn.small", { type: "button", title: "More", hidden: foreign(r) && !(r.state === "open" && r.trigger !== "time") }, icon("dots_vertical"));
 		more.addEventListener("click", event => {
 			event.stopPropagation();
 			const box = more.getBoundingClientRect();
+			const own = !foreign(r);
 			showMenu([
-				{ label: "Edit", icon: "pencil_outline", run: () => editDialog(r) },
-				r.state === "done" ? { label: "Open again", icon: "restore", run: () => change(r, { state: "open" }) } : null,
+				own ? { label: "Edit", icon: "pencil_outline", run: () => editDialog(r) } : null,
+				own && r.state === "done" ? { label: "Open again", icon: "restore", run: () => change(r, { state: "open" }) } : null,
 				r.state === "open" && r.trigger !== "time" ? { label: "Fire now", icon: "bell_ring_outline", run: () => fire(r) } : null,
-				{ separator: true },
-				{ label: "Delete", icon: "delete_outline", danger: true, run: () => remove(r) }
+				own ? { separator: true } : null,
+				own ? { label: "Delete", icon: "delete_outline", danger: true, run: () => remove(r) } : null
 			].filter(Boolean), box.right - 200, box.bottom + 6);
 		});
 		side.append(more);
@@ -243,10 +250,12 @@ export default function reminders(route, app) {
 			h(`div.row-icon.rem-icon.rem-level-${r.level}`, icon(r.trigger !== "time" ? t.icon : pending ? "bell_ring_outline" : r.repeat ? "repeat" : "bell_outline")),
 			h("div.row-main", h("div.row-title", h("span.ellipsis", r.title)), subParts.length ? h("div.row-sub", subParts.join(" · ")) : null),
 			side);
-		el.addEventListener("click", () => editDialog(r));
-		el.addEventListener("keydown", event => {
-			if (event.key === "Enter") editDialog(r);
-		});
+		if (!foreign(r)) {
+			el.addEventListener("click", () => editDialog(r));
+			el.addEventListener("keydown", event => {
+				if (event.key === "Enter") editDialog(r);
+			});
+		}
 		return el;
 	}
 
@@ -324,6 +333,17 @@ export default function reminders(route, app) {
 			state.level = value;
 			refresh();
 		});
+		const members = new Set(v.members || []);
+		const people = [...new Set([...(data?.people || []), ...members])];
+		const shareWith = h("div.rem-days", people.map(name => {
+			const b = h("button.chip.small", { type: "button", class: members.has(name) ? "on" : "" }, name);
+			b.addEventListener("click", () => {
+				if (members.has(name)) members.delete(name);
+				else members.add(name);
+				b.classList.toggle("on", members.has(name));
+			});
+			return b;
+		}));
 
 		const row = (label, control, cls = "") => h(`div.form-row${cls}`, h("span", label), control);
 		const rows = {
@@ -338,11 +358,12 @@ export default function reminders(route, app) {
 			until: row("Until", h("div.field", until)),
 			level: row("Level", level, ".wide"),
 			escalate: row("Fullscreen after", h("div.field", escalate, h("span.subtle", "min"))),
+			share: row("Share with", shareWith, ".wide"),
 			note: row("Note", h("div.field.area", note), ".wide")
 		};
 		const form = h("div.form.rem-form",
 			row("Title", h("div.field", title), ".wide"),
-			rows.trigger, rows.timed, rows.date, rows.clock, rows.allDay, rows.repeat, rows.n, rows.days, rows.until, rows.level, rows.escalate, rows.note);
+			rows.trigger, rows.timed, rows.date, rows.clock, rows.allDay, rows.repeat, rows.n, rows.days, rows.until, rows.level, rows.escalate, rows.share, rows.note);
 
 		function refresh() {
 			state.trigger = trigger.value;
@@ -358,6 +379,7 @@ export default function reminders(route, app) {
 			rows.days.hidden = !hasAt || state.every !== "week";
 			rows.until.hidden = !hasAt || !state.every;
 			rows.escalate.hidden = state.level !== "important";
+			rows.share.hidden = people.length === 0;
 			if (state.every) rows.n.querySelector(".rem-unit").textContent = UNIT[state.every][Number(n.value) === 1 ? 0 : 1];
 		}
 		trigger.addEventListener("change", refresh);
@@ -395,7 +417,7 @@ export default function reminders(route, app) {
 					}
 					const out = {
 						title: title.value.trim(), note: note.value, trigger: state.trigger, at: stamp, all_day: hasAt && state.allDay,
-						repeat: rep, level: state.level, escalate_min: Math.max(0, Number(escalate.value) || 0)
+						repeat: rep, level: state.level, escalate_min: Math.max(0, Number(escalate.value) || 0), members: [...members]
 					};
 					if (r) await api.patch(path(r), out);
 					else await api.post("/api/reminders", out);
